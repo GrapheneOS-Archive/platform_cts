@@ -31,9 +31,10 @@ import static org.junit.Assume.assumeTrue;
 
 import android.content.Context;
 import android.content.Intent;
+import android.hardware.devicestate.DeviceState;
+import android.hardware.devicestate.DeviceStateManager;
 import android.hardware.display.DisplayManager;
 import android.os.SystemClock;
-import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.SecurityTest;
 import android.server.wm.MultiDisplayTestBase;
 import android.server.wm.WindowManagerState;
@@ -41,23 +42,29 @@ import android.view.Display;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.view.inputmethod.cts.util.TestActivity;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 
 import androidx.test.filters.MediumTest;
 
+import com.android.compatibility.common.util.PollingCheck;
+
 import org.junit.After;
+import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 
 import java.util.concurrent.TimeUnit;
 
 @MediumTest
-@AppModeFull(reason = "Instant apps cannot rely on ACTION_CLOSE_SYSTEM_DIALOGS")
 public final class InputMethodPickerTest extends MultiDisplayTestBase {
 
     private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(5);
 
     private InputMethodManager mImManager;
+
+    private DeviceStateManager mDeviceStateManager;
+    private DeviceState mCurrentDeviceState;
 
     @Before
     public void setUp() throws Exception {
@@ -65,6 +72,11 @@ public final class InputMethodPickerTest extends MultiDisplayTestBase {
         super.setUp();
         mImManager = mContext.getSystemService(InputMethodManager.class);
         closeSystemDialogsAndWait();
+
+        mDeviceStateManager = mContext.getSystemService(DeviceStateManager.class);
+        Assert.assertNotNull(mDeviceStateManager);
+        mDeviceStateManager.registerCallback(Runnable::run, state -> mCurrentDeviceState = state);
+        PollingCheck.waitFor(TIMEOUT, () -> mCurrentDeviceState != null);
     }
 
     @After
@@ -128,6 +140,7 @@ public final class InputMethodPickerTest extends MultiDisplayTestBase {
     @Test
     public void testShowImePickerOnExternalDisplay() throws Exception {
         assumeTrue(supportsMultiDisplay());
+        assumeTrue(deviceStateCanSupportSimulatedDisplays());
 
         try (VirtualDisplaySession session = new VirtualDisplaySession()) {
             // Setup a simulated display.
@@ -136,13 +149,18 @@ public final class InputMethodPickerTest extends MultiDisplayTestBase {
                     .getDisplay(dc.mId);
 
             // Launch a test activity on the simulated display.
-            TestActivity testActivity = new TestActivity.Starter().withDisplayId(dc.mId)
-                    .startSync(activity -> {
-                        final View view = new View(activity);
-                        view.setLayoutParams(
-                                new LinearLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
-                        return view;
-                    }, TestActivity.class);
+            TestActivity testActivity =
+                    new TestActivity.Starter()
+                            .withDisplayId(dc.mId)
+                            .startSync(
+                                    activity -> {
+                                        final EditText view = new EditText(activity);
+                                        view.setLayoutParams(
+                                                new LinearLayout.LayoutParams(
+                                                        MATCH_PARENT, MATCH_PARENT));
+                                        return view;
+                                    },
+                                    TestActivity.class);
             waitAndAssertActivityStateOnDisplay(testActivity.getComponentName(),
                     STATE_RESUMED, dc.mId, "Activity launched on external display must be resumed");
 
@@ -164,5 +182,16 @@ public final class InputMethodPickerTest extends MultiDisplayTestBase {
                 new Intent(ACTION_CLOSE_SYSTEM_DIALOGS).setFlags(FLAG_RECEIVER_FOREGROUND));
         waitOnMainUntil(() -> !isInputMethodPickerShown(mImManager), TIMEOUT,
                 "Test assertion failed: InputMethod picker should be closed but isn't");
+    }
+
+    /**
+     * Returns if the current state of the device can support simulated displays being created.
+     * TODO(b/449222961): Update when a more correct property is added to the states.
+     */
+    private boolean deviceStateCanSupportSimulatedDisplays() {
+        return !(mCurrentDeviceState.hasProperty(
+                        DeviceState.PROPERTY_FEATURE_DUAL_DISPLAY_INTERNAL_DEFAULT)
+                || mCurrentDeviceState.hasProperty(
+                        DeviceState.PROPERTY_FEATURE_REAR_DISPLAY_OUTER_DEFAULT));
     }
 }

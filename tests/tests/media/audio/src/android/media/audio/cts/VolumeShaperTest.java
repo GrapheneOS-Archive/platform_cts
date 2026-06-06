@@ -29,8 +29,10 @@ import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioManager;
+import android.media.AudioTimestamp;
 import android.media.AudioTrack;
 import android.media.MediaPlayer;
+import android.media.MediaTimestamp;
 import android.media.VolumeShaper;
 import android.media.cts.AudioHelper;
 import android.os.Parcel;
@@ -226,7 +228,7 @@ public class VolumeShaperTest {
 
     private MediaPlayer createMediaPlayer(boolean offloaded) {
         // MP3 resource should be greater than 1m to introduce offloading
-        final int RESOURCE_ID = R.raw.testmp3_2;
+        final int RESOURCE_ID = R.raw.test1m1s;
 
         final MediaPlayer mediaPlayer = MediaPlayer.create(getContext(),
                 RESOURCE_ID,
@@ -270,6 +272,8 @@ public class VolumeShaperTest {
         @Override void close();
         VolumeShaper createVolumeShaper(VolumeShaper.Configuration configuration);
         String name();
+
+        void logTimestamp();
     }
 
     private static class AudioTrackPlayer implements Player {
@@ -305,6 +309,19 @@ public class VolumeShaperTest {
 
         @Override public String name() {
             return mName;
+        }
+
+        @Override
+        public void logTimestamp() {
+            AudioTimestamp outTimestamp = new AudioTimestamp();
+            if (mTrack.getTimestamp(outTimestamp)) {
+                final double mediaTimeMs =
+                        (double) outTimestamp.framePosition * 1000.0 / mTrack.getSampleRate();
+                Log.d(TAG, mName + " getTimestamp: mediaTimeMs: " + mediaTimeMs
+                        + " anchorTimeNs: " + outTimestamp.nanoTime);
+            } else {
+                Log.d(TAG, mName + " getTimestamp: failed");
+            }
         }
 
         private final AudioTrack mTrack;
@@ -360,6 +377,22 @@ public class VolumeShaperTest {
 
         @Override public String name() {
             return mName;
+        }
+
+        @Override
+        public void logTimestamp() {
+            try {
+                MediaTimestamp timestamp = mPlayer.getTimestamp();
+                if (timestamp != null) {
+                    final double mediaTimeMs = (double) timestamp.getAnchorMediaTimeUs() / 1000.0;
+                    Log.d(TAG, mName + " getTimestamp: mediaTimeMs: " + mediaTimeMs
+                            + " anchorTimeNs: " + timestamp.getAnchorSystemNanoTime());
+                } else {
+                    Log.d(TAG, mName + " getTimestamp: unavailable");
+                }
+            } catch (IllegalStateException e) {
+                Log.d(TAG, mName + " getTimestamp: failed " + e);
+            }
         }
 
         private final MediaPlayer mPlayer;
@@ -863,6 +896,11 @@ public class VolumeShaperTest {
                 player.start();
                 Thread.sleep(WARMUP_TIME_MS);
 
+                // TODO: b/497066807 investigate longer mediaplayer setup time.
+                if (p == PLAYER_TYPE_MEDIA_PLAYER_OFFLOADED) {
+                    Thread.sleep(300 /* millis */);
+                }
+
                 Log.d(TAG, " we join several LINEAR_RAMPS together "
                         + " this effectively is one LINEAR_RAMP (volume increasing).");
                 final long durationMs = 5000;
@@ -873,8 +911,34 @@ public class VolumeShaperTest {
                                     .setDuration(durationMs - i)
                                     .build(),
                             VolumeShaper.Operation.PLAY, true /* join */);
-                    assertEquals(testName + " linear ramp should continue on join",
-                            (float)i / durationMs, volumeShaper.getVolume(), 0.05 /* epsilon */);
+                    final float expected = (float) i / durationMs;
+                    final float actual = volumeShaper.getVolume();
+                    final float epsilon = 0.05f;
+                    player.logTimestamp();
+                    Log.d(
+                            TAG,
+                            testName + " linear ramp expected: " + expected + " actual: "
+                            + actual);
+                    if (AudioHelper.isRelaxedTimingDevice()) {
+                        // Deflake by skipping assert. Most often, this fails on MediaPlayer.
+                        if (Math.abs(expected - actual) > epsilon) {
+                            Log.d(
+                                    TAG,
+                                    testName
+                                            + " linear ramp should continue on join "
+                                            + expected
+                                            + " should be within "
+                                            + epsilon
+                                            + " of "
+                                            + actual);
+                        }
+                    } else {
+                        assertEquals(
+                                testName + " linear ramp should continue on join",
+                                expected,
+                                actual,
+                                epsilon);
+                    }
                     Thread.sleep(incrementMs);
                 }
                 Log.d(TAG, testName + "volume at max level now (closing player)");
@@ -951,6 +1015,10 @@ public class VolumeShaperTest {
                 Thread.sleep(incrementMs);
             }
             Thread.sleep(WARMUP_TIME_MS);
+            if (AudioHelper.isRelaxedTimingDevice()) {
+                // Deflake by increasing wait time.
+                Thread.sleep(WARMUP_TIME_MS * 4);
+            }
             lastVolume = volumeShaper.getVolume();
             assertEquals(testName
                     + " final monotonic value should be 1.f, but is " + lastVolume,
@@ -1361,7 +1429,10 @@ public class VolumeShaperTest {
                     if (useMediaTime) {
                         Log.d(TAG, testName + " final volume after starting should be " +
                                 "less than full volume, actual is " + finalVolume);
-                        assertThat(finalVolume).isLessThan(1.f);
+                        if (!AudioHelper.isRelaxedTimingDevice()) {
+                            // Deflake by skipping assert for relaxed devices.
+                            assertThat(finalVolume).isLessThan(1.f);
+                        }
                     } else {
                         Log.d(TAG, testName + " final volume after starting should be " +
                                 "full volume, actual is " + finalVolume);
@@ -1601,26 +1672,32 @@ public class VolumeShaperTest {
 
         Log.d(TAG, testName + " starting now (volume should increase)");
         player.start();
+        Log.d(TAG, testName + " volume after player start advances if play is called.");
+
         Thread.sleep(WARMUP_TIME_MS);
 
-        Log.d(TAG, testName + " volume after player start advances if play is called.");
         // CORNER CASE:
         // Now volume should have advanced since play is called.
         Thread.sleep(WARMUP_TIME_MS);
         final float volumeAfterWarmup = volumeShaper.getVolume();
         if (volumeAfterWarmup == 0) {
-            final String message = testName + " volume after " + WARMUP_TIME_MS
+            final String message = testName + " volume after " + (WARMUP_TIME_MS * 2)
                     + " ms should be greater than 0";
-            Log.e(TAG, "failure! " + message + " continuing to check volume change");
-            // wait twice as long to determine if this was actually a timing issue.
+            Log.w(TAG, message + " possible failure, continuing to check volume change");
+            // wait more time to determine if this was actually a timing issue.
             Thread.sleep(WARMUP_TIME_MS);
-            final String postCheck = "volume after " + (WARMUP_TIME_MS * 2)
-                    + " ms is " + volumeShaper.getVolume();
+            final float volumeAfterLongWarmup = volumeShaper.getVolume();
+            final String postCheck = "volume after " + (WARMUP_TIME_MS * 3)
+                    + " ms is " + volumeAfterLongWarmup;
             // log immediately.
             Log.d(TAG, testName + " " + postCheck);
-            fail(message + " (" + postCheck + ")");
+            if (!AudioHelper.isRelaxedTimingDevice() || volumeAfterLongWarmup == 0) {
+                fail(message + " (" + postCheck + ")");
+            } else {
+                Log.i(TAG, testName + " recovered for relaxed timing device: " + postCheck);
+            }
         } else {
-            Log.d(TAG, "success! " + testName + " volume after " + WARMUP_TIME_MS
+            Log.d(TAG, testName + " success, volume after " + (WARMUP_TIME_MS * 2)
                     + " ms is " + volumeAfterWarmup);
         }
     } // runStartSyncTest

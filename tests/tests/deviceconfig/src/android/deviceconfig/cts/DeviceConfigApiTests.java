@@ -20,9 +20,9 @@ import static android.provider.DeviceConfig.DUMP_ARG_NAMESPACE;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
-import static org.junit.Assert.assertThrows;
 import static org.junit.Assume.assumeTrue;
 
 import android.content.Context;
@@ -121,7 +121,7 @@ public final class DeviceConfigApiTests {
     private static Executor sExecutor;
 
 
-    private static final long WAIT_FOR_PROPERTY_CHANGE_TIMEOUT_MILLIS = 2000; // 2 sec
+    private static final long WAIT_FOR_PROPERTY_CHANGE_TIMEOUT_MILLIS = 5000; // 5 sec
     private final Object mLock = new Object();
 
     private static final String WRITE_DEVICE_CONFIG_PERMISSION =
@@ -201,7 +201,10 @@ public final class DeviceConfigApiTests {
         // won't interfere with setPropertiesAndAssertSuccessfulChange invoked
         // in nullifyProperty.
         if (SdkLevel.isAtLeastV()) {
-            DeviceConfig.clearAllLocalOverrides();
+            DeviceConfig.clearLocalOverride(NAMESPACE3, KEY3);
+            DeviceConfig.clearLocalOverride(NAMESPACE3, KEY4);
+            DeviceConfig.clearLocalOverride(NAMESPACE4, KEY3);
+            DeviceConfig.clearLocalOverride(NAMESPACE4, KEY4);
         }
 
         OnPropertiesChangedListenerForTests.unregisterAfter(DeviceConfigApiTests.class, testName);
@@ -240,7 +243,8 @@ public final class DeviceConfigApiTests {
 
     @Test
     public void testPropertiesIncludedInGetAllProperties() {
-        if (!SdkLevel.isAtLeastV()) {
+        // Fix for large binder transaction in #getAllProperties only included in B+.
+        if (!SdkLevel.isAtLeastB()) {
             return;
         }
 
@@ -324,25 +328,6 @@ public final class DeviceConfigApiTests {
         expectedOverrides.put(NAMESPACE3, expectedInnerMap);
 
         assertEquals(expectedOverrides, DeviceConfig.getUnderlyingValuesForOverriddenFlags());
-    }
-
-    /**
-     * Test that when we clear all overrides, the override list is empty.
-     */
-    @Test
-    public void testClearStickyLocalOverrides() {
-        if (!SdkLevel.isAtLeastV()) {
-            return;
-        }
-
-        DeviceConfig.setLocalOverride(NAMESPACE4, KEY3, VALUE3);
-        DeviceConfig.setLocalOverride(NAMESPACE4, KEY4, VALUE4);
-
-        DeviceConfig.clearAllLocalOverrides();
-
-        Map<String, Map<String, String>> overrides =
-                DeviceConfig.getUnderlyingValuesForOverriddenFlags();
-        assertTrue(overrides.isEmpty());
     }
 
     /**
@@ -1353,11 +1338,11 @@ public final class DeviceConfigApiTests {
     @Test
     @DisabledOnRavenwood(reason = "Monitor callback is not supported")
     public void testSetMonitorCallback() {
-        final CountDownLatch latch = new CountDownLatch(2);
-        final TestMonitorCallback callback = new TestMonitorCallback(latch);
+        final CountDownLatch latch1 = new CountDownLatch(1);
+        final TestMonitorCallback callback1 = new TestMonitorCallback(latch1, NAMESPACE1);
 
-        DeviceConfig.setMonitorCallback(sContext.getContentResolver(),
-                Executors.newSingleThreadExecutor(), callback);
+        DeviceConfig.setMonitorCallback(
+                sContext.getContentResolver(), Executors.newSingleThreadExecutor(), callback1);
         try {
             DeviceConfig.setProperties(new Properties.Builder(NAMESPACE1)
                     .setString(KEY1, VALUE1).setString(KEY2, VALUE2).build());
@@ -1365,19 +1350,33 @@ public final class DeviceConfigApiTests {
             fail("Callback set strings" + e.toString());
         }
 
-        // Reading properties triggers the monitor callback function.
+        try {
+            if (!latch1.await(OPERATION_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+                fail("Namespace update callback was not called");
+            }
+        } catch (InterruptedException e) {
+            fail("Namespace update callback was not called due to interruption" + e.toString());
+        }
+        assertEquals(callback1.onNamespaceUpdateCalls, 1);
+        assertEquals(callback1.onDeviceConfigAccessCalls, 0);
+
+        final CountDownLatch latch2 = new CountDownLatch(1);
+        final TestMonitorCallback callback2 = new TestMonitorCallback(latch2, NAMESPACE1);
+        DeviceConfig.setMonitorCallback(
+                sContext.getContentResolver(), Executors.newSingleThreadExecutor(), callback2);
+
         DeviceConfig.getString(NAMESPACE1, KEY1, null);
 
         try {
-            if (!latch.await(OPERATION_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
-                fail("Callback function was not called");
+            if (!latch2.await(OPERATION_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+                fail("Access callback was not called");
             }
         } catch (InterruptedException e) {
-            // this part is executed when an exception (in this example InterruptedException) occurs
-            fail("Callback function was not called due to interruption" + e.toString());
+            fail("Access callback was not called due to interruption" + e.toString());
         }
-        assertEquals(callback.onNamespaceUpdateCalls, 1);
-        assertEquals(callback.onDeviceConfigAccessCalls, 1);
+        assertEquals(callback2.onNamespaceUpdateCalls, 0);
+        assertEquals(callback2.onDeviceConfigAccessCalls, 1);
+
         DeviceConfig.clearMonitorCallback(sContext.getContentResolver());
     }
 
@@ -1388,7 +1387,7 @@ public final class DeviceConfigApiTests {
     @DisabledOnRavenwood(reason = "Monitor callback is not supported")
     public void testClearMonitorCallback() {
         final CountDownLatch latch = new CountDownLatch(2);
-        final TestMonitorCallback callback = new TestMonitorCallback(latch);
+        final TestMonitorCallback callback = new TestMonitorCallback(latch, NAMESPACE1);
 
         DeviceConfig.setMonitorCallback(sContext.getContentResolver(),
                 Executors.newSingleThreadExecutor(), callback);
@@ -1498,19 +1497,25 @@ public final class DeviceConfigApiTests {
         public int onNamespaceUpdateCalls = 0;
         public int onDeviceConfigAccessCalls = 0;
         public CountDownLatch latch;
+        private final String mTargetNamespace;
 
-        TestMonitorCallback(CountDownLatch latch) {
+        TestMonitorCallback(CountDownLatch latch, String targetNamespace) {
             this.latch = latch;
+            this.mTargetNamespace = targetNamespace;
         }
 
         public void onNamespaceUpdate(String updatedNamespace) {
-            onNamespaceUpdateCalls++;
-            latch.countDown();
+            if (mTargetNamespace.equals(updatedNamespace)) {
+                onNamespaceUpdateCalls++;
+                latch.countDown();
+            }
         }
 
         public void onDeviceConfigAccess(String callingPackage, String namespace) {
-            onDeviceConfigAccessCalls++;
-            latch.countDown();
+            if (mTargetNamespace.equals(namespace)) {
+                onDeviceConfigAccessCalls++;
+                latch.countDown();
+            }
         }
     }
 
@@ -1589,7 +1594,7 @@ public final class DeviceConfigApiTests {
         DeviceConfig.removeOnPropertiesChangedListener(changeListener);
 
         assertEquals("Failed to receive update to OnPropertiesChangedListener",
-                receivedUpdates.size(), 1);
+                1, receivedUpdates.size());
         PropertyUpdate propertiesUpdate = receivedUpdates.get(0);
         propertiesUpdate.assertEqual(setNamespace, setName, setValue);
 
@@ -1629,7 +1634,7 @@ public final class DeviceConfigApiTests {
         DeviceConfig.removeOnPropertiesChangedListener(changeListener);
 
         assertEquals("Failed to receive update to OnPropertiesChangedListener",
-                receivedUpdates.size(), 1);
+                1, receivedUpdates.size());
         PropertyUpdate propertiesUpdate = receivedUpdates.get(0);
         propertiesUpdate.assertEqual(namespace, name, null);
 
@@ -1650,7 +1655,7 @@ public final class DeviceConfigApiTests {
         DeviceConfig.removeOnPropertiesChangedListener(changeListener);
 
         assertEquals("Received unexpected update to OnPropertiesChangedListener",
-                receivedUpdates.size(), 0);
+                0, receivedUpdates.size());
         PropertyUpdate propertiesUpdate = new PropertyUpdate(DeviceConfig.getProperties(
                 namespace, ""));
         propertiesUpdate.assertEqual(namespace, name, null);

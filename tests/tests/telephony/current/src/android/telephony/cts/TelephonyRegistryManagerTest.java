@@ -1,5 +1,7 @@
 package android.telephony.cts;
 
+import static android.telephony.TelephonyManager.SATELLITE_PURCHASE_MODE_STATE_ACTIVE;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -10,7 +12,6 @@ import static org.junit.Assume.assumeTrue;
 
 import android.content.Context;
 import android.content.pm.PackageManager;
-import android.platform.test.annotations.AppModeNonSdkSandbox;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -60,22 +61,21 @@ import java.util.concurrent.TimeUnit;
 /**
  * Test TelephonyRegistryManagerTest APIs.
  */
-@AppModeNonSdkSandbox(reason = "SDK sandboxes do not have access to TelephonyRegistryManager"
-        + "(telephony_registry)")
 public class TelephonyRegistryManagerTest {
     private TelephonyRegistryManager mTelephonyRegistryMgr;
     private LocationHelper mLocationHelper;
-    private static final long TIMEOUT_MILLIS = 1000;
+    private static final long TIMEOUT_MILLIS = 3000;
     private static final String TAG = "TelephonyRegistryManagerTest";
 
     @Rule
-    public final CheckFlagsRule mCheckFlagsRule =
-            DeviceFlagsValueProvider.createCheckFlagsRule();
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     public void setUp() throws Exception {
         Context context = InstrumentationRegistry.getContext();
-        assumeTrue(context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY));
+        assumeTrue(
+                "Device does not support FEATURE_TELEPHONY",
+                context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY));
 
         mTelephonyRegistryMgr = context.getSystemService(TelephonyRegistryManager.class);
         mLocationHelper = new LocationHelper(context);
@@ -130,7 +130,7 @@ public class TelephonyRegistryManagerTest {
     public void testNotifyCallStateChangedForAllSubscriptions() throws Exception {
         Context context = InstrumentationRegistry.getContext();
 
-        LinkedBlockingQueue<Pair<Integer, String>> queue = new LinkedBlockingQueue<>(1);
+        LinkedBlockingQueue<Pair<Integer, String>> queue = new LinkedBlockingQueue<>(10);
         PhoneStateListener psl = new PhoneStateListener(context.getMainExecutor()) {
             @Override
             public void onCallStateChanged(int state, String number) {
@@ -157,7 +157,7 @@ public class TelephonyRegistryManagerTest {
     public void testNotifyCallStateChanged() throws Exception {
         Context context = InstrumentationRegistry.getContext();
 
-        LinkedBlockingQueue<Pair<Integer, String>> queue = new LinkedBlockingQueue<>(1);
+        LinkedBlockingQueue<Pair<Integer, String>> queue = new LinkedBlockingQueue<>(10);
         PhoneStateListener psl = new PhoneStateListener(context.getMainExecutor()) {
             @Override
             public void onCallStateChanged(int state, String number) {
@@ -190,7 +190,7 @@ public class TelephonyRegistryManagerTest {
 
         Context context = InstrumentationRegistry.getContext();
 
-        LinkedBlockingQueue<ServiceState> queue = new LinkedBlockingQueue<>(1);
+        LinkedBlockingQueue<ServiceState> queue = new LinkedBlockingQueue<>(10);
         PhoneStateListener psl = new PhoneStateListener(context.getMainExecutor()) {
             @Override
             public void onServiceStateChanged(ServiceState ss) {
@@ -230,7 +230,7 @@ public class TelephonyRegistryManagerTest {
     public void testNotifySignalStrengthChanged() throws Exception {
         Context context = InstrumentationRegistry.getContext();
 
-        LinkedBlockingQueue<SignalStrength> queue = new LinkedBlockingQueue<>(1);
+        LinkedBlockingQueue<SignalStrength> queue = new LinkedBlockingQueue<>(10);
         PhoneStateListener psl = new PhoneStateListener(context.getMainExecutor()) {
             @Override
             public void onSignalStrengthsChanged(SignalStrength ss) {
@@ -259,7 +259,7 @@ public class TelephonyRegistryManagerTest {
     public void testNotifyMessageWaitingChanged() throws Exception {
         Context context = InstrumentationRegistry.getContext();
 
-        LinkedBlockingQueue<Boolean> queue = new LinkedBlockingQueue<>(1);
+        LinkedBlockingQueue<Boolean> queue = new LinkedBlockingQueue<>(10);
         PhoneStateListener psl = new PhoneStateListener(context.getMainExecutor()) {
             @Override
             public void onMessageWaitingIndicatorChanged(boolean msgWaitingInd) {
@@ -287,7 +287,7 @@ public class TelephonyRegistryManagerTest {
     public void testNotifyCallForwardingChanged() throws Exception {
         Context context = InstrumentationRegistry.getContext();
 
-        LinkedBlockingQueue<Boolean> queue = new LinkedBlockingQueue<>(1);
+        LinkedBlockingQueue<Boolean> queue = new LinkedBlockingQueue<>(10);
         PhoneStateListener psl = new PhoneStateListener(context.getMainExecutor()) {
             @Override
             public void onCallForwardingIndicatorChanged(boolean callForwarding) {
@@ -313,7 +313,7 @@ public class TelephonyRegistryManagerTest {
     public void testNotifyDataActivityChangedWithSlot() throws Exception {
         Context context = InstrumentationRegistry.getContext();
 
-        LinkedBlockingQueue<Integer> queue = new LinkedBlockingQueue<>(1);
+        LinkedBlockingQueue<Integer> queue = new LinkedBlockingQueue<>(10);
         PhoneStateListener psl = new PhoneStateListener(context.getMainExecutor()) {
             @Override
             public void onDataActivity(int activity) {
@@ -342,8 +342,9 @@ public class TelephonyRegistryManagerTest {
         Context context = InstrumentationRegistry.getContext();
 
         LinkedBlockingQueue<Pair<Set<String>, Set<Integer>>> carrierPrivilegesQueue =
-                new LinkedBlockingQueue(2);
-        LinkedBlockingQueue<Pair<String, Integer>> carrierServiceQueue = new LinkedBlockingQueue(2);
+                new LinkedBlockingQueue(10);
+        LinkedBlockingQueue<Pair<String, Integer>> carrierServiceQueue =
+                new LinkedBlockingQueue(10);
 
         CarrierPrivilegesCallback cpc = new TestCarrierPrivilegesCallback(carrierPrivilegesQueue,
                 carrierServiceQueue);
@@ -495,10 +496,9 @@ public class TelephonyRegistryManagerTest {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_SIMULTANEOUS_CALLING_INDICATIONS)
     @Test
     public void testSimultaneousCellularCallingNotifications() throws Exception {
-        LinkedBlockingQueue<Set<Integer>> queue = new LinkedBlockingQueue<>(2);
+        LinkedBlockingQueue<Set<Integer>> queue = new LinkedBlockingQueue<>(10);
         SimultaneousCallingListener listener = new SimultaneousCallingListener(queue);
         Context context = InstrumentationRegistry.getContext();
         TelephonyManager telephonyManager = context.getSystemService(TelephonyManager.class);
@@ -567,7 +567,7 @@ public class TelephonyRegistryManagerTest {
 
     @Test
     public void testNotifyCallbackModeStarted() throws Exception {
-        LinkedBlockingQueue<Pair<Integer, Long>> queue = new LinkedBlockingQueue<>(2);
+        LinkedBlockingQueue<Pair<Integer, Long>> queue = new LinkedBlockingQueue<>(10);
         TestEmergencyCallbackModeListener listener = new TestEmergencyCallbackModeListener(
                 queue, null, null);
 
@@ -607,7 +607,7 @@ public class TelephonyRegistryManagerTest {
 
     @Test
     public void testNotifyCallbackModeRestarted() throws Exception {
-        LinkedBlockingQueue<Pair<Integer, Long>> queue = new LinkedBlockingQueue<>(2);
+        LinkedBlockingQueue<Pair<Integer, Long>> queue = new LinkedBlockingQueue<>(10);
         TestEmergencyCallbackModeListener listener = new TestEmergencyCallbackModeListener(
                 null, queue, null);
 
@@ -647,7 +647,7 @@ public class TelephonyRegistryManagerTest {
 
     @Test
     public void testNotifyCallbackModeStopped() throws Exception {
-        LinkedBlockingQueue<Pair<Integer, Integer>> queue = new LinkedBlockingQueue<>(2);
+        LinkedBlockingQueue<Pair<Integer, Integer>> queue = new LinkedBlockingQueue<>(10);
         TestEmergencyCallbackModeListener listener = new TestEmergencyCallbackModeListener(
                 null, null, queue);
 
@@ -690,7 +690,7 @@ public class TelephonyRegistryManagerTest {
     public void testNotifyPreciseCallStateWithImsCall() throws Exception {
         Context context = InstrumentationRegistry.getContext();
 
-        LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>(1);
+        LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>(10);
         TestTelephonyCallback testCb = new TestTelephonyCallback(queue);
 
         TelephonyManager telephonyManager = context.getSystemService(TelephonyManager.class);
@@ -739,7 +739,7 @@ public class TelephonyRegistryManagerTest {
     public void testNotifyPreciseCallStateWithCsCall() throws Exception {
         Context context = InstrumentationRegistry.getContext();
 
-        LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>(1);
+        LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>(10);
         TestTelephonyCallback testCb = new TestTelephonyCallback(queue);
 
         TelephonyManager telephonyManager = context.getSystemService(TelephonyManager.class);
@@ -783,7 +783,7 @@ public class TelephonyRegistryManagerTest {
     public void testNotifyPreciseCallStateLegacyCallback() throws Exception {
         Context context = InstrumentationRegistry.getContext();
 
-        LinkedBlockingQueue<CallAttributes> queue = new LinkedBlockingQueue<>(1);
+        LinkedBlockingQueue<CallAttributes> queue = new LinkedBlockingQueue<>(10);
         TestTelephonyCallbackLegacy testCb = new TestTelephonyCallbackLegacy(queue);
 
         TelephonyManager telephonyManager = context.getSystemService(TelephonyManager.class);
@@ -827,7 +827,7 @@ public class TelephonyRegistryManagerTest {
     public void testNotifyPreciseCallStatePhoneStateListener() throws Exception {
         Context context = InstrumentationRegistry.getContext();
 
-        LinkedBlockingQueue<CallAttributes> queue = new LinkedBlockingQueue<>(1);
+        LinkedBlockingQueue<CallAttributes> queue = new LinkedBlockingQueue<>(10);
         PhoneStateListener psl = new PhoneStateListener(context.getMainExecutor()) {
             @Override
             public void onCallAttributesChanged(CallAttributes ca) {
@@ -886,7 +886,7 @@ public class TelephonyRegistryManagerTest {
         int defaultSubId = SubscriptionManager.getDefaultSubscriptionId();
         int phoneId = SubscriptionManager.getSlotIndex(defaultSubId);
 
-        LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>(1);
+        LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>(10);
         TestTelephonyCallback testCb = new TestTelephonyCallback(queue);
 
         // Register telephony callback.
@@ -949,10 +949,10 @@ public class TelephonyRegistryManagerTest {
         public LinkedBlockingQueue<Object> mSignalStrengthQueue;
 
         CarrierRoamingNtnListener() {
-            mModeQueue = new LinkedBlockingQueue<>(1);
-            mEligibilityQueue = new LinkedBlockingQueue<>(1);
-            mAvailableServicesQueue = new LinkedBlockingQueue<>(1);
-            mSignalStrengthQueue = new LinkedBlockingQueue<>(1);
+            mModeQueue = new LinkedBlockingQueue<>(10);
+            mEligibilityQueue = new LinkedBlockingQueue<>(10);
+            mAvailableServicesQueue = new LinkedBlockingQueue<>(10);
+            mSignalStrengthQueue = new LinkedBlockingQueue<>(10);
         }
 
         @Override
@@ -1126,6 +1126,183 @@ public class TelephonyRegistryManagerTest {
                 ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(telephonyManager,
                         (tm) -> tm.unregisterTelephonyCallback(listener));
             }
+        }
+    }
+
+    private static class DomainSelectionEmergencyModeListener extends TelephonyCallback
+            implements TelephonyCallback.DomainSelectionEmergencyModeListener {
+        final LinkedBlockingQueue<Pair<Integer, Boolean>> mEmergencyModeQueue;
+
+        DomainSelectionEmergencyModeListener() {
+            mEmergencyModeQueue = new LinkedBlockingQueue<>(10);
+        }
+
+        @Override
+        public void onDomainSelectionEmergencyModeEntered(
+                @TelephonyManager.DomainSelectionEmergencyType int type,
+                int slotIndex,
+                int subscriptionId) {
+            mEmergencyModeQueue.offer(Pair.create(type, true));
+        }
+
+        @Override
+        public void onDomainSelectionEmergencyModeExited(
+                @TelephonyManager.DomainSelectionEmergencyType int type,
+                int slotIndex,
+                int subscriptionId) {
+            mEmergencyModeQueue.offer(Pair.create(type, false));
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_DOMAIN_SELECTION_EMERGENCY_MODE_NOTIFICATION)
+    public void testNotifyDomainSelectionEmergencyModeEntered() throws Exception {
+        DomainSelectionEmergencyModeListener listener = new DomainSelectionEmergencyModeListener();
+
+        Context context = InstrumentationRegistry.getContext();
+        TelephonyManager telephonyManager = context.getSystemService(TelephonyManager.class);
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                telephonyManager,
+                (tm) -> tm.registerTelephonyCallback(context.getMainExecutor(), listener),
+                "android.permission.READ_BASIC_PHONE_STATE");
+
+        int defaultSubId = SubscriptionManager.getDefaultSubscriptionId();
+        int phoneId = SubscriptionManager.getSlotIndex(defaultSubId);
+        Pair<Integer, Boolean> expectedVal =
+                Pair.create(TelephonyManager.DOMAIN_SELECTION_EMERGENCY_TYPE_CALL, true);
+
+        // Consume the initial value set by registering the listener.
+        listener.mEmergencyModeQueue.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS); // Call
+        listener.mEmergencyModeQueue.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS); // SMS
+
+        try {
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mTelephonyRegistryMgr,
+                    (trm) ->
+                            trm.notifyDomainSelectionEmergencyModeEntered(
+                                    phoneId, defaultSubId, expectedVal.first));
+
+            Pair<Integer, Boolean> actualVal =
+                    listener.mEmergencyModeQueue.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+            assertNotNull("No emergency mode notification received", actualVal);
+            assertEquals(expectedVal, actualVal);
+        } finally {
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mTelephonyRegistryMgr,
+                    (trm) ->
+                            trm.notifyDomainSelectionEmergencyModeExited(
+                                    phoneId, defaultSubId, expectedVal.first));
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    telephonyManager, (tm) -> tm.unregisterTelephonyCallback(listener));
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_DOMAIN_SELECTION_EMERGENCY_MODE_NOTIFICATION)
+    public void testNotifyDomainSelectionEmergencyModeExited() throws Exception {
+        DomainSelectionEmergencyModeListener listener = new DomainSelectionEmergencyModeListener();
+
+        Context context = InstrumentationRegistry.getContext();
+        TelephonyManager telephonyManager = context.getSystemService(TelephonyManager.class);
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                telephonyManager,
+                (tm) -> tm.registerTelephonyCallback(context.getMainExecutor(), listener),
+                "android.permission.READ_BASIC_PHONE_STATE");
+
+        int defaultSubId = SubscriptionManager.getDefaultSubscriptionId();
+        int phoneId = SubscriptionManager.getSlotIndex(defaultSubId);
+        Pair<Integer, Boolean> expectedVal =
+                Pair.create(TelephonyManager.DOMAIN_SELECTION_EMERGENCY_TYPE_CALL, false);
+
+        // Consume the initial value set by registering the listener.
+        listener.mEmergencyModeQueue.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS); // Call
+        listener.mEmergencyModeQueue.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS); // SMS
+
+        try {
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mTelephonyRegistryMgr,
+                    (trm) ->
+                            trm.notifyDomainSelectionEmergencyModeExited(
+                                    phoneId, defaultSubId, expectedVal.first));
+
+            Pair<Integer, Boolean> actualVal =
+                    listener.mEmergencyModeQueue.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+            assertNotNull("No emergency mode notification received", actualVal);
+            assertEquals(expectedVal, actualVal);
+        } finally {
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    telephonyManager, (tm) -> tm.unregisterTelephonyCallback(listener));
+        }
+    }
+
+    private static class SatellitePurchaseModeListener extends TelephonyCallback
+            implements TelephonyCallback.SatellitePurchaseModeListener {
+        private final LinkedBlockingQueue<Boolean> mQueueEnabled;
+        private final LinkedBlockingQueue<Integer> mQueueState;
+
+        SatellitePurchaseModeListener(
+                LinkedBlockingQueue<Boolean> queueEnabled,
+                LinkedBlockingQueue<Integer> queueState) {
+            mQueueEnabled = queueEnabled;
+            mQueueState = queueState;
+        }
+
+        @Override
+        public void onSatellitePurchaseModeChanged(
+                int subId,
+                boolean isEnabled,
+                @TelephonyManager.SatellitePurchaseModeState int purchaseModeState) {
+            mQueueEnabled.offer(isEnabled);
+            mQueueState.offer(purchaseModeState);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL_26Q4)
+    public void testNotifySatellitePurchaseModeChanged() throws Exception {
+        LinkedBlockingQueue<Boolean> queueEnabled = new LinkedBlockingQueue<>(10);
+        LinkedBlockingQueue<Integer> queueState = new LinkedBlockingQueue<>(10);
+        SatellitePurchaseModeListener listener =
+                new SatellitePurchaseModeListener(queueEnabled, queueState);
+
+        int defaultSubId = SubscriptionManager.getDefaultSubscriptionId();
+        Context context = InstrumentationRegistry.getContext();
+        TelephonyManager telephonyManager = context.getSystemService(TelephonyManager.class);
+        telephonyManager = telephonyManager.createForSubscriptionId(defaultSubId);
+
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                telephonyManager,
+                (tm) -> tm.registerTelephonyCallback(context.getMainExecutor(), listener),
+                "android.permission.READ_PRIVILEGED_PHONE_STATE");
+
+        boolean testValEnabled = true;
+        int testValState = SATELLITE_PURCHASE_MODE_STATE_ACTIVE;
+
+        // Consume the initial value set by registering the listener.
+        boolean initialValEnabled = queueEnabled.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+        int initialValState = queueState.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+
+        try {
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mTelephonyRegistryMgr,
+                    (trm) ->
+                            trm.notifySatellitePurchaseModeChanged(
+                                    defaultSubId, testValEnabled, testValState));
+
+            Boolean resultValEnabled = queueEnabled.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+            Integer resultValState = queueState.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+            assertNotNull("No satellite purchase mode notification received", resultValEnabled);
+            assertEquals(testValEnabled, resultValEnabled);
+            assertNotNull("No satellite purchase mode notification received", resultValState);
+            assertEquals(testValState, (int) resultValState);
+        } finally {
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mTelephonyRegistryMgr,
+                    (trm) ->
+                            trm.notifySatellitePurchaseModeChanged(
+                                    defaultSubId, initialValEnabled, initialValState));
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    telephonyManager, (tm) -> tm.unregisterTelephonyCallback(listener));
         }
     }
 }

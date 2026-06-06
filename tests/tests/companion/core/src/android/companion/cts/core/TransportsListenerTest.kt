@@ -17,13 +17,21 @@
 package android.companion.cts.core
 
 import android.Manifest
+import android.Manifest.permission.ACCESS_COMPANION_MESSAGE_PCC
+import android.Manifest.permission.MANAGE_COMPANION_DEVICES
 import android.companion.AssociationInfo
+import android.companion.CompanionDeviceManager.MESSAGE_ONEWAY_PCC
 import android.companion.CompanionDeviceManager.MESSAGE_REQUEST_PING
+import android.companion.Flags
 import android.companion.cts.common.MAC_ADDRESS_A
+import android.companion.cts.common.MAC_ADDRESS_B
 import android.companion.cts.common.RecordingOnTransportsChangedListener
 import android.companion.cts.common.SIMPLE_EXECUTOR
 import android.companion.cts.common.assertEmpty
+import android.companion.cts.common.getAssociationForPackage
 import android.platform.test.annotations.AppModeFull
+import android.platform.test.annotations.RequiresFlagsEnabled
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -32,6 +40,9 @@ import java.io.IOException
 import java.util.function.BiConsumer
 import java.util.function.Consumer
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -43,6 +54,8 @@ import org.junit.runner.RunWith
 @AppModeFull(reason = "CompanionDeviceManager APIs are not available to the instant apps.")
 @RunWith(AndroidJUnit4::class)
 class TransportsListenerTest : CoreTestBase() {
+    @get:Rule
+    val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     @Test
     fun test_addOnTransportsChangedListener_requiresPermission() {
@@ -123,6 +136,17 @@ class TransportsListenerTest : CoreTestBase() {
         withShellPermissionIdentity(Manifest.permission.USE_COMPANION_TRANSPORTS) {
             cdm.sendMessage(MESSAGE_REQUEST_PING, byteArrayOf(), intArrayOf(associationId))
         }
+
+        if (Flags.trustedDevices()) {
+            assertFailsWith(SecurityException::class) {
+                cdm.sendMessage(MESSAGE_ONEWAY_PCC, byteArrayOf(), intArrayOf(associationId))
+            }
+
+            // Same call with the USE_COMPANION_TRANSPORTS permissions should succeed.
+            withShellPermissionIdentity(Manifest.permission.ACCESS_COMPANION_MESSAGE_PCC) {
+                cdm.sendMessage(MESSAGE_ONEWAY_PCC, byteArrayOf(), intArrayOf(associationId))
+            }
+        }
     }
 
     @Test
@@ -181,7 +205,63 @@ class TransportsListenerTest : CoreTestBase() {
         listener.clearRecordedInvocations()
     }
 
-    private class BlockedInputStream : FilterInputStream(ByteArrayInputStream(byteArrayOf(0))) {
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DATA_SYNC)
+    fun test_isSystemDataTransportAttached() {
+        // Create a regular (not self-managed) association.
+        targetApp.associate(MAC_ADDRESS_A)
+        val associationId = cdm.myAssociations.first().id
+
+        // 1. Verify that the transport is not attached initially.
+        assertFalse(
+            actual = cdm.isSystemDataTransportAttached(associationId),
+            message = "Transport should not be attached before" +
+                    "attachSystemDataTransport() is called."
+        )
+
+        val input = BlockedInputStream()
+        val output = ByteArrayOutputStream()
+
+        // 2. Attach the transport and verify it is now attached.
+        cdm.attachSystemDataTransport(associationId, input, output)
+        assertTrue(
+            actual = cdm.isSystemDataTransportAttached(associationId),
+            message = "Transport should be attached after" +
+                    "attachSystemDataTransport() is called."
+        )
+
+        // 3. Detach the transport and verify it is no longer attached.
+        cdm.detachSystemDataTransport(associationId)
+        assertFalse(
+            actual = cdm.isSystemDataTransportAttached(associationId),
+            message = "Transport should not be attached after" +
+                    "detachSystemDataTransport() is called."
+        )
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_TRUSTED_DEVICES)
+    fun test_isSystemDataTransportAttached_with_pcc_permission() {
+        targetApp.associate(MAC_ADDRESS_A)
+        val associationA = cdm.myAssociations[0]
+        testApp.associate(MAC_ADDRESS_B)
+        val associationB = withShellPermissionIdentity(MANAGE_COMPANION_DEVICES) {
+            getAssociationForPackage(userId, testApp.packageName, MAC_ADDRESS_B, cdm)
+        }
+
+        withShellPermissionIdentity(ACCESS_COMPANION_MESSAGE_PCC) {
+            // Target app can always access its own association's transport
+            val attached = cdm.isSystemDataTransportAttached(associationA.id)
+            assertFalse(attached, "No transport should be attached at the moment.")
+
+            // Other app's associations are only accessible if trusted
+            assertFailsWith(SecurityException::class) {
+                cdm.isSystemDataTransportAttached(associationB.id)
+            }
+        }
+    }
+
+    class BlockedInputStream : FilterInputStream(ByteArrayInputStream(byteArrayOf(0))) {
 
         @Throws(IOException::class)
         override fun read(b: ByteArray?, off: Int, len: Int): Int {

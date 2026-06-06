@@ -30,7 +30,7 @@ import video_processing_utils
 
 _LOW_RESOLUTION_SIZE_AREA = 110592  # 384*288
 _NAME = os.path.splitext(os.path.basename(__file__))[0]
-_VIDEO_DURATION = 3  # seconds
+_VIDEO_DURATION = 1  # seconds
 _MAX_8BIT_IMGS = 255
 
 
@@ -116,7 +116,7 @@ class PreviewAspectRatioAndCropTest(its_base_test.ItsBaseTest):
     1. Aspect ratio: images are not stretched
     2. Crop: center of images is not shifted
     3. FOV: images cropped to keep maximum possible FOV with only 1 dimension
-       (horizontal or veritical) cropped.
+       (horizontal or vertical) cropped.
 
 
 
@@ -223,9 +223,8 @@ class PreviewAspectRatioAndCropTest(its_base_test.ItsBaseTest):
         preview_rec_obj = _collect_data(cam, preview_size)
 
         # Grab the recording from DUT
-        self.dut.adb.pull([preview_rec_obj['recordedOutputPath'], log_path])
-        preview_file_name = (
-            preview_rec_obj['recordedOutputPath'].split('/')[-1])
+        preview_file_name = its_session_utils.pull_file_from_dut(
+            self.dut, preview_rec_obj, log_path)
         logging.debug('preview_file_name: %s', preview_file_name)
         preview_size = preview_rec_obj['videoSize']
         width = int(preview_size.split('x')[0])
@@ -245,7 +244,7 @@ class PreviewAspectRatioAndCropTest(its_base_test.ItsBaseTest):
                   props['android.sensor.orientation'], last_key_frame))
 
         # Check FoV
-        ref_img_name = (f'{name_with_log_path}_{preview_size}_circle.png')
+        ref_img_name = (f'{name_with_log_path}_{preview_size}_circle.jpg')
         circle = opencv_processing_utils.find_circle(
             last_key_frame, ref_img_name, image_fov_utils.CIRCLE_MIN_AREA,
             image_fov_utils.CIRCLE_COLOR)
@@ -260,7 +259,7 @@ class PreviewAspectRatioAndCropTest(its_base_test.ItsBaseTest):
         fov_chk_msg = image_fov_utils.check_fov(
             circle, ref_fov, width, height)
         if fov_chk_msg:
-          img_name = f'{img_name_stem}_fov.png'
+          img_name = f'{img_name_stem}_fov.jpg'
           fov_chk_preview_msg = f'Preview Size: {preview_size} {fov_chk_msg}'
           failed_fov.append(fov_chk_preview_msg)
           image_processing_utils.write_image(
@@ -271,7 +270,7 @@ class PreviewAspectRatioAndCropTest(its_base_test.ItsBaseTest):
             circle, aspect_ratio_gt, width, height,
             f'{preview_size}')
         if ar_chk_msg:
-          img_name = f'{img_name_stem}_ar.png'
+          img_name = f'{img_name_stem}_ar.jpg'
           failed_ar.append(ar_chk_msg)
           image_processing_utils.write_image(
               last_key_frame/max_img_value, img_name, True)
@@ -287,7 +286,7 @@ class PreviewAspectRatioAndCropTest(its_base_test.ItsBaseTest):
               circle, cc_ct_gt, width, height,
               f'{preview_size}', crop_thresh_factor)
           if crop_chk_msg:
-            crop_img_name = f'{img_name_stem}_crop.png'
+            crop_img_name = f'{img_name_stem}_crop.jpg'
             failed_crop.append(crop_chk_msg)
             image_processing_utils.write_image(last_key_frame/max_img_value,
                                                crop_img_name, True)

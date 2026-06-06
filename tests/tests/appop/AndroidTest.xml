@@ -20,7 +20,6 @@
     <option name="config-descriptor:metadata" key="parameter" value="no_foldable_states" />
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user" />
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user_on_secondary_display" />
-    <option name="config-descriptor:metadata" key="parameter" value="run_on_sdk_sandbox" />
 
     <!-- TODO(b/245579250): update to Sdk34 once sdk finalized -->
     <object type="module_controller" class="com.android.tradefed.testtype.suite.module.Sdk33ModuleController" />
@@ -34,6 +33,8 @@
         <option name="test-file-name" value="AppForDiscreteTest.apk" />
         <option name="test-file-name" value="AppForHistoricalRegistryTest.apk" />
         <option name="test-file-name" value="CtsAppThatUsesAppOpApi29.apk" />
+        <option name="test-file-name" value="SdkSandboxAppOpsProvider.apk"/>
+        <option name="test-file-name" value="CtsAppThatLoadsSdkSandbox.apk" />
     </target_preparer>
 
     <!-- Create place to store apks -->
@@ -43,6 +44,9 @@
         <option name="run-command" value="appops set --user %TEST_USER% android.app.appops.cts OP_RESERVED_FOR_TESTING allow" />
         <option name="run-command" value="appops set --user %TEST_USER% com.google.android.packageinstaller OP_RESERVED_FOR_TESTING allow" />
         <option name="teardown-command" value="rm -rf /data/local/tmp/cts" />
+                <!-- Enable sdk sandbox throughout the test duration -->
+        <option name="run-command" value="cmd sdk_sandbox set-state --enabled" />
+        <option name="teardown-command" value="cmd sdk_sandbox set-state --reset" />
     </target_preparer>
 
     <!-- Load additional APKs onto device -->

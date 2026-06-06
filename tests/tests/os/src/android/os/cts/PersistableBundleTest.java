@@ -19,9 +19,13 @@ package android.os.cts;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import android.app.privatecompute.flags.Flags;
 import android.os.PersistableBundle;
-import android.platform.test.annotations.AppModeSdkSandbox;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
+import org.junit.Rule;
 import org.junit.Test;
 
 import java.io.ByteArrayInputStream;
@@ -29,9 +33,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Arrays;
 
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 public class PersistableBundleTest {
     private static final double DELTA_DOUBLE = 0.0d;
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Test
     public void testWriteToStreamAndReadFromStream() throws IOException {
@@ -82,4 +88,20 @@ public class PersistableBundleTest {
             new long[] {654321L}, restoredNestedBundle.getLongArray("long_array")));
     }
 
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
+    public void testWriteToStreamAndReadFromStream_byteArray() throws IOException {
+        // TODO - Merge in testWriteToStreamAndReadFromStream once the flag is full rolled out.
+        PersistableBundle bundle = new PersistableBundle();
+        bundle.putByteArray("byte_array", new byte[] {1, 2, 3, 4, 5});
+
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        bundle.writeToStream(outputStream);
+        ByteArrayInputStream inputStream = new ByteArrayInputStream(outputStream.toByteArray());
+        PersistableBundle restoredBundle = PersistableBundle.readFromStream(inputStream);
+
+        assertEquals(1, restoredBundle.size());
+        assertTrue(Arrays.equals(
+                new byte[] {1, 2, 3, 4, 5}, restoredBundle.getByteArray("byte_array")));
+    }
 }

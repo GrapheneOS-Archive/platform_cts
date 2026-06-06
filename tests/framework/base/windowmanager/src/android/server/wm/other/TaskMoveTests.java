@@ -17,37 +17,35 @@
 package android.server.wm.other;
 
 import static android.server.wm.StateLogger.logAlways;
-import static android.server.wm.app.Components.MoveTaskToBoundsActivity.ACTION_CHECK_IS_TASK_MOVE_ALLOWED;
-import static android.server.wm.app.Components.MoveTaskToBoundsActivity.ACTION_NOTIFY_TASK_MOVE_ALLOWED_RESULT;
-import static android.server.wm.app.Components.MoveTaskToBoundsActivity.ACTION_NOTIFY_TASK_MOVE_REQUEST_RESULT;
-import static android.server.wm.app.Components.MoveTaskToBoundsActivity.ACTION_REQUEST_TASK_MOVE;
-import static android.server.wm.app.Components.MoveTaskToBoundsActivity.EXTRA_BOUNDS_KEY;
-import static android.server.wm.app.Components.MoveTaskToBoundsActivity.EXTRA_DISPLAY_ID_KEY;
-import static android.server.wm.app.Components.MoveTaskToBoundsActivity.EXTRA_EXCEPTION_KEY;
-import static android.server.wm.app.Components.MoveTaskToBoundsActivity.EXTRA_SYNC_EXCEPTION_KEY;
-import static android.server.wm.app.Components.MoveTaskToBoundsActivity.EXTRA_TASK_MOVE_ALLOWED_RESULT;
-import static android.view.WindowManager.DISPLAY_IME_POLICY_LOCAL;
+import static android.server.wm.app.Components.TaskMoveTestActivity.ACTION_NOTIFY_START_ACTIVITY_WITH_MOVABLE_FLAG_RESULT;
+import static android.server.wm.app.Components.TaskMoveTestActivity.ACTION_NOTIFY_TASK_MOVE_REQUEST_RESULT;
+import static android.server.wm.app.Components.TaskMoveTestActivity.ACTION_REQUEST_TASK_MOVE;
+import static android.server.wm.app.Components.TaskMoveTestActivity.ACTION_START_ACTIVITY_WITH_MOVABLE_FLAG;
+import static android.server.wm.app.Components.TaskMoveTestActivity.EXTRA_BOUNDS_KEY;
+import static android.server.wm.app.Components.TaskMoveTestActivity.EXTRA_DISPLAY_ID_KEY;
+import static android.server.wm.app.Components.TaskMoveTestActivity.EXTRA_EXCEPTION_KEY;
+import static android.server.wm.app.Components.TaskMoveTestActivity.EXTRA_SYNC_EXCEPTION_KEY;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
-import android.content.BroadcastReceiver;
+import android.app.ActivityOptions;
+import android.app.InfeasibleActivityOptionsException;
 import android.content.ComponentName;
-import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Rect;
-import android.os.ConditionVariable;
-import android.os.UserHandle;
 import android.platform.test.annotations.Presubmit;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-import android.server.wm.BuildUtils;
-import android.server.wm.MultiDisplayTestBase;
-import android.server.wm.ShellCommandHelper;
+import android.server.wm.TaskMoveTestBase;
 import android.server.wm.WindowManagerState;
 import android.server.wm.WindowManagerState.DisplayContent;
 import android.server.wm.WindowManagerState.Task;
@@ -57,75 +55,39 @@ import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CddTest;
 import com.android.window.flags.Flags;
 
-import org.junit.After;
-import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.function.Function;
 
-/**
- * Build/Install/Run:
- *     atest CtsWindowManagerDeviceOther:TaskMoveTests
- */
+/** Build/Install/Run: atest CtsWindowManagerDeviceOther:TaskMoveTests */
 @Presubmit
 @android.server.wm.annotation.Group3
-@RequiresFlagsEnabled(Flags.FLAG_ENABLE_WINDOW_REPOSITIONING_API)
-public class TaskMoveTests extends MultiDisplayTestBase {
+@RequiresFlagsEnabled({
+    Flags.FLAG_ENABLE_REQUIRE_MOVABLE_TASK_API,
+    Flags.FLAG_ENABLE_WINDOW_REPOSITIONING_API
+})
+public class TaskMoveTests extends TaskMoveTestBase {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
-    private static final ComponentName TEST_ACTIVITY = Components.MOVE_TASK_TO_BOUNDS_ACTIVITY;
-    private static final int TIMEOUT_MS = 2000 * BuildUtils.HW_TIMEOUT_MULTIPLIER;
-    private Map<String, ConditionVariable> mBroadcastsReceived;
-    private Map<String, Intent> mBroadcastsContentsReceived;
-    private BroadcastReceiver mAppCommunicator =
-            new BroadcastReceiver() {
-                @Override
-                public void onReceive(Context context, Intent intent) {
-                    logAlways("Received an intent with action " + intent.getAction());
-                    mBroadcastsContentsReceived.put(intent.getAction(), intent);
-                    getBroadcastReceivedVariable(intent.getAction()).open();
-                }
-            };
-
-    private ConditionVariable getBroadcastReceivedVariable(String action) {
-        return mBroadcastsReceived.computeIfAbsent(action, k -> new ConditionVariable());
-    }
-
-    @Before
     @Override
-    public void setUp() throws Exception {
-        super.setUp();
-
-        mBroadcastsReceived = Collections.synchronizedMap(new HashMap<>());
-        mBroadcastsContentsReceived = Collections.synchronizedMap(new HashMap<>());
-        final IntentFilter filter = new IntentFilter();
-        filter.addAction(ACTION_NOTIFY_TASK_MOVE_ALLOWED_RESULT);
+    protected IntentFilter getIntentFilter() {
+        final IntentFilter filter = super.getIntentFilter();
+        filter.addAction(ACTION_NOTIFY_START_ACTIVITY_WITH_MOVABLE_FLAG_RESULT);
         filter.addAction(ACTION_NOTIFY_TASK_MOVE_REQUEST_RESULT);
-        mContext.registerReceiver(mAppCommunicator, filter, Context.RECEIVER_EXPORTED);
-        grantBrowserRole();
-    }
-
-    @After
-    public void tearDown() {
-        revokeBrowserRole();
-        mContext.unregisterReceiver(mAppCommunicator);
-        Components.forceStopPackage();
+        return filter;
     }
 
     /**
      * Tests that a {@link android.app.ActivityManager.AppTask#moveTaskTo} call succeeds when the
-     * request is to move the task 10 pixels to the right. Assumes that task moving is allowed on
-     * the host display.
+     * request is to move the task 10 pixels to the right. Assumes that task movability is
+     * guaranteed via {@link android.app.ActivityOptions#setMovableTaskRequired(boolean)}.
      */
     @ApiTest(
             apis = {
                 "android.app.ActivityManager.AppTask#moveTaskTo",
-                "android.app.ActivityManager#isTaskMoveAllowedOnDisplay"
+                "android.app.ActivityOptions#setMovableTaskRequired"
             })
     @Test
     public void testMoveTaskTo_move10PxRight() {
@@ -138,13 +100,13 @@ public class TaskMoveTests extends MultiDisplayTestBase {
 
     /**
      * Tests that a {@link android.app.ActivityManager.AppTask#moveTaskTo} call succeeds when the
-     * request is to expand the task 10 pixels to the left. Assumes that task moving is allowed on
-     * the host display.
+     * request is to expand the task 10 pixels to the left. Assumes that task movability is
+     * guaranteed via {@link android.app.ActivityOptions#setMovableTaskRequired(boolean)}.
      */
     @ApiTest(
             apis = {
                 "android.app.ActivityManager.AppTask#moveTaskTo",
-                "android.app.ActivityManager#isTaskMoveAllowedOnDisplay"
+                "android.app.ActivityOptions#setMovableTaskRequired"
             })
     @Test
     public void testMoveTaskTo_expand10PxLeft() {
@@ -157,13 +119,13 @@ public class TaskMoveTests extends MultiDisplayTestBase {
 
     /**
      * Tests that a {@link android.app.ActivityManager.AppTask#moveTaskTo} call succeeds when the
-     * request is to shrink the task 10 pixels from the bottom. Assumes that task moving is allowed
-     * on the host display.
+     * request is to shrink the task 10 pixels from the bottom. Assumes that task movability is
+     * guaranteed via {@link android.app.ActivityOptions#setMovableTaskRequired(boolean)}.
      */
     @ApiTest(
             apis = {
                 "android.app.ActivityManager.AppTask#moveTaskTo",
-                "android.app.ActivityManager#isTaskMoveAllowedOnDisplay"
+                "android.app.ActivityOptions#setMovableTaskRequired"
             })
     @Test
     public void testMoveTaskTo_shrink10PxBottom() {
@@ -177,12 +139,13 @@ public class TaskMoveTests extends MultiDisplayTestBase {
     /**
      * Tests that a {@link android.app.ActivityManager.AppTask#moveTaskTo} call succeeds when the
      * request is to resize the task so that its bounds are shrunk by 10 px in all directions
-     * compared to initial ones. Assumes that task moving is allowed on the host display.
+     * compared to initial ones. Assumes that task movability is guaranteed via {@link
+     * android.app.ActivityOptions#setMovableTaskRequired(boolean)}.
      */
     @ApiTest(
             apis = {
                 "android.app.ActivityManager.AppTask#moveTaskTo",
-                "android.app.ActivityManager#isTaskMoveAllowedOnDisplay"
+                "android.app.ActivityOptions#setMovableTaskRequired"
             })
     @Test
     public void testMoveTaskTo_shrink10PxAllDirs() {
@@ -196,12 +159,13 @@ public class TaskMoveTests extends MultiDisplayTestBase {
     /**
      * Tests that a {@link android.app.ActivityManager.AppTask#moveTaskTo} call succeeds when the
      * request is to resize the task so that its bounds are expanded by 10 px in all directions
-     * compared to initial ones. Assumes that task moving is allowed on the host display.
+     * compared to initial ones. Assumes that task movability is guaranteed via {@link
+     * android.app.ActivityOptions#setMovableTaskRequired(boolean)}.
      */
     @ApiTest(
             apis = {
                 "android.app.ActivityManager.AppTask#moveTaskTo",
-                "android.app.ActivityManager#isTaskMoveAllowedOnDisplay"
+                "android.app.ActivityOptions#setMovableTaskRequired"
             })
     @Test
     public void testMoveTaskTo_expand10PxAllDirs() {
@@ -214,10 +178,8 @@ public class TaskMoveTests extends MultiDisplayTestBase {
 
     private void testMoveTaskTo_generalBoundsOperation(Function<Rect, Rect> boundsModifier) {
         final int displayId = getMainDisplayId();
-        launchActivityOnDisplayWithSafetyMargins(TEST_ACTIVITY, displayId);
+        launchMovableActivityOnDisplayWithSafetyMargins(TEST_ACTIVITY, displayId);
         mWmState.computeState(TEST_ACTIVITY);
-
-        assumeTaskMoveAllowedOnDisplay(displayId);
 
         final WindowManagerState.Task task = mWmState.getTaskByActivity(TEST_ACTIVITY);
         final Rect initialBounds = task.getBounds();
@@ -231,22 +193,20 @@ public class TaskMoveTests extends MultiDisplayTestBase {
     /**
      * Tests that a {@link android.app.ActivityManager.AppTask#moveTaskTo} call whose requested task
      * location has bounds smaller than the CDD requires (width and height no smaller than 220dp)
-     * does not resize the task to be smaller than the CDD requirement. Assumes that task moving is
-     * allowed on the host display.
+     * does not resize the task to be smaller than the CDD requirement. Assumes that task movability
+     * is guaranteed via {@link android.app.ActivityOptions#setMovableTaskRequired(boolean)}.
      */
     @ApiTest(
             apis = {
                 "android.app.ActivityManager.AppTask#moveTaskTo",
-                "android.app.ActivityManager#isTaskMoveAllowedOnDisplay"
+                "android.app.ActivityOptions#setMovableTaskRequired"
             })
     @CddTest(requirements = "3.8.14/C-1-4")
     @Test
     public void testMoveTaskTo_resizeToTooSmallBounds() {
         final int displayId = getMainDisplayId();
-        launchActivityOnDisplay(TEST_ACTIVITY, displayId);
+        launchMovableActivityOnDisplay(TEST_ACTIVITY, displayId);
         mWmState.computeState(TEST_ACTIVITY);
-
-        assumeTaskMoveAllowedOnDisplay(displayId);
 
         final WindowManagerState.DisplayContent dc = mWmState.getDisplay(displayId);
         final int minimalTaskSize = WindowManagerState.dpToPx(220f, dc.getDpi());
@@ -271,20 +231,19 @@ public class TaskMoveTests extends MultiDisplayTestBase {
     /**
      * Tests that a {@link android.app.ActivityManager.AppTask#moveTaskTo} call whose requested task
      * location has bounds partially off screen does not result in the task being off screen in any
-     * part. Assumes that task moving is allowed on the host display.
+     * part. Assumes that task movability is guaranteed via {@link
+     * android.app.ActivityOptions#setMovableTaskRequired(boolean)}.
      */
     @ApiTest(
             apis = {
                 "android.app.ActivityManager.AppTask#moveTaskTo",
-                "android.app.ActivityManager#isTaskMoveAllowedOnDisplay"
+                "android.app.ActivityOptions#setMovableTaskRequired"
             })
     @Test
     public void testMoveTaskTo_moveToPartiallyOffscreenBounds() {
         final int displayId = getMainDisplayId();
-        launchActivityOnDisplay(TEST_ACTIVITY, displayId);
+        launchMovableActivityOnDisplay(TEST_ACTIVITY, displayId);
         mWmState.computeState(TEST_ACTIVITY);
-
-        assumeTaskMoveAllowedOnDisplay(displayId);
 
         final WindowManagerState.DisplayContent dc = mWmState.getDisplay(displayId);
         final Rect displayRect = dc.getDisplayRect();
@@ -306,20 +265,19 @@ public class TaskMoveTests extends MultiDisplayTestBase {
     /**
      * Tests that a {@link android.app.ActivityManager.AppTask#moveTaskTo} call whose requested task
      * location has bounds fully off screen does not result in the task being off screen in any
-     * part. Assumes that task moving is allowed on the host display.
+     * part. Assumes that task movability is guaranteed via {@link
+     * android.app.ActivityOptions#setMovableTaskRequired(boolean)}.
      */
     @ApiTest(
             apis = {
                 "android.app.ActivityManager.AppTask#moveTaskTo",
-                "android.app.ActivityManager#isTaskMoveAllowedOnDisplay"
+                "android.app.ActivityOptions#setMovableTaskRequired"
             })
     @Test
     public void testMoveTaskTo_moveToFullyOffscreenBounds() {
         final int displayId = getMainDisplayId();
-        launchActivityOnDisplay(TEST_ACTIVITY, displayId);
+        launchMovableActivityOnDisplay(TEST_ACTIVITY, displayId);
         mWmState.computeState(TEST_ACTIVITY);
-
-        assumeTaskMoveAllowedOnDisplay(displayId);
 
         final WindowManagerState.DisplayContent dc = mWmState.getDisplay(displayId);
         final Rect displayRect = dc.getDisplayRect();
@@ -341,12 +299,13 @@ public class TaskMoveTests extends MultiDisplayTestBase {
     /**
      * Tests that a {@link android.app.ActivityManager.AppTask#moveTaskTo} call succeeds when the
      * requested task location points to a different display than the current host display of the
-     * task being moved. Assumes that task moving is allowed on the original host display.
+     * task being moved. Assumes that task movability is guaranteed via {@link
+     * android.app.ActivityOptions#setMovableTaskRequired(boolean)}.
      */
     @ApiTest(
             apis = {
                 "android.app.ActivityManager.AppTask#moveTaskTo",
-                "android.app.ActivityManager#isTaskMoveAllowedOnDisplay"
+                "android.app.ActivityOptions#setMovableTaskRequired"
             })
     @Test
     public void testMoveTaskTo_moveToAnotherDisplay() {
@@ -354,11 +313,9 @@ public class TaskMoveTests extends MultiDisplayTestBase {
         final int targetDisplayId = createNewDisplay();
 
         final int sourceDisplayId = getMainDisplayId();
-        launchActivityOnDisplay(TEST_ACTIVITY, sourceDisplayId);
+        launchMovableActivityOnDisplay(TEST_ACTIVITY, sourceDisplayId);
         mWmState.computeState(TEST_ACTIVITY);
         final Rect initialBounds = mWmState.getTaskByActivity(TEST_ACTIVITY).getBounds();
-
-        assumeTaskMoveAllowedOnDisplay(sourceDisplayId);
 
         final Rect requestedBounds = new Rect(100, 100, 600, 600);
         sendTaskMoveRequest(targetDisplayId, requestedBounds);
@@ -369,41 +326,55 @@ public class TaskMoveTests extends MultiDisplayTestBase {
     }
 
     /**
-     * Tests that the {@link android.app.ActivityManager.AppTask#isTaskMoveAllowedOnDisplay} method
-     * returns {@code false} when the caller does not hold the {@link
-     * android.Manifest.permission.REPOSITION_SELF_WINDOWS} permission.
+     * Tests that a {@link android.app.ActivityManager.AppTask#moveTaskTo} call does not change the
+     * z-order of tasks provided the target display is the same as the source display. Assumes that
+     * task movability is guaranteed via {@link
+     * android.app.ActivityOptions#setMovableTaskRequired(boolean)}.
      */
-    @ApiTest(apis = {"android.app.ActivityManager#isTaskMoveAllowedOnDisplay"})
+    @ApiTest(
+            apis = {
+                "android.app.ActivityManager.AppTask#moveTaskTo",
+                "android.app.ActivityOptions#setMovableTaskRequired"
+            })
     @Test
-    public void testIsTaskMoveAllowedOnDisplay_withoutPermission() {
+    public void testMoveTaskTo_noReorder() {
         final int displayId = getMainDisplayId();
 
-        revokeBrowserRole();
+        launchMovableActivityOnDisplayWithSafetyMargins(
+                Components.TASK_MOVE_TEST_ACTIVITY, displayId);
+        mWmState.computeState(Components.TASK_MOVE_TEST_ACTIVITY);
+        final WindowManagerState.Task movableTask =
+                mWmState.getTaskByActivity(Components.TASK_MOVE_TEST_ACTIVITY);
+        assertEquals(
+                "The task to be moved should be focused",
+                mWmState.getFocusedActivity(),
+                movableTask.getResumedActivity());
 
-        launchActivityOnDisplay(TEST_ACTIVITY, displayId);
-        mWmState.computeState(TEST_ACTIVITY);
+        launchActivityOnDisplay(Components.TEST_ACTIVITY, displayId);
+        mWmState.computeState(Components.TEST_ACTIVITY);
+        final WindowManagerState.Task occludingTask =
+                mWmState.getTaskByActivity(Components.TEST_ACTIVITY);
+        assertEquals(
+                "The occluding task should be focused",
+                mWmState.getFocusedActivity(),
+                occludingTask.getResumedActivity());
 
-        assertFalse(
-                "The isTaskMoveAllowedOnDisplay call should return false as the caller does not"
-                        + " hold permission REPOSITION_SELF_WINDOWS (granted by the BROWSER role)",
-                getIsTaskMoveAllowedOnDisplay(displayId));
-    }
+        final Rect initialBounds = movableTask.getBounds();
+        final Rect requestedBounds = new Rect(initialBounds);
+        requestedBounds.inset(10, 10, 10, 10);
+        sendTaskMoveRequest(displayId, requestedBounds);
 
-    /**
-     * Tests that the {@link android.app.ActivityManager.AppTask#isTaskMoveAllowedOnDisplay} method
-     * throws {@code IllegalArgumentException} when the display ID provided does not specify a valid
-     * display.
-     */
-    @ApiTest(apis = {"android.app.ActivityManager#isTaskMoveAllowedOnDisplay"})
-    @Test
-    public void testIsTaskMoveAllowedOnDisplay_throwsForInvalidDisplayId() {
-        final int badDisplayId = -93;
-
-        launchActivityOnDisplay(TEST_ACTIVITY, getMainDisplayId());
-        mWmState.computeState(TEST_ACTIVITY);
-
-        assertIsTaskMoveAllowedOnDisplayThrownException(
-                badDisplayId, IllegalArgumentException.class);
+        assertTaskMoveRequestReportedSuccess();
+        assertSaneTaskLocation(
+                Components.TASK_MOVE_TEST_ACTIVITY,
+                displayId,
+                initialBounds,
+                displayId,
+                requestedBounds);
+        assertEquals(
+                "The occluding task should still be focused",
+                mWmState.getFocusedActivity(),
+                occludingTask.getResumedActivity());
     }
 
     /**
@@ -414,15 +385,13 @@ public class TaskMoveTests extends MultiDisplayTestBase {
     @ApiTest(
             apis = {
                 "android.app.ActivityManager.AppTask#moveTaskTo",
-                "android.app.ActivityManager#isTaskMoveAllowedOnDisplay"
+                "android.app.ActivityOptions#setMovableTaskRequired"
             })
     @Test
     public void testMoveTaskTo_withoutPermission() {
         final int displayId = getMainDisplayId();
-        launchActivityOnDisplay(TEST_ACTIVITY, displayId);
+        launchMovableActivityOnDisplay(TEST_ACTIVITY, displayId);
         mWmState.computeState(TEST_ACTIVITY);
-
-        assumeTaskMoveAllowedOnDisplay(displayId);
 
         revokeBrowserRole();
 
@@ -436,6 +405,179 @@ public class TaskMoveTests extends MultiDisplayTestBase {
         sendTaskMoveRequest(displayId, requestedBounds);
         assertTaskMoveRequestReportedError(SecurityException.class);
         assertExactTaskLocation(TEST_ACTIVITY, displayId, initialBounds);
+    }
+
+    /**
+     * Tests that a {@link android.app.ActivityManager.AppTask#moveTaskTo} call throws an {@link
+     * IllegalArgumentException} when the {@link TaskLocation} provided does not include a valid
+     * display ID.
+     */
+    @ApiTest(
+            apis = {
+                "android.app.ActivityManager.AppTask#moveTaskTo",
+                "android.app.ActivityOptions#setMovableTaskRequired"
+            })
+    @Test
+    public void testMoveTaskTo_wrongDisplayId() {
+        final int displayId = getMainDisplayId();
+        final int fakeDisplayId = -15;
+        launchMovableActivityOnDisplay(TEST_ACTIVITY, displayId);
+        mWmState.computeState(TEST_ACTIVITY);
+
+        final Rect initialBounds = mWmState.getTaskByActivity(TEST_ACTIVITY).getBounds();
+        final Rect requestedBounds = new Rect(initialBounds);
+        requestedBounds.offset(10, 0);
+
+        sendTaskMoveRequest(fakeDisplayId, requestedBounds);
+        assertTaskMoveRequestReportedError(IllegalArgumentException.class);
+        assertExactTaskLocation(TEST_ACTIVITY, displayId, initialBounds);
+    }
+
+    /**
+     * Tests that a {@link android.app.ActivityManager.AppTask#moveTaskTo} call throws a {@link
+     * SecurityException} when the display ID of the {@link TaskLocation} provided is of a display
+     * not capable of hosting tasks due to policy reasons.
+     */
+    @ApiTest(
+            apis = {
+                "android.app.ActivityManager.AppTask#moveTaskTo",
+                "android.app.ActivityOptions#setMovableTaskRequired"
+            })
+    @Test
+    public void testMoveTaskTo_privateTargetDisplay() {
+        assumeTrue("Only test on device with multi-display support", supportsMultiDisplay());
+        final int targetDisplayId =
+                createManagedVirtualDisplaySession()
+                        .setSimulateDisplay(false)
+                        .setPublicDisplay(false)
+                        .createDisplay()
+                        .mId;
+
+        final int sourceDisplayId = getMainDisplayId();
+        launchMovableActivityOnDisplay(TEST_ACTIVITY, sourceDisplayId);
+        mWmState.computeState(TEST_ACTIVITY);
+        final Rect initialBounds = mWmState.getTaskByActivity(TEST_ACTIVITY).getBounds();
+        final Rect requestedBounds = new Rect(100, 100, 600, 600);
+
+        sendTaskMoveRequest(targetDisplayId, requestedBounds);
+        assertTaskMoveRequestReportedError(SecurityException.class);
+        assertExactTaskLocation(TEST_ACTIVITY, sourceDisplayId, initialBounds);
+    }
+
+    /**
+     * Tests that a {@link android.app.ActivityManager.AppTask#moveTaskTo} call either throws a
+     * {@link IllegalStateException} or succeeds, if there is no guarantee about task movability.
+     */
+    @ApiTest(apis = {"android.app.ActivityManager.AppTask#moveTaskTo"})
+    @Test
+    public void testMoveTaskTo_immovableTask() {
+        final int displayId = getMainDisplayId();
+        launchActivityOnDisplay(TEST_ACTIVITY, displayId);
+        mWmState.computeState(TEST_ACTIVITY);
+
+        final Rect initialBounds = mWmState.getTaskByActivity(TEST_ACTIVITY).getBounds();
+        final Rect requestedBounds = new Rect(initialBounds);
+        final DisplayContent dc = mWmState.getDisplay(displayId);
+        // The 220 dp number comes from CDD requirements (3.8.14/C-1-4).
+        assumeTrue(
+                "Only test when requested bounds are big enough to be a valid target of a"
+                        + " moveTaskTo call",
+                requestedBounds.width() >= WindowManagerState.dpToPx(220f, dc.getDpi())
+                        && requestedBounds.height()
+                                >= WindowManagerState.dpToPx(220f, dc.getDpi()));
+
+        sendTaskMoveRequest(displayId, requestedBounds);
+
+        final boolean notified = awaitBroadcast(ACTION_NOTIFY_TASK_MOVE_REQUEST_RESULT);
+        final Intent intent = getIntentOfBroadcast(ACTION_NOTIFY_TASK_MOVE_REQUEST_RESULT);
+
+        if (!notified || intent == null) {
+            fail("The activity has not notified about the moveTaskTo request result.");
+        }
+
+        final boolean reportedSyncException = intent.hasExtra(EXTRA_SYNC_EXCEPTION_KEY);
+        assertFalse(reportedSyncException);
+
+        final boolean reportedException = intent.hasExtra(EXTRA_EXCEPTION_KEY);
+        final boolean reportedNewTaskLocation =
+                intent.hasExtra(EXTRA_DISPLAY_ID_KEY) && intent.hasExtra(EXTRA_BOUNDS_KEY);
+
+        // Exactly one boolean should be true.
+        assertTrue(
+                "Should have either reported an exception or reported a new task location."
+                        + " reportedException: "
+                        + reportedException
+                        + ", reportedNewTaskLocation: "
+                        + reportedNewTaskLocation,
+                reportedException != reportedNewTaskLocation);
+
+        if (reportedException) {
+            assertNotNull(
+                    "The moveTaskTo call threw exception "
+                            + intent.getParcelableExtra(EXTRA_EXCEPTION_KEY, Exception.class)
+                            + " of unexpected type (expected IllegalStateException).",
+                    intent.getParcelableExtra(EXTRA_EXCEPTION_KEY, IllegalStateException.class));
+        }
+
+        if (reportedNewTaskLocation) {
+            assertEquals(displayId, intent.getIntExtra(EXTRA_DISPLAY_ID_KEY, -1));
+            assertEquals(requestedBounds, intent.getParcelableExtra(EXTRA_BOUNDS_KEY));
+        }
+    }
+
+    /**
+     * Tests that if an activity is started with options with {@link
+     * android.app.ActivityOptions#setMovableTaskRequired(boolean)} set to true by a caller which
+     * does not hold the {@link android.Manifest.permission.REPOSITION_SELF_WINDOWS} permission
+     * results in a {@link SecurityException} being thrown by {@link
+     * android.content.Context#startActivity(android.content.Intent, android.os.Bundle)}.
+     */
+    @ApiTest(apis = {"android.app.ActivityOptions#setMovableTaskRequired"})
+    @Test
+    public void testStartActivityWithMovableTaskRequired_withoutPermission() {
+        final int displayId = getMainDisplayId();
+
+        revokeBrowserRole();
+
+        launchActivityOnDisplay(TEST_ACTIVITY, displayId);
+        mWmState.computeState(TEST_ACTIVITY);
+
+        sendStartActivityWithMovableTaskRequired(displayId);
+
+        final boolean notified =
+                awaitBroadcast(ACTION_NOTIFY_START_ACTIVITY_WITH_MOVABLE_FLAG_RESULT);
+        final Intent intent =
+                getIntentOfBroadcast(ACTION_NOTIFY_START_ACTIVITY_WITH_MOVABLE_FLAG_RESULT);
+
+        if (!notified || intent == null) {
+            fail("The activity has not notified about the launch result.");
+        }
+
+        final Exception syncException =
+                intent.getParcelableExtra(EXTRA_SYNC_EXCEPTION_KEY, Exception.class);
+        assertTrue("Expected a SecurityException", syncException instanceof SecurityException);
+    }
+
+    /**
+     * Tests basic setter/getter capabilities of {@link
+     * android.app.ActivityOptions#setMovableTaskRequired(boolean)} and {@link
+     * android.app.ActivityOptions#isMovableTaskRequired()}.
+     */
+    @ApiTest(
+            apis = {
+                "android.app.ActivityOptions#isMovableTaskRequired",
+                "android.app.ActivityOptions#setMovableTaskRequired"
+            })
+    @Test
+    public void testActivityOptionsMovableTaskRequired() {
+        final ActivityOptions ao = ActivityOptions.makeBasic().setMovableTaskRequired(true);
+        assertTrue(
+                "Expected ActivityOptions to have the movableTaskRequired bit set",
+                ao.isMovableTaskRequired());
+        ao.setMovableTaskRequired(false);
+        assertFalse(
+                "Expected ActivityOptions to have the movableTaskRequired bit not set",
+                ao.isMovableTaskRequired());
     }
 
     private void assertExactTaskLocation(
@@ -555,71 +697,9 @@ public class TaskMoveTests extends MultiDisplayTestBase {
                 sourceAndTargetBoundingBox.contains(finalBounds));
     }
 
-    private boolean getIsTaskMoveAllowedOnDisplay(int displayId) {
-        final Intent response = askIfTaskMoveAllowedOnDisplay(displayId);
-
-        if (!response.hasExtra(EXTRA_TASK_MOVE_ALLOWED_RESULT)) {
-            if (response.hasExtra(EXTRA_SYNC_EXCEPTION_KEY)) {
-                fail(
-                        "The activity notified that the isTaskMoveAllowedOnDisplay request thrown"
-                                + " an exception: "
-                                + response.getParcelableExtra(
-                                                EXTRA_SYNC_EXCEPTION_KEY, Exception.class)
-                                        .getMessage());
-            } else {
-                fail(
-                        "The activity has not notified about task movability on display "
-                                + displayId
-                                + ".");
-            }
-        }
-
-        return response.getBooleanExtra(EXTRA_TASK_MOVE_ALLOWED_RESULT, false);
-    }
-
-    private void assertIsTaskMoveAllowedOnDisplayThrownException(
-            int displayId, Class<?> exceptionClass) {
-        final Intent response = askIfTaskMoveAllowedOnDisplay(displayId);
-        assertTrue(response.getParcelableExtra(EXTRA_SYNC_EXCEPTION_KEY, exceptionClass) != null);
-    }
-
-    // Fails the test if the activity does not respond.
-    private Intent askIfTaskMoveAllowedOnDisplay(int displayId) {
-        logAlways("Sending ACTION_CHECK_IS_TASK_MOVE_ALLOWED intent with displayId = " + displayId);
-        mContext.sendBroadcast(
-                new Intent(ACTION_CHECK_IS_TASK_MOVE_ALLOWED)
-                        .setFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-                        .putExtra(EXTRA_DISPLAY_ID_KEY, displayId));
-        final boolean notified =
-                getBroadcastReceivedVariable(ACTION_NOTIFY_TASK_MOVE_ALLOWED_RESULT)
-                        .block(TIMEOUT_MS);
-        getBroadcastReceivedVariable(ACTION_NOTIFY_TASK_MOVE_ALLOWED_RESULT).close();
-        final Intent intent =
-                mBroadcastsContentsReceived.get(ACTION_NOTIFY_TASK_MOVE_ALLOWED_RESULT);
-
-        if (!notified || intent == null) {
-            fail(
-                    "The activity has not notified about task movability on display "
-                            + displayId
-                            + ".");
-        }
-
-        return intent;
-    }
-
-    private void assumeTaskMoveAllowedOnDisplay(int displayId) {
-        assumeTrue(
-                "Only test when display allows task moving",
-                getIsTaskMoveAllowedOnDisplay(displayId));
-    }
-
     private void assertTaskMoveRequestReportedSuccess() {
-        final boolean notified =
-                getBroadcastReceivedVariable(ACTION_NOTIFY_TASK_MOVE_REQUEST_RESULT)
-                        .block(TIMEOUT_MS);
-        getBroadcastReceivedVariable(ACTION_NOTIFY_TASK_MOVE_REQUEST_RESULT).close();
-        final Intent intent =
-                mBroadcastsContentsReceived.get(ACTION_NOTIFY_TASK_MOVE_REQUEST_RESULT);
+        final boolean notified = awaitBroadcast(ACTION_NOTIFY_TASK_MOVE_REQUEST_RESULT);
+        final Intent intent = getIntentOfBroadcast(ACTION_NOTIFY_TASK_MOVE_REQUEST_RESULT);
 
         if (!notified || intent == null) {
             fail("The activity has not notified about the moveTaskTo request result.");
@@ -645,12 +725,8 @@ public class TaskMoveTests extends MultiDisplayTestBase {
     }
 
     private void assertTaskMoveRequestReportedError(Class<?> exceptionClass) {
-        final boolean notified =
-                getBroadcastReceivedVariable(ACTION_NOTIFY_TASK_MOVE_REQUEST_RESULT)
-                        .block(TIMEOUT_MS);
-        getBroadcastReceivedVariable(ACTION_NOTIFY_TASK_MOVE_REQUEST_RESULT).close();
-        final Intent intent =
-                mBroadcastsContentsReceived.get(ACTION_NOTIFY_TASK_MOVE_REQUEST_RESULT);
+        final boolean notified = awaitBroadcast(ACTION_NOTIFY_TASK_MOVE_REQUEST_RESULT);
+        final Intent intent = getIntentOfBroadcast(ACTION_NOTIFY_TASK_MOVE_REQUEST_RESULT);
 
         if (!notified || intent == null) {
             fail("The activity has not notified about the moveTaskTo request result.");
@@ -674,24 +750,6 @@ public class TaskMoveTests extends MultiDisplayTestBase {
         assertTrue(intent.getParcelableExtra(EXTRA_EXCEPTION_KEY, exceptionClass) != null);
     }
 
-    private void grantBrowserRole() {
-        logAlways("Granting browser role");
-        ShellCommandHelper.executeShellCommand(
-                "cmd role add-role-holder --user "
-                        + UserHandle.myUserId()
-                        + " android.app.role.BROWSER "
-                        + Components.getPackageName());
-    }
-
-    private void revokeBrowserRole() {
-        logAlways("Revoking browser role");
-        ShellCommandHelper.executeShellCommand(
-                "cmd role remove-role-holder --user "
-                        + UserHandle.myUserId()
-                        + " android.app.role.BROWSER "
-                        + Components.getPackageName());
-    }
-
     private void sendTaskMoveRequest(int displayId, Rect bounds) {
         logAlways(
                 "Sending ACTION_REQUEST_TASK_MOVE intent with params {displayId: "
@@ -706,28 +764,64 @@ public class TaskMoveTests extends MultiDisplayTestBase {
                         .putExtra(EXTRA_BOUNDS_KEY, bounds));
     }
 
-    private int createNewDisplay() {
-        return createManagedVirtualDisplaySession()
-                .setSimulateDisplay(true)
-                .setSimulationDisplaySize(1920 /* width */, 1080 /* height */)
-                .setDisplayImePolicy(DISPLAY_IME_POLICY_LOCAL)
-                .createDisplay()
-                .mId;
+    private void sendStartActivityWithMovableTaskRequired(int displayId) {
+        logAlways(
+                "Sending ACTION_START_ACTIVITY_WITH_MOVABLE_FLAG intent for display " + displayId);
+        mContext.sendBroadcast(
+                new Intent(ACTION_START_ACTIVITY_WITH_MOVABLE_FLAG)
+                        .setFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                        .putExtra(EXTRA_DISPLAY_ID_KEY, displayId));
     }
 
-    private void launchActivityOnDisplayWithSafetyMargins(
+    /**
+     * Launches the test activity by asking an existing instance (trampoline) to launch a new
+     * instance with {@link android.app.ActivityOptions#setMovableTaskRequired(boolean)}. If the
+     * launch fails because movability cannot be guaranteed (InfeasibleActivityOptionsException),
+     * the test assumption fails.
+     */
+    private void launchMovableActivityOnDisplay(ComponentName activityName, int displayId) {
+        launchActivityOnDisplay(activityName, displayId);
+        mWmState.computeState(activityName);
+
+        sendStartActivityWithMovableTaskRequired(displayId);
+
+        final boolean notified =
+                awaitBroadcast(ACTION_NOTIFY_START_ACTIVITY_WITH_MOVABLE_FLAG_RESULT);
+        final Intent intent =
+                getIntentOfBroadcast(ACTION_NOTIFY_START_ACTIVITY_WITH_MOVABLE_FLAG_RESULT);
+
+        if (!notified || intent == null) {
+            fail("The activity has not notified about the launch result.");
+        }
+
+        final Exception syncException =
+                intent.getParcelableExtra(EXTRA_SYNC_EXCEPTION_KEY, Exception.class);
+        assumeFalse(
+                "Task movability is not supported on this display/config",
+                syncException instanceof InfeasibleActivityOptionsException);
+        assertNull("Failed to launch movable activity: " + syncException, syncException);
+
+        mWmState.waitForAppTransitionIdleOnDisplay(displayId);
+        mWmState.computeState(activityName);
+    }
+
+    private void launchMovableActivityOnDisplayWithSafetyMargins(
             ComponentName activityName, int displayId) {
-        launchActivityOnDisplayWithSafetyMargins(activityName, displayId, 100);
+        mWmState.computeState();
+        final WindowManagerState.DisplayContent dc = mWmState.getDisplay(displayId);
+        final int safetyMargin = WindowManagerState.dpToPx(70f, dc.getDpi());
+        launchMovableActivityOnDisplayWithSafetyMargins(activityName, displayId, safetyMargin);
     }
 
-    private void launchActivityOnDisplayWithSafetyMargins(
+    private void launchMovableActivityOnDisplayWithSafetyMargins(
             ComponentName activityName, int displayId, int safetyMargin) {
+        launchMovableActivityOnDisplay(activityName, displayId);
+
         mWmState.computeState();
         final DisplayContent display = mWmState.getDisplay(displayId);
         final Rect displayBounds = display.getDisplayRect();
         displayBounds.inset(safetyMargin, safetyMargin);
 
-        launchActivityOnDisplay(activityName, displayId);
         resizeActivityTask(
                 activityName,
                 displayBounds.left,

@@ -21,22 +21,32 @@ import static android.provider.MediaStore.ACTION_PICK_IMAGES;
 import android.app.Instrumentation;
 import android.content.Intent;
 import android.content.pm.ResolveInfo;
+import android.os.ParcelFileDescriptor;
 
 import androidx.annotation.NonNull;
 import androidx.test.platform.app.InstrumentationRegistry;
+
+import java.io.InputStream;
 
 public class PhotoPickerPackageUtils {
     /**
      * Clears the package data.
      */
     public static void clearPackageData(String packageName) throws Exception {
-        InstrumentationRegistry.getInstrumentation().getUiAutomation()
-                .executeShellCommand("pm clear " + packageName);
+        final ParcelFileDescriptor pfd =
+                InstrumentationRegistry.getInstrumentation()
+                        .getUiAutomation()
+                        .executeShellCommand("pm clear " + packageName);
 
-        // We should ideally be listening to an effective measure to know if package data was
-        // cleared, like listening to a broadcasts or checking a value. But that information is
-        // very package private and not available.
-        Thread.sleep(500);
+        // To ensure the command executes synchronously, we read its output until the stream is
+        // closed.
+        // This guarantees that the 'pm clear' process has fully completed before we proceed.
+        try (InputStream is = new ParcelFileDescriptor.AutoCloseInputStream(pfd)) {
+            final byte[] buffer = new byte[1024];
+            while (is.read(buffer) != -1) {
+                // Wait for the command to finish.
+            }
+        }
     }
 
     /**

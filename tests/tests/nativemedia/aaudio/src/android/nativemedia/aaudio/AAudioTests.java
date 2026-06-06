@@ -25,15 +25,17 @@ import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioSystem;
+import android.mediapc.cts.common.PerformanceClassEvaluator;
+import android.mediapc.cts.common.Requirements;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.ServiceManager;
+import android.util.Log;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.gtestrunner.GtestRunner;
 import com.android.gtestrunner.TargetLibrary;
-import com.android.media.audioserver.Flags;
 
 import org.junit.runner.RunWith;
 
@@ -42,6 +44,8 @@ import java.util.Arrays;
 @RunWith(GtestRunner.class)
 @TargetLibrary("nativeaaudiotest")
 public class AAudioTests {
+    final static String TAG = "AAudioTests";
+
     static IBinder getAudioFlinger() {
         return ServiceManager.getService("media.audio_flinger");
     }
@@ -141,7 +145,33 @@ public class AAudioTests {
         return AudioSystem.OUT_CHANNEL_COUNT_MAX;
     }
 
-    static boolean mmapPcmOffloadSupport() {
-        return Flags.mmapPcmOffloadSupport();
+    static int getMediaPerformanceClass() {
+        return Build.VERSION.MEDIA_PERFORMANCE_CLASS;
+    }
+
+    static int getSpeakerDeviceId() {
+        AudioDeviceInfo[] devices = AudioManager.getDevicesStatic(AudioManager.GET_DEVICES_OUTPUTS);
+        for (AudioDeviceInfo device : devices) {
+            if (device.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) {
+                return device.getId();
+            }
+        }
+        return 0; // Corresponds to AAUDIO_UNSPECIFIED
+    }
+
+    static void reportMmapSupportedToMediaPerfClass(boolean hasSpeaker,
+            boolean mmapOnSpeakerPathSupported) {
+        try {
+            PerformanceClassEvaluator pce =
+                    new PerformanceClassEvaluator("AAudioTestMMap_testMmapSupportedForPerfClass37");
+            var r = Requirements.addR5_2__H_2_2().to(pce);
+            r.setHasSpeaker(hasSpeaker);
+            r.setMmapOnSpeakerPathSupported(mmapOnSpeakerPathSupported);
+            pce.submitAndCheck();
+        } catch (Throwable t) {
+            // Catch all exceptions to prevent JNI from crashing due to pending exceptions.
+            // The C++ test has its own assertions (EXPECT_TRUE) to fail the test.
+            Log.e(TAG, "An error occurred with PerformanceClassEvaluator", t);
+        }
     }
 }

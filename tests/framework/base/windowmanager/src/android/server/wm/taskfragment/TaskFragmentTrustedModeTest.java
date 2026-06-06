@@ -70,7 +70,9 @@ public class TaskFragmentTrustedModeTest extends TaskFragmentOrganizerTestBase {
     }
 
     @After
+    @Override
     public void tearDown() {
+        super.tearDown();
         Components.forceStopPackage();
     }
 

@@ -17,9 +17,6 @@
 package android.mediav2.cts;
 
 import static android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface;
-import static android.media.codec.Flags.FLAG_CODEC_AVAILABILITY;
-import static android.media.codec.Flags.codecAvailability;
-import static android.media.codec.Flags.codecAvailabilitySupport;
 import static android.mediav2.common.cts.CodecTestBase.BOARD_FIRST_SDK_IS_AT_LEAST_202504;
 import static android.mediav2.common.cts.CodecTestBase.isHardwareAcceleratedCodec;
 import static android.mediav2.cts.CodecResourceUtils.CodecState;
@@ -33,9 +30,6 @@ import android.mediav2.common.cts.CodecTestBase;
 import android.mediav2.common.cts.EncoderConfigParams;
 import android.mediav2.common.cts.OutputManager;
 import android.os.Build;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Pair;
 
 import androidx.test.filters.LargeTest;
@@ -44,9 +38,10 @@ import androidx.test.filters.SdkSuppress;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.VsrTest;
 
+import org.junit.AfterClass;
 import org.junit.Assume;
 import org.junit.Before;
-import org.junit.Rule;
+import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -62,13 +57,9 @@ import java.util.Locale;
  * This class comprises of tests that validate codec resource availability apis for video
  * transcoders
  */
-@RequiresFlagsEnabled(FLAG_CODEC_AVAILABILITY)
-@SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
+@SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
 @RunWith(Parameterized.class)
 public class VideoTranscoderAvailabilityTest extends CodecEncoderSurfaceTestBase {
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
     //private static final String LOG_TAG = VideoTranscoderAvailabilityTest.class.getSimpleName();
     private static final String MEDIA_DIR = WorkDir.getMediaDirString();
     private static List<CodecResource> GLOBAL_AVBL_RESOURCES;
@@ -81,7 +72,15 @@ public class VideoTranscoderAvailabilityTest extends CodecEncoderSurfaceTestBase
                 colorFormat, isOutputToneMapped, usePersistentSurface, allTestParams);
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}_{2}_{3}_{9}")
+    /**
+     * Parameter Map:
+     * 0: encoder
+     * 1: mediaType
+     * 2: decoder
+     * 3: testFileMediaType
+     * 9: testLabel
+     */
+    @Parameterized.Parameters(name = "{0}_{1}_{2}_{3}_{9}")
     public static Collection<Object[]> input() throws IOException {
         final List<Object[]> args = new ArrayList<>(Arrays.asList(new Object[][]{
                 // mediaType, testFileMediaType, testFile, bitRate, frameRate, toneMap
@@ -115,13 +114,20 @@ public class VideoTranscoderAvailabilityTest extends CodecEncoderSurfaceTestBase
         return finalArgsList;
     }
 
+    @BeforeClass
+    public static void setUpDeviceForTest() {
+        CodecTestBase.setWallpaperToSolidColor();
+    }
+
+    @AfterClass
+    public static void tearDownTestSettings() {
+        CodecTestBase.setWallpaperToSystemDefault();
+    }
+
     @Before
-    public void prerequisite() {
+    public void setUp() {
         Assume.assumeTrue("Skipping! Requires devices with board_first_sdk >= 202504",
                 BOARD_FIRST_SDK_IS_AT_LEAST_202504);
-        Assume.assumeTrue("requires codec availability api support", codecAvailability());
-        Assume.assumeTrue("requires codec availability api implementation",
-                codecAvailabilitySupport());
         GLOBAL_AVBL_RESOURCES = getCurrentGlobalCodecResources();
     }
 
@@ -145,10 +151,11 @@ public class VideoTranscoderAvailabilityTest extends CodecEncoderSurfaceTestBase
     @LargeTest
     @VsrTest(requirements = {"VSR-4.1-002"})
     @Test(timeout = CodecTestBase.PER_TEST_TIMEOUT_LARGE_TEST_MS)
-    @RequiresFlagsEnabled(FLAG_CODEC_AVAILABILITY)
     @ApiTest(apis = {"android.media.MediaCodec#getGloballyAvailableResources",
             "android.media.MediaCodec#getRequiredResources"})
     public void testSimpleDecodeEncodeFromSurface() throws IOException, InterruptedException {
+        mAsyncHandleEncoder = new CodecAsyncHandlerResource();
+        mAsyncHandleDecoder = new CodecAsyncHandlerResource();
         mOutputBuff = new OutputManager();
         mOutputBuff.reset();
         setUpSource(mTestFile);
@@ -171,13 +178,21 @@ public class VideoTranscoderAvailabilityTest extends CodecEncoderSurfaceTestBase
                 String.format(Locale.getDefault(),
                         "getRequiredResources() failed, encoder in %s state, decoder in %s state\n",
                         CodecState.CONFIGURED, CodecState.CONFIGURED) + mTestEnv + mTestConfig);
+        int currResourceChangeCbCountEnc =
+                ((CodecAsyncHandlerResource) mAsyncHandleEncoder).getResourceChangeCbCount();
         mEncoder.start();
+        ((CodecAsyncHandlerResource) mAsyncHandleEncoder)
+                .waitOnResourceChange(currResourceChangeCbCountEnc);
         validateGetCodecResources(List.of(Pair.create(mEncoder, CodecState.RUNNING),
                         Pair.create(mDecoder, CodecState.CONFIGURED)), GLOBAL_AVBL_RESOURCES,
                 String.format(Locale.getDefault(),
                         "getRequiredResources() failed, encoder in %s state, decoder in %s state\n",
                         CodecState.RUNNING, CodecState.CONFIGURED) + mTestEnv + mTestConfig);
+        int currResourceChangeCbCountDec =
+                ((CodecAsyncHandlerResource) mAsyncHandleDecoder).getResourceChangeCbCount();
         mDecoder.start();
+        ((CodecAsyncHandlerResource) mAsyncHandleDecoder)
+                .waitOnResourceChange(currResourceChangeCbCountDec);
         validateGetCodecResources(List.of(Pair.create(mEncoder, CodecState.RUNNING),
                         Pair.create(mDecoder, CodecState.RUNNING)), GLOBAL_AVBL_RESOURCES,
                 String.format(Locale.getDefault(),

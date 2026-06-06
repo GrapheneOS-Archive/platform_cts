@@ -20,7 +20,6 @@ import android.content.Context
 import android.os.Bundle
 import android.os.Looper
 import android.os.UserHandle
-import android.platform.test.annotations.AppModeSdkSandbox
 import android.provider.Settings
 import android.text.InputType
 import android.text.style.SuggestionSpan
@@ -36,7 +35,6 @@ import android.view.inputmethod.cts.util.InputMethodVisibilityVerifier
 import android.view.inputmethod.cts.util.TestActivity
 import android.view.inputmethod.cts.util.TestUtils.runOnMainSync
 import android.view.inputmethod.cts.util.TestUtils.waitOnMainUntil
-import android.view.inputmethod.cts.util.UnlockScreenRule
 import android.view.textservice.SentenceSuggestionsInfo
 import android.view.textservice.SpellCheckerSession
 import android.view.textservice.SpellCheckerSubtype
@@ -55,6 +53,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import com.android.bedstead.harrier.DeviceState
 import com.android.compatibility.common.util.PollingCheck
 import com.android.compatibility.common.util.SettingsStateChangerRule
 import com.android.compatibility.common.util.SystemUtil
@@ -78,11 +77,11 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.fail
 import org.junit.Assume
 import org.junit.Before
+import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.Test
 
 @MediumTest
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 class SpellCheckerTest : EndToEndImeTestBase() {
 
     private val TAG = "SpellCheckerTest"
@@ -92,9 +91,6 @@ class SpellCheckerTest : EndToEndImeTestBase() {
     private val instrumentation: Instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context: Context = instrumentation.targetContext
     private val uiDevice: UiDevice = UiDevice.getInstance(instrumentation)
-
-    @Rule
-    fun unlockScreenRule() = UnlockScreenRule()
 
     @Rule
     fun spellCheckerSettingsRule() = SettingsStateChangerRule(
@@ -796,5 +792,12 @@ class SpellCheckerTest : EndToEndImeTestBase() {
         override fun execute(r: Runnable) {
             runnables.add(r)
         }
+    }
+
+    companion object {
+        @JvmField
+        @ClassRule
+        @Rule
+        val deviceState = DeviceState()
     }
 }

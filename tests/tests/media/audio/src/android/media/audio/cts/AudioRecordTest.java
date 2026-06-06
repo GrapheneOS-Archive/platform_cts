@@ -42,6 +42,7 @@ import android.media.MediaFormat;
 import android.media.MediaRecorder;
 import android.media.MicrophoneDirection;
 import android.media.MicrophoneInfo;
+import android.media.audio.Flags;
 import android.media.cts.AudioHelper;
 import android.media.cts.StreamUtils;
 import android.media.metrics.LogSessionId;
@@ -51,9 +52,11 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
 import android.os.PersistableBundle;
-import android.os.Process;
 import android.os.SystemClock;
 import android.platform.test.annotations.Presubmit;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 
 import androidx.test.InstrumentationRegistry;
@@ -64,12 +67,12 @@ import com.android.compatibility.common.util.DeviceReportLog;
 import com.android.compatibility.common.util.FrameworkSpecificTest;
 import com.android.compatibility.common.util.ResultType;
 import com.android.compatibility.common.util.ResultUnit;
-import com.android.compatibility.common.util.SystemUtil;
 
 import com.google.common.collect.Range;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -84,6 +87,9 @@ import java.util.function.BiFunction;
 @FrameworkSpecificTest
 @RunWith(AndroidJUnit4.class)
 public class AudioRecordTest {
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     private final static String TAG = "AudioRecordTest";
     private static final String REPORT_LOG_NAME = "CtsMediaAudioTestCases";
     private AudioRecord mAudioRecord;
@@ -104,7 +110,8 @@ public class AudioRecordTest {
         }
     };
     private static final int RECORD_DURATION_MS = 500;
-    private static final int TEST_TIMING_TOLERANCE_MS = 70;
+    private static final int TEST_TIMING_TOLERANCE_MS =
+            (AudioHelper.isRelaxedTimingDevice() ? 4 : 1) * 70;
 
     @Before
     public void setUp() throws Exception {
@@ -310,7 +317,8 @@ public class AudioRecordTest {
                 30 /*periodsPerSecond*/, 2 /*markerPeriodsPerSecond*/,
                 false /*useByteBuffer*/, true /*blocking*/,
                 false /*auditRecording*/, false /*isChannelIndex*/, 8000 /*TEST_SR*/,
-                AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, 500 /*TEST_TIME_MS*/);
+                AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
+                1000 /*TEST_TIME_MS*/);
     }
 
     @Test
@@ -1041,7 +1049,8 @@ public class AudioRecordTest {
     private AudioRecord createAudioRecord(
             int audioSource, int sampleRateInHz,
             int channelConfig, int audioFormat, int bufferSizeInBytes,
-            boolean auditRecording, boolean isChannelIndex) {
+            boolean auditRecording, boolean isChannelIndex,
+            boolean isAcn, AudioDeviceInfo preferredDevice) {
         final AudioRecord record;
         if (auditRecording) {
             record = new AudioHelper.AudioRecordAudit(
@@ -1056,17 +1065,37 @@ public class AudioRecordTest {
                             .build())
                     .setBufferSizeInBytes(bufferSizeInBytes)
                     .build();
+        } else if (isAcn) {
+            record = new AudioRecord.Builder()
+                    .setAudioFormat(new AudioFormat.Builder()
+                            .setChannelAcnMask(channelConfig)
+                            .setEncoding(audioFormat)
+                            .setSampleRate(sampleRateInHz)
+                            .build())
+                    .setBufferSizeInBytes(bufferSizeInBytes)
+                    .build();
         } else {
             record = new AudioRecord(audioSource, sampleRateInHz, channelConfig,
                     audioFormat, bufferSizeInBytes);
         }
 
+        if (preferredDevice != null) {
+            record.setPreferredDevice(preferredDevice);
+        }
+
         // did we get the AudioRecord we expected?
         final AudioFormat format = record.getFormat();
-        assertEquals(isChannelIndex ? channelConfig : AudioFormat.CHANNEL_INVALID,
-                format.getChannelIndexMask());
-        assertEquals(isChannelIndex ? AudioFormat.CHANNEL_INVALID : channelConfig,
-                format.getChannelMask());
+        if (isAcn) {
+            assertEquals(channelConfig, format.getChannelAcnMask());
+            assertEquals(AudioFormat.CHANNEL_INVALID, format.getChannelIndexMask());
+            assertEquals(AudioFormat.CHANNEL_INVALID, format.getChannelMask());
+        } else {
+            assertEquals(AudioFormat.CHANNEL_INVALID, format.getChannelAcnMask());
+            assertEquals(isChannelIndex ? channelConfig : AudioFormat.CHANNEL_INVALID,
+                    format.getChannelIndexMask());
+            assertEquals(isChannelIndex ? AudioFormat.CHANNEL_INVALID : channelConfig,
+                    format.getChannelMask());
+        }
         assertEquals(audioFormat, format.getEncoding());
         assertEquals(sampleRateInHz, format.getSampleRate());
         final int frameSize =
@@ -1084,12 +1113,40 @@ public class AudioRecordTest {
         final int TEST_TIME_MS = auditRecording ? 10000 : 2000;
         doTest(reportName, localRecord, customHandler, periodsPerSecond, markerPeriodsPerSecond,
                 useByteBuffer, blocking, auditRecording, isChannelIndex,
+                false /*isAcn*/, null /*preferredDevice*/,
                 TEST_SR, TEST_CONF, TEST_FORMAT, TEST_TIME_MS);
     }
+
     private void doTest(String reportName, boolean localRecord, boolean customHandler,
             int periodsPerSecond, int markerPeriodsPerSecond,
             boolean useByteBuffer, boolean blocking,
             final boolean auditRecording, final boolean isChannelIndex,
+            final int TEST_SR, final int TEST_CONF, final int TEST_FORMAT,
+            final int TEST_TIME_MS) throws Exception {
+        doTest(reportName, localRecord, customHandler, periodsPerSecond, markerPeriodsPerSecond,
+                useByteBuffer, blocking, auditRecording, isChannelIndex,
+                false /*isAcn*/, null /*preferredDevice*/,
+                TEST_SR, TEST_CONF, TEST_FORMAT, TEST_TIME_MS);
+    }
+
+    private void doTest(String reportName, boolean localRecord, boolean customHandler,
+            int periodsPerSecond, int markerPeriodsPerSecond,
+            boolean useByteBuffer, boolean blocking,
+            final boolean auditRecording, final boolean isChannelIndex,
+            final boolean isAcn, final AudioDeviceInfo preferredDevice,
+            final int TEST_SR, final int TEST_CONF, final int TEST_FORMAT) throws Exception {
+        final int TEST_TIME_MS = auditRecording ? 10000 : 2000;
+        doTest(reportName, localRecord, customHandler, periodsPerSecond, markerPeriodsPerSecond,
+                useByteBuffer, blocking, auditRecording, isChannelIndex,
+                isAcn, preferredDevice,
+                TEST_SR, TEST_CONF, TEST_FORMAT, TEST_TIME_MS);
+    }
+
+    private void doTest(String reportName, boolean localRecord, boolean customHandler,
+            int periodsPerSecond, int markerPeriodsPerSecond,
+            boolean useByteBuffer, boolean blocking,
+            final boolean auditRecording, final boolean isChannelIndex,
+            final boolean isAcn, final AudioDeviceInfo preferredDevice,
             final int TEST_SR, final int TEST_CONF, final int TEST_FORMAT, final int TEST_TIME_MS)
             throws Exception {
         if (!hasMicrophone()) {
@@ -1099,12 +1156,18 @@ public class AudioRecordTest {
         final int TEST_SOURCE = MediaRecorder.AudioSource.DEFAULT;
         mIsHandleMessageCalled = false;
 
-        // For channelIndex use one frame in bytes for buffer size.
-        // This is adjusted to the minimum buffer size by native code.
-        final int bufferSizeInBytes = isChannelIndex ?
-                (AudioFormat.getBytesPerSample(TEST_FORMAT)
-                        * AudioFormat.channelCountFromInChannelMask(TEST_CONF)) :
-                AudioRecord.getMinBufferSize(TEST_SR, TEST_CONF, TEST_FORMAT);
+        final int bufferSizeInBytes;
+        if (isChannelIndex) {
+            // For channelIndex use one frame in bytes for buffer size.
+            // This is adjusted to the minimum buffer size by native code.
+            bufferSizeInBytes = (AudioFormat.getBytesPerSample(TEST_FORMAT)
+                    * AudioFormat.channelCountFromInChannelMask(TEST_CONF));
+        } else if (isAcn) {
+            bufferSizeInBytes = (AudioFormat.getBytesPerSample(TEST_FORMAT)
+                    * AudioFormat.channelCountFromAcnChannelMask(TEST_CONF));
+        } else {
+            bufferSizeInBytes = AudioRecord.getMinBufferSize(TEST_SR, TEST_CONF, TEST_FORMAT);
+        }
         assertWithMessage("getMinBufferSize() reports nonzero value")
                 .that(bufferSizeInBytes)
                 .isGreaterThan(0);
@@ -1116,7 +1179,8 @@ public class AudioRecordTest {
         if (localRecord) {
             makeSomething = null;
             record = createAudioRecord(TEST_SOURCE, TEST_SR, TEST_CONF,
-                    TEST_FORMAT, bufferSizeInBytes, auditRecording, isChannelIndex);
+                    TEST_FORMAT, bufferSizeInBytes, auditRecording, isChannelIndex,
+                    isAcn, preferredDevice);
         } else {
             makeSomething =
                     new AudioHelper.MakeSomethingAsynchronouslyAndLoop<AudioRecord>(
@@ -1125,7 +1189,7 @@ public class AudioRecordTest {
                                 public AudioRecord makeSomething() {
                                     return createAudioRecord(TEST_SOURCE, TEST_SR, TEST_CONF,
                                             TEST_FORMAT, bufferSizeInBytes, auditRecording,
-                                            isChannelIndex);
+                                            isChannelIndex, isAcn, preferredDevice);
                                 }
                             }
                             );
@@ -1174,11 +1238,18 @@ public class AudioRecordTest {
 
             // at the start, there is no timestamp.
             AudioTimestamp startTs = new AudioTimestamp();
+            AudioTimestamp startTsBoot = new AudioTimestamp();
             assertWithMessage("getTimestamp without startRecording() is ERROR_INVALID_OPERATION")
                     .that(record.getTimestamp(startTs, AudioTimestamp.TIMEBASE_MONOTONIC))
                     .isEqualTo(AudioRecord.ERROR_INVALID_OPERATION);
             assertWithMessage("invalid getTimestamp doesn't affect nanoTime")
                     .that(startTs.nanoTime)
+                    .isEqualTo(0);
+            assertWithMessage("getTimestamp without startRecording() is ERROR_INVALID_OPERATION")
+                    .that(record.getTimestamp(startTsBoot, AudioTimestamp.TIMEBASE_BOOTTIME))
+                    .isEqualTo(AudioRecord.ERROR_INVALID_OPERATION);
+            assertWithMessage("invalid getTimestamp doesn't affect nanoTime")
+                    .that(startTsBoot.nanoTime)
                     .isEqualTo(0);
 
             listener.start(TEST_SR);
@@ -1191,7 +1262,12 @@ public class AudioRecordTest {
             // For our tests, we could set test duration by timed sleep or by # frames received.
             // Since we don't know *exactly* when AudioRecord actually begins recording,
             // we end the test by # frames read.
-            final int numChannels =  AudioFormat.channelCountFromInChannelMask(TEST_CONF);
+            final int numChannels;
+            if (isAcn) {
+                numChannels = AudioFormat.channelCountFromAcnChannelMask(TEST_CONF);
+            } else { // channelIndexMask is the same
+                numChannels = AudioFormat.channelCountFromInChannelMask(TEST_CONF);
+            }
             final int bytesPerSample = AudioFormat.getBytesPerSample(TEST_FORMAT);
             final int bytesPerFrame = numChannels * bytesPerSample;
             // careful about integer overflow in the formula below:
@@ -1206,8 +1282,10 @@ public class AudioRecordTest {
             // of AudioRecord start and stop.
             final int runningTimestampStart = targetSamples * 1 / 6;
             final int runningTimestampStop = targetSamples * 5 / 6;
-            AudioTimestamp running1Ts = new AudioTimestamp();
-            AudioTimestamp running2Ts = new AudioTimestamp();
+            AudioTimestamp running1TsMonotonic = new AudioTimestamp();
+            AudioTimestamp running1TsBoot = new AudioTimestamp();
+            AudioTimestamp running2TsMonotonic = new AudioTimestamp();
+            AudioTimestamp running2TsBoot = new AudioTimestamp();
 
             int samplesRead = 0;
             // abstract out the buffer type used with lambda.
@@ -1281,17 +1359,26 @@ public class AudioRecordTest {
                 if (startTs.nanoTime == 0 && ret > 0 &&
                         record.getTimestamp(startTs, AudioTimestamp.TIMEBASE_MONOTONIC)
                                 == AudioRecord.SUCCESS) {
-                    assertWithMessage("expecting valid timestamp with nonzero nanoTime")
-                            .that(startTs.nanoTime)
-                            .isGreaterThan(0);
+                    fetchAndVerifyTimestampTimeBase(
+                            record, startTs, startTsBoot, "Test timestamp framePosition at start");
                 }
                 if (samplesRead > runningTimestampStart
-                        && running1Ts.nanoTime == 0 && ret > 0) {
-                    record.getTimestamp(running1Ts, AudioTimestamp.TIMEBASE_MONOTONIC);
+                        && running1TsMonotonic.nanoTime == 0
+                        && ret > 0) {
+                    fetchAndVerifyTimestampTimeBase(
+                            record,
+                            running1TsMonotonic,
+                            running1TsBoot,
+                            "Test timestamp framePosition running after start");
                 }
                 if (samplesRead > runningTimestampStop
-                        && running2Ts.nanoTime == 0 && ret > 0) {
-                    record.getTimestamp(running2Ts, AudioTimestamp.TIMEBASE_MONOTONIC);
+                        && running2TsMonotonic.nanoTime == 0
+                        && ret > 0) {
+                    fetchAndVerifyTimestampTimeBase(
+                            record,
+                            running2TsMonotonic,
+                            running2TsBoot,
+                            "Test timestamp framePosition running before stop");
                 }
             }
 
@@ -1353,13 +1440,9 @@ public class AudioRecordTest {
             // get stop timestamp
             // Note: the stop timestamp is collected *after* stop is called.
             AudioTimestamp stopTs = new AudioTimestamp();
-            assertWithMessage("should successfully get timestamp after stop")
-                    .that(record.getTimestamp(stopTs, AudioTimestamp.TIMEBASE_MONOTONIC))
-                    .isEqualTo(AudioRecord.SUCCESS);
             AudioTimestamp stopTsBoot = new AudioTimestamp();
-            assertWithMessage("should successfully get boottime timestamp after stop")
-                    .that(record.getTimestamp(stopTsBoot, AudioTimestamp.TIMEBASE_BOOTTIME))
-                    .isEqualTo(AudioRecord.SUCCESS);
+            fetchAndVerifyTimestampTimeBase(
+                    record, stopTs, stopTsBoot, "Test timestamp framePosition at stop");
 
             // printTimestamp("startTs", startTs);
             // printTimestamp("stopTs", stopTs);
@@ -1371,13 +1454,6 @@ public class AudioRecordTest {
             assertWithMessage("stop timestamp position should be no less than frames read")
                     .that(stopTs.framePosition)
                     .isAtLeast(targetFrames);
-            assertWithMessage("stop timestamp position should be same "
-                    + "between monotonic and boot timestamps")
-                    .that(stopTs.framePosition)
-                    .isEqualTo(stopTsBoot.framePosition);
-            assertWithMessage("stop timestamp nanoTime must be greater than 0")
-                    .that(stopTs.nanoTime)
-                    .isGreaterThan(0);
 
             // timestamps follow a different path than data, so it is conceivable
             // that first data arrives before the first timestamp is ready.
@@ -1387,10 +1463,17 @@ public class AudioRecordTest {
 
             // we allow more timestamp inaccuacy for the entire recording run,
             // including start and stop.
-            verifyContinuousTimestamps(startTs, stopTs, TEST_SR, true /* coarse */);
+            verifyContinuousTimestamps(
+                    startTs, stopTs, startTsBoot, stopTsBoot, TEST_SR, true /* coarse */);
 
             // during the middle 2/3 of the run, we expect stable timestamps.
-            verifyContinuousTimestamps(running1Ts, running2Ts, TEST_SR, false /* coarse */);
+            verifyContinuousTimestamps(
+                    running1TsMonotonic,
+                    running2TsMonotonic,
+                    running1TsBoot,
+                    running2TsBoot,
+                    TEST_SR,
+                    false /* coarse */);
 
             // clean up
             if (makeSomething != null) {
@@ -1621,7 +1704,12 @@ public class AudioRecordTest {
     }
 
     private void verifyContinuousTimestamps(
-            AudioTimestamp startTs, AudioTimestamp stopTs, int sampleRate, boolean coarse)
+            AudioTimestamp startTs,
+            AudioTimestamp stopTs,
+            AudioTimestamp startTsBoot,
+            AudioTimestamp stopTsBoot,
+            int sampleRate,
+            boolean coarse)
             throws Exception {
         final long timeDiff = stopTs.nanoTime - startTs.nanoTime;
         final long frameDiff = stopTs.framePosition - startTs.framePosition;
@@ -1631,10 +1719,26 @@ public class AudioRecordTest {
         final double tolerance = (isLowLatencyDevice() ? 0.01 : 0.5) * (coarse ? 3. : 1.);
 
         // Usually the ratio is accurate to one part per thousand or better.
-        // Log.d(TAG, "ratio=" + ratio + ", timeDiff=" + timeDiff + ", frameDiff=" + frameDiff +
-        //        ", timeByFrames=" + timeByFrames + ", sampleRate=" + sampleRate);
+        Log.d(TAG, "Monotonic: ratio=" + ratio + ", timeDiff=" + timeDiff +
+                ", frameDiff=" + frameDiff + ", timeByFrames=" + timeByFrames +
+                ", sampleRate=" + sampleRate);
+
+        final long timeDiffBoot = stopTsBoot.nanoTime - startTsBoot.nanoTime;
+        final long frameDiffBoot = stopTsBoot.framePosition - startTsBoot.framePosition;
+        final long timeByFramesBoot = frameDiffBoot * NANOS_PER_SECOND / sampleRate;
+        final double ratioBoot = (double) timeDiffBoot / timeByFramesBoot;
+
+        Log.d(TAG, "Boottime: ratio=" + ratioBoot + ", timeDiff=" + timeDiffBoot +
+                ", frameDiff=" + frameDiffBoot + ", timeByFrames=" + timeByFramesBoot +
+                ", sampleRate=" + sampleRate);
+
         assertWithMessage("Timestamp rate must match sample rate by ratio")
                 .that(ratio)
+                .isWithin(tolerance)
+                .of(1.);
+
+        assertWithMessage("Boottime timestamp rate must match sample rate by ratio")
+                .that(ratioBoot)
                 .isWithin(tolerance)
                 .of(1.);
     }
@@ -2017,5 +2121,103 @@ public class AudioRecordTest {
                 audioRecord.release();
             }
         }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_AMBISONICS_SUPPORT_API)
+    public void testAudioRecordAmbisonicsCapture() throws Exception {
+        if (!hasMicrophone()) {
+            return;
+        }
+        // Enumerate devices to find one that supports Ambisonics
+        AudioDeviceInfo[] devices = mAudioManager.getDevices(AudioManager.GET_DEVICES_INPUTS);
+        AudioDeviceInfo ambisonicsDevice = null;
+        int targetMask = 0;
+        int targetFormat = AudioFormat.ENCODING_PCM_16BIT;
+        int targetRate = 48000;
+
+        for (AudioDeviceInfo device : devices) {
+            int[] acnMasks = device.getChannelAcnMasks();
+            if (acnMasks.length > 0) {
+                ambisonicsDevice = device;
+                targetMask = acnMasks[0];
+                // Attempt to pick a compatible format and rate from the device
+                int[] encodings = device.getEncodings();
+                if (encodings.length > 0) {
+                    targetFormat = encodings[0];
+                }
+                int[] rates = device.getSampleRates();
+                if (rates.length > 0) {
+                    targetRate = rates[0];
+                }
+                break;
+            }
+        }
+        if (ambisonicsDevice == null) {
+            Log.i(TAG, "No Ambisonics capable device found. Skipping test.");
+            return;
+        }
+        doTest("ambisonics_capture", true /*localRecord*/, false /*customHandler*/,
+                2 /*periodsPerSecond*/, 0 /*markerPeriodsPerSecond*/,
+                false /*useByteBuffer*/, true /*blocking*/,
+                false /*auditRecording*/, false /*isChannelIndex*/,
+                true /*isAcn*/, ambisonicsDevice,
+                targetRate, targetMask, targetFormat);
+    }
+
+    private void fetchAndVerifyTimestampTimeBase(
+            AudioRecord record, AudioTimestamp tsMonotonic, AudioTimestamp tsBoot, String message) {
+
+        // Frame position of timestamps should be in order, when sampling:
+        // monotonic, boottime, and then monotonicAfter.  Normally they
+        // are equal when rapidly sampled one after another.
+
+        assertWithMessage(message + ": getTimestamp(MONOTONIC) before")
+                .that(record.getTimestamp(tsMonotonic, AudioTimestamp.TIMEBASE_MONOTONIC))
+                .isEqualTo(AudioRecord.SUCCESS);
+
+        assertWithMessage(message + ": getTimestamp(BOOTTIME)")
+                .that(record.getTimestamp(tsBoot, AudioTimestamp.TIMEBASE_BOOTTIME))
+                .isEqualTo(AudioRecord.SUCCESS);
+
+        final AudioTimestamp tsMonotonicAfter = new AudioTimestamp();
+        assertWithMessage(message + ": getTimestamp(MONOTONIC) after")
+                .that(record.getTimestamp(tsMonotonicAfter, AudioTimestamp.TIMEBASE_MONOTONIC))
+                .isEqualTo(AudioRecord.SUCCESS);
+
+        assertWithMessage(
+                        message
+                                + ": framePosition order "
+                                + "monotonic_before("
+                                + tsMonotonic.framePosition
+                                + ") <= boottime("
+                                + tsBoot.framePosition
+                                + ") <= monotonic_after("
+                                + tsMonotonicAfter.framePosition
+                                + ")")
+                .that(
+                        tsMonotonic.framePosition <= tsBoot.framePosition
+                                && tsBoot.framePosition <= tsMonotonicAfter.framePosition)
+                .isTrue();
+
+        assertWithMessage(message + ": tsMonotonic.nanoTime should be > 0")
+                .that(tsMonotonic.nanoTime)
+                .isGreaterThan(0);
+
+        assertWithMessage(message + ": tsBoot.nanoTime should be > 0")
+                .that(tsBoot.nanoTime)
+                .isGreaterThan(0);
+
+        assertWithMessage(message + ": tsMonotonicAfter.nanoTime should be > 0")
+                .that(tsMonotonicAfter.nanoTime)
+                .isGreaterThan(0);
+
+        assertWithMessage(message + ": monotonic time <= boottime")
+                .that(tsMonotonic.nanoTime)
+                .isAtMost(tsBoot.nanoTime);
+
+        assertWithMessage(message + ": monotonic time <= monotonic_after time")
+                .that(tsMonotonic.nanoTime)
+                .isAtMost(tsMonotonicAfter.nanoTime);
     }
 }

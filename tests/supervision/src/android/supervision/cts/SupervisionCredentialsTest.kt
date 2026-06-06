@@ -20,32 +20,35 @@ import android.Manifest.permission.CREATE_USERS
 import android.Manifest.permission.MANAGE_USERS
 import android.Manifest.permission.QUERY_USERS
 import android.app.supervision.flags.Flags
+import android.content.Intent
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import com.android.activitycontext.ActivityContext
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.annotations.RequireNotAutomotive
 import com.android.bedstead.harrier.annotations.RequireNotTv
 import com.android.bedstead.harrier.annotations.RequireNotWatch
-import com.android.bedstead.multiuser.annotations.RequireMultiUserSupport
 import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission
 import com.android.bedstead.permissions.annotations.EnsureHasPermission
 import com.android.compatibility.common.util.ApiTest
+import com.android.eventlib.truth.EventLogsSubject.assertThat
 import com.android.xts.root.annotations.RequireRootInstrumentation
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
+import kotlin.test.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
-@RequireFlagsEnabled(
-    Flags.FLAG_SUPERVISION_MANAGER_APIS,
-    android.multiuser.Flags.FLAG_ALLOW_SUPERVISING_PROFILE,
-)
+@RequireFlagsEnabled(Flags.FLAG_SUPERVISION_MANAGER_APIS)
 @RequireNotAutomotive(reason = "Supervision credentials are only supported on phones and tablets")
 @RequireNotWatch(reason = "Supervision credentials are only supported on phones and tablets")
 @RequireNotTv(reason = "Supervision credentials are only supported on phones and tablets")
 @ApiTest(
-    apis =
-        ["android.app.supervision.SupervisionManager#createConfirmSupervisionCredentialsIntent"]
+    apis = ["android.app.supervision.SupervisionManager#createConfirmSupervisionCredentialsIntent"]
 )
 class SupervisionCredentialsTest : BaseSupervisionTest() {
 
@@ -53,17 +56,13 @@ class SupervisionCredentialsTest : BaseSupervisionTest() {
     @EnsureHasPermission(MANAGE_USERS)
     @RequireRootInstrumentation(reason = "Use of MANAGE_USERS")
     fun createConfirmSupervisionCredentialsIntent_hasManageUsersPermission_returnsValidIntent() {
-        withSupervisingUser {
-            verifyCreateConfirmSupervisionCredentialsIntentIsValid()
-        }
+        withSupervisingUser { verifyCreateConfirmSupervisionCredentialsIntentIsValid() }
     }
 
     @Test
     @EnsureHasPermission(QUERY_USERS)
     fun createConfirmSupervisionCredentialsIntent_hasQueryUsersPermission_returnsValidIntent() {
-        withSupervisingUser {
-            verifyCreateConfirmSupervisionCredentialsIntentIsValid()
-        }
+        withSupervisingUser { verifyCreateConfirmSupervisionCredentialsIntentIsValid() }
     }
 
     @Test
@@ -75,7 +74,6 @@ class SupervisionCredentialsTest : BaseSupervisionTest() {
     }
 
     @Test
-    @RequireMultiUserSupport
     @EnsureHasPermission(QUERY_USERS, CREATE_USERS)
     fun createConfirmSupervisionCredentialsIntent_supervisionNotEnabled_returnsNull() {
         withSupervisingUser(supervisionEnabled = false) {
@@ -91,11 +89,74 @@ class SupervisionCredentialsTest : BaseSupervisionTest() {
     }
 
     @Test
-    @RequireMultiUserSupport
     @EnsureHasPermission(QUERY_USERS, CREATE_USERS)
     fun createConfirmSupervisionCredentialsIntent_supervisingUserMissingSecureLock_returnsNull() {
         withSupervisingUser(hasPin = false) {
             verifyCreateConfirmSupervisionCredentialsIntentIsNull()
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis = ["android.app.supervision.SupervisionManager#ACTION_CONFIRM_SUPERVISION_APPROVAL"]
+    )
+    @RequireFlagsEnabled(Flags.FLAG_ENABLE_CONFIRM_SUPERVISION_APPROVAL_API)
+    @EnsureHasPermission(QUERY_USERS, CREATE_USERS)
+    fun supervisionCredentialsNotSet_singleApprovalMethod_launchApprovalActivity() {
+        withSupervisionApps(1) { apps ->
+            withSupervisingUser(hasPin = false) {
+                val intent =
+                    supervisionManager.createConfirmSupervisionCredentialsIntent()
+                        ?: fail("createConfirmSupervisionCredentialsIntent() returned null")
+
+                startActivityForResult(intent) {
+                    val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+                    val testSupervisionAppButton =
+                        device.wait(
+                            Until.findObject(
+                                By.res("android:id/title").text("Test Supervision App")
+                            ),
+                            UI_TIMEOUT_MS,
+                        ) ?: fail("Test Supervision App option is missing")
+                    testSupervisionAppButton.click()
+                }
+            }
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis = ["android.app.supervision.SupervisionManager#ACTION_CONFIRM_SUPERVISION_APPROVAL"]
+    )
+    @RequireFlagsEnabled(Flags.FLAG_ENABLE_CONFIRM_SUPERVISION_APPROVAL_API)
+    @EnsureHasPermission(QUERY_USERS, CREATE_USERS)
+    fun supervisionCredentialsSet_otherApprovalMethodsAvailable_launchApprovalActivity() {
+        withSupervisionApps(1) { apps ->
+            withSupervisingUser(hasPin = true) {
+                val intent =
+                    supervisionManager.createConfirmSupervisionCredentialsIntent()
+                        ?: fail("createConfirmSupervisionCredentialsIntent() returned null")
+                startActivityForResult(intent) {
+                    // Verify other options button is present and click on it
+                    val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+                    val otherOptionsButton =
+                        device.wait(
+                            Until.findObject(By.res("com.android.settings:id/other_options")),
+                            UI_TIMEOUT_MS,
+                        ) ?: fail("Other options button is missing")
+                    otherOptionsButton.click()
+
+                    // Verify Test Supervision App option is present and click on it
+                    val testSupervisionAppButton =
+                        device.wait(
+                            Until.findObject(
+                                By.res("android:id/title").text("Test Supervision App")
+                            ),
+                            UI_TIMEOUT_MS,
+                        ) ?: fail("Test Supervision App option is missing")
+                    testSupervisionAppButton.click()
+                }
+            }
         }
     }
 
@@ -110,9 +171,27 @@ class SupervisionCredentialsTest : BaseSupervisionTest() {
         assertThat(intent).isNull()
     }
 
+    private fun startActivityForResult(intent: Intent, action: () -> Unit) {
+        val requestCode = 123
+        ActivityContext.runWithContext(
+            { activity -> activity.startActivityForResult(intent, requestCode) },
+            { activity ->
+                action()
+
+                try {
+                    val result = activity.blockForActivityResult()
+                    assertThat(result.requestCode).isEqualTo(requestCode)
+                } catch (e: InterruptedException) {
+                    throw AssertionError(e.message)
+                }
+            },
+        )
+    }
+
     companion object {
         private const val ACTION_CONFIRM_SUPERVISION_CREDENTIALS =
             "android.app.supervision.action.CONFIRM_SUPERVISION_CREDENTIALS"
         private const val APPLICATION_PACKAGE = "com.android.settings"
+        private const val UI_TIMEOUT_MS = 5000L
     }
 }

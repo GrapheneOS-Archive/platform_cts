@@ -22,6 +22,7 @@ import static android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP;
 import static android.content.Intent.FLAG_ACTIVITY_MULTIPLE_TASK;
 import static android.content.Intent.FLAG_ACTIVITY_NEW_TASK;
 import static android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT;
+import static android.server.wm.StateLogger.logAlways;
 import static android.server.wm.activity.lifecycle.LifecycleConstants.EXTRA_FINISH_IN_ON_RESUME;
 import static android.server.wm.activity.lifecycle.LifecycleConstants.EXTRA_SKIP_TOP_RESUMED_STATE;
 import static android.server.wm.activity.lifecycle.LifecycleConstants.ON_ACTIVITY_RESULT;
@@ -62,6 +63,7 @@ import android.app.Activity;
 import android.app.ActivityOptions;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.graphics.Rect;
 import android.os.SystemClock;
 import android.platform.test.annotations.Presubmit;
 import android.server.wm.LockScreenSession;
@@ -70,6 +72,8 @@ import android.server.wm.WindowManagerState.Task;
 import android.util.Pair;
 
 import androidx.test.filters.MediumTest;
+
+import com.android.compatibility.common.util.ApiTest;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -177,10 +181,10 @@ public class ActivityLifecycleTopResumedStateTests extends ActivityLifecycleClie
                 transition(firstActivityClass, ON_TOP_POSITION_LOST)),
                 "launchOnTop");
 
-        // Wait 5 seconds more to make sure that no new messages received after top resumed state
+        // Wait 1 second more to make sure that no new messages received after top resumed state
         // released by the slow activity
         getTransitionLog().clear();
-        Thread.sleep(5000);
+        Thread.sleep(1000);
         assertEmptySequence(firstActivityClass, getTransitionLog(),
                 "topStateLossTimeout");
         assertEmptySequence(secondActivityClass, getTransitionLog(),
@@ -639,10 +643,10 @@ public class ActivityLifecycleTopResumedStateTests extends ActivityLifecycleClie
                 transition(slowActivityClass, ON_TOP_POSITION_LOST)),
                 "tapOnTask");
 
-        // Wait 5 seconds more to make sure that no new messages received after top resumed state
+        // Wait 1 second more to make sure that no new messages received after top resumed state
         // released by the slow activity
         getTransitionLog().clear();
-        Thread.sleep(5000);
+        Thread.sleep(1000);
         assertEmptySequence(slowActivityClass, getTransitionLog(),
                 "topStateLossTimeout");
         assertEmptySequence(secondActivityClass, getTransitionLog(),
@@ -810,9 +814,9 @@ public class ActivityLifecycleTopResumedStateTests extends ActivityLifecycleClie
         // Secondary display was removed - activity will be moved to the default display
         waitForActivityTransitions(SingleTopActivity.class,
                 getRelaunchSequence(ON_TOP_POSITION_GAINED));
-        assertOrder(getTransitionLog(), Arrays.asList(
-                transition(SingleTopActivity.class, ON_TOP_POSITION_LOST),
-                transition(SingleTopActivity.class, ON_TOP_POSITION_GAINED)),
+        assertOrder(
+                getTransitionLog(),
+                Arrays.asList(transition(SingleTopActivity.class, ON_TOP_POSITION_LOST)),
                 "hostingDisplayRemoved");
     }
 
@@ -1016,10 +1020,10 @@ public class ActivityLifecycleTopResumedStateTests extends ActivityLifecycleClie
                 transition(defaultActivityClass, ON_TOP_POSITION_LOST)),
                 "tapOnDifferentDisplay");
 
-        // Wait 5 seconds more to make sure that no new messages received after top resumed state
+        // Wait 1 second more to make sure that no new messages received after top resumed state
         // released by the slow activity
         getTransitionLog().clear();
-        SystemClock.sleep(5000);
+        SystemClock.sleep(1000);
         assertEmptySequence(defaultActivityClass, getTransitionLog(),
                 "topStateLossTimeout");
         assertEmptySequence(secondActivityClass, getTransitionLog(),
@@ -1171,47 +1175,39 @@ public class ActivityLifecycleTopResumedStateTests extends ActivityLifecycleClie
                 "finishPip");
     }
 
+    @ApiTest(apis = {"android.app.Activity#onTopResumedActivityChanged"})
     @Test
-    public void testTopPositionForAlwaysFocusableActivityInPip() throws Exception {
-        assumeTrue(supportsPip());
+    public void testNoTopPositionChangeOnNavBarTouch() throws Exception {
+        // 1. Ensure the device is in gesture nav mode
+        enableAndAssumeGestureNavigationMode();
 
-        // Launch first activity
-        final Activity activity = launchActivityAndWait(CallbackTrackingActivity.class);
+        // 2. Start a fullscreen activity and ensure it is the top resumed activity
+        Activity activity = launchActivityAndWait(CallbackTrackingActivity.class);
+        waitAndAssertActivityStates(state(activity, ON_TOP_POSITION_GAINED));
 
-        // Clear the log before launching to Pip
+        mInstrumentation.getUiAutomation().syncInputTransactions();
         getTransitionLog().clear();
 
-        // Launch Pip-capable activity and enter Pip immediately
-        final Activity pipActivity = new Launcher(PipActivity.class)
-                .setExtraFlags(EXTRA_ENTER_PIP)
-                .setExpectedState(ON_PAUSE)
-                .launch();
+        // 3. Touch the navbar
+        mWmState.computeState();
+        List<WindowManagerState.WindowState> navWindows =
+                mWmState.getNavBarWindowsOnDisplay(getMainDisplayId());
+        Rect bounds = navWindows.get(0).getFrame();
+        logAlways("navbar bounds=" + bounds);
+        // Tap in the nav bar area
+        tapOnDisplaySync(
+                bounds.left + (bounds.width() / 2),
+                bounds.bottom - (bounds.height() / 30),
+                getMainDisplayId());
 
-        // Launch always focusable activity into PiP
+        // Wait a bit to ensure no lifecycle changes are triggered.
+        SystemClock.sleep(500);
 
-        // Notice that do not clear the lifecycle log here, because it may clear the event
-        // ON_TOP_POSITION_LOST of CallbackTrackingActivity if PipMenuActivity is started earlier.
-        final Activity alwaysFocusableActivity =
-                launchActivityAndWait(AlwaysFocusablePipActivity.class);
-        waitAndAssertActivityStates(state(pipActivity, ON_STOP),
-                state(activity, ON_TOP_POSITION_LOST));
-        assertOrder(getTransitionLog(), Arrays.asList(
-                transition(CallbackTrackingActivity.class, ON_TOP_POSITION_LOST),
-                transition(AlwaysFocusablePipActivity.class, ON_TOP_POSITION_GAINED)),
-                "launchAlwaysFocusablePip");
-
-        // Finish always focusable activity - top position should go back to fullscreen activity
-        getTransitionLog().clear();
-        alwaysFocusableActivity.finish();
-
-        waitAndAssertActivityStates(state(alwaysFocusableActivity, ON_DESTROY),
-                state(activity, ON_TOP_POSITION_GAINED), state(pipActivity, ON_PAUSE));
-        assertResumeToDestroySequence(AlwaysFocusablePipActivity.class,
-                getTransitionLog());
-        assertOrder(getTransitionLog(), Arrays.asList(
-                transition(AlwaysFocusablePipActivity.class, ON_TOP_POSITION_LOST),
-                transition(CallbackTrackingActivity.class, ON_TOP_POSITION_GAINED)),
-                "finishAlwaysFocusablePip");
+        // 4. Ensure there is no Activity#onTopResumedActivityChanged event
+        assertEmptySequence(
+                CallbackTrackingActivity.class,
+                getTransitionLog(),
+                "Touching the navigation bar should not trigger onTopResumedActivityChanged");
     }
 
     public static class NoRelaunchCallbackTrackingActivity extends CallbackTrackingActivity {}

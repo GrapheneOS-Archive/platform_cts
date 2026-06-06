@@ -13,7 +13,7 @@
 // limitations under the License.
 package {
     default_applicable_licenses: ["Android-Apache-2.0"],
-    default_team: "trendy_team_framework_bpm",
+    default_team: "trendy_team_android_parental_controls",
 }
 
 java_test_host {
@@ -46,10 +46,6 @@ java_test_host {
         ":CtsAppBindingService6",
         ":CtsAppBindingService7",
         ":CtsAppBindingServiceB",
-        ":CtsAppBindingServiceSupervision1",
-        ":CtsAppBindingServiceSupervision2",
-        ":CtsAppBindingServiceSupervision3",
-        ":CtsAppBindingServiceSupervision4",
-        ":CtsAppBindingServiceSupervision5",
     ],
+    enable_static_aconfig_pb: true,
 }

@@ -28,6 +28,8 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -78,9 +80,11 @@ import android.media.MediaCodecList;
 import android.media.MediaFormat;
 import android.media.MediaMuxer;
 import android.media.MediaRecorder;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.ConditionVariable;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
@@ -105,6 +109,7 @@ import androidx.annotation.RequiresApi;
 import androidx.test.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.ReportLog.Metric;
+import com.android.cts.backportedfixes.BackportedFixVerifier;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.camera.performance.CameraTestInstrumentation;
 import com.android.cts.verifier.camera.performance.CameraTestInstrumentation.MetricListener;
@@ -126,7 +131,9 @@ import org.junit.runner.Result;
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.ServerSocket;
@@ -151,6 +158,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingDeque;
@@ -211,6 +219,7 @@ public class ItsService extends Service implements SensorEventListener {
     public static final String REGION_AF_KEY = "af";
     public static final String LOCK_AE_KEY = "aeLock";
     public static final String LOCK_AWB_KEY = "awbLock";
+    public static final String ALLOW_AF_NOT_FOCUS_LOCKED_KEY = "allowAFNotFocusLocked";
     public static final String TRIGGER_KEY = "triggers";
     public static final String PHYSICAL_ID_KEY = "physicalId";
     public static final String TRIGGER_AE_KEY = "ae";
@@ -303,6 +312,7 @@ public class ItsService extends Service implements SensorEventListener {
     private AtomicInteger mCountRawOrDng = new AtomicInteger();
     private AtomicInteger mCountRaw10 = new AtomicInteger();
     private AtomicInteger mCountRaw12 = new AtomicInteger();
+    private AtomicInteger mCountRaw14 = new AtomicInteger();
     private AtomicInteger mCountJpg = new AtomicInteger();
     private AtomicInteger mCountYuv = new AtomicInteger();
     private AtomicInteger mCountCapRes = new AtomicInteger();
@@ -339,6 +349,7 @@ public class ItsService extends Service implements SensorEventListener {
     private volatile boolean mDoAE = true;
     private volatile boolean mDoAF = true;
     private volatile boolean mSend3AResults = true;
+    private volatile boolean mAllowAFNotFocusLocked = false;
     private final LinkedBlockingQueue<String> unavailableEventQueue = new LinkedBlockingQueue<>();
     private final LinkedBlockingQueue<Pair<String, String>> unavailablePhysicalCamEventQueue =
                 new LinkedBlockingQueue<>();
@@ -560,7 +571,10 @@ public class ItsService extends Service implements SensorEventListener {
                     JSONObject obj = new JSONObject();
                     JSONArray jcaCapturePaths = new JSONArray(intent.getStringArrayListExtra(
                             ItsTestActivity.JCA_CAPTURE_PATHS_TAG));
+                    JSONArray jcaCaptureUris = new JSONArray(intent.getStringArrayListExtra(
+                            ItsTestActivity.JCA_CAPTURE_URIS_TAG));
                     obj.put(ItsTestActivity.JCA_CAPTURE_PATHS_TAG, jcaCapturePaths);
+                    obj.put(ItsTestActivity.JCA_CAPTURE_URIS_TAG, jcaCaptureUris);
                     Logt.i(TAG, "Sending JCA capture paths: " + obj.toString());
                     mSocketRunnableObj.sendResponse(
                             ItsTestActivity.JCA_CAPTURE_PATHS_TAG,
@@ -987,154 +1001,155 @@ public class ItsService extends Service implements SensorEventListener {
                 Logt.e(TAG, "Default language is not set to " + Locale.US + "!");
                 stopSelf();
             }
+            Logt.i(TAG, "cmd: " + cmd);
 
             // Each command is a serialized JSON object.
             try {
                 JSONObject cmdObj = new JSONObject(cmd);
-                Logt.i(TAG, "Start processing command: " + cmdObj.getString("cmdName"));
-                if ("open".equals(cmdObj.getString("cmdName"))) {
-                    String cameraId = cmdObj.getString("cameraId");
-                    openCameraDevice(cameraId, cmdObj);
-                } else if ("close".equals(cmdObj.getString("cmdName"))) {
-                    closeCameraDevice();
-                } else if ("getCameraProperties".equals(cmdObj.getString("cmdName"))) {
-                    doGetProps();
-                } else if ("getCameraPropertiesById".equals(cmdObj.getString("cmdName"))) {
-                    doGetPropsById(cmdObj);
-                } else if ("startSensorEvents".equals(cmdObj.getString("cmdName"))) {
-                    doStartSensorEvents();
-                } else if ("checkSensorExistence".equals(cmdObj.getString("cmdName"))) {
-                    doCheckSensorExistence();
-                } else if ("getSensorEvents".equals(cmdObj.getString("cmdName"))) {
-                    doGetSensorEvents();
-                } else if ("do3A".equals(cmdObj.getString("cmdName"))) {
-                    do3A(cmdObj);
-                } else if ("doCapture".equals(cmdObj.getString("cmdName"))) {
-                    doCapture(cmdObj);
-                } else if ("doVibrate".equals(cmdObj.getString("cmdName"))) {
-                    doVibrate(cmdObj);
-                } else if ("setAudioRestriction".equals(cmdObj.getString("cmdName"))) {
-                    doSetAudioRestriction(cmdObj);
-                } else if ("getCameraIds".equals(cmdObj.getString("cmdName"))) {
-                    doGetCameraIds();
-                } else if ("doReprocessCapture".equals(cmdObj.getString("cmdName"))) {
-                    doReprocessCapture(cmdObj);
-                } else if ("getItsVersion".equals(cmdObj.getString("cmdName"))) {
-                    mSocketRunnableObj.sendResponse("ItsVersion", ITS_SERVICE_VERSION);
-                } else if ("isStreamCombinationSupported".equals(cmdObj.getString("cmdName"))) {
-                    doCheckStreamCombination(cmdObj);
-                } else if ("getCameraSessionProperties".equals(cmdObj.getString("cmdName"))) {
-                    doGetSessionProps(cmdObj);
-                } else if ("isCameraPrivacyModeSupported".equals(cmdObj.getString("cmdName"))) {
-                    doCheckCameraPrivacyModeSupport();
-                } else if ("isPrimaryCamera".equals(cmdObj.getString("cmdName"))) {
-                    String cameraId = cmdObj.getString("cameraId");
-                    doCheckPrimaryCamera(cameraId);
-                } else if ("isPerformanceClass".equals(cmdObj.getString("cmdName"))) {
-                    doCheckPerformanceClass();
-                } else if ("isVicPerformanceClass".equals(cmdObj.getString("cmdName"))) {
-                    doCheckVicPerformanceClass();
-                } else if ("measureCameraLaunchMs".equals(cmdObj.getString("cmdName"))) {
-                    String cameraId = cmdObj.getString("cameraId");
-                    doMeasureCameraLaunchMs(cameraId);
-                } else if ("measureCamera1080pJpegCaptureMs".equals(cmdObj.getString("cmdName"))) {
-                    String cameraId = cmdObj.getString("cameraId");
-                    doMeasureCamera1080pJpegCaptureMs(cameraId);
-                } else if ("getSupportedVideoQualities".equals(cmdObj.getString("cmdName"))) {
-                    String cameraId = cmdObj.getString("cameraId");
-                    doGetSupportedVideoQualities(cameraId);
-                } else if ("doGetSupportedVideoSizesCapped".equals(cmdObj.getString("cmdName"))) {
-                    String cameraId = cmdObj.getString("cameraId");
-                    doGetSupportedVideoSizesCapped(cameraId);
-                } else if ("getSupportedPreviewSizes".equals(cmdObj.getString("cmdName"))) {
-                    boolean filterRecordable = cmdObj.optBoolean("filter_recordable", false);
-                    doGetSupportedPreviewSizes(filterRecordable);
-                } else if ("getQueryableStreamCombinations".equals(cmdObj.getString("cmdName"))) {
-                    doGetQueryableStreamCombinations();
-                } else if ("getSupportedExtensions".equals(cmdObj.getString("cmdName"))) {
-                    String cameraId = cmdObj.getString("cameraId");
-                    doGetSupportedExtensions(cameraId);
-                } else if ("getSupportedExtensionSizes".equals(cmdObj.getString("cmdName"))) {
-                    String cameraId = cmdObj.getString("cameraId");
-                    int extension = cmdObj.getInt("extension");
-                    int format = cmdObj.getInt("format");
-                    doGetSupportedExtensionSizes(cameraId, extension, format);
-                } else if ("getSupportedExtensionPreviewSizes"
-                        .equals(cmdObj.getString("cmdName"))) {
-                    String cameraId = cmdObj.getString("cameraId");
-                    int extension = cmdObj.getInt("extension");
-                    doGetSupportedExtensionPreviewSizes(cameraId, extension);
-                } else if ("doBasicRecording".equals(cmdObj.getString("cmdName"))) {
-                    String cameraId = cmdObj.getString("cameraId");
-                    int profileId = cmdObj.getInt("profileId");
-                    String quality = cmdObj.getString("quality");
-                    int recordingDuration = cmdObj.getInt("recordingDuration");
-                    int videoStabilizationMode = cmdObj.getInt("videoStabilizationMode");
-                    boolean hlg10Enabled = cmdObj.getBoolean("hlg10Enabled");
-                    double zoomRatio = cmdObj.optDouble("zoomRatio");
-                    int aeTargetFpsMin = cmdObj.optInt("aeTargetFpsMin");
-                    int aeTargetFpsMax = cmdObj.optInt("aeTargetFpsMax");
-                    int aeAntibandingMode = cmdObj.optInt("aeAntibandingMode", -1);
-                    int faceDetectMode = cmdObj.optInt("faceDetectMode");
-                    doBasicRecording(cameraId, profileId, quality, recordingDuration,
-                            videoStabilizationMode, hlg10Enabled, zoomRatio,
-                            aeTargetFpsMin, aeTargetFpsMax, aeAntibandingMode, faceDetectMode);
-                } else if ("doStaticPreviewRecording".equals(cmdObj.getString("cmdName"))) {
-                    doStaticPreviewRecording(cmdObj);
-                } else if ("doDynamicZoomPreviewRecording".equals(
-                        cmdObj.getString("cmdName"))) {
-                    doDynamicZoomPreviewRecording(cmdObj);
-                } else if ("doDynamicMeteringRegionPreviewRecording".equals(
-                        cmdObj.getString("cmdName"))) {
-                    doDynamicMeteringRegionPreviewRecording(cmdObj);
-                } else if ("isHLG10SupportedForProfile".equals(cmdObj.getString("cmdName"))) {
-                    String cameraId = cmdObj.getString("cameraId");
-                    int profileId = cmdObj.getInt("profileId");
-                    doCheckHLG10SupportForProfile(cameraId, profileId);
-                } else if ("isHLG10SupportedForSizeAndFps".equals(cmdObj.getString("cmdName"))) {
-                    String cameraId = cmdObj.getString("cameraId");
-                    String videoSize = cmdObj.getString("videoSize");
-                    int maxFps = cmdObj.getInt("maxFps");
-                    doCheckHLG10SupportForSizeAndFps(cameraId, videoSize, maxFps);
-                } else if ("isP3Supported".equals(cmdObj.getString("cmdName"))) {
-                    String cameraId = cmdObj.getString("cameraId");
-                    doCheckP3Support(cameraId);
-                } else if ("isLandscapeToPortraitEnabled".equals(cmdObj.getString("cmdName"))) {
-                    doCheckLandscapeToPortraitEnabled();
-                } else if ("doCaptureWithFlash".equals(cmdObj.getString("cmdName"))) {
-                    doCaptureWithFlash(cmdObj);
-                } else if ("doGetUnavailablePhysicalCameras".equals(cmdObj.getString("cmdName"))) {
-                    doGetUnavailablePhysicalCameras();
-                } else if ("doCaptureWithExtensions".equals(cmdObj.getString("cmdName"))) {
-                    int extension = cmdObj.getInt("extension");
-                    doCaptureWithExtensions(cmdObj, extension);
-                } else if ("getDisplaySize".equals(cmdObj.getString("cmdName"))) {
-                    doGetDisplaySize();
-                } else if ("getMaxCamcorderProfileSize".equals(cmdObj.getString("cmdName"))) {
-                    String cameraId = cmdObj.getString("cameraId");
-                    doGetMaxCamcorderProfileSize(cameraId);
-                } else if ("getAvailablePhysicalCameraProperties"
-                        .equals(cmdObj.getString("cmdName"))) {
-                    doGetAvailablePhysicalCameraProperties();
-                } else if ("isLowLightBoostAvailable".equals(cmdObj.getString("cmdName"))) {
-                    String cameraId = cmdObj.getString("cameraId");
-                    int extension = cmdObj.getInt("extension");
-                    doCheckLowLightBoostAvailable(cameraId, extension);
-                } else if ("doCapturePreviewFrame".equals(cmdObj.getString("cmdName"))) {
-                    doCapturePreviewFrame(cmdObj);
-                } else if ("doGetDefaultCameraPkgName".equals(cmdObj.getString("cmdName"))) {
-                    doGetDefaultCameraPkgName();
-                } else if ("doGainMapCheck".equals(cmdObj.getString("cmdName"))) {
-                    doGainMapCheck(cmdObj);
-                } else if ("isNightModeIndicatorSupported".equals(cmdObj.getString("cmdName"))) {
-                    String cameraId = cmdObj.getString("cameraId");
-                    doCheckNightModeIndicatorSupported(cameraId);
-                } else if ("hasHifiSensors".equals(cmdObj.getString("cmdName"))) {
-                    doCheckHasHifiSensors();
-                } else {
-                    throw new ItsException("Unknown command: " + cmd);
+                String cmdName = cmdObj.getString("cmdName");
+                Logt.i(TAG, "Start processing command: " + cmdName);
+                switch (cmdName) {
+                    // go/keep-sorted start block=yes
+                    case "checkSensorExistence" -> doCheckSensorExistence();
+                    case "close" -> closeCameraDevice();
+                    case "do3A" -> do3A(cmdObj);
+                    case "doBasicRecording" -> {
+                        String cameraId = cmdObj.getString("cameraId");
+                        int profileId = cmdObj.getInt("profileId");
+                        String quality = cmdObj.getString("quality");
+                        int recordingDuration = cmdObj.getInt("recordingDuration");
+                        int videoStabilizationMode = cmdObj.getInt("videoStabilizationMode");
+                        boolean hlg10Enabled = cmdObj.getBoolean("hlg10Enabled");
+                        double zoomRatio = cmdObj.optDouble("zoomRatio");
+                        int aeTargetFpsMin = cmdObj.optInt("aeTargetFpsMin");
+                        int aeTargetFpsMax = cmdObj.optInt("aeTargetFpsMax");
+                        int aeAntibandingMode = cmdObj.optInt("aeAntibandingMode", -1);
+                        int faceDetectMode = cmdObj.optInt("faceDetectMode");
+                        doBasicRecording(
+                                cameraId,
+                                profileId,
+                                quality,
+                                recordingDuration,
+                                videoStabilizationMode,
+                                hlg10Enabled,
+                                zoomRatio,
+                                aeTargetFpsMin,
+                                aeTargetFpsMax,
+                                aeAntibandingMode,
+                                faceDetectMode);
+                    }
+                    case "doCapture" -> doCapture(cmdObj);
+                    case "doCapturePreviewFrame" -> doCapturePreviewFrame(cmdObj);
+                    case "doCaptureWithExtensions" -> {
+                        int extension = cmdObj.getInt("extension");
+                        doCaptureWithExtensions(cmdObj, extension);
+                    }
+                    case "doCaptureWithFlash" -> doCaptureWithFlash(cmdObj);
+                    case "doDynamicMeteringRegionPreviewRecording" ->
+                            doDynamicMeteringRegionPreviewRecording(cmdObj);
+                    case "doDynamicZoomPreviewRecording" -> doDynamicZoomPreviewRecording(cmdObj);
+                    case "doGainMapCheck" -> doGainMapCheckHelper(cmdObj);
+                    case "doGetDefaultCameraPkgName" -> doGetDefaultCameraPkgName();
+                    case "doGetSupportedVideoSizesCapped" -> {
+                        String cameraId = cmdObj.getString("cameraId");
+                        doGetSupportedVideoSizesCapped(cameraId);
+                    }
+                    case "doGetUnavailablePhysicalCameras" -> doGetUnavailablePhysicalCameras();
+                    case "doReprocessCapture" -> doReprocessCapture(cmdObj);
+                    case "doStaticRecording" -> doStaticRecording(cmdObj);
+                    case "doVibrate" -> doVibrate(cmdObj);
+                    case "getAvailablePhysicalCameraProperties" ->
+                            doGetAvailablePhysicalCameraProperties();
+                    case "getCameraIds" -> doGetCameraIds();
+                    case "getCameraProperties" -> doGetProps();
+                    case "getCameraPropertiesById" -> doGetPropsById(cmdObj);
+                    case "getCameraSessionProperties" -> doGetSessionProps(cmdObj);
+                    case "getDisplaySize" -> doGetDisplaySize();
+                    case "getItsVersion" ->
+                            mSocketRunnableObj.sendResponse("ItsVersion", ITS_SERVICE_VERSION);
+                    case "getMaxCamcorderProfileSize" -> {
+                        String cameraId = cmdObj.getString("cameraId");
+                        doGetMaxCamcorderProfileSize(cameraId);
+                    }
+                    case "getQueryableStreamCombinations" -> doGetQueryableStreamCombinations();
+                    case "getSensorEvents" -> doGetSensorEvents();
+                    case "getSupportedExtensionPreviewSizes" -> {
+                        String cameraId = cmdObj.getString("cameraId");
+                        int extension = cmdObj.getInt("extension");
+                        doGetSupportedExtensionPreviewSizes(cameraId, extension);
+                    }
+                    case "getSupportedExtensionSizes" -> {
+                        String cameraId = cmdObj.getString("cameraId");
+                        int extension = cmdObj.getInt("extension");
+                        int format = cmdObj.getInt("format");
+                        doGetSupportedExtensionSizes(cameraId, extension, format);
+                    }
+                    case "getSupportedExtensions" -> {
+                        String cameraId = cmdObj.getString("cameraId");
+                        doGetSupportedExtensions(cameraId);
+                    }
+                    case "getSupportedPreviewSizes" -> {
+                        boolean filterRecordable = cmdObj.optBoolean("filter_recordable", false);
+                        doGetSupportedPreviewSizes(filterRecordable);
+                    }
+                    case "getSupportedVideoQualities" -> {
+                        String cameraId = cmdObj.getString("cameraId");
+                        doGetSupportedVideoQualities(cameraId);
+                    }
+                    case "hasHifiSensors" -> doCheckHasHifiSensors();
+                    case "isBackportedIssueResolved" ->
+                        doIsBackportedIssueResolved(cmdObj.getLong("knownIssueId"));
+                    case "isCameraPrivacyModeSupported" -> doCheckCameraPrivacyModeSupport();
+                    case "isHLG10SupportedForProfile" -> {
+                        String cameraId = cmdObj.getString("cameraId");
+                        int profileId = cmdObj.getInt("profileId");
+                        doCheckHLG10SupportForProfile(cameraId, profileId);
+                    }
+                    case "isHLG10SupportedForSizeAndFps" -> {
+                        String cameraId = cmdObj.getString("cameraId");
+                        String videoSize = cmdObj.getString("videoSize");
+                        int maxFps = cmdObj.getInt("maxFps");
+                        doCheckHLG10SupportForSizeAndFps(cameraId, videoSize, maxFps);
+                    }
+                    case "isLandscapeToPortraitEnabled" -> doCheckLandscapeToPortraitEnabled();
+                    case "isLowLightBoostAvailable" -> {
+                        String cameraId = cmdObj.getString("cameraId");
+                        int extension = cmdObj.getInt("extension");
+                        doCheckLowLightBoostAvailable(cameraId, extension);
+                    }
+                    case "isNightModeIndicatorSupported" -> {
+                        String cameraId = cmdObj.getString("cameraId");
+                        doCheckNightModeIndicatorSupported(cameraId);
+                    }
+                    case "isP3Supported" -> {
+                        String cameraId = cmdObj.getString("cameraId");
+                        doCheckP3Support(cameraId);
+                    }
+                    case "isPerformanceClass" -> doCheckPerformanceClass();
+                    case "isPrimaryCamera" -> {
+                        String cameraId = cmdObj.getString("cameraId");
+                        doCheckPrimaryCamera(cameraId);
+                    }
+                    case "isStreamCombinationSupported" -> doCheckStreamCombination(cmdObj);
+                    case "isVicPerformanceClass" -> doCheckVicPerformanceClass();
+                    case "measureCamera1080pJpegCaptureMs" -> {
+                        String cameraId = cmdObj.getString("cameraId");
+                        doMeasureCamera1080pJpegCaptureMs(cameraId);
+                    }
+                    case "measureCameraLaunchMs" -> {
+                        String cameraId = cmdObj.getString("cameraId");
+                        doMeasureCameraLaunchMs(cameraId);
+                    }
+                    case "open" -> {
+                        String cameraId = cmdObj.getString("cameraId");
+                        openCameraDevice(cameraId, cmdObj);
+                    }
+                    case "setAudioRestriction" -> doSetAudioRestriction(cmdObj);
+                    case "startSensorEvents" -> doStartSensorEvents();
+                    // go/keep-sorted end
+                    default -> throw new ItsException("Unknown command: " + cmd);
                 }
-                Logt.i(TAG, "Finish processing command" + cmdObj.getString("cmdName"));
+                Logt.i(TAG, "Finish processing command" + cmdName);
             } catch (org.json.JSONException e) {
                 Logt.e(TAG, "Invalid command: ", e);
             }
@@ -1278,6 +1293,9 @@ public class ItsService extends Service implements SensorEventListener {
             try {
                 JSONObject videoJson = new JSONObject();
                 videoJson.put("recordedOutputPath", obj.recordedOutputPath);
+                // copy file in the path to a content URI for HSUM
+                Uri destinationUri = getOutputMediaUri(obj.recordedOutputPath);
+                videoJson.put("contentUri", destinationUri.toString());
                 videoJson.put("quality", obj.quality);
                 if (obj.isFrameRateValid()) {
                     videoJson.put("videoFrameRate", obj.videoFrameRate);
@@ -1296,6 +1314,8 @@ public class ItsService extends Service implements SensorEventListener {
                 sendResponse("recordingResponse", null, videoJson, null);
             } catch (org.json.JSONException e) {
                 throw new ItsException("JSON error: ", e);
+            } catch (IOException e) {
+                throw new ItsException("IO error: ", e);
             }
         }
 
@@ -1364,6 +1384,8 @@ public class ItsService extends Service implements SensorEventListener {
                         }
                     } else if (format == ImageFormat.RAW12) {
                         jsonSurface.put("format", "raw12");
+                    } else if (format == ImageFormat.RAW14) {
+                        jsonSurface.put("format", "raw14");
                     } else if (format == ImageFormat.JPEG) {
                         jsonSurface.put("format", "jpeg");
                     } else if (format == ImageFormat.JPEG_R) {
@@ -1632,6 +1654,20 @@ public class ItsService extends Service implements SensorEventListener {
             }
         }
         return unavailablePhysicalCameras;
+    }
+
+    private void doIsBackportedIssueResolved(long knownIssueId) throws ItsException {
+        BackportedFixVerifier verifier = new BackportedFixVerifier();
+        if (!verifier.isApproved(knownIssueId)) {
+            throw new ItsException(
+                    String.format(
+                            Locale.ROOT,
+                            "https://issuetracker.google.com/issues/%d is not an approved"
+                                    + " backported fix.",
+                            knownIssueId));
+        }
+        boolean resolved = verifier.getStatus(knownIssueId).isResolved();
+        mSocketRunnableObj.sendResponse("resolved", resolved ? "true" : "false");
     }
 
     private void doGetCameraIds() throws ItsException {
@@ -2056,7 +2092,12 @@ public class ItsService extends Service implements SensorEventListener {
         mSocketRunnableObj.sendResponse("camera1080pJpegCaptureMs", Double.toString(jpegCaptureMs));
     }
 
-    private static long getReaderUsage(int format, boolean has10bitOutput, int inputFormat) {
+    private static long getReaderUsage(int format, boolean has10bitOutput, int inputFormat,
+            boolean isVideoOnlyStream) {
+        if (isVideoOnlyStream) {
+            return HardwareBuffer.USAGE_VIDEO_ENCODE;
+        }
+
         // Private image format camera readers will default to ZSL usage unless
         // explicitly configured to use a common consumer such as display.
         // We don't support the ZSL use case for the 10-bit use case, or if the input format
@@ -2112,6 +2153,7 @@ public class ItsService extends Service implements SensorEventListener {
                 "Current imageReaderArgs: %s, mImageReaderArgs: %s", args, mImageReaderArgs));
         Size[] outputSizes = args.getOutputSizes();
         int[] outputFormats = args.getOutputFormats();
+        long[] outputUsages = args.getOutputUsages();
         Size inputSize = args.getInputSize();
         int inputFormat = args.getInputFormat();
         int maxInputBuffers = args.getMaxInputBuffers();
@@ -2124,25 +2166,24 @@ public class ItsService extends Service implements SensorEventListener {
                 mOutputImageReaders[i] = ImageReader.newInstance(outputSizes[i].getWidth(),
                         outputSizes[i].getHeight(), outputFormats[i],
                         MAX_CONCURRENT_READER_BUFFERS + maxInputBuffers,
-                        getReaderUsage(outputFormats[i], has10bitOutput, inputFormat));
+                        outputUsages[i]);
                 mInputImageReader = mOutputImageReaders[i];
             } else {
                 mOutputImageReaders[i] = ImageReader.newInstance(outputSizes[i].getWidth(),
                         outputSizes[i].getHeight(), outputFormats[i],
-                        MAX_CONCURRENT_READER_BUFFERS, getReaderUsage(outputFormats[i],
-                            has10bitOutput, inputFormat));
+                        MAX_CONCURRENT_READER_BUFFERS, outputUsages[i]);
             }
         }
 
         if (inputSize != null && mInputImageReader == null) {
             mInputImageReader = ImageReader.newInstance(inputSize.getWidth(), inputSize.getHeight(),
                     inputFormat, maxInputBuffers,
-                    getReaderUsage(inputFormat, has10bitOutput, inputFormat));
+                    getReaderUsage(inputFormat, has10bitOutput, inputFormat,
+                            /*isVideoOnlyStream*/false));
         }
-        mImageReaderArgs = ImageReaderArgs.valueOf(outputSizes, outputFormats, inputSize,
-                inputFormat, maxInputBuffers, has10bitOutput);
+        mImageReaderArgs = ImageReaderArgs.valueOf(outputSizes, outputFormats, outputUsages,
+                inputSize, inputFormat, maxInputBuffers, has10bitOutput);
     }
-
     private void closeImageReaders() {
         Logt.i(TAG, "Closing image readers");
         if (mOutputImageReaders != null) {
@@ -2170,6 +2211,7 @@ public class ItsService extends Service implements SensorEventListener {
         boolean reuseSession = params.optBoolean("reuseSession", false);
         boolean firstSurfaceFor3A = params.optBoolean("firstSurfaceFor3A", false);
         List<OutputConfiguration> captureOutputConfigurations = new ArrayList<>();
+        JSONObject report = new JSONObject();
         try {
             // Start a 3A action, and wait for it to converge.
             // Get the converged values for each "A", and package into JSON result for caller.
@@ -2208,7 +2250,7 @@ public class ItsService extends Service implements SensorEventListener {
                             size.getWidth(), size.getHeight(), outputFormat,
                             MAX_CONCURRENT_READER_BUFFERS,
                             getReaderUsage(outputFormat, /*has10bitOutput=*/false,
-                                    /*inputFormat*/-1));
+                                    /*inputFormat*/-1, /*isVideoOnlyStream*/false));
                 }
             }
 
@@ -2334,6 +2376,7 @@ public class ItsService extends Service implements SensorEventListener {
                 // values, waiting until the HAL has reported that the lock was successful.
                 mNeedsLockedAE = params.optBoolean(LOCK_AE_KEY, false);
                 mNeedsLockedAWB = params.optBoolean(LOCK_AWB_KEY, false);
+                mAllowAFNotFocusLocked = params.optBoolean(ALLOW_AF_NOT_FOCUS_LOCKED_KEY, false);
                 mConvergedAE = false;
                 mConvergedAWB = false;
                 mConvergedAF = false;
@@ -2354,6 +2397,9 @@ public class ItsService extends Service implements SensorEventListener {
                 // at a time, to simplify the logic here.
                 if (!mInterlock3A.block(TIMEOUT_3A * 1000) ||
                         System.currentTimeMillis() - tstart > TIMEOUT_3A * 1000) {
+                    report.put("ae", mConvergedAE);
+                    report.put("af", mConvergedAF);
+                    report.put("awb", mConvergedAWB);
                     throw new ItsException(
                             "3A failed to converge after " + TIMEOUT_3A + " seconds.\n" +
                             "AE converge state: " + mConvergedAE + ", \n" +
@@ -2459,6 +2505,11 @@ public class ItsService extends Service implements SensorEventListener {
                     }
                 }
             }
+
+            report.put("ae", mConvergedAE);
+            report.put("af", mConvergedAF);
+            report.put("awb", mConvergedAWB);
+
             mSession.stopRepeating();
             mSessionListener.getStateWaiter().waitForState(
                     BlockingSessionCallback.SESSION_READY, TIMEOUT_SESSION_READY);
@@ -2468,7 +2519,7 @@ public class ItsService extends Service implements SensorEventListener {
         } catch (org.json.JSONException e) {
             throw new ItsException("JSON error: ", e);
         } finally {
-            mSocketRunnableObj.sendResponse("3aDone", "");
+            mSocketRunnableObj.sendResponse("3aDone", report);
             // stop listener from updating 3A states
             threeAListener.stop();
             if (mSession != null && !reuseSession) {
@@ -2533,6 +2584,7 @@ public class ItsService extends Service implements SensorEventListener {
             CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_DYNAMIC_RANGE_TEN_BIT;
         Size outputSizes[];
         int outputFormats[];
+        long outputUsages[];
         int numSurfaces = 0;
         mPhysicalStreamMap.clear();
         mStreamUseCaseMap.clear();
@@ -2550,16 +2602,20 @@ public class ItsService extends Service implements SensorEventListener {
 
                 outputSizes = new Size[numSurfaces];
                 outputFormats = new int[numSurfaces];
+                outputUsages = new long[numSurfaces];
+                boolean isVideoOnlyStream[] = new boolean[numSurfaces];
                 for (int i = 0; i < numSurfaces; i++) {
                     // Append optional background stream at the end
                     if (backgroundRequest && i == numSurfaces - 1) {
                         outputFormats[i] = ImageFormat.YUV_420_888;
                         outputSizes[i] = new Size(640, 480);
+                        isVideoOnlyStream[i] = false;
                         continue;
                     }
                     // Get the specified surface.
                     JSONObject surfaceObj = jsonOutputSpecs.getJSONObject(i);
                     String physicalCameraId = surfaceObj.optString("physicalCamera");
+                    isVideoOnlyStream[i] = surfaceObj.optBoolean("is_video_only", false);
                     CameraCharacteristics cameraCharacteristics =  mCameraCharacteristics;
                     mPhysicalStreamMap.put(i, physicalCameraId);
                     if (!physicalCameraId.isEmpty()) {
@@ -2635,6 +2691,9 @@ public class ItsService extends Service implements SensorEventListener {
                     } else if ("raw12".equals(sformat)) {
                         outputFormats[i] = ImageFormat.RAW12;
                         sizes = ItsUtils.getRaw12OutputSizes(cameraCharacteristics);
+                    } else if ("raw14".equals(sformat)) {
+                        outputFormats[i] = ImageFormat.RAW14;
+                        sizes = ItsUtils.getRaw14OutputSizes(cameraCharacteristics);
                     } else if ("dng".equals(sformat)) {
                         outputFormats[i] = ImageFormat.RAW_SENSOR;
                         sizes = ItsUtils.getRaw16OutputSizes(cameraCharacteristics);
@@ -2679,6 +2738,10 @@ public class ItsService extends Service implements SensorEventListener {
                         mStreamUseCaseMap.put(i, surfaceObj.optLong("useCase"));
                     }
                 }
+                for (int i = 0; i < numSurfaces; i++) {
+                    outputUsages[i] = getReaderUsage(outputFormats[i], is10bitOutputPresent,
+                            inputFormat, isVideoOnlyStream[i]);
+                }
             } catch (org.json.JSONException e) {
                 throw new ItsException("JSON error", e);
             }
@@ -2691,16 +2754,21 @@ public class ItsService extends Service implements SensorEventListener {
 
             outputSizes = new Size[numSurfaces];
             outputFormats = new int[numSurfaces];
+            outputUsages = new long[numSurfaces];
             outputSizes[0] = maxYuvSize;
             outputFormats[0] = ImageFormat.YUV_420_888;
+            outputUsages[0] = getReaderUsage(outputFormats[0], is10bitOutputPresent,
+                    inputFormat, /*isVideoOnlyStream*/false);
             if (backgroundRequest) {
                 outputSizes[1] = new Size(640, 480);
                 outputFormats[1] = ImageFormat.YUV_420_888;
+                outputUsages[1] = getReaderUsage(outputFormats[1], is10bitOutputPresent,
+                        inputFormat, /*isVideoOnlyStream*/false);
             }
         }
 
-        prepareImageReaders(ImageReaderArgs.valueOf(outputSizes, outputFormats, inputSize,
-                inputFormat, maxInputBuffers,
+        prepareImageReaders(ImageReaderArgs.valueOf(outputSizes, outputFormats, outputUsages,
+                inputSize, inputFormat, maxInputBuffers,
                 is10bitOutputPresent), reuseSession);
 
         return is10bitOutputPresent;
@@ -2747,19 +2815,36 @@ public class ItsService extends Service implements SensorEventListener {
         mSocketRunnableObj.sendResponse("defaultCameraPkg", pkgName);
     }
 
-    private void doGainMapCheck(JSONObject params) throws ItsException {
+    private void doGainMapCheckHelper(JSONObject params) throws ItsException {
         String filePath;
+        boolean gainmapPresent;
         try {
             filePath = params.getString("filePath");
         } catch(org.json.JSONException e) {
             throw new ItsException("JSON error: ", e);
         }
-        Bitmap bitmapImage = BitmapFactory.decodeFile(filePath);
-        assert(bitmapImage != null);
-        boolean gainmapPresent = bitmapImage.hasGainmap();
+        File file = new File(filePath);
+        if (file.exists()) {
+            Log.d(TAG, "File exists: " + filePath);
+            gainmapPresent = doGainMapCheck(BitmapFactory.decodeFile(filePath));
+        } else {
+            Log.d(TAG, "File does not exist: " + filePath + ", trying to use content provider");
+            Uri fileUri = Uri.parse(filePath);
+            try (InputStream inputStream = getContentResolver().openInputStream(fileUri)) {
+                gainmapPresent = doGainMapCheck(BitmapFactory.decodeStream(inputStream));
+            } catch (IOException e) {
+                throw new ItsException("Failed to open input stream", e);
+            }
+        }
         Log.i(TAG, "Gainmap present? " + gainmapPresent);
         mSocketRunnableObj.sendResponse("gainmapPresent",
                 gainmapPresent ? "true" : "false");
+    }
+
+    private boolean doGainMapCheck(Bitmap bitmapImage) {
+        assert(bitmapImage != null);
+        boolean gainmapPresent = bitmapImage.hasGainmap();
+        return gainmapPresent;
     }
 
     private void doGetSupportedVideoSizesCapped(String id) throws ItsException {
@@ -3014,7 +3099,7 @@ public class ItsService extends Service implements SensorEventListener {
                     videoStabilizationMode, /*ois=*/ false, DynamicRangeProfiles.HLG10,
                     mockCallback, zoomRatio, aeTargetFpsMin, aeTargetFpsMax,
                     recordingResultListener, /*extraConfigs*/null, aeAntibandingMode,
-                    faceDetectMode);
+                    faceDetectMode, /*useDirectRecording=*/ false);
         } catch (CameraAccessException e) {
             throw new ItsException("Access error: ", e);
         }
@@ -3093,7 +3178,7 @@ public class ItsService extends Service implements SensorEventListener {
                     videoStabilizationMode, /*ois=*/ false, DynamicRangeProfiles.STANDARD,
                     /*stateCallback=*/ null, zoomRatio, aeTargetFpsMin, aeTargetFpsMax,
                     recordingResultListener, /*extraConfigs*/null, aeAntibandingMode,
-                    faceDetectMode);
+                    faceDetectMode, /*useDirectRecording=*/ false);
         } catch (android.hardware.camera2.CameraAccessException e) {
             throw new ItsException("Access error: ", e);
         }
@@ -3129,17 +3214,21 @@ public class ItsService extends Service implements SensorEventListener {
     }
 
     /**
-     * Sets up a PreviewRecorder with a surface set up as a preview.
+     * Sets up a {@link VideoRecorder} instance for recording.
      *
-     * This method sets up 2 surfaces: an {@link ImageReader} surface and a
-     * {@link MediaRecorder} surface. The ImageReader surface is set up with
-     * {@link HardwareBuffer#USAGE_COMPOSER_OVERLAY} and set as the target of one or many capture
-     * requests created with {@link CameraDevice#TEMPLATE_PREVIEW}. This should force the HAL to
-     * use the Preview pipeline and output to the ImageReader. An {@link ImageWriter} pipes the
-     * images from ImageReader to the MediaRecorder surface which is encoded into a video.
+     * This method configures and returns either a {@link VideoRecorder} or a {@link PreviewRecorder}
+     * based on the `isVideoOnly` parameter.
+     *
+     * If `isVideoOnly` is true, a standard {@link VideoRecorder} is created, directly recording from
+     * a camera surface.
+     *
+     * If `isVideoOnly` is false, a {@link PreviewRecorder} is created. This involves setting up
+     * an {@link SurfaceTexture} surface as the preview target. A {@link MediaCodec} receives images
+     * from the SurfaceTexture and pipes them to a {@link MediaRecorder} surface for encoding into
+     * a video. This setup is used to ensure the HAL utilizes the preview pipeline.
      */
-    private PreviewRecorder getPreviewRecorder(JSONObject cmdObj, String outputFilePath,
-            Size videoSize, boolean hlg10Enabled) throws ItsException, JSONException {
+    private VideoRecorder getVideoRecorder(JSONObject cmdObj, String outputFilePath,
+            Size videoSize, boolean hlg10Enabled, boolean isVideoOnly) throws ItsException, JSONException {
         String cameraId = cmdObj.getString("cameraId");
         int stabilizationMode = cmdObj.getInt("stabilizeMode");
         int aeTargetFpsMax = cmdObj.optInt("aeTargetFpsMax");
@@ -3174,12 +3263,18 @@ public class ItsService extends Service implements SensorEventListener {
         if (aeTargetFpsMax == 0) {
             aeTargetFpsMax = 30;
         }
-        return new PreviewRecorder(cameraDeviceId, videoSize, aeTargetFpsMax,
-                sensorOrientation, outputFilePath, mCameraHandler, hlg10Enabled,
-                getEncoderTimestampOffset(), this);
+
+        if (isVideoOnly) {
+            return new VideoRecorder(cameraDeviceId, videoSize, aeTargetFpsMax,
+                    outputFilePath, mCameraHandler, hlg10Enabled, this);
+        } else {
+            return new PreviewRecorder(cameraDeviceId, videoSize, aeTargetFpsMax,
+                    sensorOrientation, outputFilePath, mCameraHandler, hlg10Enabled,
+                    getEncoderTimestampOffset(), this);
+        }
     }
 
-    private void doStaticPreviewRecording(JSONObject cmdObj) throws JSONException, ItsException {
+    private void doStaticRecording(JSONObject cmdObj) throws JSONException, ItsException {
         int recordingDuration = cmdObj.getInt("recordingDuration");
         RecordingResultListener recordingResultListener = new RecordingResultListener();
         mPreviewAction = new PreviewSleepAction(
@@ -3187,7 +3282,7 @@ public class ItsService extends Service implements SensorEventListener {
                 mCameraHandler,
                 recordingResultListener,
                 recordingDuration * 1000L);
-        doPreviewRecordingWithAction(cmdObj, mPreviewAction);
+        doRecordingWithAction(cmdObj, mPreviewAction);
     }
 
     private void doDynamicZoomPreviewRecording(JSONObject cmdObj)
@@ -3205,7 +3300,7 @@ public class ItsService extends Service implements SensorEventListener {
                 zoomEnd,
                 stepSize,
                 stepDuration);
-        doPreviewRecordingWithAction(cmdObj, mPreviewAction);
+        doRecordingWithAction(cmdObj, mPreviewAction);
     }
 
     private void doDynamicMeteringRegionPreviewRecording(JSONObject cmdObj)
@@ -3225,13 +3320,15 @@ public class ItsService extends Service implements SensorEventListener {
                 aeAwbRegionThree,
                 aeAwbRegionFour,
                 aeAwbRegionDuration);
-        doPreviewRecordingWithAction(cmdObj, mPreviewAction);
+        doRecordingWithAction(cmdObj, mPreviewAction);
     }
 
     /**
-     * Records a video of a surface set up as a preview, performing an action while recording.
+     * Records from a surface set up as a preview or video, performing an action while recording.
+     *
+     * The video is a video-only surface if `is_video_only` is true for recordSurfaceObj.
      */
-    private void doPreviewRecordingWithAction(
+    private void doRecordingWithAction(
             JSONObject cmdObj,
             IntraPreviewAction action)
             throws JSONException, ItsException {
@@ -3260,6 +3357,7 @@ public class ItsService extends Service implements SensorEventListener {
         if (!format.equals("priv")) {
             throw new ItsException("Record surface must be PRIV format!, but is " + format);
         }
+        boolean isVideoOnly = recordSurfaceObj.optBoolean("is_video_only", false);
         Size videoSize = new Size(
                 recordSurfaceObj.getInt("width"),
                 recordSurfaceObj.getInt("height"));
@@ -3284,15 +3382,15 @@ public class ItsService extends Service implements SensorEventListener {
                 zoomRatio, aeTargetFpsMin, aeTargetFpsMax);
         assert outputFilePath != null;
 
-        try (PreviewRecorder pr = getPreviewRecorder(cmdObj, outputFilePath, videoSize,
-                hlg10Enabled)) {
+        try (VideoRecorder recorder = getVideoRecorder(cmdObj, outputFilePath, videoSize,
+                hlg10Enabled, isVideoOnly)) {
             BlockingSessionCallback sessionListener = new BlockingSessionCallback();
             long dynamicRangeProfile = hlg10Enabled ? DynamicRangeProfiles.HLG10 :
                     DynamicRangeProfiles.STANDARD;
-            pr.startRecording();
+            recorder.startRecording();
             if (paddedFrames) {
                 Logt.v(TAG, "Record Green frames at the beginning of the video");
-                pr.overrideCameraFrames(true);
+                recorder.overrideCameraFrames(true);
 
                 // MediaRecorder APIs don't specify whether they're synchronous or asynchronous,
                 // and different vendors seem to have interpret this differently. This delay
@@ -3305,9 +3403,10 @@ public class ItsService extends Service implements SensorEventListener {
                 }
             }
             configureAndCreateCaptureSession(CameraDevice.TEMPLATE_PREVIEW,
-                    pr.getCameraSurface(), stabilizationMode, ois, dynamicRangeProfile,
+                    recorder.getCameraSurface(), stabilizationMode, ois, dynamicRangeProfile,
                     sessionListener, zoomRatio, aeTargetFpsMin, aeTargetFpsMax,
-                    recordingResultListener, extraConfigs, aeAntibandingMode, faceDetectMode);
+                    recordingResultListener, extraConfigs, aeAntibandingMode, faceDetectMode,
+                    isVideoOnly);
             if (paddedFrames) {
                 Logt.v(TAG, "Wait " + PADDED_FRAMES_MS + " msec for Green frames for padding");
                 try {
@@ -3317,13 +3416,13 @@ public class ItsService extends Service implements SensorEventListener {
                 }
 
                 Logt.v(TAG, "Record Camera frames after green frames");
-                pr.overrideCameraFrames(false);
+                recorder.overrideCameraFrames(false);
             }
 
             action.execute();
 
             if (paddedFrames) {
-                pr.overrideCameraFrames(true);
+                recorder.overrideCameraFrames(true);
                 try {
                     Logt.v(TAG, "Record Green frames at the end of the video.");
                     Thread.sleep(PADDED_FRAMES_MS);
@@ -3342,23 +3441,34 @@ public class ItsService extends Service implements SensorEventListener {
             } catch (InterruptedException e) {
                 Logt.e(TAG, "Interrupted while waiting for recording to complete.", e);
             }
-            pr.stopRecording();
+            recorder.stopRecording();
             mSession.close();
 
             int frameNum = 1;
-            for (Long timestamp : pr.getFrameTimeStamps()) {
-                if (recordingResultListener.getCaptureResultsMap().containsKey(timestamp)) {
+            if (isVideoOnly) {
+                for (Long timestamp : recordingResultListener.getCaptureResultsMap().keySet()) {
                     RecordingResult result = recordingResultListener.getCaptureResultsMap().get(
                             timestamp);
                     recordingResults.add(result);
                     Logt.v(TAG, "Frame# " + frameNum + " timestamp: " + timestamp + " cr = "
                             + result.mMap.values());
-                    recordingResultListener.getCaptureResultsMap().remove(timestamp);
-                } else {
-                    throw new ItsException("Frame# " + frameNum
-                            + " No RecordingResult found for timestamp: " + timestamp);
+                    frameNum++;
                 }
-                frameNum++;
+            } else {
+                for (Long timestamp : recorder.getFrameTimeStamps()) {
+                    if (recordingResultListener.getCaptureResultsMap().containsKey(timestamp)) {
+                        RecordingResult result = recordingResultListener.getCaptureResultsMap().get(
+                                timestamp);
+                        recordingResults.add(result);
+                        Logt.v(TAG, "Frame# " + frameNum + " timestamp: " + timestamp + " cr = "
+                                + result.mMap.values());
+                        recordingResultListener.getCaptureResultsMap().remove(timestamp);
+                    } else {
+                        throw new ItsException("Frame# " + frameNum
+                                + " No RecordingResult found for timestamp: " + timestamp);
+                    }
+                    frameNum++;
+                }
             }
         } catch (CameraAccessException e) {
             throw new ItsException("Error configuring and creating capture request", e);
@@ -3409,7 +3519,7 @@ public class ItsService extends Service implements SensorEventListener {
 
         int aeTargetFpsMax = 30;
         boolean prevSend3AResults = mSend3AResults;
-        try (PreviewRecorder pr = new PreviewRecorder(cameraDeviceId, previewSize, aeTargetFpsMax,
+        try (VideoRecorder recorder = new PreviewRecorder(cameraDeviceId, previewSize, aeTargetFpsMax,
                 sensorOrientation, outputFilePath, mCameraHandler, /*hlg10Enabled*/false,
                 getEncoderTimestampOffset(), this)) {
             CaptureRequest.Builder reqBuilder = mCamera.createCaptureRequest(
@@ -3432,14 +3542,14 @@ public class ItsService extends Service implements SensorEventListener {
                         reqBuilder,
                         threeAReqBuilder,
                         frameNumToCapture,
-                        pr,
+                        recorder,
                         outputStream);
             } else {
                 capturePreviewFrameWithExtension(
                         reqBuilder,
                         threeAReqBuilder,
                         frameNumToCapture,
-                        pr,
+                        recorder,
                         outputStream,
                         extension);
             }
@@ -3460,14 +3570,14 @@ public class ItsService extends Service implements SensorEventListener {
 
     private void capturePreviewFrame(CaptureRequest.Builder reqBuilder,
             CaptureRequest.Builder threeAReqBuilder, int frameNumToCapture,
-            PreviewRecorder pr, OutputStream outputStream)
+            VideoRecorder recorder, OutputStream outputStream)
             throws ItsException, CameraAccessException, InterruptedException {
         Log.d(TAG, "capturePreviewFrame [start]");
         CountDownLatch frameNumLatch = new CountDownLatch(frameNumToCapture + 1);
         PreviewFrameCaptureResultListener captureResultListener =
                 new PreviewFrameCaptureResultListener(frameNumLatch);
 
-        Surface surface = pr.getCameraSurface();
+        Surface surface = recorder.getCameraSurface();
         reqBuilder.addTarget(surface);
         reqBuilder.set(CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER,
                 CameraMetadata.CONTROL_AE_PRECAPTURE_TRIGGER_IDLE);
@@ -3572,7 +3682,7 @@ public class ItsService extends Service implements SensorEventListener {
             captureResultListener.mCaptureResult,
             new ImageReader[] {});
         Log.d(TAG, "capturePreviewFrame [getting frame]");
-        pr.getFrame(outputStream);
+        recorder.getFrame(outputStream);
 
         // Stop repeating request
         Log.d(TAG, "capturePreviewFrame [stopping repeating request]");
@@ -3585,11 +3695,11 @@ public class ItsService extends Service implements SensorEventListener {
 
     private void capturePreviewFrameWithExtension(CaptureRequest.Builder reqBuilder,
             CaptureRequest.Builder threeAReqBuilder, int frameNumToCapture,
-            PreviewRecorder pr, OutputStream outputStream, int extension)
+            VideoRecorder recorder, OutputStream outputStream, int extension)
             throws CameraAccessException, InterruptedException, ItsException {
         Log.d(TAG, "capturePreviewFrameWithExtension [start]");
 
-        Surface surface = pr.getCameraSurface();
+        Surface surface = recorder.getCameraSurface();
         reqBuilder.addTarget(surface);
         reqBuilder.set(CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER,
                 CameraMetadata.CONTROL_AE_PRECAPTURE_TRIGGER_IDLE);
@@ -3669,7 +3779,7 @@ public class ItsService extends Service implements SensorEventListener {
             new ImageReader[] {});
 
         Log.d(TAG, "capturePreviewFrameWithExtension [getting frame]");
-        pr.getFrame(outputStream);
+        recorder.getFrame(outputStream);
 
         Log.d(TAG, "capturePreviewFrameWithExtension [stop repeating request]");
         mExtensionSession.stopRepeating();
@@ -3763,7 +3873,8 @@ public class ItsService extends Service implements SensorEventListener {
             double zoomRatio, int aeTargetFpsMin, int aeTargetFpsMax,
             CameraCaptureSession.CaptureCallback captureCallback,
             List<OutputConfiguration> extraConfigs,
-            int aeAntibandingMode, int faceDetectMode) throws CameraAccessException {
+            int aeAntibandingMode, int faceDetectMode,
+            boolean useDirectRecording) throws CameraAccessException {
         assert (recordSurface != null);
         // Create capture request builder
         mCaptureRequestBuilder = mCamera.createCaptureRequest(requestTemplate);
@@ -3826,7 +3937,8 @@ public class ItsService extends Service implements SensorEventListener {
         boolean supportStreamUseCase = IntStream.of(capabilities).anyMatch(x -> x ==
                 CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_STREAM_USE_CASE);
         boolean useStreamUseCase = (supportStreamUseCase
-                && videoStabilizationMode == CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON);
+                && videoStabilizationMode == CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON
+                && !useDirectRecording);
         if (useStreamUseCase) {
             outConfig.setStreamUseCase(
                     CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_VIDEO_RECORD);
@@ -3961,6 +4073,40 @@ public class ItsService extends Service implements SensorEventListener {
         return mediaFile + fileExtension;
     }
 
+    private Uri getOutputMediaUri(String recordedOutputPath) throws IOException {
+        ContentResolver resolver = getContentResolver();
+        ContentValues values = new ContentValues();
+        File recordedOutputFile = new File(recordedOutputPath);
+        String fileName = recordedOutputFile.getName();
+        String mimeType = "video/mp4";
+        if (fileName.endsWith(".3gp")) {
+            mimeType = "video/3gpp";
+        } else if (fileName.endsWith(".webm")) {
+            mimeType = "video/webm";
+        }
+        values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
+        values.put(MediaStore.MediaColumns.MIME_TYPE, mimeType);
+        values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+        Uri destinationUri = resolver.insert(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+        if (destinationUri == null) {
+            throw new IOException("Failed to create new MediaStore record.");
+        }
+        try (InputStream in = new FileInputStream(recordedOutputPath);
+                OutputStream out = resolver.openOutputStream(destinationUri)) {
+            if (out == null) {
+                throw new IOException("Failed to open output stream for " + destinationUri);
+            }
+            // Copy the file contents
+            byte[] buf = new byte[1024];
+            int len;
+            while ((len = in.read(buf)) > 0) {
+                out.write(buf, 0, len);
+            }
+        }
+        return destinationUri;
+    }
+
     private void doCaptureWithFlash(JSONObject params) throws ItsException {
         // Parse the json to get the capture requests
         List<CaptureRequest.Builder> previewStartRequests = ItsSerializer.deserializeRequestList(
@@ -4068,6 +4214,7 @@ public class ItsService extends Service implements SensorEventListener {
             mCountYuv.set(0);
             mCountRaw10.set(0);
             mCountRaw12.set(0);
+            mCountRaw14.set(0);
             mCountCapRes.set(0);
             mCountRaw10QuadBayer.set(0);
             mCountRaw10Stats.set(0);
@@ -4173,6 +4320,7 @@ public class ItsService extends Service implements SensorEventListener {
                 mCountYuv.set(0);
                 mCountRaw10.set(0);
                 mCountRaw12.set(0);
+                mCountRaw14.set(0);
                 mCountCapRes.set(0);
                 mCountRaw10QuadBayer.set(0);
                 mCountRaw10Stats.set(0);
@@ -4351,6 +4499,7 @@ public class ItsService extends Service implements SensorEventListener {
         mCountYuv.set(0);
         mCountRaw10.set(0);
         mCountRaw12.set(0);
+        mCountRaw14.set(0);
         mCountCapRes.set(0);
         mCountRaw10QuadBayer.set(0);
         mCountRaw10Stats.set(0);
@@ -4644,6 +4793,13 @@ public class ItsService extends Service implements SensorEventListener {
                     mCountRaw12.getAndIncrement();
                     mSocketRunnableObj.sendResponseCaptureBuffer("raw12Image" + physicalCameraId,
                         buf);
+                } else if (format == ImageFormat.RAW14) {
+                    Logt.i(TAG, "Received RAW14 capture");
+                    byte[] img = ItsUtils.getDataFromImage(capture, mSocketQueueQuota);
+                    ByteBuffer buf = ByteBuffer.wrap(img);
+                    mCountRaw14.getAndIncrement();
+                    mSocketRunnableObj.sendResponseCaptureBuffer("raw14Image" + physicalCameraId,
+                            buf);
                 } else if (format == ImageFormat.RAW_SENSOR) {
                     Logt.i(TAG, "Received RAW16 capture");
                     int count = mCountRawOrDng.getAndIncrement();
@@ -4881,8 +5037,21 @@ public class ItsService extends Service implements SensorEventListener {
                     }
                 }
                 if (result.get(CaptureResult.CONTROL_AF_STATE) != null) {
-                    mConvergedAF = result.get(CaptureResult.CONTROL_AF_STATE)
-                             == CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED;
+                    Integer afState = result.get(CaptureResult.CONTROL_AF_STATE);
+                    mConvergedAF =
+                            (afState == CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED)
+                                    || (mAllowAFNotFocusLocked
+                                            && (afState
+                                                    == CaptureResult
+                                                            .CONTROL_AF_STATE_NOT_FOCUSED_LOCKED));
+                    Log.i(
+                            TAG,
+                            "afState = "
+                                    + afState
+                                    + ", mAllowAFNotFocusLocked: "
+                                    + mAllowAFNotFocusLocked
+                                    + ", mConvergedAF: "
+                                    + mConvergedAF);
                 }
                 if (result.get(CaptureResult.CONTROL_AWB_STATE) != null) {
                     mConvergedAWB = result.get(CaptureResult.CONTROL_AWB_STATE)
@@ -5126,12 +5295,12 @@ public class ItsService extends Service implements SensorEventListener {
 
     class RecordingResultListener extends CaptureResultListener {
         private Map<Long, RecordingResult> mTimestampToCaptureResultsMap =
-                new ConcurrentHashMap<>();
+                new ConcurrentSkipListMap<>();
 
         /**
          * Time to wait for autofocus to converge.
          */
-        private static final long PREVIEW_AUTOFOCUS_TIMEOUT_MS = 1000;
+        private static final long PREVIEW_AUTOFOCUS_TIMEOUT_MS = 2000;
 
         /**
          * {@link ConditionVariable} to open when autofocus has converged.

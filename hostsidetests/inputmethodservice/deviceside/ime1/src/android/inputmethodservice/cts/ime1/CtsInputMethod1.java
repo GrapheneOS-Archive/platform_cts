@@ -17,7 +17,6 @@
 package android.inputmethodservice.cts.ime1;
 
 import android.inputmethodservice.cts.ime.CtsBaseInputMethod;
-import android.inputmethodservice.cts.ime.Watermark;
 import android.view.View;
 
 /**
@@ -26,6 +25,6 @@ import android.view.View;
 public final class CtsInputMethod1 extends CtsBaseInputMethod {
     @Override
     public View onCreateInputView() {
-        return createInputViewInternal(Watermark.IME1);
+        return createInputViewInternal();
     }
 }

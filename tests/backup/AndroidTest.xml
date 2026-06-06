@@ -23,7 +23,6 @@
     <!-- Our tests do not need to be repeated for different foldable states. -->
     <option name="config-descriptor:metadata" key="parameter" value="no_foldable_states" />
     <option name="config-descriptor:metadata" key="mainline-param" value="com.google.android.permission.apex" />
-    <option name="config-descriptor:metadata" key="parameter" value="run_on_sdk_sandbox" />
     <!-- Run module in system user because backup tests are not fully supported in secondary user.
      For devices running on secondary user, such as automotive devices, these tests will fail.
      When backup tests are fully functional for secondary users:
@@ -32,12 +31,15 @@
     -->
     <option name="config-descriptor:metadata" key="parameter" value="not_secondary_user" />
     <object type="module_controller" class="com.android.tradefed.testtype.suite.module.Sdk30ModuleController" />
-    <target_preparer class="com.android.tradefed.targetprep.SwitchUserTargetPreparer">
-        <option name="user-type" value="full" />
-    </target_preparer>
+    <!-- Skip Backup tests on Android TV devices, as they lack the components required for
+         backup support. -->
+    <object type="module_controller" class="com.android.tradefed.testtype.suite.module.DeviceFeatureModuleController">
+        <option name="forbidden-feature" value="android.software.leanback" />
+    </object>
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
         <option name="install-arg" value="-t" />
+        <option name="install-arg" value="--user current" />
         <option name="test-file-name" value="CtsFullBackupApp.apk" />
         <option name="test-file-name" value="CtsKeyValueBackupApp.apk" />
         <option name="test-file-name" value="CtsBackupTestCases.apk" />
@@ -45,15 +47,19 @@
         <option name="test-file-name" value="CtsPermissionBackupApp22.apk" />
         <option name="test-file-name" value="CtsAppLocalesBackupApp1.apk" />
         <option name="test-file-name" value="CtsAppLocalesBackupApp2.apk" />
+        <option name="test-file-name" value="CtsBackupAgentProcessPccApp.apk" />
         <option name="test-file-name" value="CtsBackupRestoreEventLoggerApp.apk" />
         <option name="test-file-name" value="CtsRestrictedModeOptedInApp.apk" />
         <option name="test-file-name" value="CtsRestrictedModeOptedOutApp.apk" />
         <option name="test-file-name" value="CtsRestrictedModeNoActionApp1.apk" />
         <option name="test-file-name" value="CtsRestrictedModeNoActionApp2.apk" />
+        <option name="test-file-name" value="CtsBackupFactoryApp.apk" />
     </target_preparer>
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
         <option name="run-command" value="mkdir -p /data/local/tmp/cts/backup" />
+        <option name="run-command" value="cmd pcc_sandbox add-allowed-package android.cts.backup.backupagentprocesspccapp" />
         <option name="teardown-command" value="rm -rf /data/local/tmp/cts"/>
+        <option name="teardown-command" value="cmd pcc_sandbox remove-allowed-package android.cts.backup.backupagentprocesspccapp" />
     </target_preparer>
     <target_preparer class="com.android.compatibility.common.tradefed.targetprep.FilePusher">
         <!-- Also copy the test apks to the device -->
@@ -67,6 +73,7 @@
         <option name="push" value="CtsRestrictedModeOptedOutApp.apk->/data/local/tmp/cts/backup/CtsRestrictedModeOptedOutApp.apk" />
         <option name="push" value="CtsRestrictedModeNoActionApp1.apk->/data/local/tmp/cts/backup/CtsRestrictedModeNoActionApp1.apk" />
         <option name="push" value="CtsRestrictedModeNoActionApp2.apk->/data/local/tmp/cts/backup/CtsRestrictedModeNoActionApp2.apk" />
+        <option name="push" value="CtsBackupFactoryApp.apk->/data/local/tmp/cts/backup/CtsBackupFactoryApp.apk" />
     </target_preparer>
     <target_preparer class="android.cts.backup.BackupPreparer">
         <option name="enable-backup-if-needed" value="true" />

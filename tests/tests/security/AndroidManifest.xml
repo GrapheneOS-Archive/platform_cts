@@ -41,6 +41,7 @@
     <uses-permission android:name="android.permission.BIND_INTRUSION_DETECTION_EVENT_TRANSPORT_SERVICE"/>
 
     <!-- For AuthenticationPolicyManager CTS test -->
+    <uses-permission android:name="android.permission.MANAGE_CROSS_DEVICE_AUTHENTICATED_MESSAGES" />
     <uses-permission android:name="android.permission.MANAGE_BIOMETRIC"/>
     <uses-permission android:name="android.permission.MANAGE_SECURE_LOCK_DEVICE"/>
     <uses-permission android:name="android.permission.SET_BIOMETRIC_DIALOG_ADVANCED"/>
@@ -65,7 +66,7 @@
     <!-- CVE-2024-0022 -->
     <uses-feature android:name="android.software.companion_device_setup" />
 
-    <application android:usesCleartextTraffic="true">
+    <application android:networkSecurityConfig="@xml/network_security_config">
         <uses-library android:name="android.test.runner"/>
         <uses-library android:name="org.apache.http.legacy"
              android:required="false"/>
@@ -327,6 +328,15 @@
 
         <activity android:name="android.security.cts.CVE_2022_20429.PocActivity" />
 
+	<!-- CVE-2025-48546 -->
+        <activity
+            android:name="android.security.cts.CVE_2025_48546.HijackActivity"
+            android:supportsPictureInPicture="true">
+        </activity>
+        <activity
+            android:name="android.security.cts.CVE_2025_48546.HelperHijackActivity">
+        </activity>
+
         <activity android:name="android.security.cts.BUG_293602970.PocActivity" />
 
         <activity android:name="android.security.cts.bug_383328827.PocActivity" />
@@ -354,7 +364,7 @@
             </intent-filter>
         </service>
 
-        <!-- CVE-2025-22429 -->
+	<!-- CVE-2025-22429 -->
         <activity android:name=".CVE_2025_22429.PocActivity"
             android:exported="true" />
 
@@ -380,8 +390,13 @@
         <service android:name="android.security.cts.CVE_2024_34734.PocService"
           android:foregroundServiceType="microphone" />
 
-    </application>
+        <activity android:name="android.security.cts.BUG_449181366$EditorActivity"
+            android:windowSoftInputMode="stateVisible" />
 
+        <activity android:name="android.security.cts.BUG_406243581.EmptyActivity"
+             android:exported="true" />
+
+    </application>
     <instrumentation android:name="androidx.test.runner.AndroidJUnitRunner"
          android:targetPackage="android.security.cts"
          android:label="CTS tests of android.security.cts">

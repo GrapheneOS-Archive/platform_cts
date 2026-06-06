@@ -23,6 +23,7 @@ import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.AppModeInstant;
 import android.platform.test.annotations.Presubmit;
 
+import com.android.tradefed.log.LogUtil.CLog;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
 import com.android.tradefed.util.RunUtil;
 
@@ -31,12 +32,12 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-/**
- * Tests for visibility of packages installed in one user, in a different user.
- */
+import java.util.Arrays;
+
+/** Tests for visibility of packages installed in one user, in a different user. */
 @Presubmit
 @RunWith(DeviceJUnit4ClassRunner.class)
-public class PackageVisibilityTest extends BaseAppSecurityTest {
+public final class PackageVisibilityTest extends BaseAppSecurityTest {
 
     private static final String TINY_APK = "CtsPkgInstallTinyApp.apk";
     private static final String TINY_PKG = "android.appsecurity.cts.tinyapp";
@@ -54,6 +55,8 @@ public class PackageVisibilityTest extends BaseAppSecurityTest {
     public void setUpPackage() throws Exception {
 
         mUsers = Utils.prepareMultipleUsers(getDevice());
+        CLog.d("initial users: %s", Arrays.toString(mUsers));
+
         mOldVerifierValue =
                 getDevice().executeShellCommand("settings get global package_verifier_enable");
         getDevice().executeShellCommand("settings put global package_verifier_enable 0");
@@ -75,18 +78,19 @@ public class PackageVisibilityTest extends BaseAppSecurityTest {
     public void testUninstalledPackageVisibility_full() throws Exception {
         testUninstalledPackageVisibility(false);
     }
+
     @Test
     @AppModeInstant(reason = "'instant' portion of the hostside test")
     public void testUninstalledPackageVisibility_instant() throws Exception {
         testUninstalledPackageVisibility(true);
     }
+
     private void testUninstalledPackageVisibility(boolean instant) throws Exception {
-        if (!mSupportsMultiUser) {
+        if (!mSupportsSecondaryUsers) {
             return;
         }
 
-        int userId = mUsers[1];
-        assertTrue(userId > 0);
+        int userId = Utils.getFirstNonSystemUserId(mUsers);
         getDevice().startUser(userId, /* waitFlag= */ true);
         installTestAppForUser(TEST_APK, userId);
         installTestAppForUser(TEST_APK, mPrimaryUserId);
@@ -131,8 +135,7 @@ public class PackageVisibilityTest extends BaseAppSecurityTest {
 
         // Uninstall with keep data and reboot
         uninstallWithKeepDataForUser(TINY_PKG, userId);
-        getDevice().rebootUntilOnline();
-        getDevice().waitForDeviceAvailable();
+        getDevice().reboot();
         waitForBootCompleted();
         getDevice().startUser(userId, /* waitFlag= */ true);
 

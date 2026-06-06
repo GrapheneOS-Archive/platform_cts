@@ -57,6 +57,21 @@ public class ImeSettings {
     private static final String WINDOW_FLAGS = "WindowFlags";
     private static final String WINDOW_FLAGS_MASK = "WindowFlagsMask";
     private static final String FULLSCREEN_MODE_POLICY = "FullscreenModePolicy";
+    private static final String VERIFY_KEY_EVENT_BEHAVIOR = "VerifyKeyEventBehavior";
+
+    @Retention(SOURCE)
+    @IntDef(
+            value = {
+                VerifyKeyEventBehavior.CALL_SUPER,
+                VerifyKeyEventBehavior.RETURN_TRUE,
+                VerifyKeyEventBehavior.RETURN_FALSE,
+            })
+    public @interface VerifyKeyEventBehavior {
+        int CALL_SUPER = 0;
+        int RETURN_TRUE = 1;
+        int RETURN_FALSE = 2;
+    }
+
     private static final String INPUT_VIEW_SYSTEM_UI_VISIBILITY = "InputViewSystemUiVisibility";
     private static final String WATERMARK_ENABLED = "WatermarkEnabled";
     private static final String WATERMARK_GRAVITY = "WatermarkGravity";
@@ -71,6 +86,8 @@ public class ImeSettings {
             "WindowLayoutInfoCallbackEnabled";
     private static final String CONNECTIONLESS_HANDWRITING_ENABLED =
             "ConnectionlessHandwritingEnabled";
+    private static final String ON_KEY_DOWN_BEHAVIOR_MAP = "OnKeyDownBehaviorMap";
+    private static final String ON_KEY_UP_BEHAVIOR_MAP = "OnKeyUpBehaviorMap";
 
     /**
      * Simulate the manifest flag enableOnBackInvokedCallback being true for the IME.
@@ -80,6 +97,7 @@ public class ImeSettings {
     private static final String USE_CUSTOM_EXTRACT_TEXT_VIEW = "useCustomExtractTextView";
 
     private static final String ZERO_INSETS = "zeroInsets";
+    private static final String CAN_CHANGE_GLOBAL_TOUCH_MODE = "canChangeGlobalTouchMode";
 
     @NonNull
     private final PersistableBundle mBundle;
@@ -118,6 +136,30 @@ public class ImeSettings {
         int OS_DEFAULT = 2;
     }
 
+    @Retention(SOURCE)
+    @IntDef(
+            value = {
+                OnKeyDownUpBehavior.CONSUME,
+                OnKeyDownUpBehavior.NOT_CONSUME,
+                OnKeyDownUpBehavior.UNDEFINED,
+            })
+    public @interface OnKeyDownUpBehavior {
+        /** Default value, does not specify any behavior. */
+        int UNDEFINED = -1;
+
+        /**
+         * Let {@link MockIme} always return {@code true} from IMS#onKeyDown or IMS#onKeyUp for a
+         * specific key code.
+         */
+        int CONSUME = 0;
+
+        /**
+         * Let {@link MockIme} always return {@code false} from IMS#onKeyDown or IMS#onKeyUp for a
+         * specific key code.
+         */
+        int NOT_CONSUME = 1;
+    }
+
     ImeSettings(@NonNull String clientPackageName, @NonNull Bundle bundle) {
         mClientPackageName = clientPackageName;
         mEventCallbackActionName = bundle.getString(EVENT_CALLBACK_INTENT_ACTION_KEY);
@@ -142,6 +184,14 @@ public class ImeSettings {
     @FullscreenModePolicy
     public int fullscreenModePolicy() {
         return mBundle.getInt(FULLSCREEN_MODE_POLICY);
+    }
+
+    /**
+     * @return the behavior of the IME when receiving a key event.
+     */
+    @VerifyKeyEventBehavior
+    public int verifyKeyEventBehavior() {
+        return mBundle.getInt(VERIFY_KEY_EVENT_BEHAVIOR, VerifyKeyEventBehavior.CALL_SUPER);
     }
 
     @ColorInt
@@ -216,7 +266,7 @@ public class ImeSettings {
     }
 
     public boolean isOnBackCallbackEnabled() {
-        return mBundle.getBoolean(ON_BACK_CALLBACK_ENABLED, false);
+        return mBundle.getBoolean(ON_BACK_CALLBACK_ENABLED, true);
     }
 
     public void close() {
@@ -233,6 +283,58 @@ public class ImeSettings {
     /** Whether the IME should provide zero insets when shown. */
     public boolean isZeroInsetsEnabled() {
         return mBundle.getBoolean(ZERO_INSETS, false);
+    }
+
+    /** Whether the IME window can change the global touch mode. */
+    public boolean getCanChangeGlobalTouchMode(boolean defaultValue) {
+        return mBundle.getBoolean(CAN_CHANGE_GLOBAL_TOUCH_MODE, defaultValue);
+    }
+
+    /**
+     * Whether IMS#onKeyDown should consume events with a given key code.
+     *
+     * @param keyCode The key code in question.
+     * @return {@code null} if no override has been specified, {@code true} or {@code false}
+     *     otherwise.
+     */
+    public Boolean getOnKeyDownResult(int keyCode) {
+        final PersistableBundle behaviorMap =
+                mBundle.getPersistableBundle(ON_KEY_DOWN_BEHAVIOR_MAP);
+
+        if (behaviorMap == null) {
+            return null;
+        }
+
+        final int behavior =
+                behaviorMap.getInt(Integer.toString(keyCode), OnKeyDownUpBehavior.UNDEFINED);
+        if (behavior == OnKeyDownUpBehavior.UNDEFINED) {
+            return null;
+        }
+
+        return behavior == OnKeyDownUpBehavior.CONSUME;
+    }
+
+    /**
+     * Whether IMS#onKeyUp should consume events with a given key code.
+     *
+     * @param keyCode The key code in question.
+     * @return {@code null} if no override has been specified, {@code true} or {@code false}
+     *     otherwise.
+     */
+    public Boolean getOnKeyUpResult(int keyCode) {
+        final PersistableBundle behaviorMap = mBundle.getPersistableBundle(ON_KEY_UP_BEHAVIOR_MAP);
+
+        if (behaviorMap == null) {
+            return null;
+        }
+
+        final int behavior =
+                behaviorMap.getInt(Integer.toString(keyCode), OnKeyDownUpBehavior.UNDEFINED);
+        if (behavior == OnKeyDownUpBehavior.UNDEFINED) {
+            return null;
+        }
+
+        return behavior == OnKeyDownUpBehavior.CONSUME;
     }
 
     static Bundle serializeToBundle(@NonNull String eventCallbackActionName,
@@ -358,6 +460,17 @@ public class ImeSettings {
          */
         public Builder setFullscreenModePolicy(@FullscreenModePolicy int policy) {
             mBundle.putInt(FULLSCREEN_MODE_POLICY, policy);
+            return this;
+        }
+
+        /**
+         * Sets how MockIme reacts to {@link
+         * android.inputmethodservice.InputMethodService#onShouldVerifyKeyEvent}.
+         *
+         * @param behavior one of {@link VerifyKeyEventBehavior}
+         */
+        public Builder setVerifyKeyEventBehavior(@VerifyKeyEventBehavior int behavior) {
+            mBundle.putInt(VERIFY_KEY_EVENT_BEHAVIOR, behavior);
             return this;
         }
 
@@ -556,6 +669,40 @@ public class ImeSettings {
          */
         public Builder setZeroInsets(boolean enabled) {
             mBundle.putBoolean(ZERO_INSETS, enabled);
+            return this;
+        }
+
+        /** Sets whether the IME window can change the global touch mode. */
+        public Builder setCanChangeGlobalTouchMode(boolean canChangeGlobalTouchMode) {
+            mBundle.putBoolean(CAN_CHANGE_GLOBAL_TOUCH_MODE, canChangeGlobalTouchMode);
+            return this;
+        }
+
+        /** Sets custom behavior of IMS#onKeyDown for a given key code. */
+        public Builder setOnKeyDownBehavior(int keyCode, @OnKeyDownUpBehavior int behavior) {
+            PersistableBundle behaviorMap = mBundle.getPersistableBundle(ON_KEY_DOWN_BEHAVIOR_MAP);
+            if (behaviorMap == null) {
+                behaviorMap = new PersistableBundle();
+            }
+
+            behaviorMap.putInt(Integer.toString(keyCode), behavior);
+
+            mBundle.putPersistableBundle(ON_KEY_DOWN_BEHAVIOR_MAP, behaviorMap);
+
+            return this;
+        }
+
+        /** Sets custom behavior of IMS#onKeyUp for a given key code. */
+        public Builder setOnKeyUpBehavior(int keyCode, @OnKeyDownUpBehavior int behavior) {
+            PersistableBundle behaviorMap = mBundle.getPersistableBundle(ON_KEY_UP_BEHAVIOR_MAP);
+            if (behaviorMap == null) {
+                behaviorMap = new PersistableBundle();
+            }
+
+            behaviorMap.putInt(Integer.toString(keyCode), behavior);
+
+            mBundle.putPersistableBundle(ON_KEY_UP_BEHAVIOR_MAP, behaviorMap);
+
             return this;
         }
     }

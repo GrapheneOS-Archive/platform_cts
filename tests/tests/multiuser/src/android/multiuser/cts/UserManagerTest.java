@@ -69,6 +69,7 @@ import android.os.UserManager;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.annotations.SystemUserOnly;
+import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 
@@ -86,12 +87,11 @@ import com.android.bedstead.harrier.annotations.RequireFeature;
 import com.android.bedstead.harrier.annotations.RequireNotTv;
 import com.android.bedstead.harrier.annotations.RequireResourcesIntegerValue;
 import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser;
-import com.android.bedstead.multiuser.annotations.EnsureCanAddUser;
+import com.android.bedstead.multiuser.annotations.EnsureCanAddSecondaryUser;
 import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser;
 import com.android.bedstead.multiuser.annotations.EnsureHasNoAdditionalUser;
 import com.android.bedstead.multiuser.annotations.EnsureHasPrivateProfile;
 import com.android.bedstead.multiuser.annotations.RequireHeadlessSystemUserMode;
-import com.android.bedstead.multiuser.annotations.RequireMultiUserSupport;
 import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode;
 import com.android.bedstead.multiuser.annotations.RequirePrivateSpaceSupported;
 import com.android.bedstead.multiuser.annotations.RequireRunOnPrivateProfile;
@@ -103,6 +103,7 @@ import com.android.bedstead.permissions.PermissionContext;
 import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.compatibility.common.util.ApiTest;
+import com.android.xts.root.annotations.RequireRootInstrumentation;
 
 import org.junit.Before;
 import org.junit.ClassRule;
@@ -129,10 +130,10 @@ public final class UserManagerTest {
     @ClassRule
     public static final DeviceState sDeviceState = new DeviceState();
 
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     @Rule
-    public TestRule chain = RuleChain
-            .outerRule(DeviceFlagsValueProvider.createCheckFlagsRule())
-            .around(sDeviceState);
+    public final TestRule mRuleChain = RuleChain.outerRule(mCheckFlagsRule).around(sDeviceState);
 
     private final Instrumentation mInstrumentation = InstrumentationRegistry.getInstrumentation();
     private UserManager mUserManager;
@@ -162,6 +163,18 @@ public final class UserManagerTest {
     @Test
     public void testUserGoat_api30() {
         assertWithMessage("isUserAGoat()").that(mUserManager.isUserAGoat()).isFalse();
+    }
+
+    /** Verify that the SYSTEM user is an Admin if and only if it is not a headless system user. */
+    @Test
+    @ApiTest(apis = {"android.os.UserManager#isAdminUser"})
+    @EnsureHasPermission({QUERY_USERS})
+    @RequiresFlagsEnabled(android.multiuser.Flags.FLAG_HSU_NOT_ADMIN)
+    public void testSystemUserAdminStatus() throws Exception {
+        final UserManager sysUm = sContext
+                .createPackageContextAsUser("android", 0, UserHandle.SYSTEM)
+                .getSystemService(UserManager.class);
+        assertThat(sysUm.isAdminUser()).isNotEqualTo(UserManager.isHeadlessSystemUserMode());
     }
 
     /**
@@ -437,7 +450,6 @@ public final class UserManagerTest {
     @Test
     @ApiTest(apis = {"android.os.UserManager#isCommunalProfile"})
     @RequiresFlagsEnabled(android.multiuser.Flags.FLAG_SUPPORT_COMMUNAL_PROFILE)
-    @RequireMultiUserSupport
     @EnsureHasPermission({QUERY_USERS, CREATE_USERS, INTERACT_ACROSS_USERS})
     public void testCommunalProfile() throws Exception {
         final UserHandle communalUser = mUserManager.getCommunalProfile();
@@ -464,8 +476,6 @@ public final class UserManagerTest {
 
     @Test
     @ApiTest(apis = {"android.os.UserManager#USER_TYPE_PROFILE_SUPERVISING"})
-    @RequiresFlagsEnabled(android.multiuser.Flags.FLAG_ALLOW_SUPERVISING_PROFILE)
-    @RequireMultiUserSupport
     @EnsureHasPermission({QUERY_USERS, CREATE_USERS, INTERACT_ACROSS_USERS})
     public void testSupervisingProfile() throws Exception {
         UserInfo userInfo = null;
@@ -662,8 +672,6 @@ public final class UserManagerTest {
             "android.os.UserManager#isProfile",
             "android.os.UserManager#isUserOfType",
             "android.os.UserManager#getUserBadge"})
-    @RequiresFlagsEnabled({android.os.Flags.FLAG_ALLOW_PRIVATE_PROFILE,
-            android.multiuser.Flags.FLAG_ENABLE_PRIVATE_SPACE_FEATURES})
     public void testPrivateProfile() throws Exception {
         UserHandle userHandle = null;
 
@@ -789,10 +797,7 @@ public final class UserManagerTest {
         if (android.multiuser.Flags.supportCommunalProfile()) {
             assertThat(umOfSys.isCommunalProfile()).isFalse();
         }
-        if (android.os.Flags.allowPrivateProfile()
-                && android.multiuser.Flags.enablePrivateSpaceFeatures()) {
-            assertThat(umOfSys.isPrivateProfile()).isFalse();
-        }
+        assertThat(umOfSys.isPrivateProfile()).isFalse();
     }
 
     @Test
@@ -823,7 +828,12 @@ public final class UserManagerTest {
             final UserManager userUm = userContext.getSystemService(UserManager.class);
 
             assertThat(userUm.isRestrictedProfile()).isTrue();
-            assertThat(userUm.getRestrictedProfileParent().isSystem()).isTrue();
+
+            final UserHandle expectedParent = sContext.getUser();
+            assertThat(userUm.getRestrictedProfileParent()).isEqualTo(expectedParent);
+            assertThat(sContext.createPackageContextAsUser("system", 0,
+                    expectedParent).getSystemService(UserManager.class).isAdminUser())
+                    .isTrue();
         } finally {
             removeUser(user);
         }
@@ -846,7 +856,7 @@ public final class UserManagerTest {
     @Test
     @EnsureHasPermission(CREATE_USERS)
     @EnsureHasNoAdditionalUser
-    @EnsureCanAddUser
+    @EnsureCanAddSecondaryUser
     @EnsureHasNoAccounts
     public void testSomeUserHasAccount() {
         // TODO: (b/233197356): Replace with bedstead annotation.
@@ -865,7 +875,7 @@ public final class UserManagerTest {
     @Test
     @EnsureHasPermission(CREATE_USERS)
     @EnsureHasNoAdditionalUser
-    @EnsureCanAddUser
+    @EnsureCanAddSecondaryUser
     @EnsureHasNoAccounts
     public void testSomeUserHasAccount_shouldIgnoreToBeRemovedUsers() {
         // TODO: (b/233197356): Replace with bedstead annotation.
@@ -892,7 +902,7 @@ public final class UserManagerTest {
             "android.os.UserManager#isUserOfType"})
     @EnsureHasPermission(CREATE_USERS)
     @EnsureHasNoAdditionalUser
-    @EnsureCanAddUser
+    @EnsureCanAddSecondaryUser
     @EnsureHasNoAccounts
     public void testCreateUser_withNewUserRequest_shouldCreateUserWithCorrectProperties()
             throws PackageManager.NameNotFoundException {
@@ -929,7 +939,7 @@ public final class UserManagerTest {
     @Test
     @EnsureHasPermission(CREATE_USERS)
     @EnsureHasNoAdditionalUser
-    @EnsureCanAddUser
+    @EnsureCanAddSecondaryUser
     @EnsureHasNoAccounts
     public void testCreateUser_withNewUserRequest_shouldNotAllowDuplicateUserAccounts() {
         // TODO: (b/233197356): Replace with bedstead annotation.
@@ -1227,8 +1237,6 @@ public final class UserManagerTest {
     @EnsureHasPrivateProfile
     @EnsureHasPermission({MODIFY_QUIET_MODE})
     @AppModeFull
-    @RequiresFlagsEnabled({android.os.Flags.FLAG_ALLOW_PRIVATE_PROFILE,
-            android.multiuser.Flags.FLAG_ENABLE_PRIVATE_SPACE_FEATURES})
     public void testRequestQuietModeOnPrivateProfile_shouldSendProfileUnavailableBroadcast() {
         final UserHandle profileHandle = privateProfile(sDeviceState).userHandle();
         presetQuietModeStatus(false, profileHandle);
@@ -1242,8 +1250,6 @@ public final class UserManagerTest {
     @EnsureHasPrivateProfile
     @EnsureHasPermission({MODIFY_QUIET_MODE})
     @AppModeFull
-    @RequiresFlagsEnabled({android.os.Flags.FLAG_ALLOW_PRIVATE_PROFILE,
-            android.multiuser.Flags.FLAG_ENABLE_PRIVATE_SPACE_FEATURES})
     public void testRequestQuietModeOnPrivateProfile_disableQuietMode_needUserCredentials() {
         UserReference privateProfile = privateProfile(sDeviceState);
         final UserHandle profileHandle = privateProfile.userHandle();
@@ -1256,8 +1262,6 @@ public final class UserManagerTest {
     @Test
     @EnsureHasWorkProfile
     @EnsureHasPermission({MODIFY_QUIET_MODE})
-    @RequiresFlagsEnabled({android.os.Flags.FLAG_ALLOW_PRIVATE_PROFILE,
-            android.multiuser.Flags.FLAG_ENABLE_PRIVATE_SPACE_FEATURES})
     public void testRequestQuietModeOnManaged_shouldSendProfileUnavailableBroadcast() {
         final UserHandle profileHandle = workProfile(sDeviceState).userHandle();
         presetQuietModeStatus(false, profileHandle);
@@ -1271,8 +1275,6 @@ public final class UserManagerTest {
     @Test
     @EnsureHasWorkProfile
     @EnsureHasPermission({MODIFY_QUIET_MODE})
-    @RequiresFlagsEnabled({android.os.Flags.FLAG_ALLOW_PRIVATE_PROFILE,
-            android.multiuser.Flags.FLAG_ENABLE_PRIVATE_SPACE_FEATURES})
     public void testRequestQuietModeOnManaged_shouldSendProfileAvailableBroadcast() {
         final UserHandle profileHandle = workProfile(sDeviceState).userHandle();
         presetQuietModeStatus(true, profileHandle);
@@ -1314,12 +1316,137 @@ public final class UserManagerTest {
     @RequireRunOnPrivateProfile
     @ApiTest(apis = {"android.os.UserManager#getProfileLabel"})
     @EnsureHasPermission({CREATE_USERS, INTERACT_ACROSS_USERS})
-    @RequiresFlagsEnabled({android.os.Flags.FLAG_ALLOW_PRIVATE_PROFILE,
-            android.multiuser.Flags.FLAG_ENABLE_PRIVATE_SPACE_FEATURES})
     public void testPrivateProfileLabel_shouldNotBeNull() {
         final UserManager umOfProfile = sContext.getSystemService(UserManager.class);
         assert umOfProfile != null;
         assertThat(umOfProfile.getProfileLabel()).isNotNull();
+    }
+
+    @Test
+    @AppModeFull
+    @RequireRootInstrumentation(reason = "To grant MANAGE_USERS permission for the test")
+    @RequireRunOnInitialUser
+    @RequiresFlagsEnabled(android.multiuser.Flags.FLAG_USER_ADMIN_STATUS_CHANGED_BROADCAST)
+    @ApiTest(apis = {"android.os.UserManager#ACTION_USER_ADMIN_STATUS_CHANGED"})
+    @EnsureDoesNotHavePermission({QUERY_USERS})
+    @EnsureHasPermission({MANAGE_USERS, CREATE_USERS, INTERACT_ACROSS_USERS_FULL})
+    public void testSetUserAdmin_sendsBroadcast_requiresQueryUsersPermission() throws Exception {
+        assumeTrue(mUserManager.supportsMultipleUsers());
+
+        UserInfo user =
+                mUserManager.createUser("TestUser", UserManager.USER_TYPE_FULL_SECONDARY, 0);
+        assumeNotNull(user);
+
+        try {
+            BlockingBroadcastReceiver broadcastReceiver =
+                    BlockingBroadcastReceiver.create(
+                            sContext,
+                            UserManager.ACTION_USER_ADMIN_STATUS_CHANGED,
+                            userIsEqual(user.getUserHandle())).register();
+
+            mUserManager.setUserAdmin(user.id);
+
+            Intent intent = broadcastReceiver.awaitForBroadcast(3000);
+            assertThat(intent).isNull();
+
+            broadcastReceiver.unregisterQuietly();
+        } finally {
+            removeUser(user.getUserHandle());
+        }
+    }
+
+    @Test
+    @AppModeFull
+    @RequireRootInstrumentation(reason = "To grant MANAGE_USERS permission for the test")
+    @RequireRunOnInitialUser
+    @RequiresFlagsEnabled(android.multiuser.Flags.FLAG_USER_ADMIN_STATUS_CHANGED_BROADCAST)
+    @ApiTest(apis = {"android.os.UserManager#ACTION_USER_ADMIN_STATUS_CHANGED"})
+    @EnsureDoesNotHavePermission({QUERY_USERS})
+    @EnsureHasPermission({MANAGE_USERS, CREATE_USERS, INTERACT_ACROSS_USERS_FULL})
+    public void testRevokeUserAdmin_sendsBroadcast_requiresQueryUsersPermission() throws Exception {
+        assumeTrue(mUserManager.supportsMultipleUsers());
+
+        UserInfo user =
+                mUserManager.createUser(
+                        "TestAdmin", UserManager.USER_TYPE_FULL_SECONDARY, UserInfo.FLAG_ADMIN);
+        assumeNotNull(user);
+
+        try {
+            BlockingBroadcastReceiver broadcastReceiver =
+                    BlockingBroadcastReceiver.create(
+                            sContext,
+                            UserManager.ACTION_USER_ADMIN_STATUS_CHANGED,
+                            userIsEqual(user.getUserHandle())).register();
+
+            mUserManager.revokeUserAdmin(user.id);
+
+            // Expect to not receive the broadcast because we don't have QUERY_USERS permission
+            Intent intent = broadcastReceiver.awaitForBroadcast(3000);
+            assertThat(intent).isNull();
+
+            broadcastReceiver.unregisterQuietly();
+        } finally {
+            removeUser(user.getUserHandle());
+        }
+    }
+
+    @Test
+    @AppModeFull
+    @RequireRootInstrumentation(reason = "To grant MANAGE_USERS permission for the test")
+    @RequireRunOnInitialUser
+    @RequiresFlagsEnabled(android.multiuser.Flags.FLAG_USER_ADMIN_STATUS_CHANGED_BROADCAST)
+    @ApiTest(apis = {"android.os.UserManager#ACTION_USER_ADMIN_STATUS_CHANGED"})
+    @EnsureHasPermission({MANAGE_USERS, CREATE_USERS, INTERACT_ACROSS_USERS_FULL, QUERY_USERS})
+    public void testSetUserAdmin_sendsBroadcast() throws Exception {
+        assumeTrue(mUserManager.supportsMultipleUsers());
+
+        UserInfo user =
+                mUserManager.createUser("TestUser", UserManager.USER_TYPE_FULL_SECONDARY, 0);
+        assumeNotNull(user);
+
+        try {
+            BlockingBroadcastReceiver broadcastReceiver =
+                    registerBroadcastReceiver(
+                            sDeviceState,
+                            UserManager.ACTION_USER_ADMIN_STATUS_CHANGED,
+                            userIsEqual(user.getUserHandle()));
+
+            mUserManager.setUserAdmin(user.id);
+
+            broadcastReceiver.awaitForBroadcastOrFail();
+        } finally {
+            removeUser(user.getUserHandle());
+        }
+    }
+
+    @Test
+    @AppModeFull
+    @RequireRootInstrumentation(reason = "To grant MANAGE_USERS permission for the test")
+    @RequireRunOnInitialUser
+    @RequiresFlagsEnabled(android.multiuser.Flags.FLAG_USER_ADMIN_STATUS_CHANGED_BROADCAST)
+    @ApiTest(apis = {"android.os.UserManager#ACTION_USER_ADMIN_STATUS_CHANGED"})
+    @EnsureHasPermission({MANAGE_USERS, CREATE_USERS, INTERACT_ACROSS_USERS_FULL, QUERY_USERS})
+    public void testRevokeUserAdmin_sendsBroadcast() throws Exception {
+        assumeTrue(mUserManager.supportsMultipleUsers());
+
+        UserInfo user =
+                mUserManager.createUser(
+                        "TestAdmin", UserManager.USER_TYPE_FULL_SECONDARY, UserInfo.FLAG_ADMIN);
+        assumeNotNull(user);
+
+        try {
+            BlockingBroadcastReceiver broadcastReceiver =
+                    registerBroadcastReceiver(
+                            sDeviceState,
+                            UserManager.ACTION_USER_ADMIN_STATUS_CHANGED,
+                            userIsEqual(user.getUserHandle()));
+
+            mUserManager.revokeUserAdmin(user.id);
+
+            broadcastReceiver.awaitForBroadcastOrFail();
+        } finally {
+            removeUser(user.getUserHandle());
+        }
     }
 
     private void presetQuietModeStatus(boolean enableQuietMode, UserHandle profileHandle) {

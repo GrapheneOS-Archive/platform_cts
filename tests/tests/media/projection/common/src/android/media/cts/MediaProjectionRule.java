@@ -15,6 +15,7 @@
  */
 package android.media.cts;
 
+import static android.Manifest.permission.CAPTURE_VIDEO_OUTPUT;
 import static android.content.Intent.FLAG_ACTIVITY_NEW_TASK;
 import static android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR;
 
@@ -37,6 +38,7 @@ import android.media.ImageReader;
 import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionConfig;
 import android.media.projection.MediaProjectionManager;
+import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -59,6 +61,7 @@ import org.junit.runners.model.Statement;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.ByteBuffer;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
@@ -91,6 +94,14 @@ public class MediaProjectionRule implements TestRule {
     private static final int RECORDING_DENSITY = 200;
     private static final int TIMEOUT_MS = 3000;
     private static final int SCREENSHOT_TIMEOUT_MS = 1000;
+
+    private static final int[] RECORDABLE_DISPLAY_TYPES =
+            new int[] {
+                Display.TYPE_OVERLAY,
+                Display.TYPE_EXTERNAL,
+                Display.TYPE_INTERNAL,
+                Display.TYPE_WIFI
+            };
 
     private final MediaProjection.Callback mEmptyMediaProjectionCallback =
             new MediaProjection.Callback() {};
@@ -176,50 +187,72 @@ public class MediaProjectionRule implements TestRule {
     }
 
     private ActivityScenario<android.media.cts.MediaProjectionActivity> launchConsentActivity(
-            Intent intent) throws Exception {
-        if (mSkipConsent) {
-            // By adopting Shell permission identity we hold the CAPTURE_VIDEO_OUTPUT permission
-            // This causes MediaProjectionPermissionActivity to instantly approve the request.
-            return SystemUtil.callWithShellPermissionIdentity(
-                    () -> ActivityScenario.launch(intent));
-        }
+            Intent intent) {
         return ActivityScenario.launch(intent);
     }
 
     /** Start a MediaProjection session. */
     public MediaProjection startMediaProjection() throws Exception {
-        return startMediaProjection(null, null, null, false);
+        return startMediaProjection(null, null, null, false, null);
+    }
+
+    /**
+     * Start a MediaProjection session on the provided display. This will enable the consent flow.
+     */
+    public MediaProjection startMediaProjection(int displayId) throws Exception {
+        return startMediaProjection(null, displayId);
+    }
+
+    /** Start a MediaProjection session on the provided display with a custom config. */
+    public MediaProjection startMediaProjection(MediaProjectionConfig config, int displayId)
+            throws Exception {
+        if (displayId != Display.DEFAULT_DISPLAY) {
+            // Need to enable consent flow so the external display is selected
+            enableConsentFlow();
+        }
+        DisplayManager displayManager = mContext.getSystemService(DisplayManager.class);
+        String displayName = Objects.requireNonNull(displayManager).getDisplay(displayId).getName();
+        return startMediaProjection(config, null, null, false, displayName);
     }
 
     /** Start a MediaProjection session (with a custom foregroundService class). */
     public MediaProjection startMediaProjection(String foregroundServiceClass) throws Exception {
-        return startMediaProjection(null, null, foregroundServiceClass, false);
+        return startMediaProjection(null, null, foregroundServiceClass, false, null);
     }
 
     /** Start a MediaProjection session (with a custom MediaProjectionConfig). */
     public MediaProjection startMediaProjection(MediaProjectionConfig config) throws Exception {
-        return startMediaProjection(config, null, null, false);
+        return startMediaProjection(config, null, null, false, null);
     }
 
     /** Start a MediaProjection session for a specific LaunchCookie. */
     public MediaProjection startMediaProjection(ActivityOptions.LaunchCookie launchCookie)
             throws Exception {
-        return startMediaProjection(null, launchCookie, null, false);
+        return startMediaProjection(null, launchCookie, null, false, null);
     }
 
     /** Start a MediaProjection session for a specific LaunchCookie. */
     public MediaProjection startMediaProjection(boolean skipDefaultCallback) throws Exception {
-        return startMediaProjection(null, null, null, skipDefaultCallback);
+        return startMediaProjection(null, null, null, skipDefaultCallback, null);
     }
 
     private MediaProjection startMediaProjection(
             @Nullable MediaProjectionConfig config,
             @Nullable ActivityOptions.LaunchCookie launchCookie,
             @Nullable String foregroundServiceClass,
-            boolean skipDefaultCallback)
+            boolean skipDefaultCallback,
+            @Nullable String displayName)
             throws Exception {
-        showMediaProjectionConsent(config, launchCookie, foregroundServiceClass);
-        mActivity.performMediaProjectionConsent();
+        if (displayName == null) {
+            if (hasMultipleDisplays(mDisplayManager)) {
+                // When multiple displays are present, we use the device name for the default
+                // display.
+                // see: frameworks/base/packages/SystemUI/src/com/android/systemui/
+                // mediaprojection/permission/ShareToAppPermissionDialogDelegate.kt
+                displayName = Build.MODEL;
+            }
+        }
+        launchAndBypassConsentIfNeeded(config, launchCookie, foregroundServiceClass, displayName);
         mMediaProjectionTrackerRule.mMediaProjection = mActivity.startMediaProjection();
         mMediaProjectionTrackerRule.mActivityScenario.close();
         if (!skipDefaultCallback) {
@@ -237,8 +270,33 @@ public class MediaProjectionRule implements TestRule {
      */
     public void authorizeMediaProjection(@Nullable ActivityOptions.LaunchCookie launchCookie)
             throws Exception {
-        showMediaProjectionConsent(null, launchCookie, null);
-        mActivity.performMediaProjectionConsent();
+        launchAndBypassConsentIfNeeded(null, launchCookie, null, null);
+    }
+
+    private void launchAndBypassConsentIfNeeded(
+            @Nullable MediaProjectionConfig config,
+            @Nullable ActivityOptions.LaunchCookie launchCookie,
+            @Nullable String foregroundServiceClass,
+            @Nullable String displayName)
+            throws Exception {
+        if (mSkipConsent) {
+            // Launch the MediaProjectionActivity (and as a result the MediaProjection consent
+            // Activity) with CAPTURE_VIDEO_OUTPUT permission to bypass the consent flow.
+            SystemUtil.runWithShellPermissionIdentity(
+                    () -> {
+                        try {
+                            showMediaProjectionConsent(
+                                    config, launchCookie, foregroundServiceClass);
+                            mActivity.performMediaProjectionConsent(displayName);
+                        } catch (Exception e) {
+                            throw new RuntimeException(e);
+                        }
+                    },
+                    CAPTURE_VIDEO_OUTPUT);
+        } else {
+            showMediaProjectionConsent(config, launchCookie, foregroundServiceClass);
+            mActivity.performMediaProjectionConsent(displayName);
+        }
     }
 
     /**
@@ -526,5 +584,20 @@ public class MediaProjectionRule implements TestRule {
                 mBackgroundHandler = null;
             }
         }
+    }
+
+    private static boolean hasMultipleDisplays(DisplayManager displayManager) {
+        Objects.requireNonNull(displayManager);
+        for (Display display : displayManager.getDisplays()) {
+            if (display.getDisplayId() == Display.DEFAULT_DISPLAY) {
+                continue;
+            }
+            for (int type : RECORDABLE_DISPLAY_TYPES) {
+                if (display.getType() == type) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

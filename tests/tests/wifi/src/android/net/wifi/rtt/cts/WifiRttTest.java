@@ -19,9 +19,12 @@ package android.net.wifi.rtt.cts;
 import static android.net.wifi.rtt.PasnConfig.AKM_PASN;
 import static android.net.wifi.rtt.PasnConfig.AKM_SAE;
 import static android.net.wifi.rtt.PasnConfig.CIPHER_GCMP_256;
+import static android.net.wifi.rtt.ProximityDetectionConfig.RANGING_MEASUREMENT_ROLE_ISTA;
+import static android.net.wifi.rtt.ProximityDetectionConfig.RANGING_SERVICE_ROLE_SEEKER;
 import static android.net.wifi.rtt.ResponderConfig.PREAMBLE_HE;
 import static android.net.wifi.rtt.ResponderConfig.RESPONDER_AP;
 import static android.net.wifi.rtt.ResponderConfig.RESPONDER_AWARE;
+import static android.net.wifi.rtt.ResponderConfig.RESPONDER_STA;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
@@ -45,19 +48,25 @@ import android.net.wifi.aware.WifiAwareManager;
 import android.net.wifi.aware.WifiAwareSession;
 import android.net.wifi.cts.WifiBuildCompat;
 import android.net.wifi.cts.WifiFeature;
+import android.net.wifi.rtt.ContinuousRangingResultCallback;
 import android.net.wifi.rtt.PasnConfig;
+import android.net.wifi.rtt.ProximityDetectionCharacteristics;
+import android.net.wifi.rtt.ProximityDetectionConfig;
 import android.net.wifi.rtt.RangingRequest;
 import android.net.wifi.rtt.RangingResult;
 import android.net.wifi.rtt.ResponderConfig;
 import android.net.wifi.rtt.ResponderLocation;
 import android.net.wifi.rtt.SecureRangingConfig;
 import android.net.wifi.rtt.WifiRttManager;
+import android.net.wifi.usd.DiscoveryResult;
+import android.net.wifi.usd.ProximityRangingInfo;
 import android.os.Build;
 import android.os.PersistableBundle;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.util.Log;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.LargeTest;
@@ -67,6 +76,7 @@ import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.DeviceReportLog;
 import com.android.compatibility.common.util.ResultType;
 import com.android.compatibility.common.util.ResultUnit;
+import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.wifi.flags.Flags;
 
 import org.junit.Rule;
@@ -79,6 +89,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 /**
  * Wi-Fi RTT CTS test: range to all available Access Points which support IEEE 802.11mc.
@@ -119,6 +130,15 @@ public class WifiRttTest extends TestBase {
     private static final String TEST_SSID = "test";
     private static final String TEST_PASSWORD = "secret";
     private static final byte[] TEST_PASN_COMEBACK_COOKIE = new byte[] {1, 2, 3};
+
+    // Test parameters for single device proximity detection tests
+    private static final int TEST_DISCOVERY_CHANNEL_FREQUENCY = 2437;
+    private static final int TEST_PREFERRED_RANGING_CHANNEL_FREQUENCY = 5745;
+    private static final int TEST_RANGING_INTERVAL_MS = 250;
+    private static final byte[] TEST_DEVICE_IDENTITY_KEY = {
+        11, 22, 33, 44, 55, 66, 77, 88, 11, 22, 33, 44, 55, 66, 77, 88
+    };
+    private final Object mLock = new Object();
 
     /**
      * Test Wi-Fi RTT ranging operation using ScanResults in request:
@@ -252,6 +272,54 @@ public class WifiRttTest extends TestBase {
         range11mcApRequest(request, testAp);
     }
 
+    static class ContinuousResultCallback extends ContinuousRangingResultCallback {
+        private final CountDownLatch mBlocker = new CountDownLatch(1);
+        private List<RangingResult> mResults;
+        private int mFailureCode = -1;
+        private int mStoppedReason = -1;
+
+        @Override
+        public void onRangingFailure(int code) {
+            Log.d(TAG, "onRangingFailure: " + code);
+            mFailureCode = code;
+            mBlocker.countDown();
+        }
+
+        @Override
+        public void onRangingResults(List<RangingResult> results) {
+            Log.d(TAG, "onRangingResults: ");
+            mResults = results;
+            mBlocker.countDown();
+        }
+
+        @Override
+        public void onRangingStopped(int reason) {
+            Log.d(TAG, "onRangingStopped: " + reason);
+            mStoppedReason = reason;
+            mBlocker.countDown();
+        }
+
+        /**
+         * Waits for the listener callback to be called - or an error (timeout, interruption).
+         * Returns true on callback called, false on error (timeout, interruption).
+         */
+        boolean waitForCallback() throws InterruptedException {
+            return mBlocker.await(10, TimeUnit.SECONDS);
+        }
+
+        int getFailureCode() {
+            return mFailureCode;
+        }
+
+        List<RangingResult> getResults() {
+            return mResults;
+        }
+
+        int getRangingStoppedReason() {
+            return mStoppedReason;
+        }
+    }
+
     /**
      * Utility method for validating 11mc ranging request.
      *
@@ -264,8 +332,8 @@ public class WifiRttTest extends TestBase {
         List<RangingResult> allResults = new ArrayList<>();
         int numFailures = 0;
         int distanceSum = 0;
-        int distanceMin = 0;
-        int distanceMax = 0;
+        int distanceMin = Integer.MAX_VALUE;
+        int distanceMax = Integer.MIN_VALUE;
         int[] statuses = new int[NUM_OF_RTT_ITERATIONS];
         int[] distanceMms = new int[NUM_OF_RTT_ITERATIONS];
         int[] distanceStdDevMms = new int[NUM_OF_RTT_ITERATIONS];
@@ -309,13 +377,8 @@ public class WifiRttTest extends TestBase {
                             result.is80211mcMeasurement());
                 }
                 distanceSum += result.getDistanceMm();
-                if (i == 0) {
-                    distanceMin = result.getDistanceMm();
-                    distanceMax = result.getDistanceMm();
-                } else {
-                    distanceMin = Math.min(distanceMin, result.getDistanceMm());
-                    distanceMax = Math.max(distanceMax, result.getDistanceMm());
-                }
+                distanceMin = Math.min(distanceMin, result.getDistanceMm());
+                distanceMax = Math.max(distanceMax, result.getDistanceMm());
 
                 assertTrue("Wi-Fi RTT results: invalid RSSI on iteration " + i,
                         result.getRssi() >= MIN_VALID_RSSI);
@@ -402,8 +465,8 @@ public class WifiRttTest extends TestBase {
         List<RangingResult> allResults = new ArrayList<>();
         int numFailures = 0;
         int distanceSum = 0;
-        int distanceMin = 0;
-        int distanceMax = 0;
+        int distanceMin = Integer.MAX_VALUE;
+        int distanceMax = Integer.MIN_VALUE;
         int[] statuses = new int[NUM_OF_RTT_ITERATIONS];
         int[] distanceMms = new int[NUM_OF_RTT_ITERATIONS];
         int[] distanceStdDevMms = new int[NUM_OF_RTT_ITERATIONS];
@@ -452,13 +515,8 @@ public class WifiRttTest extends TestBase {
                     assertTrue("Ranging should be authenticated", result.isRangingAuthenticated());
                 }
                 distanceSum += result.getDistanceMm();
-                if (i == 0) {
-                    distanceMin = result.getDistanceMm();
-                    distanceMax = result.getDistanceMm();
-                } else {
-                    distanceMin = Math.min(distanceMin, result.getDistanceMm());
-                    distanceMax = Math.max(distanceMax, result.getDistanceMm());
-                }
+                distanceMin = Math.min(distanceMin, result.getDistanceMm());
+                distanceMax = Math.max(distanceMax, result.getDistanceMm());
 
                 assertTrue("Wi-Fi RTT results: invalid RSSI on iteration " + i,
                         result.getRssi() >= MIN_VALID_RSSI);
@@ -1235,11 +1293,13 @@ public class WifiRttTest extends TestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     public void testRangingToTest11azApUsingScanResult() throws InterruptedException {
-        assumeTrue(mCharacteristics != null && mCharacteristics.getBoolean(
-                WifiRttManager.CHARACTERISTICS_KEY_BOOLEAN_NTB_INITIATOR));
+        assumeTrue(
+                "Device does not support 11az NTB Initiator, skipping test",
+                mCharacteristics != null
+                        && mCharacteristics.getBoolean(
+                                WifiRttManager.CHARACTERISTICS_KEY_BOOLEAN_NTB_INITIATOR));
         ScanResult testAp = getS11AzScanResult();
-        assertNotNull("Cannot find any test APs which support RTT / IEEE 802.11az"
-                + " - please verify that your test setup includes them!", testAp);
+        assumeTrue("Skipping test as no IEEE 802.11az capable AP was found", testAp != null);
         RangingRequest.Builder builder = new RangingRequest.Builder();
         builder.addAccessPoint(testAp);
         RangingRequest request = builder.build();
@@ -1293,13 +1353,14 @@ public class WifiRttTest extends TestBase {
     @ApiTest(apis = {"android.net.wifi.rtt.ResponderConfig.Builder#set80211azNtbSupported",
             "android.net.wifi.rtt.ResponderConfig#is80211azNtbSupported"})
     public void testRangingToTest11azApUsingResponderConfig() throws InterruptedException {
-        assumeTrue(mCharacteristics != null && mCharacteristics.getBoolean(
-                WifiRttManager.CHARACTERISTICS_KEY_BOOLEAN_NTB_INITIATOR));
+        assumeTrue(
+                "Device does not support 11az NTB Initiator, skipping test",
+                mCharacteristics != null
+                        && mCharacteristics.getBoolean(
+                                WifiRttManager.CHARACTERISTICS_KEY_BOOLEAN_NTB_INITIATOR));
         // Scan for IEEE 802.11az supporting APs
         ScanResult testAp = getS11AzScanResult();
-        assertNotNull(
-                "Cannot find any test APs which support RTT / IEEE 802.11az - please verify that "
-                        + "your test setup includes them!", testAp);
+        assumeTrue("Skipping test as no IEEE 802.11az capable AP was found", testAp != null);
         int preamble = ResponderConfig.fromScanResult(testAp).getPreamble();
 
         // Create a ResponderConfig from the builder API.
@@ -1368,8 +1429,10 @@ public class WifiRttTest extends TestBase {
     public void testSecureRangingToTest11azApUsingScanResult() throws InterruptedException {
         // Check Device capabilities
         assumeNotNull(mCharacteristics);
-        assumeTrue(mCharacteristics.getBoolean(
-                WifiRttManager.CHARACTERISTICS_KEY_BOOLEAN_NTB_INITIATOR));
+        assumeTrue(
+                "Device does not support 11az NTB Initiator, skipping test",
+                mCharacteristics.getBoolean(
+                        WifiRttManager.CHARACTERISTICS_KEY_BOOLEAN_NTB_INITIATOR));
         assumeTrue(mCharacteristics.getBoolean(
                 WifiRttManager.CHARACTERISTICS_KEY_BOOLEAN_RANGING_FRAME_PROTECTION_SUPPORTED));
         assumeTrue(mCharacteristics.getBoolean(
@@ -1380,8 +1443,9 @@ public class WifiRttTest extends TestBase {
 
         // Check for responder
         ScanResult testAp = getS11AzSecureScanResult();
-        assertNotNull("Cannot find any test APs which support IEEE 802.11az Secure Ranging"
-                + " - please verify that your test setup includes them!", testAp);
+        assumeTrue(
+                "Skipping test as no IEEE 802.11az Secure Ranging capable AP was found",
+                testAp != null);
         RangingRequest.Builder builder = new RangingRequest.Builder();
         builder.addAccessPoint(testAp);
         RangingRequest request = builder.build();
@@ -1557,5 +1621,637 @@ public class WifiRttTest extends TestBase {
         copiedConfig = copiedBuilder.build();
         assertTrue(copiedConfig.equals(originalConfig));
     }
-}
 
+    /** Test ResponderConfig.Builder for PeerHandle. */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_IMPROVE_RANGING_API)
+    @ApiTest(
+            apis = {
+                "android.net.wifi.rtt.ResponderConfig.Builder#setPeerHandle",
+                "android.net.wifi.rtt.ResponderConfig#getPeerHandle",
+                "android.net.wifi.rtt.ResponderConfig.Builder#setMacAddress",
+                "android.net.wifi.rtt.ResponderConfig#getMacAddress"
+            })
+    public void testResponderConfigPeerHandle() {
+        // Test with PeerHandle
+        PeerHandle mockPeerHandle = mock(PeerHandle.class);
+        ResponderConfig configWithPeer =
+                new ResponderConfig.Builder()
+                        .setPeerHandle(mockPeerHandle)
+                        .setResponderType(RESPONDER_AWARE)
+                        .build();
+        assertEquals(
+                "getPeerHandle should return the set PeerHandle",
+                mockPeerHandle,
+                configWithPeer.getPeerHandle());
+        assertNull(
+                "getMacAddress should be null when PeerHandle is set",
+                configWithPeer.getMacAddress());
+
+        // Test with MAC Address
+        MacAddress testMac = MacAddress.fromString("00:11:22:33:44:55");
+        ResponderConfig configWithMac =
+                new ResponderConfig.Builder()
+                        .setMacAddress(testMac)
+                        .setResponderType(RESPONDER_AP)
+                        .build();
+        assertNull("getPeerHandle should be null when MAC is set", configWithMac.getPeerHandle());
+        assertEquals(
+                "getMacAddress should return the set MAC", testMac, configWithMac.getMacAddress());
+
+        // Test that setting MAC after PeerHandle causes an exception because PeerHandle is not
+        // cleared
+        ResponderConfig.Builder builder =
+                new ResponderConfig.Builder()
+                        .setPeerHandle(mockPeerHandle)
+                        .setResponderType(RESPONDER_AWARE);
+        builder.setMacAddress(testMac).setResponderType(RESPONDER_AP);
+        try {
+            builder.build();
+            fail(
+                    "Expected IllegalArgumentException when setting MAC after PeerHandle without"
+                            + " clear");
+        } catch (IllegalArgumentException e) {
+            // Expected
+        }
+
+        // Test that setting PeerHandle after MAC causes an exception because MAC is not cleared
+        builder =
+                new ResponderConfig.Builder().setMacAddress(testMac).setResponderType(RESPONDER_AP);
+        builder.setPeerHandle(mockPeerHandle).setResponderType(RESPONDER_AWARE);
+        try {
+            builder.build();
+            fail(
+                    "Expected IllegalArgumentException when setting PeerHandle after MAC without"
+                            + " clear");
+        } catch (IllegalArgumentException e) {
+            // Expected
+        }
+    }
+
+    /** Test RangingResult with STATUS_BUSY_TRY_LATER. */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_RTT_BUSY_TRY_LATER_API)
+    public void testRangingResultBusyTryLaterStatus() {
+        final int retryAfterDurationMillis = 1000;
+        RangingResult rangingResult =
+                new RangingResult.Builder()
+                        .setMacAddress(MacAddress.fromString("00:11:22:33:44:55"))
+                        .setStatus(RangingResult.STATUS_BUSY_TRY_LATER)
+                        .setRetryAfterDurationMillis(retryAfterDurationMillis)
+                        .build();
+
+        assertEquals(RangingResult.STATUS_BUSY_TRY_LATER, rangingResult.getStatus());
+        assertEquals(retryAfterDurationMillis, rangingResult.getRetryAfterDurationMillis());
+
+        try {
+            rangingResult.getDistanceMm();
+            fail("getDistanceMm should throw IllegalStateException for STATUS_BUSY_TRY_LATER");
+        } catch (IllegalStateException e) {
+            // expected
+        }
+
+        try {
+            rangingResult.getDistanceStdDevMm();
+            fail(
+                    "getDistanceStdDevMm should throw IllegalStateException for "
+                            + "STATUS_BUSY_TRY_LATER");
+        } catch (IllegalStateException e) {
+            // expected
+        }
+
+        try {
+            rangingResult.getRssi();
+            fail("getRssi should throw IllegalStateException for STATUS_BUSY_TRY_LATER");
+        } catch (IllegalStateException e) {
+            // expected
+        }
+
+        RangingResult successResult =
+                new RangingResult.Builder()
+                        .setMacAddress(MacAddress.fromString("00:11:22:33:44:55"))
+                        .setStatus(RangingResult.STATUS_SUCCESS)
+                        .build();
+        try {
+            successResult.getRetryAfterDurationMillis();
+            fail(
+                    "getRetryAfterDurationMillis should throw IllegalStateException for non-busy "
+                            + "status");
+        } catch (IllegalStateException e) {
+            // expected
+        }
+    }
+
+    /**
+     * Test Wi-Fi RTT 11az ranging operation against the conservative error model.
+     *
+     * The test performs the following steps:
+     * - Scan for visible APs for the test AP (which is validated to support IEEE 802.11az).
+     * - Perform N (constant) RTT operations.
+     * - For each successful result, calculate the maximum allowed standard deviation using the
+     * formula from go/rtt-11az-error-guide.
+     * - Validate that the reported Standard Deviation (result.getDistanceStdDevMm()) is less than
+     * or equal to the calculated model error.
+     */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
+    public void testRangingToTest11azApErrorModel() throws InterruptedException {
+        assumeTrue(
+                "Device does not support 11az NTB Initiator, skipping test",
+                mCharacteristics != null
+                        && mCharacteristics.getBoolean(
+                                WifiRttManager.CHARACTERISTICS_KEY_BOOLEAN_NTB_INITIATOR));
+        ScanResult testAp = getS11AzScanResult();
+        assumeTrue("Skipping test as no IEEE 802.11az capable AP was found", testAp != null);
+        RangingRequest.Builder builder = new RangingRequest.Builder();
+        builder.addAccessPoint(testAp);
+        RangingRequest request = builder.build();
+
+        for (int i = 0; i < NUM_OF_RTT_ITERATIONS; ++i) {
+            ResultCallback callback = new ResultCallback();
+            mWifiRttManager.startRanging(request, mExecutor, callback);
+            assertTrue("Wi-Fi RTT results: no callback on iteration " + i,
+                    callback.waitForCallback());
+
+            List<RangingResult> currentResults = callback.getResults();
+            assertNotNull("Wi-Fi RTT results: null results (onRangingFailure) on iteration " + i,
+                    currentResults);
+            assertEquals("Wi-Fi RTT results: unexpected # of results (expect 1) on iteration " + i,
+                    1, currentResults.size());
+            RangingResult result = currentResults.get(0);
+            assertEquals("Wi-Fi RTT results: invalid result (wrong BSSID) entry on iteration " + i,
+                    result.getMacAddress().toString(), testAp.BSSID);
+
+            if (result.getStatus() == RangingResult.STATUS_SUCCESS) {
+                assertTrue("Wi-Fi RTT results: should be a 802.11az measurement",
+                        result.is80211azNtbMeasurement());
+
+                int bandwidth = result.getMeasurementBandwidth();
+                int numTxStreams = result.get80211azNumberOfTxSpatialStreams();
+                int numRxStreams = result.get80211azNumberOfRxSpatialStreams();
+                int pathDiversity = numTxStreams * numRxStreams;
+                assertTrue("Path diversity must be positive", pathDiversity > 0);
+                if (pathDiversity <= 2) {
+                    Log.w(TAG, "Low path diversity (" + pathDiversity
+                            + "), may not be sufficient for good multipath mitigation.");
+                }
+
+                // Convert channel width to MHz
+                double b = switch (bandwidth) {
+                    case ScanResult.CHANNEL_WIDTH_20MHZ -> 20;
+                    case ScanResult.CHANNEL_WIDTH_40MHZ -> 40;
+                    case ScanResult.CHANNEL_WIDTH_80MHZ -> 80;
+                    case ScanResult.CHANNEL_WIDTH_160MHZ -> 160;
+                    case ScanResult.CHANNEL_WIDTH_320MHZ -> 320;
+                    default -> {
+                        Log.e(TAG, "Unknown bandwidth: " + bandwidth);
+                        yield -1.0; // Indicate error
+                    }
+                };
+
+                assertTrue("Unknown bandwidth received: " + bandwidth, b > 0);
+
+                // Fixed parameters from the guide
+                double s = 100.0;
+                double m = 0.8;
+                double q = 0.5;
+                double p = (double) pathDiversity;
+
+                // Model formula components
+                double q_val = 0.41 / q;
+                double b_val = (-23198.38 / (b * b * b)) + (2098.56 / (b * b)) + (38.29 / b) + 0.46;
+                double s_val = 1.0 / Math.sqrt(s / 100.0);
+                double p_val = Math.pow(0.75 + 0.25 * (1.0 - m), Math.log(p) / Math.log(2));
+
+                double modeledErrorMeters = 1.5 * q_val * b_val * s_val * p_val;
+                double modeledErrorMm = modeledErrorMeters * 1000.0;
+
+                int reportedStdDevMm = result.getDistanceStdDevMm();
+                assertTrue("Reported Standard Deviation should be positive, but was "
+                        + reportedStdDevMm, reportedStdDevMm > 0);
+
+                Log.d(TAG, "Iteration " + i + ": Bandwidth=" + b + "MHz, PathDiversity=" + p
+                        + ", ReportedStdDevMm=" + reportedStdDevMm + ", ModeledErrorMm="
+                        + String.format("%.2f", modeledErrorMm));
+
+                assertTrue("Reported Standard Deviation (" + reportedStdDevMm
+                        + " mm) exceeds the calculated model error (" + String.format("%.2f",
+                        modeledErrorMm) + " mm)", reportedStdDevMm <= modeledErrorMm);
+            }
+            Thread.sleep(INTERVAL_MS);
+        }
+    }
+
+
+    /** Test setProximityDetectionDeviceName API */
+    @SdkSuppress(minSdkVersion = 37)
+    @RequiresFlagsEnabled(Flags.FLAG_PROXIMITY_RANGING)
+    @Test
+    @ApiTest(
+            apis = {
+                "android.net.wifi.rtt.WifiRttManager#setProximityDetectionDeviceName",
+                "android.net.wifi.rtt.WifiRttManager#getProximityDetectionCharacteristics",
+                "android.net.wifi.rtt"
+                        + ".ProximityDetectionCharacteristics#getProximityDetectionDeviceName"
+            })
+    public void testSetProximityDetectionDeviceName() {
+        // Check for Proximity Detection support
+        assumeTrue(
+                "Skipping test: Proximity Detection capabilities not found.",
+                mProximityDetectionCharacteristics != null);
+        ProximityDetectionCharacteristics pdCharacteristics =
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () -> mWifiRttManager.getProximityDetectionCharacteristics());
+        assertNotNull("Proximity detection characteristics should not be null", pdCharacteristics);
+        String originalDeviceName = pdCharacteristics.getProximityDetectionDeviceName();
+        assertNotNull("Proximity detection device name should not be null", originalDeviceName);
+
+        final String testDeviceName = "TestDeviceName123";
+        ShellIdentityUtils.invokeWithShellPermissions(
+                () -> mWifiRttManager.setProximityDetectionDeviceName(testDeviceName));
+        pdCharacteristics =
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () -> mWifiRttManager.getProximityDetectionCharacteristics());
+        assertNotNull(pdCharacteristics);
+        assertEquals(testDeviceName, pdCharacteristics.getProximityDetectionDeviceName());
+
+        // Restore the original device name
+        ShellIdentityUtils.invokeWithShellPermissions(
+                () -> mWifiRttManager.setProximityDetectionDeviceName(originalDeviceName));
+    }
+
+    /** Test ProximityDetectionCharacteristics APIs */
+    @SdkSuppress(minSdkVersion = 37)
+    @RequiresFlagsEnabled(Flags.FLAG_PROXIMITY_RANGING)
+    @Test
+    @ApiTest(
+            apis = {
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#getMaxNumContinuousRangingSeekerSessions",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#getMaxNumContinuousRangingAdvertiserSessions",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#isConcurrentIstaRstaOperationSupported",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#getMinAllowedRangingInterval80211mcMillis",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#getMinAllowedRangingIntervalNtbMillis",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#is80211mcBasedRangingSupported",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#isNtbSecureLtfRangingSupported",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#isNtbNonSecureLtfRangingSupported",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#is80211mcBasedIstaRoleSupported",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#is80211mcBasedRstaRoleSupported",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#isNtbIstaRoleSupported",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#isNtbRstaRoleSupported",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#getMaxSupportedPacketWidth80211mcBased",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#getMaxSupportedPreamble80211mcBased",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#getMaxSupportedPacketWidthNtb",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#getMaxSupportedPreambleNtb",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#isUnauthenticatedPasnModeSupported",
+                "android.net.wifi.rtt.ProximityDetectionCharacteristics"
+                        + "#isAuthenticatedPasnModeSupported"
+            })
+    public void testProximityDetectionCharacteristics() {
+        // Check for Proximity Detection support
+        assumeTrue(
+                "Skipping test: Proximity Detection capabilities not found.",
+                mProximityDetectionCharacteristics != null);
+
+        assertTrue(
+                mProximityDetectionCharacteristics.getMaxNumContinuousRangingSeekerSessions() >= 1);
+        assertTrue(
+                mProximityDetectionCharacteristics.getMaxNumContinuousRangingAdvertiserSessions()
+                        >= 1);
+        mProximityDetectionCharacteristics.isConcurrentIstaRstaOperationSupported();
+        assertTrue(
+                mProximityDetectionCharacteristics.getMinAllowedRangingInterval80211mcMillis() > 0);
+        assertTrue(mProximityDetectionCharacteristics.getMinAllowedRangingIntervalNtbMillis() > 0);
+        mProximityDetectionCharacteristics.is80211mcBasedRangingSupported();
+        mProximityDetectionCharacteristics.isNtbSecureLtfRangingSupported();
+        mProximityDetectionCharacteristics.isNtbNonSecureLtfRangingSupported();
+        mProximityDetectionCharacteristics.is80211mcBasedIstaRoleSupported();
+        mProximityDetectionCharacteristics.is80211mcBasedRstaRoleSupported();
+        mProximityDetectionCharacteristics.isNtbIstaRoleSupported();
+        mProximityDetectionCharacteristics.isNtbRstaRoleSupported();
+        mProximityDetectionCharacteristics.getMaxSupportedPacketWidth80211mcBased();
+        mProximityDetectionCharacteristics.getMaxSupportedPreamble80211mcBased();
+        mProximityDetectionCharacteristics.getMaxSupportedPacketWidthNtb();
+        mProximityDetectionCharacteristics.getMaxSupportedPreambleNtb();
+        mProximityDetectionCharacteristics.isUnauthenticatedPasnModeSupported();
+        mProximityDetectionCharacteristics.isAuthenticatedPasnModeSupported();
+    }
+
+    /**
+     * Test getProximityDetectionRandomizedMacAddress API.
+     *
+     * <p>Verifies that a valid, locally-administered, unicast MAC address is returned when
+     * Proximity Detection is supported.
+     */
+    @SdkSuppress(minSdkVersion = 37)
+    @RequiresFlagsEnabled(Flags.FLAG_PROXIMITY_RANGING)
+    @Test
+    @ApiTest(
+            apis = {
+                "android.net.wifi.rtt.WifiRttManager#getProximityDetectionRandomizedMacAddress"
+            })
+    public void testGetProximityDetectionRandomizedMacAddress() {
+        // Check for Proximity Detection support
+        assumeTrue(
+                "Skipping test: Proximity Detection capabilities not found.",
+                mProximityDetectionCharacteristics != null);
+
+        // Call the API to get the randomized MAC address.
+        MacAddress macAddress =
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () -> mWifiRttManager.getProximityDetectionRandomizedMacAddress());
+
+        // Validate the returned MAC address.
+        assertNotNull(
+                "Randomized MAC address for Proximity Detection should not be null", macAddress);
+        assertTrue(
+                "The MAC address should be a locally-administered address.",
+                macAddress.isLocallyAssigned());
+        assertEquals(
+                "The MAC address should be a unicast address (not multicast).",
+                MacAddress.TYPE_UNICAST,
+                macAddress.getAddressType());
+    }
+
+    /** Test that ProximityDetectionMacAddressCallback receives MacAddress changed callback. */
+    @SdkSuppress(minSdkVersion = 37)
+    @RequiresFlagsEnabled(Flags.FLAG_PROXIMITY_RANGING)
+    @Test
+    @ApiTest(
+            apis = {
+                "android.net.wifi.rtt.WifiRttManager#registerProximityDetectionMacAddressCallback",
+                "android.net.wifi.rtt.WifiRttManager"
+                        + "#unregisterProximityDetectionMacAddressCallback",
+                "android.net.wifi.rtt.WifiRttManager.ProximityDetectionMacAddressCallback"
+                        + "#onProximityDetectionMacAddressChanged"
+            })
+    public void testProximityDetectionMacAddressCallback() throws Exception {
+        // Check for Proximity Detection support
+        assumeTrue(
+                "Skipping test: Proximity Detection capabilities not found.",
+                mProximityDetectionCharacteristics != null);
+
+        synchronized (mLock) {
+            Consumer<MacAddress> callback =
+                    new Consumer<MacAddress>() {
+                        @Override
+                        public void accept(MacAddress macAddress) {
+                            synchronized (mLock) {
+                                mLock.notify();
+                            }
+                        }
+                    };
+
+            ShellIdentityUtils.invokeWithShellPermissions(
+                    () ->
+                            mWifiRttManager.registerProximityDetectionMacAddressCallback(
+                                    mExecutor, callback));
+            ShellIdentityUtils.invokeWithShellPermissions(
+                    () -> mWifiRttManager.unregisterProximityDetectionMacAddressCallback(callback));
+        }
+    }
+
+    /**
+     * Test Wi-Fi RTT continuous ranging operation. - Build Responder configuration - Start
+     * continuous RTT operations - Stop continuous RTT
+     */
+    @SdkSuppress(minSdkVersion = 37)
+    @RequiresFlagsEnabled(Flags.FLAG_PROXIMITY_RANGING)
+    @Test
+    @ApiTest(
+            apis = {
+                "android.net.wifi.rtt.WifiRttManager#startContinuousRanging",
+                "android.net.wifi.rtt.WifiRttManager#stopContinuousRanging",
+                "android.net.wifi.rtt.PasnConfig.Builder#setPassword",
+                "android.net.wifi.rtt.PasnConfig.Builder"
+                        + "#setProximityDetectionSeekerDeviceIdentityKey",
+                "android.net.wifi.rtt.SecureRangingConfig.Builder#setSecureHeLtfEnabled",
+                "android.net.wifi.rtt.SecureRangingConfig.Builder"
+                        + "#setRangingFrameProtectionEnabled",
+                "android.net.wifi.rtt.ProximityDetectionConfig.Builder"
+                        + "#setDiscoveryChannelFrequencyMhz",
+                "android.net.wifi.rtt.ProximityDetectionConfig.Builder"
+                        + "#setPreferredRangingChannelFrequencyMhz",
+                "android.net.wifi.rtt.ProximityDetectionConfig.Builder"
+                        + "#setContinuousRangingIntervalMillis",
+                "android.net.wifi.rtt.ProximityDetectionConfig.Builder"
+                        + "#setPreferredRangingMeasurementRole",
+                "android.net.wifi.rtt.ProximityDetectionConfig.Builder#setIngressDistanceMm",
+                "android.net.wifi.rtt.ProximityDetectionConfig.Builder#setEgressDistanceMm",
+                "android.net.wifi.rtt.ResponderConfig.Builder#setMacAddress",
+                "android.net.wifi.rtt.ResponderConfig.Builder#set80211azNtbSupported",
+                "android.net.wifi.rtt.ResponderConfig.Builder#setPreamble",
+                "android.net.wifi.rtt.ResponderConfig.Builder#setChannelWidth",
+                "android.net.wifi.rtt.ResponderConfig.Builder#setResponderType",
+                "android.net.wifi.rtt.ResponderConfig.Builder#setSecureRangingConfig",
+                "android.net.wifi.rtt.ResponderConfig.Builder#setProximityDetectionConfig",
+                "android.net.wifi.rtt.RangingRequest.Builder#setSecurityMode",
+                "android.net.wifi.rtt.RangingRequest.Builder#addResponder"
+            })
+    public void testContinuousRanging() throws InterruptedException {
+        // Proximity detection feature is the main user of continuous ranging.
+        assumeTrue(
+                "Skipping test: Proximity Detection capabilities not found.",
+                mProximityDetectionCharacteristics != null);
+
+        // Create a ResponderConfig from the builder API.
+        PasnConfig pasnConfig =
+                new PasnConfig.Builder(PasnConfig.AKM_SAE, PasnConfig.CIPHER_GCMP_256)
+                        .setPassword("TestPassword")
+                        .setProximityDetectionSeekerDeviceIdentityKey(TEST_DEVICE_IDENTITY_KEY)
+                        .build();
+        SecureRangingConfig originalSecureConfig =
+                new SecureRangingConfig.Builder(pasnConfig)
+                        .setSecureHeLtfEnabled(true)
+                        .setRangingFrameProtectionEnabled(true)
+                        .build();
+        ProximityDetectionConfig pdConfig =
+                new ProximityDetectionConfig.Builder(RANGING_SERVICE_ROLE_SEEKER)
+                        .setDiscoveryChannelFrequencyMhz(TEST_DISCOVERY_CHANNEL_FREQUENCY)
+                        .setPreferredRangingChannelFrequencyMhz(
+                                TEST_PREFERRED_RANGING_CHANNEL_FREQUENCY)
+                        .setContinuousRangingIntervalMillis(TEST_RANGING_INTERVAL_MS)
+                        .setPreferredRangingMeasurementRole(RANGING_MEASUREMENT_ROLE_ISTA)
+                        .setIngressDistanceMm(0)
+                        .setEgressDistanceMm(0)
+                        .build();
+        ResponderConfig.Builder responderBuilder = new ResponderConfig.Builder();
+        ResponderConfig responder =
+                responderBuilder
+                        .setMacAddress(MAC)
+                        .set80211azNtbSupported(true)
+                        .setPreamble(PREAMBLE_HE)
+                        .setChannelWidth(ScanResult.CHANNEL_WIDTH_80MHZ)
+                        .setResponderType(RESPONDER_STA)
+                        .setSecureRangingConfig(originalSecureConfig)
+                        .setProximityDetectionConfig(pdConfig)
+                        .build();
+
+        RangingRequest.Builder builder = new RangingRequest.Builder();
+        builder.setSecurityMode(RangingRequest.SECURITY_MODE_SECURE_AUTH);
+        builder.addResponder(responder);
+        RangingRequest secureRangingRequest = builder.build();
+
+        ContinuousResultCallback callback = new ContinuousResultCallback();
+
+        ShellIdentityUtils.invokeWithShellPermissions(
+                () ->
+                        mWifiRttManager.startContinuousRanging(
+                                null, secureRangingRequest, mExecutor, callback));
+        assertTrue("Wi-Fi RTT results: no callback ", callback.waitForCallback());
+        ShellIdentityUtils.invokeWithShellPermissions(
+                () -> mWifiRttManager.stopContinuousRanging(null));
+    }
+
+    /** Test RangingResult for proximity Ranging */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_PROXIMITY_RANGING)
+    @ApiTest(
+            apis = {
+                "android.net.wifi.rtt.RangingResult.Builder#setUsdPeerId",
+                "android.net.wifi.rtt.RangingResult.Builder#setNominalTimeMillis",
+                "android.net.wifi.rtt.RangingResult"
+                        + ".Builder#setAvailabilityWindowDurationMillis",
+                "android.net.wifi.rtt.RangingResult"
+                        + ".Builder#setNumNtbRepetitionsPerMeasurement",
+                "android.net.wifi.rtt.RangingResult.Builder#setDelayedLmrEnabled",
+                "android.net.wifi.rtt.RangingResult#getUsdPeerId",
+                "android.net.wifi.rtt.RangingResult#getNominalTimeMillis",
+                "android.net.wifi.rtt.RangingResult#getAvailabilityWindowDurationMillis",
+                "android.net.wifi.rtt.RangingResult#getNumNtbRepetitionsPerMeasurement",
+                "android.net.wifi.rtt.RangingResult#isLmrDelayed"
+            })
+    public void testProximityRangingResultBuilder() {
+        RangingResult rangingResult =
+                new RangingResult.Builder()
+                        .setStatus(RangingResult.STATUS_SUCCESS)
+                        .setUsdPeerId(1)
+                        .setNominalTimeMillis(250)
+                        .setAvailabilityWindowDurationMillis(32)
+                        .setNumNtbRepetitionsPerMeasurement(4)
+                        .setLmrDelayed(true)
+                        .build();
+
+        assertEquals(1, rangingResult.getUsdPeerId());
+        assertEquals(250, rangingResult.getNominalTimeMillis());
+        assertEquals(32, rangingResult.getAvailabilityWindowDurationMillis());
+        assertEquals(4, rangingResult.getNumNtbRepetitionsPerMeasurement());
+        assertTrue(rangingResult.isLmrDelayed());
+    }
+
+    /** Test creating ResponderConfig from Proximity Detection peer info. */
+    @SdkSuppress(minSdkVersion = 37)
+    @RequiresFlagsEnabled(Flags.FLAG_PROXIMITY_RANGING)
+    @Test
+    @ApiTest(
+            apis = {
+                "android.net.wifi.rtt.ResponderConfig#fromProximityDetectionPeer",
+                "android.net.wifi.rtt.ResponderConfig#getUsdPeerId",
+                "android.net.wifi.rtt.ResponderConfig#getProximityDetectionConfig",
+                "android.net.wifi.rtt.ProximityDetectionConfig.Builder#build",
+                "android.net.wifi.rtt.ProximityDetectionConfig.Builder"
+                        + "#setAdvertiserRequireRangeResult",
+                "android.net.wifi.rtt.ProximityDetectionConfig#getRangingServiceRole",
+                "android.net.wifi.rtt.ProximityDetectionConfig#getDiscoveryChannelFrequencyMhz",
+                "android.net.wifi.rtt.ProximityDetectionConfig"
+                        + "#getPreferredRangingChannelFrequencyMhz",
+                "android.net.wifi.rtt.ProximityDetectionConfig#isAdvertiserRequireRangeResult",
+                "android.net.wifi.rtt.ProximityDetectionConfig#getPreferredRangingMeasurementRole",
+                "android.net.wifi.rtt.ProximityDetectionConfig#getContinuousRangingIntervalMillis",
+                "android.net.wifi.rtt.ProximityDetectionConfig#getIngressDistanceMm",
+                "android.net.wifi.rtt.ProximityDetectionConfig#getEgressDistanceMm",
+                "android.net.wifi.rtt.PasnConfig.Builder#build",
+                "android.net.wifi.rtt.PasnConfig#getBaseAkms",
+                "android.net.wifi.rtt.PasnConfig#getCiphers",
+                "android.net.wifi.rtt.PasnConfig#getProximityDetectionSeekerDeviceIdentityKey",
+                "android.net.wifi.rtt.PasnConfig#getPmk",
+                "android.net.wifi.rtt.SecureRangingConfig.Builder#build",
+                "android.net.wifi.rtt.SecureRangingConfig#getPasnConfig",
+                "android.net.wifi.rtt.SecureRangingConfig#isSecureHeLtfEnabled",
+                "android.net.wifi.rtt.SecureRangingConfig#isRangingFrameProtectionEnabled"
+            })
+    public void testResponderConfigFromProximityDetectionPeer() {
+        ProximityRangingInfo peerRangingInfo =
+                new ProximityRangingInfo.Builder()
+                        .setDeviceName("PeerDevice")
+                        .set80211mcBasedRangingSupported(true)
+                        .setNtbSecureLtfRangingSupported(true)
+                        .setMaxSupportedPacketWidth80211mcBased(ScanResult.CHANNEL_WIDTH_80MHZ)
+                        .setMaxSupportedPreamble80211mcBased(ScanResult.PREAMBLE_HE)
+                        .setMaxSupportedPacketWidthNtb(ScanResult.CHANNEL_WIDTH_160MHZ)
+                        .setMaxSupportedPreambleNtb(ScanResult.PREAMBLE_EHT)
+                        .build();
+        final int testPeerId = 123;
+        DiscoveryResult discoveryResult =
+                new DiscoveryResult.Builder(testPeerId)
+                        .setProximityRangingInfo(peerRangingInfo)
+                        .build();
+        ProximityDetectionConfig pdConfig =
+                new ProximityDetectionConfig.Builder(RANGING_SERVICE_ROLE_SEEKER)
+                        .setDiscoveryChannelFrequencyMhz(2412)
+                        .setPreferredRangingChannelFrequencyMhz(5180)
+                        .setAdvertiserRequireRangeResult(true)
+                        .setPreferredRangingMeasurementRole(RANGING_MEASUREMENT_ROLE_ISTA)
+                        .setContinuousRangingIntervalMillis(500)
+                        .setIngressDistanceMm(1000)
+                        .setEgressDistanceMm(5000)
+                        .build();
+
+        assertEquals(RANGING_SERVICE_ROLE_SEEKER, pdConfig.getRangingServiceRole());
+        assertEquals(2412, pdConfig.getDiscoveryChannelFrequencyMhz());
+        assertEquals(5180, pdConfig.getPreferredRangingChannelFrequencyMhz());
+        assertTrue(pdConfig.isAdvertiserRequireRangeResult());
+        assertEquals(RANGING_MEASUREMENT_ROLE_ISTA, pdConfig.getPreferredRangingMeasurementRole());
+        assertEquals(500, pdConfig.getContinuousRangingIntervalMillis());
+        assertEquals(1000, pdConfig.getIngressDistanceMm());
+        assertEquals(5000, pdConfig.getEgressDistanceMm());
+
+        final byte[] pmk = new byte[32];
+        Arrays.fill(pmk, (byte) 0x0A);
+        PasnConfig pasnConfig =
+                new PasnConfig.Builder(AKM_SAE, CIPHER_GCMP_256)
+                        .setProximityDetectionSeekerDeviceIdentityKey(TEST_DEVICE_IDENTITY_KEY)
+                        .setPmk(pmk)
+                        .build();
+        assertEquals(AKM_SAE, pasnConfig.getBaseAkms());
+        assertEquals(CIPHER_GCMP_256, pasnConfig.getCiphers());
+        assertArrayEquals(
+                TEST_DEVICE_IDENTITY_KEY,
+                pasnConfig.getProximityDetectionSeekerDeviceIdentityKey());
+        assertArrayEquals(pmk, pasnConfig.getPmk());
+
+        SecureRangingConfig secureRangingConfig =
+                new SecureRangingConfig.Builder(pasnConfig)
+                        .setSecureHeLtfEnabled(true)
+                        .setRangingFrameProtectionEnabled(true)
+                        .build();
+        assertEquals(pasnConfig, secureRangingConfig.getPasnConfig());
+        assertTrue(secureRangingConfig.isSecureHeLtfEnabled());
+        assertTrue(secureRangingConfig.isRangingFrameProtectionEnabled());
+
+        ResponderConfig responderConfig =
+                ResponderConfig.fromProximityDetectionPeer(
+                        discoveryResult, pdConfig, secureRangingConfig);
+
+        assertNotNull(responderConfig);
+        assertEquals(RESPONDER_STA, responderConfig.getResponderType());
+        assertEquals(testPeerId, responderConfig.getUsdPeerId());
+        assertEquals(pdConfig, responderConfig.getProximityDetectionConfig());
+    }
+}

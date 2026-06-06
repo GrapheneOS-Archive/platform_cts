@@ -23,8 +23,6 @@ cc_defaults {
     name: "split_native_defaults",
     gtest: false,
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
     ],
     target: {
@@ -87,11 +85,6 @@ cc_test_library {
     ],
 }
 
-TARGET_TEST_SUITES = [
-    "cts",
-    "general-tests",
-]
-
 /**
   * Non-isolated split feature
   */
@@ -102,14 +95,12 @@ java_defaults {
         "--replace-version",
         "--version-code 100",
     ],
-    test_suites: TARGET_TEST_SUITES,
 }
 
 java_defaults {
     name: "CtsSplitTestHelperApp_number_provider_defaults",
     defaults: ["CtsSplitTestHelperApp_defaults"],
     compile_multilib: "both",
-    test_suites: TARGET_TEST_SUITES,
 }
 
 android_test_helper_app {
@@ -117,7 +108,6 @@ android_test_helper_app {
     defaults: ["CtsSplitTestHelperApp_number_provider_defaults"],
     manifest: "AndroidManifest_number_provider_a.xml",
     jni_libs: ["libsplitapp_number_provider_a"],
-    test_suites: TARGET_TEST_SUITES,
     sdk_version: "test_current",
 }
 
@@ -126,7 +116,6 @@ android_test_helper_app {
     defaults: ["CtsSplitTestHelperApp_number_provider_defaults"],
     manifest: "AndroidManifest_number_provider_b.xml",
     jni_libs: ["libsplitapp_number_provider_b"],
-    test_suites: TARGET_TEST_SUITES,
     sdk_version: "test_current",
 }
 
@@ -135,6 +124,5 @@ android_test_helper_app {
     defaults: ["CtsSplitTestHelperApp_number_provider_defaults"],
     manifest: "AndroidManifest_number_proxy.xml",
     jni_libs: ["libsplitapp_number_proxy"],
-    test_suites: TARGET_TEST_SUITES,
     sdk_version: "test_current",
 }

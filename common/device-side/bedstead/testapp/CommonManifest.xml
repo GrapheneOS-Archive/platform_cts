@@ -97,6 +97,7 @@
     <uses-permission android:name="android.permission.MANAGE_DEVICE_POLICY_MTE" />
     <uses-permission android:name="android.permission.MANAGE_DEVICE_POLICY_DEVICE_IDENTIFIERS" />
     <uses-permission android:name="android.permission.MANAGE_DEVICE_POLICY_CONTENT_PROTECTION" />
+    <uses-permission android:name="android.permission.MANAGE_DEVICE_POLICY_CONTENT_SAFETY_APPS" />
     <uses-permission android:name="android.permission.MANAGE_DEVICE_POLICY_APP_FUNCTIONS" />
     <uses-permission android:name="android.permission.MANAGE_DEVICE_POLICY_ACROSS_USERS_SECURITY_CRITICAL" />
     <uses-permission android:name="android.permission.MANAGE_DEVICE_POLICY_ACROSS_USERS" />
@@ -289,6 +290,27 @@
             android:permission="android.permission.BIND_CREDENTIAL_PROVIDER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.credentials.CredentialProviderService"/>
+            </intent-filter>
+        </service>
+
+        <service android:name=".BaseTestContentRestrictionAppService"
+            android:enabled="true"
+            android:exported="true"
+            android:privateComputeCore="true"
+            android:process=":remote"
+            android:permission="android.permission.BIND_CONTENT_SAFETY_SERVICE">
+            <intent-filter>
+                <action android:name="android.app.action.CONTENT_SAFETY_SERVICE"/>
+            </intent-filter>
+        </service>
+
+        <service android:name=".BaseTestNonPccContentRestrictionAppService"
+            android:enabled="true"
+            android:exported="true"
+            android:process=":remote"
+            android:permission="android.permission.BIND_CONTENT_SAFETY_SERVICE">
+            <intent-filter>
+                <action android:name="android.app.action.CONTENT_SAFETY_SERVICE"/>
             </intent-filter>
         </service>
 

@@ -17,12 +17,15 @@
 package android.mediav2.cts;
 
 import static android.media.codec.Flags.apvSupport;
+import static android.media.codec.Flags.vvcSupport;
 import static android.media.codec.Flags.FLAG_NULL_OUTPUT_SURFACE;
 import static android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface;
 import static android.mediav2.common.cts.CodecTestBase.SupportClass.CODEC_ALL;
 import static android.mediav2.common.cts.CodecTestBase.SupportClass.CODEC_OPTIONAL;
+import static android.mediav2.cts.DolbyVisionDecoderParamPreparer.getDvTestParams;
 
 import static com.android.media.extractor.flags.Flags.extractorMp4EnableApv;
+import static com.android.media.extractor.flags.Flags.extractorMp4EnableVvc;
 
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -36,6 +39,8 @@ import android.mediav2.common.cts.CodecTestActivity;
 import android.mediav2.common.cts.OutputManager;
 import android.os.Build;
 import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 import android.view.Surface;
 
@@ -83,6 +88,9 @@ public class CodecDecoderSurfaceTest extends CodecDecoderTestBase {
     static {
         System.loadLibrary("ctsmediav2codecdecsurface_jni");
     }
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     public CodecDecoderSurfaceTest(String decoder, String mediaType, String testFile,
             SupportClass supportRequirements, String allTestParams) {
@@ -186,12 +194,25 @@ public class CodecDecoderSurfaceTest extends CodecDecoderTestBase {
                             CODEC_ALL},
             }));
         }
-        if (IS_AT_LEAST_B && apvSupport() && extractorMp4EnableApv()) {
-            exhaustiveArgsList.addAll(Arrays.asList(new Object[][] {
+        if (IS_AT_LEAST_B) {
+            if (apvSupport() && extractorMp4EnableApv()) {
+                exhaustiveArgsList.addAll(Arrays.asList(new Object[][] {
                     {MediaFormat.MIMETYPE_VIDEO_APV, "pattern_640x480_30fps_16mbps_apv_10bit.mp4",
                             CODEC_OPTIONAL},
-            }));
+                }));
+            }
         }
+        if (IS_AFTER_B) {
+            if (vvcSupport() && extractorMp4EnableVvc()) {
+                exhaustiveArgsList.addAll(Arrays.asList(new Object[][] {
+                    {MediaFormat.MIMETYPE_VIDEO_VVC,
+                            "bbb_640x360_600kbps_24fps_vvc.mp4", CODEC_OPTIONAL},
+                    {MediaFormat.MIMETYPE_VIDEO_VVC,
+                            "bbb_640x360_600kbps_24fps_vvc_10bit.mp4", CODEC_OPTIONAL},
+                }));
+            }
+        }
+        exhaustiveArgsList.addAll(getDvTestParams(CodecDecoderSurfaceTest.class));
         return prepareParamList(exhaustiveArgsList, isEncoder, needAudio, needVideo, true);
     }
 
@@ -232,8 +253,12 @@ public class CodecDecoderSurfaceTest extends CodecDecoderTestBase {
                             + "mode \n" + mTestConfig + mTestEnv + test.getErrMsg());
                 }
                 int colorFormat = getOutputFormat().getInteger(MediaFormat.KEY_COLOR_FORMAT);
-                assertTrue("In surface mode, components MUST default to the color format"
-                        + " optimized for hardware display", colorFormat == COLOR_FormatSurface);
+                boolean isOMX = mCodecName.toUpperCase().startsWith("OMX");
+                // OMX decoders don't support COLOR_FormatSurface (same as
+                // OMX_COLOR_FormatAndroidOpaque) directly.
+                assertTrue("In surface mode, components MUST default to the color format optimized "
+                           + "for hardware display",
+                        colorFormat == COLOR_FormatSurface || isOMX);
             }
             mCodec.release();
             mExtractor.release();
@@ -254,8 +279,7 @@ public class CodecDecoderSurfaceTest extends CodecDecoderTestBase {
     @LargeTest
     @Test(timeout = PER_TEST_TIMEOUT_LARGE_TEST_MS)
     @RequiresFlagsEnabled(FLAG_NULL_OUTPUT_SURFACE)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-            codeName = "VanillaIceCream")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
     public void testDetachAndReattachSurface() throws IOException, InterruptedException {
         boolean[] boolStates = {true, false};
         final long pts = 0;

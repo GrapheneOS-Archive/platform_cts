@@ -17,12 +17,14 @@
 package android.content.cts.contentprovider;
 
 import static com.google.common.truth.Truth.assertThat;
-import static com.google.common.truth.Truth.assertWithMessage;
 
+import static org.junit.Assert.assertThrows;
 import static org.mockito.Mockito.RETURNS_DEFAULTS;
 import static org.mockito.Mockito.after;
+import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -38,14 +40,18 @@ import android.content.Context;
 import android.content.ContextParams;
 import android.content.IContentProvider;
 import android.content.OperationApplicationException;
+import android.content.flags.Flags;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.CancellationSignal;
+import android.os.DeadObjectException;
 import android.os.ICancellationSignal;
 import android.os.OperationCanceledException;
 import android.os.RemoteException;
 import android.os.SystemClock;
-import android.platform.test.annotations.AppModeSdkSandbox;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.test.mock.MockContentResolver;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -53,6 +59,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.stubbing.Answer;
@@ -66,7 +73,6 @@ import java.util.concurrent.TimeUnit;
  * Simple delegation test for {@link ContentProviderClient}, checking the right methods are called.
  * Actual {@link ContentProvider} functionality is tested in {@link ContentProviderTest}.
  */
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 @RunWith(AndroidJUnit4.class)
 public final class ContentProviderClientTest {
 
@@ -97,6 +103,9 @@ public final class ContentProviderClientTest {
     private final CancellationSignal mCancellationSignal = new CancellationSignal();
     private ICancellationSignal mICancellationSignal;
     private boolean mCalledCancel = false;
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     public void setUp() throws Exception {
@@ -141,6 +150,20 @@ public final class ContentProviderClientTest {
                 .query(mAttributionSource, URI, null, ARGS, mICancellationSignal);
 
         testTimeout(() -> mContentProviderClient.query(URI, null, ARGS, mCancellationSignal));
+
+        verify(mIContentProvider, after(150))
+                .query(mAttributionSource, URI, null, ARGS, mICancellationSignal);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_CONTENT_PROVIDER_CLIENT_ANR_ON_CANCEL)
+    public void testQueryTimeoutOnCancel() throws RemoteException, InterruptedException {
+        doAnswer(ANSWER_SLEEP)
+                .when(mIContentProvider)
+                .query(mAttributionSource, URI, null, ARGS, mICancellationSignal);
+
+        testTimeoutOnCancel(
+                () -> mContentProviderClient.query(URI, null, ARGS, mCancellationSignal));
 
         verify(mIContentProvider, after(150))
                 .query(mAttributionSource, URI, null, ARGS, mICancellationSignal);
@@ -240,6 +263,19 @@ public final class ContentProviderClientTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_CONTENT_PROVIDER_CLIENT_ANR_ON_CANCEL)
+    public void testRefreshTimeoutOnCancel() throws RemoteException, InterruptedException {
+        doAnswer(ANSWER_SLEEP)
+                .when(mIContentProvider)
+                .refresh(mAttributionSource, URI, null, mICancellationSignal);
+
+        testTimeoutOnCancel(() -> mContentProviderClient.refresh(URI, null, mCancellationSignal));
+
+        verify(mIContentProvider, after(150))
+                .refresh(mAttributionSource, URI, null, mICancellationSignal);
+    }
+
+    @Test
     public void testInsert() throws RemoteException {
         mContentProviderClient.insert(URI, VALUES, EXTRAS);
         verify(mIContentProvider).insert(mAttributionSource, URI, VALUES, EXTRAS);
@@ -334,6 +370,20 @@ public final class ContentProviderClientTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_CONTENT_PROVIDER_CLIENT_ANR_ON_CANCEL)
+    public void testOpenFileTimeoutOnCancel()
+            throws RemoteException, InterruptedException, FileNotFoundException {
+        doAnswer(ANSWER_SLEEP)
+                .when(mIContentProvider)
+                .openFile(mAttributionSource, URI, MODE, mICancellationSignal);
+
+        testTimeoutOnCancel(() -> mContentProviderClient.openFile(URI, MODE, mCancellationSignal));
+
+        verify(mIContentProvider, after(150))
+                .openFile(mAttributionSource, URI, MODE, mICancellationSignal);
+    }
+
+    @Test
     public void testOpenAssetFile() throws RemoteException, FileNotFoundException {
         mContentProviderClient.openAssetFile(URI, MODE, mCancellationSignal);
 
@@ -360,6 +410,21 @@ public final class ContentProviderClientTest {
                 () -> mContentProviderClient.openAssetFile(URI, MODE, mCancellationSignal));
 
         verify(mIContentProvider, never())
+                .openAssetFile(mAttributionSource, URI, MODE, mICancellationSignal);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_CONTENT_PROVIDER_CLIENT_ANR_ON_CANCEL)
+    public void testOpenAssetFileTimeoutOnCancel()
+            throws RemoteException, InterruptedException, FileNotFoundException {
+        doAnswer(ANSWER_SLEEP)
+                .when(mIContentProvider)
+                .openAssetFile(mAttributionSource, URI, MODE, mICancellationSignal);
+
+        testTimeoutOnCancel(
+                () -> mContentProviderClient.openAssetFile(URI, MODE, mCancellationSignal));
+
+        verify(mIContentProvider, after(150))
                 .openAssetFile(mAttributionSource, URI, MODE, mICancellationSignal);
     }
 
@@ -407,6 +472,23 @@ public final class ContentProviderClientTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_CONTENT_PROVIDER_CLIENT_ANR_ON_CANCEL)
+    public void testOpenTypedAssetFileTimeoutOnCancel()
+            throws RemoteException, InterruptedException, FileNotFoundException {
+        doAnswer(ANSWER_SLEEP)
+                .when(mIContentProvider)
+                .openTypedAssetFile(mAttributionSource, URI, MODE, ARGS, mICancellationSignal);
+
+        testTimeoutOnCancel(
+                () ->
+                        mContentProviderClient.openTypedAssetFile(
+                                URI, MODE, ARGS, mCancellationSignal));
+
+        verify(mIContentProvider, after(150))
+                .openTypedAssetFile(mAttributionSource, URI, MODE, ARGS, mICancellationSignal);
+    }
+
+    @Test
     public void testApplyBatch() throws RemoteException, OperationApplicationException {
         mContentProviderClient.applyBatch(AUTHORITY, OPS);
 
@@ -444,6 +526,127 @@ public final class ContentProviderClientTest {
                 .call(mAttributionSource, AUTHORITY, METHOD, ARG, ARGS);
     }
 
+    @Test
+    public void testRefresh_deadObjectException() throws Exception {
+        doThrow(new DeadObjectException())
+                .when(mIContentProvider)
+                .refresh(mAttributionSource, URI, ARGS, mICancellationSignal);
+
+        assertThrows(
+                DeadObjectException.class,
+                () -> mContentProviderClient.refresh(URI, ARGS, mCancellationSignal));
+        verify(mContentResolver).unstableProviderDied(mIContentProvider);
+    }
+
+    @Test
+    public void testCheckUriPermission_deadObjectException() throws Exception {
+        doThrow(new DeadObjectException())
+                .when(mIContentProvider)
+                .checkUriPermission(mAttributionSource, URI, 0, 0);
+
+        assertThrows(
+                DeadObjectException.class,
+                () -> mContentProviderClient.checkUriPermission(URI, 0, 0));
+        verify(mContentResolver).unstableProviderDied(mIContentProvider);
+    }
+
+    @Test
+    public void testCanonicalize_deadObjectException() throws Exception {
+        doThrow(new DeadObjectException())
+                .when(mIContentProvider)
+                .canonicalize(mAttributionSource, URI);
+
+        assertThrows(DeadObjectException.class, () -> mContentProviderClient.canonicalize(URI));
+        verify(mContentResolver).unstableProviderDied(mIContentProvider);
+    }
+
+    @Test
+    public void testUncanonicalize_deadObjectException() throws Exception {
+        doThrow(new DeadObjectException())
+                .when(mIContentProvider)
+                .uncanonicalize(mAttributionSource, URI);
+
+        assertThrows(DeadObjectException.class, () -> mContentProviderClient.uncanonicalize(URI));
+        verify(mContentResolver).unstableProviderDied(mIContentProvider);
+    }
+
+    @Test
+    public void testOpenFile_fileNotFoundException() throws Exception {
+        doThrow(new FileNotFoundException())
+                .when(mIContentProvider)
+                .openFile(mAttributionSource, URI, MODE, mICancellationSignal);
+        assertThrows(
+                FileNotFoundException.class,
+                () -> mContentProviderClient.openFile(URI, MODE, mCancellationSignal));
+    }
+
+    @Test
+    public void testOpenAssetFile_fileNotFoundException() throws Exception {
+        doThrow(new FileNotFoundException())
+                .when(mIContentProvider)
+                .openAssetFile(mAttributionSource, URI, MODE, mICancellationSignal);
+        assertThrows(
+                FileNotFoundException.class,
+                () -> mContentProviderClient.openAssetFile(URI, MODE, mCancellationSignal));
+    }
+
+    @Test
+    public void testOpenTypedAssetFile_fileNotFoundException() throws Exception {
+        doThrow(new FileNotFoundException())
+                .when(mIContentProvider)
+                .openTypedAssetFile(mAttributionSource, URI, MODE, ARGS, mICancellationSignal);
+        assertThrows(
+                FileNotFoundException.class,
+                () ->
+                        mContentProviderClient.openTypedAssetFile(
+                                URI, MODE, ARGS, mCancellationSignal));
+    }
+
+    @Test
+    public void testApplyBatch_operationApplicationException() throws Exception {
+        doThrow(new OperationApplicationException())
+                .when(mIContentProvider)
+                .applyBatch(mAttributionSource, AUTHORITY, OPS);
+
+        assertThrows(
+                OperationApplicationException.class,
+                () -> mContentProviderClient.applyBatch(AUTHORITY, OPS));
+    }
+
+    @Test
+    public void testBulkInsert_deadObjectException() throws Exception {
+        doThrow(new DeadObjectException())
+                .when(mIContentProvider)
+                .bulkInsert(mAttributionSource, URI, VALUES_ARRAY);
+        assertThrows(
+                DeadObjectException.class,
+                () -> mContentProviderClient.bulkInsert(URI, VALUES_ARRAY));
+        verify(mContentResolver).unstableProviderDied(mIContentProvider);
+    }
+
+    @Test
+    public void testDelete_deadObjectException() throws Exception {
+        doThrow(new DeadObjectException())
+                .when(mIContentProvider)
+                .delete(mAttributionSource, URI, EXTRAS);
+        assertThrows(DeadObjectException.class, () -> mContentProviderClient.delete(URI, EXTRAS));
+        verify(mContentResolver).unstableProviderDied(mIContentProvider);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_CONTENT_PROVIDER_CLIENT_ANR_ON_CANCEL)
+    public void testNoTimeoutAfterSuccessfulCall() throws RemoteException {
+        mContentProviderClient.setDetectNotRespondingOnCancel(25, 1);
+        mContentProviderClient.query(URI, /* projection = */ null, ARGS, mCancellationSignal);
+
+        // Cancel after the call should not trigger ANR
+        mCancellationSignal.cancel();
+        mCalledCancel = true;
+
+        // Wait a short duration to ensure ANR is not triggered
+        verify(mContentResolver, after(150).never()).appNotRespondingViaProvider(mIContentProvider);
+    }
+
     private void testTimeout(Function function) throws InterruptedException {
         mContentProviderClient.setDetectNotResponding(1);
         CountDownLatch latch = new CountDownLatch(1);
@@ -473,15 +676,48 @@ public final class ContentProviderClientTest {
         verify(mContentResolver).appNotRespondingViaProvider(mIContentProvider);
     }
 
-    private void testAlreadyCancelled(Function function) throws Exception {
+    private void testTimeoutOnCancel(Function function) throws InterruptedException {
+        mContentProviderClient.setDetectNotRespondingOnCancel(25, 1);
+        CountDownLatch latch = new CountDownLatch(1);
+        doAnswer(
+                        invocation -> {
+                            latch.countDown();
+                            return null;
+                        })
+                .when(mContentResolver)
+                .appNotRespondingViaProvider(mIContentProvider);
+
+        new Thread(
+                        () -> {
+                            try {
+                                function.run();
+                            } catch (Exception e) {
+                                // Ignore, we are testing timeout
+                            } finally {
+                                latch.countDown();
+                            }
+                        })
+                .start();
+
+        // Wait for the call to progress.
+        SystemClock.sleep(50);
+
+        // Should not be called yet.
+        verify(mContentResolver, never()).appNotRespondingViaProvider(any());
+
+        // Cancel should start the timeout.
         mCancellationSignal.cancel();
         mCalledCancel = true;
+        latch.await(100, TimeUnit.MILLISECONDS);
+        assertThat(latch.getCount()).isEqualTo(0);
 
-        try {
-            function.run();
-            assertWithMessage("Expected OperationCanceledException").fail();
-        } catch (OperationCanceledException expected) {
-        }
+        verify(mContentResolver).appNotRespondingViaProvider(mIContentProvider);
+    }
+
+    private void testAlreadyCancelled(Function function) {
+        mCancellationSignal.cancel();
+        mCalledCancel = true;
+        assertThrows(OperationCanceledException.class, function::run);
     }
 
     private interface Function {

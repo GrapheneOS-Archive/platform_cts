@@ -1,5 +1,5 @@
 /*
- * Copyright 2014 The Android Open Source Project
+ * Copyright (C) 2014 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -83,6 +83,12 @@ public class VideoEncoderTest extends MediaTestBase {
     private static final int MAX_SAMPLE_SIZE = 256 * 1024;
     private static final String TAG = "VideoEncoderTest";
     private static final long FRAME_TIMEOUT_MS = 1500;
+    // Note: DEFAULT_MAX_FRAMES and PIPELINE_LATENCY_BUFFER are calibrated based on
+    // an assumed 30fps input source (see SOURCE_URL). If test vectors with different
+    // frame rates are introduced in the future, these defaults and the latency
+    // calculations must be revisited to ensure adequate frame buffering and test duration.
+    private static final int DEFAULT_MAX_FRAMES = 30;
+    private static final int PIPELINE_LATENCY_BUFFER = 10;
     // use larger delay before we get first frame, some encoders may need more time
     private static final long INIT_TIMEOUT_MS = 3000;
 
@@ -295,6 +301,13 @@ public class VideoEncoderTest extends MediaTestBase {
         protected Function<MediaFormat, Boolean> mUpdateConfigFormatHook;
         protected Function<MediaFormat, Boolean> mCheckOutputFormatHook;
 
+        protected int mMaxFrames = Integer.MAX_VALUE;
+        protected int mInputFramesQueued = 0;
+
+        public void setMaxFrames(int maxFrames) {
+            mMaxFrames = maxFrames;
+        }
+
         public void setProcessorName(String name) {
             mProcessorName = name;
         }
@@ -422,7 +435,7 @@ public class VideoEncoderTest extends MediaTestBase {
                     continue;
                 }
                 int size = mExtractor.readSampleData(mBuffer, 0);
-                if (size < 0) {
+                if (size < 0 || mInputFramesQueued >= mMaxFrames) {
                     // queue decoder input EOS
                     if (DEBUG) Log.v(TAG, "queuing decoder EOS");
                     mDecoder.queueInputBuffer(
@@ -440,6 +453,7 @@ public class VideoEncoderTest extends MediaTestBase {
                             + info.presentationTimeUs);
                     mDecoder.queueInputBuffer(
                             ix, 0, mBuffer.limit(), info.presentationTimeUs, 0);
+                    mInputFramesQueued++;
                 }
                 mExtractor.advance();
                 return true;
@@ -1145,16 +1159,20 @@ public class VideoEncoderTest extends MediaTestBase {
                 return false;
             }
 
-            final int refreshPeriod[] = new int[] {10, 13, 17, 22, 29, 38, 50, 60};
+            // The refresh period values form a balanced geometric progression mesh.
+            // CDD 5.2 mandates support for refresh periods in the range of 10-60 frames,
+            // and operating within a 20% tolerance (i.e., [0.8*P, 1.2*P]).
+            // This progression is the shortest mathematically possible sequence that covers
+            // the entire 10-60 range without gaps, while providing robust overlap cushions.
+            final int refreshPeriod[] = new int[] {10, 15, 22, 32, 45, 60};
 
             // Test the support of refresh periods in the range of 10 - 60 frames
             for (int period : refreshPeriod) {
                 Function<MediaFormat, Boolean> updateConfigFormatHook =
                 new Function<MediaFormat, Boolean>() {
                     public Boolean apply(MediaFormat fmt) {
-                        // set i-frame-interval to 10000 so encoded video only has 1 i-frame.
-                        fmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 10000);
-                        fmt.setInteger(MediaFormat.KEY_INTRA_REFRESH_PERIOD, period);
+                        fmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 10000); // seconds
+                        fmt.setInteger(MediaFormat.KEY_INTRA_REFRESH_PERIOD, period); // frames
                         return true;
                     }
                 };
@@ -1182,6 +1200,8 @@ public class VideoEncoderTest extends MediaTestBase {
                         processor.setProcessorName(testName);
                         processor.setUpdateConfigHook(updateConfigFormatHook);
                         processor.setCheckOutputFormatHook(checkOutputFormatHook);
+                        // Revisit this if we add samples that are not 30 FPS.
+                        processor.setMaxFrames(Math.max(DEFAULT_MAX_FRAMES, period + PIPELINE_LATENCY_BUFFER));
                     }
                 };
 
@@ -1239,6 +1259,7 @@ public class VideoEncoderTest extends MediaTestBase {
                 flexYUV ? new VideoProcessor() : new SurfaceVideoProcessor();
 
             processor.setFrameAndBitRates(frameRate, bitRate);
+            processor.setMaxFrames(DEFAULT_MAX_FRAMES);
             configureVideoProcessor.accept(processor);
 
             // We are using a resource URL as an example
@@ -1270,7 +1291,16 @@ public class VideoEncoderTest extends MediaTestBase {
         return encoder;
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}_{2}x{3}_{4}_{5}")
+    /**
+     * Parameter Map:
+     * 0: encoderName
+     * 1: mime
+     * 2: width
+     * 3: height
+     * 4: flexYuv
+     * 5: mode
+     */
+    @Parameterized.Parameters(name = "{0}_{1}_{2}x{3}_{4}_{5}")
     public static Collection<Object[]> input() {
         final String[] mediaTypesList = new String[] {
                 MediaFormat.MIMETYPE_VIDEO_AVC,

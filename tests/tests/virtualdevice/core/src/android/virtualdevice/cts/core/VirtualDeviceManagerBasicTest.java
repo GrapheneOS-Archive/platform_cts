@@ -49,14 +49,17 @@ import android.companion.AssociationRequest;
 import android.companion.virtual.VirtualDevice;
 import android.companion.virtual.VirtualDeviceManager;
 import android.companion.virtual.VirtualDeviceParams;
+import android.companion.virtual.camera.VirtualCameraCallback;
+import android.companion.virtual.camera.VirtualCameraConfig;
 import android.companion.virtual.sensor.VirtualSensor;
 import android.companion.virtual.sensor.VirtualSensorCallback;
 import android.companion.virtual.sensor.VirtualSensorConfig;
 import android.companion.virtualdevice.flags.Flags;
 import android.content.Context;
+import android.graphics.ImageFormat;
+import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.display.VirtualDisplay;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.server.wm.Condition;
 import android.view.Display;
@@ -223,6 +226,13 @@ public class VirtualDeviceManagerBasicTest {
     }
 
     @Test
+    public void createVirtualDevice_localDeviceOnly_shouldThrowSecurityException() {
+        VirtualDeviceParams params =
+                new VirtualDeviceParams.Builder().setLocalDeviceOnly(true).build();
+        assertThrows(SecurityException.class, () -> mRule.createManagedVirtualDevice(params));
+    }
+
+    @Test
     public void createVirtualDevice_closeMultipleTimes_isSafe() {
         mVirtualDevice.close();
         mVirtualDevice.close();
@@ -267,6 +277,26 @@ public class VirtualDeviceManagerBasicTest {
 
         mVirtualDevice.close();
         assertDeviceClosed(mVirtualDevice.getDeviceId());
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_PUBLIC_DEVICE_PROFILE)
+    @Test
+    public void virtualDevice_getDeviceProfile_returnsDeviceProfile() {
+        VirtualDevice device = mVirtualDeviceManager.getVirtualDevice(mVirtualDevice.getDeviceId());
+        assertThat(device).isNotNull();
+        assertThat(device.getDeviceProfile()).isEqualTo(VirtualDevice.DEVICE_PROFILE_APP_STREAMING);
+
+        final AssociationInfo nearbyDeviceAssociation =
+                mRule.createManagedAssociation(
+                        AssociationRequest.DEVICE_PROFILE_NEARBY_DEVICE_STREAMING);
+        VirtualDeviceManager.VirtualDevice nearbyDevice =
+                mVirtualDeviceManager.createVirtualDevice(
+                        nearbyDeviceAssociation.getId(),
+                        VirtualDeviceRule.DEFAULT_VIRTUAL_DEVICE_PARAMS);
+        device = mVirtualDeviceManager.getVirtualDevice(nearbyDevice.getDeviceId());
+        assertThat(device).isNotNull();
+        assertThat(device.getDeviceProfile())
+                .isEqualTo(VirtualDevice.DEVICE_PROFILE_NEARBY_DEVICE_STREAMING);
     }
 
     @Test
@@ -453,7 +483,6 @@ public class VirtualDeviceManagerBasicTest {
 
     @Parameters(method = "allDynamicDisplayPolicies")
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ACTIVITY_CONTROL_API)
     public void dynamicDisplayPolicyType_unsupportedDisplay_throws(int policyType) {
         assertThrows(SecurityException.class,
                 () -> mVirtualDevice.setDevicePolicy(
@@ -471,22 +500,6 @@ public class VirtualDeviceManagerBasicTest {
     }
 
     @Test
-    @RequiresFlagsDisabled(Flags.FLAG_HANDLE_INVALID_DEVICE_ID)
-    public void getDevicePolicy_virtualDeviceClosed_shouldReturnDefault() {
-        VirtualDeviceManager.VirtualDevice virtualDevice = mRule.createManagedVirtualDevice(
-                new VirtualDeviceParams.Builder()
-                        .setDevicePolicy(POLICY_TYPE_SENSORS, DEVICE_POLICY_CUSTOM)
-                        .build());
-        virtualDevice.close();
-
-        assertThat(
-                mVirtualDeviceManager.getDevicePolicy(virtualDevice.getDeviceId(),
-                        POLICY_TYPE_SENSORS))
-                .isEqualTo(DEVICE_POLICY_DEFAULT);
-    }
-
-    @Test
-    @RequiresFlagsEnabled(Flags.FLAG_HANDLE_INVALID_DEVICE_ID)
     @Parameters(method = "allValidDevicePolicies")
     public void getDevicePolicy_virtualDeviceClosed_shouldReturnInvalid(int policy) {
         VirtualDeviceManager.VirtualDevice virtualDevice =
@@ -649,6 +662,30 @@ public class VirtualDeviceManagerBasicTest {
                 () -> mVirtualDevice.removeActivityListener(null));
     }
 
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_CAMERA_SUPPORT_API)
+    public void isVirtualCameraSupported() {
+        try (VirtualDeviceManager.VirtualDevice virtualDevice =
+                mRule.createManagedVirtualDevice(
+                        new VirtualDeviceParams.Builder()
+                                .setDevicePolicy(POLICY_TYPE_CAMERA, DEVICE_POLICY_CUSTOM)
+                                .build())) {
+            try {
+                virtualDevice.createVirtualCamera(
+                        new VirtualCameraConfig.Builder("testCamera")
+                                .setVirtualCameraCallback(
+                                        mContext.getMainExecutor(),
+                                        mock(VirtualCameraCallback.class))
+                                .addStreamConfig(1, 1, ImageFormat.YUV_420_888, 30)
+                                .setLensFacing(CameraCharacteristics.LENS_FACING_BACK)
+                                .build());
+                assertThat(mVirtualDeviceManager.isVirtualCameraSupported()).isTrue();
+            } catch (UnsupportedOperationException ex) {
+                assertThat(mVirtualDeviceManager.isVirtualCameraSupported()).isFalse();
+            }
+        }
+    }
+
     private void assertDeviceCreated(int deviceId) {
         verify(mVirtualDeviceListener, timeout(TIMEOUT_MILLIS).times(1))
                 .onVirtualDeviceCreated(deviceId);
@@ -664,14 +701,13 @@ public class VirtualDeviceManagerBasicTest {
     }
 
     private static List<Integer> allDynamicPolicies() {
-        List<Integer> dynamicPolicies = new ArrayList<>(Arrays.asList(
-                POLICY_TYPE_RECENTS,
-                POLICY_TYPE_ACTIVITY,
-                POLICY_TYPE_CLIPBOARD
-        ));
-        if (Flags.activityControlApi()) {
-            dynamicPolicies.add(POLICY_TYPE_BLOCKED_ACTIVITY);
-        }
+        List<Integer> dynamicPolicies =
+                new ArrayList<>(
+                        Arrays.asList(
+                                POLICY_TYPE_RECENTS,
+                                POLICY_TYPE_ACTIVITY,
+                                POLICY_TYPE_CLIPBOARD,
+                                POLICY_TYPE_BLOCKED_ACTIVITY));
         return dynamicPolicies;
     }
 

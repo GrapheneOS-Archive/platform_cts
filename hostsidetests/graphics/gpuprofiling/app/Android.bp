@@ -22,12 +22,9 @@ cc_test_library {
     gtest: false,
     srcs: [
         "jni/android_main.cpp",
-        "jni/vulkan_renderer.cpp",
     ],
     cflags: [
         "-DVK_USE_PLATFORM_ANDROID_KHR",
-        "-Wall",
-        "-Werror",
         "-Wno-implicit-fallthrough",
         "-Wno-unused-parameter",
     ],
@@ -40,11 +37,18 @@ cc_test_library {
     ],
     static_libs: [
         "android_native_app_glue",
+        "libvulkan_workload_common",
     ],
     ldflags: [
         "-uANativeActivity_onCreate",
     ],
     stl: "c++_shared",
+    sdk_version: "current",
+}
+
+android_library {
+    name: "vulkan_renderer_assets",
+    asset_dirs: ["assets"],
     sdk_version: "current",
 }
 
@@ -55,14 +59,15 @@ android_test_helper_app {
     sdk_version: "current",
     // tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
     compile_multilib: "both",
     jni_libs: [
         "libctsgraphicsgpuprofiling_jni",
     ],
-    asset_dirs: ["assets"],
+    static_libs: [
+        "vulkan_renderer_assets",
+    ],
     use_embedded_native_libs: false,
     stl: "c++_shared",
 }

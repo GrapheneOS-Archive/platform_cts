@@ -25,6 +25,8 @@ import static android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFI
 import static android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE;
 
 import static com.android.cts.input.injectinputinprocess.InjectInputInProcessKt.clickOnViewCenter;
+import static com.android.cts.mockime.ImeEventStreamTestUtils.DEFAULT_TIMEOUT;
+import static com.android.cts.mockime.ImeEventStreamTestUtils.NOT_EXPECT_TIMEOUT;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.editorMatcher;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.eventMatcher;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.expectBindInput;
@@ -46,8 +48,8 @@ import android.graphics.Color;
 import android.inputmethodservice.InputMethodService;
 import android.os.IBinder;
 import android.os.Process;
-import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.AppModeSdkSandbox;
+import android.server.wm.LockScreenSession;
+import android.server.wm.WindowManagerStateHelper;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.Selection;
@@ -65,7 +67,6 @@ import android.view.inputmethod.cts.util.MockTestActivityUtil;
 import android.view.inputmethod.cts.util.RequireImeCompatFlagRule;
 import android.view.inputmethod.cts.util.TestActivity;
 import android.view.inputmethod.cts.util.TestUtils;
-import android.view.inputmethod.cts.util.UnlockScreenRule;
 import android.view.inputmethod.cts.util.WindowFocusStealer;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -74,7 +75,8 @@ import androidx.annotation.NonNull;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
-import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsers;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersNotSupported;
 import com.android.cts.mockime.ImeCommand;
 import com.android.cts.mockime.ImeEvent;
 import com.android.cts.mockime.ImeEventStream;
@@ -82,30 +84,28 @@ import com.android.cts.mockime.ImeEventStreamTestUtils.DescribedPredicate;
 import com.android.cts.mockime.ImeSettings;
 import com.android.cts.mockime.MockImeSession;
 
+import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
 
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 
 @MediumTest
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 public final class InputMethodStartInputLifecycleTest extends EndToEndImeTestBase {
+
+    @ClassRule
+    @Rule
+    public static final DeviceState sDeviceState = new DeviceState();
     @Rule
     public final DisableScreenDozeRule mDisableScreenDozeRule = new DisableScreenDozeRule();
-    @Rule
-    public final UnlockScreenRule mUnlockScreenRule = new UnlockScreenRule();
     @Rule
     public final RequireImeCompatFlagRule mRequireImeCompatFlagRule = new RequireImeCompatFlagRule(
             FINISH_INPUT_NO_FALLBACK_CONNECTION, true);
 
-    private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(5);
-    private static final long NOT_EXPECT_TIMEOUT = TimeUnit.SECONDS.toMillis(1);
-
-    @RequireNotVisibleBackgroundUsers(reason =
+    @RequireVisibleBackgroundUsersNotSupported(reason =
             "Background visible user devices (primarily Android auto) currently doesn't support "
             + "per display interactiveness. So when the screen Off event is sent, "
             + "PowerManager#IsInteractive is still true while driver screen is off as passenger "
@@ -113,7 +113,6 @@ public final class InputMethodStartInputLifecycleTest extends EndToEndImeTestBas
             + "wakefulness in power manager. The test will be enabled once per display "
             + "interactiveness is supported and power manager to IME communication is enabled on "
             + "partial interactiveness. relevant bugs: b/330610015 b/366045308 b/366037029")
-    @AppModeFull(reason = "KeyguardManager is not accessible from instant apps")
     @Test
     public void testInputConnectionStateWhenScreenStateChanges() throws Exception {
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
@@ -122,9 +121,11 @@ public final class InputMethodStartInputLifecycleTest extends EndToEndImeTestBas
         assumeTrue(context.getPackageManager().hasSystemFeature(
                 PackageManager.FEATURE_INPUT_METHODS));
         final AtomicReference<EditText> focusedEditTextRef = new AtomicReference<>();
+        final var wmState = new WindowManagerStateHelper();
 
         try (MockImeSession imeSession = MockImeSession.create(
-                context, instrumentation.getUiAutomation(), new ImeSettings.Builder())) {
+                context, instrumentation.getUiAutomation(), new ImeSettings.Builder());
+             var lockScreenSession = new LockScreenSession(instrumentation, wmState)) {
             final ImeEventStream stream = imeSession.openEventStream();
 
             final String marker = getTestMarker();
@@ -154,43 +155,52 @@ public final class InputMethodStartInputLifecycleTest extends EndToEndImeTestBas
 
             // Expected onStartInput when TestActivity launched.
             final EditText editText = focusedEditTextRef.get();
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
 
-            // Expected text commit will not work when turnScreenOff.
-            TestUtils.turnScreenOff();
-            TestUtils.waitOnMainUntil(() -> screenStateCallbackRef.get() == SCREEN_STATE_OFF
-                            && editText.getWindowVisibility() != VISIBLE, TIMEOUT);
+            // Expected text commit will not work when device is put to sleep.
+            lockScreenSession.sleepDevice();
+            TestUtils.waitOnMainUntil(
+                    () ->
+                            screenStateCallbackRef.get() == SCREEN_STATE_OFF
+                                    && editText.getWindowVisibility() != VISIBLE,
+                    DEFAULT_TIMEOUT);
 
             if (imeSession.isFinishInputNoFallbackConnectionEnabled()) {
                 // Expected only onFinishInput and the EditText is inactive for input method.
-                expectEvent(stream, onFinishInputMatcher(), TIMEOUT);
-                notExpectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+                expectEvent(stream, onFinishInputMatcher(), DEFAULT_TIMEOUT);
+                notExpectEvent(stream, editorMatcher("onStartInput", marker), NOT_EXPECT_TIMEOUT);
                 assertFalse(TestUtils.getOnMainSync(() -> imm.hasActiveInputConnection(editText)));
             } else {
-                expectEvent(stream, onFinishInputMatcher(), TIMEOUT);
+                expectEvent(stream, onFinishInputMatcher(), DEFAULT_TIMEOUT);
             }
 
             final ImeCommand commit = imeSession.callCommitText("Hi!", 1);
-            expectCommand(stream, commit, TIMEOUT);
-            TestUtils.waitOnMainUntil(() -> !TextUtils.equals(editText.getText(), "Hi!"), TIMEOUT,
+            expectCommand(stream, commit, DEFAULT_TIMEOUT);
+            TestUtils.waitOnMainUntil(
+                    () -> !TextUtils.equals(editText.getText(), "Hi!"),
+                    DEFAULT_TIMEOUT,
                     "InputMethodService#commitText should not work after screen off");
 
-            // Expected text commit will work when turnScreenOn.
-            TestUtils.turnScreenOn();
-            TestUtils.unlockScreen();
-            TestUtils.waitOnMainUntil(() -> screenStateCallbackRef.get() == SCREEN_STATE_ON
-                            && editText.getWindowVisibility() == VISIBLE, TIMEOUT);
+            // Expected text commit will work when device is unlocked.
+            lockScreenSession.unlock();
+            TestUtils.waitOnMainUntil(
+                    () ->
+                            screenStateCallbackRef.get() == SCREEN_STATE_ON
+                                    && editText.getWindowVisibility() == VISIBLE,
+                    DEFAULT_TIMEOUT);
             clickOnViewCenter(editText);
 
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
             if (imeSession.isFinishInputNoFallbackConnectionEnabled()) {
                 // Expected only onStartInput and the EditText is active for input method.
-                notExpectEvent(stream, onFinishInputMatcher(), TIMEOUT);
+                notExpectEvent(stream, onFinishInputMatcher(), NOT_EXPECT_TIMEOUT);
             }
             assertTrue(TestUtils.getOnMainSync(() -> imm.hasActiveInputConnection(editText)));
             final ImeCommand commit1 = imeSession.callCommitText("Hello!", 1);
-            expectCommand(stream, commit1, TIMEOUT);
-            TestUtils.waitOnMainUntil(() -> TextUtils.equals(editText.getText(), "Hello!"), TIMEOUT,
+            expectCommand(stream, commit1, DEFAULT_TIMEOUT);
+            TestUtils.waitOnMainUntil(
+                    () -> TextUtils.equals(editText.getText(), "Hello!"),
+                    DEFAULT_TIMEOUT,
                     "InputMethodService#commitText should work after screen on");
         }
     }
@@ -217,29 +227,34 @@ public final class InputMethodStartInputLifecycleTest extends EndToEndImeTestBas
             TestUtils.runOnMainSync(() -> editText.requestFocus());
 
             // Wait until the MockIme gets bound to the TestActivity.
-            expectBindInput(stream, Process.myPid(), TIMEOUT);
+            expectBindInput(stream, Process.myPid(), DEFAULT_TIMEOUT);
 
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
+
+            // Compatibility layer may cause multiple onStartInput events when TestActivity is
+            // created. Clear out the stream events to make sure only new events are detected.
+            stream.skipAll();
 
             // Get app window token
             final IBinder appWindowToken = TestUtils.getOnMainSync(
                     () -> editText.getApplicationWindowToken());
 
             try (WindowFocusStealer focusStealer =
-                         WindowFocusStealer.connect(instrumentation.getTargetContext(), TIMEOUT)) {
+                    WindowFocusStealer.connect(
+                            instrumentation.getTargetContext(), DEFAULT_TIMEOUT.toMillis())) {
 
-                focusStealer.stealWindowFocus(appWindowToken, TIMEOUT);
+                focusStealer.stealWindowFocus(appWindowToken, DEFAULT_TIMEOUT.toMillis());
 
                 // Wait until the edit text loses window focus.
-                TestUtils.waitOnMainUntil(() -> !editText.hasWindowFocus(), TIMEOUT);
+                TestUtils.waitOnMainUntil(() -> !editText.hasWindowFocus(), DEFAULT_TIMEOUT);
             }
             // Wait until the edit text gains window focus again.
-            TestUtils.waitOnMainUntil(() -> editText.hasWindowFocus(), TIMEOUT);
+            TestUtils.waitOnMainUntil(() -> editText.hasWindowFocus(), DEFAULT_TIMEOUT);
 
             // Not expect the input connection will be started or finished even gaining non-IME
             // focusable window focus.
             notExpectEvent(stream, editorMatcher("onStartInput", marker), NOT_EXPECT_TIMEOUT);
-            notExpectEvent(stream, editorMatcher("onFinishInput", marker), NOT_EXPECT_TIMEOUT);
+            notExpectEvent(stream, eventMatcher("onFinishInput"), NOT_EXPECT_TIMEOUT);
 
             // Verify the input connection of the EditText is still active and can accept text.
             final InputMethodManager imm = editText.getContext().getSystemService(
@@ -249,11 +264,8 @@ public final class InputMethodStartInputLifecycleTest extends EndToEndImeTestBas
     }
 
     @Test
-    @AppModeFull(reason = "forceStop interferes with instant app")
     public void testShowingImeDuringSessionChange_doesntShowOnPreviousSession() throws Exception {
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
-        final boolean instant =
-                instrumentation.getTargetContext().getPackageManager().isInstantApp();
         try (MockImeSession imeSession = MockImeSession.create(
                 instrumentation.getContext(),
                 instrumentation.getUiAutomation(),
@@ -262,24 +274,27 @@ public final class InputMethodStartInputLifecycleTest extends EndToEndImeTestBas
 
             final String markerHidden = getTestMarker("hidden");
             launchTestActivity(markerHidden, SOFT_INPUT_STATE_ALWAYS_HIDDEN);
-            expectEvent(stream, editorMatcher("onStartInput", markerHidden), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", markerHidden), DEFAULT_TIMEOUT);
 
             // Ensure we don't have a session.
             MockTestActivityUtil.forceStopPackage();
 
             final String markerShown = getTestMarker("shown");
-            MockTestActivityUtil.launchSync(instant, TIMEOUT, Map.of(
-                    MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, markerShown,
-                    MockTestActivityUtil.EXTRA_SOFT_INPUT_MODE,
-                    Integer.toString(SOFT_INPUT_STATE_VISIBLE)));
+            MockTestActivityUtil.launchSync(
+                    DEFAULT_TIMEOUT.toMillis(),
+                    Map.of(
+                            MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS,
+                            markerShown,
+                            MockTestActivityUtil.EXTRA_SOFT_INPUT_MODE,
+                            Integer.toString(SOFT_INPUT_STATE_VISIBLE)));
 
             // Wait for startInput on the second activity to have happened, but don't consume the
             // events.
-            expectEvent(stream.copy(), editorMatcher("onStartInput", markerShown), TIMEOUT);
+            expectEvent(stream.copy(), editorMatcher("onStartInput", markerShown), DEFAULT_TIMEOUT);
             // Assert that the onStartInputView was dispatched for the second activity, not the
             // first.
             notExpectEvent(stream, editorMatcher("onStartInputView", markerHidden), 0);
-            expectEvent(stream, editorMatcher("onStartInputView", markerShown), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", markerShown), DEFAULT_TIMEOUT);
         }
     }
 
@@ -347,11 +362,11 @@ public final class InputMethodStartInputLifecycleTest extends EndToEndImeTestBas
     @Test
     public void testInvalidateInputBeforeInputMethodSessionBecomesAvailable() throws Exception {
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
-        final boolean instant =
-                instrumentation.getTargetContext().getPackageManager().isInstantApp();
         final String marker1 = getTestMarker(FIRST_EDIT_TEXT_TAG);
-        try (AutoCloseable closeable = MockTestActivityUtil.launchSync(instant,
-                TIMEOUT, Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker1))) {
+        try (AutoCloseable closeable =
+                MockTestActivityUtil.launchSync(
+                        DEFAULT_TIMEOUT.toMillis(),
+                        Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker1))) {
 
             try (MockImeSession imeSession = MockImeSession.create(
                     instrumentation.getContext(),
@@ -359,16 +374,16 @@ public final class InputMethodStartInputLifecycleTest extends EndToEndImeTestBas
                     new ImeSettings.Builder())) {
                 final ImeEventStream stream = imeSession.openEventStream();
 
-                expectEvent(stream, editorMatcher("onStartInput", marker1), TIMEOUT);
+                expectEvent(stream, editorMatcher("onStartInput", marker1), DEFAULT_TIMEOUT);
 
-                expectCommand(stream, imeSession.suspendCreateSession(), TIMEOUT);
+                expectCommand(stream, imeSession.suspendCreateSession(), DEFAULT_TIMEOUT);
 
                 final String marker2 = getTestMarker(SECOND_EDIT_TEXT_TAG);
                 final EditText editText = launchTestActivity(marker2);
                 TestUtils.runOnMainSync(() -> editText.getContext().getSystemService(
                         InputMethodManager.class).invalidateInput(editText));
 
-                expectCommand(stream, imeSession.resumeCreateSession(), TIMEOUT);
+                expectCommand(stream, imeSession.resumeCreateSession(), DEFAULT_TIMEOUT);
             }
         }
     }
@@ -540,11 +555,11 @@ public final class InputMethodStartInputLifecycleTest extends EndToEndImeTestBas
             final MyTestEditor myEditor = myEditorRef.get();
 
             // Wait until the MockIme gets bound to the TestActivity.
-            expectBindInput(stream, Process.myPid(), TIMEOUT);
+            expectBindInput(stream, Process.myPid(), DEFAULT_TIMEOUT);
 
             {
                 final ImeEvent startInputEvent =
-                        expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+                        expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
                 final EditorInfo editorInfo =
                         startInputEvent.getArguments().getParcelable("editorInfo");
                 assertThat(editorInfo).isNotNull();
@@ -571,7 +586,7 @@ public final class InputMethodStartInputLifecycleTest extends EndToEndImeTestBas
             // was called.
             {
                 final ImeEvent startInputEvent =
-                        expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+                        expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
                 final boolean restarting = startInputEvent.getArguments().getBoolean("restarting");
                 assertThat(restarting).isTrue();
                 final EditorInfo editorInfo =

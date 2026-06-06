@@ -62,6 +62,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
 import android.os.RemoteException;
+import android.os.SystemClock;
 import android.telecom.Call;
 import android.telecom.CallAttributes;
 import android.telecom.CallEndpoint;
@@ -184,7 +185,10 @@ public class BaseAppVerifierImpl {
         clearUserDefaultPhoneAccountOverride();
         ShellIdentityUtils.dropShellPermissionIdentity();
         HoldableTracker.clearTrackedConnections();
+
+        assertAudioModeWithRetry(AudioManager.MODE_NORMAL, 3);
     }
+
 
     public void maybeCleanupTelecom() {
         if (!shouldTestTelecom(mContext)) {
@@ -343,6 +347,11 @@ public class BaseAppVerifierImpl {
         appControl.setConnectionProperties(callId, properties);
     }
 
+    public int getAudioProcessingUseCase(AppControlWrapper appControl, String callId)
+        throws Exception {
+        return appControl.getAudioProcessingUseCase(callId);
+    }
+
     public int addCall(AppControlWrapper appControl, CallAttributes attributes)
             throws Exception {
         int currentCallCount = mVerifierMethods.getCurrentCallCount();
@@ -361,21 +370,34 @@ public class BaseAppVerifierImpl {
 
     public String addCallAndVerify(AppControlWrapper appControl, CallAttributes attributes,
             Consumer<CallStateTransitionOperation> consumer) throws Exception {
+        Call lastCall = mVerifierMethods.getLastAddedCall();
+        String lastCallId = lastCall != null ? lastCall.getDetails().getId() : null;
         int currentCallCount = addCall(appControl, attributes, consumer);
         waitUntilExpectedCallCount(currentCallCount + 1);
+        waitUntilNewCallId(mVerifierMethods, lastCallId);
         return mVerifierMethods.getLastAddedCall().getDetails().getId();
+    }
+
+    public Bundle getLastAddedCallExtrasAtStart() {
+        return mVerifierMethods.getLastAddedCallExtrasAtStart();
     }
 
     public String addCallAndVerify(AppControlWrapper appControl, CallAttributes attributes)
             throws Exception {
+        Call lastCall = mVerifierMethods.getLastAddedCall();
+        String lastCallId = lastCall != null ? lastCall.getDetails().getId() : null;
         int currentCallCount = addCall(appControl, attributes);
         waitUntilExpectedCallCount(currentCallCount + 1);
+        waitUntilNewCallId(mVerifierMethods, lastCallId);
         return mVerifierMethods.getLastAddedCall().getDetails().getId();
     }
 
     public String verifyCallAddedInCallService(int currentCallCount) {
+        Call lastCall = mVerifierMethods.getLastAddedCall();
+        String lastCallId = lastCall != null ? lastCall.getDetails().getId() : null;
         waitForInCallServiceBinding(mVerifierMethods);
         waitUntilExpectedCallCount(currentCallCount + 1);
+        waitUntilNewCallId(mVerifierMethods, lastCallId);
         return mVerifierMethods.getLastAddedCall().getDetails().getId();
     }
 
@@ -397,10 +419,13 @@ public class BaseAppVerifierImpl {
             Consumer<CallStateTransitionOperation> consumer,
             int numDisconnectDueToEcc)
             throws Exception {
+        Call lastCall = mVerifierMethods.getLastAddedCall();
+        String lastCallId = lastCall != null ? lastCall.getDetails().getId() : null;
         int currentCallCount = mVerifierMethods.getCurrentCallCount();
         appControl.verifyAddCall(attributes, consumer);
         waitForInCallServiceBinding(mVerifierMethods);
         waitUntilExpectedCallCount(currentCallCount + 1 - numDisconnectDueToEcc);
+        waitUntilNewCallId(mVerifierMethods, lastCallId);
         return mVerifierMethods.getLastAddedCall().getDetails().getId();
     }
 
@@ -412,9 +437,10 @@ public class BaseAppVerifierImpl {
         return mVerifierMethods.getLastAddedCall().getDetails().getId();
     }
 
-    public void addCallAndVerifyFailure(AppControlWrapper appControl, CallAttributes attributes)
+    public void addCallAndVerifyFailure(
+            AppControlWrapper appControl, CallAttributes attributes, Bundle extras)
             throws Exception {
-        appControl.addFailedCall(attributes);
+        appControl.addFailedCall(attributes, extras);
     }
 
     public void addFailedCallWithCreateConnectionVerify(
@@ -430,8 +456,8 @@ public class BaseAppVerifierImpl {
         mVerifierMethods.setExpectedEvent(callId, expectedEvent);
     }
 
-    public boolean waitOnExpectedEvent(String callId) {
-        return mVerifierMethods.waitOnExpectedEvent(callId);
+    public boolean waitOnExpectedEvent(String callId, long timeout) {
+        return mVerifierMethods.waitOnExpectedEvent(callId, timeout);
     }
 
     // -- call state
@@ -725,6 +751,31 @@ public class BaseAppVerifierImpl {
         );
     }
 
+    public void assertAudioModeWithRetry(int expectedMode, int maxAttempts) {
+        int attempts = 0;
+        while (attempts < maxAttempts) {
+            long startTime = SystemClock.elapsedRealtime();
+            try {
+                assertAudioMode(expectedMode);
+                break;
+            } catch (AssertionError e) {
+                attempts++;
+                long duration = SystemClock.elapsedRealtime() - startTime;
+                if (duration >= DEFAULT_TIMEOUT_MS || attempts >= maxAttempts) {
+                    throw e;
+                }
+                Log.w(
+                        TAG,
+                        "assertAudioModeWithRetry: mode "
+                                + expectedMode
+                                + " failed in "
+                                + duration
+                                + "ms (below timeout); retry attempt "
+                                + attempts);
+            }
+        }
+    }
+
     public void verifyNotificationPostedForCall(AppControlWrapper appControlWrapper, String callId){
         waitUntilConditionIsTrueOrTimeout(
                 new Condition() {
@@ -861,6 +912,17 @@ public class BaseAppVerifierImpl {
     public void tearDownEnterBackgroundAudioProcessingPermissions() {
         InstrumentationRegistry.getInstrumentation().getUiAutomation()
             .dropShellPermissionIdentity();
+    }
+
+    public int getCallState(String id) {
+        waitForInCallServiceBinding(mVerifierMethods);
+        List<Call> calls = mVerifierMethods.getOngoingCalls();
+        for (Call call : calls) {
+            if (call.getDetails().getId().equals(id)) {
+                return call.getState();
+            }
+        }
+        return -1;
     }
 
     private Call findTargetCall(String id) {

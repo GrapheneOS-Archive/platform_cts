@@ -20,14 +20,16 @@ import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
 import static android.server.wm.StateLogger.log;
 import static android.server.wm.StateLogger.logAlways;
 import static android.server.wm.StateLogger.logE;
-import static android.server.wm.WindowManagerState.STATE_RESUMED;
 import static android.server.wm.app.Components.FONT_SCALE_ACTIVITY;
 import static android.server.wm.app.Components.FONT_SCALE_NO_RELAUNCH_ACTIVITY;
 import static android.server.wm.app.Components.FontScaleActivity.EXTRA_FONT_ACTIVITY_DPI;
 import static android.server.wm.app.Components.FontScaleActivity.EXTRA_FONT_PIXEL_SIZE;
 import static android.server.wm.app.Components.NO_RELAUNCH_ACTIVITY;
+import static android.server.wm.app.Components.RECREATE_ON_KEYBOARD_CHANGE_ACTIVITY;
+import static android.server.wm.app.Components.RECREATE_ON_NAVIGATION_CHANGE_ACTIVITY;
 import static android.server.wm.app.Components.TEST_ACTIVITY;
-import static android.server.wm.app.Components.TestActivity.EXTRA_CONFIG_ASSETS_SEQ;
+import static android.server.wm.keyboardresources.Components.KEYBOARD_RESOURCES_ACTIVITY;
+import static android.server.wm.navigationresources.Components.NAVIGATION_RESOURCES_ACTIVITY;
 import static android.view.Surface.ROTATION_0;
 import static android.view.Surface.ROTATION_180;
 import static android.view.Surface.ROTATION_270;
@@ -36,6 +38,7 @@ import static android.view.Surface.ROTATION_90;
 import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeFalse;
@@ -43,21 +46,37 @@ import static org.junit.Assume.assumeTrue;
 
 import android.app.Activity;
 import android.content.ComponentName;
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Rect;
+import android.hardware.input.InputManager;
 import android.os.Bundle;
 import android.platform.test.annotations.Presubmit;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.ActivityManagerTestBase;
 import android.server.wm.CommandSession.ActivityCallback;
 import android.server.wm.Condition;
+import android.server.wm.CountSpec;
 import android.server.wm.RotationSession;
 import android.server.wm.TestJournalProvider.TestJournalContainer;
 import android.server.wm.app.Components;
+import android.view.InputDevice;
 
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import com.android.compatibility.common.util.ApiTest;
+import com.android.cts.input.ConfigurationItem;
+import com.android.cts.input.UinputKeyboard;
+import com.android.cts.input.UinputDevice;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.RequireNotAutomotive;
-import com.android.compatibility.common.util.SystemUtil;
+import com.android.cts.input.UinputRegisterCommand;
+import com.android.window.flags.Flags;
+
+import libcore.junit.util.compat.CoreCompatChangeRule.EnableCompatChanges;
 
 import org.junit.After;
 import org.junit.ClassRule;
@@ -67,6 +86,8 @@ import org.junit.runner.RunWith;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Predicate;
 
 /**
  * Build/Install/Run:
@@ -81,6 +102,9 @@ public class ConfigChangeTests extends ActivityManagerTestBase {
     @ClassRule
     @Rule
     public static final DeviceState sDeviceState = new DeviceState();
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @After
     public void tearDown() {
@@ -203,14 +227,15 @@ public class ConfigChangeTests extends ActivityManagerTestBase {
             final ActivityCallback expectedCallback = canHandleConfigChange
                     ? ActivityCallback.ON_CONFIGURATION_CHANGED
                     : ActivityCallback.ON_CREATE;
-            Condition.waitFor(new ActivityLifecycleCounts(activityName)
-                    .countWithRetry("activity rotated with 90 degree delta",
-                            countSpec(expectedCallback, CountSpec.GREATER_THAN, 0)));
+            final CountSpec hasCallbacks = expectedCallback.hasCountGreaterThan(0);
+            Condition.waitFor(
+                    new ActivityLifecycleCounts(activityName)
+                            .countWithRetry("activity rotated with 90 degree delta", hasCallbacks));
         }
     }
 
     private ActivityLifecycleCounts getLifecycleCountsForRotation(ComponentName activityName,
-            RotationSession session, int before, int after, boolean canHandleConfigChange)  {
+            RotationSession session, int before, int after, boolean canHandleConfigChange) {
         final int currentRotation = mWmState.getRotation();
         // The test verifies the events from "before" rotation to "after" rotation. So when
         // preparing "before" rotation, the changes should be consumed to avoid being mixed into
@@ -261,12 +286,13 @@ public class ConfigChangeTests extends ActivityManagerTestBase {
             rotationSession.set(rotation);
             mWmState.computeState(activityName);
             // The configuration could be changed more than expected due to TaskBar recreation.
-            new ActivityLifecycleCounts(activityName).assertCountWithRetry(
-                    "relaunch or config changed",
-                    countSpec(ActivityCallback.ON_DESTROY, CountSpec.EQUALS, numRelaunch),
-                    countSpec(ActivityCallback.ON_CREATE, CountSpec.EQUALS, numRelaunch),
-                    countSpec(ActivityCallback.ON_CONFIGURATION_CHANGED,
-                            CountSpec.GREATER_THAN_OR_EQUALS, numConfigChange));
+            new ActivityLifecycleCounts(activityName)
+                    .assertCountWithRetry(
+                            "relaunch or config changed",
+                            ActivityCallback.ON_DESTROY.hasCountEquals(numRelaunch),
+                            ActivityCallback.ON_CREATE.hasCountEquals(numRelaunch),
+                            ActivityCallback.ON_CONFIGURATION_CHANGED.hasCountGreaterThanOrEquals(
+                                    numConfigChange));
         }
     }
 
@@ -292,13 +318,14 @@ public class ConfigChangeTests extends ActivityManagerTestBase {
         // The number of config changes could be greater than expected as there may have
         // other configuration change events triggered after font scale changed, such as
         // NavigationBar recreated.
-        new ActivityLifecycleCounts(activityName).assertCountWithRetry(
-                "relaunch or config changed",
-                countSpec(ActivityCallback.ON_DESTROY, CountSpec.EQUALS, relaunch ? 1 : 0),
-                countSpec(ActivityCallback.ON_CREATE, CountSpec.EQUALS, relaunch ? 1 : 0),
-                countSpec(ActivityCallback.ON_RESUME, CountSpec.EQUALS, relaunch ? 1 : 0),
-                countSpec(ActivityCallback.ON_CONFIGURATION_CHANGED,
-                        CountSpec.GREATER_THAN_OR_EQUALS, relaunch ? 0 : 1));
+        new ActivityLifecycleCounts(activityName)
+                .assertCountWithRetry(
+                        "relaunch or config changed",
+                        ActivityCallback.ON_DESTROY.hasCountEquals(relaunch ? 1 : 0),
+                        ActivityCallback.ON_CREATE.hasCountEquals(relaunch ? 1 : 0),
+                        ActivityCallback.ON_RESUME.hasCountEquals(relaunch ? 1 : 0),
+                        ActivityCallback.ON_CONFIGURATION_CHANGED.hasCountGreaterThanOrEquals(
+                                relaunch ? 0 : 1));
 
         // Verify that the display metrics are updated, and therefore the text size is also
         // updated accordingly.
@@ -306,43 +333,6 @@ public class ConfigChangeTests extends ActivityManagerTestBase {
                 () -> scaledPixelsToPixels(EXPECTED_FONT_SIZE_SP, fontScale, densityDpi)
                         == TestJournalContainer.get(activityName).extras.getInt(
                         EXTRA_FONT_PIXEL_SIZE));
-    }
-
-    /**
-     * Test updating application info when app is running. An activity with matching package name
-     * must be recreated and its asset sequence number must be incremented.
-     */
-    @Test
-    public void testUpdateApplicationInfo() throws Exception {
-        separateTestJournal();
-
-        // Launch an activity that prints applied config.
-        launchActivity(TEST_ACTIVITY);
-        final int assetSeq = getAssetSeqNumber(TEST_ACTIVITY);
-
-        separateTestJournal();
-        // Update package info.
-        updateApplicationInfo(Arrays.asList(TEST_ACTIVITY.getPackageName()));
-        mWmState.waitForWithAmState((amState) -> {
-            // Wait for activity to be resumed and asset seq number to be updated.
-            try {
-                return getAssetSeqNumber(TEST_ACTIVITY) == assetSeq + 1
-                        && amState.hasActivityState(TEST_ACTIVITY, STATE_RESUMED);
-            } catch (Exception e) {
-                logE("Error waiting for valid state: " + e.getMessage());
-                return false;
-            }
-        }, "asset sequence number to be updated and for activity to be resumed.");
-
-        // Check if activity is relaunched and asset seq is updated.
-        assertRelaunchOrConfigChanged(TEST_ACTIVITY, 1 /* numRelaunch */,
-                0 /* numConfigChange */);
-        final int newAssetSeq = getAssetSeqNumber(TEST_ACTIVITY);
-        assertTrue("Asset sequence number must be incremented.", assetSeq < newAssetSeq);
-    }
-
-    private static int getAssetSeqNumber(ComponentName activityName) {
-        return TestJournalContainer.get(activityName).extras.getInt(EXTRA_CONFIG_ASSETS_SEQ);
     }
 
     // Calculate the scaled pixel size just like the device is supposed to.
@@ -355,13 +345,6 @@ public class ConfigChangeTests extends ActivityManagerTestBase {
         // Use the next up adjacent number to prevent precision loss of the float number.
         f = Math.nextUp(f);
         return (int) ((f >= 0) ? (f + 0.5f) : (f - 0.5f));
-    }
-
-    private void updateApplicationInfo(List<String> packages) {
-        SystemUtil.runWithShellPermissionIdentity(
-                () -> mAm.scheduleApplicationInfoChanged(packages,
-                        android.os.Process.myUserHandle().getIdentifier())
-        );
     }
 
     /**
@@ -394,5 +377,195 @@ public class ConfigChangeTests extends ActivityManagerTestBase {
 
         assertRelaunchOrConfigChanged(NO_RELAUNCH_ACTIVITY, 0 /* numRelaunch */,
                 1 /* numConfigChange */);
+    }
+
+    /**
+     * Verifies that an activity without "keyboard" or "keyboardHidden" defined in the
+     * {@code android:recreateOnConfigChanges} attribute is not relaunched and receives the
+     * {@link android.app.Activity#onConfigurationChanged} callback instead when a keyboard
+     * configuration change occurs.
+     */
+    @Test
+    @ApiTest(apis = {"android.R.attr#configChanges", "android.R.attr#recreateOnConfigChanges"})
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_LESS_ACTIVITY_RECREATION_ON_CONFIG_CHANGE)
+    @EnableCompatChanges(ActivityInfo.SKIP_ACTIVITY_RECREATION_ON_CONFIG_CHANGE)
+    public void testKeyboardConfigChange_noRelaunch() {
+        testKeyboardConfigChange(TEST_ACTIVITY, 0 /* numRelaunch */, 1 /* numConfigChange */);
+    }
+
+    /**
+     * Verifies that an activity with "keyboard" or "keyboardHidden" explicitly defined in the
+     * {@code android:recreateOnConfigChanges} attribute is relaunched and does not receive the
+     * {@link android.app.Activity#onConfigurationChanged} callback when a keyboard configuration
+     * change occurs.
+     */
+    @Test
+    @ApiTest(apis = {"android.R.attr#configChanges", "android.R.attr#recreateOnConfigChanges"})
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_LESS_ACTIVITY_RECREATION_ON_CONFIG_CHANGE)
+    @EnableCompatChanges(ActivityInfo.SKIP_ACTIVITY_RECREATION_ON_CONFIG_CHANGE)
+    public void testKeyboardConfigChange_relaunch() {
+        testKeyboardConfigChange(RECREATE_ON_KEYBOARD_CHANGE_ACTIVITY, 1 /* numRelaunch */,
+                0 /* numConfigChange */);
+    }
+
+    /**
+     * Verifies that if the app provides resources for a specific keyboard configuration, the
+     * activity is relaunched and does not receive the
+     * {@link android.app.Activity#onConfigurationChanged} callback when a keyboard configuration
+     * change occurs.
+     */
+    @Test
+    @ApiTest(apis = {"android.R.attr#configChanges", "android.R.attr#recreateOnConfigChanges"})
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_LESS_ACTIVITY_RECREATION_ON_CONFIG_CHANGE)
+    @EnableCompatChanges(ActivityInfo.SKIP_ACTIVITY_RECREATION_ON_CONFIG_CHANGE)
+    public void testKeyboardConfigChange_keyboardResources_relaunch() {
+        testKeyboardConfigChange(KEYBOARD_RESOURCES_ACTIVITY, 1 /* numRelaunch */,
+                0 /* numConfigChange */);
+    }
+
+    private void testKeyboardConfigChange(ComponentName activityName,  int numRelaunch,
+            int numConfigChange) {
+        // TODO: Disable any keyboard device and remove this.
+        assumeTrue(hasNoKeyboardDevice());
+
+        launchActivity(activityName);
+        waitAndAssertResumedActivity(activityName, "Activity must be resumed");
+        separateTestJournal();
+
+        // Check the activity state when connect a new keyboard device.
+        try (UinputKeyboard keyboardDevice = new UinputKeyboard(
+                InstrumentationRegistry.getInstrumentation(),
+                List.of("KEY_Q", "KEY_W"),
+                0xabcd /* productId */)) {
+            assertRelaunchOrConfigChanged(activityName, numRelaunch, numConfigChange);
+            separateTestJournal();
+        }
+
+        // Check the activity state after automatically disconnecting the new keyboard device.
+        assertRelaunchOrConfigChanged(activityName, numRelaunch, numConfigChange);
+    }
+
+    private boolean hasNoKeyboardDevice() {
+        return hasNoInputDeviceMatching(device ->
+                device.getKeyboardType() == InputDevice.KEYBOARD_TYPE_ALPHABETIC);
+    }
+
+    private boolean hasNoInputDeviceMatching(Predicate<InputDevice> condition) {
+        InputManager inputManager = InstrumentationRegistry.getInstrumentation().getTargetContext()
+                .getSystemService(InputManager.class);
+        assertNotNull(inputManager);
+
+        final int[] inputDeviceIds = inputManager.getInputDeviceIds();
+        for (int inputDeviceId : inputDeviceIds) {
+            final InputDevice inputDevice = inputManager.getInputDevice(inputDeviceId);
+            if (inputDevice != null && inputDevice.isEnabled() && !inputDevice.isVirtual()) {
+                if (condition.test(inputDevice)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Verifies that an activity without "navigation" defined in the
+     * {@code android:recreateOnConfigChanges} attribute is not relaunched and receives the
+     * {@link android.app.Activity#onConfigurationChanged} callback instead when a navigation
+     * configuration change occurs.
+     */
+    @Test
+    @ApiTest(apis = {"android.R.attr#configChanges", "android.R.attr#recreateOnConfigChanges"})
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_LESS_ACTIVITY_RECREATION_ON_CONFIG_CHANGE)
+    @EnableCompatChanges(ActivityInfo.SKIP_ACTIVITY_RECREATION_ON_CONFIG_CHANGE)
+    public void testNavigationConfigChange_noRelaunch() {
+        testNavigationConfigChange(TEST_ACTIVITY, 0 /* numRelaunch */, 1 /* numConfigChange */);
+    }
+
+    /**
+     * Verifies that an activity with "navigation" explicitly defined in the
+     * {@code android:recreateOnConfigChanges} attribute is relaunched and does not receive the
+     * {@link android.app.Activity#onConfigurationChanged} callback when a navigation configuration
+     * change occurs.
+     */
+    @Test
+    @ApiTest(apis = {"android.R.attr#configChanges", "android.R.attr#recreateOnConfigChanges"})
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_LESS_ACTIVITY_RECREATION_ON_CONFIG_CHANGE)
+    @EnableCompatChanges(ActivityInfo.SKIP_ACTIVITY_RECREATION_ON_CONFIG_CHANGE)
+    public void testNavigationConfigChange_relaunch() {
+        testNavigationConfigChange(RECREATE_ON_NAVIGATION_CHANGE_ACTIVITY, 1 /* numRelaunch */,
+                0 /* numConfigChange */);
+    }
+
+    /**
+     * Verifies that if the app provides resources for a specific navigation configuration, the
+     * activity is relaunched and does not receive the
+     * {@link android.app.Activity#onConfigurationChanged} callback when a navigation configuration
+     * change occurs.
+     */
+    @Test
+    @ApiTest(apis = {"android.R.attr#configChanges", "android.R.attr#recreateOnConfigChanges"})
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_LESS_ACTIVITY_RECREATION_ON_CONFIG_CHANGE)
+    @EnableCompatChanges(ActivityInfo.SKIP_ACTIVITY_RECREATION_ON_CONFIG_CHANGE)
+    public void testNavigationConfigChange_navigationResources_relaunch() {
+        testNavigationConfigChange(NAVIGATION_RESOURCES_ACTIVITY, 1 /* numRelaunch */,
+                0 /* numConfigChange */);
+    }
+
+    private void testNavigationConfigChange(ComponentName activityName,  int numRelaunch,
+            int numConfigChange) {
+        assumeTrue(hasNoNavigationDevice());
+
+        launchActivity(activityName);
+        waitAndAssertResumedActivity(activityName, "Activity must be resumed");
+        separateTestJournal();
+
+        // Check the activity state when connect a new dpad device.
+        try (UinputDevice dpadDevice = new UinputDevice(
+                InstrumentationRegistry.getInstrumentation(),
+                InputDevice.SOURCE_DPAD, createDeviceRegisterCommand(), null)) {
+            assertRelaunchOrConfigChanged(activityName, numRelaunch, numConfigChange);
+            separateTestJournal();
+        }
+
+        // Check the activity state after automatically disconnecting the new dpad device.
+        assertRelaunchOrConfigChanged(activityName, numRelaunch, numConfigChange);
+    }
+
+    private boolean hasNoNavigationDevice() {
+        if (InstrumentationRegistry.getInstrumentation()
+                .getContext()
+                .getResources()
+                .getConfiguration()
+                .navigation
+                != Configuration.NAVIGATION_NONAV) {
+            return false;
+        }
+
+        return hasNoInputDeviceMatching(device ->
+                device.getSources() == InputDevice.SOURCE_DPAD
+                        || device.getSources() == InputDevice.SOURCE_TRACKBALL);
+    }
+
+    private UinputRegisterCommand createDeviceRegisterCommand() {
+        List<ConfigurationItem> configurationItems = Arrays.asList(
+                new ConfigurationItem(
+                        "UI_SET_EVBIT",
+                        List.of("EV_KEY")),
+                new ConfigurationItem(
+                        "UI_SET_KEYBIT",
+                        List.of("KEY_UP", "KEY_DOWN", "KEY_LEFT", "KEY_RIGHT", "KEY_SELECT"))
+        );
+
+        return new UinputRegisterCommand(
+                100 /* id */,
+                "Virtual Dpad Device (Test)" /* name */,
+                0x18d1 /* vid */,
+                0xabcd /* pid */,
+                "usb" /* bus */,
+                "usb:1" /* port */,
+                configurationItems,
+                Map.of(),
+                null /* ffEffectsMax */
+        );
     }
 }

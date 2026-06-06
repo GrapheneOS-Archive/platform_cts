@@ -25,6 +25,7 @@ import android.content.Context
 import android.content.ContextParams
 import android.content.Intent
 import android.content.pm.PackageManager.FEATURE_LEANBACK
+import android.content.pm.PackageManager.FEATURE_MICROPHONE
 import android.content.pm.PackageManager.FEATURE_TELEPHONY
 import android.net.Uri
 import android.os.Bundle
@@ -384,6 +385,7 @@ class RuntimePermissionsAppOpTrackingTest {
     @RequiresFlagsEnabled(Flags.FLAG_DEVICE_AWARE_PERMISSION_APIS_ENABLED)
     @Throws(Exception::class)
     fun testMicRecognitionInjectRecoWithoutAttribution() {
+        assumeHasMicrophone()
         runWithAuxiliaryApps {
             startBlamedAppActivity()
 
@@ -536,6 +538,7 @@ class RuntimePermissionsAppOpTrackingTest {
     @RequiresFlagsEnabled(Flags.FLAG_DEVICE_AWARE_PERMISSION_APIS_ENABLED)
     @Throws(Exception::class)
     fun testMicRecognitionMicRecoWithAttribution() {
+        assumeHasMicrophone()
         runWithAuxiliaryApps {
             startBlamedAppActivity()
 
@@ -724,6 +727,8 @@ class RuntimePermissionsAppOpTrackingTest {
 
         private val isTv = context.packageManager.hasSystemFeature(FEATURE_LEANBACK)
         private val isTel = context.packageManager.hasSystemFeature(FEATURE_TELEPHONY)
+        private val hasMicrophone =
+            context.packageManager.hasSystemFeature(FEATURE_MICROPHONE)
 
         fun ensureAuxiliaryAppsNotRunningAndNoResidualProcessState() {
             SystemUtil.runShellCommand("am force-stop $RECEIVER_PACKAGE_NAME")
@@ -888,6 +893,8 @@ class RuntimePermissionsAppOpTrackingTest {
         ) {
             val accessorPackageOps = findPackageOps(attributionSource.uid,
                     attributionSource.packageName!!, allPackagesOps)
+            assertWithMessage("No package ops found for ${attributionSource.packageName}")
+                    .that(accessorPackageOps).isNotNull()
             for (opEntry in accessorPackageOps!!.ops) {
                 if (!op.equals(opEntry.opStr)) {
                     continue
@@ -1260,5 +1267,6 @@ class RuntimePermissionsAppOpTrackingTest {
 
         private fun assumeNotTv() = assumeFalse(isTv)
         private fun assumeHasTelephony() = assumeTrue(isTel)
+        private fun assumeHasMicrophone() = assumeTrue(hasMicrophone)
     }
 }

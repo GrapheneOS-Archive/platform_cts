@@ -31,8 +31,10 @@ import android.location.LocationManager;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiManager;
 import android.net.wifi.cts.TestHelper;
+import android.net.wifi.cts.WifiBuildCompat;
 import android.net.wifi.cts.WifiFeature;
 import android.net.wifi.cts.WifiJUnit4TestBase;
+import android.net.wifi.rtt.ProximityDetectionCharacteristics;
 import android.net.wifi.rtt.RangingResult;
 import android.net.wifi.rtt.RangingResultCallback;
 import android.net.wifi.rtt.WifiRttManager;
@@ -105,6 +107,7 @@ public class TestBase extends WifiJUnit4TestBase {
 
     protected WifiRttManager mWifiRttManager;
     protected Bundle mCharacteristics;
+    ProximityDetectionCharacteristics mProximityDetectionCharacteristics;
 
     private final HandlerThread mHandlerThread = new HandlerThread("SingleDeviceTest");
     protected final Executor mExecutor;
@@ -201,6 +204,18 @@ public class TestBase extends WifiJUnit4TestBase {
             assertTrue("Wi-Fi RTT is not available (should be)", mWifiRttManager.isAvailable());
         }
         mCharacteristics = mWifiRttManager.getRttCharacteristics();
+        if (WifiBuildCompat.isAtLeastC() && Flags.proximityRanging()) {
+            try {
+                mProximityDetectionCharacteristics =
+                        ShellIdentityUtils.invokeWithShellPermissions(
+                                () -> mWifiRttManager.getProximityDetectionCharacteristics());
+            } catch (SecurityException e) {
+                mProximityDetectionCharacteristics = null;
+            }
+            if (mProximityDetectionCharacteristics == null) {
+                Log.w(TAG, "Proximity detection feature is not supported");
+            }
+        }
     }
 
     static class WifiRttBroadcastReceiver extends BroadcastReceiver {

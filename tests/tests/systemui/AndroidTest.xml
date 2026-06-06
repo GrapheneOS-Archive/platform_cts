@@ -20,7 +20,6 @@
     <option name="config-descriptor:metadata" key="parameter" value="not_multi_abi" />
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user" />
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user_on_secondary_display"/>
-    <option name="config-descriptor:metadata" key="parameter" value="run_on_sdk_sandbox" />
     <option name="not-shardable" value="true" />
 
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
@@ -51,6 +50,7 @@
 
     <!-- Collect the files in the dump directory for debugging -->
     <metrics_collector class="com.android.tradefed.device.metric.FilePullerLogCollector">
+        <option name="directory-keys" value="/sdcard/android.systemui.cts" />
         <option name="directory-keys" value="/sdcard/LightBarTestBase/" />
         <option name="directory-keys" value="/sdcard/WindowInsetsBehaviorTests" />
         <!-- Pull perfetto traces from DefaultUITraceListener -->

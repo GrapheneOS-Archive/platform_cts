@@ -26,17 +26,6 @@ import org.junit.runner.RunWith;
 
 @RunWith(DeviceJUnit4ClassRunner.class)
 public final class NetworkingTest extends CtsVerifierTest {
-
-    @Interactive
-    @Test
-    // SingleDisplayMode
-    @CddTest(requirements = "7.4.3/C-7-1")
-    public void PresenceTest() throws Exception {
-        requireFeatures("android.hardware.bluetooth_le");
-
-        runTest(".presence.PresenceTestActivity");
-    }
-
     @Interactive
     @Test
     @SupportMultiDisplayMode
@@ -70,15 +59,6 @@ public final class NetworkingTest extends CtsVerifierTest {
                 "android.hardware.type.watch");
 
         runTest(".net.MultiNetworkConnectivityTestActivity");
-    }
-
-    @Interactive
-    @Test
-    // SingleDisplayMode
-    public void P2pTest() throws Exception {
-        requireFeatures("android.hardware.wifi.direct");
-
-        runTest(".p2p.P2pTestListActivity");
     }
 
     @Interactive

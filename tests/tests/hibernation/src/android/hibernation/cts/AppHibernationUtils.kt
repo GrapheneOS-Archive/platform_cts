@@ -34,8 +34,6 @@ import android.util.Log
 import androidx.test.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
-import androidx.test.uiautomator.Condition
-import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.UiScrollable
@@ -58,6 +56,7 @@ import java.util.concurrent.TimeUnit
 import org.hamcrest.Matcher
 import org.hamcrest.Matchers
 import org.junit.Assert
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThat
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
@@ -73,14 +72,15 @@ const val ACTION_SET_UP_HIBERNATION =
 const val SYSUI_PKG_NAME = "com.android.systemui"
 const val NOTIF_LIST_ID = "notification_stack_scroller"
 const val NOTIF_LIST_ID_AUTOMOTIVE = "notifications"
-const val BOTTOM_BAR_WINDOW_ID_AUTOMOTIVE = "car_bottom_bar_window"
+const val NOTIF_ICON_ID_AUTOMOTIVE = "notifications"
 const val CLEAR_ALL_BUTTON_ID = "dismiss_text"
 const val MANAGE_BUTTON_AUTOMOTIVE = "manage_button"
 // Time to find a notification. Unlikely, but in cases with a lot of notifications, it may take
 // time to find the notification we're looking for
 const val NOTIF_FIND_TIMEOUT = 20000L
 const val VIEW_WAIT_TIMEOUT = 3000L
-const val JOB_RUN_TIMEOUT = 40000L
+val JOB_RUN_TIMEOUT: Long
+    get() = if (hasFeatureWatch()) 90000L else 40000L
 const val JOB_RUN_WAIT_TIME = 3000L
 
 const val CMD_EXPAND_NOTIFICATIONS = "cmd statusbar expand-notifications"
@@ -93,6 +93,9 @@ const val APK_PATH_R_APP = "/data/local/tmp/cts/hibernation/CtsAutoRevokeRApp.ap
 const val APK_PACKAGE_NAME_R_APP = "android.hibernation.cts.autorevokerapp"
 const val APK_PATH_Q_APP = "/data/local/tmp/cts/hibernation/CtsAutoRevokeQApp.apk"
 const val APK_PACKAGE_NAME_Q_APP = "android.hibernation.cts.autorevokeqapp"
+
+const val NUM_SCROLL_STEPS_WATCH = 55
+const val SWIPE_DEAD_ZONE_PERCENTAGE_WATCH = 0.07
 
 fun runBootCompleteReceiver(context: Context, testTag: String) {
     val pkgManager = context.packageManager
@@ -165,11 +168,19 @@ private fun runAppHibernationJobInternal(context: Context, tag: String) {
 }
 
 fun runPermissionEventCleanupJob(context: Context) {
-    eventually {
-        runShellCommandOrThrow("cmd jobscheduler run -u " +
-            "${Process.myUserHandle().identifier} -f " +
-            "${context.packageManager.permissionControllerPackageName} 3")
-    }
+    val userId = Process.myUserHandle().identifier
+    val permissionControllerPackageName =
+        context.packageManager.permissionControllerPackageName
+    runShellCommandOrThrow("cmd jobscheduler run -u " +
+            "$userId -f " +
+            "$permissionControllerPackageName 3")
+    eventually({
+        Thread.sleep(JOB_RUN_WAIT_TIME)
+        val jobState = runShellCommandOrThrow("cmd jobscheduler get-job-state -u " +
+            "$userId " +
+            "$permissionControllerPackageName 3")
+        assertTrue("Job expected waiting but is $jobState", jobState.contains("waiting"))
+    }, JOB_RUN_TIMEOUT)
 }
 
 inline fun withApp(
@@ -254,7 +265,9 @@ fun awaitAppState(pkg: String, stateMatcher: Matcher<Int>) {
 fun startApp(packageName: String) {
     val context = InstrumentationRegistry.getTargetContext()
     val intent = context.packageManager.getLaunchIntentForPackage(packageName)
-    context.startActivity(intent)
+    val options = android.app.ActivityOptions.makeBasic()
+    options.setLaunchWindowingMode(1) // WINDOWING_MODE_FULLSCREEN
+    context.startActivity(intent, options.toBundle())
     awaitAppState(packageName, Matchers.lessThanOrEqualTo(IMPORTANCE_TOP_SLEEPING))
     waitForIdle()
 }
@@ -283,14 +296,23 @@ fun openUnusedAppsNotification() {
     val notifSelector = By.textContains("unused app")
     if (hasFeatureWatch()) {
         val uiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        val clickRunnable = object : Runnable {
-            override fun run () {
+        val uiDevice = UiAutomatorUtils2.getUiDevice()
+        val expandNotificationAndClickOpen = {
+            expandAndClickNotificationWatch(uiDevice) {
+                Log.d(AutoRevokeTest.LOG_TAG, "Looking for the unused app notification")
                 waitFindObject(uiAutomation, notifSelector).click()
             }
+            // In wear os, notification has one additional button to open it
+            waitFindObject(uiAutomation, By.textContains("Open")).click()
         }
-        expandAndClickNotificationWatch(UiAutomatorUtils2.getUiDevice(), clickRunnable)
-        // In wear os, notification has one additional button to open it
-        waitFindObject(uiAutomation, By.textContains("Open")).click()
+
+        try {
+            expandNotificationAndClickOpen()
+        } catch (e: Throwable) {
+            Log.w(AutoRevokeTest.LOG_TAG, "openUnusedAppsNotification: retry after going home", e)
+            uiDevice.pressHome()
+            expandNotificationAndClickOpen()
+        }
     } else {
         val context = InstrumentationRegistry.getTargetContext()
         val userHelper = UserHelper(context)
@@ -300,7 +322,7 @@ fun openUnusedAppsNotification() {
             // Eventually clause because clicking is sometimes inconsistent if the screen is
             // scrolling
             if (isVisibleBackgroundUser) {
-                expandNotificationsForVisibleBackgroundUser(context, userHelper.getMainDisplayId())
+                expandNotificationsForVisibleBackgroundUser(userHelper.getMainDisplayId())
             } else {
                 runShellCommandOrThrow(CMD_EXPAND_NOTIFICATIONS)
             }
@@ -314,7 +336,8 @@ fun openUnusedAppsNotification() {
                 assertTrue(
                     "Unused apps page did not open after tapping notification.",
                     UiAutomatorUtils2.getUiDevice().wait(
-                        Until.hasObject(By.pkg(permissionPkg).depth(0)), VIEW_WAIT_TIMEOUT
+                        Until.hasObject(By.pkg(permissionPkg).depth(0)),
+                        VIEW_WAIT_TIMEOUT
                     )
                 )
             }
@@ -342,42 +365,55 @@ fun hasFeatureAutomotive(): Boolean {
 private fun expandAndClickNotificationWatch(uiDevice: UiDevice, clickRunnable: Runnable) {
     with(uiDevice) {
         wakeUp()
-        val x = displayWidth / 2
+
+        // Calculate dead zones dynamically based on the percentage
+        val minX = (displayWidth * SWIPE_DEAD_ZONE_PERCENTAGE_WATCH).toInt()
+        val maxX = (displayWidth * (1f - SWIPE_DEAD_ZONE_PERCENTAGE_WATCH)).toInt()
+        val minY = (displayHeight * SWIPE_DEAD_ZONE_PERCENTAGE_WATCH).toInt()
+        val maxY = (displayHeight * (1f - SWIPE_DEAD_ZONE_PERCENTAGE_WATCH)).toInt()
+        val midX = displayWidth / 2
+        val midY = displayHeight / 2
+
         // Swipe up from bottom to reveal notifications
-        swipe(x, displayHeight, x, 0, 1)
+        swipe(midX, maxY, midX, minY, NUM_SCROLL_STEPS_WATCH)
+
         try {
             clickRunnable.run()
             return
         } catch (e: Exception) {
-            // TODO(b/338772456) we catch the exception here since som watches have their
+            Log.w(AutoRevokeTest.LOG_TAG, "Exception finding notifications", e)
+            // TODO(b/338772456) we catch the exception here since some watches have their
             // notifications tray on the horizontal swipe. Find a way to find a solution that does
             // not require vertical/horizontal swipe retries.
         }
         // Upwards swipe did not find notifications. Undo the upwards swipe, and try sideways.
-        swipe(x, 0, x, displayHeight, 5)
-        val y = displayHeight / 2
-        swipe(0, y, displayWidth, y, 5)
+        swipe(midX, minY, midX, maxY, NUM_SCROLL_STEPS_WATCH)
 
-        clickRunnable.run()
+        val swipeRightAndClick = {
+            swipe(minX, midY, maxX, midY, NUM_SCROLL_STEPS_WATCH)
+            clickRunnable.run()
+        }
 
+        try {
+            swipeRightAndClick()
+        } catch (e: Throwable) {
+            Log.w(AutoRevokeTest.LOG_TAG, "Retry horizontal swipe after going home", e)
+            pressHome()
+            swipeRightAndClick()
+        }
     }
 }
 
-private fun expandNotificationsForVisibleBackgroundUser(context: Context, displayId: Int) {
+private fun expandNotificationsForVisibleBackgroundUser(displayId: Int) {
     val uiDevice = UiAutomatorUtils2.getUiDevice()
-    val searchCondition = object : Condition<UiDevice, Boolean> {
-        override fun apply(device: UiDevice): Boolean {
-            return device.findObjects(
-                By.res(SYSUI_PKG_NAME, BOTTOM_BAR_WINDOW_ID_AUTOMOTIVE)
-            ).size > 0
-        }
-    }
-    uiDevice.wait(searchCondition, JOB_RUN_WAIT_TIME)
-    val navigationBarFrame = uiDevice.findObject(
-                By.pkg(SYSUI_PKG_NAME).res(SYSUI_PKG_NAME, BOTTOM_BAR_WINDOW_ID_AUTOMOTIVE)
-                    .displayId(displayId))
-    // swipe up the car bottom bar to expand the notification panel of visible background user
-    navigationBarFrame.swipe(Direction.UP, 1.0f)
+    val iconSelector = By.pkg(SYSUI_PKG_NAME)
+            .res(SYSUI_PKG_NAME, NOTIF_ICON_ID_AUTOMOTIVE)
+            .displayId(displayId)
+    val notificationsIcon = uiDevice.wait(Until.findObject(iconSelector), VIEW_WAIT_TIMEOUT)
+    assertNotNull("Notifications icon cannot be found on display $displayId", notificationsIcon)
+
+    // Tap on the notifications icon to expand the notification panel of visible background user
+    notificationsIcon.click()
 }
 
 /**

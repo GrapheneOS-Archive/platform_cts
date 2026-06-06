@@ -20,7 +20,6 @@
     <option name="config-descriptor:metadata" key="parameter" value="not_multi_abi" />
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user" />
     <option name="config-descriptor:metadata" key="parameter" value="no_foldable_states" />
-    <option name="config-descriptor:metadata" key="parameter" value="run_on_sdk_sandbox" />
     <option name="hidden-api-checks" value="false" />
     <target_preparer class="com.android.tradefed.targetprep.DeviceSetup">
         <option name="set-global-setting" key="verifier_verify_adb_installs" value="0" />
@@ -30,6 +29,7 @@
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
         <option name="test-file-name" value="CallRedirectionServiceTestApp.apk" />
+        <option name="test-file-name" value="CallRedirectionServiceTestApp2.apk" />
         <option name="test-file-name" value="CtsTelecomTestCases.apk" />
         <option name="test-file-name" value="ThirdPtyInCallServiceTestApp.apk" />
         <option name="test-file-name" value="Api29InCallServiceTestApp.apk" />
@@ -42,24 +42,7 @@
         <option name="test-file-name" value="ThirdPtyDialerTestApp.apk" />
         <option name="test-file-name" value="ThirdPtyDialerTestAppTwo.apk" />
         <option name="test-file-name" value="NonUiInCallServiceWoExport.apk" />
-    </target_preparer>
-
-    <!-- TODO:: remove FeatureFlagTargetPreparer once cache_call_audio_callbacks is released-->
-    <target_preparer class="com.android.tradefed.targetprep.FeatureFlagTargetPreparer">
-        <option name="flag-value"
-                value="telecom/com.android.server.telecom.flags.cache_call_audio_callbacks=true"/>
-        <option name="flag-value"
-                value="telecom/com.android.server.telecom.flags.unregister_unresolvable_accounts=true"/>
-        <option name="flag-value"
-                value="telecom/com.android.server.telecom.flags.telecom_main_user_in_block_check=true"/>
-        <option name="flag-value"
-                value="telecom/com.android.server.telecom.flags.telecom_main_user_in_get_respond_message_app=true"/>
-    </target_preparer>
-
-    <!-- TODO(b/420640007): needed because FeatureFlagTargetPreparer reboots the device - should be
-    removed once fixed at tradefed level -->
-    <target_preparer class="com.android.tradefed.targetprep.SwitchUserTargetPreparer">
-        <option name="user-type" value="FULL" />
+        <option name="test-file-name" value="ThirdPartyCallIntentTestApp.apk" />
     </target_preparer>
 
     <!-- Enabling change id ALLOW_TEST_API_ACCESS allows that package to access @TestApi methods -->

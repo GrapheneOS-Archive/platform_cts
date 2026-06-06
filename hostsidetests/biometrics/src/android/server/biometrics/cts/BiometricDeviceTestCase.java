@@ -29,9 +29,10 @@ import com.google.protobuf.Parser;
 
 /** Base class for hostside biometrics tests that includes common utility methods. */
 abstract class BiometricDeviceTestCase extends DeviceTestCase implements IBuildReceiver {
-
+    private static final String FEATURE_AUTOMOTIVE = "android.hardware.type.automotive";
     private static final String FEATURE_FINGERPRINT = "android.hardware.fingerprint";
     private static final String FEATURE_FACE = "android.hardware.biometrics.face";
+    private static final String FEATURE_SECURE_LOCK_SCREEN = "android.software.secure_lock_screen";
 
     protected IBuildInfo mCtsBuild;
 
@@ -43,6 +44,16 @@ abstract class BiometricDeviceTestCase extends DeviceTestCase implements IBuildR
     /** If any AIDL biometric feature is present. */
     protected boolean hasAidlBiometrics() throws Exception {
         return hasFeatureFace(true /* aidlOnly */) || hasFeatureFingerprint(true /* aidlOnly */);
+    }
+
+    /** If secure lockscreen feature is present. */
+    protected boolean hasSecureLockscreen() throws Exception {
+        return DeviceUtils.hasFeature(getDevice(), FEATURE_SECURE_LOCK_SCREEN);
+    }
+
+    /** {@see PackageManager.FEATURE_AUTOMOTIVE}. */
+    protected boolean isAutomotiveDevice() throws Exception {
+        return DeviceUtils.hasFeature(getDevice(), FEATURE_AUTOMOTIVE);
     }
 
     /** {@see PackageManager.FEATURE_FACE}. */
@@ -77,6 +88,11 @@ abstract class BiometricDeviceTestCase extends DeviceTestCase implements IBuildR
     /** If there is an AIDL face HAL on the test device. */
     protected boolean hasAidlFaceSensorId() throws Exception {
         return getAidlSensorId("dumpsys face", ", provider: FaceProvider") > -1;
+    }
+
+    /** If scene container is enabled. */
+    protected boolean isSceneContainerEnabled() throws Exception {
+        return getDevice().getSetting("global", "scene_container_enabled").equals("1");
     }
 
     private int getAidlSensorId(String adbCommand, String providerRegex) throws Exception {

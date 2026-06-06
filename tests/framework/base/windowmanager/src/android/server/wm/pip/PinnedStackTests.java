@@ -84,7 +84,6 @@ import static android.server.wm.app.Components.PipActivity.EXTRA_SUBTITLE;
 import static android.server.wm.app.Components.PipActivity.EXTRA_TAP_TO_FINISH;
 import static android.server.wm.app.Components.PipActivity.EXTRA_TITLE;
 import static android.server.wm.app.Components.PipActivity.IS_IN_PIP_MODE_RESULT;
-import static android.server.wm.app.Components.PipActivity.UI_STATE_ENTERING_PIP_RESULT;
 import static android.server.wm.app.Components.PipActivity.UI_STATE_STASHED_RESULT;
 import static android.server.wm.app.Components.RESUME_WHILE_PAUSING_ACTIVITY;
 import static android.server.wm.app.Components.TEST_ACTIVITY;
@@ -118,25 +117,19 @@ import android.app.ActivityTaskManager;
 import android.app.PictureInPictureParams;
 import android.app.TaskInfo;
 import android.content.ComponentName;
-import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
-import android.database.ContentObserver;
 import android.graphics.Rect;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.os.RemoteCallback;
-import android.os.UserManager;
 import android.platform.test.annotations.AsbSecurityTest;
 import android.platform.test.annotations.Presubmit;
 import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-import android.provider.Settings;
 import android.server.wm.ActivityManagerTestBase;
 import android.server.wm.CommandSession.ActivityCallback;
 import android.server.wm.CommandSession.SizeInfo;
@@ -147,7 +140,7 @@ import android.server.wm.TestJournalProvider.TestJournalContainer;
 import android.server.wm.WaitForValidActivityState;
 import android.server.wm.WindowManagerState;
 import android.server.wm.WindowManagerState.Task;
-import android.server.wm.settings.SettingsSession;
+import android.server.wm.settings.TransitionAnimationScaleSession;
 import android.util.Log;
 import android.util.Rational;
 import android.util.Size;
@@ -173,7 +166,6 @@ import org.junit.runner.RunWith;
 
 import java.io.IOException;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 /** Build/Install/Run: atest CtsWindowManagerDevicePip:PinnedStackTests */
@@ -214,7 +206,6 @@ public class PinnedStackTests extends ActivityManagerTestBase {
     public void setUp() throws Exception {
         super.setUp();
         assumeTrue(supportsPip());
-        assumeFalse("PiP in HSUM not supported", UserManager.isHeadlessSystemUserMode());
     }
 
     @After
@@ -373,10 +364,8 @@ public class PinnedStackTests extends ActivityManagerTestBase {
     @Test
     public void testEnterPipToOtherOrientation() {
         assumeTrue("Skipping test: no orientation request support", supportsOrientationRequest());
-        final TransitionAnimationScaleSession transitionAnimationScaleSession =
-                mObjectTracker.manage(new TransitionAnimationScaleSession());
         // Skip unimportant animations.
-        transitionAnimationScaleSession.set(0f);
+        mObjectTracker.manage(new TransitionAnimationScaleSession(0f));
         // Launch a portrait only app on the fullscreen stack
         launchActivity(PORTRAIT_ORIENTATION_ACTIVITY);
         mInstrumentation.getUiAutomation().syncInputTransactions();
@@ -1014,6 +1003,10 @@ public class PinnedStackTests extends ActivityManagerTestBase {
         // Launch a task behind home to assert that the next fullscreen task isn't visible when
         // leaving PiP.
         launchActivity(TEST_ACTIVITY);
+        int windowingMode = mWmState.getTaskByActivity(TEST_ACTIVITY).getWindowingMode();
+        // Skip the test if freeform since in certain desktop scenarios, launching new freeform
+        // tasks may bring forward all existing freeform tasks.
+        assumeFalse(windowingMode == WINDOWING_MODE_FREEFORM);
         // Go home
         launchHomeActivity();
         // Launch an auto pip activity
@@ -1082,13 +1075,13 @@ public class PinnedStackTests extends ActivityManagerTestBase {
 
     @Test
     public void testRemovePipWithHiddenFullscreenOrFreeformStack() {
-        // Launch a fullscreen/freeform activity, return home and while the fullscreen/freeform
-        // stack is hidden, launch a pip activity over home
+        // Launch a fullscreen/freeform activity and pip activity, and enter PiP.
+        // Then, launch home so that only the fullscreen/freeform activity is behind home.
         launchActivity(TEST_ACTIVITY);
-        launchHomeActivity();
         launchActivity(PIP_ACTIVITY);
         int windowingMode = mWmState.getTaskByActivity(PIP_ACTIVITY).getWindowingMode();
         enterPipAndAssertPinnedTaskExists(PIP_ACTIVITY);
+        launchHomeActivity();
 
         // Remove the stack and ensure that the task is placed on top of the hidden
         // fullscreen/freeform stack, but that the home stack is still focused
@@ -1129,13 +1122,13 @@ public class PinnedStackTests extends ActivityManagerTestBase {
 
     @Test
     public void testMovePipToBackWithHiddenFullscreenOrFreeformStack() {
-        // Launch a fullscreen/freeform activity, return home and while the fullscreen/freeform
-        // stack is hidden, launch a pip activity over home
+        // Launch a fullscreen/freeform activity and pip activity, and enter PiP.
+        // Then, launch home so that only the fullscreen/freeform activity is behind home.
         launchActivity(TEST_ACTIVITY);
-        launchHomeActivity();
         launchActivity(PIP_ACTIVITY);
         int windowingMode = mWmState.getTaskByActivity(PIP_ACTIVITY).getWindowingMode();
         enterPipAndAssertPinnedTaskExists(PIP_ACTIVITY);
+        launchHomeActivity();
 
         // Remove the stack and ensure that the task is placed on top of the hidden
         // fullscreen/freeform stack, but that the home stack is still focused
@@ -1375,7 +1368,7 @@ public class PinnedStackTests extends ActivityManagerTestBase {
     public void testConfigurationChangeOrderDuringTransition() {
         // Launch a PiP activity and ensure configuration change only happened once, and that the
         // configuration change happened after the picture-in-picture and multi-window callbacks
-        launchActivity(PIP_ACTIVITY, WINDOWING_MODE_FULLSCREEN);
+        launchActivity(PIP_ACTIVITY);
         separateTestJournal();
         int windowingMode = mWmState.getTaskByActivity(PIP_ACTIVITY).getWindowingMode();
         enterPipAndAssertPinnedTaskExists(PIP_ACTIVITY);
@@ -1390,48 +1383,11 @@ public class PinnedStackTests extends ActivityManagerTestBase {
         assertValidPictureInPictureCallbackOrder(PIP_ACTIVITY, windowingMode);
     }
 
-    /** Helper class to save, set, and restore transition_animation_scale preferences. */
-    private static class TransitionAnimationScaleSession extends SettingsSession<Float> {
-        TransitionAnimationScaleSession() {
-            super(
-                    Settings.Global.getUriFor(Settings.Global.TRANSITION_ANIMATION_SCALE),
-                    Settings.Global::getFloat,
-                    Settings.Global::putFloat);
-        }
-
-        @Override
-        public void close() {
-            // Wait for the restored setting to apply before we continue on with the next test
-            final CountDownLatch waitLock = new CountDownLatch(1);
-            final Context context = getInstrumentation().getTargetContext();
-            context.getContentResolver()
-                    .registerContentObserver(
-                            mUri,
-                            false,
-                            new ContentObserver(new Handler(Looper.getMainLooper())) {
-                                @Override
-                                public void onChange(boolean selfChange) {
-                                    waitLock.countDown();
-                                }
-                            });
-            super.close();
-            try {
-                if (!waitLock.await(2, TimeUnit.SECONDS)) {
-                    Log.i(TAG, "TransitionAnimationScaleSession value not restored");
-                }
-            } catch (InterruptedException impossible) {
-                // no-op when close
-            }
-        }
-    }
-
     @Ignore("b/149946388")
     @Test
     public void testEnterPipInterruptedCallbacks() {
-        final TransitionAnimationScaleSession transitionAnimationScaleSession =
-                mObjectTracker.manage(new TransitionAnimationScaleSession());
         // Slow down the transition animations for this test
-        transitionAnimationScaleSession.set(20f);
+        mObjectTracker.manage(new TransitionAnimationScaleSession(20f));
 
         // Launch a PiP activity
         launchActivity(PIP_ACTIVITY, extraString(EXTRA_ENTER_PIP, "true"));
@@ -1468,7 +1424,6 @@ public class PinnedStackTests extends ActivityManagerTestBase {
     public void testStopBeforeMultiWindowCallbacksOnDismiss() {
         // Launch a PiP activity
         launchActivity(PIP_ACTIVITY);
-        int windowingMode = mWmState.getTaskByActivity(PIP_ACTIVITY).getWindowingMode();
 
         mBroadcastActionTrigger.doAction(ACTION_ENTER_PIP);
         // Wait for animation complete so that system has reported pip mode change event to
@@ -1940,17 +1895,33 @@ public class PinnedStackTests extends ActivityManagerTestBase {
     @Test
     @RequiresFlagsEnabled(FLAG_ENABLE_PIP_UI_STATE_CALLBACK_ON_ENTERING)
     public void testEnteringPipUiStateChangeCallback() throws Exception {
+        separateTestJournal();
         launchActivity(PIP_ACTIVITY);
-        final CompletableFuture<Boolean> callbackReturn = new CompletableFuture<>();
-        RemoteCallback cb =
-                new RemoteCallback(
-                        (Bundle result) ->
-                                callbackReturn.complete(
-                                        result.getBoolean(UI_STATE_ENTERING_PIP_RESULT)));
-        mBroadcastActionTrigger.enterPipAndWaitForPipUiStateChange(cb);
-        waitForEnterPipAnimationComplete(PIP_ACTIVITY);
+        enterPipAndAssertPinnedTaskExists(PIP_ACTIVITY);
+        waitForValidPictureInPictureCallbacks(PIP_ACTIVITY);
 
-        Truth.assertThat(callbackReturn.get(5000, TimeUnit.MILLISECONDS)).isEqualTo(true);
+        // Confirm that we get 2 onPictureInPictureUiStateChanged calls (1 for animation start,
+        // and 1 one for animation end), before we receive the onPictureInPictureModeChanged.
+        final ActivityLifecycleCounts lifecycles = new ActivityLifecycleCounts(PIP_ACTIVITY);
+        assertEquals(
+                "onPictureInPictureUiStateChanged",
+                2,
+                lifecycles.getCount(ActivityCallback.ON_PICTURE_IN_PICTURE_UI_STATE_CHANGED));
+        assertEquals(
+                "onPictureInPictureModeChanged",
+                1,
+                lifecycles.getCount(ActivityCallback.ON_PICTURE_IN_PICTURE_MODE_CHANGED));
+
+        // TODO(b/469998831), disabled ordering check on TV. Re-enable after TV migrates to PiP2.
+        assumeFalse(isTv());
+        final int lastUiStateChangedIndex =
+                lifecycles.getLastIndex(ActivityCallback.ON_PICTURE_IN_PICTURE_UI_STATE_CHANGED);
+        final int lastPipModeChangedIndex =
+                lifecycles.getLastIndex(ActivityCallback.ON_PICTURE_IN_PICTURE_MODE_CHANGED);
+        assertThat(
+                "onPictureInPictureUiStateChanged should be before onPictureInPictureModeChanged",
+                lastUiStateChangedIndex,
+                lessThan(lastPipModeChangedIndex));
     }
 
     private void assertIsSeamlessResizeEnabled(ComponentName componentName, boolean expected) {

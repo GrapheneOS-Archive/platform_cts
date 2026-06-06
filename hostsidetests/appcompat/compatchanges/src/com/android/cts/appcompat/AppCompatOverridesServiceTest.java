@@ -16,13 +16,14 @@
 
 package com.android.cts.appcompat;
 
-import com.android.tradefed.util.RunUtil;
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
 import android.compat.cts.Change;
 import android.compat.cts.CompatChangeGatingTestCase;
 import android.platform.test.annotations.Presubmit;
+
+import com.android.tradefed.util.RunUtil;
 
 /**
  * Tests that App Compat overrides are added/removed for a test package via the Device Config flags
@@ -95,7 +96,7 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
 
         waitForBroadcastIdle();
 
-        ctsChange = getChange(CTS_CHANGE_ID);
+        ctsChange = getChange(CTS_CHANGE_ID, true);
         assertThat(ctsChange.hasRawOverrides).isTrue();
         assertThat(ctsChange.rawOverrideStr).isEqualTo(
                 String.format(OVERRIDE_FORMAT, OVERRIDE_PKG, true));
@@ -116,7 +117,7 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
 
         putFlagValue(OVERRIDE_PKG, CTS_CHANGE_ID + ":::true");
 
-        Change ctsChange = getChange(CTS_CHANGE_ID);
+        Change ctsChange = getChange(CTS_CHANGE_ID, true);
         assertThat(ctsChange.hasRawOverrides).isTrue();
         assertThat(ctsChange.rawOverrideStr).isEqualTo(
                 String.format(OVERRIDE_FORMAT, OVERRIDE_PKG, true));
@@ -127,7 +128,7 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
         // Now update to newer app version and the override should still be applied
         installPackage(OVERRIDE_PKG_VERSION_2_FILENAME, false);
 
-        ctsChange = getChange(CTS_CHANGE_ID);
+        ctsChange = getChange(CTS_CHANGE_ID, true);
         assertThat(ctsChange.hasRawOverrides).isTrue();
         assertThat(ctsChange.rawOverrideStr).isEqualTo(
                 String.format(OVERRIDE_FORMAT, OVERRIDE_PKG, true));
@@ -141,7 +142,7 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
 
         putFlagValue(OVERRIDE_PKG, CTS_CHANGE_ID + ":2::true");
 
-        Change ctsChange = getChange(CTS_CHANGE_ID);
+        Change ctsChange = getChange(CTS_CHANGE_ID, true);
         assertThat(ctsChange.hasRawOverrides).isTrue();
         assertThat(ctsChange.rawOverrideStr).isEqualTo(
                 String.format(OVERRIDE_WITH_VERSIONS_FORMAT, OVERRIDE_PKG, 2, Long.MAX_VALUE,
@@ -151,7 +152,7 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
         // Now update to newer app version and the override should be applied
         installPackage(OVERRIDE_PKG_VERSION_2_FILENAME, false);
 
-        ctsChange = getChange(CTS_CHANGE_ID);
+        ctsChange = getChange(CTS_CHANGE_ID, true);
         assertThat(ctsChange.hasRawOverrides).isTrue();
         assertThat(ctsChange.rawOverrideStr).isEqualTo(
                 String.format(OVERRIDE_WITH_VERSIONS_FORMAT, OVERRIDE_PKG, 2, Long.MAX_VALUE,
@@ -166,7 +167,7 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
 
         putFlagValue(OVERRIDE_PKG, CTS_CHANGE_ID + "::1:true");
 
-        Change ctsChange = getChange(CTS_CHANGE_ID);
+        Change ctsChange = getChange(CTS_CHANGE_ID, true);
         assertThat(ctsChange.hasRawOverrides).isTrue();
         assertThat(ctsChange.rawOverrideStr).isEqualTo(
                 String.format(OVERRIDE_WITH_VERSIONS_FORMAT, OVERRIDE_PKG, Long.MIN_VALUE, 1,
@@ -178,7 +179,7 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
         // Now update to newer app version and the override should no longer be applied
         installPackage(OVERRIDE_PKG_VERSION_2_FILENAME, false);
 
-        ctsChange = getChange(CTS_CHANGE_ID);
+        ctsChange = getChange(CTS_CHANGE_ID, true);
         assertThat(ctsChange.hasRawOverrides).isTrue();
         assertThat(ctsChange.rawOverrideStr).isEqualTo(
                 String.format(OVERRIDE_WITH_VERSIONS_FORMAT, OVERRIDE_PKG, Long.MIN_VALUE, 1,
@@ -191,7 +192,7 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
 
         putFlagValue(OVERRIDE_PKG, CTS_CHANGE_ID + "::1:true," + CTS_CHANGE_ID + ":2::false");
 
-        Change ctsChange = getChange(CTS_CHANGE_ID);
+        Change ctsChange = getChange(CTS_CHANGE_ID, true);
         assertThat(ctsChange.hasRawOverrides).isTrue();
         assertThat(ctsChange.rawOverrideStr).isEqualTo(
                 String.format(OVERRIDE_WITH_VERSIONS_FORMAT, OVERRIDE_PKG, Long.MIN_VALUE, 1,
@@ -203,7 +204,7 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
         // Now update to newer app version and another override should be applied
         installPackage(OVERRIDE_PKG_VERSION_2_FILENAME, false);
 
-        ctsChange = getChange(CTS_CHANGE_ID);
+        ctsChange = getChange(CTS_CHANGE_ID, true);
         assertThat(ctsChange.hasRawOverrides).isTrue();
         assertThat(ctsChange.rawOverrideStr).isEqualTo(
                 String.format(OVERRIDE_WITH_VERSIONS_FORMAT, OVERRIDE_PKG, 2, Long.MAX_VALUE,
@@ -218,7 +219,7 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
 
         putFlagValue(OVERRIDE_PKG, CTS_CHANGE_ID + ":::true");
 
-        Change ctsChange = getChange(CTS_CHANGE_ID);
+        Change ctsChange = getChange(CTS_CHANGE_ID, true);
         assertThat(ctsChange.hasRawOverrides).isTrue();
         assertThat(ctsChange.rawOverrideStr).isEqualTo(
                 String.format(OVERRIDE_FORMAT, OVERRIDE_PKG, true));
@@ -227,7 +228,7 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
                 String.format(OVERRIDE_FORMAT, OVERRIDE_PKG, true));
 
         // Now remove entry in flag and the override should be removed
-        putFlagValue(OVERRIDE_PKG, CTS_CHANGE_ID + "");
+        deleteFlagValue(OVERRIDE_PKG);
 
         ctsChange = getChange(CTS_CHANGE_ID);
         assertThat(ctsChange.hasRawOverrides).isFalse();
@@ -239,7 +240,7 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
 
         putFlagValue(OVERRIDE_PKG, CTS_CHANGE_ID + ":::true");
 
-        Change ctsChange = getChange(CTS_CHANGE_ID);
+        Change ctsChange = getChange(CTS_CHANGE_ID, true);
         assertThat(ctsChange.hasRawOverrides).isTrue();
         assertThat(ctsChange.rawOverrideStr).isEqualTo(
                 String.format(OVERRIDE_FORMAT, OVERRIDE_PKG, true));
@@ -248,7 +249,7 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
                 String.format(OVERRIDE_FORMAT, OVERRIDE_PKG, true));
 
         // Now remove entry in flag and the override should be removed
-        putFlagValue(OVERRIDE_PKG, CTS_CHANGE_ID + "");
+        deleteFlagValue(OVERRIDE_PKG);
         uninstallPackage(OVERRIDE_PKG, false);
         RunUtil.getDefault().sleep(WAIT_TIME_MS);
 
@@ -262,7 +263,7 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
 
         putFlagValue(OVERRIDE_PKG, CTS_CHANGE_ID + ":::true");
 
-        Change ctsChange = getChange(CTS_CHANGE_ID);
+        Change ctsChange = getChange(CTS_CHANGE_ID, true);
         assertThat(ctsChange.hasRawOverrides).isTrue();
         assertThat(ctsChange.rawOverrideStr).isEqualTo(
                 String.format(OVERRIDE_FORMAT, OVERRIDE_PKG, true));
@@ -272,7 +273,7 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
 
         // Now uninstall the app and the override should be removed
         uninstallPackage(OVERRIDE_PKG, false);
-        putFlagValue(OVERRIDE_PKG, CTS_CHANGE_ID + "");
+        deleteFlagValue(OVERRIDE_PKG);
         RunUtil.getDefault().sleep(WAIT_TIME_MS);
 
         ctsChange = getChange(CTS_CHANGE_ID);
@@ -284,7 +285,7 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
 
         putFlagValue(OVERRIDE_PKG, CTS_CHANGE_ID + ":::false");
 
-        Change ctsChange = getChange(CTS_CHANGE_ID);
+        Change ctsChange = getChange(CTS_CHANGE_ID, true);
         assertThat(ctsChange.hasRawOverrides).isTrue();
         assertThat(ctsChange.rawOverrideStr).isEqualTo(
                 String.format(OVERRIDE_FORMAT, OVERRIDE_PKG, false));
@@ -307,20 +308,31 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
         // Now delete the remove overrides flag and the override should be applied again
         deleteFlagValue(FLAG_REMOVE_OVERRIDES);
 
-        ctsChange = getChange(CTS_CHANGE_ID);
+        ctsChange = getChange(CTS_CHANGE_ID, true);
         assertThat(ctsChange.hasRawOverrides).isTrue();
-        assertThat(ctsChange.rawOverrideStr).isEqualTo(
-                String.format(OVERRIDE_FORMAT, OVERRIDE_PKG, true));
+        assertThat(ctsChange.rawOverrideStr)
+                .isEqualTo(String.format(OVERRIDE_FORMAT, OVERRIDE_PKG, true));
         assertThat(ctsChange.hasOverrides).isTrue();
-        assertThat(ctsChange.overridesStr).isEqualTo(
-                String.format(OVERRIDE_FORMAT, OVERRIDE_PKG, true));
+        assertThat(ctsChange.overridesStr)
+                .isEqualTo(String.format(OVERRIDE_FORMAT, OVERRIDE_PKG, true));
     }
 
     private Change getChange(long changeId) throws Exception {
-        // Data put by device_config app_compat_overrides need some time to update the data
-        // for dumpsys platform_compat so adding some sleep time
-        Thread.sleep(WAIT_TIME_MS);
-        Change ctsChange = getOnDeviceChangeIdConfig(changeId);
+        return getChange(changeId, false);
+    }
+
+    private Change getChange(long changeId, Boolean expectedHasRawOverrides) throws Exception {
+        Change ctsChange = null;
+        int maxTries = 5;
+        for (int i = 0; i < maxTries; i++) {
+            Thread.sleep(WAIT_TIME_MS);
+            ctsChange = getOnDeviceChangeIdConfig(changeId);
+            if (ctsChange != null
+                    && (expectedHasRawOverrides == null
+                            || ctsChange.hasRawOverrides == expectedHasRawOverrides)) {
+                break;
+            }
+        }
         assertWithMessage("CTS specific change %s not found on device", changeId)
                 .that(ctsChange).isNotNull();
         return ctsChange;

@@ -29,7 +29,7 @@ import opencv_processing_utils
 
 _CV2_FACE_SCALE_FACTOR = 1.05  # 5% step for resizing image to find face
 _CV2_FACE_MIN_NEIGHBORS = 4  # recommended 3-6: higher for less faces
-_CV2_GREEN = (0, 1, 0)
+_CV2_GREEN = (0, 255, 0)
 _FD_MODE_OFF, _FD_MODE_SIMPLE, _FD_MODE_FULL = 0, 1, 2
 _NAME = os.path.splitext(os.path.basename(__file__))[0]
 _NUM_FACES = 3
@@ -140,8 +140,6 @@ class NumFacesTest(its_base_test.ItsBaseTest):
       logging.debug('active array size: %s', str(a))
       file_name_stem = os.path.join(self.log_path, _NAME)
 
-      cam.do_3a(mono_camera=mono_camera)
-
       for fd_mode in fd_modes:
         logging.debug('face detection mode: %d', fd_mode)
         if not _FD_MODE_OFF <= fd_mode <= _FD_MODE_FULL:
@@ -149,8 +147,13 @@ class NumFacesTest(its_base_test.ItsBaseTest):
                                f'OFF: {_FD_MODE_OFF}, FULL: {_FD_MODE_FULL}')
         req = capture_request_utils.auto_capture_request()
         req['android.statistics.faceDetectMode'] = fd_mode
-        fmt = {'format': 'yuv', 'width': _W, 'height': _H}
-        caps = cam.do_capture([req]*_NUM_TEST_FRAMES, fmt)
+        if self.hidden_physical_id:
+          fmt = {'format': 'yuv', 'width': _W, 'height': _H,
+                 'physicalCamera': self.hidden_physical_id}
+        else:
+          fmt = {'format': 'yuv', 'width': _W, 'height': _H}
+        cam.do_3a(mono_camera=mono_camera, out_surfaces=fmt)
+        caps = cam.do_capture([req]*_NUM_TEST_FRAMES, fmt, reuse_session=True)
         for i, cap in enumerate(caps):
           fd_mode_cap = cap['metadata']['android.statistics.faceDetectMode']
           if fd_mode_cap != fd_mode:
@@ -165,25 +168,29 @@ class NumFacesTest(its_base_test.ItsBaseTest):
           # Face detection could take several frames to warm up,
           # but should detect the correct number of faces in last frame
           if i == _NUM_TEST_FRAMES - 1:
-            img = image_processing_utils.convert_capture_to_rgb_image(
+            img = image_processing_utils.convert_capture_to_rgb_uint8_image(
                 cap, props=props)
+
+            # Create a copy for drawing rectangles
+            img_with_rectangle = img.copy()
             fnd_faces = len(faces)
             logging.debug('Found %d face(s), expected %d.',
                           fnd_faces, _NUM_FACES)
 
-            # draw boxes around faces in green
+            # Draw boxes around faces in green on the copy
             crop_region = cap['metadata']['android.scaler.cropRegion']
             faces_cropped = opencv_processing_utils.correct_faces_for_crop(
                 faces, img, crop_region)
             for (l, r, t, b) in faces_cropped:
-              cv2.rectangle(img, (l, t), (r, b), _CV2_GREEN, 2)
+              cv2.rectangle(img_with_rectangle, (l, t), (r, b), _CV2_GREEN, 2)
 
             # Save image with green rectangles
             img_name = f'{file_name_stem}_fd_mode_{fd_mode}.jpg'
-            image_processing_utils.write_image(img, img_name)
+            image_processing_utils.write_uint8_image(img_with_rectangle, img_name)
             if fnd_faces != _NUM_FACES:
               raise AssertionError('Wrong num of faces found! Found: '
                                    f'{fnd_faces}, expected: {_NUM_FACES}')
+
             # Reasonable scores for faces
             face_scores = [face['score'] for face in faces]
             for score in face_scores:
@@ -208,7 +215,7 @@ class NumFacesTest(its_base_test.ItsBaseTest):
                   img, _CV2_FACE_SCALE_FACTOR, _CV2_FACE_MIN_NEIGHBORS)
               if fd_mode:  # non-zero value for ON
                 opencv_processing_utils.match_face_locations(
-                    faces_cropped, faces_opencv, img, img_name)
+                    faces_cropped, faces_opencv, img_with_rectangle, img_name)
 
           if not faces:
             continue

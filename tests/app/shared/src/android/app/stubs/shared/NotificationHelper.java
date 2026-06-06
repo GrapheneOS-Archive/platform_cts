@@ -28,9 +28,11 @@ import android.app.UiAutomation;
 import android.content.ComponentName;
 import android.content.Context;
 import android.os.ParcelFileDescriptor;
+import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import android.util.Log;
 
+import androidx.annotation.Nullable;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.SystemUtil;
@@ -42,6 +44,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.function.Predicate;
 
 public class NotificationHelper {
 
@@ -80,7 +83,6 @@ public class NotificationHelper {
 
     private final Context mContext;
     private final NotificationManager mNotificationManager;
-    private TestNotificationListener mNotificationListener;
     private TestNotificationAssistant mAssistant;
 
     public NotificationHelper(Context context) {
@@ -94,12 +96,47 @@ public class NotificationHelper {
                 .getNotification().contentIntent.send();
     }
 
-    public StatusBarNotification findPostedNotification(String tag, int id,
-            SEARCH_TYPE searchType) {
+    /**
+     * Looks for a Notification in the list of posted ones, giving up after {@link #MAX_WAIT_TIME}
+     * ms if not seen.
+     */
+    public StatusBarNotification findPostedNotification(
+            @Nullable String tag, int id, SEARCH_TYPE searchType) {
+        return findPostedNotification(searchType, statusBarNotification ->
+                statusBarNotification.getId() == id
+                        && Objects.equal(statusBarNotification.getTag(), tag));
+    }
+
+    /**
+     * Call this after you've found the full SBN, because the method does not poll or wait.
+     */
+    public NotificationListenerService.Ranking findPostedNotificationRanking(
+            String key, SEARCH_TYPE searchType) {
+        NotificationListenerService.RankingMap rankingMap = getRankingMap(searchType);
+        if (rankingMap == null) {
+            return null;
+        }
+        NotificationListenerService.Ranking ranking = new NotificationListenerService.Ranking();
+        rankingMap.getRanking(key, ranking);
+        return ranking;
+    }
+
+    /**
+     * Looks for a Notification in the list of posted ones, giving up after {@link #MAX_WAIT_TIME}
+     * ms if not seen.
+     */
+    public StatusBarNotification findPostedNotificationWithFlags(
+            int flags, SEARCH_TYPE searchType) {
+        return findPostedNotification(searchType, statusBarNotification ->
+                (statusBarNotification.getNotification().flags & flags) != 0);
+    }
+
+    private StatusBarNotification findPostedNotification(SEARCH_TYPE searchType,
+            Predicate<StatusBarNotification> predicate) {
         // notification posting is asynchronous so it may take a few hundred ms to appear.
         // we will check for it for up to MAX_WAIT_TIME ms before giving up.
         for (long totalWait = 0; totalWait < MAX_WAIT_TIME; totalWait += SHORT_WAIT_TIME) {
-            StatusBarNotification n = findNotificationNoWait(tag, id, searchType);
+            StatusBarNotification n = findNotificationNoWait(searchType, predicate);
             if (n != null) {
                 return n;
             }
@@ -109,12 +146,16 @@ public class NotificationHelper {
                 // pass
             }
         }
-        return findNotificationNoWait(null, id, searchType);
+        return findNotificationNoWait(searchType, predicate);
     }
 
     /**
      * Returns true if the notification cannot be found. Polls for the notification to account for
-     * delays in posting
+     * delays in posting.
+     *
+     * <p>Use this method if you're cancelling an already posted notification, but NOT to verify
+     * that a notification was never posted (because notification posting is asynchronous, so not
+     * finding it on the first attempt doesn't mean it won't appear shortly afterwards.
      */
     public boolean isNotificationGone(int id, SEARCH_TYPE searchType) {
         // notification is a bit asynchronous so it may take a few ms to appear in
@@ -146,7 +187,7 @@ public class NotificationHelper {
      */
     public boolean isNotificationGone(String key) {
         for (long totalWait = 0; totalWait < MAX_WAIT_TIME; totalWait += SHORT_WAIT_TIME) {
-            if (mNotificationListener.mRemovedReasons.containsKey(key)) {
+            if (TestNotificationListener.getInstance().mRemovedReasons.containsKey(key)) {
                 return true;
             }
             try {
@@ -158,10 +199,10 @@ public class NotificationHelper {
         return false;
     }
 
-    private StatusBarNotification findNotificationNoWait(String tag, int id,
-            SEARCH_TYPE searchType) {
+    private StatusBarNotification findNotificationNoWait(SEARCH_TYPE searchType,
+            Predicate<StatusBarNotification> predicate) {
         for (StatusBarNotification sbn : getNotifications(searchType)) {
-            if (sbn.getId() == id && Objects.equal(sbn.getTag(), tag)) {
+            if (predicate.test(sbn)) {
                 return sbn;
             }
         }
@@ -174,16 +215,29 @@ public class NotificationHelper {
                 return new ArrayList<>(
                         Arrays.asList(mNotificationManager.getActiveNotifications()));
             case POSTED:
-                return new ArrayList(mNotificationListener.mPosted);
+                return new ArrayList(TestNotificationListener.getInstance().mPosted);
             case REMOVED:
-                return new ArrayList<>(mNotificationListener.mRemoved);
+                return new ArrayList<>(TestNotificationListener.getInstance().mRemoved);
             case SNOOZED:
                 return new ArrayList<>(
-                        Arrays.asList(mNotificationListener.getSnoozedNotifications()));
+                        Arrays.asList(
+                                TestNotificationListener.getInstance().getSnoozedNotifications()));
             case LISTENER:
             default:
                 return new ArrayList<>(
-                        Arrays.asList(mNotificationListener.getActiveNotifications()));
+                        Arrays.asList(
+                                TestNotificationListener.getInstance().getActiveNotifications()));
+        }
+    }
+
+    private NotificationListenerService.RankingMap getRankingMap(SEARCH_TYPE searchType) {
+        switch (searchType) {
+            case POSTED:
+                return TestNotificationListener.getInstance().mRankingMap;
+            case LISTENER:
+                return TestNotificationListener.getInstance().getCurrentRanking();
+            default:
+                return null;
         }
     }
 
@@ -191,11 +245,10 @@ public class NotificationHelper {
         String command = " cmd notification allow_listener "
                 + pkg + "/" + TestNotificationListener.class.getName() + " " + mContext.getUserId();
         runCommand(command, InstrumentationRegistry.getInstrumentation());
-        mNotificationListener = TestNotificationListener.getInstance();
-        if (mNotificationListener != null) {
-            mNotificationListener.addTestPackage(pkg);
+        if (TestNotificationListener.getInstance() != null) {
+            TestNotificationListener.getInstance().addTestPackage(pkg);
         }
-        return mNotificationListener;
+        return TestNotificationListener.getInstance();
     }
 
     public void disableListener(String pkg) throws IOException {

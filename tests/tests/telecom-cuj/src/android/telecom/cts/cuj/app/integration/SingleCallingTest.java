@@ -38,18 +38,17 @@ import static android.telecom.cts.apps.TelecomTestApp.TransactionalVoipAppMain;
 
 import static junit.framework.Assert.assertEquals;
 
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.ContentResolver;
-import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.OutcomeReceiver;
+import android.os.RemoteException;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.provider.Settings;
 import android.telecom.CallAttributes;
@@ -61,7 +60,9 @@ import android.telecom.DisconnectCause;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.VideoProfile;
 import android.telecom.cts.apps.AppControlWrapper;
+import android.telecom.cts.apps.Condition;
 import android.telecom.cts.apps.TelecomTestApp;
+import android.telecom.cts.apps.WaitUntil;
 import android.telecom.cts.cuj.BaseAppVerifier;
 
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -157,6 +158,38 @@ public class SingleCallingTest extends BaseAppVerifier {
             answerViaInCallServiceAndVerify(mt, VideoProfile.STATE_AUDIO_ONLY);
             setCallStateAndVerify(managedApp, mt, STATE_HOLDING);
             setCallStateAndVerify(managedApp, mt, STATE_DISCONNECTED);
+        } finally {
+            tearDownApp(managedApp);
+        }
+    }
+
+    /**
+     * Verifies that an incoming call in AUDIO_PROCESSING is disconnected if its ConnectionService
+     * attempts an illegal state transition.
+     *
+     * <p>This test simulates the primary bug scenario where a call being screened is illegitimately
+     * moved to a state like STATE_HOLDING. The expected behavior is for the framework to intervene
+     * and disconnect the call, preventing a "zombie call" state with no audio.
+     */
+    @RequiresFlagsEnabled(Flags.FLAG_PREVENT_ILLEGAL_AUDIO_PROCESSING_EXIT)
+    @Test
+    public void testIllegalExitFromAudioProcessingForIncomingCall() throws Exception {
+        if (!mShouldTestTelecom) {
+            return;
+        }
+        AppControlWrapper managedApp = null;
+        try {
+            managedApp = bindToApp(ManagedConnectionServiceApp);
+            String mt = addIncomingCallAndVerify(managedApp);
+            verifyCallIsInState(mt, STATE_RINGING);
+            enterBackgroundAudioProcessingViaInCallServiceAndVerify(
+                    mt, AUDIO_PROCESSING_USE_CASE_CALL_SCREENING);
+            assertAudioMode(AudioManager.MODE_CALL_SCREENING);
+            // unwanted action: switch to another call state w/out
+            // proper call audio processing exit
+            setCallState(managedApp, mt, STATE_HOLDING);
+            // Telecom will intentionally disconnect the call
+            verifyCallIsInState(mt, STATE_DISCONNECTED); // expected state
         } finally {
             tearDownApp(managedApp);
         }
@@ -433,7 +466,7 @@ public class SingleCallingTest extends BaseAppVerifier {
      * SIMULATED_RINGING state without errors
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_AUDIO_PROCESSING_USE_CASE)
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_ENABLE_AUDIO_PROCESSING_USE_CASE)
     public void testIncomingCallAudioProcessing_ManagedConnectionServiceApp() throws Exception {
         if (!mShouldTestTelecom) {
             return;
@@ -527,6 +560,76 @@ public class SingleCallingTest extends BaseAppVerifier {
                 AUDIO_PROCESSING_USE_CASE_VOICEMAIL);
         } catch (SecurityException e) {
             verifyCallIsInState(mt, STATE_RINGING);
+        } finally {
+            tearDownApp(managedApp);
+        }
+    }
+
+    /**
+     * Test the scenario where a new MANAGED incoming call is created in the RINGING state and
+     * Connection#getAudioProcessingUseCase() is called.
+     * <h3> Test Steps: </h3>
+     * <ul>
+     *  1. create a managed call that is backed by a {@link android.telecom.ConnectionService }
+     *  via {@link android.telecom.TelecomManager#addNewIncomingCall(PhoneAccountHandle, Bundle)}
+     * <p>
+     *  2. call getAudioProcessingUseCase on the connection via
+     *  {@link Connection#getAudioProcessingUseCase()}
+     * <p>
+     *  </ul>
+     *  Catch the IllegalStateException and assert the call was not transitioned to AUDIO_PROCESSING.
+     */
+    @Test
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_ENABLE_AUDIO_PROCESSING_USE_CASE)
+    public void testIncomingCallGetAudioProcessingUseCase_shouldFail_ManagedConnectionServiceApp()
+        throws Exception {
+        if (!mShouldTestTelecom) {
+            return;
+        }
+        AppControlWrapper managedApp = bindToApp(ManagedConnectionServiceApp);
+        String mt = addIncomingCallAndVerify(managedApp);
+        try {
+            verifyCallIsInState(mt, STATE_RINGING);
+            getAudioProcessingUseCase(managedApp, mt);
+        } catch (IllegalStateException e) {
+            verifyCallIsInState(mt, STATE_RINGING);
+        } finally {
+            tearDownApp(managedApp);
+        }
+    }
+
+    /**
+     * Test the scenario where a new MANAGED incoming call is created in the RINGING state and
+     * Connection#getAudioProcessingUseCase() is called.
+     * <h3> Test Steps: </h3>
+     * <ul>
+     *  1. create a managed call that is backed by a {@link android.telecom.ConnectionService }
+     *  via {@link android.telecom.TelecomManager#addNewIncomingCall(PhoneAccountHandle, Bundle)}
+     * <p>
+     *  2. transition the call to AUDIO_PROCESSING via
+     *  {@link Call#enterBackgroundAudioProcessing(AUDIO_PROCESSING_USE_CASE_VOICE_MAIL)}
+     *  3. call getAudioProcessingUseCase on the connection via
+     *  {@link Connection#getAudioProcessingUseCase()}
+     * <p>
+     *  </ul>
+     *  Assert that the returned AudioProcessingUseCase is equal to AUDIO_PROCESSING_USE_CASE_VOICEMAIL.
+     */
+    @Test
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_ENABLE_AUDIO_PROCESSING_USE_CASE)
+    public void testIncomingCallGetAudioProcessingUseCase_ManagedConnectionServiceApp()
+        throws Exception {
+        if (!mShouldTestTelecom) {
+            return;
+        }
+        AppControlWrapper managedApp = bindToApp(ManagedConnectionServiceApp);
+        String mt = addIncomingCallAndVerify(managedApp);
+        try {
+            verifyCallIsInState(mt, STATE_RINGING);
+            setConnectionProperties(managedApp, mt, Connection.PROPERTY_IS_EXTERNAL_CALL);
+            setCallStateAndVerify(managedApp, mt, STATE_AUDIO_PROCESSING,
+                AUDIO_PROCESSING_USE_CASE_VOICEMAIL);
+            int useCase = getAudioProcessingUseCase(managedApp, mt);
+            assertTrue(useCase == AUDIO_PROCESSING_USE_CASE_VOICEMAIL);
         } finally {
             tearDownApp(managedApp);
         }
@@ -935,9 +1038,10 @@ public class SingleCallingTest extends BaseAppVerifier {
     @CddTest(requirements = {"7.4.1.2/H-0-2"})
     @ApiTest(apis = {"android.telecom.TelecomManager#addCall"})
     public void testTelecomLocksFocus_TransactionalVoipAppMain() throws Exception {
-        if (isAutomotive() || !mShouldTestTelecom) {
+        if (!mShouldTestTelecom) {
             return;
         }
+        assumeNotAutomotive();
         performFocusLockTest(TransactionalVoipAppMain);
     }
 
@@ -963,9 +1067,10 @@ public class SingleCallingTest extends BaseAppVerifier {
     @CddTest(requirements = {"7.4.1.2/H-0-2"})
     @ApiTest(apis = {"android.telecom.TelecomManager#placeCall"})
     public void testTelecomLocksFocus_ConnectionServiceVoipAppMain() throws Exception {
-        if (isAutomotive() || !mShouldTestTelecom) {
+        if (!mShouldTestTelecom) {
             return;
         }
+        assumeNotAutomotive();
         performFocusLockTest(ConnectionServiceVoipAppMain);
     }
 
@@ -991,9 +1096,10 @@ public class SingleCallingTest extends BaseAppVerifier {
     @CddTest(requirements = {"7.4.1.2/H-0-2"})
     @ApiTest(apis = {"android.telecom.TelecomManager#placeCall"})
     public void testTelecomLocksFocus_ManagedConnectionServiceVoipAppMain() throws Exception {
-        if (isAutomotive() || !mShouldTestTelecom) {
+        if (!mShouldTestTelecom) {
             return;
         }
+        assumeNotAutomotive();
         performFocusLockTest(ManagedConnectionServiceApp);
     }
 
@@ -1323,10 +1429,6 @@ public class SingleCallingTest extends BaseAppVerifier {
      *                           Helpers
      /*********************************************************************************************/
 
-    private boolean isAutomotive() {
-        return mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE);
-    }
-
     private void verifyOutgoingCallStateTransitions(
             AppControlWrapper appControlWrapper, AudioFocusRequest audioFocusRequest)
             throws Exception {
@@ -1368,15 +1470,39 @@ public class SingleCallingTest extends BaseAppVerifier {
 
     private void verifyToggleMute(AppControlWrapper appControlWrapper) throws Exception {
         String mo = addOutgoingCallAndVerify(appControlWrapper);
+        verifyCallIsInState(mo, STATE_DIALING);
         setCallStateAndVerify(appControlWrapper, mo, STATE_ACTIVE);
         executeShellCommand(
                 InstrumentationRegistry.getInstrumentation(), COMMAND_WAIT_FOR_AUDIO_ACTIVE);
-        assertFalse(isMuted(appControlWrapper, mo));
+        waitAndVerifyMuteState(appControlWrapper, mo, false /* isMuted */);
         setMuteState(appControlWrapper, mo, true /* isMuted */);
-        assertTrue(isMuted(appControlWrapper, mo));
+        waitAndVerifyMuteState(appControlWrapper, mo, true /* isMuted */);
         setMuteState(appControlWrapper, mo, false /* isMuted */);
-        assertFalse(isMuted(appControlWrapper, mo));
+        waitAndVerifyMuteState(appControlWrapper, mo, false /* isMuted */);
         setCallStateAndVerify(appControlWrapper, mo, STATE_DISCONNECTED);
+    }
+
+    private void waitAndVerifyMuteState(
+            AppControlWrapper appControlWrapper, String callId, boolean expectedMuteState)
+            throws Exception {
+        WaitUntil.waitUntilConditionIsTrueOrTimeout(
+                new Condition() {
+                    @Override
+                    public Object expected() {
+                        return expectedMuteState;
+                    }
+
+                    @Override
+                    public Object actual() {
+                        try {
+                            return isMuted(appControlWrapper, callId);
+                        } catch (RemoteException e) {
+                            return !expectedMuteState; // force failure if remote exception
+                        }
+                    }
+                },
+                WaitUntil.DEFAULT_TIMEOUT_MS,
+                "Failed waiting for mute state to become " + expectedMuteState);
     }
 
     private void verifyGetCurrentEndpoint(AppControlWrapper appControlWrapper) throws Exception {

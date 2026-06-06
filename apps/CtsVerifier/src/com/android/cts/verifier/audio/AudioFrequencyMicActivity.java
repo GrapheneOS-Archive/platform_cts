@@ -19,6 +19,7 @@ package com.android.cts.verifier.audio;
 import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
+import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
@@ -45,6 +46,8 @@ import com.android.cts.verifier.audio.wavelib.VectorAverage;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+
+import java.util.Arrays;
 
 /**
  * Tests Audio built in Microphone response using external speakers and USB reference microphone.
@@ -99,7 +102,7 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
     private short[] mAudioShortArray;
     private short[] mAudioShortArray2;
 
-    private final int mBlockSizeSamples = 1024;
+    private final int mBlockSizeSamples = 4096;
     private final int mSamplingRate = 48000;
     private final int mSelectedRecordSource = MediaRecorder.AudioSource.VOICE_RECOGNITION;
     private final int mChannelConfig = AudioFormat.CHANNEL_IN_MONO;
@@ -176,45 +179,45 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
 
         //Init bands for BuiltIn/Reference test
         bandSpecsArray[0] = new AudioBandSpecs(
-                50, 500,        /* frequency start,stop */
-                4.0, -50,     /* start top,bottom value */
-                4.0, -4.0       /* stop top,bottom value */);
+                30, 100,        /* frequency start,stop */
+                20.0, -20.0,     /* start top,bottom value */
+                20.0, -20.0       /* stop top,bottom value */);
 
         bandSpecsArray[1] = new AudioBandSpecs(
-                500,4000,       /* frequency start,stop */
-                4.0, -4.0,      /* start top,bottom value */
-                4.0, -4.0        /* stop top,bottom value */);
+                100, 4000,       /* frequency start,stop */
+                6.0, -6.0,      /* start top,bottom value */
+                6.0, -6.0        /* stop top,bottom value */);
 
         bandSpecsArray[2] = new AudioBandSpecs(
                 4000, 12000,    /* frequency start,stop */
-                4.0, -4.0,      /* start top,bottom value */
-                5.0, -5.0       /* stop top,bottom value */);
+                30.0, -30.0,      /* start top,bottom value */
+                30.0, -30.0       /* stop top,bottom value */);
 
         bandSpecsArray[3] = new AudioBandSpecs(
                 12000, 20000,   /* frequency start,stop */
-                5.0, -5.0,      /* start top,bottom value */
-                5.0, -30.0      /* stop top,bottom value */);
+                30.0, -30.0,      /* start top,bottom value */
+                30.0, -30.0      /* stop top,bottom value */);
 
         //Init base bands for silence
         baseBandSpecsArray[0] = new AudioBandSpecs(
-                50, 500,        /* frequency start,stop */
-                40.0, -50.0,     /* start top,bottom value */
-                5.0, -50.0       /* stop top,bottom value */);
+                50, 100,         /* frequency start,stop */
+                50.0, -50.0,     /* start top,bottom value */
+                20.0, -50.0       /* stop top,bottom value */);
 
         baseBandSpecsArray[1] = new AudioBandSpecs(
-                500,4000,       /* frequency start,stop */
-                5.0, -50.0,      /* start top,bottom value */
-                5.0, -50.0        /* stop top,bottom value */);
+                100, 4000,        /* frequency start,stop */
+                6.0, -50.0,      /* start top,bottom value */
+                6.0, -50.0        /* stop top,bottom value */);
 
         baseBandSpecsArray[2] = new AudioBandSpecs(
                 4000, 12000,    /* frequency start,stop */
-                5.0, -50.0,      /* start top,bottom value */
-                5.0, -50.0       /* stop top,bottom value */);
+                30.0, -50.0,      /* start top,bottom value */
+                30.0, -50.0       /* stop top,bottom value */);
 
         baseBandSpecsArray[3] = new AudioBandSpecs(
                 12000, 20000,   /* frequency start,stop */
-                5.0, -50.0,      /* start top,bottom value */
-                5.0, -50.0      /* stop top,bottom value */);
+                30.0, -50.0,      /* start top,bottom value */
+                30.0, -50.0      /* stop top,bottom value */);
 
         connectRefMicUI();
     }
@@ -350,25 +353,24 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
             Log.v(TAG,"Executing test Thread");
             switch(testId) {
                 case TEST_NOISE:
-                    mTestThread = new Thread(new TestRunnable(TEST_NOISE) {
-                        public void run() {
-                            super.run();
-                            if (!mUsbMicConnected) {
-                                sendMessage(mTestId, TEST_MESSAGE,
-                                        "Testing Built in Microphone: Noise");
-                                mFreqAverageNoise.reset();
-                                mFreqAverageNoise.setCaptureType(VectorAverage.CAPTURE_TYPE_MAX);
-                                record(TEST_DURATION_NOISE);
-                                sendMessage(mTestId, TEST_ENDED, "Testing Completed");
-                                mTestsDone[mTestId] = true;
-                            } else {
-                                sendMessage(mTestId, TEST_ENDED_ERROR,
-                                        "Please Unplug USB Microphone");
-                                mTestsDone[mTestId] = false;
-                            }
-                        }
-                    });
-                break;
+                    mTestThread =
+                            new Thread(
+                                    new TestRunnable(TEST_NOISE) {
+                                        public void run() {
+                                            super.run();
+                                            sendMessage(
+                                                    mTestId,
+                                                    TEST_MESSAGE,
+                                                    "Testing Built in Microphone: Noise");
+                                            mFreqAverageNoise.reset();
+                                            mFreqAverageNoise.setCaptureType(
+                                                    VectorAverage.CAPTURE_TYPE_MAX);
+                                            record(TEST_DURATION_NOISE, getBuiltInMic());
+                                            sendMessage(mTestId, TEST_ENDED, "Testing Completed");
+                                            mTestsDone[mTestId] = true;
+                                        }
+                                    });
+                    break;
                 case TEST_USB_BACKGROUND:
                     playerStopAll();
                     mTestThread = new Thread(new TestRunnable(TEST_USB_BACKGROUND) {
@@ -380,7 +382,7 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
                                 mFreqAverageUsbBackground.reset();
                                 mFreqAverageUsbBackground.setCaptureType(
                                         VectorAverage.CAPTURE_TYPE_AVERAGE);
-                                record(TEST_DURATION_USB_BACKGROUND);
+                                record(TEST_DURATION_USB_BACKGROUND, getUsbMic());
                                 sendMessage(mTestId, TEST_ENDED, "Testing Completed");
                                 mTestsDone[mTestId] = true;
                             } else {
@@ -399,7 +401,7 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
                                 sendMessage(mTestId, TEST_MESSAGE, "Testing USB Microphone: Noise");
                                 mFreqAverageUsbNoise.reset();
                                 mFreqAverageUsbNoise.setCaptureType(VectorAverage.CAPTURE_TYPE_MAX);
-                                record(TEST_DURATION_USB_NOISE);
+                                record(TEST_DURATION_USB_NOISE, getUsbMic());
                                 sendMessage(mTestId, TEST_ENDED, "Testing Completed");
                                 mTestsDone[mTestId] = true;
                             } else {
@@ -429,8 +431,20 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
             mUsbMicConnected =
                     UsbMicrophoneTester.getIsMicrophoneConnected(mContext);
         };
-        public void record(int durationMs) {
-            startRecording();
+        public void record(int durationMs, AudioDeviceInfo mic) {
+            if (mic == null) {
+                Log.d(TAG, "Test id " + mTestId  +" no microphone found");
+            } else {
+                Log.d(
+                        TAG,
+                        "Test id "
+                                + mTestId
+                                + " using microphone "
+                                + mic.getType()
+                                + " with address "
+                                + mic.getAddress());
+            }
+            startRecording(mic);
             try {
                 Thread.sleep(durationMs);
             } catch (InterruptedException e) {
@@ -685,6 +699,10 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
      */
     private static final String SECTION_AUDIOFREQUENCYMIC =
             "audio_frequency_mic";
+
+    private static final String KEY_BAND_SPECS = "band_specs";
+    private static final String KEY_BASE_BAND_SPECS = "base_band_specs";
+
     @Override
     public final String getReportSectionName() {
         return setTestNameSuffix(sCurrentDisplayMode, SECTION_AUDIOFREQUENCYMIC);
@@ -715,17 +733,35 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
 
     @Override // PassFailButtons
     public void recordTestResults() {
+        recordBandSpecs(KEY_BAND_SPECS, bandSpecsArray);
+        recordBandSpecs(KEY_BASE_BAND_SPECS, baseBandSpecsArray);
         getReportLog().submit();
     }
 
-    private void startRecording() {
+    private void startRecording(AudioDeviceInfo mic) {
         synchronized (mRecordingLock) {
             mIsRecording = true;
         }
 
         boolean successful = initRecord();
         if (successful) {
+            // Set the preferred device for the recorder.
+            mRecorder.setPreferredDevice(mic);
+
+            // Start recording.
             startRecordingForReal();
+
+            // Check that the recorder routed to the expected device.
+            AudioDeviceInfo selectedDevice = mRecorder.getRoutedDevice();
+            if (mic != null && selectedDevice.getId() != mic.getId()) {
+                Log.e(
+                        TAG,
+                        "Recorder routed to unexpected device: "
+                                + selectedDevice
+                                + " expected: "
+                                + mic);
+                stopRecording();
+            }
         } else {
             Log.v(TAG, "Recorder initialization error.");
             synchronized (mRecordingLock) {
@@ -856,10 +892,7 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
             DspBufferMath.set(mC, mData);
             mFftServer.fft(mC, 1);
 
-            double[] halfMagnitude = new double[mBlockSizeSamples / 2];
-            for (i = 0; i < mBlockSizeSamples / 2; i++) {
-                halfMagnitude[i] = Math.sqrt(mC.mReal[i] * mC.mReal[i] + mC.mImag[i] * mC.mImag[i]);
-            }
+            double[] halfMagnitude = estimateWhiteNoisePeak(mC, mWindow, mSamplingRate);
 
             switch(mCurrentTest) {
                 case TEST_NOISE:

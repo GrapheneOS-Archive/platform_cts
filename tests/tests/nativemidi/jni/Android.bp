@@ -23,9 +23,6 @@ cc_test_library {
     compile_multilib: "both",
     srcs: ["native-lib.cpp"],
     cflags: [
-        "-Wall",
-        "-Wextra",
-        "-Werror",
         "-O0",
     ],
     sdk_version: "current",

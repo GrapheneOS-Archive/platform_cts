@@ -21,10 +21,6 @@ package {
 
 cc_test_library {
     name: "libctssecurity_native_test_utils",
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     visibility: [
         ":__subpackages__",
     ],

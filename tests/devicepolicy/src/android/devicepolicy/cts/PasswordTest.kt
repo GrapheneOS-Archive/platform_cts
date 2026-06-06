@@ -19,6 +19,17 @@ import android.app.admin.DevicePolicyManager
 import android.content.pm.PackageManager
 import android.os.Build
 import android.stats.devicepolicy.EventId
+import com.android.bedstead.enterprise.annotations.CanSetPolicyTest
+import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest
+import com.android.bedstead.enterprise.annotations.PolicyAppliesTest
+import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest
+import com.android.bedstead.enterprise.dpc
+import com.android.bedstead.enterprise.policies.DeprecatedResetPassword
+import com.android.bedstead.enterprise.policies.FailedPasswordAttempts
+import com.android.bedstead.enterprise.policies.PasswordExpirationTimeout
+import com.android.bedstead.enterprise.policies.PasswordQuality
+import com.android.bedstead.enterprise.policies.PasswordSufficiency
+import com.android.bedstead.enterprise.policies.StrongAuthTimeout
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.Defaults
 import com.android.bedstead.harrier.DeviceState
@@ -29,24 +40,12 @@ import com.android.bedstead.harrier.annotations.Postsubmit
 import com.android.bedstead.harrier.annotations.RequireDoesNotHaveFeature
 import com.android.bedstead.harrier.annotations.RequireFeature
 import com.android.bedstead.harrier.annotations.RequireTargetSdkVersion
-import com.android.bedstead.harrier.annotations.enterprise.AdditionalQueryParameters
-import com.android.bedstead.enterprise.annotations.CanSetPolicyTest
-import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest
-import com.android.bedstead.enterprise.annotations.PolicyAppliesTest
-import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest
-import com.android.bedstead.enterprise.dpc
-import com.android.bedstead.harrier.policies.DeprecatedResetPassword
-import com.android.bedstead.harrier.policies.FailedPasswordAttempts
-import com.android.bedstead.harrier.policies.PasswordExpirationTimeout
-import com.android.bedstead.harrier.policies.PasswordQuality
-import com.android.bedstead.harrier.policies.PasswordSufficiency
-import com.android.bedstead.harrier.policies.StrongAuthTimeout
 import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder
 import com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject.assertThat
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.nene.utils.Assert.assertThrows
-import com.android.bedstead.nene.utils.ShellCommand
 import com.android.bedstead.nene.utils.Versions.R
+import com.android.bedstead.testapps.annotations.AdditionalQueryParameters
 import com.android.compatibility.common.util.ApiTest
 import com.android.queryable.annotations.IntegerQuery
 import com.android.queryable.annotations.Query
@@ -1529,27 +1528,30 @@ class PasswordTest {
         )
     }
 
+    private fun enterCorrectPassword(correctPassword: String) {
+        assertThat(TestApis.users().instrumented().lockCredentialEquals(correctPassword)).isTrue()
+    }
+
+    private fun enterWrongPassword(wrongPassword: String) {
+        assertThat(TestApis.users().instrumented().lockCredentialEquals(wrongPassword)).isFalse()
+    }
+
     @RequireFeature(PackageManager.FEATURE_SECURE_LOCK_SCREEN)
     @PolicyAppliesTest(
             policy = [PasswordQuality::class]
     )
     @EnsurePasswordSet(password = TEST_PASSWORD)
     fun currentFailedPasswordAttempts_resets_whenPasswordIsCorrect() {
+        val dpm = deviceState.dpc().devicePolicyManager()
         val wrongPassword = TEST_PASSWORD + "5"
-        assertThat(
-                deviceState.dpc().devicePolicyManager().currentFailedPasswordAttempts
-        ).isEqualTo(0)
-        // Try an incorrect password.
-        assertThat(TestApis.users().instrumented().lockCredentialEquals(wrongPassword)).isFalse()
+        assertThat(dpm.currentFailedPasswordAttempts).isEqualTo(0)
+        // Try a wrong password.
+        enterWrongPassword(wrongPassword)
         // Test that now there is one failed attempt.
-        assertThat(
-                deviceState.dpc().devicePolicyManager().currentFailedPasswordAttempts
-        ).isEqualTo(1)
+        assertThat(dpm.currentFailedPasswordAttempts).isEqualTo(1)
         // Try the correct password and check the failed attempts number has been reset to 0.
-        assertThat(TestApis.users().instrumented().lockCredentialEquals(TEST_PASSWORD)).isTrue()
-        assertThat(
-                deviceState.dpc().devicePolicyManager().currentFailedPasswordAttempts
-        ).isEqualTo(0)
+        enterCorrectPassword(TEST_PASSWORD)
+        assertThat(dpm.currentFailedPasswordAttempts).isEqualTo(0)
     }
 
     @RequireFeature(PackageManager.FEATURE_SECURE_LOCK_SCREEN)
@@ -1559,28 +1561,21 @@ class PasswordTest {
     @EnsurePasswordSet(password = TEST_PASSWORD)
     fun currentFailedPasswordAttempts_increasesBy1_onFailedPasswordAttempt() {
         try {
-            val wrongPassword = TEST_PASSWORD + "5"
-            assertThat(
-                deviceState.dpc().devicePolicyManager().currentFailedPasswordAttempts
-            ).isEqualTo(0)
-            // Try an incorrect password.
-            assertThat(
-                TestApis.users().instrumented().lockCredentialEquals(wrongPassword)
-            ).isFalse()
+            val dpm = deviceState.dpc().devicePolicyManager()
+            val wrongPassword1 = TEST_PASSWORD + "5"
+            val wrongPassword2 = TEST_PASSWORD + "6"
+            assertThat(dpm.currentFailedPasswordAttempts).isEqualTo(0)
+            // Try a wrong password.
+            enterWrongPassword(wrongPassword1)
             // Test that now there is one failed attempt.
-            assertThat(
-                deviceState.dpc().devicePolicyManager().currentFailedPasswordAttempts
-            ).isEqualTo(1)
-            // Try an incorrect password.
-            assertThat(
-                TestApis.users().instrumented().lockCredentialEquals(wrongPassword)
-            ).isFalse()
+            assertThat(dpm.currentFailedPasswordAttempts).isEqualTo(1)
+            // Try a different wrong password. A different one is used to
+            // accommodate implementations that don't count duplicates.
+            enterWrongPassword(wrongPassword2)
             // Test that now there are two failed attempts.
-            assertThat(
-                deviceState.dpc().devicePolicyManager().currentFailedPasswordAttempts
-            ).isEqualTo(2)
+            assertThat(dpm.currentFailedPasswordAttempts).isEqualTo(2)
         } finally {
-            // Set back the correct password to reset currentFailedPasswordAttempts.
+            // Try the correct password to reset currentFailedPasswordAttempts.
             TestApis.users().instrumented().lockCredentialEquals(TEST_PASSWORD)
         }
     }

@@ -39,9 +39,8 @@ android_test {
         "cts-wm-util",
         "testables",
         "com.android.text.flags-aconfig-java",
-        "android.view.accessibility.flags-aconfig-java",
+        "android.view.flags-aconfig-java",
         "android.view.inputmethod.flags-aconfig-java",
-        "flag-junit",
         "bedstead",
     ],
 
@@ -66,6 +65,9 @@ android_test {
         ":CtsWidgetApp",
     ],
     per_testcase_directory: true,
+    lint: {
+        baseline_filename: "lint-baseline.xml",
+    },
 }
 
 test_module_config {

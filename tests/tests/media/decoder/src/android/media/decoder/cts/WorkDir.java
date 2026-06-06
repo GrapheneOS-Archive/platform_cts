@@ -20,6 +20,6 @@ import android.media.cts.WorkDirBase;
 
 class WorkDir extends WorkDirBase {
     public static final String getMediaDirString() {
-        return getMediaDirString("CtsMediaDecoderTestCases-2.4");
+        return getMediaDirString("CtsMediaDecoderTestCases-2.6");
     }
 }

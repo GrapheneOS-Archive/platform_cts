@@ -87,6 +87,7 @@ public abstract class StreamBase {
     protected int mChannelCount;
 
     protected int mChannelMask;
+    protected int mChannelIndexMask;
 
     /**
      * The sample rate for this stream
@@ -348,16 +349,12 @@ public abstract class StreamBase {
      * @return The size in BYTES of samples encoded as specified.
      */
     public static int sampleSizeInBytes(int encoding) {
-        switch (encoding) {
-            case AudioFormat.ENCODING_PCM_16BIT:
-                return 2;
-
-            case AudioFormat.ENCODING_PCM_FLOAT:
-                return 4;
-
-            default:
-                return 0;
-        }
+        return switch (encoding) {
+            case AudioFormat.ENCODING_PCM_16BIT -> 2;
+            case AudioFormat.ENCODING_PCM_FLOAT, AudioFormat.ENCODING_PCM_32BIT -> 4;
+            case AudioFormat.ENCODING_PCM_24BIT_PACKED -> 3;
+            default -> 0;
+        };
     }
 
     //
@@ -380,6 +377,11 @@ public abstract class StreamBase {
      * @return true if the underlying stream is an MMAP stream, false otherwise.
      */
     public abstract boolean isMMap();
+
+    /**
+     * @return The capacity of the buffer associated with the stream in frames.
+     */
+    public abstract int getBufferCapacityInFrames();
 
     /**
      * @return The last error callback result (these must match Oboe). See Oboe constants
@@ -421,7 +423,11 @@ public abstract class StreamBase {
                 AudioFormat.CHANNEL_OUT_MONO,
                 AudioFormat.CHANNEL_OUT_STEREO,
                 AudioFormat.CHANNEL_OUT_STEREO | AudioFormat.CHANNEL_OUT_FRONT_CENTER,
-                AudioFormat.CHANNEL_OUT_QUAD
+                AudioFormat.CHANNEL_OUT_QUAD,
+                AudioFormat.CHANNEL_OUT_QUAD | AudioFormat.CHANNEL_OUT_FRONT_CENTER,
+                AudioFormat.CHANNEL_OUT_5POINT1,
+                AudioFormat.CHANNEL_OUT_5POINT1 | AudioFormat.CHANNEL_OUT_BACK_CENTER,
+                AudioFormat.CHANNEL_OUT_7POINT1_SURROUND
             };
 
     /**
@@ -431,6 +437,6 @@ public abstract class StreamBase {
      * note: This mapping is not well defined, but may be needed to get a fast path in the Java API
      */
     public static int channelCountToOutPositionMask(int chanCount) {
-        return chanCount <= 4 ? sOutMasks[chanCount] : AudioFormat.CHANNEL_OUT_STEREO;
+        return chanCount <= 8 ? sOutMasks[chanCount] : AudioFormat.CHANNEL_OUT_STEREO;
     }
 }

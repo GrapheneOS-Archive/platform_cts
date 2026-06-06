@@ -36,6 +36,8 @@ import static android.appenumeration.cts.Constants.QUERIES_NOTHING;
 import static android.appenumeration.cts.Constants.QUERIES_NOTHING_PERM;
 import static android.appenumeration.cts.Constants.QUERIES_NOTHING_Q;
 import static android.appenumeration.cts.Constants.QUERIES_PACKAGE;
+import static android.appenumeration.cts.Constants.TARGET_APP_LOCK_SUPPORTED_APP;
+import static android.appenumeration.cts.Constants.TARGET_APP_LOCK_SUPPORTED_APK;
 import static android.appenumeration.cts.Constants.TARGET_FILTERS;
 import static android.appenumeration.cts.Constants.TARGET_FILTERS_APK;
 import static android.appenumeration.cts.Constants.TARGET_NO_API;
@@ -53,6 +55,10 @@ import static android.appenumeration.cts.Utils.suspendPackages;
 import static android.appenumeration.cts.Utils.suspendPackagesForUser;
 import static android.appenumeration.cts.Utils.uninstallPackage;
 import static android.content.Intent.EXTRA_PACKAGES;
+import static android.content.pm.cts.util.PackageTestUtils.hasLockAppsPermission;
+import static android.content.pm.cts.util.PackageTestUtils.installPackageScoped;
+import static android.content.pm.cts.util.PackageTestUtils.setHomeRoleHolderScoped;
+import static android.content.pm.cts.util.PackageTestUtils.setPackageAppLockEnabledScoped;
 import static android.os.Process.INVALID_UID;
 
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -67,21 +73,31 @@ import static org.junit.Assert.assertTrue;
 import android.Manifest;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.LauncherApps;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
+import android.content.pm.cts.util.AppLockSupportRule;
+import android.content.pm.cts.util.RequiresAppLockSupported;
 import android.os.Bundle;
 import android.os.Process;
+import android.platform.test.annotations.DisabledOnRavenwood;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.LargeTest;
 
 import com.android.bedstead.nene.users.UserReference;
+import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.cts.install.lib.Install;
 import com.android.cts.install.lib.TestApp;
+import com.android.sts.common.LockSettingsUtil;
 
 import org.junit.Assert;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -91,6 +107,11 @@ import java.util.concurrent.TimeUnit;
 
 @RunWith(AndroidJUnit4.class)
 public class LauncherAppsEnumerationTests extends AppEnumerationTestsBase {
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
+    @Rule
+    public final AppLockSupportRule mAppLockSupportRule = new AppLockSupportRule();
 
     @LargeTest
     @Test
@@ -172,6 +193,36 @@ public class LauncherAppsEnumerationTests extends AppEnumerationTestsBase {
         assertThat(response.getInt(EXTRA_FLAGS), equalTo(CALLBACK_EVENT_PACKAGE_CHANGED));
         assertThat(response.getStringArray(EXTRA_PACKAGES),
                 arrayContainingInAnyOrder(new String[]{TARGET_FILTERS}));
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresAppLockSupported
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @ApiTest(apis = { "android.content.pm.LauncherApps#onPackageChanged" })
+    public void callback_appLockStateChanged_visibleReceives() throws Exception {
+        try (AutoCloseable withAppLockSupportedApp = installPackageScoped(
+                    TARGET_APP_LOCK_SUPPORTED_APK, TARGET_APP_LOCK_SUPPORTED_APP);
+                AutoCloseable withLockAppsPermission = setHomeRoleHolderScoped(sContext);
+                AutoCloseable withLockScreen = new LockSettingsUtil(sContext).withLockScreen()) {
+            assertThat(hasLockAppsPermission(sContext), is(true));
+            assertAppLockLifecycle(QUERIES_NOTHING_PERM, /* expectVisible= */ true);
+        }
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresAppLockSupported
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @ApiTest(apis = { "android.content.pm.LauncherApps#onPackageChanged" })
+    public void callback_appLockStateChanged_notVisibleNotReceives() throws Exception {
+        try (AutoCloseable withAppLockSupportedApp = installPackageScoped(
+                    TARGET_APP_LOCK_SUPPORTED_APK, TARGET_APP_LOCK_SUPPORTED_APP);
+                AutoCloseable withLockAppsPermission = setHomeRoleHolderScoped(sContext);
+                AutoCloseable withLockScreen = new LockSettingsUtil(sContext).withLockScreen()) {
+            assertThat(hasLockAppsPermission(sContext), is(true));
+            assertAppLockLifecycle(QUERIES_NOTHING, /* expectVisible= */ false);
+        }
     }
 
     @LargeTest
@@ -566,5 +617,58 @@ public class LauncherAppsEnumerationTests extends AppEnumerationTestsBase {
         final Bundle response = sendCommandBlocking(sourcePackageName, targetPackageName, extraData,
                 ACTION_LAUNCHER_APPS_SHOULD_HIDE_FROM_SUGGESTIONS);
         return response.getBoolean(Intent.EXTRA_RETURN_RESULT);
+    }
+
+    /**
+     * Asserts the lifecycle of App Lock for a specific package, verifying that visibility changes
+     * are correctly reported via LauncherApps callbacks when App Lock is enabled and disabled.
+     *
+     * @param sourcePackageName The package name of the app receiving the callbacks.
+     * @param expectVisible Whether the package change events are expected to be visible to the
+     * source.
+     */
+    private void assertAppLockLifecycle(String sourcePackageName, boolean expectVisible)
+            throws Exception {
+        final PackageManager pm = sContext.getPackageManager();
+
+        final Result resultEnable = sendCommandAndWaitForLauncherAppsCallback(sourcePackageName,
+                CALLBACK_EVENT_PACKAGE_CHANGED, new String[]{TARGET_APP_LOCK_SUPPORTED_APP});
+
+        final Result resultDisable;
+        try (AutoCloseable ignored = setPackageAppLockEnabledScoped(TARGET_APP_LOCK_SUPPORTED_APP,
+                pm)) {
+            final ApplicationInfo appInfoEnable = pm.getApplicationInfo(
+                    TARGET_APP_LOCK_SUPPORTED_APP, PackageManager.ApplicationInfoFlags.of(
+                        PackageManager.GET_APP_LOCK_INFO));
+            assertThat(appInfoEnable.isAppLockEnabled, is(true));
+            assertAppLockCallbackResult(resultEnable.await(), expectVisible);
+
+            resultDisable = sendCommandAndWaitForLauncherAppsCallback(sourcePackageName,
+                    CALLBACK_EVENT_PACKAGE_CHANGED, new String[]{TARGET_APP_LOCK_SUPPORTED_APP});
+        }
+
+        final ApplicationInfo appInfoDisable = pm.getApplicationInfo(TARGET_APP_LOCK_SUPPORTED_APP,
+                PackageManager.ApplicationInfoFlags.of(PackageManager.GET_APP_LOCK_INFO));
+
+        assertThat(appInfoDisable.isAppLockEnabled, is(false));
+        assertAppLockCallbackResult(resultDisable.await(), expectVisible);
+    }
+
+    /**
+     * Asserts that the provided LauncherApps callback result matches the expected visibility.
+     *
+     * @param response The result Bundle returned from the callback.
+     * @param expectVisible Whether the package change event is expected to be received.
+     */
+    private void assertAppLockCallbackResult(Bundle response, boolean expectVisible) {
+        if (expectVisible) {
+            assertThat(response.getInt(EXTRA_FLAGS),
+                    equalTo(CALLBACK_EVENT_PACKAGE_CHANGED));
+            assertThat(response.getStringArray(EXTRA_PACKAGES),
+                    arrayContainingInAnyOrder(new String[]{TARGET_APP_LOCK_SUPPORTED_APP}));
+        } else {
+            assertThat(response.getInt(EXTRA_FLAGS), equalTo(CALLBACK_EVENT_INVALID));
+            assertThat(response.getStringArray(EXTRA_PACKAGES), emptyArray());
+        }
     }
 }

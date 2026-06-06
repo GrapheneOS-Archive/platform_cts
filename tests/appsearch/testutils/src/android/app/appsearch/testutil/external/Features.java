@@ -152,6 +152,19 @@ public interface Features {
     String SCHEMA_EMBEDDING_QUANTIZATION = "SCHEMA_EMBEDDING_QUANTIZATION";
 
     /**
+     * Feature for {@link #isFeatureSupported(String)}. This feature covers supporting ANN indexing
+     * type in {@link AppSearchSchema.EmbeddingPropertyConfig}.
+     */
+    String SCHEMA_EMBEDDING_APPROXIMATE_NEAREST_NEIGHBOR =
+            "SCHEMA_EMBEDDING_APPROXIMATE_NEAREST_NEIGHBOR";
+
+    /**
+     * Feature for {@link #isFeatureSupported(String)}. This feature covers passing pre-quantized
+     * embedding data directly in {@link GenericDocument}.
+     */
+    String SCHEMA_EMBEDDING_PRE_QUANTIZED_DATA = "SCHEMA_EMBEDDING_PRE_QUANTIZED_DATA";
+
+    /**
      * Feature for {@link #isFeatureSupported(String)}. This feature covers {@link
      * SearchSpec#GROUPING_TYPE_PER_SCHEMA}
      */
@@ -227,6 +240,13 @@ public interface Features {
     String SCHEMA_GET_INDEXABLE_NESTED_PROPERTIES = "SCHEMA_GET_INDEXABLE_NESTED_PROPERTIES";
 
     /**
+     * Feature for {@link #isFeatureSupported(String)}. This features covers whether setting {@link
+     * AppSearchSchema.StringPropertyConfig#JOINABLE_VALUE_TYPE_QUALIFIED_ID} is supported for a
+     * property with cardinality {@link AppSearchSchema.PropertyConfig#CARDINALITY_REPEATED}.
+     */
+    String SCHEMA_JOINABLE_REPEATED_PROPERTIES = "SCHEMA_JOINABLE_REPEATED_PROPERTIES";
+
+    /**
      * Feature for {@link #isFeatureSupported(String)}. This feature covers {@link
      * AppSearchSchema.LongPropertyConfig.Builder#setScoringEnabled(boolean)}, {@link
      * AppSearchSchema.DoublePropertyConfig.Builder#setScoringEnabled(boolean)}, {@link
@@ -268,13 +288,15 @@ public interface Features {
             "SEARCH_SPEC_ADD_INFORMATIONAL_RANKING_EXPRESSIONS";
 
     /**
-     * Feature for {@link #isFeatureSupported(String)}. This feature covers {@link
-     * AppSearchBlobHandle}.
+     * Feature for {@link #isFeatureSupported(String)}.
+     *
+     * <p>This feature covers {@link AppSearchBlobHandle}, {@link
+     * AppSearchSchema.BlobHandlePropertyConfig}, {@link GenericDocument#getPropertyBlobHandle},
+     * {@link AppSearchSession#openBlobForWrite}, {@link AppSearchSession#commitBlob}, {@link
+     * AppSearchSession#removeBlob}, {@link AppSearchSession#openBlobForRead}, {@link
+     * AppSearchSession#setBlobVisibility}, {@link GlobalSearchSession#openBlobForReadAsync(Set)},
      */
-    // TODO(b/273591938) improve the java doc when we support set blob property in GenericDocument
-    // TODO(b/273591938) unhide the API once it read for API review.
-
-    String BLOB_STORAGE = "BLOB_STORAGE";
+    String SCHEMA_BLOB_HANDLE = "SCHEMA_BLOB_HANDLE";
 
     /**
      * Feature for {@link #isFeatureSupported(String)}. This feature indicates whether or not the
@@ -344,6 +366,21 @@ public interface Features {
      * SearchSpec.Builder#setRetrieveEmbeddingMatchInfos(boolean)}.
      */
     String SEARCH_EMBEDDING_MATCH_INFO = "SEARCH_EMBEDDING_MATCH_INFO";
+
+    /**
+     * Feature for {@link #isFeatureSupported(String)}. This feature check if
+     * READ_GLOBAL_APP_SEARCH_DATA permission is supported in this environment. This permission
+     * allows documents to be visible on any system UI surface. This feature covers {@link
+     * SetSchemaRequest.Builder#setSchemaTypeDisplayedBySystem}.
+     */
+    String SET_SCHEMA_REQUEST_SCHEMA_TYPE_DISPLAYED_BY_SYSTEM =
+            "SET_SCHEMA_REQUEST_SCHEMA_TYPE_DISPLAYED_BY_SYSTEM";
+
+    /**
+     * Feature for {@link #isFeatureSupported(String)}. This feature covers {@link
+     * SetSchemaRequest.Builder#setSchemaTypeWipeoutAccountPropertyPaths}.
+     */
+    String SET_SCHEMA_REQUEST_SET_WIPEOUT_ACCOUNT = "SET_SCHEMA_REQUEST_SET_WIPEOUT_ACCOUNT";
 
     /**
      * Returns whether a feature is supported at run-time. Feature support depends on the feature in

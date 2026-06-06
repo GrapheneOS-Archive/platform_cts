@@ -37,7 +37,7 @@ class GeneratedPreviewsTest : BaseHostJUnit4Test() {
     }
 
     @get:Rule
-    val checkFlagsRule = HostFlagsValueProvider.createCheckFlagsRule { device }
+    val checkFlagsRule = HostFlagsValueProvider.createCheckFlagsRule({ device }, this.javaClass)
 
     var user = 0
 
@@ -57,7 +57,7 @@ class GeneratedPreviewsTest : BaseHostJUnit4Test() {
         assertThat(setResult).isTrue()
 
         // Reboot
-        device.rebootUntilOnline()
+        device.reboot()
         device.waitForBootComplete(60_000L)
         device.startUser(user, true)
 

@@ -102,6 +102,8 @@ public class NumberBlockingTest extends DeviceTestCase implements IBuildReceiver
         }
 
         try {
+            getDevice().executeShellCommand("cmd phone end-block-suppression");
+
             // First run tests for primary user.
             // Cleanup state prior to running tests.
             setTestAppAsDefaultSmsAppForUser(true /* setToSmsApp */, getDevice().getMainUserId());

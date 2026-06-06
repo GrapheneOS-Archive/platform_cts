@@ -26,6 +26,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
 
 import android.Manifest;
 import android.app.Instrumentation;
@@ -37,9 +38,9 @@ import android.media.AudioDeviceAttributes;
 import android.media.AudioDeviceInfo;
 import android.media.AudioDeviceVolumeManager;
 import android.media.AudioManager;
+import android.media.AudioSystem;
 import android.media.VolumeInfo;
 import android.media.audio.cts.AudioTestUtil.SleepAssertIntEquals;
-import android.platform.test.annotations.AppModeSdkSandbox;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -50,6 +51,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.ApiTest;
+import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.FrameworkSpecificTest;
 
 import com.google.common.collect.ImmutableList;
@@ -66,7 +68,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 @FrameworkSpecificTest
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 @RunWith(AndroidJUnit4.class)
 public class AudioDeviceVolumeManagerTest {
     private static final String TAG = "AudioDeviceVolumeManagerTest";
@@ -85,6 +86,8 @@ public class AudioDeviceVolumeManagerTest {
     private boolean mIsTelevision;
     private boolean mIsSingleVolume;
     private boolean mSkipAdvmTests;
+    private boolean mIsWatch;
+    private boolean mIsAutomotive;
     private Context mContext;
 
     private static final AudioDeviceAttributes BT_DEV = new AudioDeviceAttributes(
@@ -96,6 +99,9 @@ public class AudioDeviceVolumeManagerTest {
     private static final AudioDeviceAttributes BT_SCO_DEV =
             new AudioDeviceAttributes(
                     AudioDeviceAttributes.ROLE_OUTPUT, AudioDeviceInfo.TYPE_BLUETOOTH_SCO, "bla");
+
+    private static final AudioDeviceAttributes BT_SCO_HS_DEV =
+            new AudioDeviceAttributes(AudioSystem.DEVICE_OUT_BLUETOOTH_SCO_HEADSET, "bla");
 
     private static final AudioDeviceAttributes SPEAKER_DEV =
             new AudioDeviceAttributes(
@@ -157,6 +163,7 @@ public class AudioDeviceVolumeManagerTest {
                 .adoptShellPermissionIdentity(
                         Manifest.permission.MODIFY_AUDIO_ROUTING,
                         Manifest.permission.MODIFY_AUDIO_SETTINGS_PRIVILEGED,
+                        Manifest.permission.MANAGE_ASSISTANT_AUDIO,
                         Manifest.permission.STATUS_BAR_SERVICE,
                         Manifest.permission.ACCESS_NOTIFICATION_POLICY);
         mADVmgr = mContext.getSystemService(AudioDeviceVolumeManager.class);
@@ -179,6 +186,12 @@ public class AudioDeviceVolumeManagerTest {
                                 Resources.getSystem()
                                         .getIdentifier("config_single_volume", "bool", "android"));
         mSkipAdvmTests = mUseFixedVolume || mIsTelevision || mIsSingleVolume;
+        mIsWatch =
+                packageManager != null
+                        && packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH);
+        mIsAutomotive =
+                packageManager != null
+                        && packageManager.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE);
 
         final VolumeInfo volMedia = new VolumeInfo.Builder(AudioManager.STREAM_MUSIC).build();
         mPrevVolume.put(BT_DEV, mADVmgr.getDeviceVolume(volMedia, BT_DEV));
@@ -653,6 +666,88 @@ public class AudioDeviceVolumeManagerTest {
     @ApiTest(
             apis = {
                 "android.media.AudioDeviceVolumeManager#setDeviceAbsoluteVolumeBehavior",
+                "android.media.AudioDeviceVolumeManager#notifyAbsoluteVolumeChanged",
+                "android.media.AudioDeviceVolumeManager#getDeviceVolume"
+            })
+    @Test
+    public void testNotifyAbsoluteVolumeChanged_defaultStreamA2dp() {
+        if (mSkipAdvmTests) {
+            return;
+        }
+        final VolumeInfo volMediaRaw = new VolumeInfo.Builder(AudioManager.STREAM_MUSIC).build();
+        final VolumeInfo initialVal = mADVmgr.getDeviceVolume(volMediaRaw, BT_DEV);
+        final int minIndex = initialVal.getMinVolumeIndex();
+        final int maxIndex = initialVal.getMaxVolumeIndex();
+        final VolumeInfo defaultVol =
+                new VolumeInfo.Builder(AudioManager.USE_DEFAULT_STREAM_TYPE)
+                        .setMaxVolumeIndex(maxIndex)
+                        .setMinVolumeIndex(minIndex)
+                        .setVolumeIndex(minIndex + 1)
+                        .build();
+        final VolumeInfo volMedia =
+                new VolumeInfo.Builder(AudioManager.STREAM_MUSIC)
+                        .setMaxVolumeIndex(maxIndex)
+                        .setMinVolumeIndex(minIndex)
+                        .build();
+        final AudioDeviceVolumeChangedListener listener = new AudioDeviceVolumeChangedListener();
+
+        mADVmgr.setDeviceAbsoluteVolumeBehavior(
+                BT_DEV, volMedia, mContext.getMainExecutor(), listener);
+        mADVmgr.notifyAbsoluteVolumeChanged(defaultVol, BT_DEV);
+
+        // check no listener will be triggered and wait for update of internal values
+        assertNull(
+                "No volume device callback expected",
+                listener.waitForVolumeChanged(VOLUME_UPDATE_TIME_MAX_MS, TimeUnit.MILLISECONDS));
+        VolumeInfo actualVolume = mADVmgr.getDeviceVolume(volMedia, BT_DEV);
+        final int expectedVol = actualVolume.getMinVolumeIndex() + 1;
+        assertEquals(expectedVol, actualVolume.getVolumeIndex());
+    }
+
+    @RequiresFlagsEnabled(FLAG_UNIFY_ABSOLUTE_VOLUME_MANAGEMENT)
+    @ApiTest(
+            apis = {
+                "android.media.AudioDeviceVolumeManager#setDeviceAbsoluteVolumeBehavior",
+                "android.media.AudioDeviceVolumeManager#notifyAbsoluteVolumeChanged",
+                "android.media.AudioDeviceVolumeManager#getDeviceVolume"
+            })
+    @Test
+    public void testNotifyAbsoluteVolumeChanged_defaultStreamSco() {
+        if (mSkipAdvmTests) {
+            return;
+        }
+        final int minIndex = 0;
+        final int maxIndex = 100;
+        final VolumeInfo defaultVol =
+                new VolumeInfo.Builder(AudioManager.USE_DEFAULT_STREAM_TYPE)
+                        .setMaxVolumeIndex(maxIndex)
+                        .setMinVolumeIndex(minIndex)
+                        .setVolumeIndex(maxIndex)
+                        .build();
+        final VolumeInfo volVc =
+                new VolumeInfo.Builder(AudioManager.STREAM_VOICE_CALL)
+                        .setMaxVolumeIndex(maxIndex)
+                        .setMinVolumeIndex(minIndex)
+                        .build();
+        final AudioDeviceVolumeChangedListener listener = new AudioDeviceVolumeChangedListener();
+
+        mADVmgr.setDeviceAbsoluteVolumeBehavior(
+                BT_SCO_DEV, volVc, mContext.getMainExecutor(), listener);
+        mADVmgr.notifyAbsoluteVolumeChanged(defaultVol, BT_SCO_DEV);
+
+        // check no listener will be triggered and wait for update of internal values
+        assertNull(
+                "No volume device callback expected",
+                listener.waitForVolumeChanged(VOLUME_UPDATE_TIME_MAX_MS, TimeUnit.MILLISECONDS));
+        VolumeInfo actualVolume = mADVmgr.getDeviceVolume(volVc, BT_SCO_DEV);
+        final int expectedVol = actualVolume.getMaxVolumeIndex();
+        assertEquals(expectedVol, actualVolume.getVolumeIndex());
+    }
+
+    @RequiresFlagsEnabled(FLAG_UNIFY_ABSOLUTE_VOLUME_MANAGEMENT)
+    @ApiTest(
+            apis = {
+                "android.media.AudioDeviceVolumeManager#setDeviceAbsoluteVolumeBehavior",
                 "android.media.AudioDeviceVolumeManager#setDeviceVolume",
                 "android.media.AudioDeviceVolumeManager#getDeviceVolume"
             })
@@ -712,6 +807,118 @@ public class AudioDeviceVolumeManagerTest {
                 /* activeDevice= */ false,
                 /* volumeIndexWithoutMute= */ nextVolume.getVolumeIndex(),
                 useVolumeForDevice);
+    }
+
+    @RequiresFlagsEnabled(com.android.media.audio.Flags.FLAG_STREAM_ASSISTANT_NOT_ALIASED_TO_MUSIC)
+    @CddTest(requirements = {"3.20.1/C-1-3"})
+    @Test
+    public void testStreamAssistant_mirrorsA2dpToSco() throws Exception {
+        verifyStreamAssistantMirroring(
+                BT_DEV, BT_SCO_DEV, "Volume on SCO should mirror A2DP for STREAM_ASSISTANT");
+    }
+
+    @RequiresFlagsEnabled(com.android.media.audio.Flags.FLAG_STREAM_ASSISTANT_NOT_ALIASED_TO_MUSIC)
+    @CddTest(requirements = {"3.20.1/C-1-3"})
+    @Test
+    public void testStreamAssistant_mirrorsScoToA2dp() throws Exception {
+        verifyStreamAssistantMirroring(
+                BT_SCO_DEV, BT_DEV, "Volume on A2DP should mirror SCO for STREAM_ASSISTANT");
+    }
+
+    @RequiresFlagsEnabled(com.android.media.audio.Flags.FLAG_STREAM_ASSISTANT_NOT_ALIASED_TO_MUSIC)
+    @CddTest(requirements = {"3.20.1/C-1-3"})
+    @Test
+    public void testStreamAssistant_mirrorsScoToScoHs() throws Exception {
+        verifyStreamAssistantMirroring(
+                BT_SCO_DEV,
+                BT_SCO_HS_DEV,
+                "Volume on SCO_HS should mirror SCO for STREAM_ASSISTANT");
+    }
+
+    private void verifyStreamAssistantMirroring(
+            AudioDeviceAttributes fromDevice, AudioDeviceAttributes toDevice, String assertMessage)
+            throws Exception {
+        assumeFalse(
+                "AudioManagerTest verifyStreamAssistantMirroring() skipped",
+                mSkipAdvmTests || mIsAutomotive || mIsWatch);
+
+        final int maxIndex = mAm.getStreamMaxVolume(AudioManager.STREAM_ASSISTANT);
+        final int minIndex = mAm.getStreamMinVolume(AudioManager.STREAM_ASSISTANT);
+        final int targetIndex = (maxIndex + minIndex) / 2;
+
+        final VolumeInfo targetVol =
+                new VolumeInfo.Builder(AudioManager.STREAM_ASSISTANT)
+                        .setVolumeIndex(targetIndex)
+                        .build();
+
+        mADVmgr.setVolumeForDevice(targetVol, fromDevice);
+
+        final SleepAssertIntEquals checkVol =
+                new SleepAssertIntEquals(5000 /*maxWaitMs*/, 50 /*periodMs*/, mContext);
+        checkVol.assertEqualsSleep(
+                targetIndex /*expected*/,
+                () -> mADVmgr.getDeviceVolume(targetVol, toDevice).getVolumeIndex(),
+                assertMessage);
+    }
+
+    @RequiresFlagsEnabled(com.android.media.audio.Flags.FLAG_STREAM_ASSISTANT_NOT_ALIASED_TO_MUSIC)
+    @CddTest(requirements = {"3.20.1/C-1-5"})
+    @Test
+    public void testModeAssistantVolumeChange_triggersAssistantVolumeChange() throws Exception {
+        assumeFalse(
+                "AudioManagerTest testModeAssistantVolumeChange_triggersAssistantVolumeChange() "
+                        + "skipped",
+                mSkipAdvmTests || mIsAutomotive || mIsWatch);
+
+        final int originalMode = mAm.getMode();
+        setModeAndWaitForHandler(AudioManager.MODE_ASSISTANT_CONVERSATION);
+
+        try {
+            final int vcMax = mAm.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL);
+            final int vcMin = mAm.getStreamMinVolume(AudioManager.STREAM_VOICE_CALL);
+
+            final int astMax = mAm.getStreamMaxVolume(AudioManager.STREAM_ASSISTANT);
+            final int astMin = mAm.getStreamMinVolume(AudioManager.STREAM_ASSISTANT);
+
+            VolumeInfo volInfoMax =
+                    new VolumeInfo.Builder(AudioManager.STREAM_VOICE_CALL)
+                            .setMinVolumeIndex(vcMin)
+                            .setMaxVolumeIndex(vcMax)
+                            .setVolumeIndex(vcMax)
+                            .build();
+            mADVmgr.notifyAbsoluteVolumeChanged(volInfoMax, BT_SCO_DEV);
+
+            final VolumeInfo targetVol =
+                    new VolumeInfo.Builder(AudioManager.STREAM_ASSISTANT).build();
+            final SleepAssertIntEquals checkVol =
+                    new SleepAssertIntEquals(5000 /*maxWaitMs*/, 50 /*periodMs*/, mContext);
+            checkVol.assertEqualsSleep(
+                    astMax /*expected*/,
+                    () -> mADVmgr.getDeviceVolume(targetVol, BT_SCO_DEV).getVolumeIndex(),
+                    "STREAM_ASSISTANT should be at max when VOICE_CALL peripheral reports max"
+                            + " in Assistant Mode");
+
+            VolumeInfo volInfoMin =
+                    new VolumeInfo.Builder(AudioManager.STREAM_VOICE_CALL)
+                            .setMinVolumeIndex(vcMin)
+                            .setMaxVolumeIndex(vcMax)
+                            .setVolumeIndex(vcMin)
+                            .build();
+            mADVmgr.notifyAbsoluteVolumeChanged(volInfoMin, BT_SCO_DEV);
+
+            checkVol.assertEqualsSleep(
+                    astMin /*expected*/,
+                    () -> mADVmgr.getDeviceVolume(targetVol, BT_SCO_DEV).getVolumeIndex(),
+                    "STREAM_ASSISTANT should be at min when VOICE_CALL peripheral reports min"
+                            + " in Assistant Mode");
+        } finally {
+            setModeAndWaitForHandler(originalMode);
+        }
+    }
+
+    private void setModeAndWaitForHandler(int mode) {
+        mAm.setMode(mode);
+        mAm.waitForAudioHandlerBarrier();
     }
 
     private void checkIndexVolumeInfoEquals(VolumeInfo expected, VolumeInfo info) {

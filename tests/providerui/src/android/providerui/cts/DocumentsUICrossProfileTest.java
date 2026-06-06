@@ -17,7 +17,6 @@
 package android.providerui.cts;
 
 import static android.Manifest.permission.INTERACT_ACROSS_USERS;
-import static android.multiuser.Flags.FLAG_ENABLE_MOVING_CONTENT_INTO_PRIVATE_SPACE;
 
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -29,10 +28,6 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.UserHandle;
 import android.os.UserManager;
-import android.platform.test.annotations.RequiresFlagsDisabled;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.DocumentsContract;
 import android.text.format.DateUtils;
 
@@ -50,7 +45,6 @@ import com.android.bedstead.permissions.PermissionContext;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -66,9 +60,6 @@ public class DocumentsUICrossProfileTest {
     private static final long TIMEOUT_MILLIS = 10 * DateUtils.SECOND_IN_MILLIS;
     private static final String PERSONAL_TAB_LABEL = "Personal";
     private static final int REQUEST_CODE = 42;
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     public void setUp() throws Exception {
@@ -115,7 +106,6 @@ public class DocumentsUICrossProfileTest {
 
     @Test
     @RequireRunOnPrivateProfile
-    @RequiresFlagsEnabled(FLAG_ENABLE_MOVING_CONTENT_INTO_PRIVATE_SPACE)
     public void testOpenDocumentsUi_excludeSelf_private() throws Exception {
         assumeTrue(supportsHardware());
 
@@ -133,7 +123,6 @@ public class DocumentsUICrossProfileTest {
 
     @Test
     @RequireRunOnWorkProfile
-    @RequiresFlagsEnabled(FLAG_ENABLE_MOVING_CONTENT_INTO_PRIVATE_SPACE)
     public void testOpenDocumentsUi_excludeSelf_work() throws Exception {
         assumeTrue(supportsHardware());
 
@@ -151,7 +140,6 @@ public class DocumentsUICrossProfileTest {
 
     @Test
     @RequireRunOnPrivateProfile
-    @RequiresFlagsEnabled(FLAG_ENABLE_MOVING_CONTENT_INTO_PRIVATE_SPACE)
     public void testOpenDocumentsUi_excludeAllUsers() throws Exception {
         assumeTrue(supportsHardware());
 
@@ -169,24 +157,6 @@ public class DocumentsUICrossProfileTest {
             // If all users are excluded, no user should be hidden
             assertNotNull(findByLabel(mUserManager.getProfileLabel()));
             assertNotNull(findByLabel(PERSONAL_TAB_LABEL));
-        }
-    }
-
-    @Test
-    @RequireRunOnPrivateProfile
-    @RequiresFlagsDisabled(FLAG_ENABLE_MOVING_CONTENT_INTO_PRIVATE_SPACE)
-    public void testOpenDocumentsUi_excludeSelf_flagDisabled() throws Exception {
-        assumeTrue(supportsHardware());
-
-        final Intent intent = getBaseIntent();
-        intent.putExtra(
-                DocumentsContract.EXTRA_EXCLUDED_USERS,
-                new ArrayList<UserHandle>(Arrays.asList(mContext.getUser())));
-        try (PermissionContext p = TestApis.permissions().withPermission(INTERACT_ACROSS_USERS)) {
-
-            mActivity.startActivityForResult(intent, REQUEST_CODE);
-
-            assertNotNull(findByLabel(mUserManager.getProfileLabel()));
         }
     }
 

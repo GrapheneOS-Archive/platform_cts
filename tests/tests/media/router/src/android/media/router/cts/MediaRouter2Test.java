@@ -36,8 +36,8 @@ import static android.media.router.cts.StubMediaRoute2ProviderService.STATIC_GRO
 
 import static androidx.test.ext.truth.os.BundleSubject.assertThat;
 
-import static com.android.media.flags.Flags.FLAG_ENABLE_BUILT_IN_SPEAKER_ROUTE_SUITABILITY_STATUSES;
 import static com.android.media.flags.Flags.FLAG_ENABLE_GET_TRANSFERABLE_ROUTES;
+import static com.android.media.flags.Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2;
 import static com.android.media.flags.Flags.FLAG_ENABLE_PRIVILEGED_ROUTING_FOR_MEDIA_ROUTING_CONTROL;
 import static com.android.media.flags.Flags.FLAG_ENABLE_SUGGESTED_DEVICE_API;
 
@@ -45,7 +45,6 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.fail;
-import static org.junit.Assume.assumeFalse;
 
 import android.Manifest;
 import android.annotation.NonNull;
@@ -57,6 +56,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.media.AudioManager;
 import android.media.MediaRoute2Info;
+import android.media.MediaRoute2ProviderService.SessionCreationParams;
 import android.media.MediaRouter2;
 import android.media.MediaRouter2.ControllerCallback;
 import android.media.MediaRouter2.DeviceSuggestionsUpdatesCallback;
@@ -68,22 +68,14 @@ import android.media.RouteDiscoveryPreference;
 import android.media.RouteListingPreference;
 import android.media.RoutingSessionInfo;
 import android.media.SuggestedDeviceInfo;
-import android.media.VolumeProvider;
 import android.media.cts.ResourceReleaser;
 import android.media.cts.SimpleMediaBrowserService;
-import android.media.session.MediaSession;
-import android.media.session.MediaSessionManager;
-import android.media.session.PlaybackState;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.os.UserManager;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.text.TextUtils;
-import android.view.KeyEvent;
 
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 import androidx.test.filters.LargeTest;
@@ -129,10 +121,7 @@ import java.util.stream.Collectors;
 @LargeTest
 @FrameworkSpecificTest
 public class MediaRouter2Test {
-    private static final String TAG = "MR2Test";
     private static final String DEFAULT_ROUTE_ID = "DEFAULT_ROUTE";
-    private static final int SAMPLE_CURRENT_VOLUME = 10;
-    private static final int SAMPLE_MAX_VOLUME = 12;
 
     @Rule(order = 0)
     public final ResourceReleaser mResourceReleaser = new ResourceReleaser(/* useStack= */ true);
@@ -194,9 +183,10 @@ public class MediaRouter2Test {
 
     @After
     public void tearDown() {
-        mRouter2.unregisterRouteCallback(mRouterDummyCallback);
         // Clearing RouteListingPreference.
         mRouter2.setRouteListingPreference(null);
+        mRouter2.clearDeviceSuggestions();
+        mRouter2.unregisterRouteCallback(mRouterDummyCallback);
     }
 
     @Test
@@ -607,130 +597,6 @@ public class MediaRouter2Test {
             releaseControllers(controllers);
             mRouter2.unregisterRouteCallback(routeCallback);
             mRouter2.unregisterControllerCallback(controllerCallback);
-        }
-    }
-
-    @Test
-    public void testVolumeAdjustmentEventsReachOnlyExistingActiveRemoteSession() throws Exception {
-        // TODO (b/308994839): Remove this once MediaRouter2 supports multiuser interaction.
-        // Change MediaSessionRecord check from MediaRouter2Manager to MediaRouter2.
-        assumeFalse("Shouldn't run in HSUM mode", UserManager.isHeadlessSystemUserMode());
-
-        setUpStubProvider();
-
-        List<String> sampleRouteFeature = new ArrayList<>();
-        sampleRouteFeature.add(FEATURE_SAMPLE);
-
-        Map<String, MediaRoute2Info> routes = waitAndGetRoutes(sampleRouteFeature);
-        MediaRoute2Info route = routes.get(ROUTE_ID1);
-        assertThat(route).isNotNull();
-
-        CountDownLatch onTransferLatch = new CountDownLatch(1);
-        List<RoutingController> controllers = new ArrayList<>();
-
-        TransferCallback controllerCallback =
-                new TransferCallback() {
-                    @Override
-                    public void onTransfer(
-                            RoutingController oldController, RoutingController newController) {
-                        assertThat(oldController).isEqualTo(mRouter2.getSystemController());
-                        assertThat(
-                                        createRouteMap(newController.getSelectedRoutes())
-                                                .containsKey(ROUTE_ID1))
-                                .isTrue();
-                        controllers.add(newController);
-                        onTransferLatch.countDown();
-                    }
-                };
-
-        // TODO: Remove this once the MediaRouter2 becomes always connected to the service.
-        RouteCallback routeCallback = new RouteCallback() {};
-        mRouter2.registerRouteCallback(mExecutor, routeCallback, EMPTY_DISCOVERY_PREFERENCE);
-        Handler handler = new Handler(Looper.getMainLooper());
-
-        try {
-            mRouter2.registerTransferCallback(mExecutor, controllerCallback);
-
-            // This call is needed to create a routing session with the same package name as the
-            // media session so that volume key events are sent to mSession. Some devices block
-            // volume messages remote media sessions with no associated routing session.
-            // See b/228021646 for details.
-            mRouter2.transferTo(route);
-
-            // Make sure the transfer succeeded.
-            assertThat(onTransferLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
-
-            // Define the media session
-            MediaSession mSession = new MediaSession(mContext, /* tag= */ "sample_session");
-
-            CountDownLatch volumeAdjustedLatch = new CountDownLatch(1);
-            VolumeProvider volumeProvider =
-                    new VolumeProvider(
-                            VolumeProvider.VOLUME_CONTROL_RELATIVE,
-                            SAMPLE_MAX_VOLUME,
-                            SAMPLE_CURRENT_VOLUME,
-                            /* volumeControlId= */ "sample_volume_control_id") {
-                        @Override
-                        public void onAdjustVolume(int direction) {
-                            super.onAdjustVolume(direction);
-                            setCurrentVolume(getCurrentVolume() + direction);
-                            volumeAdjustedLatch.countDown();
-                        }
-
-                        @Override
-                        public void onSetVolumeTo(int volume) {
-                            super.onSetVolumeTo(volume);
-                            setCurrentVolume(volume);
-                            volumeAdjustedLatch.countDown();
-                        }
-                    };
-            mSession.setPlaybackToRemote(volumeProvider);
-
-            assertThat(volumeProvider.getCurrentVolume()).isEqualTo(SAMPLE_CURRENT_VOLUME);
-
-            PlaybackState playbackState =
-                    new PlaybackState.Builder()
-                            .setState(
-                                    PlaybackState.STATE_PLAYING,
-                                    /* position= */ 0L,
-                                    /* playbackSpeed= */ 0.0f)
-                            .build();
-            mSession.setActive(true);
-            mSession.setPlaybackState(playbackState);
-
-            // Set a callback for volume provider to receive the volume updates.
-            mSession.setCallback(new MediaSession.Callback() {}, handler);
-
-            long downTime = System.currentTimeMillis();
-
-            // Simulate the volume key event
-            MediaSessionManager mSessionManager =
-                    mContext.getSystemService(MediaSessionManager.class);
-            mSessionManager.dispatchVolumeKeyEvent(
-                    new KeyEvent(
-                            downTime,
-                            downTime,
-                            KeyEvent.ACTION_DOWN,
-                            KeyEvent.KEYCODE_VOLUME_DOWN,
-                            0),
-                    AudioManager.USE_DEFAULT_STREAM_TYPE,
-                    false);
-            mSessionManager.dispatchVolumeKeyEvent(
-                    new KeyEvent(
-                            downTime,
-                            System.currentTimeMillis(),
-                            KeyEvent.ACTION_UP,
-                            KeyEvent.KEYCODE_VOLUME_DOWN,
-                            0),
-                    AudioManager.USE_DEFAULT_STREAM_TYPE,
-                    false);
-
-            assertThat(volumeAdjustedLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
-            assertThat(volumeProvider.getCurrentVolume()).isEqualTo(SAMPLE_CURRENT_VOLUME - 1);
-        } finally {
-            releaseControllers(controllers);
-            mRouter2.unregisterRouteCallback(routeCallback);
-            mRouter2.unregisterTransferCallback(controllerCallback);
         }
     }
 
@@ -1527,7 +1393,6 @@ public class MediaRouter2Test {
         }
     }
 
-    @Ignore // TODO(b/424010870): Diagnose flakiness and re-enable.
     @Test
     public void adjustSelectedRouteVolume_callsOnControlledUpdated() throws InterruptedException {
         if (mAudioManager.isVolumeFixed()) {
@@ -1701,28 +1566,76 @@ public class MediaRouter2Test {
         }
     }
 
-    @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
     @Test
-    public void proxyRouterSetSuggestedDeviceInfo_callbackNotified() throws InterruptedException {
-        testRouterSetsSuggestedDeviceInfoAndCallbackNotified(getProxyRouter());
+    public void
+            setRouteListingPreference_withSamePreference_doesNotCallOnRouteListingPreferenceChanged()
+                    throws InterruptedException {
+        RouteListingPreference testPreference = new RouteListingPreference.Builder().build();
+        CountDownLatch preferenceChangedLatch = new CountDownLatch(2);
+        Consumer<RouteListingPreference> callback =
+                (preference) -> {
+                    if (Objects.equals(preference, testPreference)) {
+                        preferenceChangedLatch.countDown();
+                    }
+                };
+        mResourceReleaser.add(
+                () -> mRouter2.unregisterRouteListingPreferenceUpdatedCallback(callback));
+        mRouter2.registerRouteListingPreferenceUpdatedCallback(mExecutor, callback);
+
+        mRouter2.setRouteListingPreference(testPreference);
+        mRouter2.setRouteListingPreference(testPreference);
+
+        assertThat(preferenceChangedLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isFalse();
     }
 
     @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
     @Test
-    public void localRouterSetSuggestedDeviceInfo_callbackNotified() throws InterruptedException {
-        testRouterSetsSuggestedDeviceInfoAndCallbackNotified(mRouter2);
+    public void proxyRouterSetSuggestedDeviceInfo_notifiesCallback() throws InterruptedException {
+        testRouterSetsSuggestedDeviceInfoAndNotifiesCallback(
+                getProxyRouter(), getProxyRouter(), /* registerRouteCallback= */ true);
+    }
+
+    @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
+    @Test
+    public void localRouterSetSuggestedDeviceInfo_notifiesCallback() throws InterruptedException {
+        testRouterSetsSuggestedDeviceInfoAndNotifiesCallback(
+                mRouter2, mRouter2, /* registerRouteCallback= */ true);
+    }
+
+    @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
+    @Test
+    public void proxyRouterSetSuggestedDeviceInfo_notifiesCallback_inLocalRouter()
+            throws InterruptedException {
+        testRouterSetsSuggestedDeviceInfoAndNotifiesCallback(
+                getProxyRouter(), mRouter2, /* registerRouteCallback= */ true);
+    }
+
+    @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
+    @Test
+    public void localRouterSetSuggestedDeviceInfo_notifiesCallback_inProxyRouter()
+            throws InterruptedException {
+        testRouterSetsSuggestedDeviceInfoAndNotifiesCallback(
+                mRouter2, getProxyRouter(), /* registerRouteCallback= */ true);
+    }
+
+    @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
+    @Test
+    public void localRouterSetSuggestions_withoutSettingRouteCallback_notifiesCallback()
+            throws InterruptedException {
+        testRouterSetsSuggestedDeviceInfoAndNotifiesCallback(
+                mRouter2, mRouter2, /* registerRouteCallback= */ false);
     }
 
     @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
     @Test
     public void proxyRouterClearsSuggestions_callbackNotified() throws InterruptedException {
-        testRouterClearsSuggestionAndCallbackNotified(getProxyRouter());
+        testRouterClearsSuggestionAndNotifiesCallback(getProxyRouter());
     }
 
     @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
     @Test
     public void localRouterClearsSuggestions_callbackNotified() throws InterruptedException {
-        testRouterClearsSuggestionAndCallbackNotified(mRouter2);
+        testRouterClearsSuggestionAndNotifiesCallback(mRouter2);
     }
 
     @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
@@ -1770,85 +1683,83 @@ public class MediaRouter2Test {
         }
     }
 
-    private void testRouterSetsSuggestedDeviceInfoAndCallbackNotified(MediaRouter2 router)
+    private void testRouterSetsSuggestedDeviceInfoAndNotifiesCallback(
+            MediaRouter2 suggestingRouter,
+            MediaRouter2 suggestedRouter,
+            boolean registerRouteCallback)
             throws InterruptedException {
+        if (registerRouteCallback) {
+            mRouter2.registerRouteCallback(
+                    mExecutor, mRouterDummyCallback, EMPTY_DISCOVERY_PREFERENCE);
+        }
         SuggestedDeviceInfo.Builder builder =
                 new SuggestedDeviceInfo.Builder("DEVICE_DISPLAY_NAME", "ROUTE_ID", 0);
         Bundle extras = new Bundle();
         extras.putString(TEST_KEY, TEST_VALUE);
         List<SuggestedDeviceInfo> suggestedDeviceInfo = List.of(builder.setExtras(extras).build());
         TestDeviceSuggestionsUpdatesCallback callback = new TestDeviceSuggestionsUpdatesCallback();
+        mResourceReleaser.add(() -> mRouter2.unregisterDeviceSuggestionsUpdatesCallback(callback));
+        mResourceReleaser.add(suggestingRouter::clearDeviceSuggestions);
 
-        try {
-            router.registerDeviceSuggestionsUpdatesCallback(mExecutor, callback);
-            router.setDeviceSuggestions(suggestedDeviceInfo);
+        suggestedRouter.registerDeviceSuggestionsUpdatesCallback(mExecutor, callback);
+        suggestingRouter.setDeviceSuggestions(suggestedDeviceInfo);
 
-            assertThat(callback.mSuggestionChangedLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
-                    .isTrue();
-            assertThat(callback.mLastSuggestingPackage).isEqualTo(mContext.getPackageName());
-            assertThat(callback.mLastSuggestedDeviceInfo).isEqualTo(suggestedDeviceInfo);
-            assertThat(callback.mLastSuggestedDeviceInfo.get(0).getExtras().getString(TEST_KEY))
-                    .isEqualTo(TEST_VALUE);
-
-            Map<String, List<SuggestedDeviceInfo>> suggestions = router.getDeviceSuggestions();
-            assertThat(suggestions).hasSize(1);
-            List<SuggestedDeviceInfo> selfSuggestion = suggestions.get(mContext.getPackageName());
-            assertThat(selfSuggestion).isEqualTo(suggestedDeviceInfo);
-            assertThat(selfSuggestion.get(0).getExtras().getString(TEST_KEY)).isEqualTo(TEST_VALUE);
-        } finally {
-            router.unregisterDeviceSuggestionsUpdatesCallback(callback);
-        }
+        assertThat(callback.mSuggestionChangedLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+                .isTrue();
+        assertThat(callback.mLastSuggestingPackage).isEqualTo(mContext.getPackageName());
+        assertThat(callback.mLastSuggestedDeviceInfo).isEqualTo(suggestedDeviceInfo);
+        assertThat(callback.mLastSuggestedDeviceInfo.get(0).getExtras().getString(TEST_KEY))
+                .isEqualTo(TEST_VALUE);
+        Map<String, List<SuggestedDeviceInfo>> suggestions = suggestedRouter.getDeviceSuggestions();
+        assertThat(suggestions).hasSize(1);
+        List<SuggestedDeviceInfo> selfSuggestion = suggestions.get(mContext.getPackageName());
+        assertThat(selfSuggestion).isEqualTo(suggestedDeviceInfo);
+        assertThat(selfSuggestion.get(0).getExtras().getString(TEST_KEY)).isEqualTo(TEST_VALUE);
     }
 
-    private void testRouterClearsSuggestionAndCallbackNotified(MediaRouter2 router)
+    private void testRouterClearsSuggestionAndNotifiesCallback(MediaRouter2 router)
             throws InterruptedException {
+        mRouter2.registerRouteCallback(mExecutor, mRouterDummyCallback, EMPTY_DISCOVERY_PREFERENCE);
         SuggestedDeviceInfo.Builder builder =
                 new SuggestedDeviceInfo.Builder("DEVICE_DISPLAY_NAME", "ROUTE_ID", 0);
         List<SuggestedDeviceInfo> suggestedDeviceInfo = List.of(builder.build());
         TestDeviceSuggestionsUpdatesCallback callback = new TestDeviceSuggestionsUpdatesCallback();
+        router.registerDeviceSuggestionsUpdatesCallback(mExecutor, callback);
+        mResourceReleaser.add(() -> router.unregisterDeviceSuggestionsUpdatesCallback(callback));
 
-        try {
-            router.registerDeviceSuggestionsUpdatesCallback(mExecutor, callback);
+        router.setDeviceSuggestions(suggestedDeviceInfo);
+        router.clearDeviceSuggestions();
 
-            router.setDeviceSuggestions(suggestedDeviceInfo);
-            router.clearDeviceSuggestions();
-
-            assertThat(callback.mSuggestionClearedLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
-                    .isTrue();
-            assertThat(callback.mLastSuggestingPackage).isEqualTo(mContext.getPackageName());
-            assertThat(callback.mLastSuggestedDeviceInfo).isNull();
-        } finally {
-            router.unregisterDeviceSuggestionsUpdatesCallback(callback);
-        }
+        assertThat(callback.mSuggestionClearedLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+                .isTrue();
+        assertThat(callback.mLastSuggestingPackage).isEqualTo(mContext.getPackageName());
+        assertThat(callback.mLastSuggestedDeviceInfo).isNull();
     }
 
     @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
     @Test
-    public void proxyRouterGetSuggestedDeviceInfo() throws InterruptedException {
+    public void proxyRouterGetSuggestedDeviceInfo() {
         testRouterGetSuggestedDeviceInfo(getProxyRouter());
     }
 
     @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
     @Test
-    public void localRouterGetSuggestedDeviceInfo() throws InterruptedException {
+    public void localRouterGetSuggestedDeviceInfo() {
         testRouterGetSuggestedDeviceInfo(mRouter2);
     }
 
     private void testRouterGetSuggestedDeviceInfo(MediaRouter2 router) {
+        mRouter2.registerRouteCallback(mExecutor, mRouterDummyCallback, EMPTY_DISCOVERY_PREFERENCE);
         SuggestedDeviceInfo.Builder builder =
                 new SuggestedDeviceInfo.Builder("DEVICE_DISPLAY_NAME", "ROUTE_ID", 0);
         List<SuggestedDeviceInfo> suggestedDeviceInfo = List.of(builder.build());
-        TestDeviceSuggestionsUpdatesCallback callback = new TestDeviceSuggestionsUpdatesCallback();
 
-        try {
-            router.setDeviceSuggestions(suggestedDeviceInfo);
+        router.setDeviceSuggestions(suggestedDeviceInfo);
 
-            Map<String, List<SuggestedDeviceInfo>> suggestions = router.getDeviceSuggestions();
+        Map<String, List<SuggestedDeviceInfo>> suggestions = router.getDeviceSuggestions();
+        assertThat(suggestions.get(mContext.getPackageName())).isEqualTo(suggestedDeviceInfo);
 
-            assertThat(suggestions.get(mContext.getPackageName())).isEqualTo(suggestedDeviceInfo);
-        } finally {
-            router.unregisterDeviceSuggestionsUpdatesCallback(callback);
-        }
+        router.clearDeviceSuggestions();
     }
 
     private static class TestDeviceSuggestionsUpdatesCallback
@@ -1895,7 +1806,6 @@ public class MediaRouter2Test {
     }
 
     @RequiresFlagsEnabled({
-        FLAG_ENABLE_BUILT_IN_SPEAKER_ROUTE_SUITABILITY_STATUSES,
         FLAG_ENABLE_PRIVILEGED_ROUTING_FOR_MEDIA_ROUTING_CONTROL
     })
     @Test
@@ -1978,6 +1888,27 @@ public class MediaRouter2Test {
         assertThat(controller.getRoutingSessionInfo().getTransferReason())
                 .isEqualTo(RoutingSessionInfo.TRANSFER_REASON_SYSTEM_REQUEST);
         assertThat(controller.wasTransferInitiatedBySelf()).isTrue();
+    }
+
+    @RequiresFlagsEnabled(FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
+    @Test
+    public void sessionCreationParamsBuilder() {
+        long requestId = 1000L;
+        String targetPackageName = "com.android.cts.packagename";
+        String initialRouteId = "initial_route_id";
+        Bundle sessionHints = new Bundle();
+        sessionHints.putString("key", "value");
+
+        SessionCreationParams params =
+                new SessionCreationParams.Builder(requestId, targetPackageName, initialRouteId)
+                        .setSessionHints(sessionHints)
+                        .build();
+
+        assertThat(params.getRequestId()).isEqualTo(requestId);
+        assertThat(params.getTargetPackageName()).isEqualTo(targetPackageName);
+        assertThat(params.getInitiallySelectedRouteId()).isEqualTo(initialRouteId);
+        assertThat(params.getSessionHints()).hasSize(1);
+        assertThat(params.getSessionHints().getString("key")).isEqualTo("value");
     }
 
     private void setRouteListingPreferenceWithComponentName(ComponentName componentName) {

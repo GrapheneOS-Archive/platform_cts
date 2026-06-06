@@ -22,6 +22,7 @@ import static com.android.cts.install.lib.InstallUtils.getPackageInstaller;
 import static com.android.cts.install.lib.PackageInstallerSessionInfoSubject.assertThat;
 import static com.android.cts.shim.lib.ShimPackage.DIFFERENT_APEX_PACKAGE_NAME;
 import static com.android.cts.shim.lib.ShimPackage.NOT_PRE_INSTALL_APEX_PACKAGE_NAME;
+import static com.android.cts.shim.lib.ShimPackage.PRIVILEGED_SHIM_PACKAGE_NAME;
 import static com.android.cts.shim.lib.ShimPackage.SHIM_APEX_PACKAGE_NAME;
 import static com.android.cts.shim.lib.ShimPackage.SHIM_PACKAGE_NAME;
 
@@ -65,13 +66,8 @@ import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -173,6 +169,9 @@ public class StagedInstallTest {
             /*isApex*/true, "com.android.apex.cts.shim.v3_rebootless.apex");
     private static final TestApp Apex2AsApk = new TestApp("Apex2", SHIM_APEX_PACKAGE_NAME, 2,
             /*isApex*/false, "com.android.apex.cts.shim.v2.apex");
+    private static final TestApp UpgradedApkInApex = new TestApp(
+            "CtsShimPrivUpgradeApk", PRIVILEGED_SHIM_PACKAGE_NAME, 2,
+            /*isApex*/false, "CtsShimPrivUpgradePrebuilt.apk");
 
     @Before
     public void adoptShellPermissions() {
@@ -242,7 +241,7 @@ public class StagedInstallTest {
         assertSessionReady(sessionId);
         storeSessionId(sessionId);
         assertThat(getInstalledVersion(TestApp.A)).isEqualTo(-1);
-        counter.assertNoBroadcastReceived();
+        counter.assertNoBroadcastReceived(sessionId);
     }
 
     @Test
@@ -251,7 +250,7 @@ public class StagedInstallTest {
         int sessionId = retrieveLastSessionId();
         assertSessionApplied(sessionId);
         assertThat(getInstalledVersion(TestApp.A)).isEqualTo(1);
-        counter.assertNoBroadcastReceived();
+        counter.assertNoBroadcastReceived(sessionId);
     }
 
     @Test
@@ -275,7 +274,7 @@ public class StagedInstallTest {
         storeSessionId(sessionId);
         assertThat(getInstalledVersion(TestApp.A)).isEqualTo(-1);
         assertThat(getInstalledVersion(TestApp.B)).isEqualTo(-1);
-        counter.assertNoBroadcastReceived();
+        counter.assertNoBroadcastReceived(sessionId);
     }
 
     @Test
@@ -285,7 +284,7 @@ public class StagedInstallTest {
         assertSessionApplied(sessionId);
         assertThat(getInstalledVersion(TestApp.A)).isEqualTo(1);
         assertThat(getInstalledVersion(TestApp.B)).isEqualTo(1);
-        counter.assertNoBroadcastReceived();
+        counter.assertNoBroadcastReceived(sessionId);
     }
 
     @Test
@@ -362,7 +361,7 @@ public class StagedInstallTest {
         InstallUtils.openPackageInstallerSession(sessionId).commit(sender.getIntentSender());
         abandonSession(sessionId);
         InstallUtils.assertStagedSessionIsAbandoned(sessionId);
-        counter.assertNoBroadcastReceived();
+        counter.assertNoBroadcastReceived(sessionId);
     }
 
     @Test
@@ -474,7 +473,7 @@ public class StagedInstallTest {
         storeSessionId(sessionId);
         // Version shouldn't change before reboot.
         assertThat(getInstalledVersion(SHIM_APEX_PACKAGE_NAME)).isEqualTo(1);
-        counter.assertNoBroadcastReceived();
+        counter.assertNoBroadcastReceived(sessionId);
     }
 
     @Test
@@ -483,7 +482,7 @@ public class StagedInstallTest {
         int sessionId = retrieveLastSessionId();
         assertSessionApplied(sessionId);
         assertThat(getInstalledVersion(SHIM_APEX_PACKAGE_NAME)).isEqualTo(2);
-        counter.assertNoBroadcastReceived();
+        counter.assertNoBroadcastReceived(sessionId);
     }
 
     @Test
@@ -498,7 +497,7 @@ public class StagedInstallTest {
         // Version shouldn't change before reboot.
         assertThat(getInstalledVersion(SHIM_APEX_PACKAGE_NAME)).isEqualTo(1);
         assertThat(getInstalledVersion(TestApp.A)).isEqualTo(-1);
-        counter.assertNoBroadcastReceived();
+        counter.assertNoBroadcastReceived(sessionId);
     }
 
     @Test
@@ -508,7 +507,7 @@ public class StagedInstallTest {
         assertSessionApplied(sessionId);
         assertThat(getInstalledVersion(SHIM_APEX_PACKAGE_NAME)).isEqualTo(2);
         assertThat(getInstalledVersion(TestApp.A)).isEqualTo(1);
-        counter.assertNoBroadcastReceived();
+        counter.assertNoBroadcastReceived(sessionId);
     }
 
     @Test
@@ -516,12 +515,10 @@ public class StagedInstallTest {
         try {
             SystemUtil.runShellCommandForNoOutput("pm bypass-staged-installer-check true");
             assertThat(getInstalledVersion(SHIM_APEX_PACKAGE_NAME)).isEqualTo(1);
-            TestApp apex = new TestApp(
-                    "Apex2", SHIM_APEX_PACKAGE_NAME, 2, /*isApex*/true,
-                    "com.android.apex.cts.shim.v2.apex");
-            InstallUtils.commitExpectingFailure(AssertionError.class,
+            InstallUtils.commitExpectingFailure(
+                    AssertionError.class,
                     "does not support non-staged update",
-                    Install.single(apex));
+                    Install.single(TestApp.Apex2));
             assertThat(getInstalledVersion(SHIM_APEX_PACKAGE_NAME)).isEqualTo(1);
         } finally {
             SystemUtil.runShellCommandForNoOutput("pm bypass-staged-installer-check false");
@@ -1031,8 +1028,7 @@ public class StagedInstallTest {
                 .isEqualTo(ApplicationInfo.FLAG_UPDATED_SYSTEM_APP);
         assertThat(shim.applicationInfo.flags & ApplicationInfo.FLAG_INSTALLED).isEqualTo(
                 ApplicationInfo.FLAG_INSTALLED);
-        assertThat(shim.applicationInfo.sourceDir)
-                .isEqualTo("/data/apex/active/com.android.apex.cts.shim@1.apex");
+        assertThat(shim.applicationInfo.sourceDir.startsWith("/system/apex")).isFalse();
         assertThat(shim.applicationInfo.publicSourceDir).isEqualTo(shim.applicationInfo.sourceDir);
     }
 
@@ -1066,11 +1062,16 @@ public class StagedInstallTest {
     }
 
     /**
-     * Should fail to verify apex targeting older dev sdk
+     * Should fail to verify apex targeting older dev sdk on pre-release platforms, but should
+     * succeed on release platforms (b/493868910).
      */
     @Test
     public void testApexTargetingOldDevSdkFailsVerification() throws Exception {
-        stageSingleApk(Apex2SdkTargetP).assertFailure();
+        if (android.os.Build.VERSION.CODENAME.equals("REL")) {
+            stageSingleApk(Apex2SdkTargetP).assertSuccessful();
+        } else {
+            stageSingleApk(Apex2SdkTargetP).assertFailure();
+        }
     }
 
     /**
@@ -1182,6 +1183,17 @@ public class StagedInstallTest {
     }
 
     @Test
+    public void testApkInApexDoesNotSetUpdatedSystemAppFlag() throws Exception {
+        final PackageInfo info = InstallUtils.getPackageInfo(SHIM_PACKAGE_NAME);
+        assertThat(info).isNotNull();
+        boolean isSystemApp = (info.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+        boolean isUpdatedSystemApp =
+                (info.applicationInfo.flags & ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0;
+        assertThat(isSystemApp).isTrue();
+        assertThat(isUpdatedSystemApp).isFalse();
+    }
+
+    @Test
     public void testRebootlessUpdate() throws Exception {
         InstallUtils.dropShellPermissionIdentity();
         InstallUtils.adoptShellPermissionIdentity(Manifest.permission.INSTALL_PACKAGE_UPDATES);
@@ -1206,7 +1218,7 @@ public class StagedInstallTest {
                     .isEqualTo(ApplicationInfo.FLAG_UPDATED_SYSTEM_APP);
             assertThat(apex.applicationInfo.flags & ApplicationInfo.FLAG_INSTALLED)
                     .isEqualTo(ApplicationInfo.FLAG_INSTALLED);
-            assertThat(apex.applicationInfo.sourceDir).startsWith("/data/apex/active");
+            assertThat(apex.applicationInfo.sourceDir.startsWith("/system/apex")).isFalse();
         }
         {
             PackageInfo apex = pm.getPackageInfo(SHIM_APEX_PACKAGE_NAME,
@@ -1236,7 +1248,7 @@ public class StagedInstallTest {
                     .isEqualTo(ApplicationInfo.FLAG_UPDATED_SYSTEM_APP);
             assertThat(apex.applicationInfo.flags & ApplicationInfo.FLAG_INSTALLED)
                     .isEqualTo(ApplicationInfo.FLAG_INSTALLED);
-            assertThat(apex.applicationInfo.sourceDir).startsWith("/data/apex/active");
+            assertThat(apex.applicationInfo.sourceDir.startsWith("/system/apex")).isFalse();
         }
         {
             PackageInfo apex = pm.getPackageInfo(SHIM_APEX_PACKAGE_NAME,
@@ -1265,7 +1277,7 @@ public class StagedInstallTest {
                     .isEqualTo(ApplicationInfo.FLAG_UPDATED_SYSTEM_APP);
             assertThat(apex.applicationInfo.flags & ApplicationInfo.FLAG_INSTALLED)
                     .isEqualTo(ApplicationInfo.FLAG_INSTALLED);
-            assertThat(apex.applicationInfo.sourceDir).startsWith("/data/apex/active");
+            assertThat(apex.applicationInfo.sourceDir.startsWith("/system/apex")).isFalse();
         }
 
         InstallUtils.commitExpectingFailure(
@@ -1342,14 +1354,24 @@ public class StagedInstallTest {
         assertThat(getInstalledVersion(SHIM_APEX_PACKAGE_NAME)).isEqualTo(1);
     }
 
+    /**
+     * Should fail to update rebootless apex targeting older dev sdk on pre-release platforms due to
+     * SDK check, and on release platforms due to restriction on APEX with apps inside
+     * (b/493868910).
+     */
     @Test
     public void testRebootlessUpdate_targetsOlderSdk_fails() throws Exception {
         assertThat(getInstalledVersion(SHIM_APEX_PACKAGE_NAME)).isEqualTo(1);
 
-        InstallUtils.commitExpectingFailure(
-                AssertionError.class,
-                "Requires development platform P",
-                Install.single(Apex2SdkTargetP));
+        if (android.os.Build.VERSION.CODENAME.equals("REL")) {
+            InstallUtils.commitExpectingFailure(
+                    AssertionError.class, "contains app inside", Install.single(Apex2SdkTargetP));
+        } else {
+            InstallUtils.commitExpectingFailure(
+                    AssertionError.class,
+                    "Requires development platform P",
+                    Install.single(Apex2SdkTargetP));
+        }
         assertThat(getInstalledVersion(SHIM_APEX_PACKAGE_NAME)).isEqualTo(1);
     }
 
@@ -1368,6 +1390,25 @@ public class StagedInstallTest {
             }
             foundPackages.add(pi.packageName);
         }
+    }
+
+    @Test
+    public void testStagedInstallApex_updatedApkVersionBetterThanApkInApex_commit()
+            throws Exception {
+        // First, upgrade an APK contained in the APEX.
+        Install.single(UpgradedApkInApex).commit();
+
+        // Now stage the upgraded APEX for install.
+        int sessionId = stageSingleApk(TestApp.Apex2).assertSuccessful().getSessionId();
+        storeSessionId(sessionId);
+    }
+
+    @Test
+    public void testStagedInstallApex_updatedApkVersionBetterThanApkInApex_verifyPostReboot()
+            throws Exception {
+        int sessionId = retrieveLastSessionId();
+        assertSessionApplied(sessionId);
+        assertThat(getInstalledVersion(SHIM_APEX_PACKAGE_NAME)).isEqualTo(2);
     }
 
     // It becomes harder to maintain this variety of install-related helper methods.
@@ -1531,7 +1572,7 @@ public class StagedInstallTest {
      */
     private static class BroadcastCounter extends BroadcastReceiver {
         private final Context mContext;
-        private final AtomicInteger mNumBroadcastReceived = new AtomicInteger();
+        private final List<Integer> mReceivedSessionIds = new ArrayList<>();
 
         BroadcastCounter(String action) {
             mContext = InstrumentationRegistry.getInstrumentation().getContext();
@@ -1541,20 +1582,28 @@ public class StagedInstallTest {
 
         @Override
         public void onReceive(Context context, Intent intent) {
-            mNumBroadcastReceived.incrementAndGet();
+            PackageInstaller.SessionInfo info = intent.getParcelableExtra(
+                    PackageInstaller.EXTRA_SESSION);
+            if (info != null) {
+                synchronized (mReceivedSessionIds) {
+                    mReceivedSessionIds.add(info.getSessionId());
+                }
+            }
         }
 
         /**
-         * Waits for a while and checks no broadcasts are received.
+         * Waits for a while and checks no broadcasts are received for the given session id.
          */
-        void assertNoBroadcastReceived() {
+        void assertNoBroadcastReceived(int expectedSessionId) {
             try {
                 // Sleep for a reasonable amount of time and check no broadcast is received
                 Thread.sleep(TimeUnit.SECONDS.toMillis(10));
             } catch (InterruptedException ignore) {
             }
             mContext.unregisterReceiver(this);
-            assertThat(mNumBroadcastReceived.get()).isEqualTo(0);
+            synchronized (mReceivedSessionIds) {
+                assertThat(mReceivedSessionIds).doesNotContain(expectedSessionId);
+            }
         }
     }
 

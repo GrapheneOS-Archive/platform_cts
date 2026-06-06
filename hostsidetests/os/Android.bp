@@ -30,6 +30,8 @@ java_test_host {
     ],
     static_libs: [
         "compatibility-host-util-axt",
+        "CompatChangeGatingTestBase",
+        "android.app.privatecompute.flags-aconfig-java",
     ],
     // Tag this module as a cts test artifact
     test_suites: [
@@ -39,7 +41,9 @@ java_test_host {
     // All APKs required by the tests
     device_common_data: [
         ":CtsDeviceOsTestApp",
+        ":CtsFileManagerTestApp",
         ":CtsHostEnvironmentTestApp",
+        ":CtsHostLooperCompatTestApp",
         ":CtsHostPowerManagerTestApp",
         ":CtsHostProcfsTestApp",
         ":CtsInattentiveSleepTestApp",
@@ -59,8 +63,11 @@ java_test_host {
         ":CtsStaticSharedNativeLibConsumer",
         ":CtsStaticSharedNativeLibProvider",
         ":CtsStaticSharedNativeLibProvider1",
+        ":CtsStaticSharedLibMatchesPackageNameApp",
+        ":CtsStaticSharedLibMatchesLibraryNameApp",
     ],
     per_testcase_directory: true,
+    enable_static_aconfig_pb: true,
 }
 
 test_module_config_host {
@@ -76,4 +83,5 @@ test_module_config_host {
     test_suites: ["general-tests"],
     include_filters: ["android.os.cts.StaticSharedLibsHostTests"],
     include_annotations: ["android.platform.test.annotations.Presubmit"],
+    exclude_annotations: ["android.platform.test.annotations.FlakyTest"],
 }

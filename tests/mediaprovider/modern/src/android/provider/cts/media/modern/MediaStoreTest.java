@@ -29,16 +29,12 @@ import static org.junit.Assume.assumeFalse;
 
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.FAV_API_EXCEPTION;
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.IS_CALL_SUCCESSFUL;
-import static src.android.provider.cts.media.modern.MediaStoreTestUtils.MEDIASTORE_MARK_FILE_AS_TRASHED_EXCEPTION;
-import static src.android.provider.cts.media.modern.MediaStoreTestUtils.callMarkFileAsRestored;
-import static src.android.provider.cts.media.modern.MediaStoreTestUtils.callTrashFile;
-import static src.android.provider.cts.media.modern.MediaStoreTestUtils.getFilesCountInDir;
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.markIsFavoriteStatus;
-import static src.android.provider.cts.media.modern.MediaStoreTestUtils.trashFileAndGetTrashedPath;
 
 import android.Manifest;
 import android.app.AppOpsManager;
 import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -49,8 +45,10 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.CancellationSignal;
+import android.os.Environment;
 import android.os.ParcelFileDescriptor;
 import android.os.Process;
+import android.os.SystemClock;
 import android.os.storage.StorageManager;
 import android.os.storage.StorageVolume;
 import android.platform.test.annotations.RequiresFlagsEnabled;
@@ -80,6 +78,10 @@ import org.junit.runners.Parameterized.Parameter;
 import org.junit.runners.Parameterized.Parameters;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.R)
@@ -468,12 +470,16 @@ public class MediaStoreTest {
 
         assertFalse(isImageMarkedFavorite(uri));
 
-        Bundle response = markIsFavoriteStatus(APP_A_HAS_R_M_I, uri, /* areFavorites */ true);
+        Bundle response =
+                markIsFavoriteStatus(
+                        APP_A_HAS_R_M_I, Collections.singletonList(uri), /* areFavorites */ true);
 
         assertTrue(response.getBoolean(IS_CALL_SUCCESSFUL));
         assertTrue(isImageMarkedFavorite(uri));
 
-        response = markIsFavoriteStatus(APP_A_HAS_R_M_I, uri, /* areFavorites */ false);
+        response =
+                markIsFavoriteStatus(
+                        APP_A_HAS_R_M_I, Collections.singletonList(uri), /* areFavorites */ false);
 
         assertTrue(response.getBoolean(IS_CALL_SUCCESSFUL));
         assertFalse(isImageMarkedFavorite(uri));
@@ -487,12 +493,16 @@ public class MediaStoreTest {
 
         assertFalse(isImageMarkedFavorite(uri));
 
-        Bundle response = markIsFavoriteStatus(APP_C_HAS_M_E_S, uri, /* areFavorites */ true);
+        Bundle response =
+                markIsFavoriteStatus(
+                        APP_C_HAS_M_E_S, Collections.singletonList(uri), /* areFavorites */ true);
 
         assertTrue(response.getBoolean(IS_CALL_SUCCESSFUL));
         assertTrue(isImageMarkedFavorite(uri));
 
-        response = markIsFavoriteStatus(APP_C_HAS_M_E_S, uri, /* areFavorites */ false);
+        response =
+                markIsFavoriteStatus(
+                        APP_C_HAS_M_E_S, Collections.singletonList(uri), /* areFavorites */ false);
 
         assertTrue(response.getBoolean(IS_CALL_SUCCESSFUL));
         assertFalse(isImageMarkedFavorite(uri));
@@ -505,7 +515,9 @@ public class MediaStoreTest {
 
         assertFalse(isImageMarkedFavorite(uri));
 
-        Bundle response = markIsFavoriteStatus(APP_B_NO_PERM, uri, /* areFavorites */ true);
+        Bundle response =
+                markIsFavoriteStatus(
+                        APP_B_NO_PERM, Collections.singletonList(uri), /* areFavorites */ true);
 
         assertFalse(response.getBoolean(IS_CALL_SUCCESSFUL));
         assertNotNull(response.getParcelable(FAV_API_EXCEPTION,
@@ -513,211 +525,181 @@ public class MediaStoreTest {
         assertFalse(isImageMarkedFavorite(uri));
     }
 
-    @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_TRASH_AND_RESTORE_BY_FILE_PATH_API)
-    public void testMarkFileAsTrashedAndRestored_onlyManageExternalStorage() throws Exception {
-        assumeFalse(MediaStore.VOLUME_EXTERNAL.equals(mVolumeName));
-
-        final String testDirectoryName = "test_media_dir_" + System.nanoTime();
-        final File downloadDir = MediaProviderTestUtils.stageDownloadDir(mVolumeName);
-        final File baseTestDirectory = new File(downloadDir, testDirectoryName);
-
-        final File nestedFolder = new File(baseTestDirectory, "nested_folder");
-        final File deeplyNestedFolder = new File(nestedFolder, "deeply_nested_folder");
-
-        final File trashedDir = new File(MediaProviderTestUtils.getVolumePath(mVolumeName),
-                ".trash-storage");
-
-        try {
-            deeplyNestedFolder.mkdirs(); // Create the necessary directories
-
-            final File testImageFile = new File(deeplyNestedFolder, "example_image.jpg");
-            MediaProviderTestUtils.stageFile(R.raw.lg_g4_iso_800_jpg, testImageFile);
-
-            // scan the file to ensure it's populated in the MediaStore
-            MediaProviderTestUtils.scanFile(testImageFile);
-
-            // before Trashing
-            // nestedFolder, deeplyNestedFolder, testImageFile -> 3 nonTrashedCount
-            // no trashed items -> 0 trashedCount
-            verifyFileCounts(
-                    "Before Trashing: All files should be non-trashed.",
-                    /* expectedNonTrashedCount */ 3,
-                    /* expectedTrashedCount */ 0,
-                    baseTestDirectory.getName());
-
-            // trashing deeplyNestedFolder
-            String trashedPath =
-                    trashFileAndGetTrashedPath(APP_C_HAS_M_E_S,
-                            deeplyNestedFolder.getAbsolutePath());
-
-            assertFalse("Original folder should not exist", deeplyNestedFolder.exists());
-
-            assertNotNull("Trashed path should not be null", trashedPath);
-
-
-            assertTrue("Trashed path should be inside .trash-storage",
-                    trashedPath.startsWith(trashedDir.getAbsolutePath()));
-
-            // Verify that the nested folder within .trash-storage exists
-            // The trashed path will look something like /volume/
-            // .trash-storage/Download/<testDirectoryName>/nested_folder/
-            // .trashed-<ts>-deeply_nested_folder
-            // So the parent folder will be the one holding the
-            // .trashed-<ts>-deeply_nested_folder, which is nested_folder.
-            // This 'nested_folder' should be directly inside the .trash-storage.
-            File trashedDownloadDir = new File(trashedDir, downloadDir.getName());
-            File trashedTestParentDir = new File(trashedDownloadDir, baseTestDirectory.getName());
-            File trashedNestedDir = new File(trashedTestParentDir, nestedFolder.getName());
-
-            assertTrue(trashedTestParentDir.getPath() + " should exist",
-                    trashedTestParentDir.exists());
-
-            assertTrue(trashedNestedDir.getPath() + " should exist",
-                    trashedNestedDir.exists());
-
-            // after Trashing, path should look like
-            // <volume>/.trash-storage/nested_folder/.trashed-<ts>-deeply_nested_folder/
-            // .trashed-<ts>-example_image
-            // nestedFolder, <volume>/.trash-storage/nested_folder -> 2 nonTrashedCount
-            // .trashed-<ts>-deeply_nested_folder, .trashed-<ts>-example_image -> 2 trashedCount
-            verifyFileCounts("After Trashing: Expected 2 non-trashed and 2 trashed items.",
-                    /* expectedNonTrashedCount */ 2,
-                    /* expectedTrashedCount */ 2,
-                    baseTestDirectory.getName());
-
-            // restore the trashed folder
-            // nestedFolder, deeplyNestedFolder, testImageFile -> 3 nonTrashedCount
-            // no trashed items -> 0 trashedCount
-            String restoredPath = callMarkFileAsRestored(APP_C_HAS_M_E_S, trashedPath);
-
-            assertFalse("Trashed path should not exist", new File(trashedPath).exists());
-
-            assertNotNull("Restored path should not be null", restoredPath);
-
-            assertEquals(
-                    "Original path should be equal to the Restored path",
-                    deeplyNestedFolder.getAbsolutePath(),
-                    restoredPath);
-
-            verifyFileCounts(
-                    "After Restoration: All files should be non-trashed again.",
-                    /* expectedNonTrashedCount */ 3,
-                    /* expectedTrashedCount */ 0,
-                    baseTestDirectory.getName());
-
-
-            // After restoration, the original directory should be restored, and the
-            // temporary parent folder created inside .trash-storage should be removed.
-            assertFalse(
-                    "Test parent folder in .trash-storage should no longer exist"
-                            + " after restoration",
-                    trashedTestParentDir.exists());
-
-            assertFalse(
-                    "Nested parent folder in .trash-storage/<testDirectoryName> should no"
-                            + " longer exist after restoration",
-                    trashedNestedDir.exists());
-        } finally {
-            // delete all test files
-            MediaProviderTestUtils.deleteContentsAndDir(baseTestDirectory);
-
-            // if present in .trash-storage
-            File trashedDownloadDir = new File(trashedDir, downloadDir.getName());
-            if (trashedDownloadDir.exists()) {
-                MediaProviderTestUtils.deleteContentsAndDir(trashedDownloadDir);
-            }
-        }
-    }
-
-    @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_TRASH_AND_RESTORE_BY_FILE_PATH_API)
-    public void testMarkFileAsTrashed_noPermission_throwsException() throws Exception {
-        assumeFalse(MediaStore.VOLUME_EXTERNAL.equals(mVolumeName));
-
-        final String testDirectoryName = "test_media_dir_" + System.nanoTime();
-        final File downloadDir = MediaProviderTestUtils.stageDownloadDir(mVolumeName);
-        final File baseTestDirectory = new File(downloadDir, testDirectoryName);
-
-        final File nestedFolder = new File(baseTestDirectory, "nested_folder");
-        final File deeplyNestedFolder = new File(nestedFolder, "deeply_nested_folder");
-
-        final File trashedDir = new File(MediaProviderTestUtils.getVolumePath(mVolumeName),
-                ".trash-storage");
-
-        try {
-            deeplyNestedFolder.mkdirs(); // Create the necessary directories
-
-            final File testImageFile = new File(deeplyNestedFolder, "example_image.jpg");
-            MediaProviderTestUtils.stageFile(R.raw.lg_g4_iso_800_jpg, testImageFile);
-
-            // scan the file to ensure it's populated in the MediaStore
-            MediaProviderTestUtils.scanFile(testImageFile);
-
-            // before Trashing
-            // nestedFolder, deeplyNestedFolder, testImageFile -> 3 nonTrashedCount
-            // no trashed items -> 0 trashedCount
-            verifyFileCounts(
-                    "Before Trashing: All files should be non-trashed.",
-                    /* expectedNonTrashedCount */ 3,
-                    /* expectedTrashedCount */ 0,
-                    baseTestDirectory.getName());
-
-            // trashing deeplyNestedFolder
-            Bundle bundle =
-                    callTrashFile(APP_B_NO_PERM, deeplyNestedFolder.getAbsolutePath());
-
-            assertNotNull(bundle.getParcelable(MEDIASTORE_MARK_FILE_AS_TRASHED_EXCEPTION,
-                    SecurityException.class));
-
-            // after Trashing failed, path should look like
-            // nestedFolder, deeplyNestedFolder, testImageFile -> 3 nonTrashedCount
-            // no trashed items -> 0 trashedCount
-            verifyFileCounts(
-                    "After Trashing Failed: All files should be non-trashed.",
-                    /* expectedNonTrashedCount */ 3,
-                    /* expectedTrashedCount */ 0,
-                    baseTestDirectory.getName());
-
-            assertTrue("Original nested folder should exist", nestedFolder.exists());
-            assertTrue("Original deeplyNestedFolder folder should exist",
-                    deeplyNestedFolder.exists());
-            assertTrue("Original file should exist", testImageFile.exists());
-
-        } finally {
-            // delete all test files
-            MediaProviderTestUtils.deleteContentsAndDir(baseTestDirectory);
-
-            // if present in .trash-storage
-            File trashedDownloadDir = new File(trashedDir, downloadDir.getName());
-            if (trashedDownloadDir.exists()) {
-                MediaProviderTestUtils.deleteContentsAndDir(trashedDownloadDir);
-            }
-        }
-    }
-
     /**
-     * Helper method to verify the file counts (non-trashed and trashed) in a given directory.
-     *
-     * @param message A descriptive message for the assertion.
-     * @param expectedNonTrashedCount The expected number of non-trashed items.
-     * @param expectedTrashedCount The expected number of trashed items.
-     * @param directoryName The name of the directory to check.
+     * Test to verify that multiple images can be marked as favorites and subsequently retrieved
+     * using the MATCH_ONLY filter.
      */
-    private void verifyFileCounts(
-            String message,
-            int expectedNonTrashedCount,
-            int expectedTrashedCount,
-            String directoryName)
-            throws Exception {
-        int actualNonTrashedCount =
-                getFilesCountInDir(APP_C_HAS_M_E_S, directoryName, MediaStore.MATCH_EXCLUDE);
-        int actualTrashedCount =
-                getFilesCountInDir(APP_C_HAS_M_E_S, directoryName, MediaStore.MATCH_ONLY);
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MARK_IS_FAVORITE_STATUS_API)
+    public void testMarkImagesAsFavorites_bulkOperation() throws Exception {
+        final int targetCount = 10;
+        final List<Uri> stagedUris = new ArrayList<>();
+        final ContentResolver resolver = mContext.getContentResolver();
+        final File downloadsDir = MediaProviderTestUtils.stageDownloadDir(mVolumeName);
 
-        assertEquals(
-                message + " (Non-trashed count)", expectedNonTrashedCount, actualNonTrashedCount);
-        assertEquals(message + " (Trashed count)", expectedTrashedCount, actualTrashedCount);
+        // 1. Stage images with unique names
+        for (int i = 0; i < targetCount; i++) {
+            File file = new File(downloadsDir, "a_" + SystemClock.elapsedRealtimeNanos() + ".jpg");
+            MediaProviderTestUtils.stageFile(R.raw.lg_g4_iso_800_jpg, file);
+            Uri uri = MediaProviderTestUtils.scanFile(file);
+            stagedUris.add(uri);
+        }
+
+        try {
+            // 2. Mark all staged images as favorites
+            Bundle response = markIsFavoriteStatus(APP_A_HAS_R_M_I, stagedUris, true);
+            assertTrue("Failed to mark URIs as favorite", response.getBoolean(IS_CALL_SUCCESSFUL));
+
+            // 3. Query for favorite images using the QUERY_ARG_MATCH_FAVORITE argument
+            Bundle queryArgs = new Bundle();
+            // MATCH_ONLY returns only items where IS_FAVORITE = 1
+            queryArgs.putInt(MediaStore.QUERY_ARG_MATCH_FAVORITE, MediaStore.MATCH_ONLY);
+
+            try (Cursor c = resolver.query(
+                    mExternalImages,
+                    new String[] {MediaStore.MediaColumns._ID},
+                    queryArgs,
+                    /* cancellationSignal */ null)) {
+
+                assertNotNull("Query result should not be null", c);
+                assertThat(c.getCount()).isAtLeast(targetCount);
+
+                Set<String> favoriteIds = new HashSet<>();
+                while (c.moveToNext()) {
+                    favoriteIds.add(c.getString(0));
+                }
+
+                // 4. Verify each staged URI exists in the returned favorite set
+                for (Uri uri : stagedUris) {
+                    assertThat(favoriteIds).contains(uri.getLastPathSegment());
+                }
+            }
+        } finally {
+            // 5. Cleanup: Delete staged files
+            for (Uri uri : stagedUris) {
+                resolver.delete(uri, null, null);
+            }
+        }
+    }
+
+    /** Verifies create, modify, trash/untrash, deletion of media files. */
+    @Test
+    public void testMediaOperations() throws Exception {
+        // Skip the test for the virtual aggregate "external" volume as it doesn't map to a physical
+        // directory path for staging files.
+        assumeFalse(MediaStore.VOLUME_EXTERNAL.equals(mVolumeName));
+
+        // 1. Image
+        verifyMediaOperations(
+                R.raw.lg_g4_iso_800_jpg,
+                "test_img.jpg",
+                MediaStore.MediaColumns.DATE_TAKEN,
+                Environment.DIRECTORY_DCIM + "/Camera");
+
+        // 2. Video
+        verifyMediaOperations(
+                R.raw.testvideo_meta,
+                "test_vid.mp4",
+                MediaStore.MediaColumns.DATE_TAKEN,
+                Environment.DIRECTORY_DCIM + "/Camera");
+
+        // 3. Audio
+        verifyMediaOperations(
+                R.raw.testmp3,
+                "test_aud.mp3",
+                MediaStore.MediaColumns.DURATION,
+                Environment.DIRECTORY_RECORDINGS);
+    }
+
+    private void verifyMediaOperations(
+            int resId, String fileName, String metadataColumn, String subDirectory)
+            throws Exception {
+        File root = MediaProviderTestUtils.getVolumePath(mVolumeName);
+        File dir = new File(root, subDirectory);
+        if (!dir.exists()) {
+            assertTrue("Failed to create directory: " + dir.getAbsolutePath(), dir.mkdirs());
+        }
+        File file = new File(dir, fileName);
+        MediaProviderTestUtils.stageFile(resId, file);
+        Uri uri = MediaStore.scanFile(mContentResolver, file);
+        assertNotNull("Failed to create file: " + fileName, uri);
+
+        File renamedFile = new File(dir, "modified_" + fileName);
+        try {
+            // 1. Verify Metadata
+            MediaProviderTestUtils.waitForIdle();
+            try (Cursor c =
+                    mContentResolver.query(
+                            uri,
+                            new String[] {metadataColumn},
+                            /* queryArgs= */ null,
+                            /* cancellationSignal= */ null)) {
+                assertTrue("Metadata not indexed for " + fileName, c.moveToFirst());
+                assertThat(c.getLong(0)).isGreaterThan(0);
+            }
+
+            // 2. Modify: Rename the file and verify
+            assertTrue("File rename failed: " + file.getPath(), file.renameTo(renamedFile));
+
+            // Force synchronous database update for FUSE rename interception
+            MediaStore.scanFile(mContentResolver, file); // Sync deletion of old path
+            // Sync insertion of new path
+            Uri renamedUri = MediaStore.scanFile(mContentResolver, renamedFile);
+            assertNotNull("Renamed file Uri is null", renamedUri);
+
+            try (Cursor c =
+                    mContentResolver.query(
+                            renamedUri,
+                            new String[] {MediaStore.MediaColumns.DISPLAY_NAME},
+                            /* queryArgs= */ null,
+                            /* cancellationSignal= */ null)) {
+                assertTrue("Failed to query renamed file's DISPLAY_NAME", c.moveToFirst());
+                assertEquals("modified_" + fileName, c.getString(0));
+            }
+
+            // 3. Trash and Untrash: Update via MediaStore, and verify via MediaStore IS_TRASHED
+            // column
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.IS_TRASHED, 1);
+            assertEquals(
+                    "Trash failed for " + fileName,
+                    1,
+                    mContentResolver.update(renamedUri, values, null));
+
+            try (Cursor c =
+                    mContentResolver.query(
+                            renamedUri,
+                            new String[] {MediaStore.MediaColumns.IS_TRASHED},
+                            /* queryArgs= */ null,
+                            /* cancellationSignal= */ null)) {
+                assertTrue("Failed to query trashed column", c.moveToFirst());
+                assertEquals(1, c.getInt(0));
+            }
+
+            values.put(MediaStore.MediaColumns.IS_TRASHED, 0);
+            assertEquals(
+                    "Untrash failed for " + fileName,
+                    1,
+                    mContentResolver.update(renamedUri, values, null));
+
+            try (Cursor c =
+                    mContentResolver.query(
+                            renamedUri,
+                            new String[] {MediaStore.MediaColumns.IS_TRASHED},
+                            /* queryArgs= */ null,
+                            /* cancellationSignal= */ null)) {
+                assertTrue("Failed to query untrashed column", c.moveToFirst());
+                assertEquals(0, c.getInt(0));
+            }
+
+            // 4. Verify Deletion
+            assertTrue("Failed to delete file via File API", renamedFile.delete());
+
+        } finally {
+            // Cleanup
+            file.delete();
+            renamedFile.delete();
+        }
     }
 
     private boolean isImageMarkedFavorite(Uri uri) {

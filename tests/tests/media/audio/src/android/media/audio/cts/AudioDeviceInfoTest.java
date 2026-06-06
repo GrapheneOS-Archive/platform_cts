@@ -22,7 +22,6 @@ import android.media.AudioDeviceInfo;
 import android.media.AudioDevicePort;
 import android.media.AudioFormat;
 import android.media.audio.Flags;
-import android.platform.test.annotations.AppModeSdkSandbox;
 
 import androidx.test.runner.AndroidJUnit4;
 
@@ -37,7 +36,6 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 @FrameworkSpecificTest
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 @RunWith(AndroidJUnit4.class)
 public class AudioDeviceInfoTest {
     private static final Set<Integer> INPUT_TYPES = Stream.of(
@@ -97,6 +95,17 @@ public class AudioDeviceInfoTest {
     {
         if (Flags.enableMultichannelGroupDevice()) {
             OUTPUT_TYPES.add(AudioDeviceInfo.TYPE_MULTICHANNEL_GROUP);
+        }
+
+        if (Flags.bleHearingAidDevice()) {
+            INPUT_TYPES.add(AudioDeviceInfo.TYPE_BLE_HEARING_AID);
+            OUTPUT_TYPES.add(AudioDeviceInfo.TYPE_BLE_HEARING_AID);
+        }
+
+        if (Flags.blePeripheralDevices()) {
+            INPUT_TYPES.add(AudioDeviceInfo.TYPE_BLE_CENTRAL);
+            INPUT_TYPES.add(AudioDeviceInfo.TYPE_BLE_CENTRAL_BROADCAST);
+            OUTPUT_TYPES.add(AudioDeviceInfo.TYPE_BLE_CENTRAL);
         }
     }
 

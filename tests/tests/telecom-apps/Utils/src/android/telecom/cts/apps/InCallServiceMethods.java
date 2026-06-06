@@ -16,6 +16,7 @@
 
 package android.telecom.cts.apps;
 
+import android.os.Bundle;
 import android.telecom.Call;
 
 import java.util.List;
@@ -32,9 +33,11 @@ public interface InCallServiceMethods {
 
     Call getLastAddedCall();
 
+    Bundle getLastAddedCallExtrasAtStart();
+
     int getCurrentCallCount();
 
     void setExpectedEvent(String callId, String event);
 
-    boolean waitOnExpectedEvent(String callId);
+    boolean waitOnExpectedEvent(String callId, long timeout);
 }

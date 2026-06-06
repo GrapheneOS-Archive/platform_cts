@@ -1,18 +1,15 @@
 per-file BitmapColorSpaceTest.java = file:platform/frameworks/native:/libs/shaders/OWNERS
+per-file BitmapPerfettoTest.java = shayba@google.com
+per-file BitmapService.java = shayba@google.com
 per-file ColorSpaceTest.java = file:platform/frameworks/native:/libs/shaders/OWNERS
-per-file FrameRateOverrideTest.java = adyabr@google.com, ramindani@google.com, rnlee@google.com
-per-file SetFrameRateTest.java = adyabr@google.com, ramindani@google.com, rnlee@google.com
+per-file FrameRateOverrideTest.java = adyabr@google.com, rnlee@google.com
+per-file SetFrameRateTest.java = adyabr@google.com, rnlee@google.com
 per-file GainmapTest.java = file:platform/frameworks/native:/libs/shaders/OWNERS
 per-file ImageDecoderTest.java =dichenzhang@google.com
 per-file ParcelableColorSpaceTest.java = file:platform/frameworks/native:/libs/shaders/OWNERS
 
 # Bug component: 484670
 per-file ColorTest.java = file:platform/frameworks/base:/core/java/android/content/theming/OWNERS
-per-file SystemPaletteTest.kt = file:platform/frameworks/base:/core/java/android/content/theming/OWNERS
-per-file DynamicColorsTest.kt = file:platform/frameworks/base:/core/java/android/content/theming/OWNERS
 
 # Bug template url: https://b.corp.google.com/issues/new?component=25699&template=183271 = per-file Typeface*.java
 per-file Typeface* = nona@google.com, haoyuchang@google.com, justinghan@google.com
-
-# Bug template url: https://b.corp.google.com/issues/new?component=122570&template=195524 = per-file Vulkan*.java
-per-file Vulkan*.java = ianelliott@google.com, cclao@google.com, cnorthrop@google.com, vantablack@google.com, chrisforbes@google.com

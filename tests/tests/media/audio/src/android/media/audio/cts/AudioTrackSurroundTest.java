@@ -18,17 +18,13 @@ package android.media.audio.cts;
 
 import android.annotation.RawRes;
 import android.content.Context;
-import android.content.pm.PackageManager;
-import android.content.res.AssetFileDescriptor;
-import android.content.res.Resources;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioProfile;
 import android.media.AudioTimestamp;
 import android.media.AudioTrack;
-import android.media.audio.cts.R;
-import android.platform.test.annotations.AppModeSdkSandbox;
+import android.media.cts.AudioHelper;
 import android.util.Log;
 
 import com.android.compatibility.common.util.CtsAndroidTestCase;
@@ -50,7 +46,6 @@ import java.util.Random;
 // sample rate based on the AudioTimestamps.
 
 @FrameworkSpecificTest
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 public class AudioTrackSurroundTest extends CtsAndroidTestCase {
     private static final String TAG = "AudioTrackSurroundTest";
 
@@ -299,6 +294,13 @@ public class AudioTrackSurroundTest extends CtsAndroidTestCase {
             // Use first and last timestamp to get the most accurate rate.
             AudioTimestamp first = mTimestamps.get(0);
             AudioTimestamp last = mTimestamps.get(mTimestamps.size() - 1);
+            if (AudioHelper.isDesktopDevice() || AudioHelper.isRelaxedTimingDevice()) {
+                // Use the fourth timestamps to get a more stable rate on desktop or virtual devices.
+                int size = mTimestamps.size();
+                assertTrue("expect at least 4 timestamps for desktop or virtual, got " + size,
+                        size >= 4);
+                first = mTimestamps.get(3);
+            }
             return calculateSampleRate(first, last);
         }
 

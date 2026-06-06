@@ -31,6 +31,9 @@ android_test {
         "android.test.base.stubs.test",
     ],
     static_libs: [
+        "android.app.privatecompute.flags-aconfig-java",
+        "android.app.flags-aconfig-java",
+        "bedstead",
         "compatibility-device-util-axt",
         "ctstestrunner-axt",
         "ctstestserver",
@@ -44,7 +47,10 @@ android_test {
     host_common_data: [
         ":CtsBackupHostTestCases",
     ],
-    srcs: ["src/**/*.java"],
+    srcs: [
+        "src/**/*.java",
+        "src/**/*.kt",
+    ],
     test_suites: [
         "cts",
         "general-tests",
@@ -57,12 +63,14 @@ android_test {
         ":CtsAppLocalesBackupApp1",
         ":CtsAppLocalesBackupApp2",
         ":CtsBackupRestoreEventLoggerApp",
+        ":CtsBackupAgentProcessPccApp",
         ":CtsFullBackupApp",
         ":CtsKeyValueBackupApp",
         ":CtsRestrictedModeOptedInApp",
         ":CtsRestrictedModeOptedOutApp",
         ":CtsRestrictedModeNoActionApp1",
         ":CtsRestrictedModeNoActionApp2",
+        ":CtsBackupFactoryApp",
     ],
     per_testcase_directory: true,
 }

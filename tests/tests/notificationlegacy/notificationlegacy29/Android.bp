@@ -21,10 +21,9 @@ android_test {
     name: "CtsLegacyNotification29TestCases",
     defaults: ["cts_defaults"],
     static_libs: [
-        "bedstead",
+        "bedstead-enterprise",
         "androidx.test.rules",
         "ctstestrunner-axt",
-        "androidx.test.rules",
         "junit",
         "permission-test-util-lib",
         "compatibility-device-util-axt",
@@ -32,6 +31,7 @@ android_test {
         "cts_app_test_shared_lib",
         "android.service.notification.flags-aconfig-java",
         "android.app.flags-aconfig-java",
+        "android.service.personalcontext.flags-aconfig-java",
     ],
     libs: [
         "android.test.runner.stubs.test",

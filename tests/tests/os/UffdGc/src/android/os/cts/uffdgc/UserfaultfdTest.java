@@ -19,7 +19,6 @@ package android.os.cts.uffdgc;
 import static org.junit.Assert.assertEquals;
 
 import android.os.Build.VERSION_CODES;
-import android.platform.test.annotations.AppModeSdkSandbox;
 
 import androidx.test.runner.AndroidJUnit4;
 
@@ -32,7 +31,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 public final class UserfaultfdTest {
 
   static {
@@ -45,6 +43,8 @@ public final class UserfaultfdTest {
               && ApiLevelUtil.isAtMost(VERSION_CODES.S_V2));
       Assume.assumeTrue("Skip userfaultfd tests on Automotive targets till S_V2", mShouldRunTest);
       Assume.assumeTrue("Skip userfaultfd tests on kernels lower than 5.4", confirmKernelVersion());
+      Assume.assumeFalse("Skip userfaultfd tests on targets with an emulated page size",
+                         isPageSizeEmulated());
   }
 
   // Test if a userfault from kernel-space fails or not. It is
@@ -87,6 +87,7 @@ public final class UserfaultfdTest {
     assertEquals(13, checkGetattr());
   }
 
+  private native boolean isPageSizeEmulated();
   private native boolean confirmKernelArch64bit();
   private native boolean confirmKernelVersion();
   private native int performKernelSpaceUffd();

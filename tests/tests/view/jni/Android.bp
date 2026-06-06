@@ -18,13 +18,7 @@ package {
 }
 
 cc_test_library {
-
     name: "libctsview_jni",
-
-    cflags: [
-        "-Werror",
-        "-Wno-error=deprecated-declarations",
-    ],
 
     gtest: false,
 
@@ -43,7 +37,5 @@ cc_test_library {
     ],
 
     stl: "c++_static",
-
     sdk_version: "current",
-
 }

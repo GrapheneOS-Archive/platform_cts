@@ -68,7 +68,6 @@ android.os.CancellationSignal
 android.os.IBinder
 android.os.Looper
 android.os.OutcomeReceiver
-android.security.AttestedKeyPair
 android.transition.Scene
 android.transition.TransitionManager
 android.util.Dumpable
@@ -123,3 +122,11 @@ android.content.pm.ArchivedPackageInfo
 android.telephony.euicc.EuiccManager
 android.media.projection.MediaProjection
 android.app.HandoffActivityDataRequestInfo
+android.content.Context.BindServiceFlags
+android.content.Context.UpdateBindingParams
+android.app.admin.MultiUserDeviceProvisioningParams
+android.app.admin.MultiUserManagedUserProvisioningParams
+android.app.admin.MultiUserManagedDeviceProvisioningParams
+android.app.admin.MultiuserDeviceProvisioningParams
+android.app.admin.MultiuserManagedUserProvisioningParams
+android.app.admin.MultiuserManagedDeviceProvisioningParams

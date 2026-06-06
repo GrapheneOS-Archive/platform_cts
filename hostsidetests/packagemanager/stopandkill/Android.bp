@@ -1,0 +1,100 @@
+// Copyright (C) 2025 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package {
+    default_team: "trendy_team_framework_android_packages",
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+java_defaults {
+    name: "cts_stopandkill_testapp_defaults",
+    defaults: ["cts_defaults"],
+    sdk_version: "test_current",
+    srcs: ["app/src/**/*.java"],
+    static_libs: [
+        "androidx.test.runner",
+        "androidx.test.core",
+        "ub-uiautomator",
+        "truth",
+    ],
+    optimize: {
+        enabled: false,
+    },
+    test_suites: ["device-tests"],
+}
+
+android_test_helper_app {
+    name: "CtsStopAndKillTestApp1",
+    defaults: ["cts_stopandkill_testapp_defaults"],
+    manifest: "app/AndroidManifest.xml",
+    package_name: "com.android.cts.stopandkillapp1",
+}
+
+android_test_helper_app {
+    name: "CtsStopAndKillTestApp2",
+    defaults: ["cts_stopandkill_testapp_defaults"],
+    manifest: "app/AndroidManifest.xml",
+    package_name: "com.android.cts.stopandkillapp2",
+}
+
+android_test_helper_app {
+    name: "CtsStopAndKillTestApp3",
+    defaults: ["cts_stopandkill_testapp_defaults"],
+    manifest: "app/AndroidManifest.xml",
+    package_name: "com.android.cts.stopandkillapp3",
+}
+
+android_test_helper_app {
+    name: "CtsStopAndKillSharedUidApp1",
+    defaults: ["cts_stopandkill_testapp_defaults"],
+    manifest: "app/AndroidManifest_shared_uid.xml",
+    package_name: "com.android.cts.stopandkillsharedapp1",
+}
+
+android_test_helper_app {
+    name: "CtsStopAndKillSharedUidApp2",
+    defaults: ["cts_stopandkill_testapp_defaults"],
+    manifest: "app/AndroidManifest_shared_uid.xml",
+    package_name: "com.android.cts.stopandkillsharedapp2",
+}
+
+java_test_host {
+    name: "CtsStopAndKillHostTest",
+    defaults: ["cts_defaults"],
+    srcs: ["src/**/*.java"],
+    test_suites: [
+        "cts",
+        "general-tests",
+    ],
+    device_common_data: [
+        ":CtsStopAndKillTestApp1",
+        ":CtsStopAndKillTestApp2",
+        ":CtsStopAndKillTestApp3",
+        ":CtsStopAndKillSharedUidApp1",
+        ":CtsStopAndKillSharedUidApp2",
+    ],
+    libs: [
+        "cts-tradefed",
+        "tradefed",
+        "compatibility-host-util",
+        "truth",
+    ],
+    static_libs: [
+        "com.android.internal.pm.pkg.component.flags-aconfig-java-host",
+        "com.android.window.flags.window-aconfig-java-host",
+        "cts-statsd-atom-host-test-utils",
+        "flag-junit-host",
+    ],
+    enable_static_aconfig_pb: true,
+}

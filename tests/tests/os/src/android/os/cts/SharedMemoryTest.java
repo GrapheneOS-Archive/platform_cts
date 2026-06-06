@@ -35,6 +35,8 @@ import android.os.IBinder;
 import android.os.RemoteException;
 import android.os.SharedMemory;
 import android.platform.test.annotations.AppModeSdkSandbox;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.system.ErrnoException;
 import android.system.OsConstants;
 
@@ -46,6 +48,7 @@ import com.google.common.util.concurrent.AbstractFuture;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -63,6 +66,9 @@ public class SharedMemoryTest {
     static {
         System.loadLibrary("ctsos_jni");
     }
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private Instrumentation mInstrumentation;
     private Intent mRemoteIntent;
@@ -259,6 +265,26 @@ public class SharedMemoryTest {
             buffer = sharedMemory.mapReadOnly();
             assertTrue(buffer.isReadOnly());
             buffer.put(0, (byte) 0);
+        }
+    }
+
+    @Test
+    public void testIsRegionReadOnly() throws RemoteException, ErrnoException {
+        boolean pccEnabled = false;
+        try {
+            pccEnabled = com.android.libcore.Flags.enablePccFrameworkSupport();
+        } catch (NoSuchMethodError e) {
+            // Flag not present on device, assume false
+        }
+        org.junit.Assume.assumeTrue(pccEnabled);
+
+        try (SharedMemory sharedMemory = SharedMemory.create(null, 1)) {
+            mRemote.setup(sharedMemory, PROT_READ | PROT_WRITE);
+            assertFalse(mRemote.isRegionReadOnly());
+
+            sharedMemory.setProtect(PROT_READ);
+            mRemote.setup(sharedMemory, PROT_READ);
+            assertTrue(mRemote.isRegionReadOnly());
         }
     }
 }

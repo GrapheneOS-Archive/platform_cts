@@ -27,7 +27,6 @@ import static org.junit.Assert.fail;
 import android.os.Bundle;
 import android.os.LocaleList;
 import android.os.Parcel;
-import android.platform.test.annotations.AppModeSdkSandbox;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -63,7 +62,6 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 @SmallTest
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 public final class EditorInfoTest {
 
     @Rule
@@ -420,6 +418,42 @@ public final class EditorInfoTest {
         assertEquals(expectedSurroundingText.getSelectionStart(),
                 surroundingText.getSelectionStart());
         assertEquals(expectedSurroundingText.getSelectionEnd(), surroundingText.getSelectionEnd());
+    }
+
+    @ApiTest(
+            apis = {
+                "android.view.inputmethod.EditorInfo#isWritingToolsEnabled",
+                "android.view.inputmethod.EditorInfo#setWritingToolsEnabled"
+            })
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_WRITING_TOOLS)
+    public void testWritingToolsEnabled() {
+        EditorInfo info = new EditorInfo();
+        assertTrue(info.isWritingToolsEnabled());
+
+        info.setWritingToolsEnabled(false);
+        assertFalse(info.isWritingToolsEnabled());
+
+        Parcel p = Parcel.obtain();
+        info.writeToParcel(p, 0 /* flags */);
+        p.setDataPosition(0);
+        EditorInfo targetInfo = EditorInfo.CREATOR.createFromParcel(p);
+        p.recycle();
+
+        assertEquals(info.isWritingToolsEnabled(), targetInfo.isWritingToolsEnabled());
+        assertFalse(targetInfo.isWritingToolsEnabled());
+
+        info.setWritingToolsEnabled(true);
+        assertTrue(info.isWritingToolsEnabled());
+
+        p = Parcel.obtain();
+        info.writeToParcel(p, 0 /* flags */);
+        p.setDataPosition(0);
+        targetInfo = EditorInfo.CREATOR.createFromParcel(p);
+        p.recycle();
+
+        assertEquals(info.isWritingToolsEnabled(), targetInfo.isWritingToolsEnabled());
+        assertTrue(targetInfo.isWritingToolsEnabled());
     }
 
     private static void assertExpectedTextLength(EditorInfo editorInfo,

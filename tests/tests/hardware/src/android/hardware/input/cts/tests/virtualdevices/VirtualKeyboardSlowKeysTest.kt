@@ -37,7 +37,8 @@ import org.junit.runner.RunWith
 @RequiresFlagsEnabled(com.android.hardware.input.Flags.FLAG_DISABLE_SETTINGS_FOR_VIRTUAL_DEVICES)
 class VirtualKeyboardSlowKeysTest : VirtualDeviceSettingTestCase() {
 
-    @get:Rule val checkFlagRule = DeviceFlagsValueProvider.createCheckFlagsRule()
+    @get:Rule
+    val checkFlagRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     private val context = getInstrumentation().targetContext
     private var existingSlowKeysThreshold = 0
@@ -46,7 +47,7 @@ class VirtualKeyboardSlowKeysTest : VirtualDeviceSettingTestCase() {
     override fun onSetupSetting() {
         mRule.runWithTemporaryPermission({
             existingSlowKeysThreshold = InputSettings.getAccessibilitySlowKeysThreshold(context)
-            InputSettings.setAccessibilitySlowKeysThreshold(context, Slow_KEYS_THRESHOLD)
+            InputSettings.setAccessibilitySlowKeysThreshold(context, SLOW_KEYS_THRESHOLD)
         }, Manifest.permission.INTERACT_ACROSS_USERS_FULL)
     }
 
@@ -64,7 +65,7 @@ class VirtualKeyboardSlowKeysTest : VirtualDeviceSettingTestCase() {
     }
 
     @Test
-    fun virtualKeyboard_shouldNotApplyBounceKeysFilter() {
+    fun virtualKeyboard_shouldNotApplySlowKeysFilter() {
         virtualKeyboard.sendKeyEvent(
             VirtualKeyEvent.Builder()
                 .setKeyCode(KeyEvent.KEYCODE_A)
@@ -93,6 +94,6 @@ class VirtualKeyboardSlowKeysTest : VirtualDeviceSettingTestCase() {
 
     companion object {
         private const val DEVICE_NAME = "CtsVirtualKeyboardTestDevice"
-        private const val Slow_KEYS_THRESHOLD = 5000
+        private const val SLOW_KEYS_THRESHOLD = 5000
     }
 }

@@ -29,12 +29,14 @@ android_test_helper_app {
         "ctstestrunner-axt",
     ],
     sdk_version: "test_current",
-    min_sdk_version: "19",
+    min_sdk_version: "23",
     // tag this module as a cts test artifact
     test_suites: [
         "arcts",
-        "cts",
         "general-tests",
         "mts-permission",
     ],
+    lint: {
+        baseline_filename: "lint-baseline.xml",
+    },
 }

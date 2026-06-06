@@ -54,6 +54,9 @@ import com.android.cts.input.ConfigurationItem;
 import com.android.cts.input.InputJsonParser;
 import com.android.cts.input.UinputDevice;
 import com.android.cts.input.UinputRegisterCommand;
+import com.android.cts.mockime.ImeSettings;
+import com.android.cts.mockime.MockImeSession;
+import com.android.hardware.input.Flags;
 
 import org.junit.After;
 import org.junit.Before;
@@ -91,69 +94,60 @@ public class InputDeviceKeyLayoutMapTest {
     private static final int GOOGLE_VIRTUAL_KEYBOARD_ID = 0x001f;
     private static final int POLL_EVENT_TIMEOUT_SECONDS = 5;
 
-    private static final Set<String> NEW_KEYS = new HashSet<>(Arrays.asList(
-            "DICTATE",
-            "NEW",
-            "CLOSE",
-            "DO_NOT_DISTURB",
-            "PRINT",
-            "LOCK",
-            "FULLSCREEN",
-            "F13",
-            "F14",
-            "F15",
-            "F16",
-            "F17",
-            "F18",
-            "F19",
-            "F20",
-            "F21",
-            "F22",
-            "F23",
-            "F24"
-    ));
+    private static final Set<String> NEW_KEYS =
+            new HashSet<>(
+                    Arrays.asList(
+                            // List of 26Q3 flagged keys.
+                            "CONTEXTUAL_QUERY",
+                            // List of 26Q2 flagged keys.
+                            "ACCESSIBILITY",
+                            "CONTEXTUAL_INSERT"));
 
-    private static final Set<String> EXCLUDED_KEYS = new HashSet<>(Arrays.asList(
-            // Meta control keys.
-            "META_LEFT",
-            "META_RIGHT",
-            // KeyEvents not delivered to apps.
-            "APP_SWITCH",
-            "ASSIST",
-            "BACK",
-            "BRIGHTNESS_DOWN",
-            "BRIGHTNESS_UP",
-            "HOME",
-            "KEYBOARD_BACKLIGHT_DOWN",
-            "KEYBOARD_BACKLIGHT_TOGGLE",
-            "KEYBOARD_BACKLIGHT_UP",
-            "LANGUAGE_SWITCH",
-            "MACRO_1",
-            "MACRO_2",
-            "MACRO_3",
-            "MACRO_4",
-            "MUTE",
-            "NOTIFICATION",
-            "POWER",
-            "RECENT_APPS",
-            "SCREENSHOT",
-            "SEARCH",
-            "SLEEP",
-            "SOFT_SLEEP",
-            "STYLUS_BUTTON_TERTIARY",
-            "STYLUS_BUTTON_PRIMARY",
-            "STYLUS_BUTTON_SECONDARY",
-            "SYSRQ",
-            "WAKEUP",
-            "VOICE_ASSIST",
-            // Keys that cause the test activity to lose focus
-            "CALCULATOR",
-            "CALENDAR",
-            "CONTACTS",
-            "ENVELOPE",
-            "EXPLORER",
-            "MUSIC"
-    ));
+    private static final Set<String> EXCLUDED_KEYS =
+            new HashSet<>(
+                    Arrays.asList(
+                            // Meta control keys.
+                            "META_LEFT",
+                            "META_RIGHT",
+                            // KeyEvents not delivered to apps.
+                            "ACCESSIBILITY",
+                            "APP_SWITCH",
+                            "ASSIST",
+                            "BACK",
+                            "BRIGHTNESS_DOWN",
+                            "BRIGHTNESS_UP",
+                            "FULLSCREEN",
+                            "HOME",
+                            "KEYBOARD_BACKLIGHT_DOWN",
+                            "KEYBOARD_BACKLIGHT_TOGGLE",
+                            "KEYBOARD_BACKLIGHT_UP",
+                            "LANGUAGE_SWITCH",
+                            "LOCK",
+                            "MACRO_1",
+                            "MACRO_2",
+                            "MACRO_3",
+                            "MACRO_4",
+                            "MUTE",
+                            "NOTIFICATION",
+                            "POWER",
+                            "RECENT_APPS",
+                            "SCREENSHOT",
+                            "SEARCH",
+                            "SLEEP",
+                            "SOFT_SLEEP",
+                            "STYLUS_BUTTON_TERTIARY",
+                            "STYLUS_BUTTON_PRIMARY",
+                            "STYLUS_BUTTON_SECONDARY",
+                            "SYSRQ",
+                            "WAKEUP",
+                            "VOICE_ASSIST",
+                            // Keys that cause the test activity to lose focus
+                            "CALCULATOR",
+                            "CALENDAR",
+                            "CONTACTS",
+                            "ENVELOPE",
+                            "EXPLORER",
+                            "MUSIC"));
 
     // List of key codes that are not supported for visible background users by PhoneWindowManager.
     private static final Set<String> KEYS_UNSUPPORTED_FOR_VISIBLE_BACKGROUND_USERS =
@@ -170,6 +164,7 @@ public class InputDeviceKeyLayoutMapTest {
     private UserHelper mUserHelper;
     private boolean mIsLeanback;
     private boolean mVolumeKeysHandledInWindowManager;
+    private MockImeSession mMockImeSession;
 
     private static native Map<String, Integer> nativeLoadKeyLayout(String genericKeyLayout);
 
@@ -190,8 +185,18 @@ public class InputDeviceKeyLayoutMapTest {
     @Before
     public void setup() {
         mInstrumentation = InstrumentationRegistry.getInstrumentation();
-        WindowUtil.waitForFocus(mActivityRule.getActivity());
         Context context = mInstrumentation.getTargetContext();
+
+        // Initialize MockImeSession before the activity gains focus.
+        try {
+            mMockImeSession =
+                    MockImeSession.create(
+                            context, mInstrumentation.getUiAutomation(), new ImeSettings.Builder());
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+
+        WindowUtil.waitForFocus(mActivityRule.getActivity());
         mParser = new InputJsonParser(context);
         mWindowManager = context.getSystemService(WindowManager.class);
         mIsLeanback = context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
@@ -215,6 +220,13 @@ public class InputDeviceKeyLayoutMapTest {
         if (mUinputDevice != null) {
             mUinputDevice.close();
         }
+        if (mMockImeSession != null) {
+            try {
+                mMockImeSession.close();
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        }
     }
 
     /**
@@ -228,9 +240,14 @@ public class InputDeviceKeyLayoutMapTest {
 
     private void assertReceivedKeyEvent(int action, int keyCode) {
         KeyEvent receivedKeyEvent = getKeyEvent();
-        assertNotNull("Did not receive " + KeyEvent.keyCodeToString(keyCode), receivedKeyEvent);
-        assertEquals(action, receivedKeyEvent.getAction());
-        assertEquals(keyCode, receivedKeyEvent.getKeyCode());
+        String keyCodeString = KeyEvent.keyCodeToString(keyCode);
+        assertNotNull("Did not receive " + keyCodeString, receivedKeyEvent);
+        assertEquals(
+                "Received key event with unexpected key code", keyCode,
+                receivedKeyEvent.getKeyCode());
+        assertEquals(
+                "Received key event with unexpected action for key code " + keyCodeString,
+                action, receivedKeyEvent.getAction());
     }
 
     private UinputRegisterCommand createDeviceRegisterCommand() {
@@ -313,7 +330,10 @@ public class InputDeviceKeyLayoutMapTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(com.android.hardware.input.Flags.FLAG_ENABLE_NEW_25Q2_KEYCODES)
+    @RequiresFlagsEnabled({
+        Flags.FLAG_ENABLE_NEW_26Q2_KEYCODES,
+        Flags.FLAG_ENABLE_NEW_26Q3_KEYCODES,
+    })
     public void testNewKeycodes() {
         for (Map.Entry<String, Integer> entry : mKeyLayout.entrySet()) {
             if (!NEW_KEYS.contains(entry.getKey())) {
@@ -324,9 +344,9 @@ public class InputDeviceKeyLayoutMapTest {
             final int evKey = entry.getValue();
             final int keyCode = KeyEvent.keyCodeFromString(label);
 
-            if (!isForwardedToApps(keyCode) || keyCode == KeyEvent.KEYCODE_LOCK
-                    || keyCode == KeyEvent.KEYCODE_FULLSCREEN
-                    || keyCode == KeyEvent.KEYCODE_DO_NOT_DISTURB) {
+            if (!isForwardedToApps(keyCode)
+                    || keyCode == KeyEvent.KEYCODE_CONTEXTUAL_QUERY
+                    || keyCode == KeyEvent.KEYCODE_ACCESSIBILITY) {
                 continue;
             }
 

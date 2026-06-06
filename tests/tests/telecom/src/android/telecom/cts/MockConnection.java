@@ -50,6 +50,7 @@ public class MockConnection extends Connection {
     public static final int ON_CALL_FILTERING_COMPLETED = 11;
     public static final int ON_ANSWER_CALLED = 12;
     public static final int ON_ANSWER_VIDEO_CALLED = 13;
+    public static final int ON_TRANSFER = 14;
 
     private CallAudioState mCallAudioState =
             new CallAudioState(false, CallAudioState.ROUTE_EARPIECE, ROUTE_EARPIECE | ROUTE_SPEAKER);
@@ -62,10 +63,12 @@ public class MockConnection extends Connection {
     private RemoteConnection mRemoteConnection = null;
     private RttTextStream mRttTextStream;
     private final TestUtils.InvokeCounter mConnectionOnCallEndpointChangedCounter =
-            new TestUtils.InvokeCounter("ConnectionOnCallEndpointChanged");;
+            new TestUtils.InvokeCounter("ConnectionOnCallEndpointChanged");
+    private final TestUtils.InvokeCounter mOnCallAudioStateChanged =
+            new TestUtils.InvokeCounter("mOnCallAudioStateChanged");
     private boolean mAutoDestroy = true;
 
-    private SparseArray<InvokeCounter> mInvokeCounterMap = new SparseArray<>(13);
+    private SparseArray<InvokeCounter> mInvokeCounterMap = new SparseArray<>(14);
 
     @Override
     public void onAnswer() {
@@ -108,12 +111,24 @@ public class MockConnection extends Connection {
 
     @Override
     public void onReject(String reason) {
-        super.onReject();
+        super.onReject(reason);
         setDisconnected(new DisconnectCause(DisconnectCause.REJECTED, reason));
         if (mRemoteConnection != null) {
             mRemoteConnection.reject();
         }
         if (mAutoDestroy) destroy();
+    }
+
+    @Override
+    public void onTransfer(Uri number, boolean isConfirmationRequired) {
+        super.onTransfer(number, isConfirmationRequired);
+        getInvokeCounter(ON_TRANSFER).invoke(number, isConfirmationRequired);
+    }
+
+    @Override
+    public void onTransfer(Connection otherConnection) {
+        super.onTransfer(otherConnection);
+        getInvokeCounter(ON_TRANSFER).invoke(otherConnection);
     }
 
     @Override
@@ -176,6 +191,7 @@ public class MockConnection extends Connection {
     public void onCallAudioStateChanged(CallAudioState state) {
         super.onCallAudioStateChanged(state);
         mCallAudioState = state;
+        mOnCallAudioStateChanged.invoke(state);
         if (mRemoteConnection != null) {
             mRemoteConnection.setCallAudioState(state);
         }
@@ -275,6 +291,8 @@ public class MockConnection extends Connection {
 
     @Override
     public void onDeflect(Uri address) {
+        // Required for API coverage.
+        super.onDeflect(address);
         if (mInvokeCounterMap.get(ON_DEFLECT) != null) {
             mInvokeCounterMap.get(ON_DEFLECT).invoke(address);
         }
@@ -292,6 +310,8 @@ public class MockConnection extends Connection {
     @Override
     public void onCallFilteringCompleted(
             Connection.CallFilteringCompletionInfo callFilteringCompletionInfo) {
+        // Required for API coverage purposes.
+        super.onCallFilteringCompleted(callFilteringCompletionInfo);
         getInvokeCounter(ON_CALL_FILTERING_COMPLETED).invoke(callFilteringCompletionInfo);
 
         if (mRemoteConnection != null) {
@@ -400,6 +420,10 @@ public class MockConnection extends Connection {
         return mConnectionOnCallEndpointChangedCounter;
     }
 
+    public TestUtils.InvokeCounter getOnCallAudioStateChangedCounter() {
+        return mOnCallAudioStateChanged;
+    }
+
     private static String getCounterLabel(int counterIndex) {
         switch (counterIndex) {
             case ON_POST_DIAL_WAIT:
@@ -420,6 +444,8 @@ public class MockConnection extends Connection {
                 return "onDeflect";
             case ON_SILENCE:
                 return "onSilence";
+            case ON_TRANSFER:
+                return "onTransfer";
             case ON_ADD_CONFERENCE_PARTICIPANTS:
                 return "onAddConferenceParticipants";
             default:

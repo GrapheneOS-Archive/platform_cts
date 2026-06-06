@@ -25,6 +25,10 @@
 
     <application android:requestLegacyExternalStorage="true">
         <uses-library android:name="android.test.runner"/>
+
+        <!-- Set FreeType as the text rendering backend until the feature is fully released. -->
+        <meta-data android:name="android.graphics.text_renderer" android:value="1" />
+
         <activity android:name=".ThemeDeviceActivity"
              android:screenOrientation="portrait"
              android:exported="true">

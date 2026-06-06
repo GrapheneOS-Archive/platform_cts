@@ -36,6 +36,8 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.provider.Settings;
 import android.view.Display;
 import android.view.ViewConfiguration;
+import android.virtualdevice.cts.applaunch.AppComponents.EmptyActivity;
+import android.virtualdevice.cts.applaunch.AppComponents.SecondActivity;
 import android.virtualdevice.cts.common.VirtualDeviceRule;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -69,8 +71,8 @@ public class VirtualDeviceViewConfigurationTest {
                         VirtualDeviceRule.createTrustedVirtualDisplayConfigBuilder());
         int displayId = virtualDisplay.getDisplay().getDisplayId();
 
-        // Launch the activity on the virtual device and verify that we get the default values.
-        Activity vdActivity = mRule.startActivityOnDisplaySync(displayId, Activity.class);
+        // Launch an activity on the virtual device and verify that we get the default values.
+        Activity vdActivity = mRule.startActivityOnDisplaySync(displayId, SecondActivity.class);
         ViewConfiguration vdViewconfiguration = ViewConfiguration.get(vdActivity);
         assertEquals(
                 defaultViewconfiguration.getTapTimeoutMillis(),
@@ -105,25 +107,21 @@ public class VirtualDeviceViewConfigurationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        Flags.FLAG_VIEWCONFIGURATION_APIS,
-        Flags.FLAG_DEVICE_AWARE_SETTINGS_OVERRIDE
-    })
-    public void getLongPressTimeoutMillis_afterSettingChange_returnsNewValueOnVirtualDevice()
-            throws Exception {
+    @RequiresFlagsEnabled(Flags.FLAG_VIEWCONFIGURATION_APIS)
+    public void getLongPressTimeoutMillis_afterSettingChange_returnsNewValueOnVirtualDevice() {
         verifyNewValueAfterSettingChange(
-                Settings.Secure.LONG_PRESS_TIMEOUT, ViewConfiguration::getLongPressTimeoutMillis);
+                UserHandle.of(UserHandle.myUserId()),
+                Settings.Secure.LONG_PRESS_TIMEOUT,
+                ViewConfiguration::getLongPressTimeoutMillis);
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        Flags.FLAG_VIEWCONFIGURATION_APIS,
-        Flags.FLAG_DEVICE_AWARE_SETTINGS_OVERRIDE
-    })
-    public void getMultiPressTimeoutMillis_afterSettingChange_returnsNewValueOnVirtualDevice()
-            throws Exception {
+    @RequiresFlagsEnabled(Flags.FLAG_VIEWCONFIGURATION_APIS)
+    public void getMultiPressTimeoutMillis_afterSettingChange_returnsNewValueOnVirtualDevice() {
         verifyNewValueAfterSettingChange(
-                Settings.Secure.MULTI_PRESS_TIMEOUT, ViewConfiguration::getMultiPressTimeoutMillis);
+                UserHandle.of(UserHandle.myUserId()),
+                Settings.Secure.MULTI_PRESS_TIMEOUT,
+                ViewConfiguration::getMultiPressTimeoutMillis);
     }
 
     @Test
@@ -143,11 +141,11 @@ public class VirtualDeviceViewConfigurationTest {
                                 .setTapTimeoutDuration(Duration.ofMillis(overriddenValue))
                                 .build());
 
-        // Launch the activity on the virtual device and verify that we get the overridden value.
-        activity = mRule.startActivityOnDisplaySync(displayId, Activity.class);
+        // Launch an activity on the virtual device and verify that we get the overridden value.
+        activity = mRule.startActivityOnDisplaySync(displayId, SecondActivity.class);
         assertEquals(overriddenValue, ViewConfiguration.get(activity).getTapTimeoutMillis());
-        // Launch the activity on the default device and verify that we get the default value.
-        activity = mRule.startActivityOnDisplaySync(Display.DEFAULT_DISPLAY, Activity.class);
+        // Launch an activity on the default device and verify that we get the default value.
+        activity = mRule.startActivityOnDisplaySync(Display.DEFAULT_DISPLAY, EmptyActivity.class);
         assertEquals(valueOnDefaultDevice, ViewConfiguration.get(activity).getTapTimeoutMillis());
     }
 
@@ -168,20 +166,17 @@ public class VirtualDeviceViewConfigurationTest {
                                 .setDoubleTapTimeoutDuration(Duration.ofMillis(overriddenValue))
                                 .build());
 
-        // Launch the activity on the virtual device and verify that we get the overridden value.
-        activity = mRule.startActivityOnDisplaySync(displayId, Activity.class);
+        // Launch an activity on the virtual device and verify that we get the overridden value.
+        activity = mRule.startActivityOnDisplaySync(displayId, SecondActivity.class);
         assertEquals(overriddenValue, ViewConfiguration.get(activity).getDoubleTapTimeoutMillis());
-        // Launch the activity on the default device and verify that we get the default value.
-        activity = mRule.startActivityOnDisplaySync(Display.DEFAULT_DISPLAY, Activity.class);
+        // Launch an activity on the default device and verify that we get the default value.
+        activity = mRule.startActivityOnDisplaySync(Display.DEFAULT_DISPLAY, EmptyActivity.class);
         assertEquals(
                 valueOnDefaultDevice, ViewConfiguration.get(activity).getDoubleTapTimeoutMillis());
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        Flags.FLAG_VIEWCONFIGURATION_APIS,
-        Flags.FLAG_DEVICE_AWARE_SETTINGS_OVERRIDE
-    })
+    @RequiresFlagsEnabled(Flags.FLAG_VIEWCONFIGURATION_APIS)
     public void getLongPressTimeoutMillis_customValueOnVirtualDevice() {
         Activity activity =
                 mRule.startActivityOnDisplaySync(Display.DEFAULT_DISPLAY, Activity.class);
@@ -194,20 +189,17 @@ public class VirtualDeviceViewConfigurationTest {
                                 .setLongPressTimeoutDuration(Duration.ofMillis(overriddenValue))
                                 .build());
 
-        // Launch the activity on the virtual device and verify that we get the overridden value.
-        activity = mRule.startActivityOnDisplaySync(displayId, Activity.class);
+        // Launch an activity on the virtual device and verify that we get the overridden value.
+        activity = mRule.startActivityOnDisplaySync(displayId, SecondActivity.class);
         assertEquals(overriddenValue, ViewConfiguration.get(activity).getLongPressTimeoutMillis());
-        // Launch the activity on the default device and verify that we get the default value.
-        activity = mRule.startActivityOnDisplaySync(Display.DEFAULT_DISPLAY, Activity.class);
+        // Launch an activity on the default device and verify that we get the default value.
+        activity = mRule.startActivityOnDisplaySync(Display.DEFAULT_DISPLAY, EmptyActivity.class);
         assertEquals(
                 valueOnDefaultDevice, ViewConfiguration.get(activity).getLongPressTimeoutMillis());
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        Flags.FLAG_VIEWCONFIGURATION_APIS,
-        Flags.FLAG_DEVICE_AWARE_SETTINGS_OVERRIDE
-    })
+    @RequiresFlagsEnabled(Flags.FLAG_VIEWCONFIGURATION_APIS)
     public void getMultiPressTimeoutMillis_customValueOnVirtualDevice() {
         Activity activity =
                 mRule.startActivityOnDisplaySync(Display.DEFAULT_DISPLAY, Activity.class);
@@ -220,11 +212,11 @@ public class VirtualDeviceViewConfigurationTest {
                                 .setMultiPressTimeoutDuration(Duration.ofMillis(overriddenValue))
                                 .build());
 
-        // Launch the activity on the virtual device and verify that we get the overridden value.
-        activity = mRule.startActivityOnDisplaySync(displayId, Activity.class);
+        // Launch an activity on the virtual device and verify that we get the overridden value.
+        activity = mRule.startActivityOnDisplaySync(displayId, SecondActivity.class);
         assertEquals(overriddenValue, ViewConfiguration.get(activity).getMultiPressTimeoutMillis());
-        // Launch the activity on the default device and verify that we get the default value.
-        activity = mRule.startActivityOnDisplaySync(Display.DEFAULT_DISPLAY, Activity.class);
+        // Launch an activity on the default device and verify that we get the default value.
+        activity = mRule.startActivityOnDisplaySync(Display.DEFAULT_DISPLAY, EmptyActivity.class);
         assertEquals(
                 valueOnDefaultDevice, ViewConfiguration.get(activity).getMultiPressTimeoutMillis());
     }
@@ -247,12 +239,12 @@ public class VirtualDeviceViewConfigurationTest {
                                 .setScrollFriction(overriddenValue)
                                 .build());
 
-        // Launch the activity on the virtual device and verify that we get the overridden value.
-        activity = mRule.startActivityOnDisplaySync(displayId, Activity.class);
+        // Launch an activity on the virtual device and verify that we get the overridden value.
+        activity = mRule.startActivityOnDisplaySync(displayId, SecondActivity.class);
         assertEquals(
                 overriddenValue, ViewConfiguration.get(activity).getScrollFrictionAmount(), DELTA);
-        // Launch the activity on the default device and verify that we get the default value.
-        activity = mRule.startActivityOnDisplaySync(Display.DEFAULT_DISPLAY, Activity.class);
+        // Launch an activity on the default device and verify that we get the default value.
+        activity = mRule.startActivityOnDisplaySync(Display.DEFAULT_DISPLAY, EmptyActivity.class);
         assertEquals(
                 valueOnDefaultDevice,
                 ViewConfiguration.get(activity).getScrollFrictionAmount(),
@@ -277,11 +269,11 @@ public class VirtualDeviceViewConfigurationTest {
                                 .setTouchSlopPixels(overriddenValue)
                                 .build());
 
-        // Launch the activity on the virtual device and verify that we get the overridden value.
-        activity = mRule.startActivityOnDisplaySync(displayId, Activity.class);
+        // Launch an activity on the virtual device and verify that we get the overridden value.
+        activity = mRule.startActivityOnDisplaySync(displayId, SecondActivity.class);
         assertEquals(overriddenValue, ViewConfiguration.get(activity).getScaledTouchSlop());
-        // Launch the activity on the default device and verify that we get the default value.
-        activity = mRule.startActivityOnDisplaySync(Display.DEFAULT_DISPLAY, Activity.class);
+        // Launch an activity on the default device and verify that we get the default value.
+        activity = mRule.startActivityOnDisplaySync(Display.DEFAULT_DISPLAY, EmptyActivity.class);
         assertEquals(valueOnDefaultDevice, ViewConfiguration.get(activity).getScaledTouchSlop());
     }
 
@@ -303,12 +295,12 @@ public class VirtualDeviceViewConfigurationTest {
                                 .setMinimumFlingVelocityPixelsPerSecond(overriddenValue)
                                 .build());
 
-        // Launch the activity on the virtual device and verify that we get the overridden value.
-        activity = mRule.startActivityOnDisplaySync(displayId, Activity.class);
+        // Launch an activity on the virtual device and verify that we get the overridden value.
+        activity = mRule.startActivityOnDisplaySync(displayId, SecondActivity.class);
         assertEquals(
                 overriddenValue, ViewConfiguration.get(activity).getScaledMinimumFlingVelocity());
-        // Launch the activity on the default device and verify that we get the default value.
-        activity = mRule.startActivityOnDisplaySync(Display.DEFAULT_DISPLAY, Activity.class);
+        // Launch an activity on the default device and verify that we get the default value.
+        activity = mRule.startActivityOnDisplaySync(Display.DEFAULT_DISPLAY, EmptyActivity.class);
         assertEquals(
                 valueOnDefaultDevice,
                 ViewConfiguration.get(activity).getScaledMinimumFlingVelocity());
@@ -332,29 +324,35 @@ public class VirtualDeviceViewConfigurationTest {
                                 .setMaximumFlingVelocityPixelsPerSecond(overriddenValue)
                                 .build());
 
-        // Launch the activity on the virtual device and verify that we get the overridden value.
-        activity = mRule.startActivityOnDisplaySync(displayId, Activity.class);
+        // Launch an activity on the virtual device and verify that we get the overridden value.
+        activity = mRule.startActivityOnDisplaySync(displayId, SecondActivity.class);
         assertEquals(
                 overriddenValue, ViewConfiguration.get(activity).getScaledMaximumFlingVelocity());
-        // Launch the activity on the default device and verify that we get the default value.
-        activity = mRule.startActivityOnDisplaySync(Display.DEFAULT_DISPLAY, Activity.class);
+        // Launch an activity on the default device and verify that we get the default value.
+        activity = mRule.startActivityOnDisplaySync(Display.DEFAULT_DISPLAY, EmptyActivity.class);
         assertEquals(
                 valueOnDefaultDevice,
                 ViewConfiguration.get(activity).getScaledMaximumFlingVelocity());
     }
 
+    /**
+     * Verifies that activities on a virtual device (without any ViewConfigurationParams set) honor
+     * the default device settings.
+     */
     private void verifyNewValueAfterSettingChange(
+            UserHandle userHandle,
             String settingKey,
             Function<ViewConfiguration, Integer> viewConfigurationValueProvider) {
         final int[] defaultValue = new int[1];
         final int[] newValue = new int[1];
         final ContentResolver[] contentResolver = new ContentResolver[1];
+        // Change the setting value for the default device.
         mRule.runWithTemporaryPermission(
                 () -> {
                     Context context =
                             InstrumentationRegistry.getInstrumentation()
                                     .getTargetContext()
-                                    .createContextAsUser(UserHandle.SYSTEM, 0);
+                                    .createContextAsUser(userHandle, 0);
                     contentResolver[0] = context.getContentResolver();
                     try {
                         defaultValue[0] = Settings.Secure.getInt(contentResolver[0], settingKey);
@@ -368,6 +366,7 @@ public class VirtualDeviceViewConfigurationTest {
                 WRITE_SECURE_SETTINGS);
 
         try {
+            // Create a virtual device without any ViewConfigurationParams.
             VirtualDeviceManager.VirtualDevice virtualDevice = mRule.createManagedVirtualDevice();
             VirtualDisplay virtualDisplay =
                     mRule.createManagedVirtualDisplay(
@@ -375,13 +374,14 @@ public class VirtualDeviceViewConfigurationTest {
                             VirtualDeviceRule.createTrustedVirtualDisplayConfigBuilder());
             int displayId = virtualDisplay.getDisplay().getDisplayId();
 
-            // Launch the activity on the virtual device and verify that we get the new value.
+            // Launch an activity on the virtual device and verify that we get the new value.
             Activity vdActivity = mRule.startActivityOnDisplaySync(displayId, Activity.class);
             ViewConfiguration viewconfiguration = ViewConfiguration.get(vdActivity);
             assertEquals(
                     newValue[0],
                     viewConfigurationValueProvider.apply(viewconfiguration).intValue());
         } finally {
+            // Restore the setting value for the default device.
             mRule.runWithTemporaryPermission(
                     () -> {
                         Settings.Secure.putInt(contentResolver[0], settingKey, defaultValue[0]);

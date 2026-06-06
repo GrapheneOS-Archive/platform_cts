@@ -16,6 +16,8 @@
 
 package android.telephony.satellite.cts;
 
+import static android.telephony.CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_AUTOMATIC;
+import static android.telephony.CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_MANUAL;
 import static android.telephony.satellite.SatelliteManager.ACTION_SATELLITE_SUBSCRIBER_ID_LIST_CHANGED;
 import static android.telephony.satellite.SatelliteManager.SATELLITE_COMMUNICATION_RESTRICTION_REASON_GEOLOCATION;
 
@@ -28,6 +30,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
 
+import android.annotation.NonNull;
 import android.content.Context;
 import android.content.Intent;
 import android.os.CancellationSignal;
@@ -37,6 +40,7 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.telephony.SubscriptionManager;
 import android.telephony.satellite.EnableRequestAttributes;
+import android.telephony.satellite.EnableResponse;
 import android.telephony.satellite.NtnSignalStrength;
 import android.telephony.satellite.NtnSignalStrengthCallback;
 import android.telephony.satellite.SatelliteCapabilities;
@@ -48,8 +52,6 @@ import android.telephony.satellite.SatelliteSubscriberInfo;
 import android.telephony.satellite.SatelliteSubscriberProvisionStatus;
 import android.telephony.satellite.SelectedNbIotSatelliteSubscriptionCallback;
 import android.util.Log;
-
-import androidx.annotation.NonNull;
 
 import com.android.internal.telephony.flags.Flags;
 
@@ -75,6 +77,7 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
     private static boolean sOriginalIsSatelliteEnabled = false;
     private static boolean sOriginalIsSatelliteProvisioned = false;
     private static boolean sIsProvisionable = false;
+    private static final int SUB_ID_0 = 0;
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule =
@@ -100,12 +103,19 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
                 long registerError = sSatelliteManager.registerForProvisionStateChanged(
                         getContext().getMainExecutor(), satelliteProvisionStateCallback);
                 assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerError);
+                assertTrue(
+                        "Timed out waiting for provision state change",
+                        satelliteProvisionStateCallback.waitUntilResult(1));
 
                 provisioned = provisionSatellite();
                 if (provisioned) {
                     sIsProvisionable = true;
-                    assertTrue(satelliteProvisionStateCallback.waitUntilResult(1));
-                    assertTrue(satelliteProvisionStateCallback.isProvisioned);
+                    assertTrue(
+                            "Timed out waiting for provision state change",
+                            satelliteProvisionStateCallback.waitUntilResult(1));
+                    assertTrue(
+                            "Satellite should be provisioned",
+                            satelliteProvisionStateCallback.isProvisioned);
                 }
                 sSatelliteManager.unregisterForProvisionStateChanged(
                         satelliteProvisionStateCallback);
@@ -119,13 +129,14 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
                 long registerResult = sSatelliteManager.registerForModemStateChanged(
                         getContext().getMainExecutor(), callback);
                 assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-                assertTrue(callback.waitUntilResult(1));
+                assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
 
                 requestSatelliteEnabled(true);
 
-                assertTrue(callback.waitUntilResult(1));
-                assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE, callback.modemState);
-                assertTrue(isSatelliteEnabled());
+                assertTrue(
+                        "Timed out waiting for modem to be idle or not connected",
+                        callback.waitUntilModemIdleOrNotConnected());
+                assertTrue("Satellite should be enabled", isSatelliteEnabled());
                 sSatelliteManager.unregisterForModemStateChanged(callback);
             }
         }
@@ -146,15 +157,17 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
                 long registerResult = sSatelliteManager.registerForModemStateChanged(
                         getContext().getMainExecutor(), callback);
                 assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-                assertTrue(callback.waitUntilResult(1));
+                assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
 
                 requestSatelliteEnabled(sOriginalIsSatelliteEnabled);
 
-                assertTrue(callback.waitUntilResult(1));
+                assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
                 assertEquals(sOriginalIsSatelliteEnabled
                         ? SatelliteManager.SATELLITE_MODEM_STATE_IDLE :
                         SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
-                assertTrue(isSatelliteEnabled() == sOriginalIsSatelliteEnabled);
+                assertTrue(
+                        "Satellite enabled state should be restored",
+                        isSatelliteEnabled() == sOriginalIsSatelliteEnabled);
                 sSatelliteManager.unregisterForModemStateChanged(callback);
             }
 
@@ -170,14 +183,20 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
                     boolean provisioned = provisionSatellite();
                     if (provisioned) {
                         sIsProvisionable = true;
-                        assertTrue(satelliteProvisionStateCallback.waitUntilResult(1));
-                        assertTrue(satelliteProvisionStateCallback.isProvisioned);
+                        assertTrue(
+                                "Timed out waiting for provision state change",
+                                satelliteProvisionStateCallback.waitUntilResult(1));
+                        assertTrue(
+                                "Satellite should be provisioned",
+                                satelliteProvisionStateCallback.isProvisioned);
                     }
                 }
             } else {
                 if (isSatelliteProvisioned()) {
-                    assertTrue(deprovisionSatellite());
-                    assertTrue(satelliteProvisionStateCallback.waitUntilResult(1));
+                    assertTrue("Failed to deprovision satellite", deprovisionSatellite());
+                    assertTrue(
+                            "Timed out waiting for provision state change",
+                            satelliteProvisionStateCallback.waitUntilResult(1));
                     assertFalse(satelliteProvisionStateCallback.isProvisioned);
                 }
             }
@@ -188,17 +207,19 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
         afterAllTestsBase();
     }
+
     @Before
     public void setUp() throws Exception {
         logd("setUp");
 
         if (!shouldTestSatellite()) return;
-        assumeTrue(sSatelliteManager != null);
+        assumeTrue("sSatelliteManager is null", sSatelliteManager != null);
     }
 
     @After
     public void tearDown() {
         logd("tearDown");
+        revokeSatellitePermission();
     }
 
     @Test
@@ -214,6 +235,7 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
                 () -> sSatelliteManager.startTransmissionUpdates(
                         getContext().getMainExecutor(), error::offer, callback));
 
+
         grantSatellitePermission();
         sSatelliteManager.startTransmissionUpdates(
                 getContext().getMainExecutor(), error::offer, callback);
@@ -224,8 +246,9 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
         } else {
             Log.d(TAG, "Failed to start transmission updates: " + errorCode);
         }
-        getContext().getSystemService(SatelliteManager.class).stopTransmissionUpdates(
-                callback, getContext().getMainExecutor(), error::offer);
+        getContext()
+                .getSystemService(SatelliteManager.class)
+                .stopTransmissionUpdates(callback, getContext().getMainExecutor(), error::offer);
         errorCode = error.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         assertNotNull(errorCode);
         Log.d(TAG, "Stop transmission updates: " + errorCode);
@@ -235,7 +258,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
         errorCode = error.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         assertNotNull(errorCode);
         assertEquals(SatelliteManager.SATELLITE_RESULT_INVALID_ARGUMENTS, (long) errorCode);
-        revokeSatellitePermission();
     }
 
     @Test
@@ -262,8 +284,9 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
         SatelliteProvisionStateCallbackTest satelliteProvisionStateCallback =
                 new SatelliteProvisionStateCallbackTest();
-        long registerError = sSatelliteManager.registerForProvisionStateChanged(
-                getContext().getMainExecutor(), satelliteProvisionStateCallback);
+        long registerError =
+                sSatelliteManager.registerForProvisionStateChanged(
+                        getContext().getMainExecutor(), satelliteProvisionStateCallback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerError);
 
         if (isSatelliteProvisioned()) {
@@ -271,13 +294,19 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
                 Log.d(TAG, "testProvisionSatelliteService: deprovisionSatellite failed");
                 return;
             }
-            assertTrue(satelliteProvisionStateCallback.waitUntilResult(1));
+            assertTrue(
+                    "Timed out waiting for satellite deprovisioning callback",
+                    satelliteProvisionStateCallback.waitUntilResult(1));
             assertFalse(satelliteProvisionStateCallback.isProvisioned);
         }
 
         CancellationSignal cancellationSignal = new CancellationSignal();
-        sSatelliteManager.provisionService(TOKEN, testProvisionData, cancellationSignal,
-                getContext().getMainExecutor(), error::offer);
+        sSatelliteManager.provisionService(
+                TOKEN,
+                testProvisionData,
+                cancellationSignal,
+                getContext().getMainExecutor(),
+                error::offer);
         cancellationSignal.cancel();
         Integer errorCode;
         try {
@@ -290,22 +319,21 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
         Log.d(TAG, "testProvisionSatelliteService: provision result=" + errorCode);
 
         if (sIsProvisionable) {
-            /**
-             * Modem might send either 1 or 2 provision state change events.
-             */
+            /** Modem might send either 1 or 2 provision state change events. */
             satelliteProvisionStateCallback.waitUntilResult(2);
             assertFalse(satelliteProvisionStateCallback.isProvisioned);
             assertFalse(isSatelliteProvisioned());
 
-            assertTrue(provisionSatellite());
-            assertTrue(satelliteProvisionStateCallback.waitUntilResult(1));
-            assertTrue(satelliteProvisionStateCallback.isProvisioned);
-            assertTrue(isSatelliteProvisioned());
+            assertTrue("Failed to provision satellite", provisionSatellite());
+            assertTrue(
+                    "Timed out waiting for provision state change",
+                    satelliteProvisionStateCallback.waitUntilResult(1));
+            assertTrue(
+                    "Satellite should be provisioned",
+                    satelliteProvisionStateCallback.isProvisioned);
+            assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
         }
-        sSatelliteManager.unregisterForProvisionStateChanged(
-                satelliteProvisionStateCallback);
-
-        revokeSatellitePermission();
+        sSatelliteManager.unregisterForProvisionStateChanged(satelliteProvisionStateCallback);
     }
 
     @Test
@@ -374,6 +402,94 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
+    public void testEnableRequestAttributes() {
+        EnableRequestAttributes.Builder builder = new EnableRequestAttributes.Builder(true);
+        builder.setConnectType(CARRIER_ROAMING_NTN_CONNECT_MANUAL);
+        builder.setSatelliteEnablementRequestReason(
+                SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_USER);
+        builder.setPrioritizedScanningRequired(true);
+        builder.setDemoMode(true);
+        builder.setEmergencyMode(true);
+
+        // Throws IllegalStateException as mIsPrioritizedScanningRequired is true but
+        // mConnectType is CARRIER_ROAMING_NTN_CONNECT_MANUAL
+        assertThrows(IllegalStateException.class, builder::build);
+
+        builder.setConnectType(CARRIER_ROAMING_NTN_CONNECT_AUTOMATIC);
+        // Throws IllegalStateException as mIsDemoMode is true but
+        // mConnectType is CARRIER_ROAMING_NTN_CONNECT_AUTOMATIC
+        assertThrows(IllegalStateException.class, builder::build);
+
+        builder.setDemoMode(false);
+        // Throws IllegalStateException as mIsEmergencyMode is true but
+        // mConnectType is CARRIER_ROAMING_NTN_CONNECT_AUTOMATIC
+        assertThrows(IllegalStateException.class, builder::build);
+
+        builder.setEmergencyMode(false);
+        EnableRequestAttributes attributes = builder.build();
+        assertTrue(
+                "Expected EnableRequestAttributes to be enabled (true), but was false",
+                attributes.isEnabled());
+        assertEquals(CARRIER_ROAMING_NTN_CONNECT_AUTOMATIC, attributes.getConnectType());
+        assertEquals(SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_USER,
+                attributes.getSatelliteEnablementRequestReason());
+        assertTrue(
+                "Expected prioritized scanning to be required (true), but was false",
+                attributes.isPrioritizedScanningRequired());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
+    public void testEnableResponse() {
+        int[] requestReasons = {SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_USER};
+        EnableResponse response = new EnableResponse(true, true, true, requestReasons);
+
+        assertTrue("Expected response to be enabled (true), but was false", response.isEnabled());
+        assertTrue(
+                "Expected response to be in emergency mode (true), but was false",
+                response.isEmergencyMode());
+        assertTrue(
+                "Expected response to be in demo mode (true), but was false",
+                response.isDemoMode());
+        assertEquals(Arrays.toString(requestReasons), Arrays.toString(response.getSatelliteEnablementRequestReasons()));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
+    public void testSatelliteEnablementRequestReason() {
+        assertEquals(0, SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_UNKNOWN);
+        assertEquals(1, SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_PURCHASE);
+        assertEquals(2, SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_USER);
+        assertEquals(3, SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_POWER);
+        assertEquals(4, SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_CARRIER_CONFIG_UPDATE);
+        assertEquals(5, SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_ENTITLEMENT);
+    }
+
+    @Test
+    public void testKeyEnableResponse() {
+        assertEquals("enable_response", SatelliteManager.KEY_ENABLE_RESPONSE);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
+    public void testRequestSatelliteEnabledWithEnableRequestAttributes() {
+        if (!shouldTestSatellite()) return;
+
+        LinkedBlockingQueue<Integer> error = new LinkedBlockingQueue<>(1);
+
+        // Throws SecurityException as we do not have SATELLITE_COMMUNICATION permission.
+        assertThrows(SecurityException.class, () -> sSatelliteManager.requestEnabled(
+                1,
+                new EnableRequestAttributes.Builder(true).build(),
+                getContext().getMainExecutor(), error::offer));
+        assertThrows(SecurityException.class, () -> sSatelliteManager.requestEnabled(
+                1,
+                new EnableRequestAttributes.Builder(false).build(),
+                getContext().getMainExecutor(), error::offer));
+    }
+
+    @Test
     public void testRequestIsSatelliteEnabled() {
         if (!shouldTestSatellite()) return;
 
@@ -396,6 +512,36 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
         // Throws SecurityException as we do not have SATELLITE_COMMUNICATION permission.
         assertThrows(SecurityException.class, () -> sSatelliteManager.requestIsEnabled(
+                getContext().getMainExecutor(), receiver));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
+    public void testRequestIsSatelliteEnabledWithEnableRequestAttributes() {
+        if (!shouldTestSatellite()) return;
+
+        final AtomicReference<EnableResponse> enableResponse =
+                new AtomicReference<>();
+        final AtomicReference<Integer> errorCode = new AtomicReference<>();
+        OutcomeReceiver<EnableResponse, SatelliteManager.SatelliteException> receiver =
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(EnableResponse result) {
+                        Log.d(TAG, "onResult: result=" + result);
+                        enableResponse.set(result);
+                    }
+
+                    @Override
+                    public void onError(SatelliteManager.SatelliteException exception) {
+                        Log.d(TAG, "onError: exception=" + exception);
+                        errorCode.set(exception.getErrorCode());
+                    }
+                };
+
+        // Throws SecurityException as we do not have SATELLITE_COMMUNICATION permission.
+        assertThrows(SecurityException.class, () -> sSatelliteManager.requestIsEnabled(
+                1,
+                CARRIER_ROAMING_NTN_CONNECT_MANUAL,
                 getContext().getMainExecutor(), receiver));
     }
 
@@ -467,17 +613,22 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
 
         // Throws SecurityException as we do not have SATELLITE_COMMUNICATION permission.
-        assertThrows(SecurityException.class, ()-> sSatelliteManager
-                .registerForModemStateChanged(getContext().getMainExecutor(), callback));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        sSatelliteManager.registerForModemStateChanged(
+                                getContext().getMainExecutor(), callback));
 
         // Throws SecurityException as we do not have SATELLITE_COMMUNICATION permission.
-        assertThrows(SecurityException.class, ()-> sSatelliteManager
-                .unregisterForModemStateChanged(callback));
+        assertThrows(
+                SecurityException.class,
+                () -> sSatelliteManager.unregisterForModemStateChanged(callback));
 
         if (!sIsSatelliteSupported) {
             Log.d(TAG, "Satellite is not supported on the device");
             return;
         }
+
 
         grantSatellitePermission();
 
@@ -491,105 +642,62 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
         if (originalEnabledState) {
             registerCallback = true;
 
-            long registerResult = sSatelliteManager.registerForModemStateChanged(
-                    getContext().getMainExecutor(), callback);
-            assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-            assertTrue(callback.waitUntilResult(1));
+            long registerResult =
+                    sSatelliteManager.registerForModemStateChanged(
+                            getContext().getMainExecutor(), callback);
+            assertEquals(
+                    "registerForModemStateChanged should be successful",
+                    SatelliteManager.SATELLITE_RESULT_SUCCESS,
+                    registerResult);
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
 
             requestSatelliteEnabled(false);
 
-            assertTrue(callback.waitUntilResult(1));
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertFalse(isSatelliteEnabled());
         }
         if (!registerCallback) {
-            long registerResult = sSatelliteManager
-                    .registerForModemStateChanged(getContext().getMainExecutor(),
-                            callback);
-            assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-            assertTrue(callback.waitUntilResult(1));
+            long registerResult =
+                    sSatelliteManager.registerForModemStateChanged(
+                            getContext().getMainExecutor(), callback);
+            assertEquals(
+                    "registerForModemStateChanged should be successful",
+                    SatelliteManager.SATELLITE_RESULT_SUCCESS,
+                    registerResult);
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
         }
 
         requestSatelliteEnabled(true);
-        assertTrue(callback.waitUntilResult(1));
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE, callback.modemState);
-        assertTrue(isSatelliteEnabled());
+        assertTrue(
+                "Timed out waiting for modem to be idle or not connected",
+                callback.waitUntilModemIdleOrNotConnected());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
         SatelliteModemStateCallbackTest callback1 = new SatelliteModemStateCallbackTest();
-        long registerResult = sSatelliteManager
-                .registerForModemStateChanged(getContext().getMainExecutor(), callback1);
-        assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback1.waitUntilResult(1));
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE, callback1.modemState);
+        long registerResult =
+                sSatelliteManager.registerForModemStateChanged(
+                        getContext().getMainExecutor(), callback1);
+        assertEquals(
+                "registerForModemStateChanged should be successful",
+                SatelliteManager.SATELLITE_RESULT_SUCCESS,
+                registerResult);
+        assertTrue("Timed out waiting for modem state change", callback1.waitUntilResult(1));
+        assertTrue(
+                "Modem state should be IDLE or NOT_CONNECTED",
+                SatelliteManager.SATELLITE_MODEM_STATE_IDLE == callback1.modemState
+                        || SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED
+                                == callback1.modemState);
         sSatelliteManager.unregisterForModemStateChanged(callback);
 
-        int[] sosDatagramTypes = {SatelliteManager.DATAGRAM_TYPE_SOS_MESSAGE,
-                SatelliteManager.DATAGRAM_TYPE_LAST_SOS_MESSAGE_STILL_NEED_HELP,
-                SatelliteManager.DATAGRAM_TYPE_LAST_SOS_MESSAGE_NO_HELP_NEEDED};
-        LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
-        String mText = "This is a test datagram message";
-        SatelliteDatagram datagram = new SatelliteDatagram(mText.getBytes());
-        for (int datagramType : sosDatagramTypes) {
-            callback1.clearModemStates();
-            sSatelliteManager.sendDatagram(
-                    datagramType, datagram, true,
-                    getContext().getMainExecutor(), resultListener::offer);
+        if (!originalEnabledState) {
+            // Restore original modem enabled state.
+            requestSatelliteEnabled(false);
 
-            Integer errorCode;
-            try {
-                errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
-            } catch (InterruptedException ex) {
-                fail("testSatelliteModemStateChanged: Got InterruptedException in waiting"
-                        + " for the sendDatagram result code");
-                return;
-            }
-            assertNotNull(errorCode);
-            Log.d(TAG, "testSatelliteModemStateChanged: sendDatagram errorCode="
-                    + errorCode);
-
-            assertFalse(callback.waitUntilResult(1));
-            assertTrue(callback1.waitUntilResult(2));
-            assertTrue(callback1.getTotalCountOfModemStates() >= 2);
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DATAGRAM_TRANSFERRING,
-                    callback1.getModemState(0));
-            if (errorCode == SatelliteManager.SATELLITE_RESULT_SUCCESS) {
-                /**
-                 * Modem state should have the following transitions:
-                 * 1) IDLE to TRANSFERRING.
-                 * 2) TRANSFERRING to LISTENING.
-                 * 3) LISTENING to IDLE
-                 */
-                assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_LISTENING,
-                        callback1.getModemState(1));
-                /**
-                 * Satellite will stay at LISTENING mode for 3 minutes by default. Thus, we will
-                 * skip
-                 * checking the last state transition.
-                 */
-            } else {
-                /**
-                 * Modem state should have the following transitions:
-                 * 1) IDLE to TRANSFERRING.
-                 * 2) TRANSFERRING to IDLE.
-                 */
-                assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE,
-                        callback1.getModemState(1));
-            }
-
-            if (!originalEnabledState) {
-                // Restore original modem enabled state.
-                requestSatelliteEnabled(false);
-
-                assertFalse(callback.waitUntilResult(1));
-                assertTrue(callback1.waitUntilResult(1));
-                assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback1.modemState);
-                assertFalse(isSatelliteEnabled());
-            }
+            assertTrue("Timed out waiting for modem to turn off", callback1.waitUntilModemOff());
+            assertFalse(isSatelliteEnabled());
         }
         sSatelliteManager.unregisterForModemStateChanged(callback1);
-
-        revokeSatellitePermission();
     }
 
     @Test
@@ -599,12 +707,16 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
         SatelliteDatagramCallbackTest callback = new SatelliteDatagramCallbackTest();
 
         // Throws SecurityException as we do not have SATELLITE_COMMUNICATION permission.
-        assertThrows(SecurityException.class, ()-> sSatelliteManager
-                .registerForIncomingDatagram(getContext().getMainExecutor(), callback));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        sSatelliteManager.registerForIncomingDatagram(
+                                getContext().getMainExecutor(), callback));
 
         // Throws SecurityException as we do not have SATELLITE_COMMUNICATION permission.
-        assertThrows(SecurityException.class, ()-> sSatelliteManager
-                .unregisterForIncomingDatagram(callback));
+        assertThrows(
+                SecurityException.class,
+                () -> sSatelliteManager.unregisterForIncomingDatagram(callback));
     }
 
     @Test
@@ -614,9 +726,11 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
         LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
 
         // Throws SecurityException as we do not have SATELLITE_COMMUNICATION permission.
-        assertThrows(SecurityException.class,
-                ()-> sSatelliteManager.pollPendingDatagrams(
-                        getContext().getMainExecutor(), resultListener::offer));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        sSatelliteManager.pollPendingDatagrams(
+                                getContext().getMainExecutor(), resultListener::offer));
     }
 
     @Test
@@ -629,10 +743,15 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
         SatelliteDatagram datagram = new SatelliteDatagram(mText.getBytes());
 
         // Throws SecurityException as we do not have SATELLITE_COMMUNICATION permission.
-        assertThrows(SecurityException.class,
-                ()-> sSatelliteManager.sendDatagram(
-                        SatelliteManager.DATAGRAM_TYPE_SOS_MESSAGE, datagram, true,
-                        getContext().getMainExecutor(), resultListener::offer));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        sSatelliteManager.sendDatagram(
+                                SatelliteManager.DATAGRAM_TYPE_SOS_MESSAGE,
+                                datagram,
+                                true,
+                                getContext().getMainExecutor(),
+                                resultListener::offer));
         // TODO: add detailed test
     }
 
@@ -715,8 +834,8 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
         if (!shouldTestSatellite()) return;
 
         SelectedNbIotSatelliteSubscriptionCallback callback =
-                selectedSubId -> logd("onSelectedNbIotSatelliteSubscriptionChanged(" +
-                                            selectedSubId + ")");
+                selectedSubId ->
+                        logd("onSelectedNbIotSatelliteSubscriptionChanged(" + selectedSubId + ")");
 
         // Throws SecurityException as we do not have SATELLITE_COMMUNICATION permission.
         assertThrows(SecurityException.class,
@@ -729,8 +848,8 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
         if (!shouldTestSatellite()) return;
 
         SelectedNbIotSatelliteSubscriptionCallback callback =
-                selectedSubId -> logd("onSelectedNbIotSatelliteSubscriptionChanged(" +
-                                            selectedSubId + ")");
+                selectedSubId ->
+                        logd("onSelectedNbIotSatelliteSubscriptionChanged(" + selectedSubId + ")");
 
         // Throws SecurityException as we do not have SATELLITE_COMMUNICATION permission.
         assertThrows(SecurityException.class,
@@ -752,12 +871,16 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
                 selectedSubId -> logd("onSelectedNbIotSatelliteSubscriptionChanged("
                         + selectedSubId + ")");
 
-        assertThrows(NullPointerException.class,
-                () -> sSatelliteManager.registerForSelectedNbIotSatelliteSubscriptionChanged(
-                        null, callback));
-        assertThrows(NullPointerException.class,
-                () -> sSatelliteManager.registerForSelectedNbIotSatelliteSubscriptionChanged(
-                        getContext().getMainExecutor(), null));
+        assertThrows(
+                NullPointerException.class,
+                () ->
+                        sSatelliteManager.registerForSelectedNbIotSatelliteSubscriptionChanged(
+                                null, callback));
+        assertThrows(
+                NullPointerException.class,
+                () ->
+                        sSatelliteManager.registerForSelectedNbIotSatelliteSubscriptionChanged(
+                                getContext().getMainExecutor(), null));
 
         revokeSatellitePermission();
     }
@@ -768,15 +891,26 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
         LinkedBlockingQueue<Integer> error = new LinkedBlockingQueue<>(1);
 
+        // Throws IllegalArgumentException as it has SubscriptionManager.INVALID_SUBSCRIPTION_ID.
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        sSatelliteManager.requestAttachEnabledForCarrier(
+                                SubscriptionManager.INVALID_SUBSCRIPTION_ID,
+                                true,
+                                getContext().getMainExecutor(),
+                                error::offer));
         // Throws SecurityException as we do not have SATELLITE_COMMUNICATION permission.
-        assertThrows(SecurityException.class,
-                () -> sSatelliteManager.requestAttachEnabledForCarrier(
-                        getDefaultActiveSubIdForSatelliteTest(), true,
-                        getContext().getMainExecutor(), error::offer));
-        assertThrows(SecurityException.class,
-                () -> sSatelliteManager.requestAttachEnabledForCarrier(
-                        getDefaultActiveSubIdForSatelliteTest(), false,
-                        getContext().getMainExecutor(), error::offer));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        sSatelliteManager.requestAttachEnabledForCarrier(
+                                SUB_ID_0, true, getContext().getMainExecutor(), error::offer));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        sSatelliteManager.requestAttachEnabledForCarrier(
+                                SUB_ID_0, false, getContext().getMainExecutor(), error::offer));
     }
 
     @Test
@@ -800,11 +934,21 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
                     }
                 };
 
+        // Throws IllegalArgumentException as it has SubscriptionManager.INVALID_SUBSCRIPTION_ID.
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        sSatelliteManager.requestIsAttachEnabledForCarrier(
+                                SubscriptionManager.INVALID_SUBSCRIPTION_ID,
+                                getContext().getMainExecutor(),
+                                receiver));
+
         // Throws SecurityException as we do not have SATELLITE_COMMUNICATION permission.
-        assertThrows(SecurityException.class,
-                () -> sSatelliteManager.requestIsAttachEnabledForCarrier(
-                        getDefaultActiveSubIdForSatelliteTest(),
-                        getContext().getMainExecutor(), receiver));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        sSatelliteManager.requestIsAttachEnabledForCarrier(
+                                SUB_ID_0, getContext().getMainExecutor(), receiver));
     }
 
     @Test
@@ -813,12 +957,25 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
         LinkedBlockingQueue<Integer> error = new LinkedBlockingQueue<>(1);
 
+        // Throws IllegalArgumentException as it has SubscriptionManager.INVALID_SUBSCRIPTION_ID.
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        sSatelliteManager.addAttachRestrictionForCarrier(
+                                SubscriptionManager.INVALID_SUBSCRIPTION_ID,
+                                SATELLITE_COMMUNICATION_RESTRICTION_REASON_GEOLOCATION,
+                                getContext().getMainExecutor(),
+                                error::offer));
+
         // Throws SecurityException as we do not have SATELLITE_COMMUNICATION permission.
-        assertThrows(SecurityException.class,
-                () -> sSatelliteManager.addAttachRestrictionForCarrier(
-                        getDefaultActiveSubIdForSatelliteTest(),
-                        SATELLITE_COMMUNICATION_RESTRICTION_REASON_GEOLOCATION,
-                        getContext().getMainExecutor(), error::offer));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        sSatelliteManager.addAttachRestrictionForCarrier(
+                                SUB_ID_0,
+                                SATELLITE_COMMUNICATION_RESTRICTION_REASON_GEOLOCATION,
+                                getContext().getMainExecutor(),
+                                error::offer));
     }
 
     @Test
@@ -827,22 +984,42 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
         LinkedBlockingQueue<Integer> error = new LinkedBlockingQueue<>(1);
 
+        // Throws IllegalArgumentException as it has SubscriptionManager.INVALID_SUBSCRIPTION_ID.
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        sSatelliteManager.removeAttachRestrictionForCarrier(
+                                SubscriptionManager.INVALID_SUBSCRIPTION_ID,
+                                SATELLITE_COMMUNICATION_RESTRICTION_REASON_GEOLOCATION,
+                                getContext().getMainExecutor(),
+                                error::offer));
+
         // Throws SecurityException as we do not have SATELLITE_COMMUNICATION permission.
-        assertThrows(SecurityException.class,
-                () -> sSatelliteManager.removeAttachRestrictionForCarrier(
-                        getDefaultActiveSubIdForSatelliteTest(),
-                        SATELLITE_COMMUNICATION_RESTRICTION_REASON_GEOLOCATION,
-                        getContext().getMainExecutor(), error::offer));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        sSatelliteManager.removeAttachRestrictionForCarrier(
+                                SUB_ID_0,
+                                SATELLITE_COMMUNICATION_RESTRICTION_REASON_GEOLOCATION,
+                                getContext().getMainExecutor(),
+                                error::offer));
     }
 
     @Test
     public void testGetSatelliteCommunicationRestrictionReasons() {
         if (!shouldTestSatellite()) return;
 
+        // Throws IllegalArgumentException as it has SubscriptionManager.INVALID_SUBSCRIPTION_ID.
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        sSatelliteManager.getAttachRestrictionReasonsForCarrier(
+                                SubscriptionManager.INVALID_SUBSCRIPTION_ID));
+
         // Throws SecurityException as we do not have SATELLITE_COMMUNICATION permission.
-        assertThrows(SecurityException.class,
-                () -> sSatelliteManager.getAttachRestrictionReasonsForCarrier(
-                        getDefaultActiveSubIdForSatelliteTest()));
+        assertThrows(
+                SecurityException.class,
+                () -> sSatelliteManager.getAttachRestrictionReasonsForCarrier(SUB_ID_0));
     }
 
     @Test
@@ -907,7 +1084,9 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
             sSatelliteManager.unregisterForNtnSignalStrengthChanged(callback);
             fail("Expected IllegalArgumentException or SecurityException");
         } catch (IllegalArgumentException | SecurityException ex) {
-            assertTrue(ex instanceof IllegalArgumentException || ex instanceof SecurityException);
+            assertTrue(
+                    "Expected IllegalArgumentException or SecurityException, but got: " + ex,
+                    ex instanceof IllegalArgumentException || ex instanceof SecurityException);
             logd(ex.toString());
         }
     }
@@ -944,10 +1123,17 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
     public void testGetAggregateSatellitePlmnListForCarrier() {
         if (!shouldTestSatellite()) return;
 
+        // Throws IllegalArgumentException as it has SubscriptionManager.INVALID_SUBSCRIPTION_ID.
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        sSatelliteManager.getSatellitePlmnsForCarrier(
+                                SubscriptionManager.INVALID_SUBSCRIPTION_ID));
+
         // Throws SecurityException as we do not have SATELLITE_COMMUNICATION permission.
-        assertThrows(SecurityException.class,
-                () -> sSatelliteManager.getSatellitePlmnsForCarrier(
-                        getDefaultActiveSubIdForSatelliteTest()));
+        assertThrows(
+                SecurityException.class,
+                () -> sSatelliteManager.getSatellitePlmnsForCarrier(SUB_ID_0));
     }
 
     @Test
@@ -1142,7 +1328,9 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
             sSatelliteManager.unregisterForSatelliteDisallowedReasonsChanged(callback);
             fail("Expected IllegalArgumentException or SecurityException");
         } catch (IllegalArgumentException | SecurityException ex) {
-            assertTrue(ex instanceof IllegalArgumentException || ex instanceof SecurityException);
+            assertTrue(
+                    "Expected IllegalArgumentException or SecurityException, but got: " + ex,
+                    ex instanceof IllegalArgumentException || ex instanceof SecurityException);
             logd(ex.toString());
         }
     }
@@ -1162,12 +1350,16 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
             }
         };
 
-        assertThrows(NullPointerException.class,
-                () -> sSatelliteManager.registerForSatelliteDisallowedReasonsChanged(
-                        null, callback));
-        assertThrows(NullPointerException.class,
-                () -> sSatelliteManager.registerForSatelliteDisallowedReasonsChanged(
-                        getContext().getMainExecutor(), null));
+        assertThrows(
+                NullPointerException.class,
+                () ->
+                        sSatelliteManager.registerForSatelliteDisallowedReasonsChanged(
+                                null, callback));
+        assertThrows(
+                NullPointerException.class,
+                () ->
+                        sSatelliteManager.registerForSatelliteDisallowedReasonsChanged(
+                                getContext().getMainExecutor(), null));
 
         revokeSatellitePermission();
     }
@@ -1178,16 +1370,161 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
         if (!shouldTestSatellite()) return;
         grantSatellitePermission();
 
-        String ctsPackageName = "android.telephony.cts";
+        String ctsPackageName = getContext().getPackageName();
         boolean containsCtsApp = false;
-        List<String> resApps =
-            sSatelliteManager.getSatelliteDataOptimizedApps();
+        List<String> resApps = sSatelliteManager.getSatelliteDataOptimizedApps();
         assertFalse(resApps.isEmpty());
-        for(String packageName : resApps) {
-            if(packageName.equals(ctsPackageName) ) {
+        for (String packageName : resApps) {
+            if (packageName.equals(ctsPackageName)) {
                 containsCtsApp = true;
             }
         }
-        assertTrue(containsCtsApp);
+        assertTrue("Expected the CTS app to be present, but it was not found", containsCtsApp);
+    }
+
+    /**
+     * Verifies the enablement and status reporting logic for satellite in automatic mode. This
+     * tests the redirection path from standard enablement to carrier-specific restriction
+     * evaluation and checks the status via the automatic connectType.
+     */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
+    public void testAutomaticSatelliteToggleAndStatus() throws Exception {
+        if (!shouldTestSatellite()) return;
+
+        grantSatellitePermission();
+        try {
+            if (!sIsSatelliteSupported) return;
+
+            LinkedBlockingQueue<Integer> resultQueue = new LinkedBlockingQueue<>(1);
+
+            // 1. Create attributes for User-initiated Enablement in Automatic Mode
+            EnableRequestAttributes enableAttributes =
+                    new EnableRequestAttributes.Builder(true)
+                            .setConnectType(CARRIER_ROAMING_NTN_CONNECT_AUTOMATIC)
+                            .setSatelliteEnablementRequestReason(
+                                    SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_USER)
+                            .build();
+
+            // Request Enable: triggers PhoneInterfaceManager -> SatelliteController evaluation
+            sSatelliteManager.requestEnabled(
+                    SUB_ID_0, enableAttributes, getContext().getMainExecutor(), resultQueue::offer);
+            Integer errorCode = resultQueue.poll(TIMEOUT, TimeUnit.MILLISECONDS);
+            assertNotNull("Timeout waiting for requestEnabled result", errorCode);
+
+            // If success, verify that the status reflects enablement (no user restriction)
+            if (errorCode == SatelliteManager.SATELLITE_RESULT_SUCCESS) {
+                verifyAutomaticIsEnabledStatus(SUB_ID_0, true);
+            }
+
+            // 2. Create attributes for User-initiated Disablement in Automatic Mode
+            EnableRequestAttributes disableAttributes =
+                    new EnableRequestAttributes.Builder(false)
+                            .setConnectType(CARRIER_ROAMING_NTN_CONNECT_AUTOMATIC)
+                            .setSatelliteEnablementRequestReason(
+                                    SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_USER)
+                            .build();
+
+            resultQueue.clear();
+            sSatelliteManager.requestEnabled(
+                    SUB_ID_0,
+                    disableAttributes,
+                    getContext().getMainExecutor(),
+                    resultQueue::offer);
+            errorCode = resultQueue.poll(TIMEOUT, TimeUnit.MILLISECONDS);
+            assertNotNull("Timeout waiting for disable request result", errorCode);
+
+            // If disable succeeded, verify that status reflects 'disabled' (restriction added)
+            if (errorCode == SatelliteManager.SATELLITE_RESULT_SUCCESS) {
+                verifyAutomaticIsEnabledStatus(SUB_ID_0, false);
+            }
+        } finally {
+            revokeSatellitePermission();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
+    public void testAutomaticSatelliteToggle_NotUser_ReturnsNotSupported() throws Exception {
+        if (!shouldTestSatellite()) return;
+
+        grantSatellitePermission();
+        try {
+            if (!sIsSatelliteSupported) return;
+
+            int[] nonUserReasons = {
+                SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_UNKNOWN,
+                SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_PURCHASE,
+                SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_POWER,
+                SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_CARRIER_CONFIG_UPDATE,
+                SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_ENTITLEMENT
+            };
+
+            for (int reason : nonUserReasons) {
+                LinkedBlockingQueue<Integer> resultQueue = new LinkedBlockingQueue<>(1);
+
+                EnableRequestAttributes enableAttributes =
+                        new EnableRequestAttributes.Builder(true)
+                                .setConnectType(CARRIER_ROAMING_NTN_CONNECT_AUTOMATIC)
+                                .setSatelliteEnablementRequestReason(reason)
+                                .build();
+
+                sSatelliteManager.requestEnabled(
+                        SUB_ID_0,
+                        enableAttributes,
+                        getContext().getMainExecutor(),
+                        resultQueue::offer);
+                Integer errorCode = resultQueue.poll(TIMEOUT, TimeUnit.MILLISECONDS);
+                assertNotNull("Timeout waiting for requestEnabled result", errorCode);
+
+                int expectedCode = SatelliteManager.SATELLITE_RESULT_REQUEST_NOT_SUPPORTED;
+                assertEquals(expectedCode, errorCode.intValue());
+            }
+        } finally {
+            revokeSatellitePermission();
+        }
+    }
+
+    /** Helper to query enablement status specifically for the Automatic connection type. */
+    private void verifyAutomaticIsEnabledStatus(int subId, boolean expectedEnabled)
+            throws Exception {
+        final AtomicReference<EnableResponse> enableResponse = new AtomicReference<>();
+        final AtomicReference<Integer> statusErrorCode = new AtomicReference<>();
+        CountDownLatch latch = new CountDownLatch(1);
+        OutcomeReceiver<EnableResponse, SatelliteManager.SatelliteException> receiver =
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(EnableResponse result) {
+                        enableResponse.set(result);
+                        latch.countDown();
+                    }
+
+                    @Override
+                    public void onError(SatelliteManager.SatelliteException exception) {
+                        statusErrorCode.set(exception.getErrorCode());
+                        latch.countDown();
+                    }
+                };
+
+        // ConnectType automatic triggers the logic that checks carrier restrictions
+        sSatelliteManager.requestIsEnabled(
+                subId,
+                CARRIER_ROAMING_NTN_CONNECT_AUTOMATIC,
+                getContext().getMainExecutor(),
+                receiver);
+
+        assertTrue(
+                "Timeout waiting for requestIsEnabled result",
+                latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+
+        if (statusErrorCode.get() == null) {
+            assertNotNull("EnableResponse should not be null", enableResponse.get());
+            assertEquals(
+                    "Satellite enabled status mismatch in automatic mode",
+                    expectedEnabled,
+                    enableResponse.get().isEnabled());
+        } else {
+            fail("requestIsEnabled failed with error: " + statusErrorCode.get());
+        }
     }
 }

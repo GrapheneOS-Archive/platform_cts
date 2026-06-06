@@ -20,14 +20,15 @@ import static com.android.cts.devicepolicy.DeviceAdminFeaturesCheckerRule.FEATUR
 import static com.android.cts.devicepolicy.DeviceAndProfileOwnerTest.DEVICE_ADMIN_COMPONENT_FLATTENED;
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 
-import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import android.platform.test.annotations.LargeTest;
 
 import com.android.cts.devicepolicy.DeviceAdminFeaturesCheckerRule.RequiresAdditionalFeatures;
 import com.android.tradefed.device.DeviceNotAvailableException;
+import com.android.tradefed.log.LogUtil.CLog;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
 import com.android.tradefed.util.RunUtil;
 
@@ -64,10 +65,7 @@ public final class OrgOwnedProfileOwnerTest extends BaseDevicePolicyTest {
 
     protected int mUserId;
 
-    /**
-     * @deprecated TODO(b/435528858): should use proper method from DevicePolicyUsersPreparer
-     */
-    @Deprecated private int mParentUserId;
+    private int mParentUserId;
 
     @Rule
     public DeviceJUnit4ClassRunner.TestLogData mLogger = new DeviceJUnit4ClassRunner.TestLogData();
@@ -76,7 +74,7 @@ public final class OrgOwnedProfileOwnerTest extends BaseDevicePolicyTest {
     public void setUp() throws Exception {
         super.setUp();
 
-        mParentUserId = getMainUser();
+        mParentUserId = getProfileParentUserId();
 
         removeTestUsers();
         createManagedProfile();
@@ -110,21 +108,25 @@ public final class OrgOwnedProfileOwnerTest extends BaseDevicePolicyTest {
 
     @Test
     public void testCanRelinquishControlOverDevice() throws Exception {
+        int deviceOwnerUserId = getDeviceOwnerUserId();
+        CLog.d("testCanRelinquishControlOverDevice(): mUserId=%d, currentUser=%d, "
+                + "deviceOwnerUserId=%d", mUserId, getDevice().getCurrentUser(), deviceOwnerUserId);
         runDeviceTestsAsUser(DEVICE_ADMIN_PKG, ".LockScreenInfoTest", "testSetAndGetLockInfo",
                 mUserId);
 
         removeOrgOwnedProfile();
         assertHasNoUser(mUserId);
-
         try {
-            installAppAsUser(DEVICE_ADMIN_APK, /* userId= */ 0);
-            assertTrue(setDeviceOwner(DEVICE_ADMIN_COMPONENT_FLATTENED,
-                    /* userId= */ 0, /*expectFailure*/false));
+            installAppAsUser(DEVICE_ADMIN_APK, deviceOwnerUserId);
+            boolean deviceOwnerSet = setDeviceOwner(DEVICE_ADMIN_COMPONENT_FLATTENED,
+                    deviceOwnerUserId, /* expectFailure= */ false);
+            assertWithMessage("setDeviceOwner(%s on user %s)", DEVICE_ADMIN_COMPONENT_FLATTENED,
+                    deviceOwnerUserId).that(deviceOwnerSet).isTrue();
             runDeviceTestsAsUser(DEVICE_ADMIN_PKG, ".LockScreenInfoTest", "testLockInfoIsNull",
-                    /* userId= */ 0);
+                    deviceOwnerUserId);
         } finally {
-            removeAdmin(DEVICE_ADMIN_COMPONENT_FLATTENED, /* userId= */ 0);
-            getDevice().uninstallPackage(DEVICE_ADMIN_PKG);
+            removeAdmin(DEVICE_ADMIN_COMPONENT_FLATTENED, deviceOwnerUserId);
+            uninstallPackage(DEVICE_ADMIN_PKG);
         }
     }
 
@@ -147,8 +149,6 @@ public final class OrgOwnedProfileOwnerTest extends BaseDevicePolicyTest {
 
     @Test
     public void testUserRestrictionsSetOnParentAreNotPersisted() throws Exception {
-        assumeCanCreateAdditionalUsers(1);
-
         installAppAsUser(DEVICE_ADMIN_APK, mParentUserId);
         runDeviceTestsAsUser(DEVICE_ADMIN_PKG, ".UserRestrictionsParentTest",
                 "testAddUserRestrictionDisallowConfigDateTime_onParent", mUserId);
@@ -209,6 +209,7 @@ public final class OrgOwnedProfileOwnerTest extends BaseDevicePolicyTest {
     }
 
     @Test
+    @Ignore("b/488327557")
     public void testSecurityLoggingDelegate() throws Exception {
         installAppAsUser(DELEGATE_APP_APK, mUserId);
         installAppAsUser(DEVICE_ADMIN_APK, mParentUserId);

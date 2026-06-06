@@ -69,7 +69,13 @@ public class DecoderPushBlankBufferOnStopTest extends CodecDecoderTestBase {
         mPushBlankBuffersOnStop = pushBlankBuffersOnStop;
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}_{4}")
+    /**
+     * Parameter Map:
+     * 0: decoder
+     * 1: mediaType
+     * 4: testLabel
+     */
+    @Parameterized.Parameters(name = "{0}_{1}_{4}")
     public static Collection<Object[]> input() {
         final List<Object[]> args = new ArrayList<>(Arrays.asList(new Object[][]{
                 {MediaFormat.MIMETYPE_VIDEO_MPEG2, "bbb_340x280_768kbps_30fps_mpeg2.mp4"},
@@ -93,8 +99,7 @@ public class DecoderPushBlankBufferOnStopTest extends CodecDecoderTestBase {
                 exhaustiveArgsList.add(testArgs);
             }
         }
-        return prepareParamList(exhaustiveArgsList, false, false, true, false,
-                ComponentClass.SOFTWARE);
+        return prepareParamList(exhaustiveArgsList, false, false, true, false);
     }
 
     private boolean isBlankFrame(ImageSurface.ImageAndAttributes image) {
@@ -116,7 +121,7 @@ public class DecoderPushBlankBufferOnStopTest extends CodecDecoderTestBase {
      */
     @ApiTest(apis = {"android.media.MediaFormat#KEY_PUSH_BLANK_BUFFERS_ON_STOP"})
     @SmallTest
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE, codeName = "UpsideDownCake")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     @Test(timeout = PER_TEST_TIMEOUT_SMALL_TEST_MS)
     public void testSimpleDecodeToSurface() throws IOException, InterruptedException {
         MediaFormat format = setUpSource(mTestFile);
@@ -139,7 +144,9 @@ public class DecoderPushBlankBufferOnStopTest extends CodecDecoderTestBase {
         queueEOS();
         waitForAllOutputs();
         mCodec.stop();
+        boolean gotImage = false;
         try (Image img = mImageSurface.getImage(WAIT_FOR_IMAGE_TIMEOUT_MS)) {
+            gotImage = img != null;
             if (!mPushBlankBuffersOnStop) {
                 assertNull("Blank buffers are received by image surface for format: "
                         + format + "\n" + mTestConfig + mTestEnv, img);
@@ -149,6 +156,8 @@ public class DecoderPushBlankBufferOnStopTest extends CodecDecoderTestBase {
                 assertTrue("received image is not a blank buffer \n" + mTestConfig + mTestEnv,
                         isBlankFrame(new ImageSurface.ImageAndAttributes(img, 0)));
             }
+        } finally {
+            if (gotImage) mImageSurface.pop();
         }
         mCodec.release();
         mExtractor.release();

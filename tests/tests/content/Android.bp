@@ -13,7 +13,6 @@
 // limitations under the License.
 
 package {
-    default_team: "trendy_team_framework_android_packages",
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
@@ -35,6 +34,17 @@ java_library {
         "src/android/content/cts/**/ResultReceiver.java",
         "src/android/content/cts/util/**/*.java",
         "src/**/DummyParcelable.java",
+    ],
+}
+
+java_library {
+    name: "CtsContentPackageManagerUtils",
+    srcs: [
+        "src/android/content/pm/cts/util/**/*.java",
+    ],
+    static_libs: [
+        "compatibility-device-util-axt",
+        "androidx.test.rules",
     ],
 }
 
@@ -91,12 +101,12 @@ java_defaults {
         "androidx.legacy_legacy-support-v4",
         "androidx.test.core",
         "androidx.test.uiautomator_uiautomator",
+        "bedstead-enterprise",
         "cts_content_shared_lib",
         "cts-install-lib",
         "ShortcutManagerTestUtils",
         "libincfs-prebuilt",
         "HelloWorldResHardeningLib",
-        "bedstead-enterprise",
         "platformprotosnano",
         "ravenwood-junit",
         "CtsContentUtils",
@@ -112,6 +122,7 @@ java_defaults {
 
 android_test {
     name: "CtsContentTestCases",
+    team: "trendy_team_framework_bpm",
     defaults: ["cts_content_defaults"],
 
     // Tag this module as a cts test artifact
@@ -146,10 +157,14 @@ android_test {
         ":CtsIntentResolutionTestApp",
     ],
     test_config: "CtsContentTest.xml",
+    lint: {
+        baseline_filename: "lint-baseline.xml",
+    },
 }
 
 android_test {
     name: "CtsDocumentContentTestCases",
+    team: "trendy_team_android_storage",
     defaults: ["cts_content_defaults"],
 
     srcs: [
@@ -169,6 +184,7 @@ android_test {
 
 android_test {
     name: "CtsResourcesTestCases",
+    team: "trendy_team_android_resources",
     defaults: ["cts_content_defaults"],
 
     test_suites: [
@@ -192,6 +208,7 @@ android_test {
 
 android_test {
     name: "CtsWindowManagerTestCases",
+    team: "trendy_team_windowing_sdk",
     defaults: ["cts_content_defaults"],
 
     test_suites: [
@@ -206,6 +223,7 @@ android_test {
 
 android_test {
     name: "CtsPackageManagerTestCases",
+    team: "trendy_team_framework_android_packages",
     defaults: ["cts_content_defaults"],
 
     test_suites: [
@@ -216,14 +234,19 @@ android_test {
         "android.content.pm.flags-aconfig-java",
         "android.security.flags-aconfig-java",
         "android.multiuser.flags-aconfig-java",
+        "android.app.privatecompute.flags-aconfig-java",
         "flag-junit",
         "androidx.test.rules",
+        "sts-device-util",
+        "bedstead-enterprise",
     ],
     srcs: [
         "src/android/content/pm/**/*.java",
         "src/android/content/pm/**/*.kt",
+        "src/android/content/pm/**/*.aidl",
     ],
     data: [
+        ":CtsAppLockSupportedTestApp",
         ":CtsContentEmptyTestApp",
         ":CtsContentLongPackageNameTestApp",
         ":CtsContentLongSharedUserIdTestApp",
@@ -242,9 +265,11 @@ android_test {
         ":CtsIntentResolutionTestApp",
         ":CtsContentNoApplicationTestApp",
         ":CtsContentShellTestApp",
+        ":CtsEmptyTestApp",
         ":CtsTargetSdk23TestApp",
         ":CtsTargetSdk24TestApp",
         ":CtsQueryPackagesTestApp",
+        ":CtsOnlyForLocationButtonApp",
         // v1/v2/v3/v4 signed version of android.appsecurity.cts.tinyapp to keep checksums stable
         "data/CtsPkgInstallTinyAppV1.apk",
         "data/CtsPkgInstallTinyAppV2V3V4.apk",
@@ -274,6 +299,7 @@ android_test {
         ":HelloWorldAppV2",
         ":HelloWorldMimeGroup",
         ":HelloWorldNoAppStorage",
+        ":HelloWorldPcc",
         ":HelloWorldResHardening",
         ":HelloWorldSettings",
         ":HelloWorldSettings2",
@@ -326,6 +352,15 @@ android_test {
         ":CtsPackageChangedSharedUserIdTestApp",
         ":CtsIntentResolutionApplicationOverrideTestApp",
         ":CtsIntentResolutionComponentOverrideTestApp",
+        ":CtsAllowComponentAccessSourceAllow",
+        ":CtsAllowComponentAccessSourceNoTag",
+        ":CtsAllowComponentAccessSourceBlock",
+        ":CtsAllowComponentAccessTargetNoTag",
+        ":CtsAllowComponentAccessTargetBlock",
+        ":CtsAllowComponentAccessTargetAllow",
+        ":CtsAllowComponentAccessSourceBlockCertMissing",
+        ":CtsAllowComponentAccessSourceAllowCertAdditional",
+        ":CtsAllowComponentAccessSourceBlockCertWrong",
     ],
     java_resources: [
         ":PackagePropertyTestApp1",
@@ -342,6 +377,7 @@ android_test {
 
 android_test {
     name: "CtsPackageManagerBroadcastTestCases",
+    team: "trendy_team_framework_android_packages",
     defaults: ["cts_content_defaults"],
 
     test_suites: [
@@ -408,6 +444,14 @@ test_module_config {
 }
 
 test_module_config {
+    name: "CtsContentTestCases_context_cts",
+    base: "CtsContentTestCases",
+    test_suites: ["general-tests"],
+    include_filters: ["android.content.cts.ContextTest"],
+    exclude_annotations: ["androidx.test.filters.LargeTest"],
+}
+
+test_module_config {
     name: "CtsContentTestCases_PlatinumTest",
     base: "CtsContentTestCases",
     test_suites: ["general-tests"],
@@ -416,15 +460,22 @@ test_module_config {
 
 android_ravenwood_test {
     name: "CtsContentTestCasesRavenwood",
-    defaults: ["cts_defaults"],
+    defaults: [
+        "cts_defaults",
+        "cts_content_resources_defaults",
+    ],
+    build_resources: true,
+    dont_merge_manifests: true,
     libs: [
         "android.test.mock.stubs.system",
+        "android.test.base.stubs.system",
     ],
     static_libs: [
         "androidx.annotation_annotation",
         "androidx.test.rules",
         "androidx.test.uiautomator_uiautomator",
         "compatibility-device-util-axt-ravenwood",
+        "sts-device-util",
     ],
     srcs: [
         "src/android/content/cts/util/XmlUtils.java",
@@ -440,6 +491,7 @@ android_ravenwood_test {
         "src/android/content/cts/MockService.java",
         "src/android/content/cts/MockReceiver.java",
         "src/android/content/cts/UriMatcherTest.java",
+        "src/android/content/cts/SharedPreferencesTest.java",
         "src/android/content/pm/cts/ActivityInfoTest.java",
         "src/android/content/pm/cts/ApplicationInfoTest.java",
         "src/android/content/pm/cts/ComponentInfoTest.java",
@@ -449,9 +501,9 @@ android_ravenwood_test {
         "src/android/content/pm/cts/ResolveInfoTest.java",
         "src/android/content/pm/cts/ServiceInfoTest.java",
         "src/android/content/pm/cts/SignatureTest.java",
+        "src/android/content/pm/cts/util/*.java",
     ],
     auto_gen_config: true,
-    team: "trendy_team_ravenwood",
 }
 
 android_ravenwood_test {
@@ -479,8 +531,40 @@ android_ravenwood_test {
         "android.content.res.flags-aconfig-java",
         "services.core",
         "CtsContentUtils",
+        "flag-junit",
     ],
     platform_apis: true,
     auto_gen_config: true,
-    team: "trendy_team_ravenwood",
+}
+
+filegroup {
+    name: "CtsAllowComponentAccessTest_Constants",
+    srcs: ["src/android/content/pm/cts/allowcomponentaccess/Constants.java"],
+    visibility: [":__subpackages__"],
+}
+
+filegroup {
+    name: "CtsAllowComponentAccessTest_Aidl",
+    srcs: ["src/android/content/pm/cts/allowcomponentaccess/ITestCallback.aidl"],
+    path: "src",
+    visibility: [":__subpackages__"],
+}
+
+android_test {
+    name: "CtsContentPccTestCases",
+    team: "trendy_team_framework_bpm",
+    defaults: ["cts_defaults"],
+    static_libs: [
+        "androidx.test.rules",
+        "androidx.test.ext.junit",
+        "compatibility-device-util-axt",
+    ],
+    srcs: ["src/android/content/cts/pcc/SharedPreferencesPccTest.java"],
+    test_suites: [
+        "cts",
+        "general-tests",
+    ],
+    sdk_version: "test_current",
+    manifest: "AndroidManifest-pcc.xml",
+    test_config: "AndroidTest-pcc.xml",
 }

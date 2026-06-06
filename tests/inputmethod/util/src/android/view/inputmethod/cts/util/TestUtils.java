@@ -19,31 +19,26 @@ package android.view.inputmethod.cts.util;
 import static android.view.Display.DEFAULT_DISPLAY;
 import static android.view.MotionEvent.ACTION_DOWN;
 import static android.view.MotionEvent.ACTION_UP;
-import static android.view.WindowInsets.Type.displayCutout;
-import static android.view.WindowInsets.Type.systemBars;
-import static android.view.WindowInsets.Type.systemGestures;
 
-import static com.android.compatibility.common.util.SystemUtil.runShellCommand;
 import static com.android.compatibility.common.util.SystemUtil.runShellCommandOrThrow;
 import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
-
-import static org.junit.Assert.assertFalse;
 
 import android.app.Activity;
 import android.app.ActivityTaskManager;
 import android.app.Instrumentation;
-import android.app.KeyguardManager;
 import android.content.Context;
+import android.graphics.Insets;
 import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
-import android.os.PowerManager;
 import android.os.SystemClock;
+import android.os.UserHandle;
 import android.view.Display;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.WindowInsets;
 import android.view.WindowMetrics;
 import android.view.inputmethod.InputMethodManager;
 
@@ -51,17 +46,16 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.test.platform.app.InstrumentationRegistry;
 
-import com.android.compatibility.common.util.CommonTestUtils;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.cts.input.UinputStylus;
 import com.android.cts.input.UinputTouchDevice;
 import com.android.cts.input.UinputTouchScreen;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -69,9 +63,9 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 public final class TestUtils {
-    private static final long TIME_SLICE = 100;  // msec
+    private static final Duration TIME_SLICE = Duration.ofMillis(100);
 
-    private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(30);
+    private static final Duration TIMEOUT = Duration.ofSeconds(30);
 
     /**
      * Executes a call on the application's main thread, blocking until it is complete.
@@ -141,11 +135,28 @@ public final class TestUtils {
     public static void waitOnMainUntil(
             @NonNull BooleanSupplier condition, long timeout, String message)
             throws TimeoutException {
+        waitOnMainUntil(condition, Duration.ofMillis(timeout), message);
+    }
+
+    /**
+     * Does polling loop on the UI thread to wait until the given condition is met.
+     *
+     * @param condition Condition to be satisfied, this is guaranteed to run on the UI thread
+     * @param timeout timeout duration
+     * @param message message to display when timeout occurs.
+     * @throws TimeoutException when the no event is matched to the given condition within {@code
+     *     timeout}
+     */
+    public static void waitOnMainUntil(
+            @NonNull BooleanSupplier condition, @NonNull Duration timeout, String message)
+            throws TimeoutException {
         final AtomicBoolean result = new AtomicBoolean();
+
+        Duration remaining = timeout;
 
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         while (!result.get()) {
-            if (timeout < 0) {
+            if (remaining.isNegative()) {
                 throw new TimeoutException(message);
             }
             instrumentation.runOnMainSync(() -> {
@@ -159,7 +170,7 @@ public final class TestUtils {
                 Thread.currentThread().interrupt();
                 throw new RuntimeException(e);
             }
-            timeout -= TIME_SLICE;
+            remaining = remaining.minus(TIME_SLICE);
         }
     }
 
@@ -173,6 +184,19 @@ public final class TestUtils {
      */
     public static void waitOnMainUntil(@NonNull BooleanSupplier condition, long timeout)
             throws TimeoutException {
+        waitOnMainUntil(condition, Duration.ofMillis(timeout));
+    }
+
+    /**
+     * Does polling loop on the UI thread to wait until the given condition is met.
+     *
+     * @param condition Condition to be satisfied, this is guaranteed to run on the UI thread
+     * @param timeout timeout duration
+     * @throws TimeoutException when the no event is matched to the given condition within {@code
+     *     timeout}
+     */
+    public static void waitOnMainUntil(
+            @NonNull BooleanSupplier condition, @NonNull Duration timeout) throws TimeoutException {
         waitOnMainUntil(condition, timeout, "");
     }
 
@@ -190,61 +214,6 @@ public final class TestUtils {
     }
 
     /**
-     * Call a command to turn screen On.
-     *
-     * This method will wait until the power state is interactive with {@link
-     * PowerManager#isInteractive()}.
-     */
-    public static void turnScreenOn() throws Exception {
-        final Context context = InstrumentationRegistry.getInstrumentation().getContext();
-        final PowerManager pm = context.getSystemService(PowerManager.class);
-        runShellCommand("input keyevent KEYCODE_WAKEUP");
-        CommonTestUtils.waitUntil("Device does not wake up after " + TIMEOUT + " seconds", TIMEOUT,
-                () -> pm != null && pm.isInteractive());
-    }
-
-    /**
-     * Call a command to turn screen off.
-     *
-     * This method will wait until the power state is *NOT* interactive with
-     * {@link PowerManager#isInteractive()}.
-     * Note that {@link PowerManager#isInteractive()} may not return {@code true} when the device
-     * enables Aod mode, recommend to add (@link DisableScreenDozeRule} in the test to disable Aod
-     * for making power state reliable.
-     */
-    public static void turnScreenOff() throws Exception {
-        final Context context = InstrumentationRegistry.getInstrumentation().getContext();
-        final PowerManager pm = context.getSystemService(PowerManager.class);
-        runShellCommand("input keyevent KEYCODE_SLEEP");
-        CommonTestUtils.waitUntil("Device does not sleep after " + TIMEOUT + " seconds", TIMEOUT,
-                () -> pm != null && !pm.isInteractive());
-    }
-
-    /**
-     * Simulates a {@link KeyEvent#KEYCODE_MENU} event to unlock screen.
-     *
-     * This method will retry until {@link KeyguardManager#isKeyguardLocked()} return {@code false}
-     * in given timeout.
-     *
-     * Note that {@link KeyguardManager} is not accessible in instant mode due to security concern,
-     * so this method always throw exception with instant app.
-     */
-    public static void unlockScreen() throws Exception {
-        final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
-        final Context context = instrumentation.getContext();
-        final KeyguardManager kgm = context.getSystemService(KeyguardManager.class);
-
-        assertFalse("This method is currently not supported in instant apps.",
-                context.getPackageManager().isInstantApp());
-        CommonTestUtils.waitUntil("Device does not unlock after " + TIMEOUT + " seconds", TIMEOUT,
-                () -> {
-                    SystemUtil.runWithShellPermissionIdentity(
-                            () -> instrumentation.sendKeyDownUpSync((KeyEvent.KEYCODE_MENU)));
-                    return kgm != null && !kgm.isKeyguardLocked();
-                });
-    }
-
-    /**
      * Simulates a {@link KeyEvent} event to app.
      * @param keyCode for the {@link KeyEvent} to inject.
      * @param instrumentation test {@link Instrumentation} used for injection.
@@ -258,6 +227,16 @@ public final class TestUtils {
         instrumentation.getUiAutomation().injectInputEvent(
                 new KeyEvent(timestamp, timestamp, KeyEvent.ACTION_UP, keyCode, 0)
                         , true /* sync */);
+    }
+
+    /** Install an APK on the current user. */
+    public static void installApk(@NonNull String path) {
+        runShellCommandOrThrow("pm install -r --user " + UserHandle.myUserId() + " " + path);
+    }
+
+    /** Uninstall a specified package on the current user. */
+    public static void uninstallPackage(@NonNull String packageName) {
+        runShellCommandOrThrow("pm uninstall --user " + UserHandle.myUserId() + " " + packageName);
     }
 
     /**
@@ -621,26 +600,30 @@ public final class TestUtils {
     }
 
     /**
-     * Inject Motion Events for swipe up on navbar with stylus.
-     * @param activity current test activity.
-     * @param toolType of input {@link MotionEvent#getToolType(int)}.
+     * Inject motion events for swipe back gesture.
+     *
+     * @param activity Current test activity.
+     * @param performGestureWithStylus {@code true} if the motion events should be stylus events,
+     *     and {@code false} if they should be touch screen finger events.
      */
-    public static void injectNavBarToHomeGestureEvents(
-            @NonNull Activity activity, int toolType) {
-        WindowMetrics metrics = activity.getWindowManager().getCurrentWindowMetrics();
+    public static void injectBackGestureEvents(
+            @NonNull Activity activity, boolean performGestureWithStylus) {
+        WindowMetrics metrics = activity.getWindowManager().getMaximumWindowMetrics();
+        Rect bounds = metrics.getBounds();
+        Insets systemGesturesInsets =
+                metrics.getWindowInsets()
+                        .getInsetsIgnoringVisibility(WindowInsets.Type.systemGestures());
 
-        var bounds = new Rect(metrics.getBounds());
-        bounds.inset(metrics.getWindowInsets().getInsetsIgnoringVisibility(
-                displayCutout() | systemBars() | systemGestures()));
-        int startY = bounds.bottom;
-        int startX = bounds.centerX();
-        int endY = bounds.bottom - bounds.height() / 3; // move a third of the screen up
-        int endX = startX;
+        // Swipe from the middle of the system gesture area to the middle of the screen.
+        int startX = bounds.left + systemGesturesInsets.left / 2;
+        int startY = bounds.centerY();
+        int endX = bounds.width() / 2;
+        int endY = startY;
         int steps = 10;
 
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         try (UinputTouchDevice device =
-                toolType == MotionEvent.TOOL_TYPE_STYLUS
+                performGestureWithStylus
                         ? new UinputStylus(instrumentation, activity.getDisplay())
                         : new UinputTouchScreen(instrumentation, activity.getDisplay())) {
             UinputTouchDevice.Pointer pointer;

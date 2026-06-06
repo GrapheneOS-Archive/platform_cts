@@ -23,6 +23,7 @@ import threading
 import time
 
 from mobly import test_runner
+from mobly.controllers.android_device_lib import adb
 
 import its_base_test
 import error_util
@@ -32,6 +33,7 @@ import gen2_rig_controller_utils
 import its_session_utils
 import lighting_control_utils
 import preview_processing_utils
+import sensor_fusion_utils
 import video_processing_utils
 import feature_combination_info_pb2
 
@@ -41,6 +43,7 @@ _FPS_30_60 = (30, 60)
 _FPS_SELECTION_ATOL = 0.01
 _FPS_ATOL_CODEC = 1.2
 _FPS_ATOL_METADATA = 1.1
+_ROTATOR_DELAY_SEC = 5.5
 
 _VALID_RIGS = ['arduino', 'gen2_rotator']
 
@@ -77,6 +80,17 @@ class FeatureCombinationTest(its_base_test.ItsBaseTest):
   """
 
   features_passed_lock = threading.Lock()
+
+  def setup_test(self):
+    super().setup_test()
+    self.stop_rotator_event = None
+    self.rotator_thread = None
+
+  def teardown_test(self):
+    if self.stop_rotator_event and self.rotator_thread:
+      self.stop_rotator_event.set()
+      self.rotator_thread.join()
+    super().teardown_test()
 
   def test_feature_combination(self):
     # Use a pool of threads to execute calls asynchronously
@@ -118,6 +132,9 @@ class FeatureCombinationTest(its_base_test.ItsBaseTest):
       config_entry.size.width = surface['width']
       config_entry.size.height = surface['height']
       config_entry.stream_usecase = feature_combination_info_pb2.USECASE_DEFAULT
+      config_entry.usage_flag = (
+          feature_combination_info_pb2.USAGE_FLAG_VIDEO_RECORD
+          if surface['is_video_only'] else feature_combination_info_pb2.USAGE_FLAG_NONE)
       config_entry.dynamic_range_profile = (
           feature_combination_info_pb2.PROFILE_HLG10 if surface['hlg10']
           else feature_combination_info_pb2.PROFILE_STANDARD)
@@ -159,29 +176,105 @@ class FeatureCombinationTest(its_base_test.ItsBaseTest):
 
   def _finish_combination(
       self, combination_name, stabilize_mode, support_claimed,
-      passed, recording_obj, gyro_events, test_name, log_path,
+      recording_obj, gyro_events, test_name, log_path,
       facing, output_surfaces, fps_range, hlg10,
-      features_passed, streams_name, fps_range_tuple, failure_msg
+      features_passed, streams_name, fps_range_tuple, start_rotator
   ):
     """Finish verifying a feature combo & preview stabilization if necessary."""
+    passed = True
+    combined_failure_msg = ''
+    individual_failures = []
+
+    # Grab the video from the file location on DUT
+    its_session_utils.pull_file_from_dut(
+        self.dut, recording_obj, log_path)
+    # Delete the video file from the DUT
+    try:
+      self.dut.adb.shell(
+          'rm %s' % recording_obj['recordedOutputPath'])
+    except adb.AdbError as e:
+      logging.warning('ADB error when deleting video file %s: %s. '
+                      'Please delete the file manually.',
+                      recording_obj['recordedOutputPath'], e)
+
+    # Verify FPS by inspecting the video clip
+    preview_file_name = (
+        recording_obj['recordedOutputPath'].split('/')[-1])
+    preview_file_name_with_path = os.path.join(
+        log_path, preview_file_name)
+    avg_frame_rate_codec = (
+        video_processing_utils.get_avg_frame_rate(
+            preview_file_name_with_path))
+    logging.debug('Average codec frame rate for %s is %f',
+                  combination_name, avg_frame_rate_codec)
+    if (avg_frame_rate_codec > fps_range[1] + _FPS_ATOL_CODEC or
+        avg_frame_rate_codec < fps_range[0] - _FPS_ATOL_CODEC):
+      failure_msg = (
+          f'Average video clip frame rate {avg_frame_rate_codec} '
+          f'exceeding the allowed range of '
+          f'({fps_range[0]}-{_FPS_ATOL_CODEC}, '
+          f'{fps_range[1]}+{_FPS_ATOL_CODEC})')
+      combined_failure_msg += f'{failure_msg};'
+      individual_failures.append(failure_msg)
+      passed = False
+
+    # Verify FPS by inspecting the result metadata
+    capture_results = recording_obj['captureMetadata']
+    if len(capture_results) <= 1:
+      raise AssertionError(
+          f'{combination_name}: captureMetadata has only '
+          f'{len(capture_results)} frames')
+    last_t = capture_results[-1]['android.sensor.timestamp']
+    first_t = capture_results[0]['android.sensor.timestamp']
+    avg_frame_duration = (
+        (last_t - first_t) / (len(capture_results) - 1))
+    avg_frame_rate_metadata = _SEC_TO_NSEC / avg_frame_duration
+    logging.debug('Average metadata frame rate for %s is %f',
+                  combination_name, avg_frame_rate_metadata)
+    if (avg_frame_rate_metadata > fps_range[1] + _FPS_ATOL_METADATA or
+        avg_frame_rate_metadata < fps_range[0] - _FPS_ATOL_METADATA):
+      failure_msg = (
+          f'Average frame rate {avg_frame_rate_metadata} '
+          f'exceeding the allowed range of '
+          f'({fps_range[0]}-{_FPS_ATOL_METADATA}, '
+          f'{fps_range[1]}+{_FPS_ATOL_METADATA})')
+      combined_failure_msg += f'{failure_msg};'
+      individual_failures.append(failure_msg)
+      passed = False
+
+    # Verify color space
+    color_space = video_processing_utils.get_video_colorspace(
+        log_path, preview_file_name_with_path)
+    if (hlg10 and
+        video_processing_utils.COLORSPACE_HDR not in color_space):
+      failure_msg = (
+          f'video color space {color_space} '
+          'is missing COLORSPACE_HDR')
+      combined_failure_msg += f'{failure_msg};'
+      individual_failures.append(failure_msg)
+      passed = False
+
     result = {'name': combination_name,
               'output_surfaces': output_surfaces,
               'fps_range': fps_range,
               'stabilize_mode': stabilize_mode,
               'support_claimed': support_claimed,
               'passed': passed,
-              'failure_msg': failure_msg}
+              'failure_msg': combined_failure_msg,
+              'individual_failures': individual_failures}
     is_stabilized = (
         stabilize_mode != camera_properties_utils.STABILIZATION_MODE_OFF
     )
     if is_stabilized:
       stabilization_result = (
           preview_processing_utils.verify_stabilization(
-              recording_obj, gyro_events, test_name, log_path, facing
+              recording_obj, gyro_events, test_name, log_path, facing,
+              start_rotator=start_rotator
           )
       )
       if stabilization_result['failure']:
-        result['stabilization_failure'] = stabilization_result['failure']
+        result['individual_failures'].append(stabilization_result['failure'])
+        result['failure_msg'] += stabilization_result['failure']
         result['passed'] = False
 
     if result['passed']:
@@ -213,12 +306,12 @@ class FeatureCombinationTest(its_base_test.ItsBaseTest):
     the verification result to protobuf.
     """
     logging.debug('Verification result: %s', result)
-    if 'stabilization_failure' in result:
-      result['failure_msg'] += result['stabilization_failure']
-      self._append_test_failure(
-          test_failures, result['support_claimed'], result['name'],
-          result['stabilization_failure']
-      )
+
+    if 'individual_failures' in result:
+      for msg in result['individual_failures']:
+        self._append_test_failure(
+            test_failures, result['support_claimed'], result['name'], msg
+        )
 
     self._add_feature_combo_entry_to_proto(
         database, result['output_surfaces'], result['support_claimed'],
@@ -248,7 +341,9 @@ class FeatureCombinationTest(its_base_test.ItsBaseTest):
   def _setup_lighting_cntl(self):
     if self.lighting_cntl == 'gen2_lights':
       lights_port = gen2_rig_controller_utils.find_serial_port(
-          self.lighting_cntl)
+          self.lighting_cntl, port=self.config_lights_port)
+      sensor_fusion_utils.establish_serial_comm(lights_port)
+      logging.debug('found lights port %s', lights_port)
       lights_channel = int(self.lighting_ch)
       gen2_rig_controller_utils.set_lighting_state(
           lights_port, lights_channel, 'ON')
@@ -303,13 +398,33 @@ class FeatureCombinationTest(its_base_test.ItsBaseTest):
       # Initialize rotation rig
       rot_rig['cntl'] = self.rotator_cntl
       rot_rig['ch'] = self.rotator_ch
+      rot_rig['port'] = self.config_rotator_port
+      logging.debug('rot_rig: %s', rot_rig)
       if (rot_rig['cntl'].lower() not in _VALID_RIGS and
           len(stabilization_modes) > 1):
         raise AssertionError(
             f'You must use the arduino or gen2_rotator controller for {_NAME}.')
 
+      using_gen2_rotator = rot_rig['cntl'] == 'gen2_rotator'
+
       # Initialize lighting rig
       self._setup_lighting_cntl()
+
+      # Start continuous background oscillation thread for Gen2 rig
+      if using_gen2_rotator:
+        self.stop_rotator_event = threading.Event()
+        def continuous_rotator_target():
+          angles = sensor_fusion_utils.ARDUINO_ANGLES_STABILIZATION
+          # Since rotation is continuous, passing `0` for num_rotations.
+          gen2_rig_controller_utils.rotation_rig(
+              rot_rig['cntl'], rot_rig['ch'], 0, angles,  # num_rotations=0
+              port=rot_rig.get('port'), stop_event=self.stop_rotator_event)
+
+        self.rotator_thread = threading.Thread(
+            target=continuous_rotator_target, daemon=True)
+        self.rotator_thread.start()
+        time.sleep(_ROTATOR_DELAY_SEC)
+        logging.debug('rotator_thread started')
 
       # List of queryable stream combinations
       combinations_str, combinations = cam.get_queryable_stream_combinations()
@@ -411,14 +526,14 @@ class FeatureCombinationTest(its_base_test.ItsBaseTest):
               for index, configured_stream in enumerate(configured_streams):
                 hlg10_stream = (configured_stream['formatStr'] ==
                                 its_session_utils.PRIVATE_FORMAT and hlg10)
-                is_video = index == video_stream_index
+                is_video_only = (index == video_stream_index) and (video_stream_index != 0)
                 output_surfaces.append(
                     {'format': configured_stream['formatStr'],
                      'format_code': configured_stream['format'],
                      'width': configured_stream['width'],
                      'height': configured_stream['height'],
                      'hlg10': hlg10_stream,
-                     'is_video': is_video}
+                     'is_video_only': is_video_only}
                 )
 
               settings = {
@@ -466,7 +581,8 @@ class FeatureCombinationTest(its_base_test.ItsBaseTest):
                     preview_processing_utils.collect_data_with_surfaces(
                         cam, self.tablet_device, output_surfaces,
                         video_stream_index, stabilize_mode, rot_rig=rot_rig,
-                        fps_range=fps_range
+                        fps_range=fps_range,
+                        start_rotator=not using_gen2_rotator
                     )
                 )
               except error_util.CameraItsError as e:
@@ -494,91 +610,23 @@ class FeatureCombinationTest(its_base_test.ItsBaseTest):
                 gyro_events = cam.get_sensor_events()['gyro']
                 logging.debug('Number of gyro samples %d', len(gyro_events))
 
-              # Grab the video from the file location on DUT
-              self.dut.adb.pull([recording_obj['recordedOutputPath'], log_path])
-              # Delete the video file from the DUT
-              self.dut.adb.shell('rm %s' % recording_obj['recordedOutputPath'])
-
-              # Verify FPS by inspecting the video clip
-              preview_file_name = (
-                  recording_obj['recordedOutputPath'].split('/')[-1])
-              preview_file_name_with_path = os.path.join(
-                  self.log_path, preview_file_name)
-              avg_frame_rate_codec = (
-                  video_processing_utils.get_avg_frame_rate(
-                      preview_file_name_with_path))
-              logging.debug('Average codec frame rate for %s is %f',
-                            combination_name, avg_frame_rate_codec)
-              if (avg_frame_rate_codec > fps_range[1] + _FPS_ATOL_CODEC or
-                  avg_frame_rate_codec < fps_range[0] - _FPS_ATOL_CODEC):
-                failure_msg = (
-                    f'Average video clip frame rate {avg_frame_rate_codec} '
-                    f'exceeding the allowed range of '
-                    f'({fps_range[0]}-{_FPS_ATOL_CODEC}, '
-                    f'{fps_range[1]}+{_FPS_ATOL_CODEC})')
-                combined_failure_msg += f'{failure_msg};'
-                self._append_test_failure(
-                    test_failures, support_claimed, combination_name, failure_msg
-                )
-                passed = False
-
-              # Verify FPS by inspecting the result metadata
-              capture_results = recording_obj['captureMetadata']
-              if len(capture_results) <= 1:
-                raise AssertionError(
-                    f'{combination_name}: captureMetadata has only '
-                    f'{len(capture_results)} frames')
-              last_t = capture_results[-1]['android.sensor.timestamp']
-              first_t = capture_results[0]['android.sensor.timestamp']
-              avg_frame_duration = (
-                  (last_t - first_t) / (len(capture_results) - 1))
-              avg_frame_rate_metadata = _SEC_TO_NSEC / avg_frame_duration
-              logging.debug('Average metadata frame rate for %s is %f',
-                            combination_name, avg_frame_rate_metadata)
-              if (avg_frame_rate_metadata > fps_range[1] + _FPS_ATOL_METADATA or
-                  avg_frame_rate_metadata < fps_range[0] - _FPS_ATOL_METADATA):
-                failure_msg = (
-                    f'Average frame rate {avg_frame_rate_metadata} '
-                    f'exceeding the allowed range of '
-                    f'({fps_range[0]}-{_FPS_ATOL_METADATA}, '
-                    f'{fps_range[1]}+{_FPS_ATOL_METADATA})')
-                combined_failure_msg += f'{failure_msg};'
-                self._append_test_failure(
-                    test_failures, support_claimed, combination_name, failure_msg
-                )
-                passed = False
-
-              # Verify color space
-              color_space = video_processing_utils.get_video_colorspace(
-                  self.log_path, preview_file_name_with_path)
-              if (hlg10 and
-                  video_processing_utils.COLORSPACE_HDR not in color_space):
-                failure_msg = (
-                    f'video color space {color_space} '
-                    'is missing COLORSPACE_HDR')
-                combined_failure_msg += f'{failure_msg};'
-                self._append_test_failure(
-                    test_failures, support_claimed, combination_name, failure_msg
-                )
-                passed = False
-
               if not self.parallel_execution:
                 verification_result = self._finish_combination(
                     combination_name, stabilize_mode,
-                    support_claimed, passed, recording_obj, gyro_events, _NAME,
+                    support_claimed, recording_obj, gyro_events, _NAME,
                     log_path, facing, output_surfaces, fps_range, hlg10,
                     features_passed, streams_name, fps_range_tuple,
-                    combined_failure_msg
+                    not using_gen2_rotator
                 )
                 self._handle_one_verification_result(
                     verification_result, test_failures, database)
               else:
                 future = executor.submit(
                     self._finish_combination, combination_name, stabilize_mode,
-                    support_claimed, passed, recording_obj, gyro_events, _NAME,
+                    support_claimed, recording_obj, gyro_events, _NAME,
                     log_path, facing, output_surfaces, fps_range, hlg10,
                     features_passed, streams_name, fps_range_tuple,
-                    combined_failure_msg
+                    not using_gen2_rotator
                 )
                 # Handle completed feature verification futures
                 self._handle_completed_futures(

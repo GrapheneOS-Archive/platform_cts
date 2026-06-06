@@ -16,6 +16,8 @@
 
 package android.host.multiuser;
 
+import static com.android.tradefed.device.UserInfo.FLAG_GUEST;
+
 import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.junit.Assume.assumeTrue;
@@ -25,6 +27,9 @@ import com.android.tradefed.device.DeviceNotAvailableException;
 import com.android.tradefed.log.LogUtil.CLog;
 import com.android.tradefed.testtype.junit4.BaseHostJUnit4Test;
 import com.android.tradefed.util.RunUtil;
+
+import com.google.errorprone.annotations.FormatMethod;
+import com.google.errorprone.annotations.FormatString;
 
 import org.junit.After;
 import org.junit.AssumptionViolatedException;
@@ -41,14 +46,13 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import javax.annotation.Nullable;
+
 /**
  * Base class for multi user tests.
  */
 // Must be public because of @Rule
 public abstract class BaseMultiUserTest extends BaseHostJUnit4Test {
-
-    /** Guest flag value from android/content/pm/UserInfo.java */
-    private static final int FLAG_GUEST = 0x00000004;
 
     /**
      * Feature flag for automotive devices
@@ -56,11 +60,18 @@ public abstract class BaseMultiUserTest extends BaseHostJUnit4Test {
      */
     private static final String FEATURE_AUTOMOTIVE = "feature:android.hardware.type.automotive";
 
+    private static final String FEATURE_SECURE_LOCK_SCREEN =
+            "feature:android.software.secure_lock_screen";
+
     protected static final String TEST_APP_PKG_NAME = "com.android.cts.multiuser";
     protected static final String TEST_APP_PKG_APK = "CtsMultiuserApp.apk";
 
     protected static final long LOGCAT_POLL_INTERVAL_MS = 1000; // 1 second
     protected static final long USER_REMOVAL_COMPLETE_TIMEOUT_MS = 8 * 60 * 1000; // 8 minutes
+
+    protected static final String USER_TYPE_FULL_SECONDARY = "android.os.usertype.full.SECONDARY";
+    protected static final String USER_TYPE_FULL_GUEST = "android.os.usertype.full.GUEST";
+    protected static final String USER_TYPE_FULL_RESTRICTED = "android.os.usertype.full.RESTRICTED";
 
     /** Whether multi-user is supported. */
     protected int mInitialUserId;
@@ -100,11 +111,11 @@ public abstract class BaseMultiUserTest extends BaseHostJUnit4Test {
         removeTestUsers();
     }
 
-    protected String getTestName() {
+    protected final String getTestName() {
         return mTestNameRule.getMethodName();
     }
 
-    protected void assumeNotRoot() throws DeviceNotAvailableException {
+    protected final void assumeNotRoot() throws DeviceNotAvailableException {
         if (!getDevice().isAdbRoot()) return;
 
         String message = "Cannot test " + getTestName() + " on rooted devices";
@@ -112,11 +123,29 @@ public abstract class BaseMultiUserTest extends BaseHostJUnit4Test {
         throw new AssumptionViolatedException(message);
     }
 
-    protected int createRestrictedProfile(int userId)
+    private void assumeCanCreateUserOfType(String userType) throws DeviceNotAvailableException {
+        assumeTrue("Device does not support users of type " + userType,
+                getDevice().getMaxNumberOfUsersSupported(userType) > 0);
+    }
+
+    protected final void assumeSupportsSecondaryUser() throws DeviceNotAvailableException {
+        assumeCanCreateUserOfType(USER_TYPE_FULL_SECONDARY);
+    }
+
+    protected final void assumeSupportsGuest() throws DeviceNotAvailableException {
+        assumeCanCreateUserOfType(USER_TYPE_FULL_GUEST);
+    }
+
+    protected final void assumeSupportsRestrictedUser() throws DeviceNotAvailableException {
+        assumeCanCreateUserOfType(USER_TYPE_FULL_RESTRICTED);
+    }
+
+    protected final int createRestrictedProfile(int userId)
             throws DeviceNotAvailableException, IllegalStateException {
-        final String command = "pm create-user --profileOf " + userId + " --restricted "
-                + "TestUser_" + System.currentTimeMillis();
-        final String output = getDevice().executeShellCommand(command);
+        String output =
+                runShellCommand(
+                        "pm create-user --profileOf %d --restricted TestUser_%d",
+                        userId, System.currentTimeMillis());
 
         if (output.startsWith("Success")) {
             try {
@@ -130,14 +159,28 @@ public abstract class BaseMultiUserTest extends BaseHostJUnit4Test {
         throw new IllegalStateException();
     }
 
-    protected int createGuestUser() throws Exception {
+    protected final int createGuestUser() throws Exception {
         return getDevice().createUser(
                 "TestUser_" + System.currentTimeMillis() /* name */,
                 true /* guest */,
                 false /* ephemeral */);
     }
 
-    protected int getGuestUser() throws Exception {
+    protected final int createUserWithPassword(String password) throws DeviceNotAvailableException {
+        int userId = getDevice().createUser("TestUser_" + System.currentTimeMillis());
+        runShellCommand("locksettings set-password --user %d %s", userId, password);
+        return userId;
+    }
+
+    protected final UserStartedState getStartedUserState(int userId)
+            throws DeviceNotAvailableException {
+        String state = runShellCommand("am get-started-user-state %d", userId);
+        return state.equals("User is not started: " + userId)
+                ? UserStartedState.NOT_STARTED
+                : UserStartedState.valueOf(state);
+    }
+
+    protected final int getGuestUser() throws Exception {
         for (int userId : getDevice().listUsers()) {
             if ((getDevice().getUserFlags(userId) & FLAG_GUEST) != 0) {
                 return userId;
@@ -146,39 +189,69 @@ public abstract class BaseMultiUserTest extends BaseHostJUnit4Test {
         return -1;
     }
 
-    protected void assumeGuestDoesNotExist() throws Exception {
+    protected final void assumeGuestDoesNotExist() throws Exception {
         assumeTrue("Device already has a guest user", getGuestUser() == -1);
     }
 
-    protected void assumeIsAutomotive() throws Exception {
-        assumeTrue("Device does not have " + FEATURE_AUTOMOTIVE,
-                getDevice().hasFeature(FEATURE_AUTOMOTIVE));
+    protected final void assumeIsAutomotive() throws Exception {
+        assumeHasFeature(FEATURE_AUTOMOTIVE);
     }
 
-    protected void assertSwitchToUser(int toUserId) throws Exception {
+    protected final void assumeHasLockScreen() throws Exception {
+        assumeHasFeature(FEATURE_SECURE_LOCK_SCREEN);
+    }
+
+    protected final void assumeHasFeature(String feature) throws Exception {
+        assumeTrue("Device does not have " + feature, getDevice().hasFeature(feature));
+    }
+
+    protected final void assertSwitchToUser(int toUserId) throws Exception {
         final boolean switchResult = getDevice().switchUser(toUserId);
-        assertWithMessage("Couldn't switch to user %s", toUserId)
-                .that(switchResult).isTrue();
-
-        final int currentUserId = getDevice().getCurrentUser();
-        assertWithMessage("Current user is %s, after switching to user %s", currentUserId, toUserId)
-                .that(currentUserId).isEqualTo(toUserId);
+        assertWithMessage("Switched to user %s", toUserId).that(switchResult).isTrue();
+        assertCurrentUser("after switch", toUserId);
     }
 
-    protected void assertUserNotPresent(int userId) throws Exception {
+    protected final void assertUserNotPresent(int userId) throws Exception {
         assertWithMessage("User ID %s should not be present", userId)
                 .that(getDevice().listUsers()).doesNotContain(userId);
     }
 
-    protected void assertUserPresent(int userId) throws Exception {
+    protected final void assertUserPresent(int userId) throws Exception {
         assertWithMessage("User ID %s should be present", userId)
                 .that(getDevice().listUsers()).contains(userId);
     }
 
-    protected void assertCurrentUser(String when, int userId) throws DeviceNotAvailableException {
+    protected final void assertCurrentUser(String when, int userId)
+            throws DeviceNotAvailableException {
         assertWithMessage("current user %s", when)
                 .that(getDevice().getCurrentUser())
                 .isEqualTo(userId);
+    }
+
+    protected final void assertUserStartedState(
+            int userId, String when, UserStartedState expectedState)
+            throws DeviceNotAvailableException {
+        assertWithMessage("started state of user %s %s", userId, when)
+                .that(getStartedUserState(userId))
+                .isEqualTo(expectedState);
+    }
+
+    protected final void assertIsUserSecure(int userId, boolean expected)
+            throws DeviceNotAvailableException {
+        String actual = runShellCommand("locksettings is-user-secure --user %d", userId);
+        assertWithMessage("locksettings is-user-secure --user %s", userId)
+                .that(actual)
+                .isEqualTo(Boolean.toString(expected));
+    }
+
+    @FormatMethod
+    protected final String runShellCommand(@FormatString String fmt, @Nullable Object... args)
+            throws DeviceNotAvailableException {
+        String cmd = String.format(fmt, args);
+        CLog.d("runShellCommand(%s): ", cmd);
+        String result = getDevice().executeShellCommand(cmd);
+        CLog.d("result: %s", result);
+        return result.trim();
     }
 
     /*
@@ -217,12 +290,15 @@ public abstract class BaseMultiUserTest extends BaseHostJUnit4Test {
         for (int userId : allUsers) {
             if (!mFixedUsers.contains(userId)) {
                 CLog.i("Removing test user %d", userId);
-                getDevice().removeUser(userId);
+                boolean removed = getDevice().removeUser(userId);
+                if (!removed) {
+                    CLog.w("Failed to remove user %d", userId);
+                }
             }
         }
     }
 
-    static class AppCrashOnBootError extends AssertionError {
+    static final class AppCrashOnBootError extends AssertionError {
         private static final Pattern PACKAGE_NAME_PATTERN = Pattern.compile("package ([^\\s]+)");
         private Set<String> errorPackages;
 
@@ -245,10 +321,8 @@ public abstract class BaseMultiUserTest extends BaseHostJUnit4Test {
         }
     }
 
-    /**
-     * Rule that retries the test if it failed due to {@link AppCrashOnBootError}
-     */
-    public static class AppCrashRetryRule implements TestRule {
+    /** Rule that retries the test if it failed due to {@link AppCrashOnBootError} */
+    public static final class AppCrashRetryRule implements TestRule {
 
         @Override
         public Statement apply(Statement base, Description description) {
@@ -280,28 +354,14 @@ public abstract class BaseMultiUserTest extends BaseHostJUnit4Test {
         }
     }
 
-    /**
-     * Rule that skips a test if device does not support more than 1 user
-     */
-    protected static class SupportsMultiUserRule implements TestRule {
-
-        private final BaseHostJUnit4Test mDeviceTest;
-
-        public SupportsMultiUserRule(BaseHostJUnit4Test deviceTest) {
-            mDeviceTest = deviceTest;
-        }
-
-        @Override
-        public Statement apply(Statement base, Description description) {
-            return new Statement() {
-                @Override
-                public void evaluate() throws Throwable {
-                    boolean supports = mDeviceTest.getDevice().getMaxNumberOfUsersSupported() > 1;
-                    assumeTrue("device does not support multi users", supports);
-
-                    base.evaluate();
-                }
-            };
-        }
+    // Add more on demand.
+    // NOTE: it would be "safer" to use a explicitly String for the state returned by am (which in
+    // turn are derived from UserState.stateToString()) instead of using the enum name), but in
+    // reality the latter is unlikely to change (and if it does, we'd need to change the former as
+    // well).
+    enum UserStartedState {
+        NOT_STARTED,
+        RUNNING_LOCKED,
+        RUNNING_UNLOCKED
     }
 }

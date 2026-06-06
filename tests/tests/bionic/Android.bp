@@ -4,12 +4,12 @@ package {
 
 cc_test {
     name: "CtsBionicTestCases",
-    team: "trendy_team_native_tools_libraries",
 
     defaults: ["cts_bionic_defaults"],
 
     test_suites: [
         "cts",
+        "cts-sdv",
     ],
 
 }
@@ -20,11 +20,6 @@ cc_defaults {
     defaults: ["bionic_unit_tests_data"],
 
     compile_multilib: "both",
-
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
 
     ldflags: [
         "-Wl,--rpath,$ORIGIN/bionic-loader-test-libs",
@@ -52,6 +47,7 @@ cc_defaults {
 
     static_libs: [
         "libbase",
+        "libelfutils",
         "libmeminfo",
         "libziparchive",
         "libtinyxml2",

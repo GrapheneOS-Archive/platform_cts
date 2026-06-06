@@ -21,10 +21,10 @@ import static android.server.wm.CtsWindowInfoUtils.assertAndDumpWindowState;
 import static android.server.wm.CtsWindowInfoUtils.getWindowBoundsInDisplaySpace;
 import static android.server.wm.CtsWindowInfoUtils.sendTap;
 import static android.server.wm.CtsWindowInfoUtils.tapOnWindowCenter;
+import static android.server.wm.CtsWindowInfoUtils.waitForNthWindowFromTop;
 import static android.server.wm.CtsWindowInfoUtils.waitForStableWindowGeometry;
 import static android.server.wm.CtsWindowInfoUtils.waitForWindowInfos;
 import static android.server.wm.CtsWindowInfoUtils.waitForWindowOnTop;
-import static android.server.wm.CtsWindowInfoUtils.waitForNthWindowFromTop;
 import static android.server.wm.CtsWindowInfoUtils.waitForWindowVisible;
 
 import static com.android.cts.input.inputeventmatchers.InputEventMatchersKt.withCoords;
@@ -47,7 +47,6 @@ import android.graphics.Point;
 import android.graphics.Rect;
 import android.os.IBinder;
 import android.os.RemoteException;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
@@ -72,9 +71,11 @@ import androidx.annotation.NonNull;
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.cts.input.UinputTouchDevice;
+import com.android.cts.input.UinputTouchScreen;
 import com.android.cts.input.inputeventmatchers.InputEventMatchersKt;
-import com.android.window.flags.Flags;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Ignore;
 import org.junit.Rule;
@@ -103,6 +104,7 @@ public class SurfaceControlInputReceiverTests {
     private TestActivity mActivity;
 
     private WindowManager mWm;
+    private UinputTouchDevice mTouchScreen;
 
     private int mDisplayId;
 
@@ -111,9 +113,18 @@ public class SurfaceControlInputReceiverTests {
         mActivityRule.getScenario().onActivity(a -> mActivity = a);
         mWm = mActivity.getWindowManager();
         mDisplayId = mActivity.getDisplayId();
+        mTouchScreen =
+                new UinputTouchScreen(
+                        InstrumentationRegistry.getInstrumentation(), mActivity.getDisplay());
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_SURFACE_CONTROL_INPUT_RECEIVER)
+    @After
+    public void tearDown() {
+        if (mTouchScreen != null) {
+            mTouchScreen.close();
+        }
+    }
+
     @Test
     @Ignore("Need to update platform because the test relies on incorrect information "
             + "from WindowInfoListener.")
@@ -177,7 +188,6 @@ public class SurfaceControlInputReceiverTests {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_SURFACE_CONTROL_INPUT_RECEIVER)
     @Test
     public void testRemoteSurfaceControlReceivesInput()
             throws InterruptedException, RemoteException {
@@ -215,19 +225,22 @@ public class SurfaceControlInputReceiverTests {
 
         final LinkedBlockingQueue<MotionEvent> motionEvents = new LinkedBlockingQueue<>();
         try {
-            String embeddedName = attachEmbeddedWindow[0].attachEmbeddedSurfaceControl(sc,
-                    mActivity.getWindow().getRootSurfaceControl().getInputTransferToken(),
-                    sBounds.width(),
-                    sBounds.height(), false, new IMotionEventReceiver.Stub() {
-                        @Override
-                        public void onMotionEventReceived(MotionEvent motionEvent) {
-                            try {
-                                motionEvents.put(motionEvent);
-                            } catch (InterruptedException e) {
-                                Log.e(TAG, "Failed to add input event to queue", e);
-                            }
-                        }
-                    });
+            String embeddedName =
+                    attachEmbeddedWindow[0].attachEmbeddedSurfaceControl(
+                            sc,
+                            mActivity.getWindow().getRootSurfaceControl().getInputTransferToken(),
+                            sBounds.width(),
+                            sBounds.height(),
+                            new IMotionEventReceiver.Stub() {
+                                @Override
+                                public void onMotionEventReceived(MotionEvent motionEvent) {
+                                    try {
+                                        motionEvents.put(motionEvent);
+                                    } catch (InterruptedException e) {
+                                        Log.e(TAG, "Failed to add input event to queue", e);
+                                    }
+                                }
+                            });
 
             assertNotNull("Failed to receive embedded client name", embeddedName);
 
@@ -249,7 +262,6 @@ public class SurfaceControlInputReceiverTests {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_SURFACE_CONTROL_INPUT_RECEIVER)
     @Test
     @Ignore("Need to update platform because the test relies on incorrect information "
             + "from WindowInfoListener.")
@@ -309,7 +321,6 @@ public class SurfaceControlInputReceiverTests {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_SURFACE_CONTROL_INPUT_RECEIVER)
     @Test
     public void testTransferGestureFromHostToEmbedded() throws InterruptedException {
         LocalSurfaceControlInputReceiverHelper helper = new LocalSurfaceControlInputReceiverHelper(
@@ -362,46 +373,54 @@ public class SurfaceControlInputReceiverTests {
                 withCoords(coordRelativeToWindow, InputEventMatchersKt.EPSILON)));
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_SURFACE_CONTROL_INPUT_RECEIVER)
     @Test
     public void testTransferGestureFromHostToEmbeddedRemote()
             throws InterruptedException, RemoteException {
-        RemoteSurfaceControlInputReceiverHelper helper =
-                new RemoteSurfaceControlInputReceiverHelper(mActivity);
+        RemoteSurfaceController surfaceController = new RemoteSurfaceController(mActivity);
         try {
             final LinkedBlockingQueue<MotionEvent> embeddedMotionEvents =
                     new LinkedBlockingQueue<>();
             CountDownLatch hostReceivedTouchLatch = new CountDownLatch(1);
-            helper.setup(false /* zOrderOnTop */, false /* transferTouchToHost */, (v, event) -> {
-                mWm.transferTouchGesture(
-                        mActivity.getWindow().getRootSurfaceControl().getInputTransferToken(),
-                        helper.mEmbeddedTransferToken);
-                hostReceivedTouchLatch.countDown();
-                return false;
-            }, new IMotionEventReceiver.Stub() {
-                @Override
-                public void onMotionEventReceived(MotionEvent motionEvent) {
-                    try {
-                        embeddedMotionEvents.put(MotionEvent.obtain(motionEvent));
-                    } catch (InterruptedException e) {
-                        Log.e(TAG, "Failed to add input event to queue", e);
-                    }
-                }
-            });
+            surfaceController.setup(
+                    false /* zOrderOnTop */,
+                    (v, event) -> {
+                        mWm.transferTouchGesture(
+                                mActivity
+                                        .getWindow()
+                                        .getRootSurfaceControl()
+                                        .getInputTransferToken(),
+                                surfaceController.mEmbeddedTransferToken);
+                        hostReceivedTouchLatch.countDown();
+                        return false;
+                    },
+                    new IMotionEventReceiver.Stub() {
+                        @Override
+                        public void onMotionEventReceived(MotionEvent motionEvent) {
+                            try {
+                                embeddedMotionEvents.put(MotionEvent.obtain(motionEvent));
+                            } catch (InterruptedException e) {
+                                Log.e(TAG, "Failed to add input event to queue", e);
+                            }
+                        }
+                    });
             Rect bounds = new Rect();
-            assertAndDumpWindowState(TAG,
+            assertAndDumpWindowState(
+                    TAG,
                     "Failed to wait for SurfaceControl with Input to be visible",
                     waitForWindowInfos(
                             windowInfos -> {
                                 for (var windowInfo : windowInfos) {
-                                    if (getBoundsIfWindowIsVisible(windowInfo,
+                                    if (getBoundsIfWindowIsVisible(
+                                            windowInfo,
                                             mDisplayId,
-                                            helper.mEmbeddedName, bounds)) {
+                                            surfaceController.mEmbeddedName,
+                                            bounds)) {
                                         return true;
                                     }
                                 }
                                 return false;
-                            }, Duration.ofSeconds(WAIT_TIME_S)));
+                            },
+                            Duration.ofSeconds(WAIT_TIME_S)));
             final Point coord = new Point(bounds.left + bounds.width() / 2,
                     bounds.top + bounds.height() / 2);
             sendTap(InstrumentationRegistry.getInstrumentation(), coord);
@@ -412,11 +431,10 @@ public class SurfaceControlInputReceiverTests {
                     bounds.height() / 2);
             assertMotionEventInWindow(embeddedMotionEvents, coorRelativeToWindow);
         } finally {
-            helper.tearDown();
+            surfaceController.tearDown();
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_SURFACE_CONTROL_INPUT_RECEIVER)
     @Test
     public void testTransferGestureFromEmbeddedToHost() throws InterruptedException {
         LocalSurfaceControlInputReceiverHelper helper = new LocalSurfaceControlInputReceiverHelper(
@@ -432,82 +450,95 @@ public class SurfaceControlInputReceiverTests {
                 return false;
             }, event -> {
                 if (event instanceof MotionEvent) {
-                    mWm.transferTouchGesture(helper.mEmbeddedTransferToken,
-                            mActivity.getWindow()
-                                    .getRootSurfaceControl().getInputTransferToken());
                     embeddedReceivedTouch.countDown();
                 }
                 return false;
             });
-            Point tappedCoords = new Point();
             IBinder clientToken = mWm.getSurfaceControlInputClientToken(helper.mEmbeddedSc);
-            tapOnWindowCenter(InstrumentationRegistry.getInstrumentation(),
-                    () -> clientToken, tappedCoords, mDisplayId);
-            assertTrue("Failed to receive touch event on embedded",
-                    embeddedReceivedTouch.await(WAIT_TIME_S, TimeUnit.SECONDS));
             Rect bounds = getWindowBoundsInDisplaySpace(() -> clientToken, mDisplayId);
-            Point centerCoordRelativeToWindow = new Point(bounds.width() / 2,
-                    bounds.height() / 2);
+            Point centerCoord =
+                    new Point(bounds.left + bounds.width() / 2, bounds.top + bounds.height() / 2);
+            UinputTouchDevice.Pointer pointer = mTouchScreen.touchDown(centerCoord);
+            assertTrue(
+                    "Failed to receive touch event on embedded",
+                    embeddedReceivedTouch.await(WAIT_TIME_S, TimeUnit.SECONDS));
+            mWm.transferTouchGesture(
+                    helper.mEmbeddedTransferToken,
+                    mActivity.getWindow().getRootSurfaceControl().getInputTransferToken());
+            pointer.lift();
+            Point centerCoordRelativeToWindow = new Point(bounds.width() / 2, bounds.height() / 2);
             assertMotionEventInWindow(hostMotionEvent, centerCoordRelativeToWindow);
         } finally {
             helper.tearDown();
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_SURFACE_CONTROL_INPUT_RECEIVER)
     @Test
     public void testTransferGestureFromEmbeddedToHostRemote()
             throws InterruptedException, RemoteException {
-        RemoteSurfaceControlInputReceiverHelper helper =
-                new RemoteSurfaceControlInputReceiverHelper(mActivity);
+        RemoteSurfaceController surfaceController = new RemoteSurfaceController(mActivity);
         try {
             final LinkedBlockingQueue<MotionEvent> hostMotionEvent =
                     new LinkedBlockingQueue<>();
             CountDownLatch embeddedReceivedTouch = new CountDownLatch(1);
-            helper.setup(true /* zOrderOnTop */, true /* transferTouchToHost */, (v, event) -> {
-                try {
-                    hostMotionEvent.put(MotionEvent.obtain(event));
-                } catch (InterruptedException e) {
-                    Log.e(TAG, "Failed to add input event to queue", e);
-                }
-                return false;
-            }, new IMotionEventReceiver.Stub() {
-                @Override
-                public void onMotionEventReceived(MotionEvent motionEvent) {
-                    Log.d(TAG, "onMotionEventReceived. Transfer");
-                    embeddedReceivedTouch.countDown();
-                }
-            });
+            surfaceController.setup(
+                    true /* zOrderOnTop */,
+                    (v, event) -> {
+                        try {
+                            hostMotionEvent.put(MotionEvent.obtain(event));
+                        } catch (InterruptedException e) {
+                            Log.e(TAG, "Failed to add input event to queue", e);
+                        }
+                        return false;
+                    },
+                    new IMotionEventReceiver.Stub() {
+                        @Override
+                        public void onMotionEventReceived(MotionEvent motionEvent) {
+                            Log.d(TAG, "onMotionEventReceived. Transfer");
+                            embeddedReceivedTouch.countDown();
+                        }
+                    });
             Rect bounds = new Rect();
-            assertAndDumpWindowState(TAG,
+            assertAndDumpWindowState(
+                    TAG,
                     "Failed to wait for SurfaceControl with Input to be visible",
                     waitForWindowInfos(
                             windowInfos -> {
                                 for (var windowInfo : windowInfos) {
-                                    if (getBoundsIfWindowIsVisible(windowInfo, mDisplayId,
-                                            helper.mEmbeddedName, bounds)) {
+                                    if (getBoundsIfWindowIsVisible(
+                                            windowInfo,
+                                            mDisplayId,
+                                            surfaceController.mEmbeddedName,
+                                            bounds)) {
                                         return true;
                                     }
                                 }
                                 return false;
-                            }, Duration.ofSeconds(WAIT_TIME_S)));
+                            },
+                            Duration.ofSeconds(WAIT_TIME_S)));
+
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .syncInputTransactions(true);
             final Point coord = new Point(bounds.left + bounds.width() / 2,
                     bounds.top + bounds.height() / 2);
-            sendTap(InstrumentationRegistry.getInstrumentation(), coord);
-
+            mTouchScreen.touchDown(coord);
             assertTrue("Failed to receive touch event on embedded",
                     embeddedReceivedTouch.await(WAIT_TIME_S, TimeUnit.SECONDS));
+
+            surfaceController.transferInputFromEmbeddedToHost();
+
             final Point expectedCoord = new Point(bounds.width() / 2, bounds.height() / 2);
             assertMotionEventInWindow(hostMotionEvent, expectedCoord);
         } finally {
-            helper.tearDown();
+            surfaceController.tearDown();
         }
     }
 
     private static boolean getBoundsIfWindowIsVisible(
             WindowInfosListenerForTest.WindowInfo windowInfo, int displayId, String name,
             Rect outBounds) {
-        if (!windowInfo.isVisible || windowInfo.displayId != displayId) {
+        if (!windowInfo.isVisible || !windowInfo.isTouchable || windowInfo.displayId != displayId) {
             return false;
         }
         if (!windowInfo.name.contains(name)) {
@@ -673,7 +704,7 @@ public class SurfaceControlInputReceiverTests {
         }
     }
 
-    private static class RemoteSurfaceControlInputReceiverHelper {
+    private static class RemoteSurfaceController {
         private final Activity mActivity;
 
         private IAttachEmbeddedWindow mIAttachEmbeddedWindow;
@@ -682,11 +713,16 @@ public class SurfaceControlInputReceiverTests {
 
         private String mEmbeddedName;
 
-        RemoteSurfaceControlInputReceiverHelper(Activity activity) {
+        RemoteSurfaceController(Activity activity) {
             mActivity = activity;
         }
 
-        public void setup(boolean zOrderOnTop, boolean transferTouchToHost,
+        void transferInputFromEmbeddedToHost() throws InterruptedException, RemoteException {
+            mIAttachEmbeddedWindow.transferInputFromEmbeddedToHost();
+        }
+
+        void setup(
+                boolean zOrderOnTop,
                 View.OnTouchListener hostTouchListener,
                 IMotionEventReceiver.Stub motionEventReceiver)
                 throws InterruptedException, RemoteException {
@@ -735,11 +771,13 @@ public class SurfaceControlInputReceiverTests {
                     embeddedServiceReady.await(WAIT_TIME_S, TimeUnit.SECONDS));
             assertTrue("Failed to create SurfaceView SurfaceControl",
                     surfaceViewCreatedLatch.await(WAIT_TIME_S, TimeUnit.SECONDS));
-            mEmbeddedName = mIAttachEmbeddedWindow.attachEmbeddedSurfaceControl(
-                    surfaceView.getSurfaceControl(),
-                    surfaceView.getRootSurfaceControl().getInputTransferToken(), sBounds.width(),
-                    sBounds.height(), transferTouchToHost,
-                    motionEventReceiver);
+            mEmbeddedName =
+                    mIAttachEmbeddedWindow.attachEmbeddedSurfaceControl(
+                            surfaceView.getSurfaceControl(),
+                            surfaceView.getRootSurfaceControl().getInputTransferToken(),
+                            sBounds.width(),
+                            sBounds.height(),
+                            motionEventReceiver);
             assertNotNull("SurfaceControl client token was null", mEmbeddedName);
 
             surfaceView.setOnTouchListener(hostTouchListener);

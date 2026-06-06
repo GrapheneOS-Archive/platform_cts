@@ -12,33 +12,24 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "5.1/H-1-20"
+group: GROUP_MEDIA
 name: "Video Codec Hlg Editing"
+abbreviated_spec: "Feature_HdrEditing for AV1/HEVC @4K"
 description: "Video codec Hlg Editing"
-test_configs: {
-  key: ""
-  value: {
-    description: "Default test config"
-    proto_field_number: 34
-  }
-}
-measurements: {
-  key: "hlg_editing"
-  value: {
-    description: "Is hdr Editing supported."
-    measurement_type: MEASUREMENT_TYPE_BOOL
-    comparison: COMPARISON_EQUAL
-    proto_field_number: 3
-  }
-}
+specification:
+  "MUST support the `Feature_HdrEditing` feature for all hardware AV1 and "
+  "HEVC encoders present on the device at 4K resolution or the largest "
+  "Camera-supported resolution, whichever is less."
 specs {
   key: 35
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification: "MUST support the Feature_HdrEditing feature for all hardware AV1 and HEVC encoders present on the device at 4K resolution or the largest Camera-supported resolution, whichever is less."
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_35
+    required_values {
       key: "hlg_editing"
       value {
         bool_value: true
@@ -49,13 +40,28 @@ specs {
 specs {
   key: 37
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification: "MUST support the Feature_HdrEditing feature for all hardware AV1 and HEVC encoders present on the device at 4K resolution or the largest Camera-supported resolution, whichever is less."
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_37
+    required_values {
       key: "hlg_editing"
       value {
         bool_value: true
       }
     }
+  }
+}
+measurements {
+  key: "hlg_editing"
+  value {
+    description: "Is HDR editing supported."
+    measurement_type: MEASUREMENT_TYPE_BOOL
+    comparison: COMPARISON_EQUAL
+    proto_field_number: 3
+  }
+}
+test_configs {
+  key: ""
+  value {
+    description: "Default test config"
+    proto_field_number: 34
   }
 }

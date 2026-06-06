@@ -43,4 +43,5 @@ java_library {
         ":CarSvcProps_JSON",
     ],
     sdk_version: "test_current",
+    min_sdk_version: "31",
 }

@@ -21,9 +21,8 @@ import static android.media.MediaFormat.MIMETYPE_VIDEO_H263;
 import static android.media.MediaFormat.MIMETYPE_VIDEO_HEVC;
 import static android.media.MediaFormat.MIMETYPE_VIDEO_MPEG4;
 import static android.media.MediaFormat.MIMETYPE_VIDEO_VP9;
+import static android.mediav2.common.cts.CodecTestBase.IS_AFTER_B;
 
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
@@ -36,7 +35,9 @@ import android.media.MediaCodecInfo.VideoCapabilities;
 import android.media.MediaCodecList;
 import android.media.MediaFormat;
 import android.media.cts.MediaPlayerTestBase;
+import android.media.cts.TestUtils;
 import android.net.Uri;
+import android.os.Build;
 import android.platform.test.annotations.AppModeFull;
 import android.util.Log;
 import android.util.Range;
@@ -44,6 +45,7 @@ import android.util.Size;
 import android.view.Display;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.filters.SdkSuppress;
 
 import com.android.compatibility.common.util.ApiLevelUtil;
 import com.android.compatibility.common.util.ApiTest;
@@ -63,9 +65,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Stream;
 
-/**
- * Basic validation test of data returned by MediaCodeCapabilities.
- */
+/** Basic validation test of data returned by MediaCodeCapabilities. */
 @AppModeFull(reason = "Instant apps cannot access the SD card")
 @RunWith(AndroidJUnit4.class)
 public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
@@ -73,13 +73,11 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
     private static final String TAG = "MediaCodecCapabilitiesTest";
     private static final String MEDIA_DIR = WorkDir.getMediaDirString();
     private static final int PLAY_TIME_MS = 20000;
-    private static final int TIMEOUT_US = 1000000;  // 1 sec
-    private static final int IFRAME_INTERVAL = 10;          // 10 seconds between I-frames
+    private static final int TIMEOUT_US = 1000000; // 1 sec
+    private static final int IFRAME_INTERVAL = 10; // 10 seconds between I-frames
 
-    private final MediaCodecList mAllCodecs =
-            new MediaCodecList(MediaCodecList.ALL_CODECS);
-    private final MediaCodecInfo[] mAllInfos =
-            mAllCodecs.getCodecInfos();
+    private final MediaCodecList mAllCodecs = new MediaCodecList(MediaCodecList.ALL_CODECS);
+    private final MediaCodecInfo[] mAllInfos = mAllCodecs.getCodecInfos();
 
     @Before
     @Override
@@ -208,14 +206,22 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
     @CddTest(requirements = {"5.3.7/T-1-1", "5.3.7/T-2-1"})
     @Test
     public void testVp9DecoderCapabilitiesOnTv() throws Exception {
-        if (isTv() && MediaUtils.hasHardwareCodec(MIMETYPE_VIDEO_VP9, /* encode = */ false)) {
+        if (isTv() && MediaUtils.hasHardwareCodec(MIMETYPE_VIDEO_VP9, /* encode= */ false)) {
             // CDD [5.3.7.4/T-1-1]
-            assertTrue(MediaUtils.canDecodeVideo(MIMETYPE_VIDEO_VP9, 1920, 1080, 60 /* fps */,
-                    VP9Profile0, null, null));
+            assertTrue(
+                    MediaUtils.canDecodeVideo(
+                            MIMETYPE_VIDEO_VP9, 1920, 1080, 60 /* fps */, VP9Profile0, null, null));
             if (MediaUtils.canDecodeVideo(MIMETYPE_VIDEO_VP9, 3840, 2160, 60 /* fps */)) {
                 // CDD [5.3.7.5/T-2-1]
-                assertTrue(MediaUtils.canDecodeVideo(MIMETYPE_VIDEO_VP9, 3840, 2160, 60 /* fps */,
-                        VP9Profile0, null, null));
+                assertTrue(
+                        MediaUtils.canDecodeVideo(
+                                MIMETYPE_VIDEO_VP9,
+                                3840,
+                                2160,
+                                60 /* fps */,
+                                VP9Profile0,
+                                null,
+                                null));
             }
         }
     }
@@ -239,8 +245,12 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
         }
 
         if (checkDecodeWithDefaultPlayer(MIMETYPE_VIDEO_AVC, AVCProfileBaseline, AVCLevel12)) {
-            String urlString = Uri.fromFile(new File(MEDIA_DIR,
-                    "media_codec_capabilities_test_avc_baseline12.mp4")).toString();
+            String urlString =
+                    Uri.fromFile(
+                                    new File(
+                                            MEDIA_DIR,
+                                            "media_codec_capabilities_test_avc_baseline12.mp4"))
+                            .toString();
             playVideoWithRetries(urlString, 256, 144, PLAY_TIME_MS);
         }
     }
@@ -253,8 +263,12 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
         }
 
         if (checkDecodeWithDefaultPlayer(MIMETYPE_VIDEO_AVC, AVCProfileBaseline, AVCLevel3)) {
-            String urlString = Uri.fromFile(new File(MEDIA_DIR,
-                    "media_codec_capabilities_test_avc_baseline30.mp4")).toString();
+            String urlString =
+                    Uri.fromFile(
+                                    new File(
+                                            MEDIA_DIR,
+                                            "media_codec_capabilities_test_avc_baseline30.mp4"))
+                            .toString();
             playVideoWithRetries(urlString, 640, 360, PLAY_TIME_MS);
         }
     }
@@ -288,8 +302,12 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
         assumeTrue(mustSupportAvcHeight(720));
 
         if (checkDecodeWithDefaultPlayer(MIMETYPE_VIDEO_AVC, AVCProfileHigh, AVCLevel31)) {
-            String urlString = Uri.fromFile(new File(MEDIA_DIR,
-                    "media_codec_capabilities_test_avc_high31.mp4")).toString();
+            String urlString =
+                    Uri.fromFile(
+                                    new File(
+                                            MEDIA_DIR,
+                                            "media_codec_capabilities_test_avc_high31.mp4"))
+                            .toString();
             playVideoWithRetries(urlString, 1280, 720, PLAY_TIME_MS);
         }
     }
@@ -308,8 +326,12 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
         assumeTrue(mustSupportAvcHeight(1080));
 
         if (checkDecodeWithDefaultPlayer(MIMETYPE_VIDEO_AVC, AVCProfileHigh, AVCLevel4)) {
-            String urlString = Uri.fromFile(new File(MEDIA_DIR,
-                    "media_codec_capabilities_test_avc_high40.mp4")).toString();
+            String urlString =
+                    Uri.fromFile(
+                                    new File(
+                                            MEDIA_DIR,
+                                            "media_codec_capabilities_test_avc_high40.mp4"))
+                            .toString();
             playVideoWithRetries(urlString, 1920, 1080, PLAY_TIME_MS);
         }
     }
@@ -415,8 +437,8 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
 
     private boolean checkDecoder(String mime, int profile, int level) {
         if (!hasDecoder(mime, profile, level)) {
-            MediaUtils.skipTest(TAG, "no " + mime + " decoder for profile "
-                    + profile + " and level " + level);
+            MediaUtils.skipTest(
+                    TAG, "no " + mime + " decoder for profile " + profile + " and level " + level);
             return false;
         }
         return true;
@@ -441,8 +463,7 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
     }
 
     private boolean supports(
-            String mime, boolean isEncoder, int profile, int level,
-            boolean defaultOnly) {
+            String mime, boolean isEncoder, int profile, int level, boolean defaultOnly) {
         MediaCodecList mcl = new MediaCodecList(MediaCodecList.REGULAR_CODECS);
         for (MediaCodecInfo info : mcl.getCodecInfos()) {
             if (isEncoder != info.isEncoder()) {
@@ -487,6 +508,9 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
         adaptiveFormats.add(MediaFormat.MIMETYPE_VIDEO_HEVC);
         adaptiveFormats.add(MediaFormat.MIMETYPE_VIDEO_VP8);
         adaptiveFormats.add(MediaFormat.MIMETYPE_VIDEO_VP9);
+        if (IS_AFTER_B) {
+            adaptiveFormats.add(MediaFormat.MIMETYPE_VIDEO_AV1);
+        }
         return adaptiveFormats;
     }
 
@@ -495,6 +519,8 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
     public void testHaveAdaptiveVideoDecoderForAllSupportedFormats() {
         Set<String> supportedFormats = new HashSet<String>();
         boolean skipped = true;
+        boolean isPass = true;
+        StringBuilder msg = new StringBuilder();
 
         // gather all supported video formats
         for (MediaCodecInfo info : mAllInfos) {
@@ -518,12 +544,16 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
             MediaFormat format = MediaFormat.createVideoFormat(mime, 176, 144);
             format.setFeatureEnabled(CodecCapabilities.FEATURE_AdaptivePlayback, true);
             String codec = mAllCodecs.findDecoderForFormat(format);
-            assertTrue(
-                    "could not find adaptive decoder for " + mime, codec != null);
+            if (codec == null) {
+                msg.append("could not find adaptive playback decoder for ")
+                        .append(mime).append("\n");
+                isPass = false;
+            }
         }
         if (skipped) {
             MediaUtils.skipTest("no video decoders that are required to be adaptive found");
         }
+        assertTrue(msg.toString(), isPass);
     }
 
     @ApiTest(apis = {"android.media.MediaCodecInfo.CodecCapabilities#FEATURE_AdaptivePlayback"})
@@ -531,8 +561,15 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
     public void testAllVideoDecodersAreAdaptive() {
         Set<String> adaptiveFormats = requiredAdaptiveFormats();
         boolean skipped = true;
+        boolean isPass = true;
+        StringBuilder msg = new StringBuilder();
         for (MediaCodecInfo info : mAllInfos) {
             if (info.isEncoder()) {
+                continue;
+            }
+            if (!TestUtils.isTestableCodecInCurrentMode(info.getName())) {
+                Log.d(TAG, "skip testing codec " + info.getName() + " in current mode:"
+                                + TestUtils.currentTestModeName());
                 continue;
             }
             for (String mime : info.getSupportedTypes()) {
@@ -543,14 +580,18 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
                 }
                 skipped = false;
                 CodecCapabilities caps = info.getCapabilitiesForType(mime);
-                assertTrue(
-                    info.getName() + " is not adaptive for " + mime,
-                    caps.isFeatureSupported(CodecCapabilities.FEATURE_AdaptivePlayback));
+                if (!caps.isFeatureSupported(CodecCapabilities.FEATURE_AdaptivePlayback)) {
+                    msg.append(info.getName())
+                            .append(" does not support adaptive playback for ")
+                            .append(mime).append("\n");
+                    isPass = false;
+                }
             }
         }
         if (skipped) {
             MediaUtils.skipTest("no video decoders that are required to be adaptive found");
         }
+        assertTrue(msg.toString(), isPass);
     }
 
     private MediaFormat createReasonableVideoFormat(
@@ -562,11 +603,28 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
             int maxWidth = vidCaps.getSupportedWidths().getUpper();
             int maxHeight = vidCaps.getSupportedHeightsFor(width).getUpper();
             int maxRate = vidCaps.getSupportedFrameRatesFor(width, height).getUpper().intValue();
-            int bitrate = vidCaps.getBitrateRange().clamp(
-                    (int)(vidCaps.getBitrateRange().getUpper()
-                            / Math.sqrt((double)maxWidth * maxHeight / width / height)));
-            Log.i(TAG, "reasonable bitrate for " + width + "x" + height + "@" + maxRate
-                    + " " + mime + " = " + bitrate);
+            int bitrate =
+                    vidCaps.getBitrateRange()
+                            .clamp(
+                                    (int)
+                                            (vidCaps.getBitrateRange().getUpper()
+                                                    / Math.sqrt(
+                                                            (double) maxWidth
+                                                                    * maxHeight
+                                                                    / width
+                                                                    / height)));
+            Log.i(
+                    TAG,
+                    "reasonable bitrate for "
+                            + width
+                            + "x"
+                            + height
+                            + "@"
+                            + maxRate
+                            + " "
+                            + mime
+                            + " = "
+                            + bitrate);
             format.setInteger(format.KEY_BIT_RATE, bitrate);
             format.setInteger(format.KEY_FRAME_RATE, maxRate);
             format.setInteger(format.KEY_I_FRAME_INTERVAL, IFRAME_INTERVAL);
@@ -574,13 +632,23 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
         return format;
     }
 
-    @ApiTest(apis = {"android.media.MediaCodec#getName",
-            "android.media.MediaCodecInfo.CodecCapabilities#FEATURE_SecurePlayback"})
+    @ApiTest(
+            apis = {
+                "android.media.MediaCodec#getName",
+                "android.media.MediaCodecInfo.CodecCapabilities#FEATURE_SecurePlayback"
+            })
     @Test
     public void testSecureCodecsAdvertiseSecurePlayback() throws IOException {
         boolean skipped = true;
+        boolean isPass = true;
+        StringBuilder msg = new StringBuilder();
         for (MediaCodecInfo info : mAllInfos) {
             boolean isEncoder = info.isEncoder();
+            if (!TestUtils.isTestableCodecInCurrentMode(info.getName())) {
+                Log.d(TAG, "skip testing codec " + info.getName() + " in current mode:"
+                                + TestUtils.currentTestModeName());
+                continue;
+            }
             if (isEncoder || !info.getName().endsWith(".secure")) {
                 continue;
             }
@@ -590,18 +658,21 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
                 }
                 skipped = false;
                 CodecCapabilities caps = info.getCapabilitiesForType(mime);
-                assertTrue(
-                        info.getName() + " does not advertise secure playback",
-                        caps.isFeatureSupported(CodecCapabilities.FEATURE_SecurePlayback));
+                if (!caps.isFeatureSupported(CodecCapabilities.FEATURE_SecurePlayback)) {
+                    msg.append(info.getName())
+                            .append(" does not advertise support for secure playback\n");
+                    isPass = false;
+                }
             }
         }
         if (skipped) {
             MediaUtils.skipTest("no video decoders found ending in .secure");
         }
+        assertTrue(msg.toString(), isPass);
     }
 
     private Size getVideoSizeForTest(VideoCapabilities vidCaps) {
-        Size size = new Size(176, 144);  // Use QCIF by default.
+        Size size = new Size(176, 144); // Use QCIF by default.
         if (vidCaps != null && !vidCaps.isSizeSupported(size.getWidth(), size.getHeight())) {
             int minWidth = vidCaps.getSupportedWidths().getLower();
             int minHeight = vidCaps.getSupportedHeightsFor(minWidth).getLower();
@@ -610,8 +681,8 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
         return size;
     }
 
-    private MediaFormat createVideoFormatForBitrateMode(String mime, int width, int height,
-            int bitrateMode, CodecCapabilities caps) {
+    private MediaFormat createVideoFormatForBitrateMode(
+            String mime, int width, int height, int bitrateMode, CodecCapabilities caps) {
         MediaCodecInfo.EncoderCapabilities encoderCaps = caps.getEncoderCapabilities();
         if (!encoderCaps.isBitrateModeSupported(bitrateMode)) {
             return null;
@@ -627,21 +698,50 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
         format.setInteger(MediaFormat.KEY_BITRATE_MODE, bitrateMode);
         if (bitrateMode == MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CQ) {
             int quality = encoderCaps.getQualityRange().getLower();
-            Log.i(TAG, "reasonable quality for " + width + "x" + height + "@" + maxRate
-                    + " " + mime + " = " + quality);
+            Log.i(
+                    TAG,
+                    "reasonable quality for "
+                            + width
+                            + "x"
+                            + height
+                            + "@"
+                            + maxRate
+                            + " "
+                            + mime
+                            + " = "
+                            + quality);
             format.setInteger(MediaFormat.KEY_QUALITY, quality);
         } else {
-            int bitrate = vidCaps.getBitrateRange().clamp(
-                    (int)(vidCaps.getBitrateRange().getUpper()
-                            / Math.sqrt((double)maxWidth * maxHeight / width / height)));
-            Log.i(TAG, "reasonable bitrate for " + width + "x" + height + "@" + maxRate
-                    + " " + mime + " = " + bitrate + " mode " + bitrateMode);
+            int bitrate =
+                    vidCaps.getBitrateRange()
+                            .clamp(
+                                    (int)
+                                            (vidCaps.getBitrateRange().getUpper()
+                                                    / Math.sqrt(
+                                                            (double) maxWidth
+                                                                    * maxHeight
+                                                                    / width
+                                                                    / height)));
+            Log.i(
+                    TAG,
+                    "reasonable bitrate for "
+                            + width
+                            + "x"
+                            + height
+                            + "@"
+                            + maxRate
+                            + " "
+                            + mime
+                            + " = "
+                            + bitrate
+                            + " mode "
+                            + bitrateMode);
             format.setInteger(MediaFormat.KEY_BIT_RATE, bitrate);
         }
         format.setInteger(MediaFormat.KEY_FRAME_RATE, maxRate);
         format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, IFRAME_INTERVAL);
-        format.setInteger(MediaFormat.KEY_COLOR_FORMAT,
-                CodecCapabilities.COLOR_FormatYUV420Flexible);
+        format.setInteger(
+                MediaFormat.KEY_COLOR_FORMAT, CodecCapabilities.COLOR_FormatYUV420Flexible);
 
         return format;
     }
@@ -651,16 +751,23 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
     public void testAllAdvertisedVideoEncoderBitrateModes() throws IOException {
         boolean skipped = true;
         final int[] modes = {
-                MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CQ,
-                MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR,
-                MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR
+            MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CQ,
+            MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR,
+            MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR
         };
+        boolean isPass = true;
+        StringBuilder msg = new StringBuilder();
         for (MediaCodecInfo info : mAllInfos) {
             if (!info.isEncoder()) {
                 continue;
             }
+            if (!TestUtils.isTestableCodecInCurrentMode(info.getName())) {
+                Log.d(TAG, "skip testing codec " + info.getName() + " in current mode:"
+                                + TestUtils.currentTestModeName());
+                continue;
+            }
 
-            for (String mime: info.getSupportedTypes()) {
+            for (String mime : info.getSupportedTypes()) {
                 boolean isVideo = isVideoMime(mime);
                 if (!isVideo) {
                     continue;
@@ -671,15 +778,19 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
 
                 int numSupportedModes = 0;
                 for (int mode : modes) {
-                    MediaFormat format = createVideoFormatForBitrateMode(
-                            mime, size.getWidth(), size.getHeight(), mode, caps);
+                    MediaFormat format =
+                            createVideoFormatForBitrateMode(
+                                    mime, size.getWidth(), size.getHeight(), mode, caps);
                     if (format == null) {
                         continue;
                     }
                     MediaCodec codec = null;
                     try {
                         codec = MediaCodec.createByCodecName(info.getName());
-                        codec.configure(format, null /* surface */, null /* crypto */,
+                        codec.configure(
+                                format,
+                                null /* surface */,
+                                null /* crypto */,
                                 MediaCodec.CONFIGURE_FLAG_ENCODE);
                     } finally {
                         if (codec != null) {
@@ -688,22 +799,32 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
                     }
                     numSupportedModes++;
                 }
-                assertTrue(info.getName() + " has no supported bitrate mode",
-                        numSupportedModes > 0);
+                if (numSupportedModes == 0) {
+                    msg.append(info.getName()).append(" has no supported bitrate mode \n");
+                    isPass = false;
+                }
             }
         }
         if (skipped) {
             MediaUtils.skipTest("no video encoders found");
         }
+        assertTrue(msg.toString(), isPass);
     }
 
     @CddTest(requirements = {"5.1.7/C-1-2"})
     @Test
     public void testAllNonTunneledVideoCodecsSupportFlexibleYUV() throws IOException {
         boolean skipped = true;
+        boolean isPass = true;
+        StringBuilder msg = new StringBuilder();
         for (MediaCodecInfo info : mAllInfos) {
+            if (!TestUtils.isTestableCodecInCurrentMode(info.getName())) {
+                Log.d(TAG, "skip testing codec " + info.getName() + " in current mode:"
+                                + TestUtils.currentTestModeName());
+                continue;
+            }
             boolean isEncoder = info.isEncoder();
-            for (String mime: info.getSupportedTypes()) {
+            for (String mime : info.getSupportedTypes()) {
                 if (!isVideoMime(mime)) {
                     continue;
                 }
@@ -720,33 +841,44 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
                         break;
                     }
                 }
-                assertTrue(
-                    info.getName() + " does not advertise COLOR_FormatYUV420Flexible",
-                    found);
+                if (!found) {
+                    msg.append(info.getName())
+                            .append(" does not advertise support for color format"
+                                        + " COLOR_FormatYUV420Flexible\n");
+                    isPass = false;
+                }
 
                 MediaCodec codec = null;
                 MediaFormat format = null;
                 try {
                     Size size = getVideoSizeForTest(caps.getVideoCapabilities());
                     codec = MediaCodec.createByCodecName(info.getName());
-                    format = createReasonableVideoFormat(
-                            caps, mime, isEncoder, size.getWidth(), size.getHeight());
+                    format =
+                            createReasonableVideoFormat(
+                                    caps, mime, isEncoder, size.getWidth(), size.getHeight());
                     format.setInteger(
-                            MediaFormat.KEY_COLOR_FORMAT,
-                            caps.COLOR_FormatYUV420Flexible);
+                            MediaFormat.KEY_COLOR_FORMAT, caps.COLOR_FormatYUV420Flexible);
 
-                    codec.configure(format, null /* surface */, null /* crypto */,
+                    codec.configure(
+                            format,
+                            null /* surface */,
+                            null /* crypto */,
                             isEncoder ? codec.CONFIGURE_FLAG_ENCODE : 0);
                     MediaFormat configuredFormat =
                             isEncoder ? codec.getInputFormat() : codec.getOutputFormat();
-                    Log.d(TAG, "color format is " + configuredFormat.getInteger(
-                            MediaFormat.KEY_COLOR_FORMAT));
+                    Log.d(
+                            TAG,
+                            "color format is "
+                                    + configuredFormat.getInteger(MediaFormat.KEY_COLOR_FORMAT));
                     if (isEncoder) {
                         codec.start();
                         int ix = codec.dequeueInputBuffer(TIMEOUT_US);
-                        assertNotNull(
-                                info.getName() + " encoder has non-flexYUV input buffer #" + ix,
-                                codec.getInputImage(ix));
+                        if (codec.getInputImage(ix) == null) {
+                            msg.append(info.getName())
+                                    .append(" has non flex YUV input buffer for index: ")
+                                    .append(ix).append("\n");
+                            isPass = false;
+                        }
                     } else {
                         // TODO: test these on various decoders (need test streams)
                     }
@@ -760,15 +892,20 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
         if (skipped) {
             MediaUtils.skipTest("no non-tunneled/non-secure video decoders found");
         }
+        assertTrue(msg.toString(), isPass);
     }
 
-    @ApiTest(apis = {"android.media.MediaCodecInfo.CodecCapabilities#getVideoCapabilities",
-            "android.media.MediaCodecInfo.VideoCapabilities#getSupportedFrameRates"})
+    @ApiTest(
+            apis = {
+                "android.media.MediaCodecInfo.CodecCapabilities#getVideoCapabilities",
+                "android.media.MediaCodecInfo.VideoCapabilities#getSupportedFrameRates"
+            })
     @Test
     public void testGetSupportedFrameRates() throws IOException {
         // Chose MediaFormat.MIMETYPE_VIDEO_H263 randomly
-        CodecCapabilities codecCap = CodecCapabilities.createFromProfileLevel(
-                MediaFormat.MIMETYPE_VIDEO_H263, H263ProfileBaseline, H263Level45);
+        CodecCapabilities codecCap =
+                CodecCapabilities.createFromProfileLevel(
+                        MediaFormat.MIMETYPE_VIDEO_H263, H263ProfileBaseline, H263Level45);
         Range<Integer> supportedFrameRates =
                 codecCap.getVideoCapabilities().getSupportedFrameRates();
         Log.d(TAG, "Supported Frame Rates : " + supportedFrameRates.toString());
@@ -779,35 +916,52 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
         assertTrue("Invalid framerate range", Range.create(1, 15).equals(supportedFrameRates));
     }
 
-    @ApiTest(apis = {"android.media.MediaCodecInfo.CodecCapabilities#getAudioCapabilities",
-            "android.media.MediaCodecInfo.AudioCapabilities#isSampleRateSupported"})
+    @ApiTest(
+            apis = {
+                "android.media.MediaCodecInfo.CodecCapabilities#getAudioCapabilities",
+                "android.media.MediaCodecInfo.AudioCapabilities#isSampleRateSupported"
+            })
     @Test
     public void testIsSampleRateSupported() throws IOException {
         if (!MediaUtils.checkDecoder(MediaFormat.MIMETYPE_AUDIO_AAC)) {
             return; // skip
         }
+        boolean isPass = true;
+        StringBuilder msg = new StringBuilder();
         // Chose AAC Decoder/MediaFormat.MIMETYPE_AUDIO_AAC randomly
         MediaCodec codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_AUDIO_AAC);
-        MediaCodecInfo.AudioCapabilities audioCap = codec.getCodecInfo()
-                    .getCapabilitiesForType(MediaFormat.MIMETYPE_AUDIO_AAC).getAudioCapabilities();
+        MediaCodecInfo.AudioCapabilities audioCap =
+                codec.getCodecInfo()
+                        .getCapabilitiesForType(MediaFormat.MIMETYPE_AUDIO_AAC)
+                        .getAudioCapabilities();
         final int[] validSampleRates = {8000, 16000, 22050, 44100};
-        for(int sampleRate : validSampleRates) {
+        for (int sampleRate : validSampleRates) {
             Log.d(TAG, "SampleRate = " + sampleRate);
-            assertTrue("Expected True for isSampleRateSupported",
-                audioCap.isSampleRateSupported(sampleRate));
+            if (!audioCap.isSampleRateSupported(sampleRate)) {
+                msg.append("Default aac decoder ").append(codec.getName())
+                        .append(" does not support sample rate ").append(sampleRate).append("\n");
+                isPass = false;
+            }
         }
         final int[] invalidSampleRates = {-1, 0, 1, Integer.MAX_VALUE};
-        for(int sampleRate : invalidSampleRates) {
+        for (int sampleRate : invalidSampleRates) {
             Log.d(TAG, "SampleRate = " + sampleRate);
-            assertFalse("Expected False for isSampleRateSupported",
-                audioCap.isSampleRateSupported(sampleRate));
+            if (audioCap.isSampleRateSupported(sampleRate)) {
+                msg.append("Default aac decoder ").append(codec.getName())
+                        .append(" supports sample rate ").append(sampleRate).append("\n");
+                isPass = false;
+            }
         }
         codec.release();
+        assertTrue(msg.toString(), isPass);
     }
 
     // API test coverage for MediaCodecInfo.EncoderCapabilities.getComplexityRange()
-    @ApiTest(apis = {"android.media.MediaCodecInfo.CodecCapabilities#getEncoderCapabilities",
-            "android.media.MediaCodecInfo.EncoderCapabilities#getComplexityRange"})
+    @ApiTest(
+            apis = {
+                "android.media.MediaCodecInfo.CodecCapabilities#getEncoderCapabilities",
+                "android.media.MediaCodecInfo.EncoderCapabilities#getComplexityRange"
+            })
     @Test
     public void testGetComplexityRange() throws IOException {
         boolean skipTest = true;
@@ -847,16 +1001,72 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
     @Test
     public void testLowLatencyFeatureIsSupportedOnly() throws IOException {
         MediaCodecList list = new MediaCodecList(MediaCodecList.ALL_CODECS);
+        boolean isPass = true;
+        StringBuilder msg = new StringBuilder();
         for (MediaCodecInfo info : list.getCodecInfos()) {
+            if (!TestUtils.isTestableCodecInCurrentMode(info.getName())) {
+                Log.d(TAG, "skip testing codec " + info.getName() + " in current mode:"
+                                + TestUtils.currentTestModeName());
+                continue;
+            }
             for (String type : info.getSupportedTypes()) {
                 CodecCapabilities caps = info.getCapabilitiesForType(type);
                 if (caps.isFeatureSupported(CodecCapabilities.FEATURE_LowLatency)) {
-                    assertFalse(
-                        info.getName() + "(" + type + ") "
-                            + " supports low latency, but low latency shall not be required",
-                        caps.isFeatureRequired(CodecCapabilities.FEATURE_LowLatency));
+                    if (caps.isFeatureRequired(CodecCapabilities.FEATURE_LowLatency)) {
+                        msg.append(info.getName()).append(" (").append(type).append(") supports ")
+                                .append("low latency, but low latency shall not be required\n");
+                        isPass = false;
+                    }
                 }
             }
         }
+        assertTrue(msg.toString(), isPass);
+    }
+
+    @ApiTest(
+            apis = {
+                "android.media.MediaCodecInfo.CodecCapabilities#getEncoderCapabilities",
+                "android.media.MediaCodecInfo.EncoderCapabilities#getSupportedLayeringSchemas"
+            })
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
+    public void testGetSupportedLayeringSchemas() throws IOException {
+        boolean isPass = true;
+        StringBuilder msg = new StringBuilder();
+        for (MediaCodecInfo info : mAllInfos) {
+            if (!TestUtils.isTestableCodecInCurrentMode(info.getName())) {
+                Log.d(TAG, "skip testing codec " + info.getName() + " in current mode:"
+                                + TestUtils.currentTestModeName());
+                continue;
+            }
+            boolean isEncoder = info.isEncoder();
+            if (!isEncoder) {
+                continue;
+            }
+            for (String mime : info.getSupportedTypes()) {
+                if (!isVideoMime(mime)) {
+                    continue;
+                }
+                String[] schemas =
+                        info.getCapabilitiesForType(mime)
+                                .getEncoderCapabilities()
+                                .getSupportedLayeringSchemas();
+                if (schemas == null) {
+                    msg.append(info.getName())
+                            .append(" must not return null for getSupportedLayeringSchemas() but"
+                                        + " it does\n");
+                    isPass = false;
+                }
+                Log.d(
+                        TAG,
+                        info.getName()
+                                + "("
+                                + mime
+                                + "): supported layering schemas: \""
+                                + java.util.Arrays.toString(schemas)
+                                + "\"");
+            }
+        }
+        assertTrue(msg.toString(), isPass);
     }
 }

@@ -15,11 +15,14 @@
  */
 package org.hyphonate.megaaudio.player;
 
+import android.media.AudioAttributes;
 import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
 import android.media.AudioTimestamp;
 import android.media.AudioTrack;
 import android.util.Log;
+
+import androidx.annotation.Nullable;
 
 import org.hyphonate.megaaudio.common.BuilderBase;
 import org.hyphonate.megaaudio.common.StreamBase;
@@ -41,6 +44,9 @@ public class JavaPlayer extends Player {
     /* The AudioTrack for playing the audio stream */
     private AudioTrack mAudioTrack;
 
+    private int mEncoding = AudioFormat.ENCODING_PCM_FLOAT;
+    private byte[] mByteExchangeBuffer;
+
     /*
      * Data buffers
      */
@@ -60,7 +66,12 @@ public class JavaPlayer extends Player {
      * @param sourceProvider The AudioSource object providing audio data to play.
      */
     public JavaPlayer(AudioSourceProvider sourceProvider) {
-        super(sourceProvider);
+        this(sourceProvider, null);
+    }
+
+    public JavaPlayer(
+            AudioSourceProvider sourceProvider, @Nullable AudioAttributes audioAttributes) {
+        super(sourceProvider, audioAttributes);
         if (LOG) {
             Log.d(TAG, "JavaPlayer()");
         }
@@ -74,18 +85,22 @@ public class JavaPlayer extends Player {
     public int build(BuilderBase builder) {
         mChannelCount = builder.getChannelCount();
         mChannelMask = builder.getChannelMask();
+        mChannelIndexMask = builder.getChannelIndexMask();
         mSampleRate = builder.getSampleRate();
         mNumExchangeFrames = builder.getNumExchangeFrames();
         mPerformanceMode = builder.getJavaPerformanceMode();
         int routeDeviceId = builder.getRouteDeviceId();
+        mEncoding = builder.getEncodingForJava();
         if (LOG) {
             Log.d(TAG, "build()");
             Log.d(TAG, "  chans:" + mChannelCount);
             Log.d(TAG, "  mask:0x" + Integer.toHexString(mChannelMask));
+            Log.d(TAG, "  indexMask:0x" + Integer.toHexString(mChannelIndexMask));
             Log.d(TAG, "  rate: " + mSampleRate);
             Log.d(TAG, "  frames: " + mNumExchangeFrames);
             Log.d(TAG, "  perf mode: " + mPerformanceMode);
             Log.d(TAG, "  route device: " + routeDeviceId);
+            Log.d(TAG, "  encoding: " + mEncoding);
         }
 
         mAudioSource = mSourceProvider.getJavaSource();
@@ -93,13 +108,14 @@ public class JavaPlayer extends Player {
 
         try {
             AudioFormat.Builder formatBuilder = new AudioFormat.Builder();
-            formatBuilder.setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-                    .setSampleRate(mSampleRate);
+            formatBuilder.setEncoding(mEncoding).setSampleRate(mSampleRate);
             // setChannelIndexMask() won't give us a FAST_PATH
             // .setChannelIndexMask(
             //      StreamBase.channelCountToIndexMask(mChannelCount))
             // .setChannelMask(StreamBase.channelCountToOutPositionMask(mChannelCount));
-            if (mChannelCount != 0) {
+            if (mChannelIndexMask != 0) {
+                formatBuilder.setChannelIndexMask(mChannelIndexMask);
+            } else if (mChannelCount != 0) {
                 formatBuilder.setChannelMask(
                         StreamBase.channelCountToOutPositionMask(mChannelCount));
             } else {
@@ -108,6 +124,16 @@ public class JavaPlayer extends Player {
             AudioTrack.Builder audioTrackBuilder = new AudioTrack.Builder();
             audioTrackBuilder.setAudioFormat(formatBuilder.build())
                     .setPerformanceMode(mPerformanceMode);
+            if (mAudioAttributes != null) {
+                audioTrackBuilder.setAudioAttributes(mAudioAttributes);
+            }
+
+            if (mEncoding != AudioFormat.ENCODING_PCM_FLOAT) {
+                int sampleSizeInBytes = StreamBase.sampleSizeInBytes(mEncoding);
+                mByteExchangeBuffer =
+                        new byte[mNumExchangeFrames * calcChannelCount() * sampleSizeInBytes];
+            }
+
             mAudioTrack = audioTrackBuilder.build();
 
             allocBurstBuffer();
@@ -168,6 +194,9 @@ public class JavaPlayer extends Player {
             Log.d(TAG, "stop()");
         }
         mPlaying = false;
+        if (mAudioSource != null) {
+            mAudioSource.stop();
+        }
         return trackStop(OK);
     }
 
@@ -214,6 +243,11 @@ public class JavaPlayer extends Player {
     public boolean isMMap() {
         // Java Streams are never MMAP
         return false;
+    }
+
+    @Override
+    public int getBufferCapacityInFrames() {
+        return mAudioTrack != null ? mAudioTrack.getBufferCapacityInFrames() : -1;
     }
 
     /**
@@ -300,10 +334,50 @@ public class JavaPlayer extends Player {
             while (mPlaying) {
                 mAudioSource.pull(mAudioBuffer, mNumExchangeFrames, channelCount);
 
-                onPull();
+                int numSamplesWritten;
+                if (mEncoding == AudioFormat.ENCODING_PCM_FLOAT) {
+                    numSamplesWritten = mAudioTrack.write(
+                            mAudioBuffer, 0, mNumPlaySamples, AudioTrack.WRITE_BLOCKING);
+                } else {
+                    int sampleSizeInBytes = StreamBase.sampleSizeInBytes(mEncoding);
+                    int numBytesToWrite = mNumPlaySamples * sampleSizeInBytes;
+                    if (mByteExchangeBuffer == null
+                            || mByteExchangeBuffer.length < numBytesToWrite) {
+                        mByteExchangeBuffer = new byte[numBytesToWrite];
+                    }
 
-                int numSamplesWritten = mAudioTrack.write(
-                        mAudioBuffer, 0, mNumPlaySamples, AudioTrack.WRITE_BLOCKING);
+                    switch (mEncoding) {
+                        case AudioFormat.ENCODING_PCM_16BIT -> {
+                            for (int i = 0; i < mNumPlaySamples; i++) {
+                                short sample = (short) (mAudioBuffer[i] * 32767.0f);
+                                mByteExchangeBuffer[i * 2] = (byte) (sample & 0xFF);
+                                mByteExchangeBuffer[i * 2 + 1] = (byte) ((sample >> 8) & 0xFF);
+                            }
+                        }
+                        case AudioFormat.ENCODING_PCM_24BIT_PACKED -> {
+                            for (int i = 0; i < mNumPlaySamples; i++) {
+                                int sample = (int) (mAudioBuffer[i] * 8388607.0f);
+                                mByteExchangeBuffer[i * 3] = (byte) (sample & 0xFF);
+                                mByteExchangeBuffer[i * 3 + 1] = (byte) ((sample >> 8) & 0xFF);
+                                mByteExchangeBuffer[i * 3 + 2] = (byte) ((sample >> 16) & 0xFF);
+                            }
+                        }
+                        case AudioFormat.ENCODING_PCM_32BIT -> {
+                            for (int i = 0; i < mNumPlaySamples; i++) {
+                                int sample = (int) (mAudioBuffer[i] * 2.1474836E+9f);
+                                mByteExchangeBuffer[i * 4] = (byte) (sample & 0xFF);
+                                mByteExchangeBuffer[i * 4 + 1] = (byte) ((sample >> 8) & 0xFF);
+                                mByteExchangeBuffer[i * 4 + 2] = (byte) ((sample >> 16) & 0xFF);
+                                mByteExchangeBuffer[i * 4 + 3] = (byte) ((sample >> 24) & 0xFF);
+                            }
+                        }
+                        default -> { }
+                    }
+                    int bytesWritten = mAudioTrack.write(
+                            mByteExchangeBuffer, 0, numBytesToWrite, AudioTrack.WRITE_BLOCKING);
+                    numSamplesWritten = bytesWritten / sampleSizeInBytes;
+                }
+
                 if (numSamplesWritten < 0) {
                     // error
                     Log.e(TAG, "AudioTrack write error - numSamplesWritten: " + numSamplesWritten);

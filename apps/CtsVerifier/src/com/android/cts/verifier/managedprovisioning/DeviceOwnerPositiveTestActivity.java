@@ -89,13 +89,8 @@ public class DeviceOwnerPositiveTestActivity extends PassFailButtons.TestListAct
     private static final String POLICY_TRANSPARENCY_TEST_ID = "POLICY_TRANSPARENCY";
     private static final String ENTERPRISE_PRIVACY_TEST_ID = "ENTERPRISE_PRIVACY";
     private static final String NETWORK_LOGGING_UI_TEST_ID = "NETWORK_LOGGING_UI";
-    private static final String DISALLOW_USER_SWITCH_TEST_ID = "DISALLOW_USER_SWITCH";
-    private static final String USER_SWITCHER_MESSAGE_TEST_ID = "USER_SWITCHER_MESSAGE";
-    private static final String ENABLE_LOGOUT_TEST_ID = "ENABLE_LOGOUT";
-    private static final String MANAGED_USER_TEST_ID = "MANAGED_USER_UI";
     private static final String REMOVE_DEVICE_OWNER_TEST_ID = "REMOVE_DEVICE_OWNER";
     private static final String DISALLOW_AMBIENT_DISPLAY_ID = "DISALLOW_AMBIENT_DISPLAY";
-    private static final String DISALLOW_REMOVE_USER_TEST_ID = "DISALLOW_REMOVE_USER";
     private static final String DISABLE_USB_DATA_SIGNALING_TEST_ID = "DISABLE_USB_DATA_SIGNALING";
     private static final String SET_REQUIRED_PASSWORD_COMPLEXITY_ID =
             "SET_REQUIRED_PASSWORD_COMPLEXITY";
@@ -162,7 +157,7 @@ public class DeviceOwnerPositiveTestActivity extends PassFailButtons.TestListAct
         setPassFailButtonClickListeners();
 
         final ArrayTestListAdapter adapter = new ArrayTestListAdapter(this);
-        adapter.add(TestListItem.newCategory(this, R.string.device_owner_positive_category));
+        adapter.add(TestListItem.newBuilder(this, R.string.device_owner_positive_category).build());
 
         addTestsToAdapter(adapter);
 
@@ -315,11 +310,11 @@ public class DeviceOwnerPositiveTestActivity extends PassFailButtons.TestListAct
                                     new Intent(Settings.ACTION_WIFI_SETTINGS))}));
 
             // WIFI_SSID_RESTRICTION
-            adapter.add(TestListItem.newTest(this,
-                    R.string.device_owner_ssid_restriction,
-                    SsidRestrictionTestActivity.class.getName(),
-                    new Intent(this, SsidRestrictionTestActivity.class),
-                    /* requiredFeatures */ null));
+            adapter.add(
+                    TestListItem.newBuilder(this, R.string.device_owner_ssid_restriction)
+                            .setTestName(SsidRestrictionTestActivity.class.getName())
+                            .setIntent(new Intent(this, SsidRestrictionTestActivity.class))
+                            .build());
         }
 
         // DISALLOW_AMBIENT_DISPLAY.
@@ -528,97 +523,22 @@ public class DeviceOwnerPositiveTestActivity extends PassFailButtons.TestListAct
                 PolicyTransparencyTestListActivity.MODE_DEVICE_OWNER);
         // So that PolicyTransparencyTestListActivity knows which test to update with the result:
         policyTransparencyTestIntent.putExtra(
-                PolicyTransparencyTestActivity.EXTRA_TEST_ID, POLICY_TRANSPARENCY_TEST_ID);
+                PolicyTransparencyTestActivity.EXTRA_TEST_ID,
+                POLICY_TRANSPARENCY_TEST_ID);
         adapter.add(createTestItem(this, POLICY_TRANSPARENCY_TEST_ID,
                 R.string.device_profile_owner_policy_transparency_test,
                 policyTransparencyTestIntent));
 
         // Enterprise Privacy
-        final Intent enterprisePolicyTestIntent = new Intent(this,
-                EnterprisePrivacyTestListActivity.class);
+        final Intent enterprisePolicyTestIntent =
+                new Intent(this, EnterprisePrivacyTestListActivity.class);
         enterprisePolicyTestIntent.putExtra(
                 EnterprisePrivacyTestListActivity.EXTRA_TEST_ID, ENTERPRISE_PRIVACY_TEST_ID);
         adapter.add(createTestItem(this, ENTERPRISE_PRIVACY_TEST_ID,
                 R.string.enterprise_privacy_test,
                 enterprisePolicyTestIntent));
 
-        if (FeatureUtil.supportManagedSecondaryUsers(this)) {
-            // Managed user
-            // b/340154320 Disabled while the teardown of the user is resulting in a crash
-//            adapter.add(createInteractiveTestItem(this, MANAGED_USER_TEST_ID,
-//                    R.string.managed_user_test,
-//                    R.string.managed_user_positive_tests_instructions,
-//                    new ButtonInfo[]{
-//                            new ButtonInfo(
-//                                    R.string.device_owner_settings_go,
-//                                    createCreateManagedUserIntent())}));
 
-            // User switcher message
-            adapter.add(createInteractiveTestItem(this, USER_SWITCHER_MESSAGE_TEST_ID,
-                    R.string.device_owner_user_switcher_message,
-                    R.string.device_owner_user_switcher_message_info,
-                    new ButtonInfo[]{
-                            new ButtonInfo(
-                                    R.string.device_owner_with_user_switcher_message,
-                                    createWithUserSwitcherMessageIntent()),
-                            new ButtonInfo(
-                                    R.string.device_owner_without_user_switcher_message,
-                                    createWithoutUserSwitcherMessageIntent())}));
-
-            // Enable logout
-            adapter.add(createInteractiveTestItem(this, ENABLE_LOGOUT_TEST_ID,
-                    R.string.device_owner_enable_logout,
-                    R.string.device_owner_enable_logout_info,
-                    new ButtonInfo[]{
-                            new ButtonInfo(
-                                    R.string.device_owner_settings_go,
-                                    createEnableLogoutIntent())}));
-
-            // DISALLOW_USER_SWITCH
-            adapter.add(createInteractiveTestItem(this, DISALLOW_USER_SWITCH_TEST_ID,
-                    R.string.device_owner_disallow_user_switch,
-                    R.string.device_owner_disallow_user_switch_info,
-                    new ButtonInfo[]{
-                            new ButtonInfo(R.string.device_owner_disallow_user_switch_create_user,
-                                    createCreateManagedUserWithoutSetupIntent()),
-                            new ButtonInfo(R.string.device_owner_user_restriction_set,
-                                    CommandReceiverActivity
-                                            .createSetDeviceOwnerUserRestrictionIntent(
-                                                    UserManager.DISALLOW_USER_SWITCH,
-                                                    /* enforced= */ true)),
-                            new ButtonInfo(R.string.device_owner_settings_go,
-                                    new Intent(Settings.ACTION_USER_SETTINGS)),
-                            new ButtonInfo(R.string.device_owner_user_restriction_unset,
-                                    CommandReceiverActivity
-                                            .createSetDeviceOwnerUserRestrictionIntent(
-                                                    UserManager.DISALLOW_USER_SWITCH,
-                                                    /* enforced= */ false))
-            }));
-
-            // DISALLOW_REMOVE_USER
-            adapter.add(createInteractiveTestItem(this, DISALLOW_REMOVE_USER_TEST_ID,
-                    R.string.disallow_remove_user,
-                    R.string.device_owner_disallow_remove_user_info,
-                    new ButtonInfo[]{
-                            new ButtonInfo(
-                                    R.string.device_owner_disallow_remove_user_create_user,
-                                    createCreateManagedUserWithoutSetupIntent()),
-                            new ButtonInfo(
-                                    R.string.device_owner_user_restriction_set,
-                                    CommandReceiverActivity.createSetCurrentUserRestrictionIntent(
-                                            UserManager.DISALLOW_REMOVE_USER, true)),
-                            new ButtonInfo(
-                                    R.string.device_owner_settings_go,
-                                    new Intent(Settings.ACTION_USER_SETTINGS)),
-                            new ButtonInfo(
-                                    R.string.device_owner_user_restriction_unset,
-                                    CommandReceiverActivity.createSetCurrentUserRestrictionIntent(
-                                            UserManager.DISALLOW_REMOVE_USER, false)),
-                            new ButtonInfo(
-                                    R.string.device_owner_remove_secondary_user,
-                                    createRemoveSecondaryUsersIntent())
-            }));
-        }
 
         // Network logging UI
         adapter.add(createInteractiveTestItem(this, NETWORK_LOGGING_UI_TEST_ID,
@@ -636,18 +556,22 @@ public class DeviceOwnerPositiveTestActivity extends PassFailButtons.TestListAct
         if (FeatureUtil.isSwipeToUnlockSupported(this)
                 && FeatureUtil.isCustomizeLockScreenMessageSupported(this)
                 && Utils.isLockscreenSupported(this)) {
-            adapter.add(TestListItem.newTest(this,
-                    R.string.device_owner_customize_lockscreen_message,
-                    LockscreenMessageTestActivity.class.getName(),
-                    new Intent(this, LockscreenMessageTestActivity.class),
-                    /* requiredFeatures */ null));
+            adapter.add(
+                    TestListItem.newBuilder(
+                                    this, R.string.device_owner_customize_lockscreen_message)
+                            .setTestName(LockscreenMessageTestActivity.class.getName())
+                            .setIntent(new Intent(this, LockscreenMessageTestActivity.class))
+                            .build());
         }
 
         // setUsbDataSignalingEnabled
         // Skipping on aaos since it doesn't have the Settings UI even though USB connection is
         // supported in HW
-        if (!FeatureUtil.isTelevision(this) && !FeatureUtil.isAutomotive(this)
-                        && canUsbDataSignalingBeDisabled()) {
+        // Skipping on watch since it doesn't have USB.
+        if (!FeatureUtil.isTelevision(this)
+                && !FeatureUtil.isAutomotive(this)
+                && !FeatureUtil.isWatch(this)
+                && canUsbDataSignalingBeDisabled()) {
             adapter.add(createInteractiveTestItem(this, DISABLE_USB_DATA_SIGNALING_TEST_ID,
                     R.string.device_owner_disable_usb_data_signaling_test,
                     R.string.device_owner_disable_usb_data_signaling_test_info,
@@ -710,7 +634,10 @@ public class DeviceOwnerPositiveTestActivity extends PassFailButtons.TestListAct
     static TestListItem createTestItem(Activity activity, String id, int titleRes,
             Intent intent) {
         intent.putExtra(EXTRA_TEST_ID, id);
-        return TestListItem.newTest(activity, titleRes, id, intent, null);
+        return TestListItem.newBuilder(activity, titleRes)
+                .setTestName(id)
+                .setIntent(intent)
+                .build();
     }
 
     private Intent createTearDownIntent() {
@@ -738,43 +665,6 @@ public class DeviceOwnerPositiveTestActivity extends PassFailButtons.TestListAct
                         CommandReceiverActivity.COMMAND_DISABLE_NETWORK_LOGGING);
     }
 
-    private Intent createCreateManagedUserIntent() {
-        // Set execution start time for counting test execution time.
-        mStartTime = System.currentTimeMillis();
-        return new Intent(this, CommandReceiverActivity.class)
-                .putExtra(CommandReceiverActivity.EXTRA_COMMAND,
-                        CommandReceiverActivity.COMMAND_CREATE_MANAGED_USER);
-    }
-
-    private Intent createWithUserSwitcherMessageIntent() {
-        return new Intent(this, CommandReceiverActivity.class)
-                .putExtra(CommandReceiverActivity.EXTRA_COMMAND,
-                        CommandReceiverActivity.COMMAND_WITH_USER_SWITCHER_MESSAGE);
-    }
-
-    private Intent createWithoutUserSwitcherMessageIntent() {
-        return new Intent(this, CommandReceiverActivity.class)
-                .putExtra(CommandReceiverActivity.EXTRA_COMMAND,
-                        CommandReceiverActivity.COMMAND_WITHOUT_USER_SWITCHER_MESSAGE);
-    }
-
-    private Intent createEnableLogoutIntent() {
-        return new Intent(this, CommandReceiverActivity.class)
-                .putExtra(CommandReceiverActivity.EXTRA_COMMAND,
-                        CommandReceiverActivity.COMMAND_ENABLE_LOGOUT);
-    }
-
-    private Intent createCreateManagedUserWithoutSetupIntent() {
-        return new Intent(this, CommandReceiverActivity.class)
-                .putExtra(CommandReceiverActivity.EXTRA_COMMAND,
-                        CommandReceiverActivity.COMMAND_CREATE_MANAGED_USER_WITHOUT_SETUP);
-    }
-
-    private Intent createRemoveSecondaryUsersIntent() {
-        return new Intent(this, CommandReceiverActivity.class)
-                .putExtra(CommandReceiverActivity.EXTRA_COMMAND,
-                        CommandReceiverActivity.COMMAND_REMOVE_SECONDARY_USERS);
-    }
 
     private Intent createEnableUsbDataSignalingIntent() {
         return new Intent(this, CommandReceiverActivity.class)

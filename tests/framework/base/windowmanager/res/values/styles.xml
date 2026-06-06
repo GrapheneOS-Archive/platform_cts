@@ -143,4 +143,13 @@
     <style name="OptOutEdgeToEdgeEnforcement">
         <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
     </style>
+
+    <style name="CustomDimColorTheme" parent="@android:style/Theme.DeviceDefault">
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:backgroundDimAmount">0.5</item>
+        <item name="android:backgroundDimColor">#FFFF0000</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+
  </resources>

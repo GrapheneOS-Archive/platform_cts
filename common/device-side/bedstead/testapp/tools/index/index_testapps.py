@@ -126,7 +126,20 @@ def augment(element):
 
     return Element(name, attributes, children)
 
+current_res_map = {}
 def parse(manifest_content, raw_dir, file_name, aapt2):
+    global current_res_map
+    current_res_map.clear()
+    try:
+        res_output = subprocess.check_output([aapt2, 'dump', 'resources', raw_dir + "/" + file_name], text=True, errors='ignore')
+        for line in res_output.splitlines():
+            if 'resource 0x' in line:
+                parts = line.strip().split()
+                if len(parts) >= 3:
+                    current_res_map["@" + parts[1]] = parts[2]
+    except Exception:
+        pass
+
     manifest_content = manifest_content.split("\\n")
     # strip namespaces as not important for our uses
     # Also strip the last line which is a quotation mark because of the way it's imported
@@ -246,7 +259,8 @@ def parse_metadata(application_element, android_app):
             # This forces every value into a string
             metadata.value = meta_data_element.attributes["value"]
         if "resource" in meta_data_element.attributes:
-            metadata.resource = meta_data_element.attributes["resource"]
+            res_id = meta_data_element.attributes["resource"]
+            metadata.resource = current_res_map.get(res_id, res_id)
 
         android_app.metadata.append(metadata)
 

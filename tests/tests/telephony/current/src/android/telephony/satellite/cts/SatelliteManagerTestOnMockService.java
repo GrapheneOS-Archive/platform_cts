@@ -16,7 +16,6 @@
 
 package android.telephony.satellite.cts;
 
-import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN_CHT;
 import static android.telephony.satellite.SatelliteManager.DATAGRAM_TYPE_SOS_MESSAGE;
 import static android.telephony.satellite.SatelliteManager.SATELLITE_COMMUNICATION_RESTRICTION_REASON_ENTITLEMENT;
 import static android.telephony.satellite.SatelliteManager.SATELLITE_COMMUNICATION_RESTRICTION_REASON_GEOLOCATION;
@@ -31,8 +30,6 @@ import static android.telephony.satellite.SatelliteManager.SATELLITE_RESULT_REQU
 import static android.telephony.satellite.SatelliteManager.SATELLITE_RESULT_REQUEST_NOT_SUPPORTED;
 import static android.telephony.satellite.SatelliteManager.SATELLITE_RESULT_SUCCESS;
 
-import static com.android.internal.telephony.satellite.SatelliteController.TIMEOUT_TYPE_DEMO_POINTING_ALIGNED_DURATION_MILLIS;
-import static com.android.internal.telephony.satellite.SatelliteController.TIMEOUT_TYPE_DEMO_POINTING_NOT_ALIGNED_DURATION_MILLIS;
 import static com.android.internal.telephony.satellite.SatelliteController.TIMEOUT_TYPE_EVALUATE_ESOS_PROFILES_PRIORITIZATION_DURATION_MILLIS;
 import static com.android.internal.telephony.satellite.SatelliteController.TIMEOUT_TYPE_LAST_EMERGENCY_CALL_TIME;
 import static com.android.internal.telephony.satellite.SatelliteController.TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE;
@@ -52,6 +49,7 @@ import static org.junit.Assume.assumeTrue;
 import android.Manifest;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.app.PendingIntent;
 import android.app.UiAutomation;
 import android.bluetooth.BluetoothAdapter;
 import android.content.BroadcastReceiver;
@@ -59,31 +57,30 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
+import android.content.res.Resources;
 import android.hardware.radio.RadioError;
 import android.net.ConnectivityManager;
 import android.net.wifi.WifiManager;
 import android.nfc.NfcAdapter;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.OutcomeReceiver;
 import android.os.PersistableBundle;
 import android.os.Process;
 import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings;
 import android.telephony.CarrierConfigManager;
 import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
-import android.telephony.cts.R;
-import android.telephony.cts.TelephonyManagerTest.ServiceStateRadioStateListener;
-import android.telephony.mockmodem.MockModemManager;
+import android.telephony.cts.ServiceStateRadioStateListener;
 import android.telephony.satellite.AntennaDirection;
 import android.telephony.satellite.AntennaPosition;
 import android.telephony.satellite.EarfcnRange;
 import android.telephony.satellite.NtnSignalStrength;
 import android.telephony.satellite.PointingInfo;
+import android.telephony.satellite.PointingUiAppLaunchIntentAttributes;
 import android.telephony.satellite.SatelliteAccessConfiguration;
 import android.telephony.satellite.SatelliteCapabilities;
 import android.telephony.satellite.SatelliteDatagram;
@@ -98,7 +95,7 @@ import android.telephony.satellite.SystemSelectionSpecifier;
 import android.telephony.satellite.stub.NTRadioTechnology;
 import android.telephony.satellite.stub.SatelliteModemState;
 import android.telephony.satellite.stub.SatelliteResult;
-import android.util.Log;
+import android.text.TextUtils;
 import android.util.Pair;
 import android.uwb.UwbManager;
 
@@ -112,20 +109,16 @@ import com.android.internal.telephony.satellite.SatelliteServiceUtils;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
-import org.junit.After;
-import org.junit.AfterClass;
-import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Ignore;
-import org.junit.Rule;
 import org.junit.Test;
 
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -140,16 +133,13 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase {
+public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockServiceTestBase {
     private static final String ALLOW_MOCK_MODEM_PROPERTY = "persist.radio.allow_mock_modem";
     private static final boolean DEBUG = !"user".equals(Build.TYPE);
-    private static final long TEST_SATELLITE_LISTENING_TIMEOUT_MILLIS = 100;
-    private static final long TEST_SATELLITE_LISTENING_FOREVER_TIMEOUT_MILLIS = 60 * 10 * 1000;
     private static final long TEST_SATELLITE_DEVICE_ALIGN_TIMEOUT_MILLIS = 100;
     private static final long TEST_SATELLITE_DEVICE_ALIGN_FOREVER_TIMEOUT_MILLIS = 100000;
     private static final long TEST_DATAGRAM_DELAY_IN_DEMO_MODE_TIMEOUT_MILLIS = 100;
     private static final long TEST_DATAGRAM_DELAY_IN_DEMO_MODE_TIMEOUT_LONG_MILLIS = 1000;
-    private static final long WAIT_FOREVER_TIMEOUT_MILLIS = Duration.ofMinutes(10).toMillis();
     private static final long MAX_WAIT_FOR_STATE_CHANGED_SECONDS = 5;
     private static final long MAX_SATELLITE_REQUEST_RETRY = 3;
 
@@ -161,11 +151,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         SUPPORTED_RADIO_TECHNOLOGIES.add(SatelliteManager.NT_RADIO_TECHNOLOGY_PROPRIETARY);
     }
 
-    /* SatelliteCapabilities constant indicating that pointing to satellite is required. */
-    private static final boolean POINTING_TO_SATELLITE_REQUIRED = true;
-    /* SatelliteCapabilities constant indicating the maximum number of characters per datagram. */
-    private static final int MAX_BYTES_PER_DATAGRAM = 339;
-    /* SatelliteCapabilites constant antenna position map received from satellite modem. */
+    /* SatelliteCapabilities constant antenna position map received from satellite modem. */
     private static final Map<Integer, AntennaPosition> ANTENNA_POSITION_MAP;
 
     static {
@@ -230,210 +216,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
     private static final int VZW_CARRIER_ID = 1839;
 
-    private static final String PACKAGE_CONFIGUPDATER = "com.google.android.configupdater";
-
-    private static final int SUB_ID = SubscriptionManager.DEFAULT_SUBSCRIPTION_ID;
-
-    BTWifiNFCStateReceiver mBTWifiNFCSateReceiver = null;
-    UwbAdapterStateCallback mUwbAdapterStateCallback = null;
-    private String mTestSatelliteModeRadios = null;
-    boolean mBTInitState = false;
-    boolean mWifiInitState = false;
-    boolean mNfcInitState = false;
-    boolean mUwbInitState = false;
-
-    // Latch to prevent race condition between mIsEnabled state change and verification
-    private CountDownLatch mIsEnabledStateChangedLatch;
-    private boolean mIsEnabled;
-
-    public class TestSatelliteStateChangeListener implements SatelliteStateChangeListener {
-        @Override
-        public void onEnabledStateChanged(boolean isEnabled) {
-            final boolean isEnabledStateChanged = isEnabled != mIsEnabled;
-            mIsEnabled = isEnabled;
-            if (mIsEnabledStateChangedLatch != null && mIsEnabledStateChangedLatch.getCount() > 0
-                    && isEnabledStateChanged) {
-                mIsEnabledStateChangedLatch.countDown();
-            }
-        }
-    }
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule =
-            DeviceFlagsValueProvider.createCheckFlagsRule();
-
     @BeforeClass
-    public static void beforeAllTests() {
-        logd("beforeAllTests");
-
-        sActiveSubscriptionRequired = true;
-        if (!shouldTestSatelliteWithMockService()) return;
-
-        beforeAllTestsBase();
-        try {
-            MockModemManager.enforceMockModemDeveloperSetting();
-        } catch (Exception e) {
-            sInitError = new AssertionError("enforceMockModemDeveloperSetting failed", e);
-            return;
-        }
-
-        grantSatellitePermission();
-        setUpSatelliteAccessAllowedAtDefaultTestLocation();
-        try {
-            setupMockSatelliteService();
-        } catch (AssertionError e) {
-            sInitError = e;
-            return;
-        }
-        sMockSatelliteServiceManager.setSupportedRadioTechnologies(
-            new int[]{NTRadioTechnology.PROPRIETARY});
-
-        // Enable CTS mode to ignore the requests from SG-APK and real Pointing UI app.
-        assertTrue(sMockSatelliteServiceManager.setCtsMode(true));
-        sMockSatelliteServiceManager.setDatagramControllerBooleanConfig(false,
-                DatagramController.BOOLEAN_TYPE_WAIT_FOR_DEVICE_ALIGNMENT_IN_DEMO_DATAGRAM, true);
-        sNtnOnlySubId = getDefaultActiveSubIdForSatelliteTest();
-        assumeTrue(sNtnOnlySubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
-        setUpNtnOnlySubscription();
-
-        revokeSatellitePermission();
-    }
-
-    @AfterClass
-    public static void afterAllTests() {
-        logd("afterAllTests");
-        sActiveSubscriptionRequired = false;
-        if (sInitError != null) return;
-        if (!shouldTestSatelliteWithMockService()) return;
-
-        grantSatellitePermission();
-
-        sMockSatelliteServiceManager.setDatagramControllerBooleanConfig(true,
-                DatagramController.BOOLEAN_TYPE_WAIT_FOR_DEVICE_ALIGNMENT_IN_DEMO_DATAGRAM, false);
-
-        SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
-        long registerResult = sSatelliteManager.registerForModemStateChanged(
-                getContext().getMainExecutor(), callback);
-        assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
-
-        if (isSatelliteEnabled()) {
-            logd("Disable satellite");
-            // Disable satellite modem to clean up all pending resources and reset telephony states.
-            requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
-            assertFalse(isSatelliteEnabled());
-        }
-
-        assertTrue(sMockSatelliteServiceManager.restoreSatelliteServicePackageName());
-        waitFor(2000);
-        sSatelliteManager.unregisterForModemStateChanged(callback);
-        resetSatelliteAccessControlOverlayConfigs();
-        resetSatelliteAccessForSatelliteSubscriptions();
-        restoreSupportedMsgAppsForSatelliteSubscriptions();
-        restoreDeviceProvisionedState();
-        restoreNtnOnlySubscriptions();
-        assertTrue(sMockSatelliteServiceManager
-                .setIsSatelliteCommunicationAllowedForCurrentLocationCache("enable"));
-        // Disable CTS mode to accept the requests from SG-APK and real Pointing UI app.
-        assertTrue(sMockSatelliteServiceManager.setCtsMode(false));
-        afterAllTestsBase();
-        sMockSatelliteServiceManager = null;
-        revokeSatellitePermission();
-    }
-
-    @Before
-    public void setUp() throws Exception {
-        logd("setUp");
-        if (sInitError != null) throw sInitError;
-        assumeTrue(shouldTestSatelliteWithMockService());
-        assumeTrue(sMockSatelliteServiceManager != null);
-
-        sMockSatelliteServiceManager.executeTelephonyDebugServiceDumpsys(
-                "--clearatoms", "--saveFileImmediately");
-        assertTrue(sMockSatelliteServiceManager.setSatelliteIgnoreCellularServiceState(true));
-        assertTrue(sMockSatelliteServiceManager.setSatelliteTnScanningSupport(false, false, true));
-        assertTrue(sMockSatelliteServiceManager.setSupportDisableSatelliteWhileEnableInProgress(
-                false, true));
-
-        sMockSatelliteServiceManager.setErrorCode(SatelliteResult.SATELLITE_RESULT_SUCCESS);
-        sMockSatelliteServiceManager.setWaitToSend(false);
-        sMockSatelliteServiceManager.setShouldRespondTelephony(true);
-        sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
-        sMockSatelliteServiceManager.mIsPointingUiOverridden = false;
-        setUpSatelliteAccessAllowedAtDefaultTestLocation();
-
-        // Initialize radio state
-        mBTInitState = false;
-        mWifiInitState = false;
-        mNfcInitState = false;
-        mUwbInitState = false;
-        mTestSatelliteModeRadios = "";
-
-        SatelliteModeRadiosUpdater satelliteRadiosModeUpdater =
-                new SatelliteModeRadiosUpdater(getContext());
-        assertTrue(satelliteRadiosModeUpdater.setSatelliteModeRadios(""));
-        setUpNtnOnlySubscription();
-
-        grantSatellitePermission();
-        if (!isSatelliteEnabled()) {
-            logd("Enable satellite");
-
-            SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
-            long registerResult = sSatelliteManager.registerForModemStateChanged(
-                    getContext().getMainExecutor(), callback);
-            assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-            assertTrue(callback.waitUntilResult(1));
-
-            int i = 0;
-            while (requestSatelliteEnabledWithResult(true, EXTERNAL_DEPENDENT_TIMEOUT)
-                    != SatelliteManager.SATELLITE_RESULT_SUCCESS && i < 3) {
-                waitFor(500);
-                i++;
-                logd("requestSatelliteEnabledWithResult failed, retrying, iteration=" + i);
-            }
-
-            assertTrue(callback.waitUntilModemIdleOrNotConnected());
-            assertTrue(isSatelliteEnabled());
-            sSatelliteManager.unregisterForModemStateChanged(callback);
-            // Set initial mIsEnabled to match the actual satellite state
-            mIsEnabled = true;
-            mIsEnabledStateChangedLatch = new CountDownLatch(1);
-        }
-        logd("Satellite enabled");
-
-        revokeSatellitePermission();
-    }
-
-    @After
-    public void tearDown() {
-        logd("tearDown");
-        if (!shouldTestSatelliteWithMockService()) return;
-        assumeTrue(sMockSatelliteServiceManager != null);
-        sMockSatelliteServiceManager.setErrorCode(SatelliteResult.SATELLITE_RESULT_SUCCESS);
-        sMockSatelliteServiceManager.setWaitToSend(false);
-        sMockSatelliteServiceManager.setShouldRespondTelephony(true);
-        sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
-        sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
-
-        assertTrue(sMockSatelliteServiceManager.setSatelliteIgnoreCellularServiceState(false));
-        assertTrue(sMockSatelliteServiceManager.setSatelliteTnScanningSupport(true, false, false));
-        assertTrue(sMockSatelliteServiceManager.setSupportDisableSatelliteWhileEnableInProgress(
-                true, false));
-
-        // Move satellite to off state to clean up all pending resources
-        // and reset telephony states.
-        moveSatelliteToOffState();
-
-        grantSatellitePermission();
-        sMockSatelliteServiceManager.restoreSatellitePointingUiClassName();
-        sMockSatelliteServiceManager.clearSentSatelliteDatagramInfo();
-        sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
-        sMockSatelliteServiceManager.clearListeningEnabledList();
-        unregisterTestLocationProvider();
-        sMockSatelliteServiceManager.executeTelephonyDebugServiceDumpsys("--clearatoms", null);
-        revokeSatellitePermission();
-        sMockSatelliteServiceManager.mIsPointingUiOverridden = false;
+    public static void beforeAllTests() throws Exception {
+        beforeAllSatelliteManagerTestsOnMockService(new int[] {NTRadioTechnology.PROPRIETARY});
     }
 
     @Test
@@ -558,8 +343,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
             // CTS mark the active subscription as NTN-only, which will make satellite metrics to
             // mark the field is_ntn_only_carrier as true for the active subscription.
             SubscriptionInfo info =
-                    sSubscriptionManager.getActiveSubscriptionInfo(
-                            getDefaultActiveSubIdForSatelliteTest());
+                    sSubscriptionManager.getActiveSubscriptionInfo(sNtnOnlySubId);
             int carrierId = info.getCarrierId();
 
             LinkedBlockingQueue<Integer> error = new LinkedBlockingQueue<>(1);
@@ -568,13 +352,17 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
             long registerError = sSatelliteManager.registerForProvisionStateChanged(
                     getContext().getMainExecutor(), satelliteProvisionStateCallback);
             assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerError);
-            assertTrue(satelliteProvisionStateCallback.waitUntilResult(1));
+            assertTrue(
+                    "Timed out waiting for satellite deprovisioning callback",
+                    satelliteProvisionStateCallback.waitUntilResult(1));
 
             if (isSatelliteProvisioned()) {
                 // Do not verify metrics here as metrics data was cleared in setup.
                 logd("testProvisionSatelliteService: dreprovision the device");
                 deprovisionSatelliteForDevice();
-                assertTrue(satelliteProvisionStateCallback.waitUntilResult(1));
+                assertTrue(
+                        "Timed out waiting for satellite deprovisioning callback",
+                        satelliteProvisionStateCallback.waitUntilResult(1));
                 assertFalse(satelliteProvisionStateCallback.isProvisioned);
                 // Satellite controller metric: Device is not provisioned.
                 verifyMetricsForProvisionSatelliteService(carrierId, false);
@@ -582,16 +370,22 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
             logd("testProvisionSatelliteService: successfully provision");
             satelliteProvisionStateCallback.clearProvisionedStates();
-            assertTrue(provisionSatellite());
-            assertTrue(satelliteProvisionStateCallback.waitUntilResult(1));
-            assertTrue(satelliteProvisionStateCallback.isProvisioned);
+            assertTrue("Failed to provision satellite", provisionSatellite());
+            assertTrue(
+                    "Timed out waiting for satellite deprovisioning callback",
+                    satelliteProvisionStateCallback.waitUntilResult(1));
+            assertTrue(
+                    "Satellite should be provisioned",
+                    satelliteProvisionStateCallback.isProvisioned);
             // Satellite controller metric: Device is provisioned.
             verifyMetricsForProvisionSatelliteService(carrierId, true);
 
             logd("testProvisionSatelliteService: successfully deprovision");
             satelliteProvisionStateCallback.clearProvisionedStates();
-            assertTrue(deprovisionSatellite());
-            assertTrue(satelliteProvisionStateCallback.waitUntilResult(1));
+            assertTrue("Failed to deprovision satellite", deprovisionSatellite());
+            assertTrue(
+                    "Timed out waiting for satellite deprovisioning callback",
+                    satelliteProvisionStateCallback.waitUntilResult(1));
             assertFalse(satelliteProvisionStateCallback.isProvisioned);
             // Satellite controller metric: Device is not provisioned.
             verifyMetricsForProvisionSatelliteService(carrierId, false);
@@ -616,9 +410,13 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
             assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, (long) errorCode);
 
             // Provision succeeded and then got canceled - deprovisioned
-            assertTrue(satelliteProvisionStateCallback.waitUntilResult(2));
+            assertTrue(
+                    "Timed out waiting for satellite deprovisioning callback",
+                    satelliteProvisionStateCallback.waitUntilResult(2));
             assertEquals(2, satelliteProvisionStateCallback.getTotalCountOfProvisionedStates());
-            assertTrue(satelliteProvisionStateCallback.getProvisionedState(0));
+            assertTrue(
+                    "Expected satellite provisioned state to be true",
+                    satelliteProvisionStateCallback.getProvisionedState(0));
             assertFalse(satelliteProvisionStateCallback.getProvisionedState(1));
             assertFalse(satelliteProvisionStateCallback.isProvisioned);
             assertFalse(isSatelliteProvisioned());
@@ -645,48 +443,75 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
     @Test
     public void testPointingUICrashHandling() {
-        grantSatellitePermission();
-
-        assertTrue(isSatelliteProvisioned());
-        assertTrue(isSatelliteEnabled());
-
-        assertTrue(sMockSatelliteServiceManager.overrideExternalSatellitePointingUiClassName());
-        sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
-
-        // Start Pointing UI app
-        sendSatelliteDatagramSuccess(false, false);
-
-        // Forcefully stop the Pointing UI app
-        sMockSatelliteServiceManager.clearStopPointingUiActivity();
-        assertTrue(sMockSatelliteServiceManager.stopExternalMockPointingUi());
-        assertTrue(sMockSatelliteServiceManager.waitForEventMockPointingUiActivityStopped(1));
-        sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
-        // Check if the Pointing UI app restarted
-        assertTrue(sMockSatelliteServiceManager.waitForEventMockPointingUiActivityStarted(1));
-
-        // Kill the Pointing UI app multiple times and check if it is restarted everytime
-        for (int i = 0; i < 10; i++) {
-            sMockSatelliteServiceManager.clearStopPointingUiActivity();
-            // Forcefully stop the Pointing UI app again
-            assertTrue(sMockSatelliteServiceManager.stopExternalMockPointingUi());
-            assertTrue(sMockSatelliteServiceManager.waitForEventMockPointingUiActivityStopped(1));
-            sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
-            // Check if the Pointing UI app has restarted
-            assertTrue(sMockSatelliteServiceManager.waitForEventMockPointingUiActivityStarted(1));
+        if (!shouldTestSatelliteWithMockService()) {
+            return;
         }
-        assertTrue(sMockSatelliteServiceManager.restoreSatellitePointingUiClassName());
+
+        try {
+            grantSatellitePermission();
+
+            assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
+            assertTrue("Satellite should be enabled", isSatelliteEnabled());
+
+            assertTrue(
+                    "Failed to override external satellite pointing UI class name",
+                    sMockSatelliteServiceManager.overrideExternalSatellitePointingUiClassName());
+            sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
+
+            // Start Pointing UI app
+            sendSatelliteDatagramSuccess(false, false);
+
+            // Forcefully stop the Pointing UI app
+            sMockSatelliteServiceManager.clearStopPointingUiActivity();
+            assertTrue(
+                    "Failed to stop external mock pointing UI",
+                    sMockSatelliteServiceManager.stopExternalMockPointingUi());
+            assertTrue(
+                    "Timed out waiting for mock pointing UI activity to stop",
+                    sMockSatelliteServiceManager.waitForEventMockPointingUiActivityStopped(1));
+            sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
+            // Check if the Pointing UI app restarted
+            assertTrue(
+                    "Timed out waiting for mock pointing UI activity to start",
+                    sMockSatelliteServiceManager.waitForEventMockPointingUiActivityStarted(1));
+
+            // Kill the Pointing UI app multiple times and check if it is restarted everytime
+            for (int i = 0; i < 10; i++) {
+                sMockSatelliteServiceManager.clearStopPointingUiActivity();
+                // Forcefully stop the Pointing UI app again
+                assertTrue(
+                        "Failed to stop external mock pointing UI",
+                        sMockSatelliteServiceManager.stopExternalMockPointingUi());
+                assertTrue(
+                        "Timed out waiting for mock pointing UI activity to stop",
+                        sMockSatelliteServiceManager.waitForEventMockPointingUiActivityStopped(1));
+                sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
+                // Check if the Pointing UI app has restarted
+                assertTrue(
+                        "Timed out waiting for mock pointing UI activity to start",
+                        sMockSatelliteServiceManager.waitForEventMockPointingUiActivityStarted(1));
+            }
+        } finally {
+            revokeSatellitePermission();
+            assertTrue(
+                    "Failed to restore satellite pointing UI class name",
+                    sMockSatelliteServiceManager.overrideSatellitePointingUiClassName());
+        }
     }
 
     @Test
     public void testSatelliteRequestEnabled() throws Exception {
         logd("testSatelliteRequestEnabled");
-        assumeTrue(sMockSatelliteServiceManager != null);
+        assumeTrue(
+                "MockSatelliteServiceManager is null but expected not null",
+                sMockSatelliteServiceManager != null);
         grantSatellitePermission();
 
         LocationSettingBroadcastReceiver locationSettingReceiver =
                 registerLocationSettingReceiver(getContext());
         logd("testSatelliteRequestEnabled: locationSettingReceiver registered");
         assertTrue(
+                "Failed to set satellite controller timeout duration",
                 sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
                         true, TIMEOUT_TYPE_LAST_EMERGENCY_CALL_TIME, 0));
 
@@ -716,8 +541,10 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          */
         logd("testSatelliteRequestEnabled: Enable location settings and wait for processing");
         sLocationManager.setLocationEnabledForUser(true, Process.myUserHandle());
-        assertTrue(sMockSatelliteServiceManager
-                .setIsSatelliteCommunicationAllowedForCurrentLocationCache("enable"));
+        assertTrue(
+                "Failed to set satellite communication allowed for current location cache",
+                sMockSatelliteServiceManager
+                        .setIsSatelliteCommunicationAllowedForCurrentLocationCache("enable"));
         verifyLocationEnabledEventReceived(locationSettingReceiver, TIMEOUT);
         unregisterLocationSettingReceiver(getContext(), locationSettingReceiver);
 
@@ -747,7 +574,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     public void testSatelliteModemStateChanged() {
         grantSatellitePermission();
 
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
         boolean originalEnabledState = isSatelliteEnabled();
@@ -758,11 +585,11 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
             long registerResult = sSatelliteManager.registerForModemStateChanged(
                     getContext().getMainExecutor(), callback);
             assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-            assertTrue(callback.waitUntilResult(1));
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
 
             requestSatelliteEnabled(false);
 
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
             assertFalse(isSatelliteEnabled());
             callback.clearModemStates();
@@ -772,41 +599,47 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                     .registerForModemStateChanged(getContext().getMainExecutor(),
                             callback);
             assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-            assertTrue(callback.waitUntilResult(1));
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
         }
 
-        assertTrue(sMockSatelliteServiceManager.connectSatelliteGatewayService());
-        assertTrue(sMockSatelliteServiceManager.overrideSatellitePointingUiClassName());
+        assertTrue(
+                "Failed to connect to satellite gateway service",
+                sMockSatelliteServiceManager.connectSatelliteGatewayService());
         sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
         requestSatelliteEnabled(true);
 
-        assertTrue(callback.waitUntilResult(2));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
         assertEquals(2, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE, callback.getModemState(1));
-        assertTrue(isSatelliteEnabled());
-        assertTrue(sMockSatelliteServiceManager.waitForRemoteSatelliteGatewayServiceConnected(1));
-        assertTrue(sMockSatelliteServiceManager.restoreSatellitePointingUiClassName());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
+        assertTrue(
+                "Timed out waiting for remote satellite gateway service to connect",
+                sMockSatelliteServiceManager.waitForRemoteSatelliteGatewayServiceConnected(1));
 
         SatelliteModemStateCallbackTest
                 callback1 = new SatelliteModemStateCallbackTest();
         long registerResult = sSatelliteManager
                 .registerForModemStateChanged(getContext().getMainExecutor(), callback1);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback1.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback1.waitUntilResult(1));
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE, callback1.modemState);
         sSatelliteManager.unregisterForModemStateChanged(callback);
 
-        assertTrue(sMockSatelliteServiceManager.setSatelliteListeningTimeoutDuration(
-                TEST_SATELLITE_LISTENING_TIMEOUT_MILLIS));
+        assertTrue(
+                "Failed to set satellite listening timeout duration",
+                sMockSatelliteServiceManager.setSatelliteListeningTimeoutDuration(
+                        TEST_SATELLITE_LISTENING_TIMEOUT_MILLIS));
 
         // Verify state transitions: IDLE -> TRANSFERRING -> LISTENING -> IDLE
         sendSatelliteDatagramWithSuccessfulResult(callback1, true);
 
-        assertTrue(sMockSatelliteServiceManager.setSatelliteListeningTimeoutDuration(
-                TEST_SATELLITE_LISTENING_FOREVER_TIMEOUT_MILLIS));
+        assertTrue(
+                "Failed to set satellite listening timeout duration",
+                sMockSatelliteServiceManager.setSatelliteListeningTimeoutDuration(
+                        TEST_SATELLITE_LISTENING_FOREVER_TIMEOUT_MILLIS));
 
         // Move to LISTENING state
         sendSatelliteDatagramWithSuccessfulResult(callback1, false);
@@ -825,780 +658,30 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
         callback1.clearModemStates();
         requestSatelliteEnabled(false);
-        assertTrue(callback1.waitUntilModemOff());
+        assertTrue("Timed out waiting for modem to turn off", callback1.waitUntilModemOff());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback1.modemState);
         assertFalse(isSatelliteEnabled());
         assertTrue(
+                "Timed out waiting for remote satellite gateway service to disconnect",
                 sMockSatelliteServiceManager.waitForRemoteSatelliteGatewayServiceDisconnected(1));
 
         sSatelliteManager.unregisterForModemStateChanged(callback1);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteListeningTimeoutDuration(0));
-        assertTrue(sMockSatelliteServiceManager.restoreSatelliteGatewayServicePackageName());
+        assertTrue(
+                "Failed to set satellite listening timeout duration",
+                sMockSatelliteServiceManager.setSatelliteListeningTimeoutDuration(0));
+        assertTrue(
+                "Failed to restore satellite gateway service package name",
+                sMockSatelliteServiceManager.restoreSatelliteGatewayServicePackageName());
 
         revokeSatellitePermission();
-    }
-
-    @Test
-    public void testSatelliteModemStateChangedForNbIot() {
-        updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.NB_IOT_NTN}, true);
-
-        try {
-            grantSatellitePermission();
-            assertTrue(isSatelliteProvisioned());
-
-            SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
-            boolean originalEnabledState = isSatelliteEnabled();
-            boolean registerCallback = false;
-            if (originalEnabledState) {
-                registerCallback = true;
-
-                long registerResult = sSatelliteManager.registerForModemStateChanged(
-                        getContext().getMainExecutor(), callback);
-                assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-                assertTrue(callback.waitUntilResult(1));
-
-                requestSatelliteEnabled(false);
-
-                assertTrue(callback.waitUntilModemOff());
-                assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
-                assertFalse(isSatelliteEnabled());
-                callback.clearModemStates();
-            }
-            if (!registerCallback) {
-                long registerResult = sSatelliteManager
-                        .registerForModemStateChanged(getContext().getMainExecutor(),
-                                callback);
-                assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-                assertTrue(callback.waitUntilResult(1));
-                assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
-            }
-
-            assertTrue(sMockSatelliteServiceManager.connectSatelliteGatewayService());
-            assertTrue(sMockSatelliteServiceManager.overrideSatellitePointingUiClassName());
-            sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
-            requestSatelliteEnabled(true);
-            assertTrue(callback.waitUntilResult(2));
-            assertEquals(2, callback.getTotalCountOfModemStates());
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
-                    callback.getModemState(0));
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED,
-                    callback.getModemState(1));
-            assertTrue(isSatelliteEnabled());
-            assertTrue(
-                    sMockSatelliteServiceManager.waitForRemoteSatelliteGatewayServiceConnected(1));
-            assertTrue(sMockSatelliteServiceManager.restoreSatellitePointingUiClassName());
-
-            callback.clearModemStates();
-            requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilResult(2));
-            assertEquals(2, callback.getTotalCountOfModemStates());
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
-                    callback.getModemState(0));
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.getModemState(1));
-            assertFalse(isSatelliteEnabled());
-
-            assertTrue(sMockSatelliteServiceManager.setSatelliteListeningTimeoutDuration(
-                    TEST_SATELLITE_LISTENING_TIMEOUT_MILLIS));
-
-            // Verify state transitions: OFF -> ENABLING_SATELLITE -> NOT_CONNECTED -> IDLE
-            callback.clearModemStates();
-            requestSatelliteEnabled(true);
-            assertTrue(callback.waitUntilResult(3));
-            assertTrue(isSatelliteEnabled());
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
-                    callback.getModemState(0));
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED,
-                    callback.getModemState(1));
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE,
-                    callback.getModemState(2));
-
-            callback.clearModemStates();
-            requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilResult(2));
-            assertEquals(2, callback.getTotalCountOfModemStates());
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
-                    callback.getModemState(0));
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.getModemState(1));
-            assertFalse(isSatelliteEnabled());
-
-            assertTrue(sMockSatelliteServiceManager.setSatelliteListeningTimeoutDuration(
-                    TEST_SATELLITE_LISTENING_FOREVER_TIMEOUT_MILLIS));
-
-            callback.clearModemStates();
-            requestSatelliteEnabled(true);
-            assertTrue(callback.waitUntilResult(2));
-            assertEquals(2, callback.getTotalCountOfModemStates());
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
-                    callback.getModemState(0));
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED,
-                    callback.getModemState(1));
-            assertTrue(isSatelliteEnabled());
-
-            assertTrue(sMockSatelliteServiceManager.setSatelliteListeningTimeoutDuration(
-                    TEST_SATELLITE_LISTENING_TIMEOUT_MILLIS));
-
-            // Verify state transitions when sending: NOT_CONNECTED -> CONNECTED -> TRANSFERRING
-            // -> CONNECTED -> IDLE
-            sMockSatelliteServiceManager.clearListeningEnabledList();
-            callback.clearModemStates();
-            sendDatagramWithoutResponse();
-            verifyNbIotStateTransitionsWithSendingOnConnected(callback, true);
-
-            // Verify state transitions when receiving: IDLE -> NOT_CONNECTED -> CONNECTED
-            // -> TRANSFERRING -> CONNECTED -> IDLE
-            verifyNbIotStateTransitionsWithReceivingOnIdle(callback, true);
-
-            // TODO (b/399426859): Re-enable this test once the bug is fixed.
-            // Verify no state transition on IDLE state
-            // verifyNbIotStateTransitionsWithTransferringFailureOnIdle(callback);
-
-            // Verify state transition: IDLE -> NOT_CONNECTED -> POWER_OFF
-            verifyNbIotStateTransitionsWithSendingAborted(callback);
-
-            // Verify state transitions: POWER_OFF -> NOT_CONNECTED
-            callback.clearModemStates();
-            requestSatelliteEnabled(true);
-            assertTrue(callback.waitUntilResult(2));
-            assertEquals(2, callback.getTotalCountOfModemStates());
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
-                    callback.getModemState(0));
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED,
-                    callback.getModemState(1));
-            assertTrue(isSatelliteEnabled());
-
-            assertTrue(sMockSatelliteServiceManager.setSatelliteListeningTimeoutDuration(
-                    TEST_SATELLITE_LISTENING_FOREVER_TIMEOUT_MILLIS));
-
-            // Verify state transitions when sending: NOT_CONNECTED -> CONNECTED -> TRANSFERRING
-            // -> CONNECTED
-            sMockSatelliteServiceManager.clearListeningEnabledList();
-            callback.clearModemStates();
-            sendDatagramWithoutResponse();
-            verifyNbIotStateTransitionsWithSendingOnConnected(callback, false);
-
-            // Verify state transitions: CONNECTED -> POWER_OFF
-            callback.clearModemStates();
-            requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilResult(2));
-            assertEquals(2, callback.getTotalCountOfModemStates());
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
-                    callback.getModemState(0));
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.getModemState(1));
-            assertFalse(isSatelliteEnabled());
-            assertTrue(
-                    sMockSatelliteServiceManager.waitForRemoteSatelliteGatewayServiceDisconnected(
-                            1));
-
-            // Verify state transitions: POWER_OFF -> NOT_CONNECTED
-            callback.clearModemStates();
-            requestSatelliteEnabled(true);
-            assertTrue(callback.waitUntilResult(2));
-            assertEquals(2, callback.getTotalCountOfModemStates());
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
-                    callback.getModemState(0));
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED,
-                    callback.getModemState(1));
-            assertTrue(isSatelliteEnabled());
-
-            // Move to CONNECTED state
-            callback.clearModemStates();
-            sMockSatelliteServiceManager.sendOnSatelliteModemStateChanged(
-                    SatelliteManager.SATELLITE_MODEM_STATE_CONNECTED);
-            assertTrue(callback.waitUntilResult(1));
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_CONNECTED, callback.modemState);
-
-            // Verify state transitions: CONNECTED -> TRANSFERRING -> CONNECTED
-            verifyNbIotStateTransitionsWithReceivingOnConnected(callback);
-
-            sSatelliteManager.unregisterForModemStateChanged(callback);
-            assertTrue(sMockSatelliteServiceManager.setSatelliteListeningTimeoutDuration(0));
-            assertTrue(sMockSatelliteServiceManager.restoreSatelliteGatewayServicePackageName());
-            updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.PROPRIETARY}, false);
-        } finally {
-            revokeSatellitePermission();
-        }
-    }
-
-    @Test
-    public void testSendKeepAliveDatagramInNotConnectedState() {
-        updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.NB_IOT_NTN}, true);
-
-        grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
-
-        SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
-        boolean originalEnabledState = isSatelliteEnabled();
-        boolean registerCallback = false;
-        if (originalEnabledState) {
-            registerCallback = true;
-
-            long registerResult = sSatelliteManager.registerForModemStateChanged(
-                    getContext().getMainExecutor(), callback);
-            assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-            assertTrue(callback.waitUntilResult(1));
-
-            requestSatelliteEnabled(false);
-
-            assertTrue(callback.waitUntilModemOff());
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
-            assertFalse(isSatelliteEnabled());
-            callback.clearModemStates();
-        }
-        if (!registerCallback) {
-            long registerResult = sSatelliteManager
-                    .registerForModemStateChanged(getContext().getMainExecutor(),
-                            callback);
-            assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-            assertTrue(callback.waitUntilResult(1));
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
-        }
-
-        assertTrue(sMockSatelliteServiceManager.connectSatelliteGatewayService());
-        assertTrue(sMockSatelliteServiceManager.overrideSatellitePointingUiClassName());
-        sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
-        requestSatelliteEnabled(true);
-        assertTrue(callback.waitUntilResult(2));
-        assertEquals(2, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
-                callback.getModemState(0));
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED,
-                callback.getModemState(1));
-        assertTrue(isSatelliteEnabled());
-        assertTrue(sMockSatelliteServiceManager.waitForRemoteSatelliteGatewayServiceConnected(1));
-        assertTrue(sMockSatelliteServiceManager.restoreSatellitePointingUiClassName());
-
-        SatelliteTransmissionUpdateCallbackTest datagramCallback = startTransmissionUpdates();
-        String mText = "This is a test datagram message from user";
-        SatelliteDatagram datagram = new SatelliteDatagram(mText.getBytes());
-        LinkedBlockingQueue<Integer> sosResultListener = new LinkedBlockingQueue<>(1);
-        LinkedBlockingQueue<Integer> keepAliveResultListener = new LinkedBlockingQueue<>(1);
-        sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
-        sMockSatelliteServiceManager.clearSentSatelliteDatagramInfo();
-
-        // Send SOS satellite datagram
-        datagramCallback.clearSendDatagramRequested();
-        sSatelliteManager.sendDatagram(
-                DATAGRAM_TYPE_SOS_MESSAGE,
-                datagram,
-                true,
-                getContext().getMainExecutor(),
-                sosResultListener::offer);
-
-        // Expected datagram transfer state transitions: IDLE -> WAITING_FOR_CONNECTED
-        assertTrue(datagramCallback.waitUntilOnSendDatagramStateChanged(1));
-        assertThat(datagramCallback.getNumOfSendDatagramStateChanges()).isEqualTo(1);
-        assertThat(datagramCallback.getSendDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_WAITING_TO_CONNECT,
-                        1, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertTrue(datagramCallback.waitUntilOnSendDatagramRequested(1));
-        assertEquals(1, datagramCallback.getNumOfSendDatagramRequestedChanges());
-        assertEquals(DATAGRAM_TYPE_SOS_MESSAGE, datagramCallback.getSendDatagramRequestedType(0));
-
-        // Send keepAlive satellite datagram
-        datagramCallback.clearSendDatagramStateChanges();
-        datagramCallback.clearSendDatagramRequested();
-        callback.clearModemStates();
-        sSatelliteManager.sendDatagram(SatelliteManager.DATAGRAM_TYPE_KEEP_ALIVE,
-                datagram, true, getContext().getMainExecutor(),
-                keepAliveResultListener::offer);
-        assertTrue(datagramCallback.waitUntilOnSendDatagramRequested(1));
-        assertEquals(1, datagramCallback.getNumOfSendDatagramRequestedChanges());
-        assertEquals(SatelliteManager.DATAGRAM_TYPE_KEEP_ALIVE,
-                datagramCallback.getSendDatagramRequestedType(0));
-
-        // Modem state state should not be updated
-        assertFalse(callback.waitUntilResult(1));
-        // WAITING_FOR_CONNECTED will be broadcasted again after sending the keepAlive
-        // datagram
-        assertTrue(datagramCallback.waitUntilOnSendDatagramStateChanged(1));
-        assertThat(datagramCallback.getNumOfSendDatagramStateChanges()).isEqualTo(1);
-        assertThat(datagramCallback.getSendDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_WAITING_TO_CONNECT,
-                        1, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-
-        Integer errorCode;
-        try {
-            errorCode = keepAliveResultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException ex) {
-            fail("testSendSatelliteDatagram_success: Got InterruptedException in waiting"
-                    + " for the sendDatagram result code");
-            return;
-        }
-        assertNotNull(errorCode);
-        assertThat(errorCode).isEqualTo(SatelliteManager.SATELLITE_RESULT_SUCCESS);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
-
-        // Move satellite to CONNECTED state
-        datagramCallback.clearSendDatagramStateChanges();
-        sMockSatelliteServiceManager.sendOnSatelliteModemStateChanged(
-                SatelliteManager.SATELLITE_MODEM_STATE_CONNECTED);
-
-        // The SOS datagram should be sent
-        int expectedNumberOfEvents = 3;
-        assertTrue(callback.waitUntilResult(expectedNumberOfEvents));
-        assertEquals(expectedNumberOfEvents, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_CONNECTED,
-                callback.getModemState(0));
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DATAGRAM_TRANSFERRING,
-                callback.getModemState(1));
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_CONNECTED,
-                callback.getModemState(2));
-
-        // Expected datagram transfer state transitions: WAITING_FOR_CONNECTED -> SENDING
-        // -> SEND_SUCCESS -> IDLE
-        assertTrue(datagramCallback.waitUntilOnSendDatagramStateChanged(3));
-        assertThat(datagramCallback.getNumOfSendDatagramStateChanges()).isEqualTo(3);
-        assertThat(datagramCallback.getSendDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
-                        1, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(datagramCallback.getSendDatagramStateChange(1)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_SUCCESS,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(datagramCallback.getSendDatagramStateChange(2)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-
-        sSatelliteManager.stopTransmissionUpdates(datagramCallback, getContext().getMainExecutor(),
-                keepAliveResultListener::offer);
-        sSatelliteManager.unregisterForModemStateChanged(callback);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteListeningTimeoutDuration(0));
-        assertTrue(sMockSatelliteServiceManager.restoreSatelliteGatewayServicePackageName());
-        updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.PROPRIETARY}, false);
-        revokeSatellitePermission();
-    }
-
-    private void sendDatagramWithoutResponse() {
-        SatelliteTransmissionUpdateCallbackTest transmissionUpdateCallback =
-                startTransmissionUpdates();
-
-        LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
-        String mText = "This is a test datagram message from user";
-        SatelliteDatagram datagram = new SatelliteDatagram(mText.getBytes());
-
-        transmissionUpdateCallback.clearSendDatagramRequested();
-        sSatelliteManager.sendDatagram(
-                DATAGRAM_TYPE_SOS_MESSAGE,
-                datagram,
-                true,
-                getContext().getMainExecutor(),
-                resultListener::offer);
-        assertTrue(transmissionUpdateCallback.waitUntilOnSendDatagramRequested(1));
-        assertEquals(1, transmissionUpdateCallback.getNumOfSendDatagramRequestedChanges());
-        assertEquals(
-                DATAGRAM_TYPE_SOS_MESSAGE,
-                transmissionUpdateCallback.getSendDatagramRequestedType(0));
-
-        Integer errorCode;
-        try {
-            errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException ex) {
-            fail("sendDatagramWithoutResponse: Got InterruptedException in waiting"
-                    + " for the sendDatagram result code, ex=" + ex);
-            return;
-        }
-        assertNull(errorCode);
-
-        // Expected datagram transfer state transitions: IDLE -> WAITING_FOR_CONNECTED
-        assertTrue(transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(1));
-        assertThat(transmissionUpdateCallback.getNumOfSendDatagramStateChanges()).isEqualTo(1);
-        assertThat(transmissionUpdateCallback.getSendDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_WAITING_TO_CONNECT,
-                        1, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-
-        stopTransmissionUpdates(transmissionUpdateCallback);
-    }
-
-    private void verifyNbIotStateTransitionsWithSendingOnConnected(
-            @NonNull SatelliteModemStateCallbackTest callback, boolean moveToIdleState) {
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.modemState);
-        callback.clearModemStates();
-
-        SatelliteTransmissionUpdateCallbackTest transmissionUpdateCallback =
-                startTransmissionUpdates();
-
-        // Move satellite to CONNECTED state
-        sMockSatelliteServiceManager.sendOnSatelliteModemStateChanged(
-                SatelliteManager.SATELLITE_MODEM_STATE_CONNECTED);
-
-        int expectedNumberOfEvents = moveToIdleState ? 4 : 3;
-        assertTrue(callback.waitUntilResult(expectedNumberOfEvents));
-        assertEquals(expectedNumberOfEvents, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_CONNECTED,
-                callback.getModemState(0));
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DATAGRAM_TRANSFERRING,
-                callback.getModemState(1));
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_CONNECTED,
-                callback.getModemState(2));
-        if (moveToIdleState) {
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE,
-                    callback.getModemState(3));
-        }
-
-        // Expected datagram transfer state transitions: WAITING_FOR_CONNECTED -> SENDING
-        // -> SEND_SUCCESS -> IDLE
-        assertTrue(transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(3));
-        assertThat(transmissionUpdateCallback.getNumOfSendDatagramStateChanges()).isEqualTo(3);
-        assertThat(transmissionUpdateCallback.getSendDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
-                        1, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(transmissionUpdateCallback.getSendDatagramStateChange(1)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_SUCCESS,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(transmissionUpdateCallback.getSendDatagramStateChange(2)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-
-        stopTransmissionUpdates(transmissionUpdateCallback);
-    }
-
-    private void verifyNbIotStateTransitionsWithTransferringFailureOnIdle(
-            @NonNull SatelliteModemStateCallbackTest callback) {
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE, callback.modemState);
-
-        SatelliteTransmissionUpdateCallbackTest transmissionUpdateCallback =
-                startTransmissionUpdates();
-
-        // Test sending failure
-        LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
-        String mText = "This is a test datagram message from user";
-        SatelliteDatagram datagram = new SatelliteDatagram(mText.getBytes());
-
-        callback.clearModemStates();
-        sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(false,
-                DatagramController.TIMEOUT_TYPE_DATAGRAM_WAIT_FOR_CONNECTED_STATE, 1000);
-        // Return failure for the request to disable cellular scanning when exiting IDLE state.
-        sMockSatelliteServiceManager.setEnableCellularScanningErrorCode(
-                SatelliteManager.SATELLITE_RESULT_SERVICE_ERROR);
-        sSatelliteManager.sendDatagram(
-                DATAGRAM_TYPE_SOS_MESSAGE,
-                datagram,
-                true,
-                getContext().getMainExecutor(),
-                resultListener::offer);
-
-        assertFalse(callback.waitUntilResult(1));
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE, callback.modemState);
-
-        // Expected datagram transfer state transitions: IDLE -> WAITING_FOR_CONNECTED -> FAILED
-        // -> IDLE.
-        assertTrue(transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(3));
-        assertThat(transmissionUpdateCallback.getNumOfSendDatagramStateChanges()).isEqualTo(3);
-        assertThat(transmissionUpdateCallback.getSendDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_WAITING_TO_CONNECT,
-                        1, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(transmissionUpdateCallback.getSendDatagramStateChange(1)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_FAILED,
-                        1, SatelliteManager.SATELLITE_RESULT_NOT_REACHABLE));
-        assertThat(transmissionUpdateCallback.getSendDatagramStateChange(2)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-
-        // Datagram wait for connected state timer should have timed out and the send request should
-        // have been aborted.
-        Integer errorCode;
-        try {
-            errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException ex) {
-            fail("verifyNbIotStateTransitionsWithTransferringFailureOnIdle: Got "
-                    + "InterruptedException in waiting for the sendDatagram result code"
-                    + ", ex=" + ex);
-            return;
-        }
-        assertNotNull(errorCode);
-        assertEquals(SatelliteManager.SATELLITE_RESULT_NOT_REACHABLE, (long) errorCode);
-
-        // Test receiving failure
-        resultListener.clear();
-        sMockSatelliteServiceManager.setEnableCellularScanningErrorCode(
-                SatelliteResult.SATELLITE_RESULT_ERROR);
-        callback.clearModemStates();
-        sSatelliteManager.pollPendingDatagrams(getContext().getMainExecutor(),
-                resultListener::offer);
-
-        assertFalse(callback.waitUntilResult(1));
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE, callback.modemState);
-
-        assertTrue(transmissionUpdateCallback
-                .waitUntilOnReceiveDatagramStateChanged(3));
-        assertThat(transmissionUpdateCallback.getNumOfReceiveDatagramStateChanges())
-                .isEqualTo(3);
-        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_WAITING_TO_CONNECT,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(1)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVE_FAILED,
-                        0, SatelliteManager.SATELLITE_RESULT_NOT_REACHABLE));
-        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(2)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-
-        // Datagram wait for connected state timer should have timed out and the poll request should
-        // have been aborted.
-        try {
-            errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException ex) {
-            fail("verifyNbIotStateTransitionsWithTransferringFailureOnIdle: Got "
-                    + "InterruptedException in waiting for the pollPendingDatagrams result"
-                    + " code, ex=" + ex);
-            return;
-        }
-        assertNotNull(errorCode);
-        assertEquals(SatelliteManager.SATELLITE_RESULT_NOT_REACHABLE, (long) errorCode);
-
-        sMockSatelliteServiceManager.setEnableCellularScanningErrorCode(
-                SatelliteManager.SATELLITE_RESULT_SUCCESS);
-        sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(true,
-                DatagramController.TIMEOUT_TYPE_DATAGRAM_WAIT_FOR_CONNECTED_STATE, 0);
-        stopTransmissionUpdates(transmissionUpdateCallback);
-    }
-
-    private void verifyNbIotStateTransitionsWithSendingAborted(
-            @NonNull SatelliteModemStateCallbackTest callback) {
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE, callback.modemState);
-
-        SatelliteTransmissionUpdateCallbackTest transmissionUpdateCallback =
-                startTransmissionUpdates();
-
-        LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
-        String mText = "This is a test datagram message from user";
-        SatelliteDatagram datagram = new SatelliteDatagram(mText.getBytes());
-
-        callback.clearModemStates();
-        sSatelliteManager.sendDatagram(
-                DATAGRAM_TYPE_SOS_MESSAGE,
-                datagram,
-                true,
-                getContext().getMainExecutor(),
-                resultListener::offer);
-
-        Integer errorCode;
-        try {
-            errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException ex) {
-            fail("verifyNbIotStateTransitionsWithSendingAborted: Got InterruptedException"
-                    + " in waiting for the sendDatagram result code, ex=" + ex);
-            return;
-        }
-        assertNull(errorCode);
-
-        assertTrue(callback.waitUntilResult(1));
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.modemState);
-
-        // Turn off satellite modem. The send request should be aborted.
-        callback.clearModemStates();
-        sMockSatelliteServiceManager.sendOnSatelliteModemStateChanged(
-                SatelliteManager.SATELLITE_MODEM_STATE_OFF);
-
-        try {
-            errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException ex) {
-            fail("verifyNbIotStateTransitionsWithSendingAborted: Got InterruptedException"
-                    + " in waiting for the sendDatagram result code, ex=" + ex);
-            return;
-        }
-        assertNotNull(errorCode);
-        assertEquals(SATELLITE_RESULT_REQUEST_ABORTED, (long) errorCode);
-
-        // Expected datagram transfer state transitions: IDLE -> WAITING_FOR_CONNECTED -> FAILED
-        // -> IDLE.
-        assertTrue(transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(3));
-        assertThat(transmissionUpdateCallback.getNumOfSendDatagramStateChanges()).isEqualTo(3);
-        assertThat(transmissionUpdateCallback.getSendDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_WAITING_TO_CONNECT,
-                        1, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(transmissionUpdateCallback.getSendDatagramStateChange(1)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_FAILED,
-                        1, SATELLITE_RESULT_REQUEST_ABORTED));
-        assertThat(transmissionUpdateCallback.getSendDatagramStateChange(2)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-
-        assertTrue(callback.waitUntilResult(1));
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
-        stopTransmissionUpdates(transmissionUpdateCallback);
-    }
-
-    private void verifyNbIotStateTransitionsWithReceivingOnIdle(
-            @NonNull SatelliteModemStateCallbackTest callback, boolean moveToIdleState) {
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE, callback.modemState);
-
-        SatelliteTransmissionUpdateCallbackTest transmissionUpdateCallback =
-                startTransmissionUpdates();
-
-        // Verify state transitions: IDLE -> NOT_CONNECTED
-        callback.clearModemStates();
-        sMockSatelliteServiceManager.clearPollPendingDatagramPermits();
-        sMockSatelliteServiceManager.sendOnPendingDatagrams();
-        assertFalse(sMockSatelliteServiceManager.waitForEventOnPollPendingSatelliteDatagrams(1));
-        assertTrue(callback.waitUntilResult(1));
-        assertEquals(1, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.modemState);
-        // Expected datagram transfer state transitions: IDLE -> WAITING_FOR_CONNECTED
-        assertTrue(transmissionUpdateCallback
-                .waitUntilOnReceiveDatagramStateChanged(1));
-        assertThat(transmissionUpdateCallback.getNumOfReceiveDatagramStateChanges())
-                .isEqualTo(1);
-        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_WAITING_TO_CONNECT,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-
-        // Verify state transitions: NOT_CONNECTED -> CONNECTED -> TRANSFERRING
-        callback.clearModemStates();
-        transmissionUpdateCallback.clearReceiveDatagramStateChanges();
-        sMockSatelliteServiceManager.sendOnSatelliteModemStateChanged(
-                SatelliteManager.SATELLITE_MODEM_STATE_CONNECTED);
-        assertTrue(callback.waitUntilResult(2));
-        assertEquals(2, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_CONNECTED,
-                callback.getModemState(0));
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DATAGRAM_TRANSFERRING,
-                callback.getModemState(1));
-        // Telephony should send the request pollPendingDatagrams to modem
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnPollPendingSatelliteDatagrams(1));
-
-        // Expected datagram transfer state transitions: WAITING_FOR_CONNECTED -> RECEIVING
-        assertTrue(transmissionUpdateCallback
-                .waitUntilOnReceiveDatagramStateChanged(1));
-        assertThat(transmissionUpdateCallback.getNumOfReceiveDatagramStateChanges())
-                .isEqualTo(1);
-        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVING,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-
-        verifyNbIotStateTransitionsWithDatagramReceivedOnTransferring(
-                callback, moveToIdleState, transmissionUpdateCallback);
-        stopTransmissionUpdates(transmissionUpdateCallback);
-    }
-
-    private void verifyNbIotStateTransitionsWithDatagramReceivedOnTransferring(
-            @NonNull SatelliteModemStateCallbackTest callback, boolean moveToIdleState,
-            SatelliteTransmissionUpdateCallbackTest transmissionUpdateCallback) {
-        assertEquals(
-                SatelliteManager.SATELLITE_MODEM_STATE_DATAGRAM_TRANSFERRING, callback.modemState);
-
-        SatelliteDatagramCallbackTest satelliteDatagramCallback =
-                new SatelliteDatagramCallbackTest();
-        sSatelliteManager.registerForIncomingDatagram(
-                getContext().getMainExecutor(), satelliteDatagramCallback);
-
-        String receivedText = "This is a test datagram message from satellite";
-        android.telephony.satellite.stub.SatelliteDatagram receivedDatagram =
-                new android.telephony.satellite.stub.SatelliteDatagram();
-        receivedDatagram.data = receivedText.getBytes();
-
-        callback.clearModemStates();
-        transmissionUpdateCallback.clearReceiveDatagramStateChanges();
-        sMockSatelliteServiceManager.sendOnSatelliteDatagramReceived(receivedDatagram, 0);
-
-        assertTrue(satelliteDatagramCallback.waitUntilResult(1));
-        assertArrayEquals(satelliteDatagramCallback.mDatagram.getSatelliteDatagram(),
-                receivedText.getBytes());
-
-        int expectedNumberOfEvents = moveToIdleState ? 2 : 1;
-        assertTrue(callback.waitUntilResult(expectedNumberOfEvents));
-        assertEquals(expectedNumberOfEvents, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_CONNECTED,
-                callback.getModemState(0));
-        if (moveToIdleState) {
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE,
-                    callback.getModemState(1));
-        }
-
-        // Expected datagram transfer state transitions: RECEIVING -> RECEIVE_SUCCESS -> IDLE
-        assertTrue(transmissionUpdateCallback
-                .waitUntilOnReceiveDatagramStateChanged(2));
-        assertThat(transmissionUpdateCallback.getNumOfReceiveDatagramStateChanges())
-                .isEqualTo(2);
-        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVE_SUCCESS,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(1)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-
-        sSatelliteManager.unregisterForIncomingDatagram(satelliteDatagramCallback);
-    }
-
-    private void verifyNbIotStateTransitionsWithReceivingOnConnected(
-            @NonNull SatelliteModemStateCallbackTest callback) {
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_CONNECTED, callback.modemState);
-
-        SatelliteTransmissionUpdateCallbackTest transmissionUpdateCallback =
-                startTransmissionUpdates();
-
-        SatelliteDatagramCallbackTest satelliteDatagramCallback =
-                new SatelliteDatagramCallbackTest();
-        sSatelliteManager.registerForIncomingDatagram(
-                getContext().getMainExecutor(), satelliteDatagramCallback);
-
-        String receivedText = "This is a test datagram message from satellite";
-        android.telephony.satellite.stub.SatelliteDatagram receivedDatagram =
-                new android.telephony.satellite.stub.SatelliteDatagram();
-        receivedDatagram.data = receivedText.getBytes();
-
-        // Verify state transitions: CONNECTED -> TRANSFERRING -> CONNECTED
-        callback.clearModemStates();
-        transmissionUpdateCallback.clearReceiveDatagramStateChanges();
-        sMockSatelliteServiceManager.sendOnSatelliteDatagramReceived(receivedDatagram, 0);
-
-        assertTrue(satelliteDatagramCallback.waitUntilResult(1));
-        assertArrayEquals(satelliteDatagramCallback.mDatagram.getSatelliteDatagram(),
-                receivedText.getBytes());
-
-        int expectedNumberOfEvents = 2;
-        assertTrue(callback.waitUntilResult(expectedNumberOfEvents));
-        assertEquals(expectedNumberOfEvents, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DATAGRAM_TRANSFERRING,
-                callback.getModemState(0));
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_CONNECTED,
-                callback.getModemState(1));
-
-        // Expected datagram transfer state transitions: IDLE -> RECEIVE_SUCCESS -> IDLE
-        assertTrue(transmissionUpdateCallback
-                .waitUntilOnReceiveDatagramStateChanged(2));
-        assertThat(transmissionUpdateCallback.getNumOfReceiveDatagramStateChanges())
-                .isEqualTo(2);
-        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVE_SUCCESS,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(1)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-
-        sSatelliteManager.unregisterForIncomingDatagram(satelliteDatagramCallback);
-        stopTransmissionUpdates(transmissionUpdateCallback);
     }
 
     @Test
     public void testSatelliteEnableErrorHandling() {
-        assumeTrue(sTelephonyManager != null);
+        assumeTrue("TelephonyManager is null but expected not null", sTelephonyManager != null);
 
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
         boolean originalEnabledState = isSatelliteEnabled();
@@ -1609,11 +692,11 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
             long registerResult = sSatelliteManager.registerForModemStateChanged(
                     getContext().getMainExecutor(), callback);
             assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-            assertTrue(callback.waitUntilResult(1));
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
 
             requestSatelliteEnabled(false);
 
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
             assertFalse(isSatelliteEnabled());
             callback.clearModemStates();
@@ -1623,18 +706,18 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                     .registerForModemStateChanged(getContext().getMainExecutor(),
                             callback);
             assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-            assertTrue(callback.waitUntilResult(1));
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
         }
 
         callback.clearModemStates();
         requestSatelliteEnabled(true, true, SatelliteManager.SATELLITE_RESULT_SUCCESS);
-        assertTrue(callback.waitUntilResult(2));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
         assertEquals(2, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE, callback.getModemState(1));
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
         requestSatelliteEnabled(true, true, SatelliteManager.SATELLITE_RESULT_SUCCESS);
         requestSatelliteEnabled(true, false, SatelliteManager.SATELLITE_RESULT_SUCCESS);
@@ -1642,9 +725,10 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         callback.clearModemStates();
         turnRadioOff();
         grantSatellitePermission();
-        assertTrue(callback.waitUntilResult(2));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
         assertEquals(2, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
+        assertEquals(
+                SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
                 callback.getModemState(0));
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.getModemState(1));
         assertFalse(isSatelliteEnabled());
@@ -1657,23 +741,25 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         grantSatellitePermission();
         assertFalse(callback.waitUntilResult(2));
         assertEquals(2, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
+        assertEquals(
+                SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
                 callback.getModemState(0));
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.getModemState(1));
         assertFalse(isSatelliteEnabled());
 
         callback.clearModemStates();
         requestSatelliteEnabled(true, true, SatelliteManager.SATELLITE_RESULT_SUCCESS);
-        assertTrue(callback.waitUntilResult(2));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
         assertEquals(2, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
+        assertEquals(
+                SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE, callback.getModemState(1));
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
         callback.clearModemStates();
         requestSatelliteEnabled(false);
-        assertTrue(callback.waitUntilModemOff());
+        assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
         assertFalse(isSatelliteEnabled());
 
@@ -1685,7 +771,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     public void testSatelliteDatagramReceivedAck() {
         grantSatellitePermission();
 
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         SatelliteDatagramCallbackTest satelliteDatagramCallback =
                 new SatelliteDatagramCallbackTest();
@@ -1698,15 +784,20 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         receivedDatagram.data = receivedText.getBytes();
         sMockSatelliteServiceManager.sendOnSatelliteDatagramReceived(receivedDatagram, 0);
 
-        assertTrue(satelliteDatagramCallback.waitUntilResult(1));
-        assertArrayEquals(satelliteDatagramCallback.mDatagram.getSatelliteDatagram(),
+        assertTrue(
+                "Timed out waiting for satellite datagram callback",
+                satelliteDatagramCallback.waitUntilResult(1));
+        assertArrayEquals(
+                satelliteDatagramCallback.mDatagram.getSatelliteDatagram(),
                 receivedText.getBytes());
 
         // Compute next received datagramId using current ID and verify it is correct.
-        long nextDatagramId = ((satelliteDatagramCallback.mDatagramId + 1)
-                % DatagramController.MAX_DATAGRAM_ID);
+        long nextDatagramId =
+                ((satelliteDatagramCallback.mDatagramId + 1) % DatagramController.MAX_DATAGRAM_ID);
         sMockSatelliteServiceManager.sendOnSatelliteDatagramReceived(receivedDatagram, 0);
-        assertTrue(satelliteDatagramCallback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for satellite datagram callback",
+                satelliteDatagramCallback.waitUntilResult(1));
         assertThat(satelliteDatagramCallback.mDatagramId).isEqualTo(nextDatagramId);
 
         sSatelliteManager.unregisterForIncomingDatagram(satelliteDatagramCallback);
@@ -1718,7 +809,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         logd("testRequestSatelliteCapabilities");
         grantSatellitePermission();
 
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         final AtomicReference<SatelliteCapabilities> capabilities = new AtomicReference<>();
         final AtomicReference<Integer> errorCode = new AtomicReference<>();
@@ -1749,54 +840,129 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                 };
 
         sMockSatelliteServiceManager.setSupportedRadioTechnologies(
-                new int[]{NTRadioTechnology.PROPRIETARY});
+                new int[] {NTRadioTechnology.PROPRIETARY});
         sSatelliteManager.requestCapabilities(getContext().getMainExecutor(), receiver);
 
         revokeSatellitePermission();
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SYSTEM_SELECTION_SPECIFIER_ENHANCEMENT)
+    public void testRequestPointingUiAppLaunchIntent() throws Exception {
+        if (!shouldTestSatelliteWithMockService()) {
+            logd(
+                    "testRequestPointingUiAppLaunchIntent: skipping test due to mock service not"
+                            + " available");
+            return;
+        }
+
+        logd("testRequestPointingUiAppLaunchIntent: start");
+        try {
+            grantSatellitePermission();
+
+            PointingUiAppLaunchIntentAttributes attributes =
+                    new PointingUiAppLaunchIntentAttributes(true, false, true);
+            final AtomicReference<PendingIntent> pendingIntent = new AtomicReference<>();
+            final AtomicReference<Integer> errorCode = new AtomicReference<>();
+            CountDownLatch latch = new CountDownLatch(1);
+
+            OutcomeReceiver<PendingIntent, SatelliteManager.SatelliteException> receiver =
+                    new OutcomeReceiver<>() {
+                        @Override
+                        public void onResult(PendingIntent result) {
+                            pendingIntent.set(result);
+                            latch.countDown();
+                        }
+
+                        @Override
+                        public void onError(SatelliteManager.SatelliteException exception) {
+                            errorCode.set(exception.getErrorCode());
+                            latch.countDown();
+                        }
+                    };
+
+            sSatelliteManager.requestPointingUiAppLaunchIntent(
+                    attributes, getContext().getMainExecutor(), receiver);
+
+            assertTrue(
+                    "Timed out waiting for pointing UI app launch intent",
+                    latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+            assertNotNull(pendingIntent.get());
+            assertNull(errorCode.get());
+
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity("android.permission.GET_INTENT_SENDER_INTENT");
+
+            Intent intent = pendingIntent.get().getIntent();
+            assertNotNull(intent);
+            assertEquals(
+                    sMockSatelliteServiceManager.getPackageName(), intent.getComponent().getPackageName());
+            assertEquals(
+                    MockPointingUiActivity.class.getName(), intent.getComponent().getClassName());
+            assertEquals(
+                    Intent.FLAG_ACTIVITY_NO_USER_ACTION | Intent.FLAG_ACTIVITY_CLEAR_TOP,
+                    intent.getFlags());
+
+            Bundle bundle = intent.getExtras();
+            assertNotNull(bundle);
+            assertTrue("needFullScreen should be true", bundle.getBoolean("needFullScreen", true));
+            assertFalse(bundle.getBoolean("isDemoMode", false));
+            assertTrue("isEmergency should be true", bundle.getBoolean("isEmergency", true));
+        } finally {
+            revokeSatellitePermission();
+        }
+    }
+
+    @Test
     public void testSendSatelliteDatagram_success() {
         logd("testSendSatelliteDatagram_success");
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         for (int i = 0; i < 5; i++) {
             logd("testSendSatelliteDatagram_success: moveToSendingState");
-            assertTrue(isSatelliteEnabled());
+            assertTrue("Satellite should be enabled", isSatelliteEnabled());
             moveToSendingState();
 
             logd("testSendSatelliteDatagram_success: Disable satellite");
             SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
-            long registerResult = sSatelliteManager.registerForModemStateChanged(
-                    getContext().getMainExecutor(), callback);
+            long registerResult =
+                    sSatelliteManager.registerForModemStateChanged(
+                            getContext().getMainExecutor(), callback);
             assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-            assertTrue(callback.waitUntilResult(1));
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
 
             SatelliteTransmissionUpdateCallbackTest transmissionUpdateCallback =
                     startTransmissionUpdates();
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertFalse(isSatelliteEnabled());
             callback.clearModemStates();
 
             // Datagram transfer state should change from SENDING to FAILED and then IDLE.
-            assertTrue(transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(2));
+            assertTrue(
+                    "Timed out waiting for send datagram state change",
+                    transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(2));
             assertThat(transmissionUpdateCallback.getNumOfSendDatagramStateChanges()).isEqualTo(2);
-            assertThat(transmissionUpdateCallback.getSendDatagramStateChange(0)).isEqualTo(
-                    new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                            SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_FAILED,
-                            1, SATELLITE_RESULT_REQUEST_ABORTED));
-            assertThat(transmissionUpdateCallback.getSendDatagramStateChange(1)).isEqualTo(
-                    new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                            SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
-                            0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+            assertThat(transmissionUpdateCallback.getSendDatagramStateChange(0))
+                    .isEqualTo(
+                            new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                    SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_FAILED,
+                                    1,
+                                    SATELLITE_RESULT_REQUEST_ABORTED));
+            assertThat(transmissionUpdateCallback.getSendDatagramStateChange(1))
+                    .isEqualTo(
+                            new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                    SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
+                                    0,
+                                    SatelliteManager.SATELLITE_RESULT_SUCCESS));
             stopTransmissionUpdates(transmissionUpdateCallback);
 
             logd("testSendSatelliteDatagram_success: Enable satellite");
             requestSatelliteEnabled(true);
-            assertTrue(callback.waitUntilResult(2));
-            assertTrue(isSatelliteEnabled());
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
+            assertTrue("Satellite should be enabled", isSatelliteEnabled());
             sSatelliteManager.unregisterForModemStateChanged(callback);
 
             logd("testSendSatelliteDatagram_success: sendSatelliteDatagramSuccess");
@@ -1809,19 +975,20 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     public void testSendSatelliteDatagram_failure() {
         logd("testSendSatelliteDatagram_failure");
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
         SatelliteTransmissionUpdateCallbackTest callback =
                 new SatelliteTransmissionUpdateCallbackTest();
-        sSatelliteManager.startTransmissionUpdates(getContext().getMainExecutor(),
-                resultListener::offer, callback);
+        sSatelliteManager.startTransmissionUpdates(
+                getContext().getMainExecutor(), resultListener::offer, callback);
         Integer errorCode;
         try {
             errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSendSatelliteDatagram_failure: Got InterruptedException in waiting"
-                    + " for the startSatelliteTransmissionUpdates result code");
+            fail(
+                    "testSendSatelliteDatagram_failure: Got InterruptedException in waiting"
+                            + " for the startSatelliteTransmissionUpdates result code");
             return;
         }
         assertNotNull(errorCode);
@@ -1842,8 +1009,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         try {
             errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSendSatelliteDatagram_failure: Got InterruptedException in waiting"
-                    + " for the sendDatagram result code");
+            fail(
+                    "testSendSatelliteDatagram_failure: Got InterruptedException in waiting"
+                            + " for the sendDatagram result code");
             return;
         }
         assertNotNull(errorCode);
@@ -1855,26 +1023,32 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          * 2) SENDING_FAILED to IDLE
          */
         int expectedNumOfEvents = 3;
-        assertTrue(callback.waitUntilOnSendDatagramStateChanged(expectedNumOfEvents));
+        assertTrue(
+                "Timed out waiting for send datagram state change",
+                callback.waitUntilOnSendDatagramStateChanged(expectedNumOfEvents));
         assertThat(callback.getNumOfSendDatagramStateChanges()).isEqualTo(expectedNumOfEvents);
-        assertThat(callback.getSendDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
-                        1, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(callback.getSendDatagramStateChange(0))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
+                                1,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
         assertThat(callback.getSendDatagramStateChange(1))
                 .isEqualTo(
                         new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
                                 SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_FAILED,
                                 0,
                                 SATELLITE_RESULT_ERROR));
-        assertThat(callback.getSendDatagramStateChange(2)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(callback.getSendDatagramStateChange(2))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
+                                0,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
         callback.clearSendDatagramStateChanges();
-        sSatelliteManager.stopTransmissionUpdates(callback, getContext().getMainExecutor(),
-                resultListener::offer);
+        sSatelliteManager.stopTransmissionUpdates(
+                callback, getContext().getMainExecutor(), resultListener::offer);
         revokeSatellitePermission();
     }
 
@@ -1882,19 +1056,20 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     public void testSendMultipleSatelliteDatagrams_success() {
         logd("testSendMultipleSatelliteDatagrams_success");
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
         SatelliteTransmissionUpdateCallbackTest callback =
                 new SatelliteTransmissionUpdateCallbackTest();
-        sSatelliteManager.startTransmissionUpdates(getContext().getMainExecutor(),
-                resultListener::offer, callback);
+        sSatelliteManager.startTransmissionUpdates(
+                getContext().getMainExecutor(), resultListener::offer, callback);
         Integer errorCode;
         try {
             errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSendMultipleSatelliteDatagrams_success: Got InterruptedException in waiting"
-                    + " for the sendDatagram result code");
+            fail(
+                    "testSendMultipleSatelliteDatagrams_success: Got InterruptedException in"
+                            + " waiting for the sendDatagram result code");
             return;
         }
         assertNotNull(errorCode);
@@ -1918,12 +1093,18 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                 true,
                 getContext().getMainExecutor(),
                 resultListener1::offer);
-        assertTrue(callback.waitUntilOnSendDatagramStateChanged(1));
-        assertThat(callback.getSendDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
-                        1, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertTrue(callback.waitUntilOnSendDatagramRequested(1));
+        assertTrue(
+                "Timed out waiting for send datagram state change",
+                callback.waitUntilOnSendDatagramStateChanged(1));
+        assertThat(callback.getSendDatagramStateChange(0))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
+                                1,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertTrue(
+                "Timed out waiting for send datagram requested",
+                callback.waitUntilOnSendDatagramRequested(1));
         assertEquals(1, callback.getNumOfSendDatagramRequestedChanges());
         assertEquals(DATAGRAM_TYPE_SOS_MESSAGE, callback.getSendDatagramRequestedType(0));
 
@@ -1936,7 +1117,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                 true,
                 getContext().getMainExecutor(),
                 resultListener2::offer);
-        assertTrue(callback.waitUntilOnSendDatagramRequested(1));
+        assertTrue(
+                "Timed out waiting for send datagram requested",
+                callback.waitUntilOnSendDatagramRequested(1));
         assertEquals(1, callback.getNumOfSendDatagramRequestedChanges());
         assertEquals(DATAGRAM_TYPE_SOS_MESSAGE, callback.getSendDatagramRequestedType(0));
 
@@ -1948,96 +1131,128 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                 true,
                 getContext().getMainExecutor(),
                 resultListener3::offer);
-        assertTrue(callback.waitUntilOnSendDatagramRequested(1));
+        assertTrue(
+                "Timed out waiting for send datagram requested",
+                callback.waitUntilOnSendDatagramRequested(1));
         assertEquals(1, callback.getNumOfSendDatagramRequestedChanges());
         assertEquals(DATAGRAM_TYPE_SOS_MESSAGE, callback.getSendDatagramRequestedType(0));
 
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
+        assertTrue(
+                "Timed out waiting for send satellite datagram event",
+                sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
 
         // Send first datagram: SENDING to SENDING_SUCCESS
-        assertTrue(sMockSatelliteServiceManager.sendSavedDatagram());
+        assertTrue(
+                "Failed to send saved datagram", sMockSatelliteServiceManager.sendSavedDatagram());
 
         try {
             errorCode = resultListener1.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSendMultipleSatelliteDatagrams_success: Got InterruptedException in waiting"
-                    + " for the sendDatagram result code");
+            fail(
+                    "testSendMultipleSatelliteDatagrams_success: Got InterruptedException in"
+                            + " waiting for the sendDatagram result code");
             return;
         }
         assertNotNull(errorCode);
         assertThat(errorCode).isEqualTo(SatelliteManager.SATELLITE_RESULT_SUCCESS);
 
         int expectedNumOfEvents = 1;
-        assertTrue(callback.waitUntilOnSendDatagramStateChanged(expectedNumOfEvents));
+        assertTrue(
+                "Timed out waiting for send datagram state change",
+                callback.waitUntilOnSendDatagramStateChanged(expectedNumOfEvents));
 
         // Pending count is 2 as there are 2 datagrams to be sent.
-        assertThat(callback.getSendDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_SUCCESS,
-                        2, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(callback.getSendDatagramStateChange(0))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_SUCCESS,
+                                2,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
+        assertTrue(
+                "Timed out waiting for send satellite datagram event",
+                sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
 
         // Send second datagram: SENDING to SENDING_SUCCESS
         // callback.clearSendDatagramStateChanges();
-        assertTrue(sMockSatelliteServiceManager.sendSavedDatagram());
+        assertTrue(
+                "Failed to send saved datagram", sMockSatelliteServiceManager.sendSavedDatagram());
 
         try {
             errorCode = resultListener2.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSendMultipleSatelliteDatagrams_success: Got InterruptedException in waiting"
-                    + " for the sendDatagram result code");
+            fail(
+                    "testSendMultipleSatelliteDatagrams_success: Got InterruptedException in"
+                            + " waiting for the sendDatagram result code");
             return;
         }
         assertNotNull(errorCode);
         assertThat(errorCode).isEqualTo(SatelliteManager.SATELLITE_RESULT_SUCCESS);
 
         expectedNumOfEvents = 2;
-        assertTrue(callback.waitUntilOnSendDatagramStateChanged(expectedNumOfEvents));
-        assertThat(callback.getSendDatagramStateChange(1)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
-                        2, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(callback.getSendDatagramStateChange(2)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_SUCCESS,
-                        1, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertTrue(
+                "Timed out waiting for send datagram state change",
+                callback.waitUntilOnSendDatagramStateChanged(expectedNumOfEvents));
+        assertThat(callback.getSendDatagramStateChange(1))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
+                                2,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(callback.getSendDatagramStateChange(2))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_SUCCESS,
+                                1,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
+        assertTrue(
+                "Timed out waiting for send satellite datagram event",
+                sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
 
         // Send third datagram: SENDING - SENDING_SUCCESS - IDLE
-        assertTrue(sMockSatelliteServiceManager.sendSavedDatagram());
+        assertTrue(
+                "Failed to send saved datagram", sMockSatelliteServiceManager.sendSavedDatagram());
 
         try {
             errorCode = resultListener3.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSendMultipleSatelliteDatagrams_success: Got InterruptedException in waiting"
-                    + " for the sendDatagram result code");
+            fail(
+                    "testSendMultipleSatelliteDatagrams_success: Got InterruptedException in"
+                            + " waiting for the sendDatagram result code");
             return;
         }
         assertNotNull(errorCode);
         assertThat(errorCode).isEqualTo(SatelliteManager.SATELLITE_RESULT_SUCCESS);
 
         expectedNumOfEvents = 3;
-        assertTrue(callback.waitUntilOnSendDatagramStateChanged(expectedNumOfEvents));
-        assertThat(callback.getSendDatagramStateChange(3)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
-                        1, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(callback.getSendDatagramStateChange(4)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_SUCCESS,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(callback.getSendDatagramStateChange(5)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertTrue(
+                "Timed out waiting for send datagram state change",
+                callback.waitUntilOnSendDatagramStateChanged(expectedNumOfEvents));
+        assertThat(callback.getSendDatagramStateChange(3))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
+                                1,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(callback.getSendDatagramStateChange(4))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_SUCCESS,
+                                0,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(callback.getSendDatagramStateChange(5))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
+                                0,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
         callback.clearSendDatagramStateChanges();
         sMockSatelliteServiceManager.clearSentSatelliteDatagramInfo();
         sMockSatelliteServiceManager.setWaitToSend(false);
-        sSatelliteManager.stopTransmissionUpdates(callback, getContext().getMainExecutor(),
-                resultListener::offer);
+        sSatelliteManager.stopTransmissionUpdates(
+                callback, getContext().getMainExecutor(), resultListener::offer);
         revokeSatellitePermission();
     }
 
@@ -2045,19 +1260,20 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     public void testSendMultipleSatelliteDatagrams_failure() {
         logd("testSendMultipleSatelliteDatagrams_failure");
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
         SatelliteTransmissionUpdateCallbackTest callback =
                 new SatelliteTransmissionUpdateCallbackTest();
-        sSatelliteManager.startTransmissionUpdates(getContext().getMainExecutor(),
-                resultListener::offer, callback);
+        sSatelliteManager.startTransmissionUpdates(
+                getContext().getMainExecutor(), resultListener::offer, callback);
         Integer errorCode;
         try {
             errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSendMultipleSatelliteDatagrams_failure: Got InterruptedException in waiting"
-                    + " for the sendDatagram result code");
+            fail(
+                    "testSendMultipleSatelliteDatagrams_failure: Got InterruptedException in"
+                            + " waiting for the sendDatagram result code");
             return;
         }
         assertNotNull(errorCode);
@@ -2080,11 +1296,15 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                 true,
                 getContext().getMainExecutor(),
                 resultListener1::offer);
-        assertTrue(callback.waitUntilOnSendDatagramStateChanged(1));
-        assertThat(callback.getSendDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
-                        1, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertTrue(
+                "Timed out waiting for send datagram state change",
+                callback.waitUntilOnSendDatagramStateChanged(1));
+        assertThat(callback.getSendDatagramStateChange(0))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
+                                1,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
         callback.clearSendDatagramStateChanges();
         LinkedBlockingQueue<Integer> resultListener2 = new LinkedBlockingQueue<>(1);
@@ -2102,51 +1322,64 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                 getContext().getMainExecutor(),
                 resultListener3::offer);
 
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
+        assertTrue(
+                "Timed out waiting for send satellite datagram event",
+                sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
 
         // Set error and send first datagram: SENDING to SENDING_FAILED
         sMockSatelliteServiceManager.setErrorCode(SatelliteResult.SATELLITE_RESULT_ERROR);
-        assertTrue(sMockSatelliteServiceManager.sendSavedDatagram());
+        assertTrue(
+                "Failed to send saved datagram", sMockSatelliteServiceManager.sendSavedDatagram());
 
         try {
             errorCode = resultListener1.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSendMultipleSatelliteDatagrams_success: Got InterruptedException in waiting"
-                    + " for the sendDatagram result code");
+            fail(
+                    "testSendMultipleSatelliteDatagrams_success: Got InterruptedException in"
+                            + " waiting for the sendDatagram result code");
             return;
         }
         assertNotNull(errorCode);
         assertThat(errorCode).isEqualTo(SATELLITE_RESULT_ERROR);
 
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
+        assertTrue(
+                "Timed out waiting for send satellite datagram event",
+                sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
 
         sMockSatelliteServiceManager.setErrorCode(SatelliteResult.SATELLITE_RESULT_SUCCESS);
-        assertTrue(sMockSatelliteServiceManager.sendSavedDatagram());
+        assertTrue(
+                "Failed to send saved datagram", sMockSatelliteServiceManager.sendSavedDatagram());
         try {
             errorCode = resultListener2.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSendMultipleSatelliteDatagrams_success: Got InterruptedException in waiting"
-                    + " for the sendDatagram result code");
+            fail(
+                    "testSendMultipleSatelliteDatagrams_success: Got InterruptedException in"
+                            + " waiting for the sendDatagram result code");
             return;
         }
         assertNotNull(errorCode);
         assertThat(errorCode).isEqualTo(SatelliteManager.SATELLITE_RESULT_SUCCESS);
 
-
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
+        assertTrue(
+                "Timed out waiting for send satellite datagram event",
+                sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
         sMockSatelliteServiceManager.setErrorCode(SatelliteResult.SATELLITE_RESULT_SUCCESS);
-        assertTrue(sMockSatelliteServiceManager.sendSavedDatagram());
+        assertTrue(
+                "Failed to send saved datagram", sMockSatelliteServiceManager.sendSavedDatagram());
         try {
             errorCode = resultListener3.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSendMultipleSatelliteDatagrams_success: Got InterruptedException in waiting"
-                    + " for the sendDatagram result code");
+            fail(
+                    "testSendMultipleSatelliteDatagrams_success: Got InterruptedException in"
+                            + " waiting for the sendDatagram result code");
             return;
         }
         assertNotNull(errorCode);
         assertThat(errorCode).isEqualTo(SatelliteManager.SATELLITE_RESULT_SUCCESS);
 
-        assertTrue(callback.waitUntilOnSendDatagramStateChanged(5));
+        assertTrue(
+                "Timed out waiting for send datagram state change",
+                callback.waitUntilOnSendDatagramStateChanged(5));
         // Pending count is 2 as there are 2 datagrams to be sent.
         assertThat(callback.getSendDatagramStateChange(0))
                 .isEqualTo(
@@ -2154,41 +1387,188 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                                 SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_FAILED,
                                 2,
                                 SATELLITE_RESULT_ERROR));
-        assertThat(callback.getSendDatagramStateChange(1)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
-                        2, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(callback.getSendDatagramStateChange(2)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_SUCCESS,
-                        1, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(callback.getSendDatagramStateChange(3)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
-                        1, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(callback.getSendDatagramStateChange(4)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_SUCCESS,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(callback.getSendDatagramStateChange(1))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
+                                2,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(callback.getSendDatagramStateChange(2))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_SUCCESS,
+                                1,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(callback.getSendDatagramStateChange(3))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
+                                1,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(callback.getSendDatagramStateChange(4))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_SUCCESS,
+                                0,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
         callback.clearSendDatagramStateChanges();
         sMockSatelliteServiceManager.clearSentSatelliteDatagramInfo();
         sMockSatelliteServiceManager.setWaitToSend(false);
-        sSatelliteManager.stopTransmissionUpdates(callback, getContext().getMainExecutor(),
-                resultListener::offer);
+        sSatelliteManager.stopTransmissionUpdates(
+                callback, getContext().getMainExecutor(), resultListener::offer);
         revokeSatellitePermission();
     }
 
+    @Ignore("b/454548834 - Need to fix and re-enable this test. This test is flaky.")
+    @Test
+    public void testFrameworkStateUpdateBeforeAndAfterCallbackSent() throws Exception {
+        logd("testSendDatagramForEmergency_noRaceCondition");
+        grantSatellitePermission();
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
+
+        // Disable satellite initially
+        if (isSatelliteEnabled()) {
+            requestSatelliteEnabled(false);
+            assertFalse(isSatelliteEnabled());
+        }
+
+        SatelliteModemStateCallbackTest stateCallback = new SatelliteModemStateCallbackTest();
+        sSatelliteManager.registerForModemStateChanged(
+                getContext().getMainExecutor(), stateCallback);
+        assertTrue("Timed out waiting for modem state change", stateCallback.waitUntilResult(1));
+
+        sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
+        for (int i = 0; i < 20; i++) {
+            // Enable satellite with emergency mode
+            logd(
+                    "testFrameworkStateUpdateBeforeAndAfterCallbackSent: enabling"
+                            + " satellite with real and emergency mode..."
+                            + i);
+            requestSatelliteEnabledWithEmergencyMode(true, false, true, SATELLITE_RESULT_SUCCESS);
+            assertTrue("Satellite should be enabled", isSatelliteEnabled());
+            verifyEmergencyMode(true);
+            assertTrue(
+                    "Timed out waiting for emergency mode change",
+                    stateCallback.waitForEmergencyModeChanged(1));
+            assertTrue("Expected emergency mode to be enabled", stateCallback.getEmergencyMode());
+
+            // Send satellite datagram
+            logd(
+                    "testFrameworkStateUpdateBeforeAndAfterCallbackSent: sending"
+                            + " satellite datagram in emergency mode ... "
+                            + i);
+            String mText = "This is a test datagram message from user";
+            SatelliteDatagram datagram = new SatelliteDatagram(mText.getBytes());
+            LinkedBlockingQueue<Integer> sendDatagramResultListenerEmergency =
+                    new LinkedBlockingQueue<>(1);
+            sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
+            sMockSatelliteServiceManager.clearSentSatelliteDatagramInfo();
+            sSatelliteManager.sendDatagram(
+                    DATAGRAM_TYPE_SOS_MESSAGE,
+                    datagram,
+                    true,
+                    getContext().getMainExecutor(),
+                    sendDatagramResultListenerEmergency::offer);
+
+            // Wait for mock PUI to be started and verify emergency mode
+            assertTrue(
+                    "Timed out waiting for mock pointing UI activity to start",
+                    sMockSatelliteServiceManager.waitForEventMockPointingUiActivityStarted(1));
+            assertTrue(
+                    "Expected PUI emergency mode to be enabled in MockSatelliteServiceManager",
+                    sMockSatelliteServiceManager.getPuiEmergencyMode());
+
+            Integer sendDatagramResultEmergency =
+                    sendDatagramResultListenerEmergency.poll(TIMEOUT, TimeUnit.MILLISECONDS);
+            assertNotNull(
+                    "sendDatagram should have received a result", sendDatagramResultEmergency);
+            assertEquals(
+                    SatelliteManager.SATELLITE_RESULT_SUCCESS, (int) sendDatagramResultEmergency);
+
+            // Wait for the satellite modem to be fully idle or not connected.
+            assertTrue(
+                    "Timed out waiting for modem to be idle or not connected",
+                    stateCallback.waitUntilModemIdleOrNotConnected());
+
+            // Disable Satellite and clean up
+            logd("testFrameworkStateUpdateBeforeAndAfterCallbackSent: disabling satellite");
+            requestSatelliteEnabled(false);
+            assertTrue(
+                    "Timed out waiting for modem to turn off", stateCallback.waitUntilModemOff());
+            assertTrue(
+                    "Timed out waiting for emergency mode change",
+                    stateCallback.waitForEmergencyModeChanged(1));
+            assertFalse(stateCallback.getEmergencyMode());
+            stateCallback.clearModemStates();
+
+            // enable satellite with non emergency mode
+            logd(
+                    "testFrameworkStateUpdateBeforeAndAfterCallbackSent: enabling"
+                            + " satellite with real and non-emergency mode..."
+                            + i);
+            requestSatelliteEnabledWithEmergencyMode(true, false, false, SATELLITE_RESULT_SUCCESS);
+            assertTrue("Satellite should be enabled", isSatelliteEnabled());
+            verifyEmergencyMode(false);
+            assertFalse(stateCallback.getEmergencyMode());
+
+            // send datagram in non emergency mode
+            // Send satellite datagram
+            logd(
+                    "testFrameworkStateUpdateBeforeAndAfterCallbackSent: sending"
+                            + " satellite datagram in non-emergency mode ... "
+                            + i);
+            LinkedBlockingQueue<Integer> sendDatagramResultListenerNonEmergency =
+                    new LinkedBlockingQueue<>(1);
+            sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
+            sMockSatelliteServiceManager.clearSentSatelliteDatagramInfo();
+            sSatelliteManager.sendDatagram(
+                    DATAGRAM_TYPE_SOS_MESSAGE,
+                    datagram,
+                    true,
+                    getContext().getMainExecutor(),
+                    sendDatagramResultListenerNonEmergency::offer);
+
+            // Wait for mock PUI to be started and verify emergency mode
+            assertTrue(
+                    "Timed out waiting for mock pointing UI activity to start",
+                    sMockSatelliteServiceManager.waitForEventMockPointingUiActivityStarted(1));
+            assertFalse(sMockSatelliteServiceManager.getPuiEmergencyMode());
+
+            Integer sendDatagramResultNonEmergency =
+                    sendDatagramResultListenerNonEmergency.poll(TIMEOUT, TimeUnit.MILLISECONDS);
+            assertNotNull(
+                    "sendDatagram should have received a result", sendDatagramResultNonEmergency);
+            assertEquals(
+                    SatelliteManager.SATELLITE_RESULT_SUCCESS,
+                    (int) sendDatagramResultNonEmergency);
+
+            // Wait for the satellite modem to be fully idle or not connected.
+            assertTrue(
+                    "Timed out waiting for modem to be idle or not connected",
+                    stateCallback.waitUntilModemIdleOrNotConnected());
+
+            // disable satellite and clean up
+            logd("testFrameworkStateUpdateBeforeAndAfterCallbackSent: disabling satellite");
+            requestSatelliteEnabled(false);
+            assertTrue(
+                    "Timed out waiting for modem to turn off", stateCallback.waitUntilModemOff());
+            stateCallback.clearModemStates();
+            sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
+        }
+        sSatelliteManager.unregisterForModemStateChanged(stateCallback);
+        revokeSatellitePermission();
+    }
 
     @Test
     public void testReceiveSatelliteDatagram() {
         logd("testReceiveSatelliteDatagram");
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         for (int i = 0; i < 5; i++) {
             logd("testReceiveSatelliteDatagram: moveToReceivingState");
-            assertTrue(isSatelliteEnabled());
+            assertTrue("Satellite should be enabled", isSatelliteEnabled());
             moveToReceivingState();
 
             logd("testReceiveSatelliteDatagram: Disable satellite");
@@ -2196,34 +1576,40 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
             long registerResult = sSatelliteManager.registerForModemStateChanged(
                     getContext().getMainExecutor(), callback);
             assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-            assertTrue(callback.waitUntilResult(1));
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
 
             SatelliteTransmissionUpdateCallbackTest transmissionUpdateCallback =
                     startTransmissionUpdates();
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertFalse(isSatelliteEnabled());
             callback.clearModemStates();
 
             // Datagram transfer state should change from RECEIVING to IDLE.
-            assertTrue(transmissionUpdateCallback
-                    .waitUntilOnReceiveDatagramStateChanged(2));
+            assertTrue(
+                    "Timed out waiting for receive datagram state change",
+                    transmissionUpdateCallback.waitUntilOnReceiveDatagramStateChanged(2));
             assertThat(transmissionUpdateCallback.getNumOfReceiveDatagramStateChanges())
                     .isEqualTo(2);
-            assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(0)).isEqualTo(
-                    new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                            SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVE_FAILED,
-                            0, SATELLITE_RESULT_REQUEST_ABORTED));
-            assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(1)).isEqualTo(
-                    new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                            SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
-                            0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+            assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(0))
+                    .isEqualTo(
+                            new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                    SatelliteManager
+                                            .SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVE_FAILED,
+                                    0,
+                                    SATELLITE_RESULT_REQUEST_ABORTED));
+            assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(1))
+                    .isEqualTo(
+                            new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                    SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
+                                    0,
+                                    SatelliteManager.SATELLITE_RESULT_SUCCESS));
             stopTransmissionUpdates(transmissionUpdateCallback);
 
             logd("testReceiveSatelliteDatagram: Enable satellite");
             requestSatelliteEnabled(true);
-            assertTrue(callback.waitUntilResult(1));
-            assertTrue(isSatelliteEnabled());
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
+            assertTrue("Satellite should be enabled", isSatelliteEnabled());
             sSatelliteManager.unregisterForModemStateChanged(callback);
 
             logd("testReceiveSatelliteDatagram: receiveSatelliteDatagramSuccess");
@@ -2236,19 +1622,20 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     public void testReceiveMultipleSatelliteDatagrams() {
         logd("testReceiveMultipleSatelliteDatagrams");
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
         SatelliteTransmissionUpdateCallbackTest transmissionUpdateCallback =
                 new SatelliteTransmissionUpdateCallbackTest();
-        sSatelliteManager.startTransmissionUpdates(getContext().getMainExecutor(),
-                resultListener::offer, transmissionUpdateCallback);
+        sSatelliteManager.startTransmissionUpdates(
+                getContext().getMainExecutor(), resultListener::offer, transmissionUpdateCallback);
         Integer errorCode;
         try {
             errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testReceiveMultipleSatelliteDatagrams: Got InterruptedException in waiting"
-                    + " for the startSatelliteTransmissionUpdates result code");
+            fail(
+                    "testReceiveMultipleSatelliteDatagrams: Got InterruptedException in waiting"
+                            + " for the startSatelliteTransmissionUpdates result code");
             return;
         }
         assertNotNull(errorCode);
@@ -2264,7 +1651,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         sMockSatelliteServiceManager.sendOnPendingDatagrams();
 
         // Wait for the first datagram to be polled.
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnPollPendingSatelliteDatagrams(1));
+        assertTrue(
+                "Timed out waiting for poll pending satellite datagrams event",
+                sMockSatelliteServiceManager.waitForEventOnPollPendingSatelliteDatagrams(1));
 
         // Receive first datagram: Datagram state changes from RECEIVING to RECEIVE_SUCCESS
         String receivedText = "This is a test datagram message from satellite";
@@ -2273,69 +1662,100 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         receivedDatagram.data = receivedText.getBytes();
         sMockSatelliteServiceManager.clearPollPendingDatagramPermits();
         sMockSatelliteServiceManager.sendOnSatelliteDatagramReceived(receivedDatagram, 2);
-        assertTrue(satelliteDatagramCallback.waitUntilResult(1));
-        assertArrayEquals(satelliteDatagramCallback.mDatagram.getSatelliteDatagram(),
+        assertTrue(
+                "Timed out waiting for satellite datagram callback",
+                satelliteDatagramCallback.waitUntilResult(1));
+        assertArrayEquals(
+                satelliteDatagramCallback.mDatagram.getSatelliteDatagram(),
                 receivedText.getBytes());
         int expectedNumOfEvents = 2;
-        assertTrue(transmissionUpdateCallback
-                .waitUntilOnReceiveDatagramStateChanged(expectedNumOfEvents));
-        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVING,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(1)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVE_SUCCESS,
-                        2, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertTrue(
+                "Timed out waiting for receive datagram state change",
+                transmissionUpdateCallback.waitUntilOnReceiveDatagramStateChanged(
+                        expectedNumOfEvents));
+        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(0))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVING,
+                                0,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(1))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVE_SUCCESS,
+                                2,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
         // Wait for the second datagram to be polled.
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnPollPendingSatelliteDatagrams(1));
+        assertTrue(
+                "Timed out waiting for poll pending satellite datagrams event",
+                sMockSatelliteServiceManager.waitForEventOnPollPendingSatelliteDatagrams(1));
 
         // Receive second datagram: Datagram state changes from RECEIVING to RECEIVE_SUCCESS
         sMockSatelliteServiceManager.clearPollPendingDatagramPermits();
         sMockSatelliteServiceManager.sendOnSatelliteDatagramReceived(receivedDatagram, 1);
-        assertTrue(satelliteDatagramCallback.waitUntilResult(1));
-        assertArrayEquals(satelliteDatagramCallback.mDatagram.getSatelliteDatagram(),
+        assertTrue(
+                "Timed out waiting for satellite datagram callback",
+                satelliteDatagramCallback.waitUntilResult(1));
+        assertArrayEquals(
+                satelliteDatagramCallback.mDatagram.getSatelliteDatagram(),
                 receivedText.getBytes());
         expectedNumOfEvents = 2;
-        assertTrue(transmissionUpdateCallback
-                .waitUntilOnReceiveDatagramStateChanged(2));
-        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(2)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVING,
-                        2, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(3)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVE_SUCCESS,
-                        1, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertTrue(
+                "Timed out waiting for receive datagram state change",
+                transmissionUpdateCallback.waitUntilOnReceiveDatagramStateChanged(2));
+        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(2))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVING,
+                                2,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(3))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVE_SUCCESS,
+                                1,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
         // Wait for the third datagram to be polled.
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnPollPendingSatelliteDatagrams(1));
+        assertTrue(
+                "Timed out waiting for poll pending satellite datagrams event",
+                sMockSatelliteServiceManager.waitForEventOnPollPendingSatelliteDatagrams(1));
 
         // Receive third datagram: Datagram state changes from RECEIVING - RECEIVE_SUCCESS - IDLE
         sMockSatelliteServiceManager.sendOnSatelliteDatagramReceived(receivedDatagram, 0);
-        assertTrue(satelliteDatagramCallback.waitUntilResult(1));
-        assertArrayEquals(satelliteDatagramCallback.mDatagram.getSatelliteDatagram(),
+        assertTrue(
+                "Timed out waiting for satellite datagram callback",
+                satelliteDatagramCallback.waitUntilResult(1));
+        assertArrayEquals(
+                satelliteDatagramCallback.mDatagram.getSatelliteDatagram(),
                 receivedText.getBytes());
         expectedNumOfEvents = 3;
-        assertTrue(transmissionUpdateCallback
-                .waitUntilOnReceiveDatagramStateChanged(3));
-        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(4)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVING,
-                        1, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(5)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVE_SUCCESS,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(6)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertTrue(
+                "Timed out waiting for receive datagram state change",
+                transmissionUpdateCallback.waitUntilOnReceiveDatagramStateChanged(3));
+        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(4))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVING,
+                                1,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(5))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVE_SUCCESS,
+                                0,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(6))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
+                                0,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
         transmissionUpdateCallback.clearReceiveDatagramStateChanges();
-        sSatelliteManager.stopTransmissionUpdates(transmissionUpdateCallback,
-                getContext().getMainExecutor(), resultListener::offer);
+        sSatelliteManager.stopTransmissionUpdates(
+                transmissionUpdateCallback, getContext().getMainExecutor(), resultListener::offer);
         sSatelliteManager.unregisterForIncomingDatagram(satelliteDatagramCallback);
         revokeSatellitePermission();
     }
@@ -2344,19 +1764,20 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     public void testReceiveSatellitePositionUpdate() {
         logd("testReceiveSatellitePositionUpdate");
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
         SatelliteTransmissionUpdateCallbackTest transmissionUpdateCallback =
                 new SatelliteTransmissionUpdateCallbackTest();
-        sSatelliteManager.startTransmissionUpdates(getContext().getMainExecutor(),
-                resultListener::offer, transmissionUpdateCallback);
+        sSatelliteManager.startTransmissionUpdates(
+                getContext().getMainExecutor(), resultListener::offer, transmissionUpdateCallback);
         Integer errorCode;
         try {
             errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testReceiveSatellitePositionUpdate: Got InterruptedException in waiting"
-                    + " for the startSatelliteTransmissionUpdates result code");
+            fail(
+                    "testReceiveSatellitePositionUpdate: Got InterruptedException in waiting"
+                            + " for the startSatelliteTransmissionUpdates result code");
             return;
         }
         assertNotNull(errorCode);
@@ -2369,15 +1790,17 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         pointingInfo.satelliteElevation = 30.23f;
         PointingInfo expectedPointingInfo = new PointingInfo(10.5f, 30.23f);
         sMockSatelliteServiceManager.sendOnSatellitePositionChanged(pointingInfo);
-        assertTrue(transmissionUpdateCallback.waitUntilOnSatellitePositionChanged(1));
+        assertTrue(
+                "Timed out waiting for satellite position change",
+                transmissionUpdateCallback.waitUntilOnSatellitePositionChanged(1));
         assertThat(transmissionUpdateCallback.mPointingInfo.getSatelliteAzimuthDegrees())
                 .isEqualTo(expectedPointingInfo.getSatelliteAzimuthDegrees());
         assertThat(transmissionUpdateCallback.mPointingInfo.getSatelliteElevationDegrees())
                 .isEqualTo(expectedPointingInfo.getSatelliteElevationDegrees());
 
         transmissionUpdateCallback.clearPointingInfo();
-        sSatelliteManager.stopTransmissionUpdates(transmissionUpdateCallback,
-                getContext().getMainExecutor(), resultListener::offer);
+        sSatelliteManager.stopTransmissionUpdates(
+                transmissionUpdateCallback, getContext().getMainExecutor(), resultListener::offer);
         revokeSatellitePermission();
     }
 
@@ -2385,19 +1808,20 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     public void testReceiveMultipleSatellitePositionUpdates() {
         logd("testReceiveMultipleSatellitePositionUpdates");
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
         SatelliteTransmissionUpdateCallbackTest transmissionUpdateCallback =
                 new SatelliteTransmissionUpdateCallbackTest();
-        sSatelliteManager.startTransmissionUpdates(getContext().getMainExecutor(),
-                resultListener::offer, transmissionUpdateCallback);
+        sSatelliteManager.startTransmissionUpdates(
+                getContext().getMainExecutor(), resultListener::offer, transmissionUpdateCallback);
         Integer errorCode;
         try {
             errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testReceiveMultipleSatellitePositionUpdates: Got InterruptedException in waiting"
-                    + " for the startSatelliteTransmissionUpdates result code");
+            fail(
+                    "testReceiveMultipleSatellitePositionUpdates: Got InterruptedException in"
+                            + " waiting for the startSatelliteTransmissionUpdates result code");
             return;
         }
         assertNotNull(errorCode);
@@ -2411,7 +1835,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         pointingInfo.satelliteElevation = 30.23f;
         PointingInfo expectedPointingInfo = new PointingInfo(10.5f, 30.23f);
         sMockSatelliteServiceManager.sendOnSatellitePositionChanged(pointingInfo);
-        assertTrue(transmissionUpdateCallback.waitUntilOnSatellitePositionChanged(1));
+        assertTrue(
+                "Timed out waiting for satellite position change",
+                transmissionUpdateCallback.waitUntilOnSatellitePositionChanged(1));
         assertThat(transmissionUpdateCallback.mPointingInfo.getSatelliteAzimuthDegrees())
                 .isEqualTo(expectedPointingInfo.getSatelliteAzimuthDegrees());
         assertThat(transmissionUpdateCallback.mPointingInfo.getSatelliteElevationDegrees())
@@ -2423,15 +1849,17 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         pointingInfo.satelliteElevation = 120;
         expectedPointingInfo = new PointingInfo(100, 120);
         sMockSatelliteServiceManager.sendOnSatellitePositionChanged(pointingInfo);
-        assertTrue(transmissionUpdateCallback.waitUntilOnSatellitePositionChanged(1));
+        assertTrue(
+                "Timed out waiting for satellite position change",
+                transmissionUpdateCallback.waitUntilOnSatellitePositionChanged(1));
         assertThat(transmissionUpdateCallback.mPointingInfo.getSatelliteAzimuthDegrees())
                 .isEqualTo(expectedPointingInfo.getSatelliteAzimuthDegrees());
         assertThat(transmissionUpdateCallback.mPointingInfo.getSatelliteElevationDegrees())
                 .isEqualTo(expectedPointingInfo.getSatelliteElevationDegrees());
 
         transmissionUpdateCallback.clearPointingInfo();
-        sSatelliteManager.stopTransmissionUpdates(transmissionUpdateCallback,
-                getContext().getMainExecutor(), resultListener::offer);
+        sSatelliteManager.stopTransmissionUpdates(
+                transmissionUpdateCallback, getContext().getMainExecutor(), resultListener::offer);
         revokeSatellitePermission();
     }
 
@@ -2439,53 +1867,64 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     public void testSendAndReceiveSatelliteDatagram_DemoMode_success() {
         logd("testSendSatelliteDatagram_DemoMode_success");
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
-        assertTrue(sMockSatelliteServiceManager.overrideSatellitePointingUiClassName());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         String mText = "This is a test datagram message from user";
         for (int i = 0; i < 5; i++) {
             logd("testSendSatelliteDatagram_DemoMode_success: moveToSendingState");
-            assertTrue(isSatelliteEnabled());
+            assertTrue("Satellite should be enabled", isSatelliteEnabled());
             moveToSendingState();
 
             logd("testSendSatelliteDatagram_DemoMode_success: Disable satellite");
             SatelliteModemStateCallbackTest stateCallback = new SatelliteModemStateCallbackTest();
             sSatelliteManager.registerForModemStateChanged(
                     getContext().getMainExecutor(), stateCallback);
-            assertTrue(stateCallback.waitUntilResult(1));
+            assertTrue(
+                    "Timed out waiting for modem state change", stateCallback.waitUntilResult(1));
 
             SatelliteTransmissionUpdateCallbackTest transmissionUpdateCallback =
                     startTransmissionUpdates();
             requestSatelliteEnabled(false);
-            assertTrue(stateCallback.waitUntilModemOff());
+            assertTrue(
+                    "Timed out waiting for modem to turn off", stateCallback.waitUntilModemOff());
             assertFalse(isSatelliteEnabled());
             stateCallback.clearModemStates();
 
             // Datagram transfer state should change from SENDING to FAILED and then IDLE.
-            assertTrue(transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(2));
+            assertTrue(
+                    "Timed out waiting for send datagram state change",
+                    transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(2));
             assertThat(transmissionUpdateCallback.getNumOfSendDatagramStateChanges()).isEqualTo(2);
-            assertThat(transmissionUpdateCallback.getSendDatagramStateChange(0)).isEqualTo(
-                    new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                            SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_FAILED,
-                            1, SATELLITE_RESULT_REQUEST_ABORTED));
-            assertThat(transmissionUpdateCallback.getSendDatagramStateChange(1)).isEqualTo(
-                    new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                            SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
-                            0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+            assertThat(transmissionUpdateCallback.getSendDatagramStateChange(0))
+                    .isEqualTo(
+                            new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                    SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_FAILED,
+                                    1,
+                                    SATELLITE_RESULT_REQUEST_ABORTED));
+            assertThat(transmissionUpdateCallback.getSendDatagramStateChange(1))
+                    .isEqualTo(
+                            new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                    SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
+                                    0,
+                                    SatelliteManager.SATELLITE_RESULT_SUCCESS));
             stopTransmissionUpdates(transmissionUpdateCallback);
 
             logd("testSendSatelliteDatagram_DemoMode_success: Enable satellite");
             stateCallback.clearModemStates();
             requestSatelliteEnabledForDemoMode(true);
-            assertTrue(stateCallback.waitUntilResult(2));
-            assertTrue(isSatelliteEnabled());
-            assertTrue(getIsEmergency());
+            assertTrue(
+                    "Timed out waiting for modem state change", stateCallback.waitUntilResult(2));
+            assertTrue("Satellite should be enabled", isSatelliteEnabled());
+            assertTrue("Emergency mode should be enabled", getIsEmergency());
             sSatelliteManager.unregisterForModemStateChanged(stateCallback);
 
             logd("testSendSatelliteDatagram_DemoMode_success: sendSatelliteDatagramSuccess");
-            assertTrue(sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(false,
-                    DatagramController.TIMEOUT_TYPE_DATAGRAM_DELAY_IN_DEMO_MODE,
-                    TEST_DATAGRAM_DELAY_IN_DEMO_MODE_TIMEOUT_LONG_MILLIS));
+            assertTrue(
+                    "Failed to set datagram controller timeout duration",
+                    sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(
+                            false,
+                            DatagramController.TIMEOUT_TYPE_DATAGRAM_DELAY_IN_DEMO_MODE,
+                            TEST_DATAGRAM_DELAY_IN_DEMO_MODE_TIMEOUT_LONG_MILLIS));
             sendSatelliteDatagramDemoModeSuccess(mText);
 
             // Automatically triggering pollPendingSatelliteDatagrams after successfully sending
@@ -2493,45 +1932,59 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
             sSatelliteManager.setDeviceAlignedWithSatellite(true);
             transmissionUpdateCallback = startTransmissionUpdates();
             SatelliteDatagramCallbackTest datagramCallback = new SatelliteDatagramCallbackTest();
-            assertTrue(SatelliteManager.SATELLITE_RESULT_SUCCESS
-                    == sSatelliteManager.registerForIncomingDatagram(getContext().getMainExecutor(),
-                    datagramCallback));
+            assertTrue(
+                    "Failed to register for incoming datagram",
+                    SatelliteManager.SATELLITE_RESULT_SUCCESS
+                            == sSatelliteManager.registerForIncomingDatagram(
+                                    getContext().getMainExecutor(), datagramCallback));
 
             // Because pending count is 0, datagram transfer state changes from
             // IDLE -> RECEIVING -> RECEIVE_SUCCESS -> IDLE.
             int expectedNumOfEvents = 3;
-            assertTrue(transmissionUpdateCallback
-                    .waitUntilOnReceiveDatagramStateChanged(expectedNumOfEvents));
+            assertTrue(
+                    "Timed out waiting for receive datagram state change",
+                    transmissionUpdateCallback.waitUntilOnReceiveDatagramStateChanged(
+                            expectedNumOfEvents));
             assertThat(transmissionUpdateCallback.getNumOfReceiveDatagramStateChanges())
                     .isEqualTo(expectedNumOfEvents);
-            assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(0)).isEqualTo(
-                    new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                            SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVING,
-                            0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-            assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(1)).isEqualTo(
-                    new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                            SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVE_SUCCESS,
-                            0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-            assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(2)).isEqualTo(
-                    new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                            SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
-                            0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+            assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(0))
+                    .isEqualTo(
+                            new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                    SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVING,
+                                    0,
+                                    SatelliteManager.SATELLITE_RESULT_SUCCESS));
+            assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(1))
+                    .isEqualTo(
+                            new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                    SatelliteManager
+                                            .SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVE_SUCCESS,
+                                    0,
+                                    SatelliteManager.SATELLITE_RESULT_SUCCESS));
+            assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(2))
+                    .isEqualTo(
+                            new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                    SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
+                                    0,
+                                    SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
             datagramCallback.waitUntilResult(1);
             // Because demo mode is on, the received datagram should be the same as the
             // last sent datagram
             datagramCallback.waitUntilResult(1);
-            assertTrue(Arrays.equals(
-                    datagramCallback.mDatagram.getSatelliteDatagram(), mText.getBytes()));
+            assertTrue(
+                    "Received datagram content mismatch",
+                    Arrays.equals(
+                            datagramCallback.mDatagram.getSatelliteDatagram(), mText.getBytes()));
             sSatelliteManager.unregisterForIncomingDatagram(datagramCallback);
             transmissionUpdateCallback.clearReceiveDatagramStateChanges();
             stopTransmissionUpdates(transmissionUpdateCallback);
         }
 
         sSatelliteManager.setDeviceAlignedWithSatellite(false);
-        assertTrue(sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(true,
-                DatagramController.TIMEOUT_TYPE_DATAGRAM_DELAY_IN_DEMO_MODE, 0));
-        assertTrue(sMockSatelliteServiceManager.restoreSatellitePointingUiClassName());
+        assertTrue(
+                "Failed to set datagram controller timeout duration",
+                sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(
+                        true, DatagramController.TIMEOUT_TYPE_DATAGRAM_DELAY_IN_DEMO_MODE, 0));
         revokeSatellitePermission();
     }
 
@@ -2539,32 +1992,37 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     public void testSendAndReceiveMultipleSatelliteDatagrams_DemoMode_success() {
         logd("testSendAndReceiveMultipleSatelliteDatagrams_DemoMode_success");
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
-        assertTrue(sMockSatelliteServiceManager.overrideSatellitePointingUiClassName());
-        assertTrue(sMockSatelliteServiceManager.setShouldSendDatagramToModemInDemoMode(false));
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
+        assertTrue(
+                "Failed to set should send datagram to modem in demo mode",
+                sMockSatelliteServiceManager.setShouldSendDatagramToModemInDemoMode(false));
 
         // Enable demo mode
         SatelliteModemStateCallbackTest stateCallback = new SatelliteModemStateCallbackTest();
         sSatelliteManager.registerForModemStateChanged(
                 getContext().getMainExecutor(), stateCallback);
-        assertTrue(stateCallback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", stateCallback.waitUntilResult(1));
         requestSatelliteEnabled(false);
-        assertTrue(stateCallback.waitUntilModemOff());
+        assertTrue("Timed out waiting for modem to turn off", stateCallback.waitUntilModemOff());
         assertFalse(isSatelliteEnabled());
         stateCallback.clearModemStates();
         requestSatelliteEnabledForDemoMode(true);
-        assertTrue(stateCallback.waitUntilResult(2));
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Timed out waiting for modem state change", stateCallback.waitUntilResult(2));
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
         sSatelliteManager.setDeviceAlignedWithSatellite(true);
 
         SatelliteDatagramCallbackTest datagramCallback = new SatelliteDatagramCallbackTest();
-        assertTrue(SatelliteManager.SATELLITE_RESULT_SUCCESS
-                == sSatelliteManager.registerForIncomingDatagram(getContext().getMainExecutor(),
-                datagramCallback));
+        assertTrue(
+                SatelliteManager.SATELLITE_RESULT_SUCCESS
+                        == sSatelliteManager.registerForIncomingDatagram(
+                                getContext().getMainExecutor(), datagramCallback));
 
-        assertTrue(sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(false,
-                DatagramController.TIMEOUT_TYPE_DATAGRAM_DELAY_IN_DEMO_MODE,
-                TEST_DATAGRAM_DELAY_IN_DEMO_MODE_TIMEOUT_LONG_MILLIS));
+        assertTrue(
+                "Failed to set datagram controller timeout duration",
+                sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(
+                        false,
+                        DatagramController.TIMEOUT_TYPE_DATAGRAM_DELAY_IN_DEMO_MODE,
+                        TEST_DATAGRAM_DELAY_IN_DEMO_MODE_TIMEOUT_LONG_MILLIS));
 
         String[] datagramContentArr = new String[5];
         LinkedBlockingQueue<Integer>[] resultListenerArr = new LinkedBlockingQueue[5];
@@ -2590,8 +2048,10 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
             try {
                 errorCode = resultListenerArr[i].poll(TIMEOUT, TimeUnit.MILLISECONDS);
             } catch (InterruptedException ex) {
-                fail("testSendAndReceiveMultipleSatelliteDatagrams_DemoMode_success: Got "
-                        + "InterruptedException in waiting for the result of datagram " + i);
+                fail(
+                        "testSendAndReceiveMultipleSatelliteDatagrams_DemoMode_success: Got "
+                                + "InterruptedException in waiting for the result of datagram "
+                                + i);
                 return;
             }
             assertNotNull(errorCode);
@@ -2599,22 +2059,26 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         }
 
         // Wait for the loop-back datagrams
-        assertTrue(datagramCallback.waitUntilResult(5));
+        assertTrue("Timed out waiting for datagram callback", datagramCallback.waitUntilResult(5));
         assertEquals(5, datagramCallback.mDatagramList.size());
 
         // Verify the content of the loop-back datagrams
         for (int i = 0; i < 5; i++) {
-            assertTrue(Arrays.equals(datagramContentArr[i].getBytes(),
-                    datagramCallback.mDatagramList.get(i).getSatelliteDatagram()));
+            assertTrue(
+                    "Received datagram content mismatch",
+                    Arrays.equals(
+                            datagramContentArr[i].getBytes(),
+                            datagramCallback.mDatagramList.get(i).getSatelliteDatagram()));
         }
 
         sSatelliteManager.unregisterForIncomingDatagram(datagramCallback);
         sSatelliteManager.setDeviceAlignedWithSatellite(false);
-        assertTrue(sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(true,
-                DatagramController.TIMEOUT_TYPE_DATAGRAM_DELAY_IN_DEMO_MODE, 0));
-        assertTrue(sMockSatelliteServiceManager.restoreSatellitePointingUiClassName());
+        assertTrue(
+                "Failed to set datagram controller timeout duration",
+                sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(
+                        true, DatagramController.TIMEOUT_TYPE_DATAGRAM_DELAY_IN_DEMO_MODE, 0));
         requestSatelliteEnabled(false);
-        assertTrue(stateCallback.waitUntilModemOff());
+        assertTrue("Timed out waiting for modem to turn off", stateCallback.waitUntilModemOff());
         revokeSatellitePermission();
     }
 
@@ -2622,36 +2086,40 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     public void testSendSatelliteDatagram_DemoMode_failure() {
         logd("testSendSatelliteDatagram_DemoMode_failure");
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         SatelliteModemStateCallbackTest stateCallback = new SatelliteModemStateCallbackTest();
         sSatelliteManager.registerForModemStateChanged(
                 getContext().getMainExecutor(), stateCallback);
-        assertTrue(stateCallback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", stateCallback.waitUntilResult(1));
 
         // Enable satellite with demo mode on
         if (isSatelliteEnabled()) {
             requestSatelliteEnabled(false);
-            assertTrue(stateCallback.waitUntilModemOff());
+            assertTrue(
+                    "Timed out waiting for modem to turn off", stateCallback.waitUntilModemOff());
             stateCallback.clearModemStates();
         }
         requestSatelliteEnabledForDemoMode(true);
-        assertTrue(stateCallback.waitUntilResult(2));
-        assertTrue(isSatelliteEnabled());
-        assertTrue(getIsEmergency());
-        assertTrue(sMockSatelliteServiceManager.setShouldSendDatagramToModemInDemoMode(true));
+        assertTrue("Timed out waiting for modem state change", stateCallback.waitUntilResult(2));
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
+        assertTrue("Emergency mode should be enabled", getIsEmergency());
+        assertTrue(
+                "Failed to set should send datagram to modem in demo mode",
+                sMockSatelliteServiceManager.setShouldSendDatagramToModemInDemoMode(true));
 
         LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
         SatelliteTransmissionUpdateCallbackTest callback =
                 new SatelliteTransmissionUpdateCallbackTest();
-        sSatelliteManager.startTransmissionUpdates(getContext().getMainExecutor(),
-                resultListener::offer, callback);
+        sSatelliteManager.startTransmissionUpdates(
+                getContext().getMainExecutor(), resultListener::offer, callback);
         Integer errorCode;
         try {
             errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSendSatelliteDatagram_DemoMode_failure: Got InterruptedException in waiting"
-                    + " for the startSatelliteTransmissionUpdates result code");
+            fail(
+                    "testSendSatelliteDatagram_DemoMode_failure: Got InterruptedException in"
+                            + " waiting for the startSatelliteTransmissionUpdates result code");
             return;
         }
         assertNotNull(errorCode);
@@ -2672,8 +2140,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         try {
             errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSendSatelliteDatagram_DemoMode_failure: Got InterruptedException in waiting"
-                    + " for the sendDatagram result code");
+            fail(
+                    "testSendSatelliteDatagram_DemoMode_failure: Got InterruptedException in"
+                            + " waiting for the sendDatagram result code");
             return;
         }
         assertNotNull(errorCode);
@@ -2686,26 +2155,32 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          * 3) SENDING_FAILED to IDLE
          */
         int expectedNumOfEvents = 3;
-        assertTrue(callback.waitUntilOnSendDatagramStateChanged(expectedNumOfEvents));
+        assertTrue(
+                "Timed out waiting for send datagram state change",
+                callback.waitUntilOnSendDatagramStateChanged(expectedNumOfEvents));
         assertThat(callback.getNumOfSendDatagramStateChanges()).isEqualTo(expectedNumOfEvents);
-        assertThat(callback.getSendDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
-                        1, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(callback.getSendDatagramStateChange(0))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
+                                1,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
         assertThat(callback.getSendDatagramStateChange(1))
                 .isEqualTo(
                         new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
                                 SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_FAILED,
                                 0,
                                 SATELLITE_RESULT_ERROR));
-        assertThat(callback.getSendDatagramStateChange(2)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(callback.getSendDatagramStateChange(2))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
+                                0,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
         callback.clearSendDatagramStateChanges();
-        sSatelliteManager.stopTransmissionUpdates(callback, getContext().getMainExecutor(),
-                resultListener::offer);
+        sSatelliteManager.stopTransmissionUpdates(
+                callback, getContext().getMainExecutor(), resultListener::offer);
         sSatelliteManager.unregisterForModemStateChanged(stateCallback);
         revokeSatellitePermission();
     }
@@ -2713,21 +2188,24 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     @Test
     public void testSatelliteModeRadios() {
         logd("testSatelliteModeRadios: start");
-        InstrumentationRegistry.getInstrumentation().getUiAutomation()
-                .adoptShellPermissionIdentity(Manifest.permission.SATELLITE_COMMUNICATION,
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(
+                        Manifest.permission.SATELLITE_COMMUNICATION,
                         Manifest.permission.WRITE_SECURE_SETTINGS,
                         Manifest.permission.UWB_PRIVILEGED);
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         SatelliteModemStateCallbackTest stateCallback = new SatelliteModemStateCallbackTest();
         sSatelliteManager.registerForModemStateChanged(
                 getContext().getMainExecutor(), stateCallback);
-        assertTrue(stateCallback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", stateCallback.waitUntilResult(1));
 
         boolean originalEnabledState = isSatelliteEnabled();
         if (originalEnabledState) {
             requestSatelliteEnabled(false);
-            assertTrue(stateCallback.waitUntilModemOff());
+            assertTrue(
+                    "Timed out waiting for modem to turn off", stateCallback.waitUntilModemOff());
             assertSatelliteEnabledInSettings(false);
             stateCallback.clearModemStates();
         }
@@ -2744,28 +2222,36 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
             identifyRadiosSensitiveToSatelliteMode();
             mTestSatelliteModeRadios = "";
             logd("test satelliteModeRadios: " + mTestSatelliteModeRadios);
-            assertTrue(satelliteRadiosModeUpdater.setSatelliteModeRadios(mTestSatelliteModeRadios));
+            assertTrue(
+                    "Failed to set satellite mode radios",
+                    satelliteRadiosModeUpdater.setSatelliteModeRadios(mTestSatelliteModeRadios));
 
             // Enable Satellite and check whether all radios are disabled
             requestSatelliteEnabled(true, EXTERNAL_DEPENDENT_TIMEOUT);
-            assertTrue(stateCallback.waitUntilResult(1));
+            assertTrue(
+                    "Timed out waiting for modem state change", stateCallback.waitUntilResult(1));
             assertSatelliteEnabledInSettings(true);
-            assertTrue(areAllRadiosDisabled());
+            assertTrue("All radios should be disabled", areAllRadiosDisabled());
 
             // Disable satellite and check whether all radios are set to their initial state
             setRadioExpectedState();
             requestSatelliteEnabled(false);
-            assertTrue(stateCallback.waitUntilResult(1));
+            assertTrue(
+                    "Timed out waiting for modem state change", stateCallback.waitUntilResult(1));
             assertSatelliteEnabledInSettings(false);
-            assertTrue(areAllRadiosResetToInitialState());
+            assertTrue(
+                    "All radios should be reset to initial state",
+                    areAllRadiosResetToInitialState());
         } finally {
             // Restore original satellite mode radios
             logd("restore original satellite mode radios");
-            assertTrue(satelliteRadiosModeUpdater.setSatelliteModeRadios(
-                    originalSatelliteModeRadios));
+            assertTrue(
+                    "Failed to set satellite mode radios",
+                    satelliteRadiosModeUpdater.setSatelliteModeRadios(originalSatelliteModeRadios));
             sSatelliteManager.unregisterForModemStateChanged(stateCallback);
             unregisterSatelliteModeRadios();
-            InstrumentationRegistry.getInstrumentation().getUiAutomation()
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
                     .dropShellPermissionIdentity();
         }
     }
@@ -2773,21 +2259,24 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     @Test
     public void testSatelliteModeRadios_noRadiosSensitiveToSatelliteMode() {
         logd("testSatelliteModeRadios_noRadiosSensitiveToSatelliteMode: start");
-        InstrumentationRegistry.getInstrumentation().getUiAutomation()
-                .adoptShellPermissionIdentity(Manifest.permission.SATELLITE_COMMUNICATION,
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(
+                        Manifest.permission.SATELLITE_COMMUNICATION,
                         Manifest.permission.WRITE_SECURE_SETTINGS,
                         Manifest.permission.UWB_PRIVILEGED);
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         SatelliteModemStateCallbackTest stateCallback = new SatelliteModemStateCallbackTest();
         sSatelliteManager.registerForModemStateChanged(
                 getContext().getMainExecutor(), stateCallback);
-        assertTrue(stateCallback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", stateCallback.waitUntilResult(1));
 
         boolean originalEnabledState = isSatelliteEnabled();
         if (originalEnabledState) {
             requestSatelliteEnabled(false);
-            assertTrue(stateCallback.waitUntilModemOff());
+            assertTrue(
+                    "Timed out waiting for modem to turn off", stateCallback.waitUntilModemOff());
             assertSatelliteEnabledInSettings(false);
             stateCallback.clearModemStates();
         }
@@ -2803,31 +2292,41 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         try {
             mTestSatelliteModeRadios = "";
             logd("test satelliteModeRadios: " + mTestSatelliteModeRadios);
-            assertTrue(satelliteRadiosModeUpdater.setSatelliteModeRadios(mTestSatelliteModeRadios));
+            assertTrue(
+                    "Failed to set satellite mode radios",
+                    satelliteRadiosModeUpdater.setSatelliteModeRadios(mTestSatelliteModeRadios));
 
             // Enable Satellite and check whether all radios are disabled
             setRadioExpectedState();
             requestSatelliteEnabled(true, EXTERNAL_DEPENDENT_TIMEOUT);
-            assertTrue(stateCallback.waitUntilResult(1));
+            assertTrue(
+                    "Timed out waiting for modem state change", stateCallback.waitUntilResult(1));
             assertSatelliteEnabledInSettings(true);
-            assertTrue(areAllRadiosDisabled());
-            assertTrue(areAllRadiosResetToInitialState());
+            assertTrue("All radios should be disabled", areAllRadiosDisabled());
+            assertTrue(
+                    "All radios should be reset to initial state",
+                    areAllRadiosResetToInitialState());
 
             // Disable satellite and check whether all radios are set to their initial state
             setRadioExpectedState();
             stateCallback.clearModemStates();
             requestSatelliteEnabled(false);
-            assertTrue(stateCallback.waitUntilModemOff());
+            assertTrue(
+                    "Timed out waiting for modem to turn off", stateCallback.waitUntilModemOff());
             assertSatelliteEnabledInSettings(false);
-            assertTrue(areAllRadiosResetToInitialState());
+            assertTrue(
+                    "All radios should be reset to initial state",
+                    areAllRadiosResetToInitialState());
             stateCallback.clearModemStates();
         } finally {
             // Restore original satellite mode radios
             logd("restore original satellite mode radios");
-            assertTrue(satelliteRadiosModeUpdater.setSatelliteModeRadios(
-                    originalSatelliteModeRadios));
+            assertTrue(
+                    "Failed to set satellite mode radios",
+                    satelliteRadiosModeUpdater.setSatelliteModeRadios(originalSatelliteModeRadios));
             sSatelliteManager.unregisterForModemStateChanged(stateCallback);
-            InstrumentationRegistry.getInstrumentation().getUiAutomation()
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
                     .dropShellPermissionIdentity();
         }
     }
@@ -2835,27 +2334,32 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     @Test
     public void testSatelliteModeRadiosWithAirplaneMode() throws Exception {
         logd("testSatelliteModeRadiosWithAirplaneMode: start");
-        InstrumentationRegistry.getInstrumentation().getUiAutomation()
-                .adoptShellPermissionIdentity(Manifest.permission.SATELLITE_COMMUNICATION,
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(
+                        Manifest.permission.SATELLITE_COMMUNICATION,
                         Manifest.permission.WRITE_SECURE_SETTINGS,
                         Manifest.permission.NETWORK_SETTINGS,
                         Manifest.permission.ACCESS_FINE_LOCATION,
                         Manifest.permission.READ_PRIVILEGED_PHONE_STATE,
                         Manifest.permission.UWB_PRIVILEGED);
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
-        ServiceStateRadioStateListener callback = new ServiceStateRadioStateListener(
-                sTelephonyManager.getServiceState(), sTelephonyManager.getRadioPowerState());
+        ServiceStateRadioStateListener callback =
+                new ServiceStateRadioStateListener(
+                        sTelephonyManager.getServiceState(),
+                        sTelephonyManager.getRadioPowerState());
         sTelephonyManager.registerTelephonyCallback(Runnable::run, callback);
         SatelliteModemStateCallbackTest stateCallback = new SatelliteModemStateCallbackTest();
         sSatelliteManager.registerForModemStateChanged(
                 getContext().getMainExecutor(), stateCallback);
-        assertTrue(stateCallback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", stateCallback.waitUntilResult(1));
 
         boolean originalEnabledState = isSatelliteEnabled();
         if (originalEnabledState) {
             requestSatelliteEnabled(false);
-            assertTrue(stateCallback.waitUntilModemOff());
+            assertTrue(
+                    "Timed out waiting for modem to turn off", stateCallback.waitUntilModemOff());
             assertFalse(isSatelliteEnabled());
             stateCallback.clearModemStates();
         }
@@ -2868,8 +2372,10 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                 Settings.Global.getString(
                         getContext().getContentResolver(), Settings.Global.SATELLITE_MODE_RADIOS);
         logd("originalSatelliteModeRadios: " + originalSatelliteModeRadios);
-        boolean originalAirplaneMode = Settings.Global.getInt(
-                getContext().getContentResolver(), Settings.Global.AIRPLANE_MODE_ON) != 0;
+        boolean originalAirplaneMode =
+                Settings.Global.getInt(
+                                getContext().getContentResolver(), Settings.Global.AIRPLANE_MODE_ON)
+                        != 0;
         SatelliteModeRadiosUpdater satelliteModeRadiosUpdater =
                 new SatelliteModeRadiosUpdater(getContext());
 
@@ -2877,14 +2383,18 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
             identifyRadiosSensitiveToSatelliteMode();
             mTestSatelliteModeRadios = "";
             logd("test satelliteModeRadios: " + mTestSatelliteModeRadios);
-            assertTrue(satelliteModeRadiosUpdater.setSatelliteModeRadios(mTestSatelliteModeRadios));
+            assertTrue(
+                    "Failed to set satellite mode radios",
+                    satelliteModeRadiosUpdater.setSatelliteModeRadios(mTestSatelliteModeRadios));
 
             // Enable Satellite and check whether all radios are disabled
             requestSatelliteEnabled(true, EXTERNAL_DEPENDENT_TIMEOUT);
-            assertTrue(stateCallback.waitUntilModemIdleOrNotConnected());
-            assertTrue(isSatelliteEnabled());
+            assertTrue(
+                    "Timed out waiting for modem to be idle or not connected",
+                    stateCallback.waitUntilModemIdleOrNotConnected());
+            assertTrue("Satellite should be enabled", isSatelliteEnabled());
             assertSatelliteEnabledInSettings(true);
-            assertTrue(areAllRadiosDisabled());
+            assertTrue("All radios should be disabled", areAllRadiosDisabled());
             stateCallback.clearModemStates();
 
             // Enable airplane mode, check whether all radios are disabled and
@@ -2893,28 +2403,35 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
             // Wait for telephony radio power off
             callback.waitForRadioStateIntent(TelephonyManager.RADIO_POWER_OFF);
             // Wait for satellite mode state changed
-            assertTrue(stateCallback.waitUntilModemOff());
+            assertTrue(
+                    "Timed out waiting for modem to turn off", stateCallback.waitUntilModemOff());
             assertFalse(isSatelliteEnabled());
             assertSatelliteEnabledInSettings(false);
-            assertTrue(areAllRadiosDisabled());
+            assertTrue("All radios should be disabled", areAllRadiosDisabled());
 
             // Disable airplane mode, check whether all radios are set to their initial state
             setRadioExpectedState();
             connectivityManager.setAirplaneMode(false);
             callback.waitForRadioStateIntent(TelephonyManager.RADIO_POWER_ON);
-            assertTrue(areAllRadiosResetToInitialState());
+            assertTrue(
+                    "All radios should be reset to initial state",
+                    areAllRadiosResetToInitialState());
         } finally {
             // Restore original satellite mode radios
             logd("restore original satellite mode radios and original airplane mode");
             connectivityManager.setAirplaneMode(originalAirplaneMode);
-            callback.waitForRadioStateIntent(originalAirplaneMode
-                    ? TelephonyManager.RADIO_POWER_OFF : TelephonyManager.RADIO_POWER_ON);
-            assertTrue(satelliteModeRadiosUpdater.setSatelliteModeRadios(
-                    originalSatelliteModeRadios));
+            callback.waitForRadioStateIntent(
+                    originalAirplaneMode
+                            ? TelephonyManager.RADIO_POWER_OFF
+                            : TelephonyManager.RADIO_POWER_ON);
+            assertTrue(
+                    "Failed to set satellite mode radios",
+                    satelliteModeRadiosUpdater.setSatelliteModeRadios(originalSatelliteModeRadios));
             sTelephonyManager.unregisterTelephonyCallback(callback);
             sSatelliteManager.unregisterForModemStateChanged(stateCallback);
             unregisterSatelliteModeRadios();
-            InstrumentationRegistry.getInstrumentation().getUiAutomation()
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
                     .dropShellPermissionIdentity();
         }
     }
@@ -2923,44 +2440,51 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     public void testSendSatelliteDatagram_DemoMode_not_Aligned() {
         logd("testSendSatelliteDatagram_DemoMode_not_Aligned");
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         SatelliteModemStateCallbackTest stateCallback = new SatelliteModemStateCallbackTest();
         sSatelliteManager.registerForModemStateChanged(
                 getContext().getMainExecutor(), stateCallback);
-        assertTrue(stateCallback.waitUntilResult(1));
-        assertTrue(sMockSatelliteServiceManager.setShouldSendDatagramToModemInDemoMode(true));
-        assertTrue(sMockSatelliteServiceManager.overrideSatellitePointingUiClassName());
+        assertTrue("Timed out waiting for modem state change", stateCallback.waitUntilResult(1));
+        assertTrue(
+                "Failed to set should send datagram to modem in demo mode",
+                sMockSatelliteServiceManager.setShouldSendDatagramToModemInDemoMode(true));
         // Enable satellite with demo mode on
         if (isSatelliteEnabled()) {
             requestSatelliteEnabled(false);
-            assertTrue(stateCallback.waitUntilModemOff());
+            assertTrue(
+                    "Timed out waiting for modem to turn off", stateCallback.waitUntilModemOff());
             stateCallback.clearModemStates();
         }
         requestSatelliteEnabledForDemoMode(true);
-        assertTrue(stateCallback.waitUntilResult(2));
-        assertTrue(isSatelliteEnabled());
-        assertTrue(getIsEmergency());
+        assertTrue("Timed out waiting for modem state change", stateCallback.waitUntilResult(2));
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
+        assertTrue("Emergency mode should be enabled", getIsEmergency());
 
         LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
         SatelliteTransmissionUpdateCallbackTest callback =
                 new SatelliteTransmissionUpdateCallbackTest();
-        sSatelliteManager.startTransmissionUpdates(getContext().getMainExecutor(),
-                resultListener::offer, callback);
+        sSatelliteManager.startTransmissionUpdates(
+                getContext().getMainExecutor(), resultListener::offer, callback);
         Integer errorCode;
         try {
             errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSendSatelliteDatagram_DemoMode_not_Aligned: Got InterruptedException in "
-                    + "waiting for the startSatelliteTransmissionUpdates result code");
+            fail(
+                    "testSendSatelliteDatagram_DemoMode_not_Aligned: Got InterruptedException in "
+                            + "waiting for the startSatelliteTransmissionUpdates result code");
             return;
         }
         assertNotNull(errorCode);
         assertThat(errorCode).isEqualTo(SatelliteManager.SATELLITE_RESULT_SUCCESS);
 
         // Send satellite datagram and satellite is not aligned.
-        assertTrue(sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(false,
-                DatagramController.TIMEOUT_TYPE_ALIGN, TEST_SATELLITE_DEVICE_ALIGN_TIMEOUT_MILLIS));
+        assertTrue(
+                "Failed to set datagram controller timeout duration",
+                sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(
+                        false,
+                        DatagramController.TIMEOUT_TYPE_ALIGN,
+                        TEST_SATELLITE_DEVICE_ALIGN_TIMEOUT_MILLIS));
         String mText = "This is a test datagram message from user";
         SatelliteDatagram datagram = new SatelliteDatagram(mText.getBytes());
         callback.clearSendDatagramStateChanges();
@@ -2975,8 +2499,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         try {
             errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSendSatelliteDatagram_DemoMode_not_Aligned: Got InterruptedException in"
-                    + " waiting for the sendDatagram result code");
+            fail(
+                    "testSendSatelliteDatagram_DemoMode_not_Aligned: Got InterruptedException in"
+                            + " waiting for the sendDatagram result code");
             return;
         }
         assertNotNull(errorCode);
@@ -2988,25 +2513,36 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          * 2) SENDING to SENDING_FAILED
          * 3) SENDING_FAILED to IDLE
          */
-        assertTrue(callback.waitUntilOnSendDatagramStateChanged(3));
+        assertTrue(
+                "Timed out waiting for send datagram state change",
+                callback.waitUntilOnSendDatagramStateChanged(3));
         assertThat(callback.getNumOfSendDatagramStateChanges()).isEqualTo(3);
-        assertThat(callback.getSendDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
-                        1, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(callback.getSendDatagramStateChange(1)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_FAILED,
-                        0, SatelliteManager.SATELLITE_RESULT_NOT_REACHABLE));
-        assertThat(callback.getSendDatagramStateChange(2)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(callback.getSendDatagramStateChange(0))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
+                                1,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(callback.getSendDatagramStateChange(1))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_FAILED,
+                                0,
+                                SatelliteManager.SATELLITE_RESULT_NOT_REACHABLE));
+        assertThat(callback.getSendDatagramStateChange(2))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
+                                0,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
         // Move to sending state and wait for satellite alignment forever
-        assertTrue(sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(false,
-                DatagramController.TIMEOUT_TYPE_ALIGN,
-                TEST_SATELLITE_DEVICE_ALIGN_FOREVER_TIMEOUT_MILLIS));
+        assertTrue(
+                "Failed to set datagram controller timeout duration",
+                sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(
+                        false,
+                        DatagramController.TIMEOUT_TYPE_ALIGN,
+                        TEST_SATELLITE_DEVICE_ALIGN_FOREVER_TIMEOUT_MILLIS));
         callback.clearSendDatagramStateChanges();
         sMockSatelliteServiceManager.clearSentSatelliteDatagramInfo();
         sSatelliteManager.sendDatagram(
@@ -3020,8 +2556,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         try {
             errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSendSatelliteDatagram_DemoMode_not_Aligned: Got InterruptedException in"
-                    + " waiting for the sendDatagram result code");
+            fail(
+                    "testSendSatelliteDatagram_DemoMode_not_Aligned: Got InterruptedException in"
+                            + " waiting for the sendDatagram result code");
             return;
         }
         assertNull(errorCode);
@@ -3030,14 +2567,20 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          * Send datagram transfer state should have the following transitions:
          * 1) IDLE to SENDING
          */
-        assertTrue(callback.waitUntilOnSendDatagramStateChanged(1));
+        assertTrue(
+                "Timed out waiting for send datagram state change",
+                callback.waitUntilOnSendDatagramStateChanged(1));
         assertThat(callback.getNumOfSendDatagramStateChanges()).isEqualTo(1);
-        assertThat(callback.getSendDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
-                        1, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(callback.getSendDatagramStateChange(0))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
+                                1,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
+        assertTrue(
+                "Timed out waiting for send satellite datagram event",
+                sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
         callback.clearSendDatagramStateChanges();
         sSatelliteManager.setDeviceAlignedWithSatellite(true);
 
@@ -3046,8 +2589,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         try {
             errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSendSatelliteDatagram_DemoMode_not_Aligned: Got InterruptedException in"
-                    + " waiting for the sendDatagram result code");
+            fail(
+                    "testSendSatelliteDatagram_DemoMode_not_Aligned: Got InterruptedException in"
+                            + " waiting for the sendDatagram result code");
             return;
         }
         assertNotNull(errorCode);
@@ -3058,15 +2602,21 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          * 1) SENDING to SEND_SUCCESS
          * 2) SEND_SUCCESS to IDLE
          */
-        assertTrue(callback.waitUntilOnSendDatagramStateChanged(2));
-        assertThat(callback.getSendDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_SUCCESS,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(callback.getSendDatagramStateChange(1)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertTrue(
+                "Timed out waiting for send datagram state change",
+                callback.waitUntilOnSendDatagramStateChanged(2));
+        assertThat(callback.getSendDatagramStateChange(0))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_SUCCESS,
+                                0,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(callback.getSendDatagramStateChange(1))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
+                                0,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
         // Move to sending state and wait for satellite alignment forever again
         sSatelliteManager.setDeviceAlignedWithSatellite(false);
@@ -3082,8 +2632,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         try {
             errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSendSatelliteDatagram_DemoMode_not_Aligned: Got InterruptedException in"
-                    + " waiting for the sendDatagram result code");
+            fail(
+                    "testSendSatelliteDatagram_DemoMode_not_Aligned: Got InterruptedException in"
+                            + " waiting for the sendDatagram result code");
             return;
         }
         assertNull(errorCode);
@@ -3092,24 +2643,29 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          * Send datagram transfer state should have the following transitions:
          * 1) IDLE to SENDING
          */
-        assertTrue(callback.waitUntilOnSendDatagramStateChanged(1));
+        assertTrue(
+                "Timed out waiting for send datagram state change",
+                callback.waitUntilOnSendDatagramStateChanged(1));
         assertThat(callback.getNumOfSendDatagramStateChanges()).isEqualTo(1);
-        assertThat(callback.getSendDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
-                        1, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(callback.getSendDatagramStateChange(0))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
+                                1,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
         callback.clearSendDatagramStateChanges();
         stateCallback.clearModemStates();
         requestSatelliteEnabled(false);
-        assertTrue(stateCallback.waitUntilModemOff());
+        assertTrue("Timed out waiting for modem to turn off", stateCallback.waitUntilModemOff());
         stateCallback.clearModemStates();
 
         try {
             errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSendSatelliteDatagram_DemoMode_not_Aligned: Got InterruptedException in"
-                    + " waiting for the sendDatagram result code");
+            fail(
+                    "testSendSatelliteDatagram_DemoMode_not_Aligned: Got InterruptedException in"
+                            + " waiting for the sendDatagram result code");
             return;
         }
         assertNotNull(errorCode);
@@ -3120,25 +2676,32 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          * 1) SENDING to SENDING_FAILED
          * 2) SENDING_FAILED to IDLE
          */
-        assertTrue(callback.waitUntilOnSendDatagramStateChanged(2));
+        assertTrue(
+                "Timed out waiting for send datagram state change",
+                callback.waitUntilOnSendDatagramStateChanged(2));
         assertThat(callback.getNumOfSendDatagramStateChanges()).isEqualTo(2);
-        assertThat(callback.getSendDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_FAILED,
-                        1, SATELLITE_RESULT_REQUEST_ABORTED));
-        assertThat(callback.getSendDatagramStateChange(1)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(callback.getSendDatagramStateChange(0))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_FAILED,
+                                1,
+                                SATELLITE_RESULT_REQUEST_ABORTED));
+        assertThat(callback.getSendDatagramStateChange(1))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
+                                0,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
         callback.clearSendDatagramStateChanges();
-        sSatelliteManager.stopTransmissionUpdates(callback, getContext().getMainExecutor(),
-                resultListener::offer);
+        sSatelliteManager.stopTransmissionUpdates(
+                callback, getContext().getMainExecutor(), resultListener::offer);
 
         // Restore satellite device align time out to default value.
-        assertTrue(sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(true,
-                DatagramController.TIMEOUT_TYPE_ALIGN, 0));
-        assertTrue(sMockSatelliteServiceManager.restoreSatellitePointingUiClassName());
+        assertTrue(
+                "Failed to set datagram controller timeout duration",
+                sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(
+                        true, DatagramController.TIMEOUT_TYPE_ALIGN, 0));
         sSatelliteManager.unregisterForModemStateChanged(stateCallback);
         revokeSatellitePermission();
     }
@@ -3147,31 +2710,34 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     public void testReceiveSatelliteDatagram_DemoMode_not_Aligned() {
         logd("testReceiveSatelliteDatagram_DemoMode_not_Aligned");
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         SatelliteModemStateCallbackTest stateCallback = new SatelliteModemStateCallbackTest();
         sSatelliteManager.registerForModemStateChanged(
                 getContext().getMainExecutor(), stateCallback);
-        assertTrue(stateCallback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", stateCallback.waitUntilResult(1));
         SatelliteTransmissionUpdateCallbackTest transmissionUpdateCallback =
                 startTransmissionUpdates();
-        assertTrue(sMockSatelliteServiceManager.overrideSatellitePointingUiClassName());
 
         // Request enable satellite with demo mode on
         if (isSatelliteEnabled()) {
             requestSatelliteEnabled(false);
-            assertTrue(stateCallback.waitUntilModemOff());
+            assertTrue(
+                    "Timed out waiting for modem to turn off", stateCallback.waitUntilModemOff());
             stateCallback.clearModemStates();
         }
         requestSatelliteEnabledForDemoMode(true);
-        assertTrue(stateCallback.waitUntilResult(2));
-        assertTrue(isSatelliteEnabled());
-        assertTrue(getIsEmergency());
+        assertTrue("Timed out waiting for modem state change", stateCallback.waitUntilResult(2));
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
+        assertTrue("Emergency mode should be enabled", getIsEmergency());
 
         sSatelliteManager.setDeviceAlignedWithSatellite(true);
-        assertTrue(sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(false,
-                DatagramController.TIMEOUT_TYPE_DATAGRAM_DELAY_IN_DEMO_MODE,
-                TEST_DATAGRAM_DELAY_IN_DEMO_MODE_TIMEOUT_LONG_MILLIS));
+        assertTrue(
+                "Failed to set datagram controller timeout duration",
+                sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(
+                        false,
+                        DatagramController.TIMEOUT_TYPE_DATAGRAM_DELAY_IN_DEMO_MODE,
+                        TEST_DATAGRAM_DELAY_IN_DEMO_MODE_TIMEOUT_LONG_MILLIS));
 
         // Send satellite datagram to compare with the received datagram in demo mode
         LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
@@ -3188,44 +2754,61 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         try {
             errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testReceiveSatelliteDatagram_DemoMode_not_Aligned: Got InterruptedException in "
-                    + "waiting for the sendDatagram result code");
+            fail(
+                    "testReceiveSatelliteDatagram_DemoMode_not_Aligned: Got InterruptedException in"
+                            + " waiting for the sendDatagram result code");
             return;
         }
         assertNotNull(errorCode);
-        Log.d(TAG, "testReceiveSatelliteDatagram_DemoMode_not_Aligned: sendDatagram "
-                + "errorCode=" + errorCode);
+        logd(
+                "testReceiveSatelliteDatagram_DemoMode_not_Aligned: sendDatagram "
+                        + "errorCode="
+                        + errorCode);
 
         // Test poll pending satellite datagram for demo mode while it is not aligned
         transmissionUpdateCallback.clearReceiveDatagramStateChanges();
         sSatelliteManager.setDeviceAlignedWithSatellite(false);
-        assertTrue(sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(false,
-                DatagramController.TIMEOUT_TYPE_ALIGN, TEST_SATELLITE_DEVICE_ALIGN_TIMEOUT_MILLIS));
+        assertTrue(
+                "Failed to set datagram controller timeout duration",
+                sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(
+                        false,
+                        DatagramController.TIMEOUT_TYPE_ALIGN,
+                        TEST_SATELLITE_DEVICE_ALIGN_TIMEOUT_MILLIS));
 
         // Datagram transfer state should change from RECEIVING to IDLE.
-        assertTrue(transmissionUpdateCallback
-                .waitUntilOnReceiveDatagramStateChanged(3));
-        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVING,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(1)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVE_FAILED,
-                        0, SatelliteManager.SATELLITE_RESULT_NOT_REACHABLE));
-        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(2)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertTrue(
+                "Timed out waiting for receive datagram state change",
+                transmissionUpdateCallback.waitUntilOnReceiveDatagramStateChanged(3));
+        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(0))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVING,
+                                0,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(1))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVE_FAILED,
+                                0,
+                                SatelliteManager.SATELLITE_RESULT_NOT_REACHABLE));
+        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(2))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
+                                0,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
         requestSatelliteEnabled(false);
-        assertTrue(stateCallback.waitUntilModemOff());
+        assertTrue("Timed out waiting for modem to turn off", stateCallback.waitUntilModemOff());
         stopTransmissionUpdates(transmissionUpdateCallback);
-        assertTrue(sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(true,
-                DatagramController.TIMEOUT_TYPE_ALIGN, 0));
-        assertTrue(sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(true,
-                DatagramController.TIMEOUT_TYPE_DATAGRAM_DELAY_IN_DEMO_MODE, 0));
-        assertTrue(sMockSatelliteServiceManager.restoreSatellitePointingUiClassName());
+        assertTrue(
+                "Failed to set datagram controller timeout duration",
+                sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(
+                        true, DatagramController.TIMEOUT_TYPE_ALIGN, 0));
+        assertTrue(
+                "Failed to set datagram controller timeout duration",
+                sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(
+                        true, DatagramController.TIMEOUT_TYPE_DATAGRAM_DELAY_IN_DEMO_MODE, 0));
         sSatelliteManager.unregisterForModemStateChanged(stateCallback);
         revokeSatellitePermission();
     }
@@ -3234,7 +2817,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     public void testSatelliteModemBusy_modemSendingDatagram_pollingFailure() {
         logd("testSatelliteModemBusy_modemSendingDatagram_pollingFailure");
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         String mText = "This is a test datagram message from user";
         SatelliteDatagram datagram = new SatelliteDatagram(mText.getBytes());
@@ -3253,24 +2836,28 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                 sendResultListener::offer);
 
         LinkedBlockingQueue<Integer> pollResultListener = new LinkedBlockingQueue<>(1);
-        sSatelliteManager.pollPendingDatagrams(getContext().getMainExecutor(),
-                pollResultListener::offer);
+        sSatelliteManager.pollPendingDatagrams(
+                getContext().getMainExecutor(), pollResultListener::offer);
 
         Integer errorCode;
         try {
             errorCode = pollResultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSatelliteModemBusy_modemSendingDatagram_pollingFailure: Got "
-                    + "InterruptedException in waiting for the pollPendingDatagrams "
-                    + "result code");
+            fail(
+                    "testSatelliteModemBusy_modemSendingDatagram_pollingFailure: Got "
+                            + "InterruptedException in waiting for the pollPendingDatagrams "
+                            + "result code");
             return;
         }
         assertNotNull(errorCode);
         assertThat(errorCode).isEqualTo(SatelliteManager.SATELLITE_RESULT_MODEM_BUSY);
 
         // Send datagram successfully to bring sending state back to IDLE.
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
-        assertTrue(sMockSatelliteServiceManager.sendSavedDatagram());
+        assertTrue(
+                "Timed out waiting for send satellite datagram event",
+                sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
+        assertTrue(
+                "Failed to send saved datagram", sMockSatelliteServiceManager.sendSavedDatagram());
         sMockSatelliteServiceManager.clearSentSatelliteDatagramInfo();
         sMockSatelliteServiceManager.setWaitToSend(false);
         revokeSatellitePermission();
@@ -3280,24 +2867,25 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     public void testSatelliteModemBusy_modemPollingDatagrams_pollingFailure() {
         logd("testSatelliteModemBusy_modemPollingDatagrams_pollingFailure");
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         LinkedBlockingQueue<Integer> pollResultListener1 = new LinkedBlockingQueue<>(1);
-        sSatelliteManager.pollPendingDatagrams(getContext().getMainExecutor(),
-                pollResultListener1::offer);
+        sSatelliteManager.pollPendingDatagrams(
+                getContext().getMainExecutor(), pollResultListener1::offer);
 
         // As we already got one polling request, this second polling request would fail
         LinkedBlockingQueue<Integer> pollResultListener2 = new LinkedBlockingQueue<>(1);
-        sSatelliteManager.pollPendingDatagrams(getContext().getMainExecutor(),
-                pollResultListener2::offer);
+        sSatelliteManager.pollPendingDatagrams(
+                getContext().getMainExecutor(), pollResultListener2::offer);
 
         Integer errorCode;
         try {
             errorCode = pollResultListener2.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSatelliteModemBusy_modemSendingDatagram_pollingFailure: Got "
-                    + "InterruptedException in waiting for the pollPendingDatagrams "
-                    + "result code");
+            fail(
+                    "testSatelliteModemBusy_modemSendingDatagram_pollingFailure: Got "
+                            + "InterruptedException in waiting for the pollPendingDatagrams "
+                            + "result code");
             return;
         }
         assertNotNull(errorCode);
@@ -3316,7 +2904,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     public void testSatelliteModemBusy_modemPollingDatagram_sendingDelayed() {
         logd("testSatelliteModemBusy_modemPollingDatagram_sendingDelayed");
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         String mText = "This is a test datagram message from user";
         SatelliteDatagram datagram = new SatelliteDatagram(mText.getBytes());
@@ -3325,15 +2913,16 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
         SatelliteTransmissionUpdateCallbackTest transmissionUpdateCallback =
                 new SatelliteTransmissionUpdateCallbackTest();
-        sSatelliteManager.startTransmissionUpdates(getContext().getMainExecutor(),
-                resultListener::offer, transmissionUpdateCallback);
+        sSatelliteManager.startTransmissionUpdates(
+                getContext().getMainExecutor(), resultListener::offer, transmissionUpdateCallback);
         Integer errorCode;
         try {
             errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSatelliteModemBusy_modemPollingDatagram_sendingDelayed: "
-                    + "Got InterruptedException in waiting for the "
-                    + "startSatelliteTransmissionUpdates result code");
+            fail(
+                    "testSatelliteModemBusy_modemPollingDatagram_sendingDelayed: "
+                            + "Got InterruptedException in waiting for the "
+                            + "startSatelliteTransmissionUpdates result code");
             return;
         }
         assertNotNull(errorCode);
@@ -3348,12 +2937,14 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         transmissionUpdateCallback.clearReceiveDatagramStateChanges();
 
         LinkedBlockingQueue<Integer> pollResultListener = new LinkedBlockingQueue<>(1);
-        sSatelliteManager.pollPendingDatagrams(getContext().getMainExecutor(),
-                pollResultListener::offer);
+        sSatelliteManager.pollPendingDatagrams(
+                getContext().getMainExecutor(), pollResultListener::offer);
         // Datagram transfer state changes from IDLE -> RECEIVING.
-        assertSingleReceiveDatagramStateChanged(transmissionUpdateCallback,
+        assertSingleReceiveDatagramStateChanged(
+                transmissionUpdateCallback,
                 SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVING,
-                0, SatelliteManager.SATELLITE_RESULT_SUCCESS);
+                0,
+                SatelliteManager.SATELLITE_RESULT_SUCCESS);
 
         LinkedBlockingQueue<Integer> sendResultListener = new LinkedBlockingQueue<>(1);
         sSatelliteManager.sendDatagram(
@@ -3374,138 +2965,186 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         // As pending count is 0, datagram transfer state changes from
         // RECEIVING -> RECEIVE_SUCCESS -> IDLE.
         int expectedNumOfEvents = 2;
-        assertTrue(transmissionUpdateCallback
-                .waitUntilOnReceiveDatagramStateChanged(expectedNumOfEvents));
-        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVE_SUCCESS,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(1)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertTrue(
+                "Timed out waiting for receive datagram state change",
+                transmissionUpdateCallback.waitUntilOnReceiveDatagramStateChanged(
+                        expectedNumOfEvents));
+        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(0))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_RECEIVE_SUCCESS,
+                                0,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(1))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
+                                0,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
         // As polling is completed, now modem will start sending datagrams
         expectedNumOfEvents = 3;
-        assertTrue(transmissionUpdateCallback.
-                waitUntilOnSendDatagramStateChanged(expectedNumOfEvents));
-        assertThat(transmissionUpdateCallback.getSendDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
-                        1, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(transmissionUpdateCallback.getSendDatagramStateChange(1)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_SUCCESS,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(transmissionUpdateCallback.getSendDatagramStateChange(2)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertTrue(
+                "Timed out waiting for send datagram state change",
+                transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(
+                        expectedNumOfEvents));
+        assertThat(transmissionUpdateCallback.getSendDatagramStateChange(0))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
+                                1,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(transmissionUpdateCallback.getSendDatagramStateChange(1))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_SUCCESS,
+                                0,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(transmissionUpdateCallback.getSendDatagramStateChange(2))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
+                                0,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
         transmissionUpdateCallback.clearSendDatagramStateChanges();
         transmissionUpdateCallback.clearReceiveDatagramStateChanges();
         sMockSatelliteServiceManager.clearSentSatelliteDatagramInfo();
-        sSatelliteManager.stopTransmissionUpdates(transmissionUpdateCallback,
-                getContext().getMainExecutor(), resultListener::offer);
+        sSatelliteManager.stopTransmissionUpdates(
+                transmissionUpdateCallback, getContext().getMainExecutor(), resultListener::offer);
         sSatelliteManager.unregisterForIncomingDatagram(satelliteDatagramCallback);
         revokeSatellitePermission();
     }
 
-    @Ignore("b/399928350 - Need to fix and re-enable this test.")
     @Test
     public void testRebindToSatelliteService() {
         grantSatellitePermission();
-        assertTrue(isSatelliteSupported());
+        assertTrue("Satellite should be supported", isSatelliteSupported());
 
-        assertTrue(sMockSatelliteServiceManager.connectExternalSatelliteService());
-        assertTrue(sMockSatelliteServiceManager.waitForRemoteSatelliteServiceConnected(1));
+        assertTrue(
+                "Failed to connect to external satellite service",
+                sMockSatelliteServiceManager.connectExternalSatelliteService());
+        assertTrue(
+                "Timed out waiting for remote satellite service to connect",
+                sMockSatelliteServiceManager.waitForRemoteSatelliteServiceConnected(1));
 
         // Forcefully stop the external satellite service.
-        assertTrue(sMockSatelliteServiceManager.stopExternalSatelliteService());
-        assertTrue(sMockSatelliteServiceManager
-                .waitForExternalSatelliteServiceDisconnected(1));
+        assertTrue(
+                "Failed to stop external satellite service",
+                sMockSatelliteServiceManager.stopExternalSatelliteService());
+        assertTrue(
+                "Timed out waiting for external satellite service to disconnect",
+                sMockSatelliteServiceManager.waitForExternalSatelliteServiceDisconnected(1));
 
         // Reconnect CTS to the external satellite service.
-        assertTrue(sMockSatelliteServiceManager.setupExternalSatelliteService());
+        assertTrue(
+                "Failed to set up external satellite service",
+                sMockSatelliteServiceManager.setupExternalSatelliteService());
         // Telephony should rebind to the external satellite service after the binding died.
-        assertTrue(sMockSatelliteServiceManager.waitForRemoteSatelliteServiceConnected(1));
+        assertTrue(
+                "Timed out waiting for remote satellite service to connect",
+                sMockSatelliteServiceManager.waitForRemoteSatelliteServiceConnected(1));
 
         // Restore original binding states
         sMockSatelliteServiceManager.resetSatelliteService();
-        assertTrue(sMockSatelliteServiceManager.connectSatelliteService());
+        assertTrue(
+                "Failed to connect to MockSatelliteService",
+                sMockSatelliteServiceManager.connectSatelliteService());
 
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
-        long registerResult = sSatelliteManager.registerForModemStateChanged(
-                getContext().getMainExecutor(), callback);
+        long registerResult =
+                sSatelliteManager.registerForModemStateChanged(
+                        getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
-        assertTrue(callback.waitUntilModemOff(EXTERNAL_DEPENDENT_TIMEOUT));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for modem to turn off",
+                callback.waitUntilModemOff(EXTERNAL_DEPENDENT_TIMEOUT));
         callback.clearModemStates();
 
         // Telephony will disable satellite whenever the vendor service is connected.
-        // This will interfer the below tests and make the test flaky.
+        // This will interfere the below tests and make the test flaky.
         requestSatelliteEnabled(true);
-        assertTrue(callback.waitUntilResult(2));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
         assertEquals(2, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
+        assertEquals(
+                SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE, callback.getModemState(1));
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
-        assertTrue(sMockSatelliteServiceManager.stopExternalSatelliteService());
-        assertTrue(sMockSatelliteServiceManager
-                .waitForExternalSatelliteServiceDisconnected(1));
+        assertTrue(
+                "Failed to stop external satellite service",
+                sMockSatelliteServiceManager.stopExternalSatelliteService());
+        assertTrue(
+                "Timed out waiting for external satellite service to disconnect",
+                sMockSatelliteServiceManager.waitForExternalSatelliteServiceDisconnected(1));
         sSatelliteManager.unregisterForModemStateChanged(callback);
 
         revokeSatellitePermission();
     }
 
-    @Ignore("b/377927857 - This test is flaky.")
     @Test
     public void testRebindToSatelliteGatewayService() {
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
-        long registerResult = sSatelliteManager.registerForModemStateChanged(
-                getContext().getMainExecutor(), callback);
+        long registerResult =
+                sSatelliteManager.registerForModemStateChanged(
+                        getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
 
         if (isSatelliteEnabled()) {
             callback.clearModemStates();
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilResult(2));
+            assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
             assertEquals(2, callback.getTotalCountOfModemStates());
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
+            assertEquals(
+                    SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
                     callback.getModemState(0));
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.getModemState(1));
             assertFalse(isSatelliteEnabled());
         }
 
-        assertTrue(sMockSatelliteServiceManager.connectExternalSatelliteGatewayService());
+        assertTrue(
+                "Failed to connect to external satellite gateway service",
+                sMockSatelliteServiceManager.connectExternalSatelliteGatewayService());
         callback.clearModemStates();
         requestSatelliteEnabled(true);
-        assertTrue(callback.waitUntilResult(2));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
         assertEquals(2, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
+        assertEquals(
+                SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE, callback.getModemState(1));
-        assertTrue(isSatelliteEnabled());
-        assertTrue(sMockSatelliteServiceManager.waitForRemoteSatelliteGatewayServiceConnected(1));
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
+        assertTrue(
+                "Timed out waiting for remote satellite gateway service to connect",
+                sMockSatelliteServiceManager.waitForRemoteSatelliteGatewayServiceConnected(1));
 
         // Forcefully stop the external satellite gateway service.
-        assertTrue(sMockSatelliteServiceManager.stopExternalSatelliteGatewayService());
-        assertTrue(sMockSatelliteServiceManager
-                .waitForExternalSatelliteGatewayServiceDisconnected(1));
+        assertTrue(
+                "Failed to stop external satellite gateway service",
+                sMockSatelliteServiceManager.stopExternalSatelliteGatewayService());
+        assertTrue(
+                "Timed out waiting for external satellite gateway service to disconnect",
+                sMockSatelliteServiceManager.waitForExternalSatelliteGatewayServiceDisconnected(1));
 
         // Reconnect CTS to the external satellite gateway service.
-        assertTrue(sMockSatelliteServiceManager.setupExternalSatelliteGatewayService());
+        assertTrue(
+                "Failed to set up external satellite gateway service",
+                sMockSatelliteServiceManager.setupExternalSatelliteGatewayService());
         // Telephony should rebind to the external satellite gateway service after the binding died.
-        assertTrue(sMockSatelliteServiceManager.waitForRemoteSatelliteGatewayServiceConnected(1));
+        assertTrue(
+                "Timed out waiting for remote satellite gateway service to connect",
+                sMockSatelliteServiceManager.waitForRemoteSatelliteGatewayServiceConnected(1));
 
         sSatelliteManager.unregisterForModemStateChanged(callback);
-        assertTrue(sMockSatelliteServiceManager.restoreSatelliteGatewayServicePackageName());
+        assertTrue(
+                "Failed to restore satellite gateway service package name",
+                sMockSatelliteServiceManager.restoreSatelliteGatewayServicePackageName());
 
         revokeSatellitePermission();
     }
@@ -3517,18 +3156,17 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         logd("testSatelliteAttachEnabledForCarrier");
         grantSatellitePermission();
         beforeSatelliteForCarrierTest();
-        @SatelliteManager.SatelliteResult int expectedSuccess =
-                SatelliteManager.SATELLITE_RESULT_SUCCESS;
+        @SatelliteManager.SatelliteResult
+        int expectedSuccess = SatelliteManager.SATELLITE_RESULT_SUCCESS;
         @SatelliteManager.SatelliteResult int expectedError;
 
         List<String> allPlmnListBeforeCarrierConfigOverride = getCarrierPlmnList();
 
         /* Test when satellite is not supported in the carrier config */
         PersistableBundle bundle = new PersistableBundle();
-        bundle.putBoolean(
-                CarrierConfigManager.KEY_SATELLITE_ATTACH_SUPPORTED_BOOL, false);
+        bundle.putBoolean(CarrierConfigManager.KEY_SATELLITE_ATTACH_SUPPORTED_BOOL, false);
 
-        overrideCarrierConfig(sTestSubIDForCarrierSatellite, bundle);
+        overrideCarrierConfig(sNtnOnlySubId, bundle);
         requestSatelliteAttachEnabledForCarrier(true, SatelliteManager.SATELLITE_RESULT_SUCCESS);
 
         Pair<Boolean, Integer> pair = requestIsSatelliteAttachEnabledForCarrier();
@@ -3538,8 +3176,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         /* Test when satellite is supported in the carrier config */
         setSatelliteErrorBasedOnHalVersion(expectedSuccess);
         bundle = new PersistableBundle();
-        bundle.putBoolean(
-                CarrierConfigManager.KEY_SATELLITE_ATTACH_SUPPORTED_BOOL, true);
+        bundle.putBoolean(CarrierConfigManager.KEY_SATELLITE_ATTACH_SUPPORTED_BOOL, true);
         PersistableBundle plmnBundle = new PersistableBundle();
         int[] intArray1 = {3, 5};
         int[] intArray2 = {3};
@@ -3548,12 +3185,14 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         bundle.putPersistableBundle(
                 CarrierConfigManager.KEY_CARRIER_SUPPORTED_SATELLITE_SERVICES_PER_PROVIDER_BUNDLE,
                 plmnBundle);
-        overrideCarrierConfig(sTestSubIDForCarrierSatellite, bundle);
+        overrideCarrierConfig(sNtnOnlySubId, bundle);
 
         ArrayList<String> expectedCarrierPlmnList = new ArrayList<>();
         expectedCarrierPlmnList.add("123411");
         expectedCarrierPlmnList.add("123412");
-        assertTrue(waitForEventOnSetSatellitePlmn(1));
+        assertTrue(
+                "Timed out waiting for the set satellite PLMN event",
+                waitForEventOnSetSatellitePlmn(1));
 
         List<String> carrierPlmnList = getCarrierPlmnList();
         assertNotNull(carrierPlmnList);
@@ -3570,7 +3209,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         boolean listsAreEqual =
                 expectedAllSatellitePlmnList.containsAll(allSatellitePlmnList)
                         && allSatellitePlmnList.containsAll(expectedAllSatellitePlmnList);
-        assertTrue(listsAreEqual);
+        assertTrue("Expected the lists to be completely equal, but they differ", listsAreEqual);
 
         requestSatelliteAttachEnabledForCarrier(true, expectedSuccess);
 
@@ -3615,68 +3254,70 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         revokeSatellitePermission();
     }
 
-    @Ignore("b/399928350 - Need to fix and re-enable this test.")
     @Test
     public void testSatelliteAttachRestrictionForCarrier() {
         logd("testSatelliteAttachRestrictionForCarrier");
         grantSatellitePermission();
         beforeSatelliteForCarrierTest();
         clearSatelliteEnabledForCarrier();
-        @SatelliteManager.SatelliteResult int expectedSuccess =
-                SatelliteManager.SATELLITE_RESULT_SUCCESS;
+        @SatelliteManager.SatelliteResult
+        int expectedSuccess = SatelliteManager.SATELLITE_RESULT_SUCCESS;
 
         /* Test when satellite is supported but there is a restriction reason */
         setSatelliteErrorBasedOnHalVersion(expectedSuccess);
         PersistableBundle bundle = new PersistableBundle();
-        bundle.putBoolean(
-                CarrierConfigManager.KEY_SATELLITE_ATTACH_SUPPORTED_BOOL, true);
-        overrideCarrierConfig(sTestSubIDForCarrierSatellite, bundle);
+        bundle.putBoolean(CarrierConfigManager.KEY_SATELLITE_ATTACH_SUPPORTED_BOOL, true);
+        overrideCarrierConfig(sNtnOnlySubId, bundle);
         int restrictionReason = SATELLITE_COMMUNICATION_RESTRICTION_REASON_GEOLOCATION;
-        requestAddSatelliteAttachRestrictionForCarrier(restrictionReason,
-                SatelliteManager.SATELLITE_RESULT_SUCCESS);
+        requestAddSatelliteAttachRestrictionForCarrier(
+                restrictionReason, SatelliteManager.SATELLITE_RESULT_SUCCESS);
         verifySatelliteAttachRestrictionForCarrier(restrictionReason, true);
         requestSatelliteAttachEnabledForCarrier(true, expectedSuccess);
         Pair<Boolean, Integer> pair = requestIsSatelliteAttachEnabledForCarrier();
-        assertEquals(true, pair.first.booleanValue());
+        assertTrue("Expected the first element of the result pair to be true", pair.first);
         assertNull(pair.second);
-        assertEquals(false, getIsSatelliteEnabledForCarrierFromMockService());
+        assertFalse(getIsSatelliteEnabledForCarrierFromMockService());
 
         /* If the restriction reason 'GEOLOCATION' is removed and the restriction reason is
-           empty, re-evaluate and trigger enable/disable again */
-        requestRemoveSatelliteAttachRestrictionForCarrier(restrictionReason,
-                SatelliteManager.SATELLITE_RESULT_SUCCESS);
+        empty, re-evaluate and trigger enable/disable again */
+        requestRemoveSatelliteAttachRestrictionForCarrier(
+                restrictionReason, SatelliteManager.SATELLITE_RESULT_SUCCESS);
         verifySatelliteAttachRestrictionForCarrier(restrictionReason, false);
-        assertEquals(true, getIsSatelliteEnabledForCarrierFromMockService());
+        assertTrue(
+                "Satellite should be enabled for carrier",
+                getIsSatelliteEnabledForCarrierFromMockService());
 
         /* If the restriction reason 'GEOLOCATION' is added and the restriction reason becomes
-           'GEOLOCATION', re-evaluate and trigger enable/disable again */
-        requestAddSatelliteAttachRestrictionForCarrier(restrictionReason,
-                SatelliteManager.SATELLITE_RESULT_SUCCESS);
+        'GEOLOCATION', re-evaluate and trigger enable/disable again */
+        requestAddSatelliteAttachRestrictionForCarrier(
+                restrictionReason, SatelliteManager.SATELLITE_RESULT_SUCCESS);
         verifySatelliteAttachRestrictionForCarrier(restrictionReason, true);
-        assertEquals(false, getIsSatelliteEnabledForCarrierFromMockService());
+        assertFalse(getIsSatelliteEnabledForCarrierFromMockService());
 
         /* If the restriction reason 'ENTITLEMENT' is added and the restriction reasons become
-           ‘GEOLOCATION’ and ‘ENTITLEMENT.’ re-evaluate and trigger enable/disable again */
+        ‘GEOLOCATION’ and ‘ENTITLEMENT.’ re-evaluate and trigger enable/disable again */
         restrictionReason = SATELLITE_COMMUNICATION_RESTRICTION_REASON_ENTITLEMENT;
-        requestAddSatelliteAttachRestrictionForCarrier(restrictionReason,
-                SatelliteManager.SATELLITE_RESULT_SUCCESS);
+        requestAddSatelliteAttachRestrictionForCarrier(
+                restrictionReason, SatelliteManager.SATELLITE_RESULT_SUCCESS);
         verifySatelliteAttachRestrictionForCarrier(restrictionReason, true);
-        assertEquals(false, getIsSatelliteEnabledForCarrierFromMockService());
+        assertFalse(getIsSatelliteEnabledForCarrierFromMockService());
 
         /* If the restriction reason 'ENTITLEMENT' is removed and the restriction reason becomes
-           ‘GEOLOCATION’, re-evaluate and trigger enable/disable again */
-        requestRemoveSatelliteAttachRestrictionForCarrier(restrictionReason,
-                SatelliteManager.SATELLITE_RESULT_SUCCESS);
+        ‘GEOLOCATION’, re-evaluate and trigger enable/disable again */
+        requestRemoveSatelliteAttachRestrictionForCarrier(
+                restrictionReason, SatelliteManager.SATELLITE_RESULT_SUCCESS);
         restrictionReason = SATELLITE_COMMUNICATION_RESTRICTION_REASON_GEOLOCATION;
         verifySatelliteAttachRestrictionForCarrier(restrictionReason, true);
-        assertEquals(false, getIsSatelliteEnabledForCarrierFromMockService());
+        assertFalse(getIsSatelliteEnabledForCarrierFromMockService());
 
         /* If the restriction reason 'GEOLOCATION' is removed and the restriction reason becomes
-            empty, re-evaluate and trigger enable/disable again */
-        requestRemoveSatelliteAttachRestrictionForCarrier(restrictionReason,
-                SatelliteManager.SATELLITE_RESULT_SUCCESS);
+        empty, re-evaluate and trigger enable/disable again */
+        requestRemoveSatelliteAttachRestrictionForCarrier(
+                restrictionReason, SatelliteManager.SATELLITE_RESULT_SUCCESS);
         verifySatelliteAttachRestrictionForCarrier(restrictionReason, false);
-        assertEquals(true, getIsSatelliteEnabledForCarrierFromMockService());
+        assertTrue(
+                "Satellite should be enabled for carrier",
+                getIsSatelliteEnabledForCarrierFromMockService());
 
         afterSatelliteForCarrierTest();
         revokeSatellitePermission();
@@ -3691,11 +3332,11 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                 new NtnSignalStrengthCallbackTest();
 
         /* register callback for non-terrestrial network signal strength changed event */
-        sSatelliteManager.registerForNtnSignalStrengthChanged(getContext().getMainExecutor(),
-                ntnSignalStrengthCallbackTest);
+        sSatelliteManager.registerForNtnSignalStrengthChanged(
+                getContext().getMainExecutor(), ntnSignalStrengthCallbackTest);
 
-        @NtnSignalStrength.NtnSignalStrengthLevel int expectedLevel =
-                NtnSignalStrength.NTN_SIGNAL_STRENGTH_NONE;
+        @NtnSignalStrength.NtnSignalStrengthLevel
+        int expectedLevel = NtnSignalStrength.NTN_SIGNAL_STRENGTH_NONE;
         @SatelliteManager.SatelliteResult int expectedError;
         setSatelliteError(SatelliteManager.SATELLITE_RESULT_SUCCESS);
         setNtnSignalStrength(expectedLevel);
@@ -3730,7 +3371,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         /* Cache will be updated when non-terrestrial network signal strength changed event comes */
         ntnSignalStrengthCallbackTest.drainPermits();
         sendOnNtnSignalStrengthChanged(expectedLevel);
-        assertTrue(ntnSignalStrengthCallbackTest.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for NTN signal strength callback result in the test observer",
+                ntnSignalStrengthCallbackTest.waitUntilResult(1));
         pairResult = requestNtnSignalStrength();
         assertEquals(expectedLevel, pairResult.first.getLevel());
         assertNull(pairResult.second);
@@ -3739,7 +3382,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         ntnSignalStrengthCallbackTest.drainPermits();
         expectedLevel = NtnSignalStrength.NTN_SIGNAL_STRENGTH_MODERATE;
         sendOnNtnSignalStrengthChanged(expectedLevel);
-        assertTrue(ntnSignalStrengthCallbackTest.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for NTN signal strength callback result in the test observer",
+                ntnSignalStrengthCallbackTest.waitUntilResult(1));
         pairResult = requestNtnSignalStrength();
         assertEquals(expectedLevel, pairResult.first.getLevel());
         assertNull(pairResult.second);
@@ -3749,7 +3394,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         ntnSignalStrengthCallbackTest.drainPermits();
         expectedLevel = NtnSignalStrength.NTN_SIGNAL_STRENGTH_NONE;
         sendOnNtnSignalStrengthChanged(expectedLevel);
-        assertTrue(ntnSignalStrengthCallbackTest.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for NTN signal strength callback result in the test observer",
+                ntnSignalStrengthCallbackTest.waitUntilResult(1));
         pairResult = requestNtnSignalStrength();
         assertEquals(expectedLevel, pairResult.first.getLevel());
         assertNull(pairResult.second);
@@ -3769,10 +3416,12 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         android.telephony.satellite.stub.SatelliteCapabilities capabilities =
                 new android.telephony.satellite.stub.SatelliteCapabilities();
         int[] supportedRadioTechnologies =
-                new int[]{android.telephony.satellite.stub.NTRadioTechnology.NB_IOT_NTN};
+                new int[] {android.telephony.satellite.stub.NTRadioTechnology.NB_IOT_NTN};
         capabilities.supportedRadioTechnologies = supportedRadioTechnologies;
-        int[] antennaPositionKeys = new int[]{
-                SatelliteManager.DISPLAY_MODE_OPENED, SatelliteManager.DISPLAY_MODE_CLOSED};
+        int[] antennaPositionKeys =
+                new int[] {
+                    SatelliteManager.DISPLAY_MODE_OPENED, SatelliteManager.DISPLAY_MODE_CLOSED
+                };
         AntennaPosition[] antennaPositionValues =
                 new AntennaPosition[] {
                     new AntennaPosition(
@@ -3793,20 +3442,28 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                 new SatelliteCapabilitiesCallbackTest();
 
         /* register callback for satellite capabilities changed event */
-        @SatelliteManager.SatelliteResult int registerError =
+        @SatelliteManager.SatelliteResult
+        int registerError =
                 sSatelliteManager.registerForCapabilitiesChanged(
                         getContext().getMainExecutor(), satelliteCapabilitiesCallbackTest);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerError);
 
+        assertTrue(
+                "Timed out waiting for the satellite capabilities callback result",
+                satelliteCapabilitiesCallbackTest.waitUntilResult(1));
+        assertNotNull(satelliteCapabilitiesCallbackTest.mSatelliteCapabilities);
+
         /* Verify whether capability changed event has received */
         sendOnSatelliteCapabilitiesChanged(capabilities);
-        assertTrue(satelliteCapabilitiesCallbackTest.waitUntilResult(1));
-        assertTrue(frameworkCapabilities
-                .equals(satelliteCapabilitiesCallbackTest.mSatelliteCapabilities));
+        assertTrue(
+                "Timed out waiting for the satellite capabilities callback result",
+                satelliteCapabilitiesCallbackTest.waitUntilResult(1));
+        assertEquals(
+                frameworkCapabilities, satelliteCapabilitiesCallbackTest.mSatelliteCapabilities);
 
         /* Verify whether notified and requested capabilities are equal */
         Pair<SatelliteCapabilities, Integer> pairResult = requestSatelliteCapabilities();
-        assertTrue(frameworkCapabilities.equals(pairResult.first));
+        assertEquals(frameworkCapabilities, pairResult.first);
         assertNull(pairResult.second);
 
         /* datagram size has changed */
@@ -3815,54 +3472,24 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
         /* Verify changed capabilities are reflected */
         sendOnSatelliteCapabilitiesChanged(capabilities);
-        assertTrue(satelliteCapabilitiesCallbackTest.waitUntilResult(1));
-        assertTrue(frameworkCapabilities
-                .equals(satelliteCapabilitiesCallbackTest.mSatelliteCapabilities));
+        assertTrue(
+                "Timed out waiting for the satellite capabilities callback result",
+                satelliteCapabilitiesCallbackTest.waitUntilResult(1));
+        assertEquals(
+                frameworkCapabilities, satelliteCapabilitiesCallbackTest.mSatelliteCapabilities);
 
         pairResult = requestSatelliteCapabilities();
-        assertTrue(frameworkCapabilities.equals(pairResult.first));
+        assertEquals(frameworkCapabilities, pairResult.first);
         assertNull(pairResult.second);
 
         /* Initialize Radio technology */
         supportedRadioTechnologies =
-                new int[]{android.telephony.satellite.stub.NTRadioTechnology.PROPRIETARY};
+                new int[] {android.telephony.satellite.stub.NTRadioTechnology.PROPRIETARY};
         capabilities.supportedRadioTechnologies = supportedRadioTechnologies;
+        capabilities.maxBytesPerOutgoingDatagram = MAX_BYTES_PER_DATAGRAM;
         sendOnSatelliteCapabilitiesChanged(capabilities);
         /* unregister non-terrestrial network signal strength changed event callback */
-        sSatelliteManager.unregisterForCapabilitiesChanged(
-                satelliteCapabilitiesCallbackTest);
-
-        revokeSatellitePermission();
-    }
-
-    @Test
-    public void testRegisterForSelectedNbIotSatelliteSubscriptionChanged() {
-        logd("testRegisterForSelectedNbIotSatelliteSubscriptionChanged: start");
-        grantSatellitePermission();
-
-        SelectedNbIotSatelliteSubscriptionCallbackTest
-                selectedNbIotSatelliteSubscriptionCallbackTest =
-                        new SelectedNbIotSatelliteSubscriptionCallbackTest();
-
-        /* register callback for satellite subscription id changed event */
-        @SatelliteManager.SatelliteResult int registerError =
-                sSatelliteManager.registerForSelectedNbIotSatelliteSubscriptionChanged(
-                        getContext().getMainExecutor(),
-                        selectedNbIotSatelliteSubscriptionCallbackTest);
-        assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerError);
-
-        /* Wait for the callback to be called */
-        assertTrue(selectedNbIotSatelliteSubscriptionCallbackTest.waitUntilResult(1));
-
-        /* Verify whether notified and requested subscription are equal */
-        Pair<Integer, Integer> pairResult = requestSelectedNbIotSatelliteSubscriptionId();
-        assertEquals(selectedNbIotSatelliteSubscriptionCallbackTest.mSelectedSubId,
-                (long) pairResult.first);
-        assertNull(pairResult.second);
-
-        /* unregister */
-        sSatelliteManager.unregisterForSelectedNbIotSatelliteSubscriptionChanged(
-                selectedNbIotSatelliteSubscriptionCallbackTest);
+        sSatelliteManager.unregisterForCapabilitiesChanged(satelliteCapabilitiesCallbackTest);
 
         revokeSatellitePermission();
     }
@@ -3871,36 +3498,40 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     public void testSendSatelliteDatagram_DemoMode_WithDeviceConfig() {
         logd("testSendSatelliteDatagram_DemoMode_WithDeviceConfig");
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         SatelliteModemStateCallbackTest stateCallback = new SatelliteModemStateCallbackTest();
         sSatelliteManager.registerForModemStateChanged(
                 getContext().getMainExecutor(), stateCallback);
-        assertTrue(stateCallback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", stateCallback.waitUntilResult(1));
 
         // Enable satellite with demo mode on
         if (isSatelliteEnabled()) {
             requestSatelliteEnabled(false);
-            assertTrue(stateCallback.waitUntilModemOff());
+            assertTrue(
+                    "Timed out waiting for modem to turn off", stateCallback.waitUntilModemOff());
             stateCallback.clearModemStates();
         }
         requestSatelliteEnabledForDemoMode(true);
-        assertTrue(stateCallback.waitUntilResult(2));
-        assertTrue(isSatelliteEnabled());
-        assertTrue(getIsEmergency());
-        assertTrue(sMockSatelliteServiceManager.setShouldSendDatagramToModemInDemoMode(false));
+        assertTrue("Timed out waiting for modem state change", stateCallback.waitUntilResult(2));
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
+        assertTrue("Emergency mode should be enabled", getIsEmergency());
+        assertTrue(
+                "Failed to set should send datagram to modem in demo mode",
+                sMockSatelliteServiceManager.setShouldSendDatagramToModemInDemoMode(false));
 
         LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
         SatelliteTransmissionUpdateCallbackTest callback =
                 new SatelliteTransmissionUpdateCallbackTest();
-        sSatelliteManager.startTransmissionUpdates(getContext().getMainExecutor(),
-                resultListener::offer, callback);
+        sSatelliteManager.startTransmissionUpdates(
+                getContext().getMainExecutor(), resultListener::offer, callback);
         Integer errorCode;
         try {
             errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSendSatelliteDatagram_DemoMode_WithDeviceConfig: Got InterruptedException "
-                    + "in waiting for the startSatelliteTransmissionUpdates result code");
+            fail(
+                    "testSendSatelliteDatagram_DemoMode_WithDeviceConfig: Got InterruptedException "
+                            + "in waiting for the startSatelliteTransmissionUpdates result code");
             return;
         }
         assertNotNull(errorCode);
@@ -3909,9 +3540,12 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         // Send satellite datagram
         String mText = "This is a test datagram message from user";
         SatelliteDatagram datagram = new SatelliteDatagram(mText.getBytes());
-        assertTrue(sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(false,
-                DatagramController.TIMEOUT_TYPE_DATAGRAM_DELAY_IN_DEMO_MODE,
-                TEST_DATAGRAM_DELAY_IN_DEMO_MODE_TIMEOUT_MILLIS));
+        assertTrue(
+                "Failed to set datagram controller timeout duration",
+                sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(
+                        false,
+                        DatagramController.TIMEOUT_TYPE_DATAGRAM_DELAY_IN_DEMO_MODE,
+                        TEST_DATAGRAM_DELAY_IN_DEMO_MODE_TIMEOUT_MILLIS));
         callback.clearSendDatagramStateChanges();
         sMockSatelliteServiceManager.setErrorCode(SatelliteManager.SATELLITE_RESULT_SUCCESS);
         sSatelliteManager.sendDatagram(
@@ -3926,8 +3560,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         try {
             errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSendSatelliteDatagram_DemoMode_WithDeviceConfig: Got InterruptedException "
-                    + "in waiting for the sendDatagram result code");
+            fail(
+                    "testSendSatelliteDatagram_DemoMode_WithDeviceConfig: Got InterruptedException "
+                            + "in waiting for the sendDatagram result code");
             return;
         }
         assertNotNull(errorCode);
@@ -3940,75 +3575,97 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          * 3) SEND_SUCCESS to IDLE
          */
         int expectedNumOfEvents = 3;
-        assertTrue(callback.waitUntilOnSendDatagramStateChanged(expectedNumOfEvents));
+        assertTrue(
+                "Timed out waiting for send datagram state change",
+                callback.waitUntilOnSendDatagramStateChanged(expectedNumOfEvents));
         assertThat(callback.getNumOfSendDatagramStateChanges()).isEqualTo(expectedNumOfEvents);
-        assertThat(callback.getSendDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
-                        1, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(callback.getSendDatagramStateChange(1)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_SUCCESS,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(callback.getSendDatagramStateChange(2)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(callback.getSendDatagramStateChange(0))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
+                                1,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(callback.getSendDatagramStateChange(1))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_SUCCESS,
+                                0,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(callback.getSendDatagramStateChange(2))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
+                                0,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
 
         callback.clearSendDatagramStateChanges();
-        sSatelliteManager.stopTransmissionUpdates(callback, getContext().getMainExecutor(),
-                resultListener::offer);
+        sSatelliteManager.stopTransmissionUpdates(
+                callback, getContext().getMainExecutor(), resultListener::offer);
         sSatelliteManager.unregisterForModemStateChanged(stateCallback);
-        assertTrue(sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(true,
-                DatagramController.TIMEOUT_TYPE_DATAGRAM_DELAY_IN_DEMO_MODE, 0));
+        assertTrue(
+                "Failed to set datagram controller timeout duration",
+                sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(
+                        true, DatagramController.TIMEOUT_TYPE_DATAGRAM_DELAY_IN_DEMO_MODE, 0));
         revokeSatellitePermission();
     }
 
     @Test
     public void testSatelliteAccessControl() {
         grantSatellitePermission();
-        SatelliteCommunicationAccessStateCallbackTest allowStatecallback =
+        SatelliteCommunicationAccessStateCallbackTest allowStateCallback =
                 new SatelliteCommunicationAccessStateCallbackTest();
         long registerResultAllowState =
                 sSatelliteManager.registerForCommunicationAccessStateChanged(
-                        getContext().getMainExecutor(), allowStatecallback);
+                        getContext().getMainExecutor(), allowStateCallback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResultAllowState);
-        assertTrue(allowStatecallback.waitUntilResult(1));
-        assumeTrue(allowStatecallback.isAllowed);
+        assertTrue(
+                "Timed out waiting for access allowed state change",
+                allowStateCallback.waitUntilResult(1));
+        assumeTrue(
+                "Allow State callback is not allowed but expected allowed",
+                allowStateCallback.isAllowed);
 
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
-        long registerResult = sSatelliteManager.registerForModemStateChanged(
-                getContext().getMainExecutor(), callback);
+        long registerResult =
+                sSatelliteManager.registerForModemStateChanged(
+                        getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         callback.clearModemStates();
 
         // Set current location to Google Bangalore office
         setTestProviderLocation(12.994021769576554, 12.994021769576554);
         verifyIsSatelliteAllowed(false);
-        assertTrue(allowStatecallback.waitUntilResult(1));
-        assertFalse(allowStatecallback.isAllowed);
+        assertTrue(
+                "Timed out waiting for access allowed state change",
+                allowStateCallback.waitUntilResult(1));
+        assertFalse(allowStateCallback.isAllowed);
 
         // Since satellite is not allowed at the current location, satellite should be disabled
-        assertTrue(callback.waitUntilModemOff());
+        assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
         assertFalse(isSatelliteEnabled());
 
         // Set current location to Google San Diego office
         setTestProviderLocation(32.909808231041644, -117.18185788819781);
         verifyIsSatelliteAllowed(true);
-        assertTrue(allowStatecallback.waitUntilResult(1));
-        assertTrue(allowStatecallback.isAllowed);
+        assertTrue(
+                "Timed out waiting for access allowed state change",
+                allowStateCallback.waitUntilResult(1));
+        assertTrue(
+                "Allow State callback is not allowed but expected allowed",
+                allowStateCallback.isAllowed);
 
         // Enable satellite should succeed
         callback.clearModemStates();
         requestSatelliteEnabled(true);
-        assertTrue(callback.waitUntilResult(2));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
         assertEquals(2, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
+        assertEquals(
+                SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE, callback.getModemState(1));
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
         sSatelliteManager.unregisterForModemStateChanged(callback);
         revokeSatellitePermission();
@@ -4033,7 +3690,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
         // set given country code as network country code
         logd("verifySatelliteAllowedAndEnabledForLocation: setting country code: " + countryCode);
-        assertTrue(sMockSatelliteServiceManager.setCountryCodes(false, countryCode, null, null, 0));
+        assertTrue(
+                "Failed to set country codes",
+                sMockSatelliteServiceManager.setCountryCodes(false, countryCode, null, null, 0));
 
         // verify satellite is allowed
         logd("verifySatelliteAllowedAndEnabledForLocation: verify satellite is allowed");
@@ -4062,7 +3721,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         logd(
                 "verifySatelliteNotAllowedAndNotEnabledForLocation: setting country code: "
                         + countryCode);
-        assertTrue(sMockSatelliteServiceManager.setCountryCodes(false, countryCode, null, null, 0));
+        assertTrue(
+                "Failed to set country codes",
+                sMockSatelliteServiceManager.setCountryCodes(false, countryCode, null, null, 0));
 
         // verify satellite is not allowed
         logd("verifySatelliteNotAllowedAndNotEnabledForLocation: verify satellite is not allowed");
@@ -4097,13 +3758,14 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         logd("testSatelliteAccessControlWithSatelliteConfigOta");
 
         logd("testSatelliteAccessControlWithSatelliteConfigOta: check if satellite is supported");
-        assumeTrue(shouldTestSatellite());
+        assumeTrue("Device does not support SATELLITE", shouldTestSatellite());
 
         logd(
                 "testSatelliteAccessControlWithSatelliteConfigOta: check if configupdater is"
                         + " installed");
-        assumeTrue(isAppInstalled(PACKAGE_CONFIGUPDATER));
+        assumeTrue("CONFIGUPDATER is not installed", isAppInstalled(PACKAGE_CONFIGUPDATER));
 
+        assumeSatelliteConfigFilesExistAndFailIfMisconfigured();
         resetSatelliteAccessControlOverlayConfigs();
         grantSatellitePermission();
 
@@ -4117,8 +3779,11 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResultAllowState);
         assertTrue(
+                "Timed out waiting for satellite access configuration changed event",
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
-        assertTrue(allowStateCallback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for access allowed state change",
+                allowStateCallback.waitUntilResult(1));
 
         double latUs = 37.7749, lngUs = -122.4194;
         String countryCodeUs = "US";
@@ -4140,13 +3805,18 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         logd(
                 "testSatelliteAccessControlWithSatelliteConfigOta: override the config data "
                         + "version so that the new config data can be accepted by Telephony");
-        assertTrue(sMockSatelliteServiceManager.overrideConfigDataVersion(false, 0));
+        assertTrue(
+                "Failed to override satellite config data version in MockSatelliteServiceManager",
+                sMockSatelliteServiceManager.overrideConfigDataVersion(false, 0));
 
         assertTrue(
+                "Failed to update telephony config",
                 sMockSatelliteServiceManager.updateTelephonyConfig(
                         TEST_V14_CONFIG_DATA_CONTENT_LOCAL_URI,
                         TEST_V14_CONFIG_DATA_METADATA_LOCAL_URI));
-        assertTrue(allowStateCallback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for access allowed state change",
+                allowStateCallback.waitUntilResult(1));
 
         logd(
                 "testSatelliteAccessControlWithSatelliteConfigOta: checking satellite allowance for"
@@ -4156,7 +3826,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         verifySatelliteNotAllowedAndNotEnabledForLocation(latUs, lngUs, countryCodeUs);
 
         logd("testSatelliteAccessControlWithSatelliteConfigOta: restore the original data");
-        assertTrue(sMockSatelliteServiceManager.overrideConfigDataVersion(true, 0));
+        assertTrue(
+                "Failed to override satellite config data version in MockSatelliteServiceManager",
+                sMockSatelliteServiceManager.overrideConfigDataVersion(true, 0));
 
         logd("testSatelliteAccessControlWithSatelliteConfigOta: v15 [US-YES][KR-YES][TW-NO]");
         allowStateCallback.drainPermits();
@@ -4164,13 +3836,18 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         logd(
                 "testSatelliteAccessControlWithSatelliteConfigOta: override the config data "
                         + "version so that the new config data can be accepted by Telephony");
-        assertTrue(sMockSatelliteServiceManager.overrideConfigDataVersion(false, 0));
+        assertTrue(
+                "Failed to override satellite config data version in MockSatelliteServiceManager",
+                sMockSatelliteServiceManager.overrideConfigDataVersion(false, 0));
 
         assertTrue(
+                "Failed to update telephony config",
                 sMockSatelliteServiceManager.updateTelephonyConfig(
                         TEST_V15_CONFIG_DATA_CONTENT_LOCAL_URI,
                         TEST_V15_CONFIG_DATA_METADATA_LOCAL_URI));
-        assertTrue(allowStateCallback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for access allowed state change",
+                allowStateCallback.waitUntilResult(1));
 
         logd(
                 "testSatelliteAccessControlWithSatelliteConfigOta: checking satellite allowance for"
@@ -4180,7 +3857,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         verifySatelliteNotAllowedAndNotEnabledForLocation(latTw, lngTw, countryCodeTw);
 
         logd("testSatelliteAccessControlWithSatelliteConfigOta: restore the original data");
-        assertTrue(sMockSatelliteServiceManager.overrideConfigDataVersion(true, 0));
+        assertTrue(
+                "Failed to override satellite config data version in MockSatelliteServiceManager",
+                sMockSatelliteServiceManager.overrideConfigDataVersion(true, 0));
 
         logd("testSatelliteAccessControlWithSatelliteConfigOta: v16 [US-YES][KR-YES][TW-YES]");
         allowStateCallback.drainPermits();
@@ -4188,13 +3867,18 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         logd(
                 "testSatelliteAccessControlWithSatelliteConfigOta: override the config data "
                         + "version so that the new config data can be accepted by Telephony");
-        assertTrue(sMockSatelliteServiceManager.overrideConfigDataVersion(false, 0));
+        assertTrue(
+                "Failed to override satellite config data version in MockSatelliteServiceManager",
+                sMockSatelliteServiceManager.overrideConfigDataVersion(false, 0));
 
         assertTrue(
+                "Failed to update telephony config",
                 sMockSatelliteServiceManager.updateTelephonyConfig(
                         TEST_V16_CONFIG_DATA_CONTENT_LOCAL_URI,
                         TEST_V16_CONFIG_DATA_METADATA_LOCAL_URI));
-        assertTrue(allowStateCallback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for access allowed state change",
+                allowStateCallback.waitUntilResult(1));
 
         logd(
                 "testSatelliteAccessControlWithSatelliteConfigOta: checking satellite allowance for"
@@ -4204,7 +3888,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         verifySatelliteAllowedAndEnabledForLocation(latTw, lngTw, countryCodeTw);
 
         logd("testSatelliteAccessControlWithSatelliteConfigOta: restore the original data");
-        assertTrue(sMockSatelliteServiceManager.overrideConfigDataVersion(true, 0));
+        assertTrue(
+                "Failed to override satellite config data version in MockSatelliteServiceManager",
+                sMockSatelliteServiceManager.overrideConfigDataVersion(true, 0));
 
         logd("testSatelliteAccessControlWithSatelliteConfigOta: v17 [US-YES][KR-NO][TW-NO]");
         allowStateCallback.drainPermits();
@@ -4212,13 +3898,18 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         logd(
                 "testSatelliteAccessControlWithSatelliteConfigOta: override the config data "
                         + "version so that the new config data can be accepted by Telephony");
-        assertTrue(sMockSatelliteServiceManager.overrideConfigDataVersion(false, 0));
+        assertTrue(
+                "Failed to override satellite config data version in MockSatelliteServiceManager",
+                sMockSatelliteServiceManager.overrideConfigDataVersion(false, 0));
 
         assertTrue(
+                "Failed to update telephony config",
                 sMockSatelliteServiceManager.updateTelephonyConfig(
                         TEST_V17_CONFIG_DATA_CONTENT_LOCAL_URI,
                         TEST_V17_CONFIG_DATA_METADATA_LOCAL_URI));
-        assertTrue(allowStateCallback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for access allowed state change",
+                allowStateCallback.waitUntilResult(1));
 
         logd(
                 "testSatelliteAccessControlWithSatelliteConfigOta: checking satellite allowance for"
@@ -4228,7 +3919,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         verifySatelliteNotAllowedAndNotEnabledForLocation(latTw, lngTw, countryCodeTw);
 
         logd("testSatelliteAccessControlWithSatelliteConfigOta: restore the original data");
-        assertTrue(sMockSatelliteServiceManager.overrideConfigDataVersion(true, 0));
+        assertTrue(
+                "Failed to override satellite config data version in MockSatelliteServiceManager",
+                sMockSatelliteServiceManager.overrideConfigDataVersion(true, 0));
 
         revokeSatellitePermission();
     }
@@ -4265,11 +3958,11 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     }
 
     @Test
-    public void testSatelliteAccessControl_UpdateSelectionChannel() {
+    public void testSatelliteAccessControl_UpdateSelectionChannel() throws Exception {
         logd("testSatelliteAccessControl_UpdateSelectionChannel");
 
         logd("testCarrierRoamingConfigUpdate: check if satellite is supported");
-        assumeTrue(shouldTestSatellite());
+        assumeTrue("Device does not support SATELLITE", shouldTestSatellite());
 
         final long timeOut = TimeUnit.SECONDS.toMillis(1);
         grantSatellitePermission();
@@ -4280,19 +3973,27 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                         getContext().getMainExecutor(), allowStateCallback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResultAllowState);
         assertTrue(
+                "Timed out waiting for satellite access configuration changed event",
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
         assertNull(allowStateCallback.getSatelliteAccessConfiguration());
         allowStateCallback.drainPermits();
         Pair<SatelliteAccessConfiguration, Integer> resultReceiver =
                 requestSatelliteAccessConfigurationForCurrentLocation();
         SatelliteAccessConfiguration queriedSatelliteAccessConfiguration = resultReceiver.first;
-        assertNull(queriedSatelliteAccessConfiguration);
+        assertNull(
+                "queriedSatelliteAccessConfiguration should be null",
+                queriedSatelliteAccessConfiguration);
         assertEquals(SATELLITE_RESULT_NO_RESOURCES, (int) resultReceiver.second);
 
         logd("testSAC_UpdateSelectionChannel: Test access controller using on-device data");
-        assertTrue(sMockSatelliteServiceManager.setSatelliteAccessControlOverlayConfigs(false, true,
-                SATELLITE_S2_FILE_WITH_CONFIG_ID, TimeUnit.MINUTES.toNanos(10), "US",
-                SATELLITE_ACCESS_CONFIGURATION_FILE));
+        assertTrue(
+                sMockSatelliteServiceManager.setSatelliteAccessControlOverlayConfigs(
+                        false,
+                        true,
+                        SATELLITE_S2_FILE_WITH_CONFIG_ID,
+                        TimeUnit.MINUTES.toNanos(10),
+                        "US",
+                        SATELLITE_ACCESS_CONFIGURATION_FILE));
         allowStateCallback.drainPermits();
         registerTestLocationProvider();
         grantSatellitePermission();
@@ -4301,10 +4002,10 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                 getContext().getMainExecutor(), callback);
         logd("testSAC_UpdateSelectionChannel: callback is " + callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         if (isSatelliteEnabled()) {
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertFalse(isSatelliteEnabled());
         }
 
@@ -4312,6 +4013,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         setTestProviderLocation(32.909808231041644, -117.18185788819781);
         verifyIsSatelliteAllowed(true);
         assertTrue(
+                "Timed out waiting for satellite access configuration changed event",
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
         SatelliteAccessConfiguration notifiedSatelliteAccessConfiguration =
                 allowStateCallback.getSatelliteAccessConfiguration();
@@ -4326,7 +4028,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         assertFalse(isSatelliteEnabled());
         allowStateCallback.drainPermits();
         requestSatelliteEnabled(true);
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
         assertFalse(
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
 
@@ -4347,6 +4049,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         setTestProviderLocation(37.422570063203494, -122.08560860200116);
         verifyIsSatelliteAllowed(true);
         assertTrue(
+                "Timed out waiting for satellite access configuration changed event",
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
         notifiedSatelliteAccessConfiguration = allowStateCallback.getSatelliteAccessConfiguration();
         assertNotNull(notifiedSatelliteAccessConfiguration);
@@ -4354,17 +4057,17 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         queriedSatelliteAccessConfiguration = resultReceiver.first;
         assertNotNull(queriedSatelliteAccessConfiguration);
 
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
         allowStateCallback.drainPermits();
         requestSatelliteEnabled(false);
-        assertTrue(callback.waitUntilModemOff());
+        assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
         assertFalse(isSatelliteEnabled());
         assertFalse(
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
 
         // Trigger updateSystemSelectionChannels() by enabling satellite.
         requestSatelliteEnabled(true);
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
         logd("testSAC_UpdateSelectionChannel: Use second configuration for MTV Office");
         expectedConfiguration = getExpectedSatelliteConfiguration().get(1);
@@ -4382,21 +4085,22 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         setTestProviderLocation(19.50817482973673, -154.89161639216186);
         verifyIsSatelliteAllowed(true);
         assertTrue(
+                "Timed out waiting for satellite access configuration changed event",
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
         notifiedSatelliteAccessConfiguration = allowStateCallback.getSatelliteAccessConfiguration();
         assertNotNull(notifiedSatelliteAccessConfiguration);
 
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
         allowStateCallback.drainPermits();
         requestSatelliteEnabled(false);
-        assertTrue(callback.waitUntilModemOff());
+        assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
         assertFalse(isSatelliteEnabled());
         assertFalse(
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
 
         // Trigger updateSystemSelectionChannels() by enabling satellite.
         requestSatelliteEnabled(true);
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
         logd("testSAC_UpdateSelectionChannel: Use 3rd configuration for Hawaii");
         expectedConfiguration = getExpectedSatelliteConfiguration().get(2);
@@ -4410,6 +4114,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         setTestProviderLocation(61.21729700371326, -149.89469126029147);
         verifyIsSatelliteAllowed(true);
         assertTrue(
+                "Timed out waiting for satellite access configuration changed event",
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
         notifiedSatelliteAccessConfiguration = allowStateCallback.getSatelliteAccessConfiguration();
         assertNotNull(notifiedSatelliteAccessConfiguration);
@@ -4417,17 +4122,17 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         queriedSatelliteAccessConfiguration = resultReceiver.first;
         assertNotNull(queriedSatelliteAccessConfiguration);
 
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
         allowStateCallback.drainPermits();
         requestSatelliteEnabled(false);
-        assertTrue(callback.waitUntilModemOff());
+        assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
         assertFalse(isSatelliteEnabled());
         assertFalse(
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
 
         // Trigger updateSystemSelectionChannels() by enabling satellite.
         requestSatelliteEnabled(true);
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
         // Verify system selection info is correct
         logd("testSAC_UpdateSelectionChannel: Use 4th configuration for Alaska");
@@ -4446,6 +4151,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         setTestProviderLocation(18.466531136579068, -66.11359552551347);
         verifyIsSatelliteAllowed(true);
         assertTrue(
+                "Timed out waiting for satellite access configuration changed event",
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
         notifiedSatelliteAccessConfiguration = allowStateCallback.getSatelliteAccessConfiguration();
         assertNotNull(notifiedSatelliteAccessConfiguration);
@@ -4453,17 +4159,17 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         queriedSatelliteAccessConfiguration = resultReceiver.first;
         assertNotNull(queriedSatelliteAccessConfiguration);
 
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
         allowStateCallback.drainPermits();
         requestSatelliteEnabled(false);
-        assertTrue(callback.waitUntilModemOff());
+        assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
         assertFalse(isSatelliteEnabled());
         assertFalse(
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
 
         // Trigger updateSystemSelectionChannels() by enabling satellite.
         requestSatelliteEnabled(true);
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
         // Verify system selection info is correct
         logd("testSAC_UpdateSelectionChannel: Use 5th configuration for Puerto Rico");
@@ -4484,6 +4190,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         setTestProviderLocation(12.994021769576554, 12.994021769576554);
         verifyIsSatelliteAllowed(false);
         assertTrue(
+                "Timed out waiting for satellite access configuration changed event",
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
         notifiedSatelliteAccessConfiguration = allowStateCallback.getSatelliteAccessConfiguration();
 
@@ -4494,12 +4201,12 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         allowStateCallback.drainPermits();
 
         verifyRequestSatelliteEnabledWithRetry(false);
-        assertTrue(callback.waitUntilModemOff());
+        assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
         assertFalse(isSatelliteEnabled());
         assertFalse(
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
-        assertEquals(SATELLITE_RESULT_ACCESS_BARRED,
-                requestSatelliteEnabledWithResult(true, TIMEOUT));
+        assertEquals(
+                SATELLITE_RESULT_ACCESS_BARRED, requestSatelliteEnabledWithResult(true, TIMEOUT));
         assertFalse(isSatelliteEnabled());
         assertFalse(
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
@@ -4569,15 +4276,16 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         logd("testSatelliteAccessControllerLoadSatelliteAccessData");
 
         logd("testCarrierRoamingConfigUpdate: check if satellite is supported");
-        assumeTrue(shouldTestSatellite());
+        assumeTrue("Device does not support SATELLITE", shouldTestSatellite());
 
         logd(
                 "testSatelliteAccessControllerLoadSatelliteAccessData: "
                         + "check if configupdater is installed");
-        assumeTrue(isAppInstalled(PACKAGE_CONFIGUPDATER));
+        assumeTrue("CONFIGUPDATER is not installed", isAppInstalled(PACKAGE_CONFIGUPDATER));
 
         // Get rid of the overridden test satellite configs, as we are going
         // to use actual on-device and ota'd satellite configs in this test
+        assumeSatelliteConfigFilesExistAndFailIfMisconfigured();
         resetSatelliteAccessControlOverlayConfigs();
 
         grantSatellitePermission();
@@ -4591,6 +4299,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResultAllowState);
         assertTrue(
+                "Timed out waiting for satellite access configuration changed event",
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
         allowStateCallback.waitUntilResult(1);
         SatelliteAccessConfiguration notifiedSatelliteAccessConfiguration =
@@ -4600,7 +4309,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         logd(
                 "testSatelliteAccessControllerLoadSatelliteAccessData: override the config data "
                         + "version so that the new config data can be accepted by Telephony");
-        assertTrue(sMockSatelliteServiceManager.overrideConfigDataVersion(false, 0));
+        assertTrue(
+                "Failed to override config data version",
+                sMockSatelliteServiceManager.overrideConfigDataVersion(false, 0));
         allowStateCallback.drainPermits();
 
         logd(
@@ -4608,11 +4319,13 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                         + "request Telephony to download config data v14 which only support KR "
                         + "also not supporting satellite access configuration");
         assertTrue(
+                "Failed to update telephony config",
                 sMockSatelliteServiceManager.updateTelephonyConfig(
                         TEST_V14_CONFIG_DATA_CONTENT_LOCAL_URI,
                         TEST_V14_CONFIG_DATA_METADATA_LOCAL_URI));
 
         assertTrue(
+                "Timed out waiting for satellite access configuration changed event",
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
         notifiedSatelliteAccessConfiguration = allowStateCallback.getSatelliteAccessConfiguration();
         assertNull(notifiedSatelliteAccessConfiguration);
@@ -4624,15 +4337,21 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         String countryCodeKr = "KR";
 
         logd("testSatelliteAccessControllerLoadSatelliteAccessData: check KR");
-        assertTrue(sMockSatelliteServiceManager.setCountryCodes(false, "KR", null, null, 0));
+        assertTrue(
+                "Failed to set country codes",
+                sMockSatelliteServiceManager.setCountryCodes(false, "KR", null, null, 0));
         verifySatelliteAllowedAndEnabledForLocation(latKr, lngKr, countryCodeKr);
 
         logd("testSatelliteAccessControllerLoadSatelliteAccessData: check US");
-        assertTrue(sMockSatelliteServiceManager.setCountryCodes(false, "US", null, null, 0));
+        assertTrue(
+                "Failed to set country codes",
+                sMockSatelliteServiceManager.setCountryCodes(false, "US", null, null, 0));
         verifySatelliteNotAllowedAndNotEnabledForLocation(latUs, lngUs, countryCodeUs);
 
         logd("testSatelliteAccessControllerLoadSatelliteAccessData: restore the original data");
-        assertTrue(sMockSatelliteServiceManager.overrideConfigDataVersion(true, 0));
+        assertTrue(
+                "Failed to override satellite config data version in MockSatelliteServiceManager",
+                sMockSatelliteServiceManager.overrideConfigDataVersion(true, 0));
 
         Pair<SatelliteAccessConfiguration, Integer> resultReceiver =
                 requestSatelliteAccessConfigurationForCurrentLocation();
@@ -4643,7 +4362,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         logd(
                 "testSatelliteAccessControllerLoadSatelliteAccessData: override the config data "
                         + "version so that the new config data can be accepted by Telephony");
-        assertTrue(sMockSatelliteServiceManager.overrideConfigDataVersion(false, 0));
+        assertTrue(
+                "Failed to override satellite config data version in MockSatelliteServiceManager",
+                sMockSatelliteServiceManager.overrideConfigDataVersion(false, 0));
 
         logd(
                 "testSatelliteAccessControllerLoadSatelliteAccessData:"
@@ -4651,12 +4372,14 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         allowStateCallback.drainPermits();
 
         assertTrue(
+                "Failed to update telephony config",
                 sMockSatelliteServiceManager.updateTelephonyConfig(
                         TEST_V15_CONFIG_DATA_CONTENT_LOCAL_URI,
                         TEST_V15_CONFIG_DATA_METADATA_LOCAL_URI));
 
         logd("wait for callback for V15");
         assertTrue(
+                "Timed out waiting for satellite access configuration changed event",
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
         notifiedSatelliteAccessConfiguration = allowStateCallback.getSatelliteAccessConfiguration();
         assertNotNull(notifiedSatelliteAccessConfiguration);
@@ -4665,7 +4388,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         verifyIsSatelliteAllowed(true);
 
         logd("testSatelliteAccessControllerLoadSatelliteAccessData: set KR");
-        assertTrue(sMockSatelliteServiceManager.setCountryCodes(false, "KR", null, null, 0));
+        assertTrue(
+                "Failed to set country codes",
+                sMockSatelliteServiceManager.setCountryCodes(false, "KR", null, null, 0));
         verifySatelliteNotAllowedAndNotEnabledForLocation(latKr, lngKr, countryCodeKr);
 
         logd("testSatelliteAccessControllerLoadSatelliteAccessData: set US");
@@ -4683,39 +4408,51 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         assertNull(resultReceiver.second);
 
         logd("testSatelliteAccessControllerLoadSatelliteAccessData: restore the original data");
-        assertTrue(sMockSatelliteServiceManager.overrideConfigDataVersion(true, 0));
+        assertTrue(
+                "Failed to override satellite config data version in MockSatelliteServiceManager",
+                sMockSatelliteServiceManager.overrideConfigDataVersion(true, 0));
 
         if (Flags.supportCarrierIdsInGeofence()) {
             logd(
                     "testSatelliteAccessControllerLoadSatelliteAccessData: override the config "
                             + "data version so the new config data can be accepted by Telephony");
-            assertTrue(sMockSatelliteServiceManager.overrideConfigDataVersion(false, 0));
+            assertTrue(
+                    "Failed to override satellite config data version in"
+                            + " MockSatelliteServiceManager",
+                    sMockSatelliteServiceManager.overrideConfigDataVersion(false, 0));
 
             logd(
                     "testSatelliteAccessControllerLoadSatelliteAccessData: set KR for setting "
                             + "the satellite access configuration as null");
-            assertTrue(sMockSatelliteServiceManager.setCountryCodes(false, "KR", null, null, 0));
+            assertTrue(
+                    "Failed to set country codes",
+                    sMockSatelliteServiceManager.setCountryCodes(false, "KR", null, null, 0));
 
             logd(
                     "testSatelliteAccessControllerLoadSatelliteAccessData:"
                             + "request Telephony to download config data v26 support US");
             allowStateCallback.drainPermits();
             assertTrue(
+                    "Failed to update telephony config",
                     sMockSatelliteServiceManager.updateTelephonyConfig(
                             TEST_V26_CONFIG_DATA_CONTENT_LOCAL_URI,
                             TEST_V26_CONFIG_DATA_METADATA_LOCAL_URI));
 
             logd("wait for callback for V26");
             assertTrue(
+                    "Timed out waiting for satellite access configuration changed event",
                     allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(
                             1, timeOut));
             verifyIsSatelliteAllowed(false);
 
             allowStateCallback.drainPermits();
             logd("testSatelliteAccessControllerLoadSatelliteAccessData: set US");
-            assertTrue(sMockSatelliteServiceManager.setCountryCodes(false, "US", null, null, 0));
+            assertTrue(
+                    "Failed to set country codes",
+                    sMockSatelliteServiceManager.setCountryCodes(false, "US", null, null, 0));
             verifySatelliteAllowedAndEnabledForLocation(latUs, lngUs, countryCodeUs);
             assertTrue(
+                    "Timed out waiting for satellite access configuration changed event",
                     allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(
                             1, timeOut));
             notifiedSatelliteAccessConfiguration =
@@ -4741,7 +4478,10 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                     queriedSatelliteAccessConfiguration);
             assertNull(resultReceiver.second);
             logd("testSatelliteAccessControllerLoadSatelliteAccessData: restore the original data");
-            assertTrue(sMockSatelliteServiceManager.overrideConfigDataVersion(true, 0));
+            assertTrue(
+                    "Failed to override satellite config data version in"
+                            + " MockSatelliteServiceManager",
+                    sMockSatelliteServiceManager.overrideConfigDataVersion(true, 0));
         }
     }
 
@@ -4749,7 +4489,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     public void testSystemSelectionSpecifier() {
         logd("testSystemSelectionSpecifier");
         logd("testCarrierRoamingConfigUpdate: check if satellite is supported");
-        assumeTrue(shouldTestSatellite());
+        assumeTrue("Device does not support SATELLITE", shouldTestSatellite());
 
         String mccMnc = "310260";
         SatellitePosition position = new SatellitePosition(-101.3, 35786.0);
@@ -4768,6 +4508,8 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         List<SatelliteInfo> satelliteInfoList = List.of(satelliteInfo);
         List<Integer> tagIds = List.of(11, 1001);
         List<Integer> earfcns = List.of(229011, 229013, 229015, 229017);
+        String iccId = "12345678901234567890";
+        String[] mccMncs = {"310260", "310410"};
 
         SystemSelectionSpecifier specifier1 =
                 new SystemSelectionSpecifier.Builder()
@@ -4776,6 +4518,8 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                         .setEarfcns(earfcns.stream().mapToInt(Integer::intValue).toArray())
                         .setSatelliteInfos(satelliteInfoList)
                         .setTagIds(tagIds.stream().mapToInt(Integer::intValue).toArray())
+                        .setIccId(iccId)
+                        .setMccMncs(mccMncs)
                         .build();
 
         SystemSelectionSpecifier specifier2 =
@@ -4785,6 +4529,8 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                         .setEarfcns(earfcns.stream().mapToInt(Integer::intValue).toArray())
                         .setSatelliteInfos(satelliteInfoList)
                         .setTagIds(tagIds.stream().mapToInt(Integer::intValue).toArray())
+                        .setIccId(iccId)
+                        .setMccMncs(mccMncs)
                         .build();
 
         assertEquals(mccMnc, specifier1.getMccMnc());
@@ -4795,6 +4541,8 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         assertEquals(satelliteInfoList, specifier1.getSatelliteInfos());
         assertArrayEquals(
                 tagIds.stream().mapToInt(Integer::intValue).toArray(), specifier1.getTagIds());
+        assertEquals(iccId, specifier1.getIccId());
+        assertArrayEquals(mccMncs, specifier1.getMccMncs());
         assertEquals(specifier1, specifier2);
     }
 
@@ -4803,19 +4551,16 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         logd("testCarrierRoamingConfigUpdate");
 
         logd("testCarrierRoamingConfigUpdate: check if satellite is supported");
-        assumeTrue(shouldTestSatellite());
+        assumeTrue("Device does not support SATELLITE", shouldTestSatellite());
 
         logd("testCarrierRoamingConfigUpdate: check if configupdater is installed");
-        assumeTrue(isAppInstalled(PACKAGE_CONFIGUPDATER));
+        assumeTrue("CONFIGUPDATER is not installed", isAppInstalled(PACKAGE_CONFIGUPDATER));
 
         logd("testCarrierRoamingConfigUpdate: grant satellite permission");
         grantSatellitePermission();
 
-        sTestSubIDForCarrierSatellite = getDefaultActiveSubIdForSatelliteTest();
-        logd(
-                "testCarrierRoamingConfigUpdate: sub_id with carrier satellite:"
-                        + sTestSubIDForCarrierSatellite);
-        if (sTestSubIDForCarrierSatellite == SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+        logd("testCarrierRoamingConfigUpdate: sub_id with carrier satellite:" + sNtnOnlySubId);
+        if (sNtnOnlySubId == SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
             logd("testCarrierRoamingConfigUpdate: no sub_id with carrier satellite, skip the test");
             return;
         }
@@ -4832,11 +4577,12 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         bundle.putInt(
                 CarrierConfigManager.KEY_SATELLITE_DATA_SUPPORT_MODE_INT,
                 CarrierConfigManager.SATELLITE_DATA_SUPPORT_ALL);
-        overrideCarrierConfig(sTestSubIDForCarrierSatellite, bundle);
+        overrideCarrierConfig(sNtnOnlySubId, bundle);
 
         // simulate v21 config update
         logd("testCarrierRoamingConfigUpdate: simulate v21 config update");
         assertTrue(
+                "Failed to update telephony config",
                 sMockSatelliteServiceManager.updateTelephonyConfig(
                         TEST_V21_CONFIG_DATA_CONTENT_LOCAL_URI,
                         TEST_V21_CONFIG_DATA_METADATA_LOCAL_URI));
@@ -4845,6 +4591,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                 "testCarrierRoamingConfigUpdate: wait for v21 config update and assert"
                         + " maxAllowedDataMode to be SATELLITE_DATA_SUPPORT_BANDWIDTH_CONSTRAINED");
         assertTrue(
+                "Timed out waiting for data mode change",
                 waitUntilDataModeChangedTo(
                         CarrierConfigManager.SATELLITE_DATA_SUPPORT_BANDWIDTH_CONSTRAINED,
                         TIMEOUT));
@@ -4852,6 +4599,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         // simulate v22 config update
         logd("testCarrierRoamingConfigUpdate: simulate v22 config update");
         assertTrue(
+                "Failed to update telephony config",
                 sMockSatelliteServiceManager.updateTelephonyConfig(
                         TEST_V22_CONFIG_DATA_CONTENT_LOCAL_URI,
                         TEST_V22_CONFIG_DATA_METADATA_LOCAL_URI));
@@ -4859,12 +4607,14 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                 "testCarrierRoamingConfigUpdate: wait for v22 config update and assert"
                         + " maxAllowedDataMode to be SATELLITE_DATA_SUPPORT_ALL");
         assertTrue(
+                "Timed out waiting for data mode change",
                 waitUntilDataModeChangedTo(
                         CarrierConfigManager.SATELLITE_DATA_SUPPORT_ALL, TIMEOUT));
 
         // simulate v23 config update
         logd("testCarrierRoamingConfigUpdate: simulate v23 config update");
         assertTrue(
+                "Failed to update telephony config",
                 sMockSatelliteServiceManager.updateTelephonyConfig(
                         TEST_V23_CONFIG_DATA_CONTENT_LOCAL_URI,
                         TEST_V23_CONFIG_DATA_METADATA_LOCAL_URI));
@@ -4872,6 +4622,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                 "testCarrierRoamingConfigUpdate: wait for v23 config update and assert"
                         + " maxAllowedDataMode to be SATELLITE_DATA_SUPPORT_ONLY_RESTRICTED");
         assertTrue(
+                "Timed out waiting for data mode change",
                 waitUntilDataModeChangedTo(
                         CarrierConfigManager.SATELLITE_DATA_SUPPORT_ONLY_RESTRICTED, TIMEOUT));
     }
@@ -4880,8 +4631,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
             throws Exception {
         long startTime = System.currentTimeMillis();
         while (System.currentTimeMillis() - startTime < timeout) {
-            int currentDataMode =
-                    sSatelliteManager.getSatelliteDataSupportMode(sTestSubIDForCarrierSatellite);
+            int currentDataMode = sSatelliteManager.getSatelliteDataSupportMode(sNtnOnlySubId);
             logd(
                     "waitUntilDataModeChangedTo: expectedDataMode: "
                             + expectedDataMode
@@ -4923,9 +4673,20 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         InputStream inputStream = null;
         BufferedReader reader = null;
         try {
-            // Open the raw resource file
-            inputStream =
-                    context.getResources().openRawResource(R.raw.satellite_country_coordinates);
+            int rawResId =
+                    context.getResources()
+                            .getIdentifier(
+                                    "satellite_country_coordinates",
+                                    "raw",
+                                    context.getPackageName());
+            if (rawResId == 0) {
+                loge(
+                        "getLocationsPerCountryConfiguredForCts: Raw resource not found for"
+                                + " satellite_country_coordinates");
+                return locationsPerCountryMap;
+            }
+            inputStream = context.getResources().openRawResource(rawResId);
+
             reader = new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8));
             StringBuilder stringBuilder = new StringBuilder();
             String line;
@@ -5002,6 +4763,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         logd("testSatelliteAccessControllerCheckDeviceConfiguration");
         // Get rid of the overridden test satellite configs, as we are going
         // to use actual on-device and ota'd satellite configs in this test.
+        assumeSatelliteConfigFilesExistAndFailIfMisconfigured();
         resetSatelliteAccessControlOverlayConfigs();
         grantSatellitePermission();
 
@@ -5075,28 +4837,32 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                         getContext().getMainExecutor(), allowStateCallback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResultAllowState);
         assertTrue(
+                "Timed out waiting for satellite access configuration changed event",
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
         assertNull(allowStateCallback.getSatelliteAccessConfiguration());
         allowStateCallback.drainPermits();
         Pair<SatelliteAccessConfiguration, Integer> resultReceiver =
                 requestSatelliteAccessConfigurationForCurrentLocation();
+
         SatelliteAccessConfiguration queriedSatelliteAccessConfiguration = resultReceiver.first;
         assertNull(queriedSatelliteAccessConfiguration);
         assertEquals(SATELLITE_RESULT_NO_RESOURCES, (int) resultReceiver.second);
 
         // Test access controller using on-device data with old format geofence data. no satellite
         // access configuration file.
-        assertTrue(sMockSatelliteServiceManager.setSatelliteAccessControlOverlayConfigs(false, true,
-                SATELLITE_S2_FILE, TimeUnit.MINUTES.toNanos(10), "US", null));
+        assertTrue(
+                "Failed to set satellite access control overlay configs",
+                sMockSatelliteServiceManager.setSatelliteAccessControlOverlayConfigs(
+                        false, true, SATELLITE_S2_FILE, TimeUnit.MINUTES.toNanos(10), "US", null));
         grantSatellitePermission();
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
         long registerResult = sSatelliteManager.registerForModemStateChanged(
                 getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         if (isSatelliteEnabled()) {
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertFalse(isSatelliteEnabled());
         }
 
@@ -5116,7 +4882,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
         assertFalse(isSatelliteEnabled());
         requestSatelliteEnabled(true);
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
         callback.clearModemStates();
         // Set current location to Hawaii, where is not supported from old geofence data.
@@ -5124,6 +4890,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         verifyIsSatelliteAllowed(false);
         // Notification with null object comes as region changed from allowed to not allowed.
         assertTrue(
+                "Timed out waiting for satellite access configuration changed event",
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
         notifiedSatelliteAccessConfiguration = allowStateCallback.getSatelliteAccessConfiguration();
         assertNull(notifiedSatelliteAccessConfiguration);
@@ -5132,7 +4899,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         assertNull(queriedSatelliteAccessConfiguration);
 
         // Satellite is disabled because satellite is not allowed for current region.
-        assertTrue(callback.waitUntilModemOff());
+        assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
         assertFalse(isSatelliteEnabled());
 
         // Enable will fail because satellite is not allowed
@@ -5160,7 +4927,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         // Satellite is allowed but no satellite access configuration is available.
         verifyIsSatelliteAllowed(true);
         requestSatelliteEnabled(true);
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
         allowStateCallback.drainPermits();
         callback.clearModemStates();
@@ -5169,6 +4936,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         verifyIsSatelliteAllowed(false);
         // Notification with null configuration comes as region changed from allowed to not allowed
         assertTrue(
+                "Timed out waiting for satellite access configuration changed event",
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, timeOut));
         notifiedSatelliteAccessConfiguration = allowStateCallback.getSatelliteAccessConfiguration();
         assertNull(notifiedSatelliteAccessConfiguration);
@@ -5177,7 +4945,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         assertNull(queriedSatelliteAccessConfiguration);
 
         // Satellite is disabled because satellite is not allowed for current region.
-        assertTrue(callback.waitUntilModemOff());
+        assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
         assertFalse(isSatelliteEnabled());
 
         revokeSatellitePermission();
@@ -5189,16 +4957,15 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         logd("testGetAggregateSatellitePlmnListForCarrier");
         grantSatellitePermission();
         beforeSatelliteForCarrierTest();
-        @SatelliteManager.SatelliteResult int expectedSuccess =
-                SatelliteManager.SATELLITE_RESULT_SUCCESS;
+        @SatelliteManager.SatelliteResult
+        int expectedSuccess = SatelliteManager.SATELLITE_RESULT_SUCCESS;
 
         List<String> allSatellitePlmnListBeforeCarrierConfigOverride = getAllSatellitePlmnList();
 
         /* Test when satellite is supported in the carrier config */
         setSatelliteErrorBasedOnHalVersion(expectedSuccess);
         PersistableBundle bundle = new PersistableBundle();
-        bundle.putBoolean(
-                CarrierConfigManager.KEY_SATELLITE_ATTACH_SUPPORTED_BOOL, true);
+        bundle.putBoolean(CarrierConfigManager.KEY_SATELLITE_ATTACH_SUPPORTED_BOOL, true);
         PersistableBundle plmnBundle = new PersistableBundle();
         int[] intArray1 = {3, 5};
         int[] intArray2 = {3};
@@ -5207,18 +4974,20 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         bundle.putPersistableBundle(
                 CarrierConfigManager.KEY_CARRIER_SUPPORTED_SATELLITE_SERVICES_PER_PROVIDER_BUNDLE,
                 plmnBundle);
-        overrideCarrierConfig(sTestSubIDForCarrierSatellite, bundle);
+        overrideCarrierConfig(sNtnOnlySubId, bundle);
 
         ArrayList<String> expectedCarrierPlmnList = new ArrayList<>();
         expectedCarrierPlmnList.add("123411");
         expectedCarrierPlmnList.add("123412");
-        assertTrue(waitForEventOnSetSatellitePlmn(1));
+        assertTrue(
+                "Timed out waiting for the set satellite PLMN event",
+                waitForEventOnSetSatellitePlmn(1));
         List<String> carrierPlmnList = getCarrierPlmnList();
         assertNotNull(carrierPlmnList);
         assertEquals(expectedCarrierPlmnList, carrierPlmnList);
 
-        List<String> aggregatedPlmnList = sSatelliteManager.getSatellitePlmnsForCarrier(
-                sTestSubIDForCarrierSatellite);
+        List<String> aggregatedPlmnList =
+                sSatelliteManager.getSatellitePlmnsForCarrier(sNtnOnlySubId);
         assertEquals(expectedCarrierPlmnList, aggregatedPlmnList);
 
         List<String> satellitePlmnListFromOverlayConfig =
@@ -5234,7 +5003,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         boolean listsAreEqual =
                 expectedAllSatellitePlmnList.containsAll(allSatellitePlmnList)
                         && allSatellitePlmnList.containsAll(expectedAllSatellitePlmnList);
-        assertTrue(listsAreEqual);
+        assertTrue("Expected the lists to be completely equal, but they differ", listsAreEqual);
 
         afterSatelliteForCarrierTest();
         revokeSatellitePermission();
@@ -5244,19 +5013,20 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     public void testSendSatelliteDatagrams_timeout() {
         logd("testSendSatelliteDatagrams_timeout");
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
         SatelliteTransmissionUpdateCallbackTest callback =
                 new SatelliteTransmissionUpdateCallbackTest();
-        sSatelliteManager.startTransmissionUpdates(getContext().getMainExecutor(),
-                resultListener::offer, callback);
+        sSatelliteManager.startTransmissionUpdates(
+                getContext().getMainExecutor(), resultListener::offer, callback);
         Integer errorCode;
         try {
             errorCode = resultListener.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSendSatelliteDatagrams_timeout: Got InterruptedException in waiting"
-                    + " for the sendDatagram result code");
+            fail(
+                    "testSendSatelliteDatagrams_timeout: Got InterruptedException in waiting"
+                            + " for the sendDatagram result code");
             return;
         }
         assertNotNull(errorCode);
@@ -5270,8 +5040,8 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         // Wait to process datagrams so that the send request will time out.
         sMockSatelliteServiceManager.setWaitToSend(true);
         // Override the sending timeout duration to 1 second
-        sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(false,
-                DatagramController.TIMEOUT_TYPE_WAIT_FOR_DATAGRAM_SENDING_RESPONSE, 1000);
+        sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(
+                false, DatagramController.TIMEOUT_TYPE_WAIT_FOR_DATAGRAM_SENDING_RESPONSE, 1000);
 
         LinkedBlockingQueue<Integer> resultListener1 = new LinkedBlockingQueue<>(1);
         sSatelliteManager.sendDatagram(
@@ -5280,26 +5050,37 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                 true,
                 getContext().getMainExecutor(),
                 resultListener1::offer);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
+        assertTrue(
+                "Timed out waiting for send satellite datagram event",
+                sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
 
-        assertTrue(callback.waitUntilOnSendDatagramStateChanged(3));
-        assertThat(callback.getSendDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
-                        1, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertThat(callback.getSendDatagramStateChange(1)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_FAILED,
-                        1, SatelliteManager.SATELLITE_RESULT_MODEM_TIMEOUT));
-        assertThat(callback.getSendDatagramStateChange(2)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
-                        0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertTrue(
+                "Timed out waiting for send datagram state change",
+                callback.waitUntilOnSendDatagramStateChanged(3));
+        assertThat(callback.getSendDatagramStateChange(0))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SENDING,
+                                1,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
+        assertThat(callback.getSendDatagramStateChange(1))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_SEND_FAILED,
+                                1,
+                                SatelliteManager.SATELLITE_RESULT_MODEM_TIMEOUT));
+        assertThat(callback.getSendDatagramStateChange(2))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
+                                0,
+                                SatelliteManager.SATELLITE_RESULT_SUCCESS));
         try {
             errorCode = resultListener1.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
-            fail("testSendSatelliteDatagrams_timeout: Got InterruptedException in waiting"
-                    + " for the sendDatagram result code");
+            fail(
+                    "testSendSatelliteDatagrams_timeout: Got InterruptedException in waiting"
+                            + " for the sendDatagram result code");
             return;
         }
         assertNotNull(errorCode);
@@ -5313,25 +5094,25 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         assertFalse(callback.waitUntilOnSendDatagramStateChanged(1));
 
         // Restore the timeout duration
-        sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(true,
-                DatagramController.TIMEOUT_TYPE_WAIT_FOR_DATAGRAM_SENDING_RESPONSE, 0);
+        sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(
+                true, DatagramController.TIMEOUT_TYPE_WAIT_FOR_DATAGRAM_SENDING_RESPONSE, 0);
     }
 
     @Test
     public void testRequestSatelliteEnabled_timeout() {
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         logd("testRequestSatelliteEnabled_timeout: starting...");
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
         long registerResult = sSatelliteManager.registerForModemStateChanged(
                 getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         if (isSatelliteEnabled()) {
             logd("testRequestSatelliteEnabled_timeout: disabling satellite...");
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
             assertFalse(isSatelliteEnabled());
             callback.clearModemStates();
@@ -5339,18 +5120,23 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
         sMockSatelliteServiceManager.setShouldRespondTelephony(false);
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 100));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        false, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 100));
 
         // Time out to enable satellite
         logd("testRequestSatelliteEnabled_timeout: enabling satellite...");
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         int result = requestSatelliteEnabledWithResult(true, TIMEOUT);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
         assertEquals(SatelliteManager.SATELLITE_RESULT_MODEM_TIMEOUT, result);
-        assertTrue(callback.waitUntilResult(2));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
         assertEquals(2, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
+        assertEquals(
+                SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.getModemState(1));
         assertFalse(isSatelliteEnabled());
@@ -5358,31 +5144,38 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         // Respond to the above enable request. Telephony should ignore the event.
         logd("testRequestSatelliteEnabled_timeout: Responding the enabling request...");
         callback.clearModemStates();
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(true,
-                MockSatelliteService.NOT_UPDATED_SATELLITE_MODEM_STATE));
+        assertTrue(
+                "Failed to respond to request satellite enabled",
+                sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
+                        true, MockSatelliteService.NOT_UPDATED_SATELLITE_MODEM_STATE));
         assertFalse(callback.waitUntilResult(1));
         assertFalse(isSatelliteEnabled());
 
         // Restore the original states
         sMockSatelliteServiceManager.setShouldRespondTelephony(true);
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        true, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
 
         // Successfully enable satellite
         logd("testRequestSatelliteEnabled_timeout: enabling satellite...");
         callback.clearModemStates();
         requestSatelliteEnabled(true);
-        assertTrue(callback.waitUntilResult(2));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
         assertEquals(2, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
+        assertEquals(
+                SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE, callback.getModemState(1));
 
         sMockSatelliteServiceManager.setShouldRespondTelephony(false);
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 500));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        false, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 500));
 
         // Time out to disable satellite. Telephony should respond SATELLITE_RESULT_MODEM_TIMEOUT to
         // clients and stay in SATELLITE_MODEM_STATE_OUT_OF_SERVICE as satellite disable request
@@ -5391,26 +5184,32 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         callback.clearModemStates();
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         result = requestSatelliteEnabledWithResult(false, TIMEOUT);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
         assertEquals(SatelliteManager.SATELLITE_RESULT_MODEM_TIMEOUT, result);
-        assertTrue(callback.waitUntilResult(2));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.modemState);
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
         // Respond to the above disable request. Telephony should ignore the event.
         logd("testRequestSatelliteEnabled_timeout: Responding the disabling request...");
         callback.clearModemStates();
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(false,
-                MockSatelliteService.NOT_UPDATED_SATELLITE_MODEM_STATE));
+        assertTrue(
+                "Failed to respond to request satellite enabled",
+                sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
+                        false, MockSatelliteService.NOT_UPDATED_SATELLITE_MODEM_STATE));
         assertFalse(callback.waitUntilResult(1));
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
         // Restore the original states
         sSatelliteManager.unregisterForModemStateChanged(callback);
         sMockSatelliteServiceManager.setShouldRespondTelephony(true);
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        true, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
         revokeSatellitePermission();
     }
 
@@ -5425,36 +5224,44 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          * 4) Satellite should move to OFF state and the enable request should be aborted
          */
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         logd("testRequestSatelliteEnabled_EnableDisable_NoResponseForEnable: starting...");
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
         long registerResult = sSatelliteManager.registerForModemStateChanged(
                 getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         if (isSatelliteEnabled()) {
-            logd("testRequestSatelliteEnabled_EnableDisable_NoResponseForEnable: disabling "
-                    + "satellite... (1)");
+            logd(
+                    "testRequestSatelliteEnabled_EnableDisable_NoResponseForEnable: disabling "
+                            + "satellite... (1)");
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
             assertFalse(isSatelliteEnabled());
             callback.clearModemStates();
         }
 
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, WAIT_FOREVER_TIMEOUT_MILLIS));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        false,
+                        TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE,
+                        WAIT_FOREVER_TIMEOUT_MILLIS));
 
         // Move to enabling state
-        logd("testRequestSatelliteEnabled_EnableDisable_NoResponseForEnable: enabling "
-                + "satellite... (2)");
+        logd(
+                "testRequestSatelliteEnabled_EnableDisable_NoResponseForEnable: enabling "
+                        + "satellite... (2)");
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         LinkedBlockingQueue<Integer> enableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(true, false, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
@@ -5462,20 +5269,26 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
         // Restore the original states
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        true, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
 
         // Successfully disable satellite while enabling is in progress. No response for enable
         // request from modem
-        logd("testRequestSatelliteEnabled_EnableDisable_NoResponseForEnable: disabling "
-                + "satellite... (3)");
+        logd(
+                "testRequestSatelliteEnabled_EnableDisable_NoResponseForEnable: disabling "
+                        + "satellite... (3)");
         callback.clearModemStates();
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         requestSatelliteEnabled(false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(2));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
         assertEquals(2, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
+        assertEquals(
+                SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
                 callback.getModemState(0));
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.getModemState(1));
         assertFalse(isSatelliteEnabled());
@@ -5485,8 +5298,10 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         // Restore the original states
         sSatelliteManager.unregisterForModemStateChanged(callback);
         sMockSatelliteServiceManager.setShouldRespondTelephony(true);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        true, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
         sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
         revokeSatellitePermission();
     }
@@ -5502,78 +5317,97 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          * 5) Satellite should move to OFF state
          */
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         logd("testRequestSatelliteEnabled_EnableDisable_SuccessfulResponseForEnable: starting...");
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
         long registerResult = sSatelliteManager.registerForModemStateChanged(
                 getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         if (isSatelliteEnabled()) {
-            logd("testRequestSatelliteEnabled_EnableDisable_SuccessfulResponseForEnable: disabling"
-                    + " satellite... (1)");
+            logd(
+                    "testRequestSatelliteEnabled_EnableDisable_SuccessfulResponseForEnable:"
+                            + " disabling satellite... (1)");
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
             assertFalse(isSatelliteEnabled());
             callback.clearModemStates();
         }
 
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, WAIT_FOREVER_TIMEOUT_MILLIS));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        false,
+                        TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE,
+                        WAIT_FOREVER_TIMEOUT_MILLIS));
 
         // Move to enabling state
-        logd("testRequestSatelliteEnabled_EnableDisable_SuccessfulResponseForEnable: enabling"
-                + " satellite... (2)");
+        logd(
+                "testRequestSatelliteEnabled_EnableDisable_SuccessfulResponseForEnable: enabling"
+                        + " satellite... (2)");
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         LinkedBlockingQueue<Integer> enableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(true, false, false);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
         assertFalse(isSatelliteEnabled());
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
 
         // Disable satellite while enabling is in progress
-        logd("testRequestSatelliteEnabled_EnableDisable_SuccessfulResponseForEnable: disabling"
-                + " satellite... (3)");
+        logd(
+                "testRequestSatelliteEnabled_EnableDisable_SuccessfulResponseForEnable: disabling"
+                        + " satellite... (3)");
         callback.clearModemStates();
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         LinkedBlockingQueue<Integer> disableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(false, false, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
                 callback.getModemState(0));
 
         // Send a successful response for the enable request
-        logd("testRequestSatelliteEnabled_EnableDisable_SuccessfulResponseForEnable: responding to"
-                + " the enable request... (4)");
+        logd(
+                "testRequestSatelliteEnabled_EnableDisable_SuccessfulResponseForEnable: responding"
+                        + " to the enable request... (4)");
         callback.clearModemStates();
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(true,
-                SatelliteModemState.SATELLITE_MODEM_STATE_OUT_OF_SERVICE));
+        assertTrue(
+                "Failed to respond to request satellite enabled",
+                sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
+                        true, SatelliteModemState.SATELLITE_MODEM_STATE_OUT_OF_SERVICE));
         assertResult(enableResult, SATELLITE_RESULT_SUCCESS);
 
         // Send a successful response for the disable request
-        logd("testRequestSatelliteEnabled_EnableDisable_SuccessfulResponseForEnable: responding to"
-                + " the disable request... (5)");
+        logd(
+                "testRequestSatelliteEnabled_EnableDisable_SuccessfulResponseForEnable: responding"
+                        + " to the disable request... (5)");
         callback.clearModemStates();
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(false,
-                SatelliteModemState.SATELLITE_MODEM_STATE_OFF));
+        assertTrue(
+                "Failed to respond to request satellite enabled",
+                sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
+                        false, SatelliteModemState.SATELLITE_MODEM_STATE_OFF));
         assertResult(disableResult, SATELLITE_RESULT_SUCCESS);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.getModemState(0));
         assertFalse(isSatelliteEnabled());
 
         // Restore the original states
         sSatelliteManager.unregisterForModemStateChanged(callback);
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        true, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
         sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
         revokeSatellitePermission();
     }
@@ -5591,80 +5425,99 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          *    OFF state
          */
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         logd("testRequestSatelliteEnabled_EnableDisable_LateResponseForEnable: starting...");
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
         long registerResult = sSatelliteManager.registerForModemStateChanged(
                 getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         if (isSatelliteEnabled()) {
-            logd("testRequestSatelliteEnabled_EnableDisable_LateResponseForEnable: disabling"
-                    + " satellite... (1)");
+            logd(
+                    "testRequestSatelliteEnabled_EnableDisable_LateResponseForEnable: disabling"
+                            + " satellite... (1)");
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
             assertFalse(isSatelliteEnabled());
             callback.clearModemStates();
         }
 
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, WAIT_FOREVER_TIMEOUT_MILLIS));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        false,
+                        TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE,
+                        WAIT_FOREVER_TIMEOUT_MILLIS));
 
         // Move to enabling state
-        logd("testRequestSatelliteEnabled_EnableDisable_LateResponseForEnable: enabling"
-                + " satellite... (2)");
+        logd(
+                "testRequestSatelliteEnabled_EnableDisable_LateResponseForEnable: enabling"
+                        + " satellite... (2)");
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         LinkedBlockingQueue<Integer> enableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(true, false, false);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
         assertFalse(isSatelliteEnabled());
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
 
         // Disable satellite while enabling is in progress
-        logd("testRequestSatelliteEnabled_EnableDisable_LateResponseForEnable: disabling"
-                + " satellite... (3)");
+        logd(
+                "testRequestSatelliteEnabled_EnableDisable_LateResponseForEnable: disabling"
+                        + " satellite... (3)");
         callback.clearModemStates();
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         LinkedBlockingQueue<Integer> disableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(false, false, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
                 callback.getModemState(0));
 
         // Send a successful response for the disable request
-        logd("testRequestSatelliteEnabled_EnableDisable_LateResponseForEnable: responding to"
-                + " the disable request... (4)");
+        logd(
+                "testRequestSatelliteEnabled_EnableDisable_LateResponseForEnable: responding to"
+                        + " the disable request... (4)");
         callback.clearModemStates();
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(false,
-                SatelliteModemState.SATELLITE_MODEM_STATE_OFF));
+        assertTrue(
+                "Failed to respond to request satellite enabled",
+                sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
+                        false, SatelliteModemState.SATELLITE_MODEM_STATE_OFF));
         assertResult(disableResult, SATELLITE_RESULT_SUCCESS);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.getModemState(0));
         assertFalse(isSatelliteEnabled());
         // The enable request right before the disable request should have been aborted
         assertResult(enableResult, SATELLITE_RESULT_REQUEST_ABORTED);
 
         // Send a successful response for the enable request
-        logd("testRequestSatelliteEnabled_EnableDisable_LateResponseForEnable: responding to"
-                + " the enable request... (5)");
+        logd(
+                "testRequestSatelliteEnabled_EnableDisable_LateResponseForEnable: responding to"
+                        + " the enable request... (5)");
         callback.clearModemStates();
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(true,
-                MockSatelliteService.NOT_UPDATED_SATELLITE_MODEM_STATE));
+        assertTrue(
+                "Failed to respond to request satellite enabled",
+                sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
+                        true, MockSatelliteService.NOT_UPDATED_SATELLITE_MODEM_STATE));
         assertFalse(isSatelliteEnabled());
 
         // Restore the original states
         sSatelliteManager.unregisterForModemStateChanged(callback);
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        true, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
         sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
         revokeSatellitePermission();
     }
@@ -5682,175 +5535,100 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          * 7) Satellite should move to OFF state
          */
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         logd("testRequestSatelliteEnabled_EnableDisable_FailureResponseForEnable: starting...");
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
         long registerResult = sSatelliteManager.registerForModemStateChanged(
                 getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         if (isSatelliteEnabled()) {
-            logd("testRequestSatelliteEnabled_EnableDisable_FailureResponseForEnable: disabling"
-                    + " satellite... (1)");
+            logd(
+                    "testRequestSatelliteEnabled_EnableDisable_FailureResponseForEnable: disabling"
+                            + " satellite... (1)");
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
             assertFalse(isSatelliteEnabled());
             callback.clearModemStates();
         }
 
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, WAIT_FOREVER_TIMEOUT_MILLIS));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        false,
+                        TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE,
+                        WAIT_FOREVER_TIMEOUT_MILLIS));
 
         // Move to enabling state
-        logd("testRequestSatelliteEnabled_EnableDisable_FailureResponseForEnable: enabling"
-                + " satellite... (2)");
+        logd(
+                "testRequestSatelliteEnabled_EnableDisable_FailureResponseForEnable: enabling"
+                        + " satellite... (2)");
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         LinkedBlockingQueue<Integer> enableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(true, false, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
         assertFalse(isSatelliteEnabled());
 
         // Disable satellite while enabling is in progress
-        logd("testRequestSatelliteEnabled_EnableDisable_FailureResponseForEnable: disabling"
-                + " satellite... (3)");
+        logd(
+                "testRequestSatelliteEnabled_EnableDisable_FailureResponseForEnable: disabling"
+                        + " satellite... (3)");
         callback.clearModemStates();
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         LinkedBlockingQueue<Integer> disableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(false, false, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
                 callback.getModemState(0));
 
         // Send a failure response for the enable request
-        logd("testRequestSatelliteEnabled_EnableDisable_FailureResponseForEnable: responding to"
-                + " the enable request... (4)");
+        logd(
+                "testRequestSatelliteEnabled_EnableDisable_FailureResponseForEnable: responding to"
+                        + " the enable request... (4)");
         callback.clearModemStates();
         sMockSatelliteServiceManager.setErrorCode(SatelliteResult.SATELLITE_RESULT_REQUEST_ABORTED);
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(true,
-                MockSatelliteService.NOT_UPDATED_SATELLITE_MODEM_STATE));
+        assertTrue(
+                "Failed to respond to request satellite enabled",
+                sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
+                        true, MockSatelliteService.NOT_UPDATED_SATELLITE_MODEM_STATE));
         assertResult(enableResult, SATELLITE_RESULT_REQUEST_ABORTED);
 
         // Send a successful response for the disable request
-        logd("testRequestSatelliteEnabled_EnableDisable_FailureResponseForEnable: responding to"
-                + " the disable request... (5)");
+        logd(
+                "testRequestSatelliteEnabled_EnableDisable_FailureResponseForEnable: responding to"
+                        + " the disable request... (5)");
         callback.clearModemStates();
         sMockSatelliteServiceManager.setErrorCode(SatelliteResult.SATELLITE_RESULT_SUCCESS);
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(false,
-                SatelliteModemState.SATELLITE_MODEM_STATE_OFF));
+        assertTrue(
+                "Failed to respond to request satellite enabled",
+                sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
+                        false, SatelliteModemState.SATELLITE_MODEM_STATE_OFF));
         assertResult(disableResult, SATELLITE_RESULT_SUCCESS);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.getModemState(0));
         assertFalse(isSatelliteEnabled());
 
         // Restore the original states
         sSatelliteManager.unregisterForModemStateChanged(callback);
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        true, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
         sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
-        revokeSatellitePermission();
-    }
-
-    @Test
-    public void testRequestSatelliteEnabled_OffToDemoToP2p_SuccessfulResponse() {
-        /*
-         * Test scenario:
-         * 1) Enable request with demo mode
-         * 2) Satellite should move to ENABLING state
-         * 3) Enable request with P2P mode
-         * 4) Successful response from modem for the first enable request
-         * 5) Satellite should move to NOT_CONNECTED state and in demo mode
-         * 6) Successful response from modem for the second enable request
-         * 7) Satellite should stay at NOT_CONNECTED state and in P2P mode
-         */
-        updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.NB_IOT_NTN}, true);
-        grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
-
-        logd("testRequestSatelliteEnabled_OffToDemoToP2p_SuccessfulResponse: starting...");
-        SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
-        long registerResult =
-                sSatelliteManager.registerForModemStateChanged(
-                        getContext().getMainExecutor(), callback);
-        assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
-        if (isSatelliteEnabled()) {
-            logd("testRequestSatelliteEnabled_OffToDemoToP2p_SuccessfulResponse: disabling"
-                    + " satellite... (1)");
-            requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
-            assertFalse(isSatelliteEnabled());
-            callback.clearModemStates();
-        }
-
-        sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, WAIT_FOREVER_TIMEOUT_MILLIS));
-
-        // Move to enabling state
-        logd("testRequestSatelliteEnabled_OffToDemoToP2p_SuccessfulResponse: enabling"
-                + " satellite with demo mode... (2)");
-        sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
-        LinkedBlockingQueue<Integer> firstEnableResult =
-                requestSatelliteEnabledWithoutWaitingForResult(true, true, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
-        assertEquals(1, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
-                callback.getModemState(0));
-        assertFalse(isSatelliteEnabled());
-
-        // Change to real mode while enabling demo mode is in progress
-        logd("testRequestSatelliteEnabled_OffToDemoToP2p_SuccessfulResponse: updating to real mode"
-                + " ... (3)");
-        callback.clearModemStates();
-        LinkedBlockingQueue<Integer> secondEnableResult =
-                requestSatelliteEnabledWithoutWaitingForResult(true, false, false);
-        // Wait for some time to make sure SatelliteController receive the second request
-        waitFor(500);
-
-        // Send a successful response for the first enable request
-        logd("testRequestSatelliteEnabled_OffToDemoToP2p_SuccessfulResponse: responding to"
-                + " the first enable request... (4)");
-        sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
-        callback.clearModemStates();
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(true,
-                SatelliteModemState.SATELLITE_MODEM_STATE_OUT_OF_SERVICE));
-        assertResult(firstEnableResult, SATELLITE_RESULT_SUCCESS);
-        assertTrue(callback.waitUntilResult(1));
-        assertEquals(
-                SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.getModemState(0));
-        assertTrue(isSatelliteEnabled());
-        verifyDemoMode(true);
-        // The second enable request should be pushed to modem now
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-
-        // Send a successful response for the second enable request
-        logd("testRequestSatelliteEnabled_OffToDemoToP2p_SuccessfulResponse: responding to"
-                + " the second enable request... (5)");
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(true,
-                MockSatelliteService.NOT_UPDATED_SATELLITE_MODEM_STATE));
-        assertResult(secondEnableResult, SATELLITE_RESULT_SUCCESS);
-        assertTrue(isSatelliteEnabled());
-        verifyDemoMode(false);
-
-        // Restore the original states
-        sSatelliteManager.unregisterForModemStateChanged(callback);
-        sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
-        sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
-        updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.PROPRIETARY}, false);
         revokeSatellitePermission();
     }
 
@@ -5860,13 +5638,18 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         if (!shouldTestSatelliteWithMockService()) {
             return;
         }
-        assumeTrue(sMockSatelliteServiceManager != null);
+        assumeTrue(
+                "MockSatelliteServiceManager is null but expected not null",
+                sMockSatelliteServiceManager != null);
         grantSatellitePermission();
         logd(
                 "testSatelliteLocationSettingsEnabledDisabled: "
                         + "resetSatelliteAccessControlOverlayConfigs");
+        assumeSatelliteConfigFilesExistAndFailIfMisconfigured();
         resetSatelliteAccessControlOverlayConfigs();
+
         assertTrue(
+                "Failed to set satellite controller timeout duration",
                 sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
                         true, TIMEOUT_TYPE_LAST_EMERGENCY_CALL_TIME, 0));
         grantSatellitePermission();
@@ -5879,6 +5662,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResultAllowState);
         assertTrue(
+                "Timed out waiting for satellite access configuration changed event",
                 allowStateCallback.waitUntilSatelliteAccessConfigurationChangedEvent(1, TIMEOUT));
         allowStateCallback.waitUntilResult(1);
         SatelliteAccessConfiguration notifiedSatelliteAccessConfiguration =
@@ -5904,6 +5688,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
         logd("testSatelliteLocationSettingsEnabledDisabled: enable cache");
         assertTrue(
+                "Failed to set satellite communication allowed for current location cache",
                 sMockSatelliteServiceManager
                         .setIsSatelliteCommunicationAllowedForCurrentLocationCache("enable"));
 
@@ -5938,6 +5723,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
         logd("testSatelliteLocationSettingsEnabledDisabled: disable cache");
         assertTrue(
+                "Failed to set satellite communication allowed for current location cache",
                 sMockSatelliteServiceManager
                         .setIsSatelliteCommunicationAllowedForCurrentLocationCache("disable"));
     }
@@ -5953,44 +5739,53 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          * 5) Satellite should move to OFF state and the second enable request should be aborted
          */
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         logd("testRequestSatelliteEnabled_OffToDemoToP2p_FailureResponse: starting...");
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
         long registerResult = sSatelliteManager.registerForModemStateChanged(
                 getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         if (isSatelliteEnabled()) {
-            logd("testRequestSatelliteEnabled_OffToDemoToP2p_FailureResponse: disabling"
-                    + " satellite... (1)");
+            logd(
+                    "testRequestSatelliteEnabled_OffToDemoToP2p_FailureResponse: disabling"
+                            + " satellite... (1)");
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
             assertFalse(isSatelliteEnabled());
             callback.clearModemStates();
         }
 
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, WAIT_FOREVER_TIMEOUT_MILLIS));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        false,
+                        TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE,
+                        WAIT_FOREVER_TIMEOUT_MILLIS));
 
         // Move to enabling state
-        logd("testRequestSatelliteEnabled_OffToDemoToP2p_FailureResponse: enabling"
-                + " satellite with demo mode... (2)");
+        logd(
+                "testRequestSatelliteEnabled_OffToDemoToP2p_FailureResponse: enabling"
+                        + " satellite with demo mode... (2)");
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         LinkedBlockingQueue<Integer> firstEnableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(true, true, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
         assertFalse(isSatelliteEnabled());
 
         // Change to real mode while enabling demo mode is in progress
-        logd("testRequestSatelliteEnabled_OffToDemoToP2p_FailureResponse: updating to real mode"
-                + " ... (3)");
+        logd(
+                "testRequestSatelliteEnabled_OffToDemoToP2p_FailureResponse: updating to real mode"
+                        + " ... (3)");
         callback.clearModemStates();
         LinkedBlockingQueue<Integer> secondEnableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(true, false, false);
@@ -5998,14 +5793,17 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         waitFor(500);
 
         // Send a failure response for the first enable request
-        logd("testRequestSatelliteEnabled_OffToDemoToP2p_FailureResponse: responding to"
-                + " the first enable request... (4)");
+        logd(
+                "testRequestSatelliteEnabled_OffToDemoToP2p_FailureResponse: responding to"
+                        + " the first enable request... (4)");
         callback.clearModemStates();
         sMockSatelliteServiceManager.setErrorCode(SatelliteResult.SATELLITE_RESULT_MODEM_ERROR);
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(true,
-                MockSatelliteService.NOT_UPDATED_SATELLITE_MODEM_STATE));
+        assertTrue(
+                "Failed to respond to request satellite enabled",
+                sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
+                        true, MockSatelliteService.NOT_UPDATED_SATELLITE_MODEM_STATE));
         assertResult(firstEnableResult, SATELLITE_RESULT_MODEM_ERROR);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.getModemState(0));
         assertResult(secondEnableResult, SATELLITE_RESULT_REQUEST_ABORTED);
         assertFalse(isSatelliteEnabled());
@@ -6014,332 +5812,11 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         sSatelliteManager.unregisterForModemStateChanged(callback);
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
         sMockSatelliteServiceManager.setErrorCode(SatelliteResult.SATELLITE_RESULT_SUCCESS);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        true, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
         sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
-        revokeSatellitePermission();
-    }
-
-    @Test
-    public void testRequestSatelliteEnabled_OffToP2pToEmergency_SuccessfulResponse() {
-        /*
-         * Test scenario:
-         * 1) Enable request with P2P mode
-         * 2) Satellite should move to ENABLING state
-         * 3) Enable request with emergency mode
-         * 4) Successful response from modem for the first enable request
-         * 5) Satellite should move to NOT_CONNECTED state and in P2P mode
-         * 6) Successful response from modem for the second enable request
-         * 7) Satellite should stay at NOT_CONNECTED state and in emergency mode
-         */
-        updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.NB_IOT_NTN}, true);
-        grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
-
-        logd("testRequestSatelliteEnabled_OffToP2pToEmergency_SuccessfulResponse: starting...");
-        SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
-        long registerResult = sSatelliteManager.registerForModemStateChanged(
-                getContext().getMainExecutor(), callback);
-        assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
-        if (isSatelliteEnabled()) {
-            logd("testRequestSatelliteEnabled_OffToP2pToEmergency_SuccessfulResponse: disabling"
-                    + " satellite... (1)");
-            requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
-            assertFalse(isSatelliteEnabled());
-            callback.clearModemStates();
-        }
-
-        sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, WAIT_FOREVER_TIMEOUT_MILLIS));
-
-        // Move to enabling state
-        logd("testRequestSatelliteEnabled_OffToP2pToEmergency_SuccessfulResponse: enabling"
-                + " satellite for P2P SMS... (2)");
-        sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
-        LinkedBlockingQueue<Integer> firstEnableResult =
-                requestSatelliteEnabledWithoutWaitingForResult(true, false, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
-        assertEquals(1, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
-                callback.getModemState(0));
-        assertFalse(isSatelliteEnabled());
-
-        // Change to real mode while enabling demo mode is in progress
-        logd("testRequestSatelliteEnabled_OffToP2pToEmergency_SuccessfulResponse: updating to "
-                + "emergency mode... (3)");
-        callback.clearModemStates();
-        LinkedBlockingQueue<Integer> secondEnableResult =
-                requestSatelliteEnabledWithoutWaitingForResult(true, false, true);
-        // Wait for some time to make sure SatelliteController receive the second request
-        waitFor(500);
-
-        // Send a successful response for the first enable request
-        logd("testRequestSatelliteEnabled_OffToP2pToEmergency_SuccessfulResponse: responding to"
-                + " the first enable request... (4)");
-        sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
-        callback.clearModemStates();
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(true,
-                SatelliteModemState.SATELLITE_MODEM_STATE_OUT_OF_SERVICE));
-        assertResult(firstEnableResult, SATELLITE_RESULT_SUCCESS);
-        assertTrue(callback.waitUntilResult(1));
-        assertEquals(
-                SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.getModemState(0));
-        assertTrue(isSatelliteEnabled());
-        verifyEmergencyMode(false);
-        // The second enable request should be pushed to modem now
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-
-        // Send a successful response for the second enable request
-        logd("testRequestSatelliteEnabled_OffToP2pToEmergency_SuccessfulResponse: responding to"
-                + " the second enable request... (5)");
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(true,
-                MockSatelliteService.NOT_UPDATED_SATELLITE_MODEM_STATE));
-        assertResult(secondEnableResult, SATELLITE_RESULT_SUCCESS);
-        assertTrue(isSatelliteEnabled());
-        verifyEmergencyMode(true);
-
-        // Restore the original states
-        sSatelliteManager.unregisterForModemStateChanged(callback);
-        sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
-        sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
-        updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.PROPRIETARY}, false);
-        revokeSatellitePermission();
-    }
-
-    @Test
-    public void testRequestSatelliteEnabled_OffToP2pToEmergency_FailureResponse() {
-        /*
-         * Test scenario:
-         * 1) Enable request with P2P mode
-         * 2) Satellite should move to ENABLING state
-         * 3) Enable request with emergency mode
-         * 4) Successful response from modem for the first enable request
-         * 5) Satellite should move to NOT_CONNECTED state and in P2P mode
-         * 6) Failure response from modem for the second enable request
-         * 7) Satellite should stay at NOT_CONNECTED state and in P2P mode
-         */
-        updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.NB_IOT_NTN}, true);
-        grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
-
-        logd("testRequestSatelliteEnabled_OffToP2pToEmergency_FailureResponse: starting...");
-        SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
-        long registerResult = sSatelliteManager.registerForModemStateChanged(
-                getContext().getMainExecutor(), callback);
-        assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
-        if (isSatelliteEnabled()) {
-            logd("testRequestSatelliteEnabled_OffToP2pToEmergency_FailureResponse: disabling"
-                    + " satellite... (1)");
-            requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
-            assertFalse(isSatelliteEnabled());
-            callback.clearModemStates();
-        }
-
-        sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, WAIT_FOREVER_TIMEOUT_MILLIS));
-
-        // Move to enabling state
-        logd("testRequestSatelliteEnabled_OffToP2pToEmergency_FailureResponse: enabling"
-                + " satellite for P2P SMS... (2)");
-        sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
-        LinkedBlockingQueue<Integer> firstEnableResult =
-                requestSatelliteEnabledWithoutWaitingForResult(true, false, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
-        assertEquals(1, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
-                callback.getModemState(0));
-        assertFalse(isSatelliteEnabled());
-
-        // Change to real mode while enabling demo mode is in progress
-        logd("testRequestSatelliteEnabled_OffToP2pToEmergency_FailureResponse: updating to "
-                + "emergency mode... (3)");
-        callback.clearModemStates();
-        LinkedBlockingQueue<Integer> secondEnableResult =
-                requestSatelliteEnabledWithoutWaitingForResult(true, false, true);
-        // Wait for some time to make sure SatelliteController receive the second request
-        waitFor(500);
-
-        // Send a successful response for the first enable request
-        logd("testRequestSatelliteEnabled_OffToP2pToEmergency_FailureResponse: responding to"
-                + " the first enable request... (4)");
-        sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
-        callback.clearModemStates();
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(true,
-                SatelliteModemState.SATELLITE_MODEM_STATE_OUT_OF_SERVICE));
-        assertResult(firstEnableResult, SATELLITE_RESULT_SUCCESS);
-        assertTrue(callback.waitUntilResult(1));
-        assertEquals(
-                SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.getModemState(0));
-        assertTrue(isSatelliteEnabled());
-        verifyEmergencyMode(false);
-        // The second enable request should be pushed to modem now
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-
-        // Send a failure response for the second enable request
-        logd("testRequestSatelliteEnabled_OffToP2pToEmergency_FailureResponse: responding to"
-                + " the second enable request... (5)");
-        sMockSatelliteServiceManager.setErrorCode(
-                SatelliteResult.SATELLITE_RESULT_REQUEST_NOT_SUPPORTED);
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(true,
-                MockSatelliteService.NOT_UPDATED_SATELLITE_MODEM_STATE));
-        assertResult(secondEnableResult, SATELLITE_RESULT_REQUEST_NOT_SUPPORTED);
-        assertTrue(isSatelliteEnabled());
-        verifyEmergencyMode(false);
-
-        // Restore the original states
-        sMockSatelliteServiceManager.setErrorCode(SatelliteResult.SATELLITE_RESULT_SUCCESS);
-        sSatelliteManager.unregisterForModemStateChanged(callback);
-        sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
-        sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
-        updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.PROPRIETARY}, false);
-        revokeSatellitePermission();
-    }
-
-    @Test
-    public void testRequestSatelliteEnabled_DemoToP2p_SuccessfulResponse() {
-        /*
-         * Test scenario:
-         * 1) Enable request with demo mode
-         * 2) Satellite should move to ENABLING state
-         * 3) Successful response from modem for the first enable request
-         * 4) Satellite should move to NOT_CONNECTED state and in demo mode
-         * 5) Enable request with P2P mode
-         * 6) Satellite should move to ENABLING state
-         * 7) Successful response from modem for the second enable request
-         * 8) Satellite should move to NOT_CONNECTED state and in P2P mode
-         */
-        updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.NB_IOT_NTN}, true);
-        grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
-
-        logd("testRequestSatelliteEnabled_DemoToP2p_SuccessfulResponse: starting...");
-        SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
-        long registerResult = sSatelliteManager.registerForModemStateChanged(
-                getContext().getMainExecutor(), callback);
-        assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
-        if (isSatelliteEnabled()) {
-            logd("testRequestSatelliteEnabled_DemoToP2p_SuccessfulResponse: disabling"
-                    + " satellite... (1)");
-            requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
-            assertFalse(isSatelliteEnabled());
-            callback.clearModemStates();
-        }
-
-        // Enable satellite with demo mode
-        logd("testRequestSatelliteEnabled_DemoToP2p_SuccessfulResponse: enabling"
-                + " satellite with demo mode... (2)");
-        callback.clearModemStates();
-        sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
-        requestSatelliteEnabled(true, true, SATELLITE_RESULT_SUCCESS);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(2));
-        assertEquals(2, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
-                callback.getModemState(0));
-        assertEquals(
-                SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.getModemState(1));
-        assertTrue(isSatelliteEnabled());
-        verifyDemoMode(true);
-
-        // Change to P2P mode
-        logd("testRequestSatelliteEnabled_DemoToP2p_SuccessfulResponse: updating to real mode"
-                + " ... (3)");
-        callback.clearModemStates();
-        requestSatelliteEnabled(true, false, SATELLITE_RESULT_SUCCESS);
-        verifyDemoMode(false);
-
-        // Restore the original states
-        sSatelliteManager.unregisterForModemStateChanged(callback);
-        sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
-        sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
-        updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.PROPRIETARY}, false);
-        revokeSatellitePermission();
-    }
-
-    @Test
-    public void testRequestSatelliteEnabled_P2pToEmergency_SuccessfulResponse() {
-        /*
-         * Test scenario:
-         * 1) Enable request with P2P mode
-         * 2) Satellite should move to ENABLING state
-         * 3) Successful response from modem for the first enable request
-         * 4) Satellite should move to NOT_CONNECTED state and in P2P mode
-         * 5) Enable request with emergency mode
-         * 6) Satellite should move to ENABLING state
-         * 7) Successful response from modem for the second enable request
-         * 8) Satellite should move to NOT_CONNECTED state and in emergency mode
-         */
-        updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.NB_IOT_NTN}, true);
-        grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
-
-        logd("testRequestSatelliteEnabled_P2pToEmergency_SuccessfulResponse: starting...");
-        SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
-        long registerResult = sSatelliteManager.registerForModemStateChanged(
-                getContext().getMainExecutor(), callback);
-        assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
-        if (isSatelliteEnabled()) {
-            logd("testRequestSatelliteEnabled_P2pToEmergency_SuccessfulResponse: disabling"
-                    + " satellite... (1)");
-            requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
-            assertFalse(isSatelliteEnabled());
-            callback.clearModemStates();
-        }
-
-        // Enable satellite with P2P mode
-        logd("testRequestSatelliteEnabled_P2pToEmergency_SuccessfulResponse: enabling"
-                + " satellite with P2P mode... (2)");
-        callback.clearModemStates();
-        sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
-        requestSatelliteEnabled(true, false, SATELLITE_RESULT_SUCCESS);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(2));
-        assertEquals(2, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
-                callback.getModemState(0));
-        assertEquals(
-                SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.getModemState(1));
-        assertTrue(isSatelliteEnabled());
-        verifyEmergencyMode(false);
-
-        // Change to emergency mode
-        logd("testRequestSatelliteEnabled_P2pToEmergency_SuccessfulResponse: updating to emergency"
-                + " mode... (3)");
-        callback.clearModemStates();
-        LinkedBlockingQueue<Integer> secondEnableResult =
-                requestSatelliteEnabledWithoutWaitingForResult(true, false, true);
-        assertResult(secondEnableResult, SATELLITE_RESULT_SUCCESS);
-        verifyEmergencyMode(true);
-
-        // Restore the original states
-        sSatelliteManager.unregisterForModemStateChanged(callback);
-        sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
-        sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
-        updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.PROPRIETARY}, false);
         revokeSatellitePermission();
     }
 
@@ -6358,45 +5835,56 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          * 9) Satellite should move to OFF state
          */
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
-        logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_SuccessfulResponseForEnable: "
-                + "starting...");
+        logd(
+                "testRequestSatelliteEnabled_OffToDemoToP2pToOff_SuccessfulResponseForEnable: "
+                        + "starting...");
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
         long registerResult = sSatelliteManager.registerForModemStateChanged(
                 getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         if (isSatelliteEnabled()) {
-            logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_SuccessfulResponseForEnable: "
-                    + "disabling satellite... (1)");
+            logd(
+                    "testRequestSatelliteEnabled_OffToDemoToP2pToOff_SuccessfulResponseForEnable: "
+                            + "disabling satellite... (1)");
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
             assertFalse(isSatelliteEnabled());
             callback.clearModemStates();
         }
 
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, WAIT_FOREVER_TIMEOUT_MILLIS));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        false,
+                        TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE,
+                        WAIT_FOREVER_TIMEOUT_MILLIS));
 
         // Move to enabling state
-        logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_SuccessfulResponseForEnable: enabling"
-                + " satellite with demo mode... (2)");
+        logd(
+                "testRequestSatelliteEnabled_OffToDemoToP2pToOff_SuccessfulResponseForEnable:"
+                        + " enabling satellite with demo mode... (2)");
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         LinkedBlockingQueue<Integer> firstEnableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(true, true, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
+        assertEquals(
+                SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
         assertFalse(isSatelliteEnabled());
 
         // Change to real mode while enabling demo mode is in progress
-        logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_SuccessfulResponseForEnable: "
-                + "updating to real mode ... (3)");
+        logd(
+                "testRequestSatelliteEnabled_OffToDemoToP2pToOff_SuccessfulResponseForEnable: "
+                        + "updating to real mode ... (3)");
         callback.clearModemStates();
         LinkedBlockingQueue<Integer> secondEnableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(true, false, false);
@@ -6404,35 +5892,44 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         waitFor(500);
 
         // Disable satellite while enabling and enable attributes updating are in progress
-        logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_SuccessfulResponseForEnable: "
-                + "disabling satellite... (4)");
+        logd(
+                "testRequestSatelliteEnabled_OffToDemoToP2pToOff_SuccessfulResponseForEnable: "
+                        + "disabling satellite... (4)");
         callback.clearModemStates();
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         LinkedBlockingQueue<Integer> disableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(false, false, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
                 callback.getModemState(0));
 
         // Send a successful response for the first enable request
-        logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_SuccessfulResponseForEnable: "
-                + "responding to the first enable request... (5)");
+        logd(
+                "testRequestSatelliteEnabled_OffToDemoToP2pToOff_SuccessfulResponseForEnable: "
+                        + "responding to the first enable request... (5)");
         callback.clearModemStates();
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(true,
-                SatelliteModemState.SATELLITE_MODEM_STATE_OUT_OF_SERVICE));
+        assertTrue(
+                "Failed to respond to request satellite enabled",
+                sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
+                        true, SatelliteModemState.SATELLITE_MODEM_STATE_OUT_OF_SERVICE));
         assertResult(firstEnableResult, SATELLITE_RESULT_SUCCESS);
         verifyDemoMode(true);
         assertResult(secondEnableResult, SATELLITE_RESULT_REQUEST_ABORTED);
 
         // Send a successful response for the disable request
-        logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_SuccessfulResponseForEnable: "
-                + "responding to the disable request... (6)");
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(false,
-                SatelliteModemState.SATELLITE_MODEM_STATE_OFF));
+        logd(
+                "testRequestSatelliteEnabled_OffToDemoToP2pToOff_SuccessfulResponseForEnable: "
+                        + "responding to the disable request... (6)");
+        assertTrue(
+                "Failed to respond to request satellite enabled",
+                sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
+                        false, SatelliteModemState.SATELLITE_MODEM_STATE_OFF));
         assertResult(disableResult, SATELLITE_RESULT_SUCCESS);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.getModemState(0));
         assertFalse(isSatelliteEnabled());
@@ -6440,8 +5937,10 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         // Restore the original states
         sSatelliteManager.unregisterForModemStateChanged(callback);
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        true, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
         sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
         revokeSatellitePermission();
     }
@@ -6457,45 +5956,55 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          * 5) Satellite should move to OFF state and the two enable requests are aborted
          */
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
-        logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_NoResponseForEnable: "
-                + "starting...");
+        logd(
+                "testRequestSatelliteEnabled_OffToDemoToP2pToOff_NoResponseForEnable: "
+                        + "starting...");
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
         long registerResult = sSatelliteManager.registerForModemStateChanged(
                 getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         if (isSatelliteEnabled()) {
-            logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_NoResponseForEnable: "
-                    + "disabling satellite... (1)");
+            logd(
+                    "testRequestSatelliteEnabled_OffToDemoToP2pToOff_NoResponseForEnable: "
+                            + "disabling satellite... (1)");
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
             assertFalse(isSatelliteEnabled());
             callback.clearModemStates();
         }
 
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, WAIT_FOREVER_TIMEOUT_MILLIS));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        false,
+                        TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE,
+                        WAIT_FOREVER_TIMEOUT_MILLIS));
 
         // Move to enabling state
-        logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_NoResponseForEnable: enabling"
-                + " satellite with demo mode... (2)");
+        logd(
+                "testRequestSatelliteEnabled_OffToDemoToP2pToOff_NoResponseForEnable: enabling"
+                        + " satellite with demo mode... (2)");
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         LinkedBlockingQueue<Integer> firstEnableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(true, true, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
         assertFalse(isSatelliteEnabled());
 
         // Change to real mode while enabling demo mode is in progress
-        logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_NoResponseForEnable: "
-                + "updating to real mode ... (3)");
+        logd(
+                "testRequestSatelliteEnabled_OffToDemoToP2pToOff_NoResponseForEnable: "
+                        + "updating to real mode ... (3)");
         callback.clearModemStates();
         LinkedBlockingQueue<Integer> secondEnableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(true, false, false);
@@ -6503,26 +6012,33 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         waitFor(500);
 
         // Disable satellite while enabling and enable attributes updating are in progress
-        logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_NoResponseForEnable: disabling"
-                + " satellite... (4)");
+        logd(
+                "testRequestSatelliteEnabled_OffToDemoToP2pToOff_NoResponseForEnable: disabling"
+                        + " satellite... (4)");
         callback.clearModemStates();
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         LinkedBlockingQueue<Integer> disableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(false, false, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
+        assertEquals(
+                SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
                 callback.getModemState(0));
 
         // Send a successful response for the disable request
-        logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_NoResponseForEnable: "
-                + "responding to the disable request... (5)");
+        logd(
+                "testRequestSatelliteEnabled_OffToDemoToP2pToOff_NoResponseForEnable: "
+                        + "responding to the disable request... (5)");
         callback.clearModemStates();
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(false,
-                SatelliteModemState.SATELLITE_MODEM_STATE_OFF));
+        assertTrue(
+                "Failed to respond to request satellite enabled",
+                sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
+                        false, SatelliteModemState.SATELLITE_MODEM_STATE_OFF));
         assertResult(disableResult, SATELLITE_RESULT_SUCCESS);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.getModemState(0));
         assertFalse(isSatelliteEnabled());
@@ -6532,138 +6048,17 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         // Restore the original states
         sSatelliteManager.unregisterForModemStateChanged(callback);
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        true, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
         sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
         revokeSatellitePermission();
     }
 
     @Test
-    public void testRequestSatelliteEnabled_OffToDemoToP2pToOff_FailureResponseForDisable() {
-        /*
-         * Test scenario:
-         * 1) Enable request with demo mode
-         * 2) Satellite should move to ENABLING state
-         * 3) Enable request with P2P mode
-         * 4) Disable request
-         * 5) Satellite should move to DISABLING state
-         * 6) Failure response from modem for the disable request
-         * 7) Satellite should move back to ENABLING state
-         * 8) Successful response for the first enable request
-         * 9) Satellite should move to NOT_CONNECTED state and in demo mode
-         * 10) Successful response for the second enable request
-         * 11) Satellite should stay at NOT_CONNECTED state and in P2P mode
-         */
-        updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.NB_IOT_NTN}, true);
-        grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
-
-        logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_FailureResponseForDisable: "
-                + "starting...");
-        SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
-        long registerResult = sSatelliteManager.registerForModemStateChanged(
-                getContext().getMainExecutor(), callback);
-        assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
-        if (isSatelliteEnabled()) {
-            logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_FailureResponseForDisable: "
-                    + "disabling satellite... (1)");
-            requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
-            assertFalse(isSatelliteEnabled());
-            callback.clearModemStates();
-        }
-
-        sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, WAIT_FOREVER_TIMEOUT_MILLIS));
-
-        // Move to enabling state
-        logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_FailureResponseForDisable: enabling"
-                + " satellite with demo mode... (2)");
-        sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
-        LinkedBlockingQueue<Integer> firstEnableResult =
-                requestSatelliteEnabledWithoutWaitingForResult(true, true, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
-        assertEquals(1, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
-                callback.getModemState(0));
-        assertFalse(isSatelliteEnabled());
-
-        // Change to real mode while enabling demo mode is in progress
-        logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_FailureResponseForDisable: "
-                + "updating to real mode ... (3)");
-        callback.clearModemStates();
-        LinkedBlockingQueue<Integer> secondEnableResult =
-                requestSatelliteEnabledWithoutWaitingForResult(true, false, false);
-        // Wait for some time to make sure SatelliteController receive the second request
-        waitFor(500);
-
-        // Disable satellite while enabling and enable attributes updating are in progress
-        logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_FailureResponseForDisable: disabling"
-                + " satellite... (4)");
-        callback.clearModemStates();
-        sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
-        LinkedBlockingQueue<Integer> disableResult =
-                requestSatelliteEnabledWithoutWaitingForResult(false, false, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
-        assertEquals(1, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
-                callback.getModemState(0));
-
-        // Send a failure response for the disable request
-        logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_FailureResponseForDisable: "
-                + "responding to the disable request... (5)");
-        callback.clearModemStates();
-        sMockSatelliteServiceManager.setErrorCode(SatelliteResult.SATELLITE_RESULT_NO_RESOURCES);
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(false,
-                MockSatelliteService.NOT_UPDATED_SATELLITE_MODEM_STATE));
-        assertResult(disableResult, SATELLITE_RESULT_NO_RESOURCES);
-        assertTrue(callback.waitUntilResult(1));
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
-                callback.getModemState(0));
-
-        // Send a successful response for the first enable request
-        logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_FailureResponseForDisable: "
-                + "responding to the first enable request... (6)");
-        callback.clearModemStates();
-        sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
-        sMockSatelliteServiceManager.setErrorCode(SatelliteResult.SATELLITE_RESULT_SUCCESS);
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(true,
-                SatelliteModemState.SATELLITE_MODEM_STATE_OUT_OF_SERVICE));
-        assertResult(firstEnableResult, SATELLITE_RESULT_SUCCESS);
-        assertTrue(callback.waitUntilResult(1));
-        assertEquals(1, callback.getTotalCountOfModemStates());
-        assertEquals(
-                SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.getModemState(0));
-        verifyDemoMode(true);
-        // The enable attributes update request should be pushed to modem now
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-
-        // Send a successful response for the second enable request
-        logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_FailureResponseForDisable: "
-                + "responding to the second enable request... (6)");
-        callback.clearModemStates();
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(true,
-                MockSatelliteService.NOT_UPDATED_SATELLITE_MODEM_STATE));
-        assertResult(secondEnableResult, SATELLITE_RESULT_SUCCESS);
-        verifyDemoMode(false);
-
-        // Restore the original states
-        sSatelliteManager.unregisterForModemStateChanged(callback);
-        sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
-        sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
-        updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.PROPRIETARY}, false);
-        revokeSatellitePermission();
-    }
-
-    @Test
-    public void testRequestSatelliteEnabled_OffToDemoToP2pToOff_ModemOff_FailureResponseForDisable() {
+    public void
+            testRequestSatelliteEnabled_OffToDemoToP2pToOff_ModemOff_FailureResponseForDisable() {
         /*
          * Test scenario:
          * 1) Enable request with demo mode
@@ -6676,45 +6071,55 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          * 8) Satellite should move to OFF state and the enable requests are aborted
          */
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
-        logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_ModemOff_FailureResponseForDisable: "
-                + "starting...");
+        logd(
+                "testRequestSatelliteEnabled_OffToDemoToP2pToOff_ModemOff_FailureResponseForDisable"
+                        + ": starting...");
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
         long registerResult = sSatelliteManager.registerForModemStateChanged(
                 getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         if (isSatelliteEnabled()) {
-            logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_ModemOff_"
-                    + "FailureResponseForDisable: disabling satellite... (1)");
+            logd(
+                    "testRequestSatelliteEnabled_OffToDemoToP2pToOff_ModemOff_"
+                            + "FailureResponseForDisable: disabling satellite... (1)");
             requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
             assertFalse(isSatelliteEnabled());
             callback.clearModemStates();
         }
 
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, WAIT_FOREVER_TIMEOUT_MILLIS));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        false,
+                        TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE,
+                        WAIT_FOREVER_TIMEOUT_MILLIS));
 
         // Move to enabling state
-        logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_ModemOff_FailureResponseForDisable: "
-                + "enabling satellite with demo mode... (2)");
+        logd(
+                "testRequestSatelliteEnabled_OffToDemoToP2pToOff_ModemOff_FailureResponseForDisable"
+                        + ": enabling satellite with demo mode... (2)");
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         LinkedBlockingQueue<Integer> firstEnableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(true, true, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
         assertFalse(isSatelliteEnabled());
 
         // Change to real mode while enabling demo mode is in progress
-        logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_ModemOff_FailureResponseForDisable: "
-                + "updating to real mode ... (3)");
+        logd(
+                "testRequestSatelliteEnabled_OffToDemoToP2pToOff_ModemOff_FailureResponseForDisable"
+                        + ": updating to real mode ... (3)");
         callback.clearModemStates();
         LinkedBlockingQueue<Integer> secondEnableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(true, false, false);
@@ -6722,342 +6127,57 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         waitFor(500);
 
         // Disable satellite while enabling and enable attributes updating are in progress
-        logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_ModemOff_FailureResponseForDisable: "
-                + "disabling satellite... (4)");
+        logd(
+                "testRequestSatelliteEnabled_OffToDemoToP2pToOff_ModemOff_FailureResponseForDisable"
+                        + ": disabling satellite... (4)");
         callback.clearModemStates();
         sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
         LinkedBlockingQueue<Integer> disableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(false, false, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
                 callback.getModemState(0));
 
         // Send a failure response for the disable request
-        logd("testRequestSatelliteEnabled_OffToDemoToP2pToOff_ModemOff_FailureResponseForDisable: "
-                + "responding to the disable request... (5)");
+        logd(
+                "testRequestSatelliteEnabled_OffToDemoToP2pToOff_ModemOff_FailureResponseForDisable"
+                        + ": responding to the disable request... (5)");
         callback.clearModemStates();
         // Send the OFF state before sending the failure response for the disable request
         sMockSatelliteServiceManager.sendOnSatelliteModemStateChanged(
                 SatelliteModemState.SATELLITE_MODEM_STATE_OFF);
         sMockSatelliteServiceManager.setErrorCode(SatelliteResult.SATELLITE_RESULT_NO_RESOURCES);
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(false,
-                MockSatelliteService.NOT_UPDATED_SATELLITE_MODEM_STATE));
+        assertTrue(
+                "Failed to respond to request satellite enabled",
+                sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
+                        false, MockSatelliteService.NOT_UPDATED_SATELLITE_MODEM_STATE));
         assertResult(disableResult, SATELLITE_RESULT_NO_RESOURCES);
         assertResult(firstEnableResult, SATELLITE_RESULT_REQUEST_ABORTED);
         assertResult(secondEnableResult, SATELLITE_RESULT_REQUEST_ABORTED);
-        assertTrue(callback.waitUntilResult(2));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
         assertEquals(2, callback.getTotalCountOfModemStates());
         // Satellite modem state should be reverted back to ENABLING state due to the failure of
         // the disable request.
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
+        assertEquals(
+                SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
                 callback.getModemState(0));
         // Satellite modem state should be changed to OFF state due to the OFF state report from
         // modem.
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF,
-                callback.getModemState(1));
+        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.getModemState(1));
         assertFalse(isSatelliteEnabled());
 
         // Restore the original states
         sSatelliteManager.unregisterForModemStateChanged(callback);
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        true, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
         sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
-        revokeSatellitePermission();
-    }
-
-    @Ignore("b/405228198 - Need to fix and re-enable this test.")
-    @Test
-    public void testRequestSatelliteEnabled_ModemCrashDuringDisable() {
-        /*
-         * Test scenario:
-         * 1) Send disable request to modem
-         * 2) Satellite should move to DISABLING state
-         * 3) Modem crash before responding to framework
-         * 4) Modem come back up
-         * 5) Framework abort the request and move to OFF state
-         */
-        updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.NB_IOT_NTN}, true);
-        grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
-
-        logd("testRequestSatelliteEnabled_ModemCrashDuringDisable: starting...");
-        SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
-        long registerResult = sSatelliteManager.registerForModemStateChanged(
-                getContext().getMainExecutor(), callback);
-        assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
-
-        sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, WAIT_FOREVER_TIMEOUT_MILLIS));
-
-        // Move to disabling state
-        logd("testRequestSatelliteEnabled_ModemCrashDuringDisable: disabling satellite (1)");
-        sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
-        callback.clearModemStates();
-        LinkedBlockingQueue<Integer> disableResult =
-                requestSatelliteEnabledWithoutWaitingForResult(false, false, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
-        assertEquals(1, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
-                callback.getModemState(0));
-        assertTrue(isSatelliteEnabled());
-
-        // Mocking modem crash scenario
-        logd("testRequestSatelliteEnabled_ModemCrashDuringDisable: mocking modem crash (2)");
-        callback.clearModemStates();
-        assertTrue(sMockSatelliteServiceManager.connectExternalSatelliteService());
-        assertTrue(sMockSatelliteServiceManager.waitForRemoteSatelliteServiceConnected(1));
-
-        // The disable request should be aborted
-        assertResult(disableResult, SATELLITE_RESULT_MODEM_ERROR);
-        assertTrue(callback.waitUntilResult(1));
-        assertEquals(1, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.getModemState(0));
-        assertFalse(isSatelliteEnabled());
-
-        // Restore original binding state
-        logd("testRequestSatelliteEnabled_ModemCrashDuringDisable: restoring mock satellite "
-                + "service (3)");
-        sMockSatelliteServiceManager.resetSatelliteService();
-        assertTrue(sMockSatelliteServiceManager.connectSatelliteService());
-        sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
-
-        // Telephony will disable satellite when vendor service is connected. This will
-        // interfere with the below test and make the test flaky.
-        // Enable satellite should succeed
-        logd("testRequestSatelliteEnabled_ModemCrashDuringDisable: enabling satellite (4)");
-        callback.clearModemStates();
-        requestSatelliteEnabled(true);
-        assertTrue(callback.waitUntilResult(2));
-        assertEquals(2, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
-                callback.getModemState(0));
-        assertEquals(
-                SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.getModemState(1));
-        assertTrue(isSatelliteEnabled());
-
-        assertTrue(sMockSatelliteServiceManager.stopExternalSatelliteService());
-        assertTrue(sMockSatelliteServiceManager
-                .waitForExternalSatelliteServiceDisconnected(1));
-        sSatelliteManager.unregisterForModemStateChanged(callback);
-        sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
-        updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.PROPRIETARY}, false);
-        revokeSatellitePermission();
-    }
-
-    @Ignore("b/405228198 - Need to fix and re-enable this test.")
-    @Test
-    public void testRequestSatelliteEnabled_ModemCrashDuringEnable() {
-        /*
-         * Test scenario:
-         * 1) Send enable request to modem
-         * 2) Satellite should move to ENABLING state
-         * 3) Modem crash before responding to framework
-         * 4) Modem come back up
-         * 5) Framework abort the request and move to OFF state
-         */
-        updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.NB_IOT_NTN}, true);
-        grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
-
-        logd("testRequestSatelliteEnabled_ModemCrashDuringEnable: starting...");
-        SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
-        long registerResult = sSatelliteManager.registerForModemStateChanged(
-                getContext().getMainExecutor(), callback);
-        assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
-
-        if (isSatelliteEnabled()) {
-            logd("testRequestSatelliteEnabled_ModemCrashDuringEnable: disabling satellite... (1)");
-            requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
-            assertFalse(isSatelliteEnabled());
-            callback.clearModemStates();
-        }
-
-        sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, WAIT_FOREVER_TIMEOUT_MILLIS));
-
-        // Move to enabling state
-        logd("testRequestSatelliteEnabled_ModemCrashDuringEnable: enabling satellite (2)");
-        sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
-        callback.clearModemStates();
-        LinkedBlockingQueue<Integer> enableResult =
-                requestSatelliteEnabledWithoutWaitingForResult(true, false, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
-        assertEquals(1, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
-                callback.getModemState(0));
-
-        // Mocking modem crash scenario
-        logd("testRequestSatelliteEnabled_ModemCrashDuringEnable: mocking modem crash (3)");
-        callback.clearModemStates();
-        assertTrue(sMockSatelliteServiceManager.connectExternalSatelliteService());
-        assertTrue(sMockSatelliteServiceManager.waitForRemoteSatelliteServiceConnected(1));
-
-        // The enable request should be aborted
-        assertResult(enableResult, SATELLITE_RESULT_MODEM_ERROR);
-        assertTrue(callback.waitUntilResult(1));
-        assertEquals(1, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.getModemState(0));
-        assertFalse(isSatelliteEnabled());
-
-        // Restore original binding state
-        logd("testRequestSatelliteEnabled_ModemCrashDuringEnable: restoring mock satellite "
-                + "service (4)");
-        sMockSatelliteServiceManager.resetSatelliteService();
-        assertTrue(sMockSatelliteServiceManager.connectSatelliteService());
-        sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
-
-        // Enable satellite should succeed
-        logd("testRequestSatelliteEnabled_ModemCrashDuringEnable: enabling satellite (5)");
-        callback.clearModemStates();
-        requestSatelliteEnabled(true);
-        assertTrue(callback.waitUntilResult(2));
-        assertEquals(2, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
-                callback.getModemState(0));
-        assertEquals(
-                SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.getModemState(1));
-        assertTrue(isSatelliteEnabled());
-
-        assertTrue(sMockSatelliteServiceManager.stopExternalSatelliteService());
-        assertTrue(sMockSatelliteServiceManager
-                .waitForExternalSatelliteServiceDisconnected(1));
-        sSatelliteManager.unregisterForModemStateChanged(callback);
-        sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
-        updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.PROPRIETARY}, false);
-        revokeSatellitePermission();
-    }
-
-    @Ignore("b/405228198 - Need to fix and re-enable this test.")
-    @Test
-    public void testRequestSatelliteEnabled_ModemCrashDuringEnableEnableDisable() {
-        /*
-         * Test scenario:
-         * 1) Send enable request to modem with demo mode
-         * 2) Send enable request to modem with P2P mode
-         * 3) Send a disable request to modem
-         * 4) Modem crash before responding to framework
-         * 5) Modem come back up
-         * 6) Framework abort all requests and move to OFF state
-         */
-        updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.NB_IOT_NTN}, true);
-        grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
-
-        logd("testRequestSatelliteEnabled_ModemCrashDuringEnableEnableDisable: starting...");
-        SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
-        long registerResult = sSatelliteManager.registerForModemStateChanged(
-                getContext().getMainExecutor(), callback);
-        assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
-
-        if (isSatelliteEnabled()) {
-            logd("testRequestSatelliteEnabled_ModemCrashDuringEnableEnableDisable: disabling"
-                    + " satellite... (1)");
-            requestSatelliteEnabled(false);
-            assertTrue(callback.waitUntilModemOff());
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
-            assertFalse(isSatelliteEnabled());
-            callback.clearModemStates();
-        }
-
-        sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, WAIT_FOREVER_TIMEOUT_MILLIS));
-
-        // Move to enabling state
-        logd("testRequestSatelliteEnabled_ModemCrashDuringEnableEnableDisable: enabling"
-                + " satellite (2)");
-        sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
-        callback.clearModemStates();
-        LinkedBlockingQueue<Integer> firtEnableResult =
-                requestSatelliteEnabledWithoutWaitingForResult(true, true, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
-        assertEquals(1, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
-                callback.getModemState(0));
-
-        // Change to real mode while enabling demo mode is in progress
-        logd("testRequestSatelliteEnabled_ModemCrashDuringEnableEnableDisable: "
-                + "updating to real mode ... (3)");
-        callback.clearModemStates();
-        LinkedBlockingQueue<Integer> secondEnableResult =
-                requestSatelliteEnabledWithoutWaitingForResult(true, false, false);
-        // Wait for some time to make sure SatelliteController receive the second request
-        waitFor(500);
-
-        // Disable satellite while enabling and enable attributes updating are in progress
-        logd("testRequestSatelliteEnabled_ModemCrashDuringEnableEnableDisable: disabling"
-                + " satellite... (4)");
-        callback.clearModemStates();
-        sMockSatelliteServiceManager.clearRequestSatelliteEnabledPermits();
-        LinkedBlockingQueue<Integer> disableResult =
-                requestSatelliteEnabledWithoutWaitingForResult(false, false, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
-        assertEquals(1, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
-                callback.getModemState(0));
-
-        // Mocking modem crash scenario
-        logd("testRequestSatelliteEnabled_ModemCrashDuringEnableEnableDisable: mocking modem"
-                + " crash (5)");
-        callback.clearModemStates();
-        assertTrue(sMockSatelliteServiceManager.connectExternalSatelliteService());
-        assertTrue(sMockSatelliteServiceManager.waitForRemoteSatelliteServiceConnected(1));
-
-        // All requests should be aborted
-        assertResult(firtEnableResult, SATELLITE_RESULT_MODEM_ERROR);
-        assertResult(secondEnableResult, SATELLITE_RESULT_MODEM_ERROR);
-        assertResult(disableResult, SATELLITE_RESULT_MODEM_ERROR);
-        assertTrue(callback.waitUntilResult(1));
-        assertEquals(1, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.getModemState(0));
-        assertFalse(isSatelliteEnabled());
-
-        // Restore original binding state
-        logd("testRequestSatelliteEnabled_ModemCrashDuringEnableEnableDisable: restoring mock  "
-                + "satellite service (6)");
-        sMockSatelliteServiceManager.resetSatelliteService();
-        assertTrue(sMockSatelliteServiceManager.connectSatelliteService());
-        sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
-
-        // Enable satellite should succeed
-        logd("testRequestSatelliteEnabled_ModemCrashDuringEnableEnableDisable: enabling"
-                + " satellite (7)");
-        callback.clearModemStates();
-        requestSatelliteEnabled(true);
-        assertTrue(callback.waitUntilResult(2));
-        assertEquals(2, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_ENABLING_SATELLITE,
-                callback.getModemState(0));
-        assertEquals(
-                SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED, callback.getModemState(1));
-        assertTrue(isSatelliteEnabled());
-
-        assertTrue(sMockSatelliteServiceManager.stopExternalSatelliteService());
-        assertTrue(sMockSatelliteServiceManager
-                .waitForExternalSatelliteServiceDisconnected(1));
-        sSatelliteManager.unregisterForModemStateChanged(callback);
-        sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
-        updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.PROPRIETARY}, false);
         revokeSatellitePermission();
     }
 
@@ -7070,18 +6190,22 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          * 3) The enable request is rejected
          */
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         logd("testRequestSatelliteEnabled_DisableEnable: starting...");
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
         long registerResult = sSatelliteManager.registerForModemStateChanged(
                 getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
 
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, WAIT_FOREVER_TIMEOUT_MILLIS));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        false,
+                        TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE,
+                        WAIT_FOREVER_TIMEOUT_MILLIS));
 
         // Move to disabling state
         logd("testRequestSatelliteEnabled_DisableEnable: disabling satellite (1)");
@@ -7089,12 +6213,14 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         callback.clearModemStates();
         LinkedBlockingQueue<Integer> disableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(false, false, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
                 callback.getModemState(0));
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
         // Send an enable request
         logd("testRequestSatelliteEnabled_DisableEnable: enabling satellite (2)");
@@ -7106,14 +6232,18 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
         // Send a successful response for the disable request
         logd("testRequestSatelliteEnabled_DisableEnable: responding to the disable request (3)");
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
-                false, SatelliteModemState.SATELLITE_MODEM_STATE_OFF));
+        assertTrue(
+                "Failed to respond to request satellite enabled",
+                sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
+                        false, SatelliteModemState.SATELLITE_MODEM_STATE_OFF));
         assertResult(disableResult, SATELLITE_RESULT_SUCCESS);
         assertFalse(isSatelliteEnabled());
 
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        true, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
         sSatelliteManager.unregisterForModemStateChanged(callback);
         sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
 
@@ -7129,18 +6259,22 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          * 3) The second disable request is rejected
          */
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
         logd("testRequestSatelliteEnabled_DisableDisable: starting...");
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
         long registerResult = sSatelliteManager.registerForModemStateChanged(
                 getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
 
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(false);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, WAIT_FOREVER_TIMEOUT_MILLIS));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        false,
+                        TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE,
+                        WAIT_FOREVER_TIMEOUT_MILLIS));
 
         // Move to disabling state
         logd("testRequestSatelliteEnabled_DisableDisable: disabling satellite (1)");
@@ -7148,12 +6282,14 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         callback.clearModemStates();
         LinkedBlockingQueue<Integer> disableResult =
                 requestSatelliteEnabledWithoutWaitingForResult(false, false, false);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for request satellite enabled event",
+                sMockSatelliteServiceManager.waitForEventOnRequestSatelliteEnabled(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DISABLING_SATELLITE,
                 callback.getModemState(0));
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
         // Send another disable request
         logd("testRequestSatelliteEnabled_DisableDisable: disabling satellite (2)");
@@ -7165,14 +6301,18 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
         // Send a successful response for the disable request
         logd("testRequestSatelliteEnabled_DisableDisable: responding to the disable request (3)");
-        assertTrue(sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
-                false, SatelliteModemState.SATELLITE_MODEM_STATE_OFF));
+        assertTrue(
+                "Failed to respond to request satellite enabled",
+                sMockSatelliteServiceManager.respondToRequestSatelliteEnabled(
+                        false, SatelliteModemState.SATELLITE_MODEM_STATE_OFF));
         assertResult(disableResult, SATELLITE_RESULT_SUCCESS);
         assertFalse(isSatelliteEnabled());
 
         sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        true, TIMEOUT_TYPE_WAIT_FOR_SATELLITE_ENABLING_RESPONSE, 0));
         sSatelliteManager.unregisterForModemStateChanged(callback);
         sMockSatelliteServiceManager.clearSatelliteEnableRequestQueues();
 
@@ -7196,6 +6336,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                 sSatelliteManager.registerForSupportedStateChanged(
                         getContext().getMainExecutor(), satelliteSupportedStateCallbackTest);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerError);
+        assertTrue(
+                "Timed out waiting for the satellite supported state callback result",
+                satelliteSupportedStateCallbackTest.waitUntilResult(1));
 
         /* Verify redundant report is ignored */
         sendOnSatelliteSupportedStateChanged(true);
@@ -7203,7 +6346,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
         /* Satellite is unsupported */
         sendOnSatelliteSupportedStateChanged(false);
-        assertTrue(satelliteSupportedStateCallbackTest.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for the satellite supported state callback result",
+                satelliteSupportedStateCallbackTest.waitUntilResult(1));
         assertFalse(satelliteSupportedStateCallbackTest.isSupported);
 
         /* Verify satellite is disabled */
@@ -7217,12 +6362,16 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
         /* Verify whether satellite support changed event has received */
         sendOnSatelliteSupportedStateChanged(true);
-        assertTrue(satelliteSupportedStateCallbackTest.waitUntilResult(1));
-        assertTrue(satelliteSupportedStateCallbackTest.isSupported);
+        assertTrue(
+                "Timed out waiting for the satellite supported state callback result",
+                satelliteSupportedStateCallbackTest.waitUntilResult(1));
+        assertTrue(
+                "The callback reported satellite as not supported, expected it to be supported",
+                satelliteSupportedStateCallbackTest.isSupported);
 
         /* Verify whether notified and requested capabilities are equal */
         pairResult = requestIsSatelliteSupported();
-        assertTrue(pairResult.first);
+        assertTrue("Expected the result pair to indicate success, but it failed", pairResult.first);
         assertNull(pairResult.second);
 
         /* Verify redundant report is ignored */
@@ -7238,89 +6387,11 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     }
 
     @Test
-    public void testDemoSimulator() {
-        logd("testDemoSimulator: start");
-        updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.NB_IOT_NTN}, true);
-
-        grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
-        assertTrue(isSatelliteEnabled());
-
-        SatelliteModemStateCallbackTest stateCallback = new SatelliteModemStateCallbackTest();
-        sSatelliteManager.registerForModemStateChanged(
-                getContext().getMainExecutor(), stateCallback);
-        assertTrue(stateCallback.waitUntilResult(1));
-
-        NtnSignalStrengthCallbackTest ntnSignalStrengthCallback =
-                new NtnSignalStrengthCallbackTest();
-        /* register callback for non-terrestrial network signal strength changed event */
-        sSatelliteManager.registerForNtnSignalStrengthChanged(getContext().getMainExecutor(),
-                ntnSignalStrengthCallback);
-
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_DEMO_POINTING_ALIGNED_DURATION_MILLIS, 5));
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_DEMO_POINTING_NOT_ALIGNED_DURATION_MILLIS, 10));
-
-        try {
-            logd("testDemoSimulator: Disable satellite");
-            requestSatelliteEnabled(false);
-            assertTrue(stateCallback.waitUntilModemOff());
-            assertFalse(isSatelliteEnabled());
-            stateCallback.clearModemStates();
-
-            logd("testDemoSimulator: Enable satellite for demo mode");
-            stateCallback.clearModemStates();
-            ntnSignalStrengthCallback.drainPermits();
-            requestSatelliteEnabledForDemoMode(true);
-            assertTrue(stateCallback.waitUntilResult(2));
-            assertTrue(isSatelliteEnabled());
-            assertTrue(ntnSignalStrengthCallback.waitUntilResult(1));
-            assertEquals(NtnSignalStrength.NTN_SIGNAL_STRENGTH_NONE,
-                    ntnSignalStrengthCallback.mNtnSignalStrength.getLevel());
-
-            logd("testDemoSimulator: Set device aligned with satellite");
-            stateCallback.clearModemStates();
-            ntnSignalStrengthCallback.drainPermits();
-            sSatelliteManager.setDeviceAlignedWithSatellite(true);
-            assertTrue(stateCallback.waitUntilResult(1));
-            assertTrue(ntnSignalStrengthCallback.waitUntilResult(1));
-            assertEquals(NtnSignalStrength.NTN_SIGNAL_STRENGTH_MODERATE,
-                    ntnSignalStrengthCallback.mNtnSignalStrength.getLevel());
-
-            logd("testDemoSimulator: Set device not aligned with satellite");
-            stateCallback.clearModemStates();
-            ntnSignalStrengthCallback.drainPermits();
-            sSatelliteManager.setDeviceAlignedWithSatellite(false);
-            assertTrue(stateCallback.waitUntilResult(1));
-            assertTrue(ntnSignalStrengthCallback.waitUntilResult(1));
-            assertEquals(NtnSignalStrength.NTN_SIGNAL_STRENGTH_NONE,
-                    ntnSignalStrengthCallback.mNtnSignalStrength.getLevel());
-
-            logd("testDemoSimulator: Disable satellite for demo mode");
-            stateCallback.clearModemStates();
-            requestSatelliteEnabledForDemoMode(false);
-            assertTrue(stateCallback.waitUntilResult(2));
-            assertFalse(isSatelliteEnabled());
-        } finally {
-            assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
-                    true, TIMEOUT_TYPE_DEMO_POINTING_ALIGNED_DURATION_MILLIS, 0));
-            assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
-                    true, TIMEOUT_TYPE_DEMO_POINTING_NOT_ALIGNED_DURATION_MILLIS, 0));
-
-            sSatelliteManager.unregisterForNtnSignalStrengthChanged(ntnSignalStrengthCallback);
-            sSatelliteManager.unregisterForModemStateChanged(stateCallback);
-            updateSupportedRadioTechnologies(new int[]{NTRadioTechnology.PROPRIETARY}, false);
-            revokeSatellitePermission();
-        }
-    }
-
-    @Test
     public void testRequestSessionStats() {
         logd("testRequestSessionStats: start");
         grantSatellitePermission();
-        assertTrue(isSatelliteProvisioned());
-        assertTrue(isSatelliteEnabled());
+        assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
+        assertTrue("Satellite should be enabled", isSatelliteEnabled());
 
         SatelliteModemStateCallbackTest stateCallback = new SatelliteModemStateCallbackTest();
         sSatelliteManager.registerForModemStateChanged(
@@ -7419,10 +6490,10 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
             for (SatelliteSubscriberProvisionStatus status : pairResult.first) {
                 SatelliteSubscriberInfo info = status.getSatelliteSubscriberInfo();
                 // Check SubscriberIdType is the
-                // SatelliteSubscriberInfo.SUBSCRIBER_ID_TYPE_IMSI_MSISDN
-                if (info.getSubscriptionId() == sTestSubIDForCarrierSatellite) {
+                // SatelliteSubscriberInfo.SUBSCRIBER_ID_TYPE_ICCID
+                if (info.getSubscriptionId() == sNtnOnlySubId) {
                     assertEquals(
-                            SatelliteSubscriberInfo.SUBSCRIBER_ID_TYPE_IMSI_MSISDN,
+                            SatelliteSubscriberInfo.SUBSCRIBER_ID_TYPE_ICCID,
                             info.getSubscriberIdType());
                 }
             }
@@ -7432,41 +6503,33 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     }
 
     @Test
-    public void testRequestSelectedNbIotSatelliteSubscriptionId() {
-        logd("testRequestSelectedNbIotSatelliteSubscriptionId:");
-        grantSatellitePermission();
-        try {
-            Pair<Integer, Integer> pairResult =
-                    requestSelectedNbIotSatelliteSubscriptionId();
-            if (pairResult == null) {
-                fail("requestSelectedNbIotSatelliteSubscriptionId: null");
-            }
-            assertNotEquals(SubscriptionManager.INVALID_SUBSCRIPTION_ID, (long) pairResult.first);
-        } finally {
-            revokeSatellitePermission();
-        }
-    }
-
-    @Test
     public void testSatelliteSubscriptionProvisionStateChanged() {
         logd("testSatelliteSubscriptionProvisionStateChanged:");
-        assumeTrue(sTestSubIDForCarrierSatellite != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+        assumeTrue(
+                "NTN only SubId is INVALID_SUBSCRIPTION_ID",
+                sNtnOnlySubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
 
         SatelliteSubscriptionProvisionStateChangedTest callback =
                 registerSubscriberIdProvisionCallback();
-        assertTrue(provisionSatelliteForSubscriberId(callback));
+        assertTrue(
+                "Failed to provision satellite service for the subscriber ID",
+                provisionSatelliteForSubscriberId(callback));
 
         afterSubscriberIdTest(callback);
     }
 
     private static SatelliteSubscriptionProvisionStateChangedTest registerSubscriberIdProvisionCallback() {
         logd("getSubscriberIdProvisionCallback");
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_EVALUATE_ESOS_PROFILES_PRIORITIZATION_DURATION_MILLIS, 5));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        false,
+                        TIMEOUT_TYPE_EVALUATE_ESOS_PROFILES_PRIORITIZATION_DURATION_MILLIS,
+                        5));
         /* Test when this carrier is supported ESOS in the carrier config */
         PersistableBundle bundle = new PersistableBundle();
         bundle.putBoolean(CarrierConfigManager.KEY_SATELLITE_ESOS_SUPPORTED_BOOL, true);
-        overrideCarrierConfig(sTestSubIDForCarrierSatellite, bundle);
+        overrideCarrierConfig(sNtnOnlySubId, bundle);
 
         grantSatellitePermission();
         SatelliteSubscriptionProvisionStateChangedTest callback =
@@ -7483,9 +6546,95 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         if (callback != null) {
             sSatelliteManager.unregisterForProvisionStateChanged(callback);
         }
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_EVALUATE_ESOS_PROFILES_PRIORITIZATION_DURATION_MILLIS, 0));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        true,
+                        TIMEOUT_TYPE_EVALUATE_ESOS_PROFILES_PRIORITIZATION_DURATION_MILLIS,
+                        0));
         revokeSatellitePermission();
+    }
+
+    @Nullable
+    private static String getSatelliteS2CellFileFromOverlayConfig(@NonNull Context context) {
+        String s2CellFile = null;
+        final int resId =
+                context.getResources()
+                        .getIdentifier(
+                                "config_oem_enabled_satellite_s2cell_file", "string", "android");
+        if (resId != 0) {
+            try {
+                s2CellFile = context.getResources().getString(resId);
+            } catch (Resources.NotFoundException ex) {
+                loge("getSatelliteS2CellFileFromOverlayConfig: got ex=" + ex);
+            }
+        } else {
+            loge(
+                    "getSatelliteS2CellFileFromOverlayConfig: Resource ID not found for "
+                            + "config_oem_enabled_satellite_s2cell_file");
+        }
+        return s2CellFile;
+    }
+
+    @Nullable
+    private static String getSatelliteAccessConfigFromOverlayConfig(@NonNull Context context) {
+        String satAccessConfigFile = null;
+        final int resId =
+                context.getResources()
+                        .getIdentifier("satellite_access_config_file", "string", "android");
+        if (resId != 0) {
+            try {
+                satAccessConfigFile = context.getResources().getString(resId);
+            } catch (Resources.NotFoundException ex) {
+                loge("getSatelliteAccessConfigFromOverlayConfig: got ex=" + ex);
+            }
+        } else {
+            loge(
+                    "getSatelliteAccessConfigFromOverlayConfig: Resource ID not found for "
+                            + "satellite_access_config_file");
+        }
+        return satAccessConfigFile;
+    }
+
+    /**
+     * Verifies the state of the geofence data and access config file and controls the test flow
+     * accordingly.
+     * - Skip the test if the geofence or access config file paths are not configured.
+     * - Fail the test if paths are configured but the file does not exist.
+     * - Continue the test if paths are configured and files exist.
+     */
+    private static void assumeSatelliteConfigFilesExistAndFailIfMisconfigured() {
+        String geofenceFilePath = getSatelliteS2CellFileFromOverlayConfig(getContext());
+        if (TextUtils.isEmpty(geofenceFilePath)) {
+            assumeTrue("Skipping test: Geofence file path is not configured.", false);
+        } else {
+            logd(
+                    "assumeSatelliteConfigFilesExistAndFailIfMisconfigured: "
+                            + "the geofence file path="
+                            + geofenceFilePath);
+            File sats2File = new File(geofenceFilePath);
+            assertTrue(
+                    "The geofence file path is defined ('"
+                            + geofenceFilePath
+                            + "') but the file does not exist.",
+                    sats2File.exists());
+        }
+
+        String accessConfigFilePath = getSatelliteAccessConfigFromOverlayConfig(getContext());
+        if (TextUtils.isEmpty(accessConfigFilePath)) {
+            assumeTrue("Skipping test: Access config file path is not configured.", false);
+        } else {
+            logd(
+                    "assumeSatelliteConfigFilesExistAndFailIfMisconfigured: "
+                            + "the access config file path="
+                            + accessConfigFilePath);
+            File accessConfigFile = new File(accessConfigFilePath);
+            assertTrue(
+                    "The access config file path is defined ('"
+                            + accessConfigFile
+                            + "') but the file does not exist.",
+                    accessConfigFile.exists());
+        }
     }
 
     private void deprovisionSatelliteForSubscriberId(
@@ -7498,15 +6647,15 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         }
         callback.clearProvisionedStates();
         Pair<Boolean, Integer> pairResult = deprovisionSatellite(requestDeprovisionSubscriberId);
-        assertTrue(callback.waitUntilResult(1));
-        assertTrue(pairResult.first);
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
+        assertTrue("Expected the result pair to indicate success, but it failed", pairResult.first);
         assertFalse(callback.getResultList().get(0).isProvisioned());
 
         // Request deprovisioning with the same SatelliteSubscriberInfo that was previously
         // requested, and verify that onSatelliteSubscriptionProvisionStateChanged is not called.
         pairResult = deprovisionSatellite(requestDeprovisionSubscriberId);
         assertFalse(callback.waitUntilResult(1));
-        assertTrue(pairResult.first);
+        assertTrue("Expected the result pair to indicate success, but it failed", pairResult.first);
         callback.clearProvisionedStates();
     }
 
@@ -7535,9 +6684,14 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
             if (notProvisionedSubscriberList.size() > 0) {
                 Pair<Boolean, Integer> pairResultForProvisionSatellite = provisionSatellite(
                         notProvisionedSubscriberList);
-                assertTrue(callback.waitUntilResult(1));
-                assertTrue(pairResultForProvisionSatellite.first);
-                assertTrue(callback.getResultList().get(0).isProvisioned());
+                assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
+                assertTrue(
+                        "The API request to provision the satellite failed",
+                        pairResultForProvisionSatellite.first);
+                assertTrue(
+                        "Expected the callback to report the satellite as provisioned, but it"
+                                + " reported unprovisioned (false)",
+                        callback.getResultList().get(0).isProvisioned());
 
                 // Request provisioning with the same SatelliteSubscriberInfo that was previously
                 // requested, and verify that onSatelliteSubscriptionProvisionStateChanged is not
@@ -7545,7 +6699,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                 pairResultForProvisionSatellite = provisionSatellite(
                         notProvisionedSubscriberList);
                 assertFalse(callback.waitUntilResult(1));
-                assertTrue(pairResultForProvisionSatellite.first);
+                assertTrue(
+                        "The API request to provision the satellite failed",
+                        pairResultForProvisionSatellite.first);
             } else {
                 logd("provisionSatelliteForSubscriberId: no provisioning list");
                 return false;
@@ -7559,12 +6715,15 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     @Test
     public void testDeprovisionSatellite() {
         logd("testDeprovisionSatellite:");
-        sTestSubIDForCarrierSatellite = getDefaultActiveSubIdForSatelliteTest();
-        assumeTrue(sTestSubIDForCarrierSatellite != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+        assumeTrue(
+                "NTN only SubId is INVALID_SUBSCRIPTION_ID",
+                sNtnOnlySubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
 
         SatelliteSubscriptionProvisionStateChangedTest callback =
                 registerSubscriberIdProvisionCallback();
-        assertTrue(provisionSatelliteForSubscriberId(callback));
+        assertTrue(
+                "Failed to provision satellite service for the subscriber ID",
+                provisionSatelliteForSubscriberId(callback));
         deprovisionSatelliteForSubscriberId(callback);
 
         afterSubscriberIdTest(callback);
@@ -7584,9 +6743,8 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         if (!shouldTestSatellite()) return;
         grantSatellitePermission();
 
-        sTestSubIDForCarrierSatellite = getDefaultActiveSubIdForSatelliteTest();
-        logd("sub_id:" + sTestSubIDForCarrierSatellite);
-        if (sTestSubIDForCarrierSatellite == SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+        logd("sub_id:" + sNtnOnlySubId);
+        if (sNtnOnlySubId == SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
             return;
         }
 
@@ -7609,28 +6767,28 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         bundle.putInt(
                 CarrierConfigManager.KEY_SATELLITE_DATA_SUPPORT_MODE_INT,
                 SatelliteManager.SATELLITE_DATA_SUPPORT_RESTRICTED);
-        overrideCarrierConfig(sTestSubIDForCarrierSatellite, bundle);
+        overrideCarrierConfig(sNtnOnlySubId, bundle);
         assertEquals(
                 Math.min(maxAllowedDataMode, SatelliteManager.SATELLITE_DATA_SUPPORT_RESTRICTED),
-                sSatelliteManager.getSatelliteDataSupportMode(sTestSubIDForCarrierSatellite));
+                sSatelliteManager.getSatelliteDataSupportMode(sNtnOnlySubId));
 
         // With data mode: constrained
         bundle.putInt(
                 CarrierConfigManager.KEY_SATELLITE_DATA_SUPPORT_MODE_INT,
                 SatelliteManager.SATELLITE_DATA_SUPPORT_CONSTRAINED);
-        overrideCarrierConfig(sTestSubIDForCarrierSatellite, bundle);
+        overrideCarrierConfig(sNtnOnlySubId, bundle);
         assertEquals(
                 Math.min(maxAllowedDataMode, SatelliteManager.SATELLITE_DATA_SUPPORT_CONSTRAINED),
-                sSatelliteManager.getSatelliteDataSupportMode(sTestSubIDForCarrierSatellite));
+                sSatelliteManager.getSatelliteDataSupportMode(sNtnOnlySubId));
 
         // With data mode: UnConstrained
         bundle.putInt(
                 CarrierConfigManager.KEY_SATELLITE_DATA_SUPPORT_MODE_INT,
                 SatelliteManager.SATELLITE_DATA_SUPPORT_UNCONSTRAINED);
-        overrideCarrierConfig(sTestSubIDForCarrierSatellite, bundle);
+        overrideCarrierConfig(sNtnOnlySubId, bundle);
         assertEquals(
                 Math.min(maxAllowedDataMode, SatelliteManager.SATELLITE_DATA_SUPPORT_UNCONSTRAINED),
-                sSatelliteManager.getSatelliteDataSupportMode(sTestSubIDForCarrierSatellite));
+                sSatelliteManager.getSatelliteDataSupportMode(sNtnOnlySubId));
     }
 
     /*
@@ -7681,7 +6839,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          * state (timeout duration is long when verifyListenToIdleTransition is false).
          */
         int expectedNumberOfEvents = verifyListenToIdleTransition ? 3 : 2;
-        assertTrue(callback.waitUntilResult(expectedNumberOfEvents));
+        assertTrue(
+                "Timed out waiting for modem state change",
+                callback.waitUntilResult(expectedNumberOfEvents));
         assertEquals(expectedNumberOfEvents, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DATAGRAM_TRANSFERRING,
                 callback.getModemState(0));
@@ -7697,11 +6857,18 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          * LISTENING state. Otherwise, we expect satellite entering and staying at LISTENING state.
          */
         expectedNumberOfEvents = verifyListenToIdleTransition ? 2 : 1;
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnSatelliteListeningEnabled(
-                expectedNumberOfEvents));
-        assertEquals(expectedNumberOfEvents,
+        assertTrue(
+                "Timed out waiting for the satellite listening state event to reach"
+                        + " MockSatelliteServiceManager",
+                sMockSatelliteServiceManager.waitForEventOnSatelliteListeningEnabled(
+                        expectedNumberOfEvents));
+        assertEquals(
+                expectedNumberOfEvents,
                 sMockSatelliteServiceManager.getTotalCountOfListeningEnabledList());
-        assertTrue(sMockSatelliteServiceManager.getListeningEnabled(0));
+        assertTrue(
+                "Expected the mock service to report satellite listening as enabled , but it was"
+                        + " disabled ",
+                sMockSatelliteServiceManager.getListeningEnabled(0));
 
         if (verifyListenToIdleTransition) {
             assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_IDLE,
@@ -7748,7 +6915,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         }
         assertNotNull(errorCode);
         assertEquals(SATELLITE_RESULT_ERROR, (long) errorCode);
-        assertTrue(callback.waitUntilResult(2));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
         assertEquals(2, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DATAGRAM_TRANSFERRING,
                 callback.getModemState(0));
@@ -7756,7 +6923,10 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                 callback.getModemState(1));
 
         if (isFirstStateListening) {
-            assertTrue(sMockSatelliteServiceManager.waitForEventOnSatelliteListeningEnabled(1));
+            assertTrue(
+                    "Timed out waiting for the satellite listening state event to reach"
+                            + " MockSatelliteServiceManager",
+                    sMockSatelliteServiceManager.waitForEventOnSatelliteListeningEnabled(1));
             assertEquals(1, sMockSatelliteServiceManager.getTotalCountOfListeningEnabledList());
             assertFalse(sMockSatelliteServiceManager.getListeningEnabled(0));
         }
@@ -7781,14 +6951,19 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         sMockSatelliteServiceManager.clearListeningEnabledList();
         callback.clearModemStates();
         sMockSatelliteServiceManager.sendOnPendingDatagrams();
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnPollPendingSatelliteDatagrams(1));
+        assertTrue(
+                "Timed out waiting for poll pending satellite datagrams event",
+                sMockSatelliteServiceManager.waitForEventOnPollPendingSatelliteDatagrams(1));
 
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DATAGRAM_TRANSFERRING,
                 callback.getModemState(0));
 
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnSatelliteListeningEnabled(1));
+        assertTrue(
+                "Timed out waiting for the satellite listening state event to reach"
+                        + " MockSatelliteServiceManager",
+                sMockSatelliteServiceManager.waitForEventOnSatelliteListeningEnabled(1));
         assertEquals(1, sMockSatelliteServiceManager.getTotalCountOfListeningEnabledList());
         assertFalse(sMockSatelliteServiceManager.getListeningEnabled(0));
 
@@ -7800,14 +6975,19 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         sMockSatelliteServiceManager.clearListeningEnabledList();
         callback.clearModemStates();
         sMockSatelliteServiceManager.sendOnSatelliteDatagramReceived(receivedDatagram, 0);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
         assertEquals(1, callback.getTotalCountOfModemStates());
-        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_LISTENING,
-                callback.getModemState(0));
+        assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_LISTENING, callback.getModemState(0));
 
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnSatelliteListeningEnabled(1));
+        assertTrue(
+                "Timed out waiting for the satellite listening state event to reach"
+                        + " MockSatelliteServiceManager",
+                sMockSatelliteServiceManager.waitForEventOnSatelliteListeningEnabled(1));
         assertEquals(1, sMockSatelliteServiceManager.getTotalCountOfListeningEnabledList());
-        assertTrue(sMockSatelliteServiceManager.getListeningEnabled(0));
+        assertTrue(
+                "Expected the mock service to report satellite listening as enabled , but it was"
+                        + " disabled ",
+                sMockSatelliteServiceManager.getListeningEnabled(0));
         sMockSatelliteServiceManager.clearListeningEnabledList();
 
         sSatelliteManager.unregisterForIncomingDatagram(satelliteDatagramCallback);
@@ -7831,9 +7011,11 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         callback.clearModemStates();
         sMockSatelliteServiceManager.setErrorCode(SatelliteResult.SATELLITE_RESULT_ERROR);
         sMockSatelliteServiceManager.sendOnPendingDatagrams();
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnPollPendingSatelliteDatagrams(1));
+        assertTrue(
+                "Timed out waiting for poll pending satellite datagrams event",
+                sMockSatelliteServiceManager.waitForEventOnPollPendingSatelliteDatagrams(1));
 
-        assertTrue(callback.waitUntilResult(2));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
         assertEquals(2, callback.getTotalCountOfModemStates());
         assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_DATAGRAM_TRANSFERRING,
                 callback.getModemState(0));
@@ -7849,7 +7031,10 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          * to TRANSFERRING state. Thus, we expect one event of EventOnSatelliteListeningEnabled with
          * value false.
          */
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnSatelliteListeningEnabled(1));
+        assertTrue(
+                "Timed out waiting for the satellite listening state event to reach"
+                        + " MockSatelliteServiceManager",
+                sMockSatelliteServiceManager.waitForEventOnSatelliteListeningEnabled(1));
         assertEquals(1, sMockSatelliteServiceManager.getTotalCountOfListeningEnabledList());
         assertFalse(sMockSatelliteServiceManager.getListeningEnabled(0));
 
@@ -7888,7 +7073,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                 getContext().getMainExecutor(),
                 resultListener::offer);
 
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
+        assertTrue(
+                "Timed out waiting for send satellite datagram event",
+                sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
 
         // Send datagram transfer state should move from IDLE to SENDING.
         assertSingleSendDatagramStateChanged(callback,
@@ -7912,9 +7099,6 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
         callback.clearSendDatagramStateChanges();
         callback.clearSendDatagramRequested();
-        if (shouldOverridePointingUiClassName) {
-            assertTrue(sMockSatelliteServiceManager.overrideSatellitePointingUiClassName());
-        }
         sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
         sMockSatelliteServiceManager.clearSentSatelliteDatagramInfo();
         sSatelliteManager.sendDatagram(
@@ -7934,8 +7118,12 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         }
         assertNotNull(errorCode);
         assertThat(errorCode).isEqualTo(SatelliteManager.SATELLITE_RESULT_SUCCESS);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
-        assertTrue(callback.waitUntilOnSendDatagramRequested(1));
+        assertTrue(
+                "Timed out waiting for send satellite datagram event",
+                sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
+        assertTrue(
+                "Timed out waiting for send datagram requested",
+                callback.waitUntilOnSendDatagramRequested(1));
         assertEquals(1, callback.getNumOfSendDatagramRequestedChanges());
         assertEquals(DATAGRAM_TYPE_SOS_MESSAGE, callback.getSendDatagramRequestedType(0));
 
@@ -7946,7 +7134,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          * 3) SENDING_SUCCESS to IDLE
          */
         int expectedNumOfEvents = 3;
-        assertTrue(callback.waitUntilOnSendDatagramStateChanged(expectedNumOfEvents));
+        assertTrue(
+                "Timed out waiting for send datagram state change",
+                callback.waitUntilOnSendDatagramStateChanged(expectedNumOfEvents));
         assertThat(callback.getNumOfSendDatagramStateChanges()).isEqualTo(expectedNumOfEvents);
         assertThat(callback.getSendDatagramStateChange(0)).isEqualTo(
                 new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
@@ -7960,11 +7150,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                 new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
                         SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
                         0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertTrue(sMockSatelliteServiceManager.waitForEventMockPointingUiActivityStarted(1));
-        if (shouldOverridePointingUiClassName) {
-            assertTrue(sMockSatelliteServiceManager.restoreSatellitePointingUiClassName());
-        }
-
+        assertTrue(
+                "Timed out waiting for mock pointing UI activity to start",
+                sMockSatelliteServiceManager.waitForEventMockPointingUiActivityStarted(1));
         callback.clearSendDatagramStateChanges();
         sSatelliteManager.stopTransmissionUpdates(callback, getContext().getMainExecutor(),
                 resultListener::offer);
@@ -7978,11 +7166,12 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
         callback.clearSendDatagramStateChanges();
         callback.clearSendDatagramRequested();
-        assertTrue(sMockSatelliteServiceManager.overrideSatellitePointingUiClassName());
         sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
         sMockSatelliteServiceManager.clearSentSatelliteDatagramInfo();
         sSatelliteManager.setDeviceAlignedWithSatellite(true);
-        assertTrue(sMockSatelliteServiceManager.setShouldSendDatagramToModemInDemoMode(true));
+        assertTrue(
+                "Failed to set should send datagram to modem in demo mode",
+                sMockSatelliteServiceManager.setShouldSendDatagramToModemInDemoMode(true));
         sSatelliteManager.sendDatagram(
                 DATAGRAM_TYPE_SOS_MESSAGE,
                 datagram,
@@ -8000,8 +7189,12 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         }
         assertNotNull(errorCode);
         assertThat(errorCode).isEqualTo(SatelliteManager.SATELLITE_RESULT_SUCCESS);
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
-        assertTrue(callback.waitUntilOnSendDatagramRequested(1));
+        assertTrue(
+                "Timed out waiting for send satellite datagram event",
+                sMockSatelliteServiceManager.waitForEventOnSendSatelliteDatagram(1));
+        assertTrue(
+                "Timed out waiting for send datagram requested",
+                callback.waitUntilOnSendDatagramRequested(1));
         assertEquals(1, callback.getNumOfSendDatagramRequestedChanges());
         assertEquals(DATAGRAM_TYPE_SOS_MESSAGE, callback.getSendDatagramRequestedType(0));
 
@@ -8012,7 +7205,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
          * 3) SENDING_SUCCESS to IDLE
          */
         int expectedNumOfEvents = 3;
-        assertTrue(callback.waitUntilOnSendDatagramStateChanged(expectedNumOfEvents));
+        assertTrue(
+                "Timed out waiting for send datagram state change",
+                callback.waitUntilOnSendDatagramStateChanged(expectedNumOfEvents));
         assertThat(callback.getNumOfSendDatagramStateChanges()).isEqualTo(expectedNumOfEvents);
         assertThat(callback.getSendDatagramStateChange(0)).isEqualTo(
                 new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
@@ -8026,8 +7221,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                 new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
                         SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
                         0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertTrue(sMockSatelliteServiceManager.waitForEventMockPointingUiActivityStarted(1));
-        assertTrue(sMockSatelliteServiceManager.restoreSatellitePointingUiClassName());
+        assertTrue(
+                "Timed out waiting for mock pointing UI activity to start",
+                sMockSatelliteServiceManager.waitForEventMockPointingUiActivityStarted(1));
 
         sSatelliteManager.setDeviceAlignedWithSatellite(false);
         callback.clearSendDatagramStateChanges();
@@ -8054,7 +7250,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
         transmissionUpdateCallback.clearReceiveDatagramStateChanges();
         sMockSatelliteServiceManager.sendOnPendingDatagrams();
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnPollPendingSatelliteDatagrams(1));
+        assertTrue(
+                "Timed out waiting for poll pending satellite datagrams event",
+                sMockSatelliteServiceManager.waitForEventOnPollPendingSatelliteDatagrams(1));
 
         // Datagram transfer state changes from IDLE to RECEIVING.
         assertSingleReceiveDatagramStateChanged(transmissionUpdateCallback,
@@ -8076,7 +7274,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
         transmissionUpdateCallback.clearReceiveDatagramStateChanges();
         sMockSatelliteServiceManager.sendOnPendingDatagrams();
-        assertTrue(sMockSatelliteServiceManager.waitForEventOnPollPendingSatelliteDatagrams(1));
+        assertTrue(
+                "Timed out waiting for poll pending satellite datagrams event",
+                sMockSatelliteServiceManager.waitForEventOnPollPendingSatelliteDatagrams(1));
 
         // Receive one datagram
         String receivedText = "This is a test datagram message from satellite";
@@ -8084,15 +7284,19 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                 new android.telephony.satellite.stub.SatelliteDatagram();
         receivedDatagram.data = receivedText.getBytes();
         sMockSatelliteServiceManager.sendOnSatelliteDatagramReceived(receivedDatagram, 0);
-        assertTrue(satelliteDatagramCallback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for satellite datagram callback",
+                satelliteDatagramCallback.waitUntilResult(1));
         assertArrayEquals(satelliteDatagramCallback.mDatagram.getSatelliteDatagram(),
                 receivedText.getBytes());
 
         // As pending count is 0, datagram transfer state changes from
         // IDLE -> RECEIVING -> RECEIVE_SUCCESS -> IDLE.
         int expectedNumOfEvents = 3;
-        assertTrue(transmissionUpdateCallback
-                .waitUntilOnReceiveDatagramStateChanged(expectedNumOfEvents));
+        assertTrue(
+                "Timed out waiting for receive datagram state change",
+                transmissionUpdateCallback.waitUntilOnReceiveDatagramStateChanged(
+                        expectedNumOfEvents));
         assertThat(transmissionUpdateCallback.getNumOfReceiveDatagramStateChanges())
                 .isEqualTo(expectedNumOfEvents);
         assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(0)).isEqualTo(
@@ -8181,22 +7385,34 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
         if (mBTWifiNFCSateReceiver != null
                 && isRadioSatelliteModeSensitive(Settings.Global.RADIO_WIFI)) {
-            assertTrue(mBTWifiNFCSateReceiver.waitUntilOnWifiStateChanged());
+            assertTrue(
+                    "Timed out waiting for Wi-Fi state change callback (Wi-Fi is sensitive to"
+                            + " satellite mode)",
+                    mBTWifiNFCSateReceiver.waitUntilOnWifiStateChanged());
         }
 
         if (mBTWifiNFCSateReceiver != null
                 && isRadioSatelliteModeSensitive(Settings.Global.RADIO_NFC)) {
-            assertTrue(mBTWifiNFCSateReceiver.waitUntilOnNfcStateChanged());
+            assertTrue(
+                    "Timed out waiting for NFC state change callback (NFC is sensitive to satellite"
+                            + " mode)",
+                    mBTWifiNFCSateReceiver.waitUntilOnNfcStateChanged());
         }
 
         if (mUwbAdapterStateCallback != null
                 && isRadioSatelliteModeSensitive(Settings.Global.RADIO_UWB)) {
-            assertTrue(mUwbAdapterStateCallback.waitUntilOnUwbStateChanged());
+            assertTrue(
+                    "Timed out waiting for UWB state change callback (UWB is sensitive to satellite"
+                            + " mode)",
+                    mUwbAdapterStateCallback.waitUntilOnUwbStateChanged());
         }
 
         if (mBTWifiNFCSateReceiver != null
                 && isRadioSatelliteModeSensitive(Settings.Global.RADIO_BLUETOOTH)) {
-            assertTrue(mBTWifiNFCSateReceiver.waitUntilOnBTStateChanged());
+            assertTrue(
+                    "Timed out waiting for Bluetooth state change callback (Bluetooth is sensitive"
+                            + " to satellite mode)",
+                    mBTWifiNFCSateReceiver.waitUntilOnBTStateChanged());
         }
 
         return true;
@@ -8226,7 +7442,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
     private void requestSatelliteAttachEnabledForCarrier(boolean isEnable,
             int expectedResult) {
         LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
-        sSatelliteManager.requestAttachEnabledForCarrier(sTestSubIDForCarrierSatellite,
+        sSatelliteManager.requestAttachEnabledForCarrier(sNtnOnlySubId,
                 isEnable, getContext().getMainExecutor(), resultListener::offer);
         Integer result;
         try {
@@ -8241,7 +7457,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
     private void requestAddSatelliteAttachRestrictionForCarrier(int reason, int expectedResult) {
         LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
-        sSatelliteManager.addAttachRestrictionForCarrier(sTestSubIDForCarrierSatellite,
+        sSatelliteManager.addAttachRestrictionForCarrier(sNtnOnlySubId,
                 reason, getContext().getMainExecutor(), resultListener::offer);
         Integer result;
         try {
@@ -8256,10 +7472,15 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
     private void verifySatelliteAttachRestrictionForCarrier(int reason, boolean isReasonExpected) {
         Set<Integer> restrictionReasons = sSatelliteManager
-                .getAttachRestrictionReasonsForCarrier(sTestSubIDForCarrierSatellite);
+                .getAttachRestrictionReasonsForCarrier(sNtnOnlySubId);
         assertNotNull(restrictionReasons);
         if (isReasonExpected) {
-            assertTrue(restrictionReasons.contains(reason));
+            assertTrue(
+                    "Expected restriction reasons to contain: "
+                            + reason
+                            + ", but actual reasons were: "
+                            + restrictionReasons,
+                    restrictionReasons.contains(reason));
         } else {
             assertFalse(restrictionReasons.contains(reason));
         }
@@ -8267,7 +7488,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
     private void requestRemoveSatelliteAttachRestrictionForCarrier(int reason, int expectedResult) {
         LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
-        sSatelliteManager.removeAttachRestrictionForCarrier(sTestSubIDForCarrierSatellite,
+        sSatelliteManager.removeAttachRestrictionForCarrier(sNtnOnlySubId,
                 reason, getContext().getMainExecutor(), resultListener::offer);
         Integer result;
         try {
@@ -8301,10 +7522,12 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                     }
                 };
 
-        sSatelliteManager.requestIsAttachEnabledForCarrier(sTestSubIDForCarrierSatellite,
+        sSatelliteManager.requestIsAttachEnabledForCarrier(sNtnOnlySubId,
                 getContext().getMainExecutor(), receiver);
         try {
-            assertTrue(latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+            assertTrue(
+                    "Timed out waiting for satellite registration callback",
+                    latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
         } catch (InterruptedException e) {
             fail(e.toString());
         }
@@ -8334,7 +7557,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
         sSatelliteManager.requestNtnSignalStrength(getContext().getMainExecutor(), receiver);
         try {
-            assertTrue(latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+            assertTrue(
+                    "Timed out waiting for satellite registration callback",
+                    latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
         } catch (InterruptedException e) {
             fail(e.toString());
         }
@@ -8365,7 +7590,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
         sSatelliteManager.requestCapabilities(getContext().getMainExecutor(), receiver);
         try {
-            assertTrue(latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+            assertTrue(
+                    "Timed out waiting for satellite registration callback",
+                    latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
         } catch (InterruptedException e) {
             fail(e.toString());
         }
@@ -8399,7 +7626,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
                         Manifest.permission.PACKAGE_USAGE_STATS);
         try {
             sSatelliteManager.requestSessionStats(getContext().getMainExecutor(), receiver);
-            assertTrue(latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+            assertTrue(
+                    "Timed out waiting for satellite registration callback",
+                    latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
         } catch (InterruptedException e) {
             fail(e.toString());
         } finally {
@@ -8435,7 +7664,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
 
         sSatelliteManager.requestIsSupported(getContext().getMainExecutor(), receiver);
         try {
-            assertTrue(latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+            assertTrue(
+                    "Timed out waiting for satellite registration callback",
+                    latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
         } catch (InterruptedException e) {
             fail(e.toString());
         }
@@ -8508,7 +7739,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         }
 
         if (sMockModemManager != null) {
-            sMockModemManager.setSatelliteErrorCode(SLOT_ID_0, satelliteError);
+            sMockModemManager.setSatelliteErrorCode(NTN_ONLY_SLOT_ID, satelliteError);
         }
     }
 
@@ -8572,7 +7803,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
             return receivedResult != null ? receivedResult : false;
         }
 
-        return sMockModemManager.getIsSatelliteEnabledForCarrier(SLOT_ID_0);
+        return sMockModemManager.getIsSatelliteEnabledForCarrier(NTN_ONLY_SLOT_ID);
     }
 
     private boolean getIsEmergency() {
@@ -8585,37 +7816,17 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
             sMockSatelliteServiceManager.clearSatelliteEnabledForCarrier();
             return;
         }
-        sMockModemManager.clearSatelliteEnabledForCarrier(SLOT_ID_0);
+        sMockModemManager.clearSatelliteEnabledForCarrier(NTN_ONLY_SLOT_ID);
     }
 
-
-    static int sTestSubIDForCarrierSatellite;
     static boolean sPreviousSatelliteAttachEnabled;
 
-    static final int SLOT_ID_0 = 0;
-    static final int SLOT_ID_1 = 1;
-    static MockModemManager sMockModemManager;
-
     private void beforeSatelliteForCarrierTest() {
-        try {
-            MockModemManager.enforceMockModemDeveloperSetting();
-            sMockModemManager = new MockModemManager();
-            assertNotNull(sMockModemManager);
-            assertTrue(sMockModemManager.connectMockModemService());
-
-            assertTrue(sMockModemManager.insertSimCard(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_CHT));
-            TimeUnit.MILLISECONDS.sleep(TIMEOUT);
-            sMockModemManager.changeNetworkService(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_CHT, true);
-        } catch (Exception e) {
-            loge("beforeSatelliteForCarrierTest: exception=" + e);
-        }
-
-        sTestSubIDForCarrierSatellite = getDefaultActiveSubIdForSatelliteTest();
         sSubscriptionManager = InstrumentationRegistry.getInstrumentation()
                 .getContext().getSystemService(SubscriptionManager.class);
         // Get the default subscription values for COLUMN_SATELLITE_ATTACH_ENABLED_FOR_CARRIER.
         sPreviousSatelliteAttachEnabled =
-                sSubscriptionManager.getBooleanSubscriptionProperty(sTestSubIDForCarrierSatellite,
+                sSubscriptionManager.getBooleanSubscriptionProperty(sNtnOnlySubId,
                         SubscriptionManager.SATELLITE_ATTACH_ENABLED_FOR_CARRIER,
                         false,
                         getContext());
@@ -8623,7 +7834,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         try {
             ui.adoptShellPermissionIdentity();
             // Set user Setting as false
-            sSubscriptionManager.setSubscriptionProperty(sTestSubIDForCarrierSatellite,
+            sSubscriptionManager.setSubscriptionProperty(sNtnOnlySubId,
                     SubscriptionManager.SATELLITE_ATTACH_ENABLED_FOR_CARRIER, String.valueOf(0));
         } finally {
             ui.dropShellPermissionIdentity();
@@ -8635,23 +7846,13 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         UiAutomation ui = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         try {
             ui.adoptShellPermissionIdentity();
-            sSubscriptionManager.setSubscriptionProperty(sTestSubIDForCarrierSatellite,
+            sSubscriptionManager.setSubscriptionProperty(sNtnOnlySubId,
                     SubscriptionManager.SATELLITE_ATTACH_ENABLED_FOR_CARRIER,
                     sPreviousSatelliteAttachEnabled ? "1" : "0");
-
-            // Leave service
-            sMockModemManager.changeNetworkService(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_CHT, false);
-            // Remove the SIM
-            sMockModemManager.removeSimCard(SLOT_ID_0);
-            if (sMockModemManager != null) {
-                assertTrue(sMockModemManager.disconnectMockModemService());
-                sMockModemManager = null;
-            }
         } catch (Exception e) {
             loge("afterSatelliteForCarrierTest: exception=" + e);
         } finally {
             ui.dropShellPermissionIdentity();
-            sTestSubIDForCarrierSatellite = SubscriptionManager.INVALID_SUBSCRIPTION_ID;
         }
     }
 
@@ -8665,9 +7866,12 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         long registerResult = sSatelliteManager.registerForModemStateChanged(
                 getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(1));
 
-        assertTrue(sMockSatelliteServiceManager.restoreSatelliteServicePackageName());
+        assertTrue(
+                "Failed to restore the original satellite service package name in"
+                        + " MockSatelliteServiceManager",
+                sMockSatelliteServiceManager.restoreSatelliteServicePackageName());
         waitFor(2000);
         sSatelliteManager.unregisterForModemStateChanged(callback);
         sMockSatelliteServiceManager.setSupportedRadioTechnologies(supportedRadioTechnologies);
@@ -8698,21 +7902,13 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
         }
     }
 
-    private boolean waitForEventOnSetSatellitePlmn(int expectedNumOfEvents) {
-        if (getHalVersion(TelephonyManager.HAL_SERVICE_NETWORK) < RADIO_HAL_VERSION_2_3) {
-            return sMockSatelliteServiceManager.waitForEventOnSetSatellitePlmn(expectedNumOfEvents);
-        }
-
-        return sMockModemManager.waitForEventOnSetSatellitePlmn(expectedNumOfEvents);
-    }
-
     @Nullable
     List<String> getCarrierPlmnList() {
         if (getHalVersion(TelephonyManager.HAL_SERVICE_NETWORK) < RADIO_HAL_VERSION_2_3) {
             return sMockSatelliteServiceManager.getCarrierPlmnList();
         }
 
-        return sMockModemManager.getCarrierPlmnList(SLOT_ID_0);
+        return sMockModemManager.getCarrierPlmnList(NTN_ONLY_SLOT_ID);
     }
 
     @Nullable
@@ -8721,6 +7917,6 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerTestBase 
             return sMockSatelliteServiceManager.getAllSatellitePlmnList();
         }
 
-        return sMockModemManager.getAllSatellitePlmnList(SLOT_ID_0);
+        return sMockModemManager.getAllSatellitePlmnList(NTN_ONLY_SLOT_ID);
     }
 }

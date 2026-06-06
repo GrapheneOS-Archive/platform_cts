@@ -26,15 +26,11 @@ import android.app.appsearch.AppSearchBlobHandle;
 import android.app.appsearch.AppSearchResult;
 import android.app.appsearch.CommitBlobResponse;
 import android.app.appsearch.testutil.AppSearchTestUtils;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-
-import com.android.appsearch.flags.Flags;
 
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.RuleChain;
 
-@RequiresFlagsEnabled(Flags.FLAG_ENABLE_BLOB_STORE)
 public class CommitBlobResponseTest {
     @Rule public final RuleChain mRuleChain = AppSearchTestUtils.createCommonTestRules();
 

@@ -66,6 +66,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.SystemUtil;
 
+import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
@@ -113,6 +114,7 @@ public class AccessibilityOverlayTest {
 
     private Executor mExecutor = Executors.newSingleThreadExecutor();
     private ResultCapturingCallback mCallback = new ResultCapturingCallback();
+    private SurfaceControlViewHost mSurfaceControlViewHost;
 
     @BeforeClass
     public static void oneTimeSetUp() {
@@ -133,6 +135,11 @@ public class AccessibilityOverlayTest {
     @Before
     public void setUp() {
         mService = mServiceRule.getService();
+    }
+
+    @After
+    public void tearDown() {
+        releaseSurfaceControlViewHost();
     }
 
     @Test
@@ -204,7 +211,6 @@ public class AccessibilityOverlayTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(com.android.server.accessibility.Flags.FLAG_CLEANUP_A11Y_OVERLAYS)
     public void testEmbeddedDisplayOverlayWithServiceExit_shouldAppearAndDisappear()
             throws Exception {
         // Set up a view that will become our accessibility overlay.
@@ -263,7 +269,6 @@ public class AccessibilityOverlayTest {
 
     @Test
     @FlakyTest
-    @RequiresFlagsEnabled(com.android.server.accessibility.Flags.FLAG_CLEANUP_A11Y_OVERLAYS)
     public void testEmbeddedWindowOverlayWithServiceExit_shouldAppearAndDisappear()
             throws Exception {
         final String overlayTitle = "App Overlay title";
@@ -287,10 +292,11 @@ public class AccessibilityOverlayTest {
                     mService.getSystemService(DisplayManager.class)
                             .getDisplay(Display.DEFAULT_DISPLAY);
             final Context context = mService.createDisplayContext(display);
-            final SurfaceControlViewHost viewHost =
+            mSurfaceControlViewHost =
                     mService.getOnService(
                             () -> new SurfaceControlViewHost(context, display, new Binder()));
-            final SurfaceControl sc = viewHost.getSurfacePackage().getSurfaceControl();
+            final SurfaceControl sc =
+                    mSurfaceControlViewHost.getSurfacePackage().getSurfaceControl();
             final SurfaceControl.Transaction transaction = new SurfaceControl.Transaction();
             transaction.setVisibility(sc, true).apply();
             transaction.close();
@@ -309,7 +315,8 @@ public class AccessibilityOverlayTest {
             overlayParams.height = activityRootNodeBounds.height();
             overlayParams.width = activityRootNodeBounds.width();
             final FrameLayout overlayLayout = new FrameLayout(context);
-            mService.runOnServiceSync(() -> viewHost.setView(overlayLayout, overlayParams));
+            mService.runOnServiceSync(
+                    () -> mSurfaceControlViewHost.setView(overlayLayout, overlayParams));
 
             // Add a new Button view inside the overlay's FrameLayout, directly on top of
             // the window-space bounds of a node within the activity.
@@ -554,10 +561,13 @@ public class AccessibilityOverlayTest {
         final SurfaceControl sc =
                 mService.getOnService(
                         () -> {
-                            SurfaceControlViewHost scvh =
+                            // Must instantiate SCVH on the service thread rather than test thread,
+                            // but we can still hold onto a reference
+                            // so it doesn't get garbage collected.
+                            mSurfaceControlViewHost =
                                     new SurfaceControlViewHost(context, display, new Binder());
-                            scvh.setView(button, params);
-                            return scvh.getSurfacePackage().getSurfaceControl();
+                            mSurfaceControlViewHost.setView(button, params);
+                            return mSurfaceControlViewHost.getSurfacePackage().getSurfaceControl();
                         });
 
         // Make sure the overlay is visible.
@@ -601,10 +611,24 @@ public class AccessibilityOverlayTest {
     /** Disables the service and makes sure the overlay is not on the screen. */
     private void disableServiceAndCheckForOverlay(String overlayTitle) throws Exception {
         sUiAutomation.executeAndWaitForEvent(
-                () -> mService.disableSelfAndRemove(),
+                () -> {
+                    // If we're holding onto an SCVH, release it now.
+                    releaseSurfaceControlViewHost();
+                    mService.disableSelfAndRemove();
+                },
                 (event) ->
                         ActivityLaunchUtils.findWindowByTitle(sUiAutomation, overlayTitle) == null,
                 AsyncUtils.DEFAULT_TIMEOUT_MS);
+    }
+
+    private void releaseSurfaceControlViewHost() {
+        mService.runOnServiceSync(
+                () -> {
+                    if (mSurfaceControlViewHost != null) {
+                        mSurfaceControlViewHost.release();
+                        mSurfaceControlViewHost = null;
+                    }
+                });
     }
 
     private void launchActivityAndRun(Consumer<Activity> consumer) throws Exception {

@@ -19,7 +19,7 @@ package android.accessibility.cts.common;
 import static android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
 import static android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES;
 
-import static org.junit.Assert.assertFalse;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.UiAutomation;
@@ -246,7 +246,7 @@ public class AccessibilityDumper {
     }
 
     private void assertNotEmpty(String name) {
-        assertFalse("Expected non empty name.", TextUtils.isEmpty(name));
+        assertWithMessage("Expected non empty name.").that(TextUtils.isEmpty(name)).isFalse();
     }
 
     private UiAutomation getUiAutomation() {

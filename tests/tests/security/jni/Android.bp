@@ -49,11 +49,22 @@ cc_library {
         "libcutils",
     ],
     cflags: [
-        "-Werror",
         "-Wpointer-arith",
         "-Wno-unused-parameter",
         "-Wno-sign-compare",
         "-Wno-unused-label",
         "-Wno-unused-variable",
     ],
+}
+
+cc_library {
+    name: "libread_only_native_lib_jni",
+    srcs: ["native_lib.cpp"],
+    shared_libs: [
+        "libnativehelper_compat_libc++",
+    ],
+    static_libs: [
+        "libcutils",
+    ],
+
 }

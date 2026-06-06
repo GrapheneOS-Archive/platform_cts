@@ -95,8 +95,10 @@ protected:
         AAudioStreamBuilder_setDataCallback(aaudioBuilder, SampleRateDataCallbackProc, this);
 
         // Create an AAudioStream using the Builder.
-        EXPECT_EQ(AAUDIO_OK, AAudioStreamBuilder_openStream(aaudioBuilder, &aaudioStream));
+        aaudio_result_t result = AAudioStreamBuilder_openStream(aaudioBuilder, &aaudioStream);
         AAudioStreamBuilder_delete(aaudioBuilder);
+        ASSERT_EQ(AAUDIO_OK, result);
+
         double sampleRateToleranceRatio = AAudioExtensions::getInstance().isMMapUsed(aaudioStream)
                 ? kSampleRateToleranceRatioForLowLatency
                 : kSampleRateToleranceRatio;

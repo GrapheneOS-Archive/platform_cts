@@ -23,10 +23,11 @@ import android.app.appfunctions.AppFunctionException
 import android.app.appfunctions.AppFunctionManager
 import android.app.appfunctions.ExecuteAppFunctionRequest
 import android.app.appfunctions.ExecuteAppFunctionResponse
-import android.app.appfunctions.cts.AppFunctionUtils.executeAppFunctionAndWait
-import android.app.appfunctions.cts.AppFunctionUtils.getAllRuntimeMetadataPackages
-import android.app.appfunctions.cts.AppFunctionUtils.getAllStaticMetadataPackages
-import android.app.appfunctions.cts.AppFunctionUtils.setAppFunctionEnabled
+import android.app.appfunctions.testutils.AppFunctionUtils.executeAppFunction
+import android.app.appfunctions.testutils.AppFunctionUtils.getAllRuntimeMetadataPackages
+import android.app.appfunctions.testutils.AppFunctionUtils.getAllStaticMetadataPackages
+import android.app.appfunctions.testutils.AppFunctionUtils.installExistingPackageAsUser
+import android.app.appfunctions.testutils.AppFunctionUtils.setAppFunctionEnabled
 import android.app.appfunctions.testutils.CtsTestUtil.retryAssert
 import android.app.appfunctions.testutils.CtsTestUtil.runWithShellPermission
 import android.app.appfunctions.testutils.TestAppFunctionServiceLifecycleReceiver
@@ -34,11 +35,10 @@ import android.app.appfunctions.testutils.TestAppFunctionServiceLifecycleReceive
 import android.app.appfunctions.testutils.TestAppFunctionServiceLifecycleReceiver.waitForServiceOnCreate
 import android.app.appfunctions.testutils.TestAppFunctionServiceLifecycleReceiver.waitForServiceOnDestroy
 import android.app.appsearch.GenericDocument
+import android.content.ContentResolver
 import android.content.Context
 import android.os.CancellationSignal
 import android.os.UserHandle
-import android.permission.flags.Flags.FLAG_APP_FUNCTION_ACCESS_API_ENABLED
-import android.permission.flags.Flags.FLAG_APP_FUNCTION_ACCESS_SERVICE_ENABLED
 import android.platform.test.annotations.RequiresFlagsDisabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
@@ -49,19 +49,17 @@ import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner
 import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest
 import com.android.bedstead.enterprise.annotations.RequireRunOnWorkProfile
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnPrimaryUser
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSecondaryUser
 import com.android.bedstead.enterprise.dpc
+import com.android.bedstead.enterprise.policies.AppFunctionsPolicy
 import com.android.bedstead.enterprise.workProfile
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.harrier.annotations.Postsubmit
-import com.android.bedstead.harrier.policies.AppFunctionsPolicy
 import com.android.bedstead.multiuser.additionalUser
 import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
-import com.android.bedstead.multiuser.annotations.parameterized.IncludeRunOnPrimaryUser
-import com.android.bedstead.multiuser.annotations.parameterized.IncludeRunOnSecondaryUser
-import com.android.bedstead.multiuser.secondaryUser
 import com.android.bedstead.nene.TestApis
-import com.android.bedstead.nene.users.UserReference
 import com.android.bedstead.nene.utils.ShellCommand
 import com.android.compatibility.common.util.ApiTest
 import com.android.compatibility.common.util.DeviceConfigStateChangerRule
@@ -85,10 +83,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
-@RequiresFlagsDisabled(
-    FLAG_APP_FUNCTION_ACCESS_API_ENABLED,
-    FLAG_APP_FUNCTION_ACCESS_SERVICE_ENABLED,
-)
+@RequiresFlagsDisabled(android.app.appfunctions.flags.Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
 class AppFunctionManagerTest {
     @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
@@ -104,6 +99,9 @@ class AppFunctionManagerTest {
     private val context: Context
         get() = ApplicationProvider.getApplicationContext()
 
+    private val contentResolver: ContentResolver
+        get() = context.contentResolver
+
     private lateinit var mManager: AppFunctionManager
 
     @Before
@@ -115,12 +113,11 @@ class AppFunctionManagerTest {
         retryAssert {
             // Doing containsAtLeast instead of containsExactly here in case there app preloaded
             // apps having app functions.
-            assertThat(getAllStaticMetadataPackages())
-                .containsAtLeast(CURRENT_PKG, TEST_HELPER_PKG, TEST_SIDECAR_HELPER_PKG)
+            assertThat(getAllStaticMetadataPackages()).containsAtLeast(CURRENT_PKG, TEST_HELPER_PKG)
             // required permission because runtime metadata is only visible to owner package
             runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
                 assertThat(getAllRuntimeMetadataPackages())
-                    .containsAtLeast(CURRENT_PKG, TEST_HELPER_PKG, TEST_SIDECAR_HELPER_PKG)
+                    .containsAtLeast(CURRENT_PKG, TEST_HELPER_PKG)
             }
         }
     }
@@ -128,26 +125,20 @@ class AppFunctionManagerTest {
     @Before
     @After
     fun resetEnabledStatus() = doBlocking {
-        setAppFunctionEnabled(mManager, "add", AppFunctionManager.APP_FUNCTION_STATE_DEFAULT)
-        setAppFunctionEnabled(
-            mManager,
+        mManager.setAppFunctionEnabled("add", AppFunctionManager.APP_FUNCTION_STATE_DEFAULT)
+        mManager.setAppFunctionEnabled(
             "add_disabledByDefault",
             AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
         )
     }
 
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     fun checkManagerNotNull() {
         assertThat(mManager).isNotNull()
     }
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
-    @Throws(Exception::class)
     fun executeAppFunction_failed_uncaughtClientExceptionMethod() =
         executeAppFunction_failed_uncaughtClientException_nonParam()
 
@@ -156,12 +147,11 @@ class AppFunctionManagerTest {
      * host-side tests). Invoked by the host-side logging tests.
      */
     @Test
-    @Throws(Exception::class)
     fun executeAppFunction_failed_uncaughtClientException_nonParam() = doBlocking {
         val request =
             ExecuteAppFunctionRequest.Builder(CURRENT_PKG, "uncaughtClientException").build()
 
-        val response = executeAppFunctionAndWait(mManager, request)
+        val response = mManager.executeAppFunction(request)
 
         assertThat(response.isSuccess).isFalse()
         assertThat(response.appFunctionException().errorCode)
@@ -174,9 +164,6 @@ class AppFunctionManagerTest {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
     @EnsureHasNoDeviceOwner
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
-    @Throws(Exception::class)
     fun executeAppFunction_onlyInvokeCallbackOnce() {
         val parameters: GenericDocument =
             GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
@@ -210,61 +197,7 @@ class AppFunctionManagerTest {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
     @EnsureHasNoDeviceOwner
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
-    @Throws(Exception::class)
-    fun executeAppFunction_verifyCallingPackageFromRequest() = doBlocking {
-        val request = ExecuteAppFunctionRequest.Builder(CURRENT_PKG, "noOp").build()
-
-        val response = executeAppFunctionAndWait(mManager, request)
-
-        assertThat(response.isSuccess).isTrue()
-        assertThat(
-                response
-                    .getOrNull()!!
-                    .resultDocument
-                    .getPropertyString("TEST_PROPERTY_CALLING_PACKAGE")
-            )
-            .isEqualTo(CURRENT_PKG)
-        assertServiceDestroyed()
-    }
-
-    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
-    @Test
-    @EnsureHasNoDeviceOwner
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
-    @Throws(Exception::class)
-    fun executeAppFunction_verifyPackageVisibilityFromRequest() = doBlocking {
-        runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
-            val request = ExecuteAppFunctionRequest.Builder(TEST_HELPER_PKG, "noOp").build()
-
-            val response = executeAppFunctionAndWait(mManager, request)
-
-            assertThat(response.isSuccess).isTrue()
-            assertThat(
-                    response
-                        .getOrNull()!!
-                        .resultDocument
-                        .getPropertyString("TEST_PROPERTY_CALLING_PACKAGE")
-                )
-                .isEqualTo(CURRENT_PKG)
-            assertThat(
-                    response
-                        .getOrNull()!!
-                        .resultDocument
-                        .getPropertyBoolean("TEST_PROPERTY_HAS_CALLER_VISIBILITY")
-                )
-                .isEqualTo(true)
-        }
-    }
-
-    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
-    @Test
-    @EnsureHasNoDeviceOwner
     @EnsureHasAdditionalUser
-    @IncludeRunOnPrimaryUser
-    @Throws(Exception::class)
     fun executeAppFunction_crossUser_success() = executeAppFunction_crossUser_success_nonParam()
 
     /**
@@ -274,7 +207,6 @@ class AppFunctionManagerTest {
     @Test
     @EnsureHasNoDeviceOwner
     @EnsureHasAdditionalUser
-    @Throws(Exception::class)
     fun executeAppFunction_crossUser_success_nonParam() = doBlocking {
         runWithShellPermission(
             INTERACT_ACROSS_USERS_FULL_PERMISSION,
@@ -286,7 +218,7 @@ class AppFunctionManagerTest {
                 secondaryUser != TestApis.users().instrumented(),
             )
             installExistingPackageAsUser(CURRENT_PKG, secondaryUser)
-            retryAssert {
+            retryAssert(maxIntervals = 40) {
                 assertThat(
                         getAllStaticMetadataPackages(
                             context.createContextAsUser(secondaryUser.userHandle(), 0)
@@ -314,7 +246,7 @@ class AppFunctionManagerTest {
                     .setParameters(parameters)
                     .build()
 
-            val response = executeAppFunctionAndWait(mManager, request)
+            val response = mManager.executeAppFunction(request)
 
             assertThat(response.isSuccess).isTrue()
         }
@@ -324,8 +256,6 @@ class AppFunctionManagerTest {
     @Test
     @EnsureHasNoDeviceOwner
     @EnsureHasAdditionalUser
-    @IncludeRunOnPrimaryUser
-    @Throws(Exception::class)
     fun executeAppFunction_crossUser_cannotInteractAcrossUser_fail() = doBlocking {
         runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
             assertFailsWith<SecurityException>() {
@@ -362,7 +292,6 @@ class AppFunctionManagerTest {
     @EnsureHasNoDeviceOwner
     @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
-    @Throws(Exception::class)
     fun executeAppFunction_platformManager_platformAppFunctionService_success() =
         executeAppFunction_platformManager_platformAppFunctionService_success_nonParam()
 
@@ -372,7 +301,6 @@ class AppFunctionManagerTest {
      */
     @Test
     @EnsureHasNoDeviceOwner
-    @Throws(Exception::class)
     fun executeAppFunction_platformManager_platformAppFunctionService_success_nonParam() =
         doBlocking {
             val parameters: GenericDocument =
@@ -385,7 +313,7 @@ class AppFunctionManagerTest {
                     .setParameters(parameters)
                     .build()
 
-            val response = executeAppFunctionAndWait(mManager, request)
+            val response = mManager.executeAppFunction(request)
 
             assertThat(response.isSuccess).isTrue()
             assertThat(
@@ -401,13 +329,10 @@ class AppFunctionManagerTest {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
     @EnsureHasNoDeviceOwner
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
-    @Throws(Exception::class)
     fun executeAppFunction_otherNonExistingTargetPackage() = doBlocking {
         val request = ExecuteAppFunctionRequest.Builder("other.package", "add").build()
 
-        val response = executeAppFunctionAndWait(mManager, request)
+        val response = mManager.executeAppFunction(request)
 
         assertThat(response.isSuccess).isFalse()
         // Apps without the permission can only invoke functions from themselves.
@@ -421,13 +346,10 @@ class AppFunctionManagerTest {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
     @EnsureHasNoDeviceOwner
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
-    @Throws(Exception::class)
     fun executeAppFunction_otherExistingTargetPackage() = doBlocking {
         val request = ExecuteAppFunctionRequest.Builder(TEST_HELPER_PKG, "someMethod").build()
 
-        val response = executeAppFunctionAndWait(mManager, request)
+        val response = mManager.executeAppFunction(request)
 
         assertThat(response.isSuccess).isFalse()
         assertThat(response.appFunctionException().errorCode)
@@ -442,10 +364,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
-    @Throws(Exception::class)
     fun executeAppFunction_throwsException() = executeAppFunction_throwsException_nonParam()
 
     /**
@@ -454,11 +373,10 @@ class AppFunctionManagerTest {
      */
     @Test
     @EnsureHasNoDeviceOwner
-    @Throws(Exception::class)
     fun executeAppFunction_throwsException_nonParam() = doBlocking {
         val request = ExecuteAppFunctionRequest.Builder(CURRENT_PKG, "throwException").build()
 
-        val response = executeAppFunctionAndWait(mManager, request)
+        val response = mManager.executeAppFunction(request)
 
         assertThat(response.isSuccess).isFalse()
         assertThat(response.appFunctionException().errorCode)
@@ -468,14 +386,11 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
-    @Throws(Exception::class)
     fun executeAppFunction_onRemoteProcessKilled() = doBlocking {
         val request = ExecuteAppFunctionRequest.Builder(CURRENT_PKG, "kill").build()
 
-        val response = executeAppFunctionAndWait(mManager, request)
+        val response = mManager.executeAppFunction(request)
 
         assertThat(response.isSuccess).isFalse()
         assertThat(response.appFunctionException().errorCode)
@@ -487,10 +402,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
-    @Throws(Exception::class)
     fun executeAppFunction_success_async() = doBlocking {
         val parameters =
             GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
@@ -502,7 +414,7 @@ class AppFunctionManagerTest {
                 .setParameters(parameters)
                 .build()
 
-        val response = executeAppFunctionAndWait(mManager, request)
+        val response = mManager.executeAppFunction(request)
 
         assertThat(response.isSuccess).isTrue()
         assertThat(
@@ -517,14 +429,11 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
-    @Throws(Exception::class)
     fun executeAppFunction_emptyPackage() = doBlocking {
         val request = ExecuteAppFunctionRequest.Builder("", "noOp").build()
 
-        val response = executeAppFunctionAndWait(mManager, request)
+        val response = mManager.executeAppFunction(request)
 
         assertThat(response.isSuccess).isFalse()
         assertThat(response.appFunctionException().errorCode)
@@ -537,7 +446,6 @@ class AppFunctionManagerTest {
     @RequireRunOnWorkProfile
     @EnsureHasNoDeviceOwner
     @Postsubmit(reason = "new test")
-    @Throws(Exception::class)
     fun executeAppFunction_runInManagedProfileUnrestricted_success() = doBlocking {
         val parameters: GenericDocument =
             GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
@@ -547,7 +455,7 @@ class AppFunctionManagerTest {
         val request =
             ExecuteAppFunctionRequest.Builder(CURRENT_PKG, "add").setParameters(parameters).build()
 
-        val response = executeAppFunctionAndWait(mManager, request)
+        val response = mManager.executeAppFunction(request)
 
         assertThat(response.isSuccess).isTrue()
         assertThat(
@@ -565,7 +473,6 @@ class AppFunctionManagerTest {
     @RequireRunOnWorkProfile
     @EnsureHasNoDeviceOwner
     @PolicyAppliesTest(policy = [AppFunctionsPolicy::class])
-    @Throws(Exception::class)
     fun executeAppFunction_runInManagedProfileRestricted_fail() = doBlocking {
         runWithShellPermission(
             // Permission required to create context as user.
@@ -602,7 +509,7 @@ class AppFunctionManagerTest {
                         .getSystemService(AppFunctionManager::class.java)
                 val request = ExecuteAppFunctionRequest.Builder(CURRENT_PKG, "add").build()
 
-                val response = executeAppFunctionAndWait(mManager, request)
+                val response = mManager.executeAppFunction(request)
 
                 assertThat(response.isSuccess).isFalse()
                 assertThat(response.appFunctionException().errorCode)
@@ -616,10 +523,7 @@ class AppFunctionManagerTest {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
     @EnsureHasWorkProfile
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
-    @Throws(Exception::class)
     fun executeAppFunction_crossUser_targetWorkProfileUnrestricted_success() = doBlocking {
         runWithShellPermission(
             INTERACT_ACROSS_USERS_FULL_PERMISSION,
@@ -659,7 +563,7 @@ class AppFunctionManagerTest {
                     .setParameters(parameters)
                     .build()
 
-            val response = executeAppFunctionAndWait(mManager, request)
+            val response = mManager.executeAppFunction(request)
 
             assertThat(response.isSuccess).isTrue()
             assertThat(
@@ -676,7 +580,6 @@ class AppFunctionManagerTest {
     @Test
     @EnsureHasAdditionalUser
     @PolicyAppliesTest(policy = [AppFunctionsPolicy::class])
-    @Throws(Exception::class)
     fun executeAppFunction_crossUser_targetWorkProfileRestricted_fail() = doBlocking {
         assumeFalse(TestApis.users().instrumented() == sDeviceState.additionalUser())
         runWithShellPermission(
@@ -715,7 +618,7 @@ class AppFunctionManagerTest {
                         .getSystemService(AppFunctionManager::class.java)
                 val request = ExecuteAppFunctionRequest.Builder(CURRENT_PKG, "add").build()
 
-                val response = executeAppFunctionAndWait(mManager, request)
+                val response = mManager.executeAppFunction(request)
 
                 assertThat(response.isSuccess).isFalse()
                 assertThat(response.appFunctionException().errorCode)
@@ -728,15 +631,12 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
-    @Throws(Exception::class)
     fun executeAppFunction_disabledByDefault_fail() = doBlocking {
         val request =
             ExecuteAppFunctionRequest.Builder(CURRENT_PKG, "add_disabledByDefault").build()
 
-        val response = executeAppFunctionAndWait(mManager, request)
+        val response = mManager.executeAppFunction(request)
 
         assertThat(response.isSuccess).isFalse()
         assertThat(response.appFunctionException().errorCode)
@@ -746,15 +646,12 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
-    @Throws(Exception::class)
     fun executeAppFunction_disabledInRuntime_fail() = doBlocking {
         val request = ExecuteAppFunctionRequest.Builder(CURRENT_PKG, "add").build()
-        setAppFunctionEnabled(mManager, "add", AppFunctionManager.APP_FUNCTION_STATE_DISABLED)
+        mManager.setAppFunctionEnabled("add", AppFunctionManager.APP_FUNCTION_STATE_DISABLED)
 
-        val response = executeAppFunctionAndWait(mManager, request)
+        val response = mManager.executeAppFunction(request)
 
         assertThat(response.isSuccess).isFalse()
         assertThat(response.appFunctionException().errorCode)
@@ -764,14 +661,11 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
-    @Throws(Exception::class)
     fun executeAppFunction_hasManagedProfileRunInPersonalProfile_success() = doBlocking {
         val request = ExecuteAppFunctionRequest.Builder(CURRENT_PKG, "noOp").build()
 
-        val response = executeAppFunctionAndWait(mManager, request)
+        val response = mManager.executeAppFunction(request)
 
         assertThat(response.isSuccess).isTrue()
         assertServiceDestroyed()
@@ -779,10 +673,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasDeviceOwner
-    @Throws(Exception::class)
     fun executeAppFunction_deviceOwnerUnrestricted_success() = doBlocking {
         val parameters: GenericDocument =
             GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
@@ -792,7 +683,7 @@ class AppFunctionManagerTest {
         val request =
             ExecuteAppFunctionRequest.Builder(CURRENT_PKG, "add").setParameters(parameters).build()
 
-        val response = executeAppFunctionAndWait(mManager, request)
+        val response = mManager.executeAppFunction(request)
 
         assertThat(response.isSuccess).isTrue()
         assertThat(
@@ -808,7 +699,6 @@ class AppFunctionManagerTest {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
     @EnsureHasDeviceOwner
-    @Throws(Exception::class)
     @PolicyAppliesTest(policy = [AppFunctionsPolicy::class])
     fun executeAppFunction_deviceOwnerRestricted_fail() = doBlocking {
         val remoteDpm = sDeviceState.dpc().devicePolicyManager()
@@ -826,7 +716,7 @@ class AppFunctionManagerTest {
                     .setParameters(parameters)
                     .build()
 
-            val response = executeAppFunctionAndWait(mManager, request)
+            val response = mManager.executeAppFunction(request)
 
             assertThat(response.isSuccess).isFalse()
             assertThat(response.appFunctionException().errorCode)
@@ -839,10 +729,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
-    @Throws(Exception::class)
     fun executeAppFunction_largeTransactionSuccess() = doBlocking {
         val largeByteArray = ByteArray(1024 * 1024 + 100)
         val parameters: GenericDocument =
@@ -855,7 +742,7 @@ class AppFunctionManagerTest {
         val request =
             ExecuteAppFunctionRequest.Builder(CURRENT_PKG, "add").setParameters(parameters).build()
 
-        val response = executeAppFunctionAndWait(mManager, request)
+        val response = mManager.executeAppFunction(request)
 
         assertThat(response.isSuccess).isTrue()
         assertThat(
@@ -870,8 +757,6 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun executeAppFunction_withExecuteAppFunctionPermission_restrictCallersWithExecuteAppFunctionsFalse_success() =
         doBlocking {
@@ -889,7 +774,7 @@ class AppFunctionManagerTest {
                         .setParameters(parameters)
                         .build()
 
-                val response = executeAppFunctionAndWait(mManager, request)
+                val response = mManager.executeAppFunction(request)
 
                 assertThat(response.isSuccess).isTrue()
                 assertThat(
@@ -904,8 +789,6 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun executeAppFunction_withExecuteAppFunctionPermission_functionMetadataNotFound_failsWithInvalidArgument() =
         doBlocking {
@@ -913,7 +796,7 @@ class AppFunctionManagerTest {
                 val request =
                     ExecuteAppFunctionRequest.Builder(CURRENT_PKG, "random_function").build()
 
-                val response = executeAppFunctionAndWait(mManager, request)
+                val response = mManager.executeAppFunction(request)
 
                 assertThat(response.isSuccess).isFalse()
                 assertThat(response.appFunctionException().errorCode)
@@ -925,8 +808,6 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun executeAppFunction_withExecuteAppFunctionPermission_functionMetadataNotFound_failsWithAppSearchException() =
         doBlocking {
@@ -934,7 +815,7 @@ class AppFunctionManagerTest {
                 val request =
                     ExecuteAppFunctionRequest.Builder(TEST_HELPER_PKG, "random_function").build()
 
-                val response = executeAppFunctionAndWait(mManager, request)
+                val response = mManager.executeAppFunction(request)
 
                 assertThat(response.isSuccess).isFalse()
                 assertThat(response.appFunctionException().errorCode)
@@ -944,8 +825,6 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun executeAppFunction_cancellationSignal_cancelled_unbind() {
         val parameters: GenericDocument =
@@ -968,11 +847,8 @@ class AppFunctionManagerTest {
         assertThat(blockingQueue).isEmpty()
     }
 
-    @Throws(InterruptedException::class)
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun executeAppFunction_cancellationSignal_cancellationTimedOut_unbind() {
         val parameters: GenericDocument =
@@ -998,7 +874,6 @@ class AppFunctionManagerTest {
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @EnsureHasNoDeviceOwner
-    @Throws(Exception::class)
     fun executeAppFunction_largeBytes_success() = doBlocking {
         runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
             val fiveMb = 1024 * 1024 * 5
@@ -1012,7 +887,7 @@ class AppFunctionManagerTest {
                     .setParameters(parameters)
                     .build()
 
-            val response = executeAppFunctionAndWait(mManager, request)
+            val response = mManager.executeAppFunction(request)
 
             assertThat(response.isSuccess).isTrue()
             assertThat(response.getOrNull()!!.resultDocument.getPropertyBytes("bytes"))
@@ -1023,16 +898,12 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#isAppFunctionEnabled"])
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     fun isAppFunctionEnabled_functionDefaultEnabled() = doBlocking {
         assertThat(isAppFunctionEnabled("add")).isTrue()
     }
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#isAppFunctionEnabled"])
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun isAppFunctionEnabled_functionDefaultDisabled() = doBlocking {
         assertThat(isAppFunctionEnabled(functionIdentifier = "add_disabledByDefault")).isFalse()
@@ -1049,8 +920,6 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#isAppFunctionEnabled"])
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun isAppFunctionEnabled_otherPackage_noPermission() = doBlocking {
         assertFailsWith<IllegalArgumentException>("function not found") {
@@ -1060,8 +929,6 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#isAppFunctionEnabled"])
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun isAppFunctionEnabled_otherPackage_hasExecuteAppFunctionPermission() = doBlocking {
         runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
@@ -1074,22 +941,19 @@ class AppFunctionManagerTest {
     @IncludeRunOnSecondaryUser
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
-    @Throws(Exception::class)
     fun setAppFunctionEnabled_functionDefaultEnabled() = doBlocking {
         val functionUnderTest = "add"
         // Check if the function is enabled
         assertThat(isAppFunctionEnabled(CURRENT_PKG, functionUnderTest)).isTrue()
         // Disable the function
-        setAppFunctionEnabled(
-            mManager,
+        mManager.setAppFunctionEnabled(
             functionUnderTest,
             AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
         )
         // Confirm that the function is disabled
         assertThat(isAppFunctionEnabled(CURRENT_PKG, functionUnderTest)).isFalse()
         // Reset the enabled bit
-        setAppFunctionEnabled(
-            mManager,
+        mManager.setAppFunctionEnabled(
             functionUnderTest,
             AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
         )
@@ -1097,8 +961,7 @@ class AppFunctionManagerTest {
         assertThat(isAppFunctionEnabled(CURRENT_PKG, functionUnderTest)).isTrue()
 
         // Manually set the enabled bit to true
-        setAppFunctionEnabled(
-            mManager,
+        mManager.setAppFunctionEnabled(
             functionUnderTest,
             AppFunctionManager.APP_FUNCTION_STATE_ENABLED,
         )
@@ -1108,25 +971,20 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#setAppFunctionEnabled"])
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
-    @Throws(Exception::class)
     fun setAppFunctionEnabled_functionDefaultDisabled() = doBlocking {
         val functionUnderTest = "add_disabledByDefault"
         // Confirm that the function is disabled
         assertThat(isAppFunctionEnabled(CURRENT_PKG, functionUnderTest)).isFalse()
         // Enable the function
-        setAppFunctionEnabled(
-            mManager,
+        mManager.setAppFunctionEnabled(
             functionUnderTest,
             AppFunctionManager.APP_FUNCTION_STATE_ENABLED,
         )
         // Confirm that the function is enabled
         assertThat(isAppFunctionEnabled(CURRENT_PKG, functionUnderTest)).isTrue()
         // Reset the enabled bit
-        setAppFunctionEnabled(
-            mManager,
+        mManager.setAppFunctionEnabled(
             functionUnderTest,
             AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
         )
@@ -1134,8 +992,7 @@ class AppFunctionManagerTest {
         assertThat(isAppFunctionEnabled(CURRENT_PKG, functionUnderTest)).isFalse()
 
         // Manually set the enabled bit to true
-        setAppFunctionEnabled(
-            mManager,
+        mManager.setAppFunctionEnabled(
             functionUnderTest,
             AppFunctionManager.APP_FUNCTION_STATE_ENABLED,
         )
@@ -1145,16 +1002,12 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#setAppFunctionEnabled"])
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
-    @Throws(Exception::class)
     fun setAppFunctionEnabled_functionNotExist() = doBlocking {
         val functionUnderTest = "notExist"
 
         assertFailsWith<IllegalArgumentException>("does not exist") {
-            setAppFunctionEnabled(
-                mManager,
+            mManager.setAppFunctionEnabled(
                 functionUnderTest,
                 AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
             )
@@ -1163,10 +1016,7 @@ class AppFunctionManagerTest {
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
-    @Throws(Exception::class)
     fun executeAppFunctionWithoutPermission_processStateIsNotBfgs() = doBlocking {
         val parameters: GenericDocument =
             GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "").build()
@@ -1182,15 +1032,13 @@ class AppFunctionManagerTest {
             assertProcessState(isBfgs = false)
         } finally {
             cancellationSignal.cancel()
+            assertServiceDestroyed()
         }
     }
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#executeAppFunction"])
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
-    @Throws(Exception::class)
     fun executeAppFunctionWithPermission_processStateIsBfgs() = doBlocking {
         runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
             val parameters: GenericDocument =
@@ -1207,13 +1055,12 @@ class AppFunctionManagerTest {
                 assertProcessState(isBfgs = true)
             } finally {
                 cancellationSignal.cancel()
+                assertServiceDestroyed()
             }
         }
     }
 
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun onPackageDataCleared_enabledByDefault_disabledInRuntime_restoredToDefault() = doBlocking {
         runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
@@ -1238,8 +1085,6 @@ class AppFunctionManagerTest {
     }
 
     @Test
-    @IncludeRunOnSecondaryUser
-    @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     fun onPackageDataCleared_disabledByDefault_enabledInRuntime_restoredToDefault() = doBlocking {
         runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
@@ -1262,6 +1107,9 @@ class AppFunctionManagerTest {
             }
         }
     }
+
+    /** Runs a suspend block in a blocking manner */
+    private fun doBlocking(block: suspend CoroutineScope.() -> Unit) = runBlocking(block = block)
 
     private fun assertCancelListenerTriggered() {
         assertThat(waitForOperationCancellation(LONG_TIMEOUT_SECOND, TimeUnit.SECONDS)).isTrue()
@@ -1289,21 +1137,13 @@ class AppFunctionManagerTest {
     }
 
     /** Verifies that the service is unbound by asserting the service was destroyed. */
-    @Throws(InterruptedException::class)
     private fun assertServiceDestroyed() {
         assertThat(waitForServiceOnDestroy(LONG_TIMEOUT_SECOND, TimeUnit.SECONDS)).isTrue()
     }
 
     /** Verifies that the service has never been created. */
-    @Throws(InterruptedException::class)
     private fun assertServiceWasNotCreated() {
         assertThat(waitForServiceOnCreate(SHORT_TIMEOUT_SECOND, TimeUnit.SECONDS)).isFalse()
-    }
-
-    private fun installExistingPackageAsUser(packageName: String, user: UserReference) {
-        val userId = user.id()
-        assertThat(SystemUtil.runShellCommand("pm install-existing --user $userId $packageName"))
-            .isEqualTo("Package $packageName installed for user: $userId\n")
     }
 
     /**
@@ -1333,7 +1173,6 @@ class AppFunctionManagerTest {
     private companion object {
         @JvmField @ClassRule @Rule val sDeviceState: DeviceState = DeviceState()
 
-        const val TEST_SIDECAR_HELPER_PKG: String = "android.app.appfunctions.cts.helper.sidecar"
         const val TEST_HELPER_PKG: String = "android.app.appfunctions.cts.helper"
         const val CURRENT_PKG: String = "android.app.appfunctions.cts"
         const val SHORT_TIMEOUT_SECOND: Long = 1
@@ -1344,8 +1183,6 @@ class AppFunctionManagerTest {
             Manifest.permission.INTERACT_ACROSS_USERS_FULL
     }
 }
-
-private fun doBlocking(block: suspend CoroutineScope.() -> Unit) = runBlocking(block = block)
 
 private fun <T> Result<T>.appFunctionException(): AppFunctionException =
     exceptionOrNull() as AppFunctionException

@@ -17,6 +17,11 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
+java_library_host {
+    name: "CtsHostMultiuserMessagingJavaHost",
+    srcs: ["test-apps/MultiuserApp/src/com/android/os/cts/multiuser/messaging/*.java"],
+}
+
 java_test_host {
     name: "CtsMultiUserHostTestCases",
     defaults: ["cts_defaults"],
@@ -27,13 +32,18 @@ java_test_host {
         "tradefed",
         "platform-test-annotations-host",
         "compatibility-host-util",
+        "flag-junit-host",
     ],
     static_libs: [
         // NOTE: the -axt version is needed to use UserUtil, while the non-axt is needed above
         // because of annotations such as @CddTest and @ApiTest; adding both doesn't sound right,
         // but those annotations are deprecated, so at some point we should remove them...
         "compatibility-host-util-axt",
+        "CtsHostMultiuserMessagingJavaHost",
+        "android.app.flags-aconfig-java-host",
+        "android.security.flags-aconfig-java-host",
     ],
+    enable_static_aconfig_pb: true,
     device_common_data: [
         ":CtsMultiuserApp",
         ":CtsMultiuserDpc",

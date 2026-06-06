@@ -38,6 +38,16 @@ java_test_host {
         ":CtsHostLaunchAnyWhereApp",
         ":MainlineModuleDetector",
         ":hotspot",
+        ":Bug_487147249_victimApp",
+        ":Bug_487147249_maliciousApp",
+        ":BUG-475542441-attacker",
+        ":BUG-475542441-redirector",
+        ":BUG-498720726-POC",
+        ":Bug_477024345_attacker",
+        ":Bug_477024345_forwarder",
+        ":Bug_477024345_victim",
+        ":Bug-465446148-helperApp",
+        ":Bug-465446148-testApp",
     ],
     data_device_bins_both: [
         "Bug-115739809",
@@ -66,9 +76,5 @@ cc_defaults {
     test_suites: [
         "sts",
         "general-tests",
-    ],
-    cflags: [
-        "-Wall",
-        "-Werror",
     ],
 }

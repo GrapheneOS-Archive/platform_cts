@@ -312,6 +312,20 @@ def raw12(props):
   return False
 
 
+def raw14(props):
+  """Returns whether a device supports RAW14 capabilities.
+
+  Args:
+    props: Camera properties object.
+
+  Returns:
+    Boolean. True if device supports RAW14 capabilities.
+  """
+  if capture_request_utils.get_available_output_sizes('raw14', props):
+    return True
+  return False
+
+
 def raw16(props):
   """Returns whether a device supports RAW16 output.
 
@@ -442,11 +456,26 @@ def y8(props):
     props: Camera properties object.
 
   Returns:
-     Boolean. True if device suupports Y8 output.
+     Boolean. True if device supports Y8 output.
   """
   if capture_request_utils.get_available_output_sizes('y8', props):
     return True
   return False
+
+
+def jpeg_r(props):
+  """Returns whether a device supports JPEG_R output.
+
+  Args:
+    props: Camera properties object.
+
+  Returns:
+     Boolean. True if device supports JPEG_R output.
+  """
+  if capture_request_utils.get_available_output_sizes('jpeg_r', props):
+    return True
+  return False
+
 
 
 def jpeg_quality(props):
@@ -868,7 +897,7 @@ def get_intrinsic_calibration(props, metadata, debug, fd=None):
       raise ValueError(f'fd_h(pixels): {fd_h_pix:.2f}\tcal[1](pixels): '
                        f'{ical[1]:.2f}\tTOL=20%')
 
-  # generate instrinsic matrix
+  # generate intrinsic matrix
   k = np.array([[ical[0], ical[4], ical[2]],
                 [0, ical[1], ical[3]],
                 [0, 0, 1]])

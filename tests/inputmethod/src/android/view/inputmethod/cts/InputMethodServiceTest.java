@@ -16,6 +16,7 @@
 
 package android.view.inputmethod.cts;
 
+import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
 import static android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
 import static android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
 import static android.inputmethodservice.InputMethodService.DISALLOW_INPUT_METHOD_INTERFACE_OVERRIDE;
@@ -32,6 +33,7 @@ import static android.view.inputmethod.cts.util.TestUtils.runOnMainSync;
 import static android.view.inputmethod.cts.util.TestUtils.waitOnMainUntil;
 
 import static com.android.cts.mockime.ImeEventStreamTestUtils.EventFilterMode.CHECK_EXIT_EVENT_ONLY;
+import static com.android.cts.mockime.ImeEventStreamTestUtils.NOT_EXPECT_TIMEOUT;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.WindowLayoutInfoParcelable;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.editorMatcher;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.eventMatcher;
@@ -47,6 +49,7 @@ import static com.google.common.truth.Truth.assertWithMessage;
 import static com.google.common.truth.TruthJUnit.assume;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -66,13 +69,16 @@ import android.inputmethodservice.InputMethodService;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.os.UserHandle;
-import android.platform.test.annotations.AppModeSdkSandbox;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.provider.Settings;
 import android.server.wm.DisplayMetricsSession;
+import android.server.wm.WindowManagerStateHelper;
+import android.server.wm.settings.SettingsSession;
 import android.text.TextUtils;
 import android.view.Display;
+import android.view.InputDevice;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.View;
@@ -87,11 +93,11 @@ import android.view.inputmethod.InputMethodManager;
 import android.view.inputmethod.TextAppearanceInfo;
 import android.view.inputmethod.cts.disapproveime.DisapproveInputMethodService;
 import android.view.inputmethod.cts.util.EndToEndImeTestBase;
+import android.view.inputmethod.cts.util.SecureSettingsUtils.ImeSwitcherButtonInNavbarSettingSession;
 import android.view.inputmethod.cts.util.TestActivity;
 import android.view.inputmethod.cts.util.TestActivity2;
 import android.view.inputmethod.cts.util.TestUtils;
 import android.view.inputmethod.cts.util.TestWebView;
-import android.view.inputmethod.cts.util.UnlockScreenRule;
 import android.webkit.WebView;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -106,9 +112,11 @@ import androidx.window.extensions.layout.DisplayFeature;
 import androidx.window.extensions.layout.WindowLayoutInfo;
 
 import com.android.compatibility.common.util.ApiTest;
+import com.android.compatibility.common.util.FeatureUtil;
 import com.android.compatibility.common.util.GestureNavSwitchHelper;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.SystemUtil;
+import com.android.compatibility.common.util.UserHelper;
 import com.android.cts.mockime.ImeCommand;
 import com.android.cts.mockime.ImeEvent;
 import com.android.cts.mockime.ImeEventStream;
@@ -120,7 +128,6 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -138,20 +145,22 @@ import java.util.function.Function;
  * atest CtsInputMethodTestCases:InputMethodServiceTest
  */
 @MediumTest
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 public final class InputMethodServiceTest extends EndToEndImeTestBase {
+
     private static final String TAG = "InputMethodServiceTest";
     private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(20);
     private static final long EXPECTED_TIMEOUT = TimeUnit.SECONDS.toMillis(2);
 
     private static final String OTHER_IME_ID = "com.android.cts.spellcheckingime/.SpellCheckingIme";
 
-    private static final String ERASE_FONT_SCALE_CMD = "settings delete system font_scale";
-    // 1.2 is an arbitrary value.
-    private static final String PUT_FONT_SCALE_CMD = "settings put system font_scale 1.2";
+    private static final String ERASE_FONT_SCALE_CMD =
+            "settings delete --user %d system font_scale";
 
-    @Rule
-    public final UnlockScreenRule mUnlockScreenRule = new UnlockScreenRule();
+    // 1.2 is an arbitrary value.
+    private static final String PUT_FONT_SCALE_CMD = "settings put --user %d system font_scale 1.2";
+
+    private static final int EDIT_TEXT_ID = 777;
+
     @Rule
     public final ServiceTestRule mServiceRule = new ServiceTestRule();
     @Rule
@@ -162,6 +171,8 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
     private final String mMarker = getTestMarker();
 
     private Instrumentation mInstrumentation;
+
+    private final UserHelper mUserHelper = new UserHelper();
 
     private static DescribedPredicate<ImeEvent> backKeyDownMatcher(boolean expectedReturnValue) {
         return withDescription("onKeyDown(KEYCODE_BACK) = " + expectedReturnValue, event -> {
@@ -176,31 +187,39 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
         });
     }
 
+    private final WindowManagerStateHelper mWmStateHelper = new WindowManagerStateHelper();
+
     @Before
     public void setup() {
         mInstrumentation = InstrumentationRegistry.getInstrumentation();
     }
 
-    private TestActivity createTestActivity(int windowFlags) {
-        return TestActivity.startSync(activity -> createLayout(windowFlags, activity));
+    private TestActivity createTestActivity(int windowFlags, boolean autoRequestFocus) {
+        return TestActivity.startSync(
+                activity -> createLayout(windowFlags, activity, autoRequestFocus));
     }
 
     private TestActivity createTestActivity2(int windowFlags) {
-        return new TestActivity.Starter().startSync(activity -> createLayout(windowFlags, activity),
+        return new TestActivity.Starter().startSync(
+                activity -> createLayout(windowFlags, activity, /* autoRequestFocus */ true),
                 TestActivity2.class);
     }
 
-    private LinearLayout createLayout(final int windowFlags, final Activity activity) {
+    private LinearLayout createLayout(
+            final int windowFlags, final Activity activity, boolean autoRequestFocus) {
         final LinearLayout layout = new LinearLayout(activity);
         layout.setOrientation(LinearLayout.VERTICAL);
 
         final EditText editText = new EditText(activity);
+        editText.setId(EDIT_TEXT_ID);
         editText.setText("Editable");
         editText.setPrivateImeOptions(mMarker);
         layout.addView(editText);
-        editText.requestFocus();
 
-        activity.getWindow().setSoftInputMode(windowFlags);
+        if (autoRequestFocus) {
+            editText.requestFocus();
+            activity.getWindow().setSoftInputMode(windowFlags);
+        }
         return layout;
     }
 
@@ -213,7 +232,7 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
                 new ImeSettings.Builder())) {
             final ImeEventStream stream = imeSession.openEventStream();
 
-            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE, /* autoRequestFocus */ true);
             expectEvent(stream, editorMatcher("onStartInputView", mMarker), TIMEOUT);
 
             final ImeCommand command = imeSession.verifyLayoutInflaterContext();
@@ -273,19 +292,21 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
     }
 
     private void verifyImeConsumesBackButton(int backDisposition) throws Exception {
-        try (MockImeSession imeSession = MockImeSession.create(
-                InstrumentationRegistry.getInstrumentation().getContext(),
-                InstrumentationRegistry.getInstrumentation().getUiAutomation(),
-                new ImeSettings.Builder())) {
+        try (MockImeSession imeSession =
+                MockImeSession.create(
+                        InstrumentationRegistry.getInstrumentation().getContext(),
+                        InstrumentationRegistry.getInstrumentation().getUiAutomation(),
+                        new ImeSettings.Builder().setOnBackCallbackEnabled(false))) {
             final ImeEventStream stream = imeSession.openEventStream();
 
-            final TestActivity testActivity = createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            final TestActivity testActivity =
+                    createTestActivity(
+                            SOFT_INPUT_STATE_ALWAYS_VISIBLE, /* autoRequestFocus */ true);
             expectEvent(stream, editorMatcher("onStartInputView", mMarker), TIMEOUT);
 
             final ImeCommand command = imeSession.callSetBackDisposition(backDisposition);
             expectCommand(stream, command, TIMEOUT);
 
-            testActivity.setIgnoreBackKey(true);
             assertEquals(0,
                     (long) getOnMainSync(() -> testActivity.getOnBackPressedCallCount()));
             mInstrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
@@ -333,7 +354,7 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
                 new ImeSettings.Builder())) {
             final ImeEventStream stream = imeSession.openEventStream();
 
-            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE, /* autoRequestFocus */ true);
             expectEvent(stream, editorMatcher("onStartInputView", mMarker), TIMEOUT);
 
             expectImeVisible(TIMEOUT);
@@ -349,7 +370,6 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
     }
 
     @Test
-    @FlakyTest(detail = "slow test")
     public void testRequestShowSelf() throws Exception {
         assumeNotHideNavBarForKeyboardOrAutomotive();
 
@@ -359,7 +379,7 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
                 new ImeSettings.Builder())) {
             final ImeEventStream stream = imeSession.openEventStream();
 
-            createTestActivity(SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+            createTestActivity(SOFT_INPUT_STATE_ALWAYS_HIDDEN, /* autoRequestFocus */ true);
             notExpectEvent(
                     stream, editorMatcher("onStartInputView", mMarker), TIMEOUT);
 
@@ -375,39 +395,53 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
         }
     }
 
-    @FlakyTest(bugId = 210680326)
+    @RequiresFlagsEnabled(Flags.FLAG_PARSING_IME_CONFIG_CHANGES_FROM_XML_BUGFIX)
     @Test
     public void testHandlesConfigChanges() throws Exception {
+        assumeFalse(
+                "Config changes are handled differently on automotive.",
+                FeatureUtil.isAutomotive());
         assumeNotHideNavBarForKeyboardOrAutomotive();
 
-        try (MockImeSession imeSession = MockImeSession.create(
-                InstrumentationRegistry.getInstrumentation().getContext(),
-                InstrumentationRegistry.getInstrumentation().getUiAutomation(),
-                new ImeSettings.Builder())) {
+        try (MockImeSession imeSession =
+                        MockImeSession.create(
+                                InstrumentationRegistry.getInstrumentation().getContext(),
+                                InstrumentationRegistry.getInstrumentation().getUiAutomation(),
+                                new ImeSettings.Builder());
+                AnimatorDurationSettingSession animatorDurationSettingSession =
+                        new AnimatorDurationSettingSession()) {
             final ImeEventStream stream = imeSession.openEventStream();
 
+            // TODO(501257593): remove this.
+            // A temporary measure to increase the animation duration scale so that a race condition
+            // that's being investigated in bug 500982238 doesn't make this test fail on low-end
+            // devices.
+            animatorDurationSettingSession.set(10.0f);
+
             // Case 1: Activity handles configChanges="fontScale"
-            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE, /* autoRequestFocus */ true);
             expectEvent(stream, editorMatcher("onStartInput", mMarker), TIMEOUT);
             expectEvent(stream, eventMatcher("showSoftInput"), TIMEOUT);
-            // MockIme handles fontScale. Make sure changing fontScale doesn't restart IME.
-            enableFontScale();
             expectImeVisible(TIMEOUT);
-            // Make sure IME was not restarted.
-            notExpectEvent(stream, eventMatcher("onCreate"),
-                    EXPECTED_TIMEOUT);
+
+            enableFontScale();
+            expectEvent(stream, eventMatcher("onConfigurationChanged"), TIMEOUT);
+
+            expectImeVisible(TIMEOUT);
+            notExpectEvent(stream, eventMatcher("onCreateInputView"), EXPECTED_TIMEOUT);
 
             eraseFontScale();
 
             // Case 2: Activity *doesn't* handle configChanges="fontScale" and restarts.
             createTestActivity2(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
             expectEvent(stream, editorMatcher("onStartInput", mMarker), TIMEOUT);
-            // MockIme handles fontScale. Make sure changing fontScale doesn't restart IME.
-            enableFontScale();
             expectImeVisible(TIMEOUT);
-            // Make sure IME was not restarted.
-            notExpectEvent(stream, eventMatcher("onCreate"),
-                    EXPECTED_TIMEOUT);
+
+            enableFontScale();
+            expectEvent(stream, eventMatcher("onConfigurationChanged"), TIMEOUT);
+
+            expectImeVisible(TIMEOUT);
+            notExpectEvent(stream, eventMatcher("onCreateInputView"), EXPECTED_TIMEOUT);
         } finally {
             eraseFontScale();
         }
@@ -418,13 +452,10 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
      * This function will apply font scale changes.
      */
     private void enableFontScale() {
-        try {
-            final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
-            SystemUtil.runShellCommand(instrumentation, PUT_FONT_SCALE_CMD);
-            instrumentation.waitForIdleSync();
-        } catch (IOException io) {
-            fail("Couldn't apply font scale.");
-        }
+        final String command = String.format(PUT_FONT_SCALE_CMD, mUserHelper.getUserId());
+        SystemUtil.runShellCommandOrThrow(command);
+        mInstrumentation.waitForIdleSync();
+        mWmStateHelper.waitForAppTransitionIdleOnDisplay(mUserHelper.getMainDisplayId());
     }
 
     /**
@@ -432,13 +463,10 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
      * This function will apply font scale changes.
      */
     private void eraseFontScale() {
-        try {
-            final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
-            SystemUtil.runShellCommand(instrumentation, ERASE_FONT_SCALE_CMD);
-            instrumentation.waitForIdleSync();
-        } catch (IOException io) {
-            fail("Couldn't apply font scale.");
-        }
+        final String command = String.format(ERASE_FONT_SCALE_CMD, mUserHelper.getUserId());
+        SystemUtil.runShellCommandOrThrow(command);
+        mInstrumentation.waitForIdleSync();
+        mWmStateHelper.waitForAppTransitionIdleOnDisplay(mUserHelper.getMainDisplayId());
     }
 
     private static void assertSynthesizedSoftwareKeyEvent(KeyEvent keyEvent, int expectedAction,
@@ -699,7 +727,7 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
             // initialization.
             assertTrue(expectEvent(stream, verificationMatcher("getDisplay"),
                     CHECK_EXIT_EVENT_ONLY, TIMEOUT).getReturnBooleanValue());
-            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE, /* autoRequestFocus */ true);
 
             expectEvent(stream, editorMatcher("onStartInput", mMarker), TIMEOUT);
             // Verify if getDisplay doesn't throw exception
@@ -882,14 +910,15 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
                 new ImeSettings.Builder())) {
             final ImeEventStream stream = imeSession.openEventStream();
 
-            final Activity activity = createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            final Activity activity =
+                    createTestActivity(
+                            SOFT_INPUT_STATE_ALWAYS_VISIBLE, /* autoRequestFocus */ true);
             expectEvent(stream, editorMatcher("onStartInput", mMarker), TIMEOUT);
             expectImeVisible(TIMEOUT);
             final int initialOrientation = activity.getRequestedOrientation();
             try {
                 activity.setRequestedOrientation(SCREEN_ORIENTATION_LANDSCAPE);
                 mInstrumentation.waitForIdleSync();
-                android.util.Log.d(TAG, "Expecting visible IME");
                 expectImeVisible(TIMEOUT);
 
                 activity.setRequestedOrientation(SCREEN_ORIENTATION_PORTRAIT);
@@ -924,7 +953,9 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
                 new ImeSettings.Builder().setWindowLayoutInfoCallbackEnabled(true))) {
 
             final ImeEventStream stream = imeSession.openEventStream();
-            TestActivity activity = createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            TestActivity activity =
+                    createTestActivity(
+                            SOFT_INPUT_STATE_ALWAYS_VISIBLE, /* autoRequestFocus */ true);
             assertThat(expectEvent(stream, verificationMatcher("windowLayoutComponentLoaded"),
                     CHECK_EXIT_EVENT_ONLY, TIMEOUT).getReturnBooleanValue()).isTrue();
             final Display display = activity.getDisplay();
@@ -1031,7 +1062,7 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
             // Verify if InputMethodService#isUiContext returns true in #onCreate
             assertTrue(expectEvent(stream, verificationMatcher("isUiContext"),
                     CHECK_EXIT_EVENT_ONLY, TIMEOUT).getReturnBooleanValue());
-            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE, /* autoRequestFocus */ true);
 
             expectEvent(stream, editorMatcher("onStartInput", mMarker), TIMEOUT);
             // Verify if InputMethodService#isUiContext returns true
@@ -1045,10 +1076,18 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
         try (MockImeSession imeSession = MockImeSession.create(
                 mInstrumentation.getContext(), mInstrumentation.getUiAutomation(),
                 new ImeSettings.Builder())) {
+            TestActivity testActivity =
+                    createTestActivity(
+                            SOFT_INPUT_STATE_ALWAYS_VISIBLE, /* autoRequestFocus */ false);
             final ImeEventStream stream = imeSession.openEventStream();
+            EditText editText = testActivity.requireViewById(EDIT_TEXT_ID);
+            mInstrumentation.runOnMainSync(
+                    () -> {
+                        editText.requestFocus();
+                        testActivity.getWindow().setSoftInputMode(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+                    });
 
-            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
-
+            mInstrumentation.waitForIdleSync();
             final ImeEventStream forkedStream = stream.copy();
             expectEvent(stream, editorMatcher("onStartInput", mMarker), TIMEOUT);
             // Verify if InputMethodService#isUiContext returns true
@@ -1070,7 +1109,7 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
             }
 
             // start a test activity and expect it not to crash
-            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE, /* autoRequestFocus */ true);
         } finally {
             // restore all previous IMEs
             SystemUtil.runShellCommand("ime reset");
@@ -1127,7 +1166,7 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
                 new ImeSettings.Builder())) {
             final ImeEventStream stream = imeSession.openEventStream();
 
-            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE, /* autoRequestFocus */ true);
             expectEvent(stream, editorMatcher("onStartInput", mMarker), TIMEOUT);
             expectImeVisible(TIMEOUT);
 
@@ -1150,7 +1189,7 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
                 new ImeSettings.Builder())) {
             final ImeEventStream stream = imeSession.openEventStream();
 
-            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE, /* autoRequestFocus */ true);
             expectEvent(stream, editorMatcher("onStartInput", mMarker), TIMEOUT);
             expectImeVisible(TIMEOUT);
 
@@ -1181,24 +1220,164 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
     }
 
     @Test
-    @ApiTest(apis = {
-            "android.inputmethodservice.InputMethodService#onShouldVerifyKeyEvent"})
+    @ApiTest(
+            apis = {
+                "android.inputmethodservice.InputMethodService#onShouldVerifyKeyEvent",
+                "android.inputmethodservice.AbstractInputMethodService#onShouldVerifyKeyEvent"
+            })
     @RequiresFlagsEnabled(Flags.FLAG_VERIFY_KEY_EVENT)
-    public void testOnShouldVerifyKeyEvent() throws Exception {
-        try (MockImeSession imeSession = MockImeSession.create(
-                InstrumentationRegistry.getInstrumentation().getContext(),
-                InstrumentationRegistry.getInstrumentation().getUiAutomation(),
-                new ImeSettings.Builder())) {
-            final ImeEventStream stream = imeSession.openEventStream();
-            final int injectedKeyCode = KeyEvent.KEYCODE_1;
-            injectKeyEvent(injectedKeyCode, mInstrumentation);
+    public void testOnShouldVerifyKeyEvent_callSuper() throws Exception {
+        runOnShouldVerifyKeyEventTest(
+                ImeSettings.VerifyKeyEventBehavior.CALL_SUPER,
+                /* forgeAndDelayKey= */ false,
+                stream -> {
+                    // ACTION_DOWN
+                    expectOnShouldVerifyKeyEvent(stream, KeyEvent.KEYCODE_1);
+                    expectEvent(stream, eventMatcher("onKeyDown"), CHECK_EXIT_EVENT_ONLY, TIMEOUT);
+                    // ACTION_UP
+                    expectOnShouldVerifyKeyEvent(stream, KeyEvent.KEYCODE_1);
+                    expectEvent(stream, eventMatcher("onKeyUp"), CHECK_EXIT_EVENT_ONLY, TIMEOUT);
+                });
+    }
 
-            final Bundle arguments = expectEvent(stream,
-                    eventMatcher("onShouldVerifyKeyEvent"),
-                    TIMEOUT).getArguments();
-            KeyEvent receivedEvent = arguments.getParcelable("keyEvent", KeyEvent.class);
-            assertNotNull(receivedEvent);
-            assertEquals(receivedEvent.getKeyCode(), injectedKeyCode);
+    @Test
+    @ApiTest(
+            apis = {
+                "android.inputmethodservice.InputMethodService#onShouldVerifyKeyEvent",
+                "android.inputmethodservice.AbstractInputMethodService#onShouldVerifyKeyEvent"
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_VERIFY_KEY_EVENT)
+    public void testOnShouldVerifyKeyEvent_returnTrue() throws Exception {
+        runOnShouldVerifyKeyEventTest(
+                ImeSettings.VerifyKeyEventBehavior.RETURN_TRUE,
+                /* forgeAndDelayKey= */ false,
+                stream -> {
+                    // ACTION_DOWN
+                    ImeEvent verifyEventDown =
+                            expectOnShouldVerifyKeyEvent(stream, KeyEvent.KEYCODE_1);
+                    assertTrue(verifyEventDown.getReturnBooleanValue());
+                    expectEvent(stream, eventMatcher("onKeyDown"), CHECK_EXIT_EVENT_ONLY, TIMEOUT);
+                    // ACTION_UP
+                    ImeEvent verifyEventUp =
+                            expectOnShouldVerifyKeyEvent(stream, KeyEvent.KEYCODE_1);
+                    assertTrue(verifyEventUp.getReturnBooleanValue());
+                    expectEvent(stream, eventMatcher("onKeyUp"), CHECK_EXIT_EVENT_ONLY, TIMEOUT);
+                });
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.inputmethodservice.InputMethodService#onShouldVerifyKeyEvent",
+                "android.inputmethodservice.AbstractInputMethodService#onShouldVerifyKeyEvent"
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_VERIFY_KEY_EVENT)
+    public void testOnShouldVerifyKeyEvent_returnFalse_forged() throws Exception {
+        runOnShouldVerifyKeyEventTest(
+                ImeSettings.VerifyKeyEventBehavior.RETURN_FALSE,
+                /* forgeAndDelayKey= */ true,
+                stream -> {
+                    // ACTION_DOWN
+                    ImeEvent verifyEventDown =
+                            expectOnShouldVerifyKeyEvent(stream, KeyEvent.KEYCODE_1);
+                    assertFalse(verifyEventDown.getReturnBooleanValue());
+                    expectEvent(stream, eventMatcher("onKeyDown"), CHECK_EXIT_EVENT_ONLY, TIMEOUT);
+                    // ACTION_UP
+                    ImeEvent verifyEventUp =
+                            expectOnShouldVerifyKeyEvent(stream, KeyEvent.KEYCODE_1);
+                    assertFalse(verifyEventUp.getReturnBooleanValue());
+                    expectEvent(stream, eventMatcher("onKeyUp"), CHECK_EXIT_EVENT_ONLY, TIMEOUT);
+                });
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.inputmethodservice.InputMethodService#onShouldVerifyKeyEvent",
+                "android.inputmethodservice.AbstractInputMethodService#onShouldVerifyKeyEvent"
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_VERIFY_KEY_EVENT)
+    public void testOnShouldVerifyKeyEvent_returnTrue_forged_drops() throws Exception {
+        runOnShouldVerifyKeyEventTest(
+                ImeSettings.VerifyKeyEventBehavior.RETURN_TRUE,
+                /* forgeAndDelayKey= */ true,
+                stream -> {
+                    // ACTION_DOWN
+                    ImeEvent verifyEventDown =
+                            expectOnShouldVerifyKeyEvent(stream, KeyEvent.KEYCODE_1);
+                    assertTrue(verifyEventDown.getReturnBooleanValue());
+                    notExpectEvent(stream, eventMatcher("onKeyDown"), NOT_EXPECT_TIMEOUT);
+                    // ACTION_UP
+                    ImeEvent verifyEventUp =
+                            expectOnShouldVerifyKeyEvent(stream, KeyEvent.KEYCODE_1);
+                    assertTrue(verifyEventUp.getReturnBooleanValue());
+                    notExpectEvent(stream, eventMatcher("onKeyUp"), NOT_EXPECT_TIMEOUT);
+                });
+    }
+
+    private ImeEvent expectOnShouldVerifyKeyEvent(ImeEventStream stream, int expectedKeyCode)
+            throws Exception {
+        ImeEvent event =
+                expectEvent(
+                        stream,
+                        eventMatcher("onShouldVerifyKeyEvent"),
+                        CHECK_EXIT_EVENT_ONLY,
+                        TIMEOUT);
+        KeyEvent receivedEvent = event.getArguments().getParcelable("keyEvent", KeyEvent.class);
+        assertNotNull(receivedEvent);
+        assertEquals(expectedKeyCode, receivedEvent.getKeyCode());
+        return event;
+    }
+
+    private interface StreamVerifier {
+        void verify(ImeEventStream stream) throws Exception;
+    }
+
+    private void runOnShouldVerifyKeyEventTest(
+            @ImeSettings.VerifyKeyEventBehavior int behavior,
+            boolean forgeAndDelayKey,
+            StreamVerifier verifier)
+            throws Exception {
+        try (MockImeSession imeSession =
+                MockImeSession.create(
+                        InstrumentationRegistry.getInstrumentation().getContext(),
+                        InstrumentationRegistry.getInstrumentation().getUiAutomation(),
+                        new ImeSettings.Builder().setVerifyKeyEventBehavior(behavior))) {
+
+            TestActivity.startSync(
+                    activity -> {
+                        final EditText editText =
+                                new EditText(activity) {
+                                    @Override
+                                    public boolean dispatchKeyEventPreIme(KeyEvent event) {
+                                        // The framework drops unverified events that are older
+                                        // than a system-defined threshold, which defaults to 100ms
+                                        // (IInputMethodSessionWrapper.KEY_EVENT_ALLOW_PERIOD_MS).
+                                        // Sleep for 1s to ensure this is long enough to verify
+                                        // that stale and forged events are dropped.
+                                        if (forgeAndDelayKey) {
+                                            SystemClock.sleep(1000);
+                                            event.setSource(InputDevice.SOURCE_MOUSE);
+                                            event.setDisplayId(event.getDisplayId() + 1);
+                                        }
+                                        return super.dispatchKeyEventPreIme(event);
+                                    }
+                                };
+                        editText.setPrivateImeOptions(mMarker);
+                        editText.requestFocus();
+                        activity.getWindow().setSoftInputMode(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+                        return editText;
+                    });
+
+            final ImeEventStream stream = imeSession.openEventStream();
+
+            expectEvent(stream, eventMatcher("onCreate"), TIMEOUT);
+            expectEvent(stream, eventMatcher("bindInput"), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", mMarker), TIMEOUT);
+
+            injectKeyEvent(KeyEvent.KEYCODE_1, mInstrumentation);
+
+            verifier.verify(stream);
         }
     }
 
@@ -1222,7 +1401,17 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
                                         : ImeSettings.FullscreenModePolicy.NO_FULLSCREEN))) {
             final ImeEventStream stream = imeSession.openEventStream();
 
-            final var activity = createTestActivity(SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+            final var activity =
+                    new TestActivity.Starter()
+                            .asNewTask()
+                            .withWindowingMode(WINDOWING_MODE_FULLSCREEN)
+                            .startSync(
+                                    act ->
+                                            createLayout(
+                                                    SOFT_INPUT_STATE_ALWAYS_HIDDEN,
+                                                    act,
+                                                    /* autoRequestFocus= */ true),
+                                    TestActivity.class);
             final var decorView = activity.getWindow().getDecorView();
             int imeHeight = decorView.getRootWindowInsets().getInsets(ime()).bottom;
 
@@ -1230,21 +1419,31 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
 
             imeSession.callRequestShowSelf(0 /* flags */);
 
-            PollingCheck.waitFor(TIMEOUT, () -> decorView.getRootWindowInsets().isVisible(ime()));
-
-            imeHeight = decorView.getRootWindowInsets().getInsets(ime()).bottom;
             final boolean isFullscreen = expectCommand(stream,
                     imeSession.callGetOnEvaluateFullscreenMode(), TIMEOUT)
                     .getReturnBooleanValue();
             assertEquals(isFullscreen, useFullscreenMode);
             if (isFullscreen) {
                 // In Fullscreen mode the IME doesn't provide any insets.
+                PollingCheck.waitFor(TIMEOUT, () -> {
+                    final var insets = decorView.getRootWindowInsets();
+                    return insets.isVisible(ime()) && insets.getInsets(ime()).bottom == 0;
+                });
+                imeHeight = decorView.getRootWindowInsets().getInsets(ime()).bottom;
                 assertEquals("Height of ime: " + imeHeight + " should be zero in fullscreen mode",
                         0, imeHeight);
             } else {
                 final int imeNavBarHeight = expectCommand(stream,
-                        imeSession.callGetImeCaptionBarHeight(), TIMEOUT)
-                        .getReturnIntegerValue();
+                        imeSession.callGetImeCaptionBarHeight(), TIMEOUT).getReturnIntegerValue();
+                // Wait for the IME insets to be at least as big as the IME navigation bar.
+                // This is needed because synced_insets_animation might dispatch intermediate
+                // insets.
+                PollingCheck.waitFor(TIMEOUT, () -> {
+                    final var insets = decorView.getRootWindowInsets();
+                    return insets.isVisible(ime()) && insets.getInsets(ime()).bottom
+                            >= imeNavBarHeight;
+                });
+                imeHeight = decorView.getRootWindowInsets().getInsets(ime()).bottom;
                 assertTrue("Height of ime: " + imeHeight + " should be at least as big as"
                                 + " the height of the IME navigation bar: " + imeNavBarHeight,
                         imeHeight >= imeNavBarHeight);
@@ -1269,17 +1468,25 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
         assumeFalse("Device is not configured to hide the navigation bar for IME",
                 isHideNavBarForKeyboard());
 
+        // Enable flag-protected setting when available.
+        ImeSwitcherButtonInNavbarSettingSession settingSession = null;
+        if (Flags.imeSwitcherButtonInNavbarSetting()) {
+            settingSession = new ImeSwitcherButtonInNavbarSettingSession();
+        }
+
+        // TODO (b/481928626): improve closeable navigation mode variable handling.
         try (var ignored = mGestureNavSwitchHelper.withGestureNavigationMode();
-                var imeSession = MockImeSession.create(
-                        InstrumentationRegistry.getInstrumentation().getContext(),
-                        InstrumentationRegistry.getInstrumentation().getUiAutomation(),
-                     new ImeSettings.Builder())) {
+                var imeSession =
+                        MockImeSession.create(
+                                InstrumentationRegistry.getInstrumentation().getContext(),
+                                InstrumentationRegistry.getInstrumentation().getUiAutomation(),
+                                new ImeSettings.Builder())) {
             final var stream = imeSession.openEventStream();
 
             assumeTrue("IME Switcher button should be shown at the start of the test",
                     imeSession.shouldShowImeSwitcherButtonForTest());
 
-            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE, /* autoRequestFocus */ true);
             expectEvent(stream, eventMatcher("onStartInput"), TIMEOUT);
 
             final boolean imeCaptionBarVisible =
@@ -1321,6 +1528,10 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
             assertWithMessage("Custom IME Switcher requested hidden when IME nav bar visible")
                     .that(requestedVisibleNavShown.getArguments().getBoolean("visible"))
                     .isFalse();
+        } finally {
+            if (settingSession != null) {
+                settingSession.close();
+            }
         }
     }
 
@@ -1339,17 +1550,25 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
         assumeFalse("Device is not configured to hide the navigation bar for IME",
                 isHideNavBarForKeyboard());
 
+        // Enable flag-protected setting when available.
+        ImeSwitcherButtonInNavbarSettingSession settingSession = null;
+        if (Flags.imeSwitcherButtonInNavbarSetting()) {
+            settingSession = new ImeSwitcherButtonInNavbarSettingSession();
+        }
+
+        // TODO (b/481928626): improve closeable navigation mode variable handling.
         try (var ignored = mGestureNavSwitchHelper.withThreeButtonNavigationMode();
-                var imeSession = MockImeSession.create(
-                        InstrumentationRegistry.getInstrumentation().getContext(),
-                        InstrumentationRegistry.getInstrumentation().getUiAutomation(),
-                        new ImeSettings.Builder())) {
+                var imeSession =
+                        MockImeSession.create(
+                                InstrumentationRegistry.getInstrumentation().getContext(),
+                                InstrumentationRegistry.getInstrumentation().getUiAutomation(),
+                                new ImeSettings.Builder())) {
             final var stream = imeSession.openEventStream();
 
             assumeTrue("IME Switcher button should be shown at the start of the test",
                     imeSession.shouldShowImeSwitcherButtonForTest());
 
-            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE, /* autoRequestFocus */ true);
             expectEvent(stream, eventMatcher("onStartInput"), TIMEOUT);
             notExpectEvent(stream, eventMatcher("onCustomImeSwitcherButtonRequestedVisible"),
                     EXPECTED_TIMEOUT);
@@ -1361,6 +1580,10 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
             expectCommand(stream, imeSession.callSetImeCaptionBarVisible(true), TIMEOUT);
             notExpectEvent(stream, eventMatcher("onCustomImeSwitcherButtonRequestedVisible"),
                     EXPECTED_TIMEOUT);
+        } finally {
+            if (settingSession != null) {
+                settingSession.close();
+            }
         }
     }
 
@@ -1383,17 +1606,25 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
         assumeTrue("Device is configured to hide the navigation bar for IME",
                 isHideNavBarForKeyboard());
 
+        // Enable flag-protected setting when available.
+        ImeSwitcherButtonInNavbarSettingSession settingSession = null;
+        if (Flags.imeSwitcherButtonInNavbarSetting()) {
+            settingSession = new ImeSwitcherButtonInNavbarSettingSession();
+        }
+
+        // TODO (b/481928626): improve closeable navigation mode variable handling.
         try (var ignored = mGestureNavSwitchHelper.withGestureNavigationMode();
-                var imeSession = MockImeSession.create(
-                        InstrumentationRegistry.getInstrumentation().getContext(),
-                        InstrumentationRegistry.getInstrumentation().getUiAutomation(),
-                        new ImeSettings.Builder())) {
+                var imeSession =
+                        MockImeSession.create(
+                                InstrumentationRegistry.getInstrumentation().getContext(),
+                                InstrumentationRegistry.getInstrumentation().getUiAutomation(),
+                                new ImeSettings.Builder())) {
             final var stream = imeSession.openEventStream();
 
             assumeTrue("IME Switcher button should be shown at the start of the test",
                     imeSession.shouldShowImeSwitcherButtonForTest());
 
-            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE, /* autoRequestFocus */ true);
             expectEvent(stream, eventMatcher("onStartInput"), TIMEOUT);
             notExpectEvent(stream, eventMatcher("onCustomImeSwitcherButtonRequestedVisible"),
                     EXPECTED_TIMEOUT);
@@ -1413,6 +1644,66 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
                     + " back to gesture nav")
                     .that(requestedVisibleGestureNav.getArguments().getBoolean("visible"))
                     .isFalse();
+        } finally {
+            if (settingSession != null) {
+                settingSession.close();
+            }
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_IME_SWITCHER_BUTTON_IN_NAVBAR_SETTING)
+    public void testImeSwitcherInNavbarEnabledSetting() throws Exception {
+        assumeTrue(
+                "Device must support the navigation bar",
+                mGestureNavSwitchHelper.hasNavigationBar());
+        assertTrue(
+                "Three button navigation mode overlay should be installed",
+                mGestureNavSwitchHelper.hasThreeButtonNavOverlay());
+        assumeFalse(
+                "Device is not configured to hide the navigation bar for IME",
+                isHideNavBarForKeyboard());
+
+        try (var ignored = mGestureNavSwitchHelper.withThreeButtonNavigationMode();
+                var imeSession =
+                        MockImeSession.create(
+                                InstrumentationRegistry.getInstrumentation().getContext(),
+                                InstrumentationRegistry.getInstrumentation().getUiAutomation(),
+                                new ImeSettings.Builder());
+                var settingSession = new ImeSwitcherButtonInNavbarSettingSession()) {
+
+            final var stream = imeSession.openEventStream();
+
+            assumeTrue(
+                    "IME Switcher button should be shown at the start of the test",
+                    imeSession.shouldShowImeSwitcherButtonForTest());
+
+            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE, /* autoRequestFocus */ true);
+            expectEvent(stream, eventMatcher("onStartInput"), TIMEOUT);
+
+            // Set setting to 0 (Disabled) -> Custom button should be visible (true)
+            settingSession.set(ImeSwitcherButtonInNavbarSettingSession.DISABLED);
+
+            var requestedVisible =
+                    expectEvent(
+                            stream,
+                            eventMatcher("onCustomImeSwitcherButtonRequestedVisible"),
+                            TIMEOUT);
+            assertWithMessage("Custom IME Switcher requested visible when setting disabled")
+                    .that(requestedVisible.getArguments().getBoolean("visible"))
+                    .isTrue();
+
+            // Set setting to 1 (Enabled) -> Custom button should be hidden (false)
+            settingSession.set(ImeSwitcherButtonInNavbarSettingSession.ENABLED);
+
+            var requestedHidden =
+                    expectEvent(
+                            stream,
+                            eventMatcher("onCustomImeSwitcherButtonRequestedVisible"),
+                            TIMEOUT);
+            assertWithMessage("Custom IME Switcher requested hidden when setting enabled")
+                    .that(requestedHidden.getArguments().getBoolean("visible"))
+                    .isFalse();
         }
     }
 
@@ -1428,6 +1719,7 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
                 InstrumentationRegistry.getInstrumentation().getContext(),
                 InstrumentationRegistry.getInstrumentation().getUiAutomation(),
                 new ImeSettings.Builder().setSuppressDeleteSettings(true))) {
+            ensureImeRunning();
             final var stream = session.openEventStream();
 
             expectEvent(stream, eventMatcher("onCreate"), TIMEOUT);
@@ -1459,7 +1751,7 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
     /** Explicitly start-up the IME process if it would have been prevented. */
     protected void ensureImeRunning() {
         if (isPreventImeStartup()) {
-            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            createTestActivity(SOFT_INPUT_STATE_ALWAYS_VISIBLE, /* autoRequestFocus */ true);
         }
     }
 
@@ -1791,5 +2083,14 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
                     .append(actual);
         }
         return isCorrect;
+    }
+
+    private static final class AnimatorDurationSettingSession extends SettingsSession<Float> {
+        AnimatorDurationSettingSession() {
+            super(
+                    Settings.Global.getUriFor("animator_duration_scale"),
+                    (cr, name) -> {return Settings.Global.getFloat(cr, name, 1.0f);},
+                    Settings.Global::putFloat);
+        }
     }
 }

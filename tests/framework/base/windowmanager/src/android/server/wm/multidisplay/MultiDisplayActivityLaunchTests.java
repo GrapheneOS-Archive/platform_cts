@@ -65,6 +65,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.app.Activity;
@@ -79,7 +80,6 @@ import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.os.Bundle;
 import android.platform.test.annotations.Presubmit;
-import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -91,10 +91,9 @@ import android.server.wm.WindowManagerState.Task;
 import android.view.SurfaceView;
 
 import com.android.compatibility.common.util.ApiTest;
-import com.android.window.flags.Flags;
 
-import org.junit.After;
 import org.junit.Before;
+import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 
@@ -118,11 +117,12 @@ public class MultiDisplayActivityLaunchTests extends MultiDisplayTestBase {
         acquirePartialWakeLock();
     }
 
-    @After
-    public void tearDown() {
-        android.server.wm.third.Components.forceStopPackage();
-        android.server.wm.second.Components.forceStopPackage();
-        android.server.wm.app.Components.forceStopPackage();
+    @Override
+    protected void finishAndRemoveCurrentTestActivityTasks() {
+        super.finishAndRemoveCurrentTestActivityTasks();
+        // Finish all the existing transitions first. Otherwise, the subsequent force stop
+        // operations could unexpectedly trigger "self-kill recovery on display move".
+        mWmState.waitForAppTransitionIdleOnDisplay(getMainDisplayId());
     }
 
     /**
@@ -199,6 +199,7 @@ public class MultiDisplayActivityLaunchTests extends MultiDisplayTestBase {
      * activity.
      */
     @Test
+    @Ignore("TODO: b/478922443 - Update test following flag rollout.")
     public void testLaunchActivityFromSecondaryDisplay() {
         getLaunchActivityBuilder().setUseInstrumentation()
                 .setTargetActivity(TEST_ACTIVITY).setNewTask(true)
@@ -372,6 +373,12 @@ public class MultiDisplayActivityLaunchTests extends MultiDisplayTestBase {
      */
     @Test
     public void testLaunchNonResizeableActivityFromSecondaryDisplayNewTask() {
+        // TODO(b/496765654): Re-enable all such skipped tests once per user last focused
+        // display fallback is implemented.
+        assumeFalse(
+                "Fallback to last focused display is not currently supported on MUMD devices",
+                isVisibleBackgroundUserSupported());
+
         // Create new virtual display.
         final DisplayContent newDisplay = createManagedVirtualDisplaySession()
                 .setSimulateDisplay(true).createDisplay();
@@ -409,6 +416,10 @@ public class MultiDisplayActivityLaunchTests extends MultiDisplayTestBase {
      */
     @Test
     public void testConsequentLaunchActivity() {
+        assumeFalse(
+                "Fallback to last focused display is not currently supported on MUMD devices",
+                isVisibleBackgroundUserSupported());
+
         // Create new virtual display.
         final DisplayContent newDisplay = createManagedVirtualDisplaySession()
                 .setSimulateDisplay(true).createDisplay();
@@ -431,39 +442,14 @@ public class MultiDisplayActivityLaunchTests extends MultiDisplayTestBase {
     /**
      * Tests launching an activity on a virtual display and then launching another activity in a new
      * process via shell command and without specifying the display id - the second activity must
-     * appear on the primary display.
-     */
-    @Test
-    @RequiresFlagsDisabled(com.android.window.flags.Flags.FLAG_FALLBACK_TO_FOCUSED_DISPLAY)
-    public void testConsequentLaunchActivityInNewProcess() {
-        // Create new virtual display.
-        final DisplayContent newDisplay = createManagedVirtualDisplaySession()
-                .setSimulateDisplay(true).createDisplay();
-
-        // Launch activity on new secondary display.
-        launchActivityOnDisplay(TEST_ACTIVITY, newDisplay.mId);
-
-        waitAndAssertResumedAndFocusedActivityOnDisplay(TEST_ACTIVITY, newDisplay.mId,
-                "Activity launched on secondary display must be on top");
-
-        // Launch second activity without specifying display.
-        launchActivity(SECOND_ACTIVITY);
-
-        // Check that activity is launched in focused task on primary display.
-        waitAndAssertResumedAndFocusedActivityOnDisplay(SECOND_ACTIVITY, getMainDisplayId(),
-                "Launched activity must be focused");
-        assertBothDisplaysHaveResumedActivities(pair(newDisplay.mId, TEST_ACTIVITY),
-                pair(getMainDisplayId(), SECOND_ACTIVITY));
-    }
-
-    /**
-     * Tests launching an activity on a virtual display and then launching another activity in a new
-     * process via shell command and without specifying the display id - the second activity must
      * appear on the focused display (i.e. the virtual display).
      */
     @Test
-    @RequiresFlagsEnabled(com.android.window.flags.Flags.FLAG_FALLBACK_TO_FOCUSED_DISPLAY)
     public void testConsequentLaunchActivityInNewProcess_onFocusedDisplay() {
+        assumeFalse(
+                "Fallback to last focused display is not currently supported on MUMD devices",
+                isVisibleBackgroundUserSupported());
+
         // Create new virtual display.
         final DisplayContent newDisplay =
                 createManagedVirtualDisplaySession().setSimulateDisplay(true).createDisplay();
@@ -496,6 +482,10 @@ public class MultiDisplayActivityLaunchTests extends MultiDisplayTestBase {
      */
     @Test
     public void testConsequentLaunchActivityFromSecondaryDisplay() {
+        assumeFalse(
+                "Fallback to last focused display is not currently supported on MUMD devices",
+                isVisibleBackgroundUserSupported());
+
         // Create new simulated display.
         final DisplayContent newDisplay = createManagedVirtualDisplaySession()
                 .setSimulateDisplay(true)
@@ -521,6 +511,10 @@ public class MultiDisplayActivityLaunchTests extends MultiDisplayTestBase {
      */
     @Test
     public void testConsequentLaunchActivityFromVirtualDisplay() {
+        assumeFalse(
+                "Fallback to last focused display is not currently supported on MUMD devices",
+                isVisibleBackgroundUserSupported());
+
         // Create new virtual display.
         final DisplayContent newDisplay = createManagedVirtualDisplaySession()
                 .setSimulateDisplay(true).createDisplay();
@@ -585,6 +579,10 @@ public class MultiDisplayActivityLaunchTests extends MultiDisplayTestBase {
      */
     @Test
     public void testLaunchExistingActivityReparentDisplay() {
+        assumeFalse(
+                "Fallback to last focused display is not currently supported on MUMD devices",
+                isVisibleBackgroundUserSupported());
+
         // Create new virtual display.
         final DisplayContent newDisplay = createManagedVirtualDisplaySession()
                 .setSimulateDisplay(true).createDisplay();
@@ -759,6 +757,10 @@ public class MultiDisplayActivityLaunchTests extends MultiDisplayTestBase {
      */
     @Test
     public void testLaunchSameAffinityLaunchesSameDisplay() {
+        assumeFalse(
+                "Fallback to last focused display is not currently supported on MUMD devices",
+                isVisibleBackgroundUserSupported());
+
         final DisplayContent newDisplay = createManagedVirtualDisplaySession()
                 .setSimulateDisplay(true).createDisplay();
 
@@ -882,6 +884,10 @@ public class MultiDisplayActivityLaunchTests extends MultiDisplayTestBase {
      */
     @Test
     public void testNewTaskSameDisplay() {
+        assumeFalse(
+                "Fallback to last focused display is not currently supported on MUMD devices",
+                isVisibleBackgroundUserSupported());
+
         final DisplayContent newDisplay = createManagedVirtualDisplaySession()
                 .setSimulateDisplay(true)
                 .createDisplay();
@@ -957,6 +963,10 @@ public class MultiDisplayActivityLaunchTests extends MultiDisplayTestBase {
      */
     @Test
     public void testLaunchingFromApplicationContext() {
+        assumeFalse(
+                "Fallback to last focused display is not currently supported on MUMD devices",
+                isVisibleBackgroundUserSupported());
+
         final DisplayContent newDisplay = createManagedVirtualDisplaySession()
                 .setSimulateDisplay(true)
                 .createDisplay();
@@ -975,6 +985,10 @@ public class MultiDisplayActivityLaunchTests extends MultiDisplayTestBase {
      */
     @Test
     public void testLaunchingFromPendingIntent() {
+        assumeFalse(
+                "Fallback to last focused display is not currently supported on MUMD devices",
+                isVisibleBackgroundUserSupported());
+
         final DisplayContent newDisplay = createManagedVirtualDisplaySession()
                 .setSimulateDisplay(true)
                 .createDisplay();
@@ -1143,10 +1157,7 @@ public class MultiDisplayActivityLaunchTests extends MultiDisplayTestBase {
     /**
      * Tests that an activity cannot be launched on a display that cannot host tasks.
      */
-    @RequiresFlagsEnabled({
-            FLAG_ENABLE_DISPLAY_CONTENT_MODE_MANAGEMENT,
-            Flags.FLAG_ENABLE_MIRROR_DISPLAY_NO_ACTIVITY
-    })
+    @RequiresFlagsEnabled(FLAG_ENABLE_DISPLAY_CONTENT_MODE_MANAGEMENT)
     @ApiTest(apis = {
             "android.app.ActivityOptions#setLaunchDisplayId",
             "android.app.ActivityManager#isActivityStartAllowedOnDisplay"

@@ -31,11 +31,13 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeNotNull;
 import static org.junit.Assume.assumeTrue;
 
+import android.annotation.FlaggedApi;
 import android.annotation.Nullable;
 import android.app.AppOpsManager;
 import android.app.UiAutomation;
@@ -56,7 +58,6 @@ import android.os.ParcelUuid;
 import android.os.PersistableBundle;
 import android.os.Process;
 import android.os.UserHandle;
-import android.platform.test.annotations.AppModeNonSdkSandbox;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -64,12 +65,15 @@ import android.telephony.CarrierConfigManager;
 import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
 import android.telephony.SubscriptionPlan;
+import android.telephony.TelephonyCallback;
 import android.telephony.TelephonyManager;
 import android.telephony.ims.ImsException;
 import android.telephony.ims.ImsManager;
 import android.telephony.ims.ImsMmTelManager;
 import android.telephony.ims.ImsRcsManager;
 import android.telephony.ims.RcsUceAdapter;
+import android.text.TextUtils;
+import android.util.Log;
 
 import androidx.test.InstrumentationRegistry;
 
@@ -94,6 +98,7 @@ import java.time.Period;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -128,6 +133,12 @@ public class SubscriptionManagerTest {
     // time to wait for subscription plans to expire
     private static final int SUBSCRIPTION_PLAN_EXPIRY_MS = 50;
     private static final int SUBSCRIPTION_PLAN_CLEAR_WAIT_MS = 5000;
+
+    private static final int DOWNLINK_KBPS = 2000;
+    private static final int UPLINK_KBPS = 1000;
+
+    private static final long DATA_LIMIT_BYTES = 2_000_000_000L;
+    private static final long DATA_USAGE_BYTES = 200_000_000L;
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -204,10 +215,71 @@ public class SubscriptionManagerTest {
         }
     }
 
+    /** Listener for Radio Power State changes. */
+    private static class RadioPowerStateListener extends TelephonyCallback
+            implements TelephonyCallback.RadioPowerStateListener {
+        private final CountDownLatch mLatch;
+
+        RadioPowerStateListener(CountDownLatch latch) {
+            mLatch = latch;
+        }
+
+        @Override
+        public void onRadioPowerStateChanged(int state) {
+            Log.d(TAG, "onRadioPowerStateChanged: state=" + state);
+            if (state == TelephonyManager.RADIO_POWER_ON) {
+                mLatch.countDown();
+            }
+        }
+    }
+
+    private static void turnOnRadio() {
+        final TelephonyManager tm =
+                InstrumentationRegistry.getInstrumentation()
+                        .getContext()
+                        .getSystemService(TelephonyManager.class);
+        if (tm == null) {
+            Log.w(TAG, "TelephonyManager is null");
+            return;
+        }
+
+        if (ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        tm, TelephonyManager::getRadioPowerState)
+                == TelephonyManager.RADIO_POWER_ON) {
+            return;
+        }
+
+        Log.d(TAG, "Radio is OFF. Turning it ON now...");
+
+        CountDownLatch latch = new CountDownLatch(1);
+        RadioPowerStateListener listener = new RadioPowerStateListener(latch);
+
+        try {
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    tm, t -> t.registerTelephonyCallback(Runnable::run, listener));
+
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    tm, t -> t.setRadioPower(true));
+
+            if (!latch.await(20000, TimeUnit.MILLISECONDS)) {
+                fail("Timeout waiting for Radio Power ON");
+            }
+        } catch (InterruptedException e) {
+            Log.e(TAG, "Interrupted while waiting for Radio Power ON", e);
+            Thread.currentThread().interrupt();
+            assumeTrue("Interrupted while waiting for Radio Power ON", false);
+        } finally {
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    tm, t -> t.unregisterTelephonyCallback(listener));
+        }
+    }
+
     @BeforeClass
     @SuppressWarnings("StaticAssignmentOfThrowable")
     public static void setUpClass() throws Exception {
         if (!isSupported()) return;
+
+        turnOnRadio();
 
         final TestNetworkCallback callback = new TestNetworkCallback();
         final ConnectivityManager cm = InstrumentationRegistry.getContext()
@@ -231,7 +303,7 @@ public class SubscriptionManagerTest {
     @Before
     public void setUp() throws Exception {
         if (sInitError != null) throw sInitError;
-        assumeTrue(isSupported());
+        assumeTrue("Device does not support telephony subscription", isSupported());
 
         mSm = InstrumentationRegistry.getContext().getSystemService(SubscriptionManager.class);
         mSubId = SubscriptionManager.getDefaultDataSubscriptionId();
@@ -268,23 +340,23 @@ public class SubscriptionManagerTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
     public void testGetActiveSubscriptionInfoCount() throws Exception {
-        assertTrue(mSm.getActiveSubscriptionInfoCount() <=
-                mSm.getActiveSubscriptionInfoCountMax());
+        assertTrue(
+                "Active subscription count should not exceed max",
+                mSm.getActiveSubscriptionInfoCount() <= mSm.getActiveSubscriptionInfoCountMax());
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have the required permissions")
     public void testGetActiveSubscriptionInfoForIcc() throws Exception {
         SubscriptionInfo info = ShellIdentityUtils.invokeMethodWithShellPermissions(mSm,
                 (sm) -> sm.getActiveSubscriptionInfo(mSubId));
-        assertNotNull(ShellIdentityUtils.invokeMethodWithShellPermissions(mSm,
-                (sm) -> sm.getActiveSubscriptionInfoForIcc(info.getIccId())));
+        assertNotNull(
+                "SubscriptionInfo for a valid ICCID should not be null",
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        mSm, (sm) -> sm.getActiveSubscriptionInfoForIcc(info.getIccId())));
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have the required permissions")
     public void testGetAllSubscriptionInfoList() throws Exception {
         List<SubscriptionInfo> allSubInfoList = ShellIdentityUtils.invokeMethodWithShellPermissions(
                 mSm, SubscriptionManager::getAllSubscriptionInfoList);
@@ -294,17 +366,20 @@ public class SubscriptionManagerTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
     public void testIsActiveSubscriptionId() throws Exception {
-        assertTrue(mSm.isActiveSubscriptionId(mSubId));
+        assertTrue(
+                "Default data subscription ID should be active",
+                mSm.isActiveSubscriptionId(mSubId));
     }
 
     @Test
     public void testGetSubscriptionIds() throws Exception {
         int slotId = SubscriptionManager.getSlotIndex(mSubId);
         int[] subIds = mSm.getSubscriptionIds(slotId);
-        assertNotNull(subIds);
-        assertTrue(ArrayUtils.contains(subIds, mSubId));
+        assertNotNull("Subscription ID list for a valid slot should not be null", subIds);
+        assertTrue(
+                "Default data subscription ID should be in the list for its slot",
+                ArrayUtils.contains(subIds, mSubId));
     }
 
     @Test
@@ -314,7 +389,6 @@ public class SubscriptionManagerTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have the required permissions")
     public void testGetResourcesForSubId() {
         Resources r = ShellIdentityUtils.invokeMethodWithShellPermissions(mSm,
                 (sm) -> sm.getResourcesForSubId(InstrumentationRegistry.getContext(), mSubId));
@@ -326,11 +400,12 @@ public class SubscriptionManagerTest {
 
     @Test
     public void testIsUsableSubscriptionId() throws Exception {
-        assertTrue(SubscriptionManager.isUsableSubscriptionId(mSubId));
+        assertTrue(
+                "Default data subscription ID should be usable",
+                SubscriptionManager.isUsableSubscriptionId(mSubId));
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have the required permissions")
     public void testActiveSubscriptions() throws Exception {
         List<SubscriptionInfo> subList = ShellIdentityUtils.invokeMethodWithShellPermissions(mSm,
                 (sm) -> sm.getActiveSubscriptionInfoList());
@@ -342,22 +417,29 @@ public class SubscriptionManagerTest {
         assertFalse("Active subscriber required", subList.isEmpty());
         assertNotEquals("Active subscriber required", 0, idList.length);
         for (int i = 0; i < subList.size(); i++) {
-            assertTrue(subList.get(i).getSubscriptionId() >= 0);
-            assertTrue(subList.get(i).getSimSlotIndex() >= 0);
-            assertTrue(ArrayUtils.contains(idList, subList.get(i).getSubscriptionId()));
+            assertTrue(
+                    "Subscription ID should be non-negative",
+                    subList.get(i).getSubscriptionId() >= 0);
+            assertTrue(
+                    "Sim slot index should be non-negative", subList.get(i).getSimSlotIndex() >= 0);
+            assertTrue(
+                    "Subscription ID from list should be in ID array",
+                    ArrayUtils.contains(idList, subList.get(i).getSubscriptionId()));
             if (i >= 1) {
-                assertTrue(subList.get(i - 1).getSimSlotIndex()
-                        <= subList.get(i).getSimSlotIndex());
-                assertTrue(subList.get(i - 1).getSimSlotIndex() < subList.get(i).getSimSlotIndex()
-                        || subList.get(i - 1).getSubscriptionId()
-                        < subList.get(i).getSubscriptionId());
+                assertTrue(
+                        "Subscription list should be sorted by slot index",
+                        subList.get(i - 1).getSimSlotIndex() <= subList.get(i).getSimSlotIndex());
+                assertTrue(
+                        "Subscription list should be sorted by subId if slot index is same",
+                        subList.get(i - 1).getSimSlotIndex() < subList.get(i).getSimSlotIndex()
+                                || subList.get(i - 1).getSubscriptionId()
+                                        < subList.get(i).getSubscriptionId());
             }
         }
     }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENFORCE_SUBSCRIPTION_USER_FILTER)
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have the required permissions")
     public void testForAllProfilesSubscriptionManager() {
         SubscriptionManager allProfileSm = InstrumentationRegistry.getContext()
                 .getSystemService(SubscriptionManager.class).createForAllUserProfiles();
@@ -372,7 +454,9 @@ public class SubscriptionManagerTest {
                 .invokeMethodWithShellPermissions(allProfileSm,
                         SubscriptionManager::getActiveSubscriptionInfoList);
 
-        assertTrue(allProfileSubList.size() >= specificProfileSubList.size());
+        assertTrue(
+                "All-profile list should be at least as large as specific-profile list",
+                allProfileSubList.size() >= specificProfileSubList.size());
     }
 
     @Test
@@ -389,18 +473,26 @@ public class SubscriptionManagerTest {
         mSm.setSubscriptionPlans(mSubId, Arrays.asList(plan));
         final SubscriptionPlan returnedPlan = mSm.getSubscriptionPlans(mSubId).get(0);
         assertEquals(plan, returnedPlan);
-        if (Flags.subscriptionPlanAllowStatusAndEndDate()) {
-            assertNull(returnedPlan.getPlanEndDate());
-            assertEquals(
-                    SubscriptionPlan.SUBSCRIPTION_STATUS_ACTIVE,
-                    returnedPlan.getSubscriptionStatus());
+        assertNull(returnedPlan.getPlanEndDate());
+        assertEquals(
+                SubscriptionPlan.SUBSCRIPTION_STATUS_ACTIVE,
+                returnedPlan.getSubscriptionStatus());
+
+        if (Flags.subscriptionPlanEnhancement()) {
+            assertEquals(DOWNLINK_KBPS, returnedPlan.getStreamingAppMaxDownlinkKbps());
+            assertEquals(UPLINK_KBPS, returnedPlan.getStreamingAppMaxUplinkKbps());
+            SubscriptionInfo subInfo = mSm.getActiveSubscriptionInfo(mSubId);
+            assertEquals(DOWNLINK_KBPS, subInfo.getStreamingAppMaxDownlinkKbps());
+            assertEquals(UPLINK_KBPS, subInfo.getStreamingAppMaxUplinkKbps());
         }
 
         // Push plan with expiration time and verify that it expired
         mSm.setSubscriptionPlans(mSubId, Arrays.asList(plan), SUBSCRIPTION_PLAN_EXPIRY_MS);
         Thread.sleep(SUBSCRIPTION_PLAN_EXPIRY_MS);
         Thread.sleep(SUBSCRIPTION_PLAN_CLEAR_WAIT_MS);
-        assertTrue(mSm.getSubscriptionPlans(mSubId).isEmpty());
+        assertTrue(
+                "Subscription plans should be empty after expiry",
+                mSm.getSubscriptionPlans(mSubId).isEmpty());
 
         // Push simple non-recurring plan and get it back
         ZonedDateTime start = ZonedDateTime.parse("2007-03-14T00:00:00.000Z");
@@ -410,9 +502,7 @@ public class SubscriptionManagerTest {
         mSm.setSubscriptionPlans(mSubId, Arrays.asList(planNonRecurring));
         final SubscriptionPlan returnedPlanNonRecurring = mSm.getSubscriptionPlans(mSubId).get(0);
         assertEquals(planNonRecurring, returnedPlanNonRecurring);
-        if (Flags.subscriptionPlanAllowStatusAndEndDate()) {
-            assertEquals(end, returnedPlanNonRecurring.getPlanEndDate());
-        }
+        assertEquals(end, returnedPlanNonRecurring.getPlanEndDate());
 
         // Now revoke our access
         setSubPlanOwner(mSubId, null);
@@ -451,7 +541,9 @@ public class SubscriptionManagerTest {
                 Arrays.asList(buildValidSubscriptionPlan(System.currentTimeMillis())));
 
         // Cellular is uncongested by default
-        assertTrue(cm.getNetworkCapabilities(net).hasCapability(NET_CAPABILITY_NOT_CONGESTED));
+        assertTrue(
+                "Cellular should be uncongested by default",
+                cm.getNetworkCapabilities(net).hasCapability(NET_CAPABILITY_NOT_CONGESTED));
 
         // Override should make it go congested
         {
@@ -460,7 +552,9 @@ public class SubscriptionManagerTest {
             });
             mSm.setSubscriptionOverrideCongested(
                     mSubId, true, TelephonyManager.getAllNetworkTypes(), 0);
-            assertTrue(latch.await(10, TimeUnit.SECONDS));
+            assertTrue(
+                    "Timeout waiting for network to become congested",
+                    latch.await(10, TimeUnit.SECONDS));
         }
 
         // Clearing override should make it go uncongested
@@ -469,7 +563,9 @@ public class SubscriptionManagerTest {
                 return caps.hasCapability(NET_CAPABILITY_NOT_CONGESTED);
             });
             mSm.setSubscriptionOverrideCongested(mSubId, false, 0);
-            assertTrue(latch.await(10, TimeUnit.SECONDS));
+            assertTrue(
+                    "Timeout waiting for network to become uncongested",
+                    latch.await(10, TimeUnit.SECONDS));
         }
 
         // Now revoke our access
@@ -495,7 +591,9 @@ public class SubscriptionManagerTest {
             mSm.addSubscriptionInfoRecord(uniqueId, displayName,
                     SubscriptionManager.SLOT_INDEX_FOR_REMOTE_SIM_SUB,
                     SubscriptionManager.SUBSCRIPTION_TYPE_REMOTE_SIM);
-            assertNotNull(mSm.getActiveSubscriptionInfoForIcc(uniqueId));
+            assertNotNull(
+                    "Remote SIM should be added successfully",
+                    mSm.getActiveSubscriptionInfoForIcc(uniqueId));
             mSm.removeSubscriptionInfoRecord(uniqueId,
                     SubscriptionManager.SUBSCRIPTION_TYPE_REMOTE_SIM);
             assertNull(mSm.getActiveSubscriptionInfoForIcc(uniqueId));
@@ -516,12 +614,342 @@ public class SubscriptionManagerTest {
         }
     }
 
+    /**
+     * Verifies the lifecycle of adding and removing two remote SIMs, with the second remote SIM
+     * being removed first.
+     *
+     * <p>Tests that the following work correctly with multiple remote SIMs:
+     *
+     * <ul>
+     *   <li>addSubscriptionInfoRecord and removeSubscriptionInfoRecord
+     *   <li>getSubscriptionId returns the last inserted remote SIM subscription ID
+     *   <li>getActiveSubscriptionIdList contains all inserted remote SIM subscription IDs
+     *   <li>getActiveSubscriptionInfoList contains all inserted remote SIM subscriptions
+     * </ul>
+     */
+    @Test
+    public void testTwoRemoteSims_afterRemovingSecondRemoteSim() {
+        assumeTrue("Remote SIM is only supported on automotive", isAutomotive());
+
+        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+
+        final String uniqueId1 = "00:01:02:03:04:05";
+        final String uniqueId2 = "05:04:03:02:01:00";
+        final String displayName1 = "device_name1";
+        final String displayName2 = "device_name2";
+        uiAutomation.adoptShellPermissionIdentity();
+        try {
+            int[] subIdList;
+            List<SubscriptionInfo> subInfoList;
+
+            // Initial state: No remote SIMs
+            // Verify getSubscriptionId does not return a remote SIM
+            assertEquals(
+                    SubscriptionManager.INVALID_SUBSCRIPTION_ID,
+                    SubscriptionManager.getSubscriptionId(
+                            SubscriptionManager.SLOT_INDEX_FOR_REMOTE_SIM_SUB));
+
+            // Insert first remote SIM
+            mSm.addSubscriptionInfoRecord(
+                    uniqueId1,
+                    displayName1,
+                    SubscriptionManager.SLOT_INDEX_FOR_REMOTE_SIM_SUB,
+                    SubscriptionManager.SUBSCRIPTION_TYPE_REMOTE_SIM);
+            SubscriptionInfo subInfo1 = mSm.getActiveSubscriptionInfoForIcc(uniqueId1);
+            assertNotNull("SubscriptionInfo for remote SIM 1 should not be null", subInfo1);
+            // Verify getSubscriptionId returns the first remote SIM
+            int subId1 = subInfo1.getSubscriptionId();
+            assertEquals(
+                    subId1,
+                    SubscriptionManager.getSubscriptionId(
+                            SubscriptionManager.SLOT_INDEX_FOR_REMOTE_SIM_SUB));
+            // Verify getActiveSubscriptionIdList contains the first remote SIM
+            subIdList = mSm.getActiveSubscriptionIdList();
+            assertNotNull("Active subscription ID list should not be null", subIdList);
+            assertTrue(
+                    "Active sub ID list should contain remote SIM 1",
+                    ArrayUtils.contains(subIdList, subId1));
+            // Verify getActiveSubscriptionInfoList contains the first remote SIM
+            subInfoList = mSm.getActiveSubscriptionInfoList();
+            assertNotNull("Active subscription info list should not be null", subInfoList);
+            assertTrue(
+                    "Active sub info list should contain remote SIM 1",
+                    ArrayUtils.contains(subInfoList, subInfo1));
+
+            // Insert second remote SIM
+            mSm.addSubscriptionInfoRecord(
+                    uniqueId2,
+                    displayName2,
+                    SubscriptionManager.SLOT_INDEX_FOR_REMOTE_SIM_SUB,
+                    SubscriptionManager.SUBSCRIPTION_TYPE_REMOTE_SIM);
+            SubscriptionInfo subInfo2 = mSm.getActiveSubscriptionInfoForIcc(uniqueId2);
+            assertNotNull("SubscriptionInfo for remote SIM 2 should not be null", subInfo2);
+            // Verify getSubscriptionId returns the second remote SIM (last inserted)
+            int subId2 = subInfo2.getSubscriptionId();
+            assertEquals(
+                    subId2,
+                    SubscriptionManager.getSubscriptionId(
+                            SubscriptionManager.SLOT_INDEX_FOR_REMOTE_SIM_SUB));
+            // Verify getActiveSubscriptionIdList contains both remote SIMs
+            subIdList = mSm.getActiveSubscriptionIdList();
+            assertNotNull("Active subscription ID list should not be null", subIdList);
+            assertTrue(
+                    "Active sub ID list should contain remote SIM 1",
+                    ArrayUtils.contains(subIdList, subId1));
+            assertTrue(
+                    "Active sub ID list should contain remote SIM 2",
+                    ArrayUtils.contains(subIdList, subId2));
+            // Verify getActiveSubscriptionInfoList contains both remote SIMs
+            subInfoList = mSm.getActiveSubscriptionInfoList();
+            assertNotNull("Active subscription info list should not be null", subInfoList);
+            assertTrue(
+                    "Active sub info list should contain remote SIM 1",
+                    ArrayUtils.contains(subInfoList, subInfo1));
+            assertTrue(
+                    "Active sub info list should contain remote SIM 2",
+                    ArrayUtils.contains(subInfoList, subInfo2));
+
+            // Remove second remote SIM
+            mSm.removeSubscriptionInfoRecord(
+                    uniqueId2, SubscriptionManager.SUBSCRIPTION_TYPE_REMOTE_SIM);
+            assertNull(mSm.getActiveSubscriptionInfoForIcc(uniqueId2));
+            // Verify getSubscriptionId now returns the first remote SIM (last inserted)
+            assertEquals(
+                    subId1,
+                    SubscriptionManager.getSubscriptionId(
+                            SubscriptionManager.SLOT_INDEX_FOR_REMOTE_SIM_SUB));
+            // Verify getActiveSubscriptionIdList contains the first remote SIM, but not the second
+            subIdList = mSm.getActiveSubscriptionIdList();
+            assertNotNull("Active subscription ID list should not be null", subIdList);
+            assertTrue(
+                    "Active sub ID list should contain remote SIM 1 after removing SIM 2",
+                    ArrayUtils.contains(subIdList, subId1));
+            assertFalse(ArrayUtils.contains(subIdList, subId2));
+            // Verify getActiveSubscriptionInfoList contains the first remote SIM, but not the
+            // second
+            subInfoList = mSm.getActiveSubscriptionInfoList();
+            assertNotNull("Active subscription info list should not be null", subInfoList);
+            assertTrue(
+                    "Active sub info list should contain remote SIM 1 after removing SIM 2",
+                    ArrayUtils.contains(subInfoList, subInfo1));
+            assertFalse(ArrayUtils.contains(subInfoList, subInfo2));
+
+            // Remove first remote SIM
+            mSm.removeSubscriptionInfoRecord(
+                    uniqueId1, SubscriptionManager.SUBSCRIPTION_TYPE_REMOTE_SIM);
+            assertNull(mSm.getActiveSubscriptionInfoForIcc(uniqueId1));
+            // Verify getSubscriptionId does not return a remote SIM
+            assertEquals(
+                    SubscriptionManager.INVALID_SUBSCRIPTION_ID,
+                    SubscriptionManager.getSubscriptionId(
+                            SubscriptionManager.SLOT_INDEX_FOR_REMOTE_SIM_SUB));
+            // Verify getActiveSubscriptionIdList does not contain either remote SIM
+            subIdList = mSm.getActiveSubscriptionIdList();
+            assertNotNull("Active subscription ID list should not be null", subIdList);
+            assertFalse(ArrayUtils.contains(subIdList, subId1));
+            assertFalse(ArrayUtils.contains(subIdList, subId2));
+            // Verify getActiveSubscriptionInfoList does not contain either remote SIM
+            subInfoList = mSm.getActiveSubscriptionInfoList();
+            assertNotNull("Active subscription info list should not be null", subInfoList);
+            assertFalse(ArrayUtils.contains(subInfoList, subInfo1));
+            assertFalse(ArrayUtils.contains(subInfoList, subInfo2));
+        } finally {
+            uiAutomation.dropShellPermissionIdentity();
+        }
+
+        // Testing permission fail
+        try {
+            mSm.addSubscriptionInfoRecord(
+                    uniqueId1,
+                    displayName1,
+                    SubscriptionManager.SLOT_INDEX_FOR_REMOTE_SIM_SUB,
+                    SubscriptionManager.SUBSCRIPTION_TYPE_REMOTE_SIM);
+            mSm.addSubscriptionInfoRecord(
+                    uniqueId2,
+                    displayName2,
+                    SubscriptionManager.SLOT_INDEX_FOR_REMOTE_SIM_SUB,
+                    SubscriptionManager.SUBSCRIPTION_TYPE_REMOTE_SIM);
+            mSm.removeSubscriptionInfoRecord(
+                    uniqueId1, SubscriptionManager.SUBSCRIPTION_TYPE_REMOTE_SIM);
+            mSm.removeSubscriptionInfoRecord(
+                    uniqueId2, SubscriptionManager.SUBSCRIPTION_TYPE_REMOTE_SIM);
+            fail("SecurityException should be thrown without MODIFY_PHONE_STATE");
+        } catch (SecurityException expected) {
+            // expected
+        }
+    }
+
+    /**
+     * Verifies the lifecycle of adding and removing two remote SIMs, with the first remote SIM
+     * being removed first.
+     *
+     * <p>Tests that the following work correctly with multiple remote SIMs:
+     *
+     * <ul>
+     *   <li>addSubscriptionInfoRecord and removeSubscriptionInfoRecord
+     *   <li>getSubscriptionId returns the last inserted remote SIM subscription ID
+     *   <li>getActiveSubscriptionIdList contains all inserted remote SIM subscription IDs
+     *   <li>getActiveSubscriptionInfoList contains all inserted remote SIM subscriptions
+     * </ul>
+     */
+    @Test
+    public void testTwoRemoteSims_afterRemovingFirstRemoteSim() {
+        assumeTrue("Remote SIM is only supported on automotive", isAutomotive());
+
+        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+
+        final String uniqueId1 = "00:01:02:03:04:05";
+        final String uniqueId2 = "05:04:03:02:01:00";
+        final String displayName1 = "device_name1";
+        final String displayName2 = "device_name2";
+        uiAutomation.adoptShellPermissionIdentity();
+        try {
+            int[] subIdList;
+            List<SubscriptionInfo> subInfoList;
+
+            // Initial state: No remote SIMs
+            // Verify getSubscriptionId does not return a remote SIM
+            assertEquals(
+                    SubscriptionManager.INVALID_SUBSCRIPTION_ID,
+                    SubscriptionManager.getSubscriptionId(
+                            SubscriptionManager.SLOT_INDEX_FOR_REMOTE_SIM_SUB));
+
+            // Insert first remote SIM
+            mSm.addSubscriptionInfoRecord(
+                    uniqueId1,
+                    displayName1,
+                    SubscriptionManager.SLOT_INDEX_FOR_REMOTE_SIM_SUB,
+                    SubscriptionManager.SUBSCRIPTION_TYPE_REMOTE_SIM);
+            SubscriptionInfo subInfo1 = mSm.getActiveSubscriptionInfoForIcc(uniqueId1);
+            assertNotNull("SubscriptionInfo for remote SIM 1 should not be null", subInfo1);
+            // Verify getSubscriptionId returns the first remote SIM
+            int subId1 = subInfo1.getSubscriptionId();
+            assertEquals(
+                    subId1,
+                    SubscriptionManager.getSubscriptionId(
+                            SubscriptionManager.SLOT_INDEX_FOR_REMOTE_SIM_SUB));
+            // Verify getActiveSubscriptionIdList contains the first remote SIM
+            subIdList = mSm.getActiveSubscriptionIdList();
+            assertNotNull("Active subscription ID list should not be null", subIdList);
+            assertTrue(
+                    "Active sub ID list should contain remote SIM 1",
+                    ArrayUtils.contains(subIdList, subId1));
+            // Verify getActiveSubscriptionInfoList contains the first remote SIM
+            subInfoList = mSm.getActiveSubscriptionInfoList();
+            assertNotNull("Active subscription info list should not be null", subInfoList);
+            assertTrue(
+                    "Active sub info list should contain remote SIM 1",
+                    ArrayUtils.contains(subInfoList, subInfo1));
+
+            // Insert second remote SIM
+            mSm.addSubscriptionInfoRecord(
+                    uniqueId2,
+                    displayName2,
+                    SubscriptionManager.SLOT_INDEX_FOR_REMOTE_SIM_SUB,
+                    SubscriptionManager.SUBSCRIPTION_TYPE_REMOTE_SIM);
+            SubscriptionInfo subInfo2 = mSm.getActiveSubscriptionInfoForIcc(uniqueId2);
+            assertNotNull("SubscriptionInfo for remote SIM 2 should not be null", subInfo2);
+            // Verify getSubscriptionId returns the second remote SIM (last inserted)
+            int subId2 = subInfo2.getSubscriptionId();
+            assertEquals(
+                    subId2,
+                    SubscriptionManager.getSubscriptionId(
+                            SubscriptionManager.SLOT_INDEX_FOR_REMOTE_SIM_SUB));
+            // Verify getActiveSubscriptionIdList contains both remote SIMs
+            subIdList = mSm.getActiveSubscriptionIdList();
+            assertNotNull("Active subscription ID list should not be null", subIdList);
+            assertTrue(
+                    "Active sub ID list should contain remote SIM 1",
+                    ArrayUtils.contains(subIdList, subId1));
+            assertTrue(
+                    "Active sub ID list should contain remote SIM 2",
+                    ArrayUtils.contains(subIdList, subId2));
+            // Verify getActiveSubscriptionInfoList contains both remote SIMs
+            subInfoList = mSm.getActiveSubscriptionInfoList();
+            assertNotNull("Active subscription info list should not be null", subInfoList);
+            assertTrue(
+                    "Active sub info list should contain remote SIM 1",
+                    ArrayUtils.contains(subInfoList, subInfo1));
+            assertTrue(
+                    "Active sub info list should contain remote SIM 2",
+                    ArrayUtils.contains(subInfoList, subInfo2));
+
+            // Remove first remote SIM
+            mSm.removeSubscriptionInfoRecord(
+                    uniqueId1, SubscriptionManager.SUBSCRIPTION_TYPE_REMOTE_SIM);
+            assertNull(mSm.getActiveSubscriptionInfoForIcc(uniqueId1));
+            // Verify getSubscriptionId still returns the second remote SIM (last inserted)
+            assertEquals(
+                    subId2,
+                    SubscriptionManager.getSubscriptionId(
+                            SubscriptionManager.SLOT_INDEX_FOR_REMOTE_SIM_SUB));
+            // Verify getActiveSubscriptionIdList contains the second remote SIM, but not the first
+            subIdList = mSm.getActiveSubscriptionIdList();
+            assertNotNull("Active subscription ID list should not be null", subIdList);
+            assertFalse(ArrayUtils.contains(subIdList, subId1));
+            assertTrue(
+                    "Active sub ID list should contain remote SIM 2 after removing SIM 1",
+                    ArrayUtils.contains(subIdList, subId2));
+            // Verify getActiveSubscriptionInfoList contains the second remote SIM, but not the
+            // first
+            subInfoList = mSm.getActiveSubscriptionInfoList();
+            assertNotNull("Active subscription info list should not be null", subInfoList);
+            assertFalse(ArrayUtils.contains(subInfoList, subInfo1));
+            assertTrue(
+                    "Active sub info list should contain remote SIM 2 after removing SIM 1",
+                    ArrayUtils.contains(subInfoList, subInfo2));
+
+            // Remove second remote SIM
+            mSm.removeSubscriptionInfoRecord(
+                    uniqueId2, SubscriptionManager.SUBSCRIPTION_TYPE_REMOTE_SIM);
+            assertNull(mSm.getActiveSubscriptionInfoForIcc(uniqueId2));
+            // Verify getSubscriptionId does not return a remote SIM
+            assertEquals(
+                    SubscriptionManager.INVALID_SUBSCRIPTION_ID,
+                    SubscriptionManager.getSubscriptionId(
+                            SubscriptionManager.SLOT_INDEX_FOR_REMOTE_SIM_SUB));
+            // Verify getActiveSubscriptionIdList does not contain either remote SIM
+            subIdList = mSm.getActiveSubscriptionIdList();
+            assertNotNull("Active subscription ID list should not be null", subIdList);
+            assertFalse(ArrayUtils.contains(subIdList, subId1));
+            assertFalse(ArrayUtils.contains(subIdList, subId2));
+            // Verify getActiveSubscriptionInfoList does not contain either remote SIM
+            subInfoList = mSm.getActiveSubscriptionInfoList();
+            assertNotNull("Active subscription info list should not be null", subInfoList);
+            assertFalse(ArrayUtils.contains(subInfoList, subInfo1));
+            assertFalse(ArrayUtils.contains(subInfoList, subInfo2));
+        } finally {
+            uiAutomation.dropShellPermissionIdentity();
+        }
+
+        // Testing permission fail
+        try {
+            mSm.addSubscriptionInfoRecord(
+                    uniqueId1,
+                    displayName1,
+                    SubscriptionManager.SLOT_INDEX_FOR_REMOTE_SIM_SUB,
+                    SubscriptionManager.SUBSCRIPTION_TYPE_REMOTE_SIM);
+            mSm.addSubscriptionInfoRecord(
+                    uniqueId2,
+                    displayName2,
+                    SubscriptionManager.SLOT_INDEX_FOR_REMOTE_SIM_SUB,
+                    SubscriptionManager.SUBSCRIPTION_TYPE_REMOTE_SIM);
+            mSm.removeSubscriptionInfoRecord(
+                    uniqueId1, SubscriptionManager.SUBSCRIPTION_TYPE_REMOTE_SIM);
+            mSm.removeSubscriptionInfoRecord(
+                    uniqueId2, SubscriptionManager.SUBSCRIPTION_TYPE_REMOTE_SIM);
+            fail("SecurityException should be thrown without MODIFY_PHONE_STATE");
+        } catch (SecurityException expected) {
+            // expected
+        }
+    }
+
     @Test
     public void testSetDefaultVoiceSubId() {
         // Only make sense to set default sub if the device supports more than 1 modem.
         final TelephonyManager tm = InstrumentationRegistry.getContext()
                 .getSystemService(TelephonyManager.class).createForSubscriptionId(mSubId);
-        assumeTrue(tm.getActiveModemCount() > 1);
+        assumeTrue("Device does not support more than 1 modem", tm.getActiveModemCount() > 1);
 
         int oldSubId = SubscriptionManager.getDefaultVoiceSubscriptionId();
         InstrumentationRegistry.getInstrumentation().getUiAutomation()
@@ -572,7 +1000,9 @@ public class SubscriptionManagerTest {
             });
             mSm.setSubscriptionOverrideUnmetered(
                     mSubId, true, TelephonyManager.getAllNetworkTypes(), 0);
-            assertTrue(latch.await(10, TimeUnit.SECONDS));
+            assertTrue(
+                    "Timeout waiting for network to become temporarily unmetered",
+                    latch.await(10, TimeUnit.SECONDS));
         }
 
         // Clearing override should make it go metered
@@ -582,7 +1012,9 @@ public class SubscriptionManagerTest {
             });
             mSm.setSubscriptionOverrideUnmetered(
                     mSubId, false, TelephonyManager.getAllNetworkTypes(), 0);
-            assertTrue(latch.await(10, TimeUnit.SECONDS));
+            assertTrue(
+                    "Timeout waiting for network to become metered",
+                    latch.await(10, TimeUnit.SECONDS));
         }
     }
 
@@ -619,7 +1051,9 @@ public class SubscriptionManagerTest {
                 return caps.hasCapability(NET_CAPABILITY_TEMPORARILY_NOT_METERED);
             });
             mSm.setSubscriptionPlans(mSubId, Arrays.asList(unmeteredPlan));
-            assertTrue(latch.await(10, TimeUnit.SECONDS));
+            assertTrue(
+                    "Timeout waiting for network to become unmetered",
+                    latch.await(10, TimeUnit.SECONDS));
         }
 
         // Metered plan should make it go metered
@@ -629,7 +1063,9 @@ public class SubscriptionManagerTest {
             });
             mSm.setSubscriptionPlans(mSubId,
                     Arrays.asList(buildValidSubscriptionPlan(System.currentTimeMillis())));
-            assertTrue(latch.await(10, TimeUnit.SECONDS));
+            assertTrue(
+                    "Timeout waiting for network to become metered",
+                    latch.await(10, TimeUnit.SECONDS));
         }
     }
 
@@ -646,7 +1082,7 @@ public class SubscriptionManagerTest {
                 .createNonrecurring(ZonedDateTime.now().minusDays(14),
                         ZonedDateTime.now().minusDays(7))
                 .setTitle("CTS")
-                .setDataLimit(1_000_000_000, SubscriptionPlan.LIMIT_BEHAVIOR_DISABLED)
+                .setDataLimit(DATA_LIMIT_BYTES, SubscriptionPlan.LIMIT_BEHAVIOR_DISABLED)
                 .build());
 
         // Plan with undefined limit can't override
@@ -661,13 +1097,13 @@ public class SubscriptionManagerTest {
                 .createNonrecurring(ZonedDateTime.now().minusDays(14),
                         ZonedDateTime.now().minusDays(7))
                 .setTitle("CTS")
-                .setDataLimit(1_000_000_000, SubscriptionPlan.LIMIT_BEHAVIOR_DISABLED)
+                .setDataLimit(DATA_LIMIT_BYTES, SubscriptionPlan.LIMIT_BEHAVIOR_DISABLED)
                 .build();
         final SubscriptionPlan newer = SubscriptionPlan.Builder
                 .createNonrecurring(ZonedDateTime.now().minusDays(7),
                         ZonedDateTime.now().plusDays(7))
                 .setTitle("CTS")
-                .setDataLimit(1_000_000_000, SubscriptionPlan.LIMIT_BEHAVIOR_DISABLED)
+                .setDataLimit(DATA_LIMIT_BYTES, SubscriptionPlan.LIMIT_BEHAVIOR_DISABLED)
                 .build();
         assertOverrideSuccess(older, newer);
     }
@@ -721,20 +1157,21 @@ public class SubscriptionManagerTest {
                         Period.ofMonths(1))
                 .setTitle("CTS")
                 .setNetworkTypes(new int[] {TelephonyManager.NETWORK_TYPE_LTE})
-                .setDataLimit(1_000_000_000, SubscriptionPlan.LIMIT_BEHAVIOR_DISABLED)
-                .setDataUsage(500_000_000, time)
+                .setDataLimit(DATA_LIMIT_BYTES, SubscriptionPlan.LIMIT_BEHAVIOR_DISABLED)
+                .setDataUsage(DATA_USAGE_BYTES, time)
                 .resetNetworkTypes();
 
-        if (Flags.subscriptionPlanAllowStatusAndEndDate()) {
-            builder.setSubscriptionStatus(SubscriptionPlan.SUBSCRIPTION_STATUS_ACTIVE);
-        }
+        builder.setSubscriptionStatus(SubscriptionPlan.SUBSCRIPTION_STATUS_ACTIVE);
 
+        if (Flags.subscriptionPlanEnhancement()) {
+            builder.setStreamingAppMaxDownlinkKbps(DOWNLINK_KBPS);
+            builder.setStreamingAppMaxUplinkKbps(UPLINK_KBPS);
+        }
         SubscriptionPlan plan = builder.build();
         assertEquals(plan, buildValidSubscriptionPlan(time));
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have MODIFY_PHONE_STATE permission")
     public void testSubscriptionGrouping() throws Exception {
         // Set subscription group with current sub Id. This should fail
         // because we don't have MODIFY_PHONE_STATE or carrier privilege permission.
@@ -779,7 +1216,6 @@ public class SubscriptionManagerTest {
 
     @Test
     @ApiTest(apis = "android.telephony.SubscriptionManager#getSubscriptionsInGroup")
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have the required permissions")
     public void testSubscriptionGroupingWithPermission() throws Exception {
         // Set subscription group with current sub Id.
         List<Integer> subGroup = new ArrayList();
@@ -857,7 +1293,6 @@ public class SubscriptionManagerTest {
 
     @Test
     @ApiTest(apis = "android.telephony.SubscriptionManager#getSubscriptionsInGroup")
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have the required permissions")
     public void testAddSubscriptionIntoNewGroupWithPermission() throws Exception {
         // Set subscription group with current sub Id.
         List<Integer> subGroup = new ArrayList();
@@ -878,7 +1313,7 @@ public class SubscriptionManagerTest {
         try {
             setIdentifierAccess(true);
             infoList = mSm.getSubscriptionsInGroup(uuid);
-            assertNotNull(infoList);
+            assertNotNull("Subscription info list for group should not be null", infoList);
             assertEquals(1, infoList.size());
             assertEquals(uuid, infoList.get(0).getGroupUuid());
 
@@ -888,8 +1323,10 @@ public class SubscriptionManagerTest {
 
             infoList = ShellIdentityUtils.invokeMethodWithShellPermissions(mSm,
                     (sm) -> sm.getSubscriptionsInGroup(uuid));
-            assertNotNull(infoList);
-            assertTrue(infoList.isEmpty());
+            assertNotNull("Subscription info list for group should not be null", infoList);
+            assertTrue(
+                    "Subscription group should be empty after removing all subs",
+                    infoList.isEmpty());
         } finally {
             setIdentifierAccess(false);
         }
@@ -897,7 +1334,6 @@ public class SubscriptionManagerTest {
 
     @Test
     @ApiTest(apis = "android.telephony.SubscriptionManager#setOpportunistic")
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have MODIFY_PHONE_STATE permissions")
     public void testSettingOpportunisticSubscription() throws Exception {
         // Set subscription to be opportunistic. This should fail
         // because we don't have MODIFY_PHONE_STATE or carrier privilege permission.
@@ -913,17 +1349,15 @@ public class SubscriptionManagerTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
     public void testMccMncString() {
         SubscriptionInfo info = mSm.getActiveSubscriptionInfo(mSubId);
         String mcc = info.getMccString();
         String mnc = info.getMncString();
-        assertTrue(mcc == null || mcc.length() <= 3);
-        assertTrue(mnc == null || mnc.length() <= 3);
+        assertTrue("MCC string length should be at most 3", mcc == null || mcc.length() <= 3);
+        assertTrue("MNC string length should be at most 3", mnc == null || mnc.length() <= 3);
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
     public void testSetUiccApplicationsEnabled() throws Exception {
         boolean canDisable = ShellIdentityUtils.invokeMethodWithShellPermissions(mSm,
                 (sm) -> sm.canDisablePhysicalSubscription());
@@ -1001,11 +1435,12 @@ public class SubscriptionManagerTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
     public void testSubscriptionInfoCarrierId() {
         SubscriptionInfo info = mSm.getActiveSubscriptionInfo(mSubId);
         int carrierId = info.getCarrierId();
-        assertTrue(carrierId >= TelephonyManager.UNKNOWN_CARRIER_ID);
+        assertTrue(
+                "Carrier ID should be a valid non-negative value or UNKNOWN_CARRIER_ID",
+                carrierId >= TelephonyManager.UNKNOWN_CARRIER_ID);
     }
 
     @Test
@@ -1013,7 +1448,9 @@ public class SubscriptionManagerTest {
         List<SubscriptionInfo> infoList = mSm.getOpportunisticSubscriptions();
 
         for (SubscriptionInfo info : infoList) {
-            assertTrue(info.isOpportunistic());
+            assertTrue(
+                    "Subscription from getOpportunisticSubscriptions should be opportunistic",
+                    info.isOpportunistic());
         }
     }
 
@@ -1038,7 +1475,9 @@ public class SubscriptionManagerTest {
             List<SubscriptionInfo> subscriptionInfos = mSm.getCompleteActiveSubscriptionInfoList();
             boolean foundSub = subscriptionInfos.stream()
                     .anyMatch(x -> x.getSubscriptionId() == activeDataSubIdCurrent);
-            assertTrue(foundSub);
+            assertTrue(
+                    "Active data subscription ID must be in the complete active subscription list",
+                    foundSub);
         }
     }
 
@@ -1064,7 +1503,6 @@ public class SubscriptionManagerTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
     public void testRestoreAllSimSpecificSettingsFromBackup() throws Throwable {
         int activeDataSubId = SubscriptionManager.getActiveDataSubscriptionId();
         assertNotEquals(activeDataSubId, SubscriptionManager.INVALID_SUBSCRIPTION_ID);
@@ -1074,14 +1512,16 @@ public class SubscriptionManagerTest {
 
         byte[] backupData = ShellIdentityUtils.invokeMethodWithShellPermissions(mSm,
                 SubscriptionManager::getAllSimSpecificSettingsForBackup);
-        assertTrue(backupData.length > 0);
+        assertTrue("Backup data should not be empty", backupData.length > 0);
 
         PersistableBundle bundle = new PersistableBundle();
         bundle.putBoolean(CarrierConfigManager.KEY_EDITABLE_ENHANCED_4G_LTE_BOOL, true);
         bundle.putBoolean(CarrierConfigManager.KEY_HIDE_ENHANCED_4G_LTE_BOOL, false);
 
         final PackageManager pm = InstrumentationRegistry.getContext().getPackageManager();
-        assumeTrue(pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_IMS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_IMS",
+                pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_IMS));
 
         overrideCarrierConfig(bundle, activeDataSubId);
         try {
@@ -1186,7 +1626,6 @@ public class SubscriptionManagerTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
     public void testSetAndGetD2DStatusSharing() {
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         uiAutomation.adoptShellPermissionIdentity(MODIFY_PHONE_STATE);
@@ -1207,7 +1646,6 @@ public class SubscriptionManagerTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
     public void testSetAndGetD2DSharingContacts() {
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         uiAutomation.adoptShellPermissionIdentity(MODIFY_PHONE_STATE);
@@ -1226,9 +1664,7 @@ public class SubscriptionManagerTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(
-            reason = "SDK sandboxes do not have READ_PRIVILEGED_PHONE_STATE permission")
-    public void tetsSetAndGetPhoneNumber() throws Exception {
+    public void testSetAndGetPhoneNumber() throws Exception {
         // The phone number may be anything depends on the state of SIM and device.
         // Simply call the getter and make sure no exception.
 
@@ -1240,6 +1676,17 @@ public class SubscriptionManagerTest {
             mSm.getPhoneNumber(mSubId, SubscriptionManager.PHONE_NUMBER_SOURCE_UICC);
             mSm.getPhoneNumber(mSubId, SubscriptionManager.PHONE_NUMBER_SOURCE_CARRIER);
             mSm.getPhoneNumber(mSubId, SubscriptionManager.PHONE_NUMBER_SOURCE_IMS);
+            if (Flags.getPhoneNumberTs43Api()) {
+                getPhoneNumberViaShell(mSubId, SubscriptionManager.PHONE_NUMBER_SOURCE_TS43);
+                try {
+                    mSm.getPhoneNumber(mSubId, SubscriptionManager.PHONE_NUMBER_SOURCE_TS43);
+                    fail(
+                            "Accessing TS.43 source should throw SecurityException "
+                                    + "for unprivileged apps.");
+                } catch (SecurityException expected) {
+                    // Test passes: The system correctly restricted access based on the calling UID.
+                }
+            }
         } finally {
             InstrumentationRegistry.getInstrumentation().getUiAutomation()
                     .dropShellPermissionIdentity();
@@ -1253,6 +1700,17 @@ public class SubscriptionManagerTest {
             mSm.getPhoneNumber(mSubId, SubscriptionManager.PHONE_NUMBER_SOURCE_UICC);
             mSm.getPhoneNumber(mSubId, SubscriptionManager.PHONE_NUMBER_SOURCE_CARRIER);
             mSm.getPhoneNumber(mSubId, SubscriptionManager.PHONE_NUMBER_SOURCE_IMS);
+            if (Flags.getPhoneNumberTs43Api()) {
+                getPhoneNumberViaShell(mSubId, SubscriptionManager.PHONE_NUMBER_SOURCE_TS43);
+                try {
+                    mSm.getPhoneNumber(mSubId, SubscriptionManager.PHONE_NUMBER_SOURCE_TS43);
+                    fail(
+                            "Accessing TS.43 source should throw SecurityException "
+                                    + "for unprivileged apps.");
+                } catch (SecurityException expected) {
+                    // Test passes: The system correctly restricted access based on the calling UID.
+                }
+            }
         } finally {
             InstrumentationRegistry.getInstrumentation().getUiAutomation()
                     .dropShellPermissionIdentity();
@@ -1267,12 +1725,22 @@ public class SubscriptionManagerTest {
                     mSm.getPhoneNumber(mSubId);
                     mSm.getPhoneNumber(mSubId, SubscriptionManager.PHONE_NUMBER_SOURCE_UICC);
                     mSm.getPhoneNumber(mSubId, SubscriptionManager.PHONE_NUMBER_SOURCE_IMS);
+                    if (Flags.getPhoneNumberTs43Api()) {
+                        getPhoneNumberViaShell(
+                                mSubId, SubscriptionManager.PHONE_NUMBER_SOURCE_TS43);
+                        mSm.getPhoneNumber(mSubId, SubscriptionManager.PHONE_NUMBER_SOURCE_TS43);
+                    }
 
+                    String originalPhoneNumber =
+                            mSm.getPhoneNumber(
+                                    mSubId, SubscriptionManager.PHONE_NUMBER_SOURCE_CARRIER);
                     mSm.setCarrierPhoneNumber(mSubId, carrierNumber);
                     assertEquals(
                             carrierNumber,
                             mSm.getPhoneNumber(
                                     mSubId, SubscriptionManager.PHONE_NUMBER_SOURCE_CARRIER));
+                    // Restore original phone number to prevent side effects on other tests.
+                    mSm.setCarrierPhoneNumber(mSubId, originalPhoneNumber);
                 });
 
         // Otherwise, getter and setter will hit SecurityException
@@ -1294,6 +1762,14 @@ public class SubscriptionManagerTest {
         } catch (SecurityException e) {
             // expected
         }
+        if (Flags.getPhoneNumberTs43Api()) {
+            try {
+                mSm.getPhoneNumber(mSubId, SubscriptionManager.PHONE_NUMBER_SOURCE_TS43);
+                fail("Expect SecurityException from getPhoneNumber()");
+            } catch (SecurityException e) {
+                // expected
+            }
+        }
         try {
             mSm.getPhoneNumber(mSubId, SubscriptionManager.PHONE_NUMBER_SOURCE_CARRIER);
             fail("Expect SecurityException from getPhoneNumber()");
@@ -1305,6 +1781,60 @@ public class SubscriptionManagerTest {
             fail("Expect SecurityException from setCarrierPhoneNumber()");
         } catch (SecurityException e) {
             // expected
+        }
+    }
+
+    private String getPhoneNumberViaShell(int subId, int source) throws Exception {
+        String cmd = "cmd phone get-phone-number " + subId + " " + source;
+        return SystemUtil.runShellCommand(InstrumentationRegistry.getInstrumentation(), cmd).trim();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_GET_PHONE_NUMBER_TS43_API)
+    public void testSetTs43PhoneNumber() throws Exception {
+        // The phone number may be anything depends on the state of SIM and device.
+        // Simply call the getter and make sure no exception.
+
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(
+                        android.Manifest.permission.MODIFY_PHONE_STATE,
+                        android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE);
+
+        String originalPhoneNumber = null;
+        try {
+            originalPhoneNumber =
+                    getPhoneNumberViaShell(mSubId, SubscriptionManager.PHONE_NUMBER_SOURCE_TS43);
+            final String testNumber = "1234567890";
+            mSm.setTs43PhoneNumber(mSubId, testNumber);
+
+            String retrievedNumber =
+                    getPhoneNumberViaShell(mSubId, SubscriptionManager.PHONE_NUMBER_SOURCE_TS43);
+            assertEquals(
+                    "The retrieved phone number should match the one that was set.",
+                    testNumber,
+                    retrievedNumber);
+
+            // Drop permissions for the security exception test
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .dropShellPermissionIdentity();
+
+            try {
+                mSm.setTs43PhoneNumber(mSubId, "987");
+                fail("Expect SecurityException from setTs43PhoneNumber()");
+            } catch (SecurityException e) {
+                // expected
+            }
+        } finally {
+            // Restore original phone number and drop permissions.
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity(android.Manifest.permission.MODIFY_PHONE_STATE);
+            mSm.setTs43PhoneNumber(mSubId, originalPhoneNumber);
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .dropShellPermissionIdentity();
         }
     }
 
@@ -1482,7 +2012,6 @@ public class SubscriptionManagerTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have the required permissions")
     public void testCountryIso() throws Throwable {
         final String liechtensteinIso = "li";
         final String faroeIslandsIso = "fo";
@@ -1510,7 +2039,6 @@ public class SubscriptionManagerTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have the required permissions")
     public void testIsNtn_enableFlag() throws Exception {
         if (!InstrumentationRegistry.getContext().getPackageManager().hasSystemFeature(
                 PackageManager.FEATURE_TELEPHONY_SATELLITE)) {
@@ -1522,7 +2050,6 @@ public class SubscriptionManagerTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have the required permissions")
     public void testIsNtn_disableFlag() throws Exception {
         if (!InstrumentationRegistry.getContext().getPackageManager().hasSystemFeature(
                 PackageManager.FEATURE_TELEPHONY_SATELLITE)) {
@@ -1550,8 +2077,20 @@ public class SubscriptionManagerTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_IS_PRIVATE_NETWORK_API)
+    @ApiTest(apis = {"android.telephony.SubscriptionInfo#isPrivateNetwork"})
+    public void testSubscriptionInfo_isPrivateNetwork() throws Exception {
+        final List<SubscriptionInfo> allSubInfos =
+                ShellIdentityUtils.invokeMethodWithShellPermissions(mSm,
+                        (sm) -> sm.getAllSubscriptionInfoList());
+        for (SubscriptionInfo subInfo : allSubInfos) {
+            // Just call the method to make sure it does not crash.
+            subInfo.isPrivateNetwork();
+        }
+    }
+
+    @Test
     @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_PSIM_TO_ESIM_CONVERSION)
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
     public void testUpdateSubscription_transferStatus() throws Exception {
         // Testing permission fail
         try {
@@ -1568,7 +2107,6 @@ public class SubscriptionManagerTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have the required permissions")
     public void testIsSubscriptionAssociatedWithUser() throws Exception {
 
         UserHandle oldAssociatedUser = ShellIdentityUtils.invokeMethodWithShellPermissions(mSm,
@@ -1580,8 +2118,10 @@ public class SubscriptionManagerTest {
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mSm,
                 (sm) -> sm.setSubscriptionUserHandle(mSubId, currentUserHandle));
 
-        assertTrue(ShellIdentityUtils.invokeMethodWithShellPermissions(mSm,
-                (sm) -> sm.isSubscriptionAssociatedWithUser(mSubId)));
+        assertTrue(
+                "Subscription should be associated with the current user",
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        mSm, (sm) -> sm.isSubscriptionAssociatedWithUser(mSubId)));
 
         // Testing with any random user which is not the current context user.
         UserHandle nonCurrentUserHandle = UserHandle.of(currentUserHandle.getIdentifier() + 1);
@@ -1723,11 +2263,14 @@ public class SubscriptionManagerTest {
     private static SubscriptionPlan buildValidSubscriptionPlanCommon(
             SubscriptionPlan.Builder builder, long dataUsageTime) {
         builder.setTitle("CTS")
-                .setDataLimit(1_000_000_000, SubscriptionPlan.LIMIT_BEHAVIOR_DISABLED)
-                .setDataUsage(500_000_000, dataUsageTime);
+                .setDataLimit(DATA_LIMIT_BYTES, SubscriptionPlan.LIMIT_BEHAVIOR_DISABLED)
+                .setDataUsage(DATA_USAGE_BYTES, dataUsageTime);
 
-        if (Flags.subscriptionPlanAllowStatusAndEndDate()) {
-            builder.setSubscriptionStatus(SubscriptionPlan.SUBSCRIPTION_STATUS_ACTIVE);
+        builder.setSubscriptionStatus(SubscriptionPlan.SUBSCRIPTION_STATUS_ACTIVE);
+
+        if (Flags.subscriptionPlanEnhancement()) {
+            builder.setStreamingAppMaxDownlinkKbps(DOWNLINK_KBPS);
+            builder.setStreamingAppMaxUplinkKbps(UPLINK_KBPS);
         }
 
         return builder.build();
@@ -1819,5 +2362,210 @@ public class SubscriptionManagerTest {
         } finally {
             appOpsManager.stopWatchingMode(opListener);
         }
+    }
+
+    /** Helper method that performs set plan and verify. */
+    private void setAndVerifySubscriptionPlans(
+            Context ctx, int subId, List<SubscriptionPlan> plans, long expirationDuration)
+            throws Exception {
+        CarrierPrivilegeUtils.withCarrierPrivileges(
+                ctx,
+                subId,
+                () -> {
+                    // Set
+                    mSm.setEnrollableSubscriptionPlans(subId, plans, expirationDuration);
+
+                    // Verify
+                    CountDownLatch timerLatch = new CountDownLatch(1);
+                    for (int i = 0; i < 5; i++) {
+                        if (mSm.getEnrollableSubscriptionPlans(subId).equals(plans)) {
+                            timerLatch.countDown();
+                            break;
+                        }
+                        timerLatch.await(200, TimeUnit.MILLISECONDS);
+                    }
+                    assertEquals(
+                            "Timed out waiting for plans to match",
+                            plans,
+                            mSm.getEnrollableSubscriptionPlans(subId));
+                });
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SUBSCRIPTION_PLAN_ENHANCEMENT)
+    public void testEnrollableSubscriptionPlans() throws Exception {
+        Context ctx = InstrumentationRegistry.getContext();
+        long expirationDuration = 0;
+
+        // Test1. Initialize.
+        setAndVerifySubscriptionPlans(ctx, mSubId, Collections.emptyList(), expirationDuration);
+
+        // Test2. Set a plan and verify
+        SubscriptionPlan plan =
+                SubscriptionPlan.Builder.createRecurring(
+                                ZonedDateTime.parse("2025-01-01T00:00:00.000Z"), Period.ofMonths(1))
+                        .setTitle("Test Enrollable Plan")
+                        .setDataLimit(
+                                SubscriptionPlan.BYTES_UNLIMITED,
+                                SubscriptionPlan.LIMIT_BEHAVIOR_THROTTLED)
+                        .build();
+        setAndVerifySubscriptionPlans(ctx, mSubId, Arrays.asList(plan), expirationDuration);
+
+        // Test3. remove test.
+        setAndVerifySubscriptionPlans(ctx, mSubId, Collections.emptyList(), expirationDuration);
+    }
+
+    /**
+     * Sets a subscription plan with an expiration time and verifies that it expires as expected.
+     */
+    private void setAndVerifySubscriptionPlanWithExpiration(long expirationDuration)
+            throws Exception {
+        // SetUp: set expiration duration to 1sec to the sample plan
+        Context ctx = InstrumentationRegistry.getContext();
+        SubscriptionPlan plan =
+                SubscriptionPlan.Builder.createRecurring(ZonedDateTime.now(), Period.ofMonths(1))
+                        .setTitle("Expiring Plan")
+                        .build();
+
+        // Test1. Initialize.
+        setAndVerifySubscriptionPlans(ctx, mSubId, Collections.emptyList(), 0);
+
+        // Test2. set a plan with expirationDuration.
+        setAndVerifySubscriptionPlans(ctx, mSubId, Arrays.asList(plan), expirationDuration);
+
+        // Verify that plan has gone.
+        CarrierPrivilegeUtils.withCarrierPrivileges(
+                ctx,
+                mSubId,
+                () -> {
+                    CountDownLatch expireLatch = new CountDownLatch(1);
+                    expireLatch.await(expirationDuration + 100, TimeUnit.MILLISECONDS);
+                    if (mSm.getEnrollableSubscriptionPlans(mSubId).isEmpty()) {
+                        expireLatch.countDown();
+                    }
+                    assertTrue(
+                            "Plans should have expired",
+                            mSm.getEnrollableSubscriptionPlans(mSubId).isEmpty());
+                });
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SUBSCRIPTION_PLAN_ENHANCEMENT)
+    public void testEnrollableSubscriptionPlansExpiration() throws Exception {
+        long expirationDuration = 1000; // 1 second
+        setAndVerifySubscriptionPlanWithExpiration(expirationDuration);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SUBSCRIPTION_PLAN_ENHANCEMENT)
+    public void testEnrollableSubscriptionPlans_Security() throws Exception {
+        long expirationDuration = 1000; // 1 second
+        setAndVerifySubscriptionPlanWithExpiration(expirationDuration);
+
+        // Test1. Verify access without MANAGE_SUBSCRIPTION_PLANS permission.
+        // (Shell does not have MANAGE_SUBSCRIPTION_PLANS permission.)
+        try {
+            // Act: call set plan API
+            mSm.setEnrollableSubscriptionPlans(mSubId, Collections.emptyList(), 0);
+            // Verify that exceptions should be thrown if app does not have the permission.
+            fail("Fails to set enrollable plans. this test requires SecurityException.");
+        } catch (SecurityException e) {
+            // Success
+        }
+
+        // Test2. test getEnrollableSubscriptionPlans
+        try {
+            // Act: call get plan API
+            List<SubscriptionPlan> plans = mSm.getEnrollableSubscriptionPlans(mSubId);
+            // Verify that exceptions should be thrown if app does not have the permission.
+            fail("Fails to get enrollable plans. this test requires SecurityException.");
+        } catch (SecurityException e) {
+            // Success
+        }
+    }
+
+    @Test
+    @FlaggedApi(Flags.FLAG_ENABLE_NEW_DISPLAY_NAME_APIS)
+    public void testSetDisplayName_success() {
+        if (!isSupported()) return;
+
+        String newName = "Test Display Name " + System.nanoTime();
+
+        // 1. Set Display Name with MODIFY_PHONE_STATE permission
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mSm,
+                (sm) -> sm.setDisplayName(mSubId, newName,
+                        SubscriptionManager.NAME_SOURCE_USER_INPUT));
+
+        // 2. Verify the change
+        SubscriptionInfo info = mSm.getActiveSubscriptionInfo(mSubId);
+        assertNotNull("SubscriptionInfo should not be null", info);
+        assertEquals("Display name should match set value", newName,
+                info.getDisplayName().toString());
+        assertEquals("Name source should match set value",
+                SubscriptionManager.NAME_SOURCE_USER_INPUT, info.getDisplayNameSource());
+    }
+
+    @Test
+    @FlaggedApi(Flags.FLAG_ENABLE_NEW_DISPLAY_NAME_APIS)
+    public void testClearDisplayName_success() {
+        if (!isSupported()) return;
+
+        // 1. Set a custom name first
+        String customName = "Temporary Name";
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mSm,
+                (sm) -> sm.setDisplayName(mSubId, customName,
+                        SubscriptionManager.NAME_SOURCE_USER_INPUT));
+
+        // Verify it was set
+        assertEquals(customName,
+                mSm.getActiveSubscriptionInfo(mSubId).getDisplayName().toString());
+
+        // 2. Clear the display name
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mSm,
+                (sm) -> sm.clearDisplayName(mSubId, SubscriptionManager.NAME_SOURCE_USER_INPUT));
+
+        // 3. Verify it reset to default (non-empty, but not our custom name)
+        String currentName = mSm.getActiveSubscriptionInfo(mSubId).getDisplayName().toString();
+        assertNotEquals("Display name should have been reset", customName, currentName);
+        assertFalse("Display name should not be empty after reset", TextUtils.isEmpty(currentName));
+    }
+
+    @Test
+    @FlaggedApi(Flags.FLAG_ENABLE_NEW_DISPLAY_NAME_APIS)
+    public void testSetDisplayName_noPermission() {
+        if (!isSupported()) return;
+
+        // Try to set name without adopting Shell permissions
+        assertThrows(SecurityException.class, () ->
+                mSm.setDisplayName(mSubId, "Hacker Name",
+                        SubscriptionManager.NAME_SOURCE_USER_INPUT));
+    }
+
+    @Test
+    @FlaggedApi(Flags.FLAG_ENABLE_NEW_DISPLAY_NAME_APIS)
+    public void testClearDisplayName_noPermission() {
+        if (!isSupported()) return;
+
+        // Try to clear name without adopting Shell permissions
+        assertThrows(SecurityException.class, () ->
+                mSm.clearDisplayName(mSubId, SubscriptionManager.NAME_SOURCE_USER_INPUT));
+    }
+
+    @Test
+    @FlaggedApi(Flags.FLAG_ENABLE_NEW_DISPLAY_NAME_APIS)
+    public void testSetDisplayName_validation() {
+        if (!isSupported()) return;
+
+        // 1. Test Null Name (NPE)
+        assertThrows(NullPointerException.class, () ->
+                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mSm,
+                        (sm) -> sm.setDisplayName(mSubId, null,
+                                SubscriptionManager.NAME_SOURCE_USER_INPUT)));
+
+        // 2. Test Invalid SubId (IAE)
+        assertThrows(IllegalArgumentException.class, () ->
+                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mSm,
+                        (sm) -> sm.setDisplayName(SubscriptionManager.INVALID_SUBSCRIPTION_ID,
+                                "Valid Name", SubscriptionManager.NAME_SOURCE_USER_INPUT)));
     }
 }

@@ -22,6 +22,7 @@ import static org.mockito.Mockito.*;
 
 import android.graphics.ImageFormat;
 import android.graphics.SurfaceTexture;
+import android.hardware.HardwareBuffer;
 import android.hardware.camera2.CameraCaptureSession;
 import android.hardware.camera2.CameraCaptureSession.CaptureCallback;
 import android.hardware.camera2.CameraDevice;
@@ -503,6 +504,13 @@ public class SurfaceViewPreviewTest extends Camera2SurfaceViewTestCase {
             assertEquals(surfaceViewOutput.getConfiguredSize(), maxPreviewSize);
             assertEquals(surfaceTextureOutput.getConfiguredSize(), maxPreviewSize);
         }
+        if (Flags.outputConfigurationGetUsage()) {
+            assertEquals(
+                    surfaceViewOutput.getUsage(),
+                    (HardwareBuffer.USAGE_COMPOSER_OVERLAY
+                            | HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE));
+            assertEquals(surfaceTextureOutput.getUsage(), HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE);
+        }
 
         List<OutputConfiguration> outputSurfaces = new ArrayList<>();
         outputSurfaces.add(surfaceViewOutput);
@@ -737,31 +745,42 @@ public class SurfaceViewPreviewTest extends Camera2SurfaceViewTestCase {
     private void verifyPreviewTargetFpsRange(SimpleCaptureCallback resultListener,
             int numFramesVerified, Range<Integer> fpsRange, Size previewSz) {
         CaptureResult result = resultListener.getCaptureResult(WAIT_FOR_RESULT_TIMEOUT_MS);
-        List<Integer> capabilities = mStaticInfo.getAvailableCapabilitiesChecked();
 
-        if (capabilities.contains(CaptureRequest.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR)) {
-            long frameDuration = getValueNotNull(result, CaptureResult.SENSOR_FRAME_DURATION);
+        Long minFrameDuration = mMinPreviewFrameDurationMap.get(previewSz);
+        mCollector.expectTrue(
+                "Unable to find minFrameDuration for size " + previewSz.toString(),
+                minFrameDuration != null);
+
+        Long frameDuration = result.get(CaptureResult.SENSOR_FRAME_DURATION);
+        if (frameDuration != null) {
             long[] frameDurationRange =
                     new long[]{(long) (1e9 / fpsRange.getUpper()), (long) (1e9 / fpsRange.getLower())};
             mCollector.expectInRange(
                     "Frame duration must be in the range of " + Arrays.toString(frameDurationRange),
                     frameDuration, (long) (frameDurationRange[0] * (1 - FRAME_DURATION_ERROR_MARGIN)),
                     (long) (frameDurationRange[1] * (1 + FRAME_DURATION_ERROR_MARGIN)));
-            long expTime = getValueNotNull(result, CaptureResult.SENSOR_EXPOSURE_TIME);
-            mCollector.expectTrue(String.format("Exposure time %d must be no larger than frame"
-                    + "duration %d", expTime, frameDuration), expTime <= frameDuration);
 
-            Long minFrameDuration = mMinPreviewFrameDurationMap.get(previewSz);
-            boolean findDuration = mCollector.expectTrue("Unable to find minFrameDuration for size "
-                    + previewSz.toString(), minFrameDuration != null);
-            if (findDuration) {
-                mCollector.expectTrue("Frame duration " + frameDuration + " must be no smaller than"
-                        + " minFrameDuration " + minFrameDuration, frameDuration >= minFrameDuration);
+            if (minFrameDuration != null) {
+                mCollector.expectTrue(
+                        "Frame duration "
+                                + frameDuration
+                                + " must be no smaller than"
+                                + " minFrameDuration "
+                                + minFrameDuration,
+                        frameDuration >= minFrameDuration);
             }
-        } else {
-            Log.i(TAG, "verifyPreviewTargetFpsRange - MANUAL_SENSOR control is not supported," +
-                    " skipping duration and exposure time check.");
+
+            // Check exposureTime if available
+            Long expTime = result.get(CaptureResult.SENSOR_EXPOSURE_TIME);
+            if (expTime != null) {
+                mCollector.expectTrue(
+                        String.format(
+                                "Exposure time %d must be no larger than frame" + "duration %d",
+                                expTime, frameDuration),
+                        expTime <= frameDuration);
+            }
         }
+
     }
 
     /**
@@ -820,10 +839,16 @@ public class SurfaceViewPreviewTest extends Camera2SurfaceViewTestCase {
     private void surfaceSetWithDiscardFreeBuffersTestByCamera(String cameraId) throws Exception {
         final int SURFACE_GROUP_ID = 2;
 
-        Size maxPreviewSz = mOrderedPreviewSizes.get(0);
+        Size[] sizes = mStaticInfo.getAvailableSizesForFormatChecked(ImageFormat.PRIVATE,
+                StaticMetadata.StreamDirection.Output);
+        Size maxPrivSz = getAscendingOrderSizes(Arrays.asList(sizes), /*ascending*/false).get(0);
         SimpleImageReaderListener imageListener = new SimpleImageReaderListener();
-        ImageReader previewReader = makeImageReader(maxPreviewSz, ImageFormat.PRIVATE,
-                MAX_READER_IMAGES, imageListener, mHandler);
+        ImageReader.Builder builder = (new ImageReader.Builder(
+                maxPrivSz.getWidth(), maxPrivSz.getHeight())).
+                setImageFormat(ImageFormat.PRIVATE).
+                setMaxImages(MAX_READER_IMAGES);
+        ImageReader previewReader = builder.build();
+        previewReader.setOnImageAvailableListener(imageListener, mHandler);
         Surface previewSurface = previewReader.getSurface();
         List<OutputConfiguration> outputConfigs = new ArrayList<OutputConfiguration>();
         OutputConfiguration previewConfig =
@@ -874,8 +899,10 @@ public class SurfaceViewPreviewTest extends Camera2SurfaceViewTestCase {
 
     private void surfaceSetTestByCamera(String cameraId) throws Exception {
         final int MAX_SURFACE_GROUP_ID = 10;
-        Size maxPreviewSz = mOrderedPreviewSizes.get(0);
-        Size yuvSizeBound = maxPreviewSz; // Default case: legacy device
+        Size[] sizes = mStaticInfo.getAvailableSizesForFormatChecked(ImageFormat.PRIVATE,
+                StaticMetadata.StreamDirection.Output);
+        Size maxPrivSz = getAscendingOrderSizes(Arrays.asList(sizes), /*ascending*/false).get(0);
+        Size yuvSizeBound =  mOrderedPreviewSizes.get(0); // Default case: legacy device
         if (mStaticInfo.isHardwareLevelLimited()) {
             yuvSizeBound = mOrderedVideoSizes.get(0);
         } else if (mStaticInfo.isHardwareLevelAtLeastFull()) {
@@ -887,8 +914,12 @@ public class SurfaceViewPreviewTest extends Camera2SurfaceViewTestCase {
                 mCamera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
         ImageDropperListener imageListener = new ImageDropperListener();
 
-        ImageReader previewReader = makeImageReader(maxPreviewSz, ImageFormat.PRIVATE,
-                MAX_READER_IMAGES, imageListener, mHandler);
+        ImageReader.Builder builder = (new ImageReader.Builder(
+                maxPrivSz.getWidth(), maxPrivSz.getHeight())).
+                setImageFormat(ImageFormat.PRIVATE).
+                setMaxImages(MAX_READER_IMAGES);
+        ImageReader previewReader = builder.build();
+        previewReader.setOnImageAvailableListener(imageListener, mHandler);
         Surface previewSurface = previewReader.getSurface();
         createImageReader(maxYuvSize, ImageFormat.YUV_420_888, MAX_READER_IMAGES, imageListener);
         List<OutputConfiguration> outputConfigs = new ArrayList<OutputConfiguration>();

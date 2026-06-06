@@ -86,7 +86,13 @@ public class DecoderConformanceTest {
 
     private DeviceReportLog mReportLog;
 
-    @Parameterized.Parameters(name = "{index}_{0}")
+    /**
+     * Parameter Map:
+     * 0: Decoder Name
+     * 1: Media Type
+     * 2: Test Vector
+     */
+    @Parameterized.Parameters(name = "{0}_{1}_{2}")
     public static Collection<Object[]> input() throws Exception {
         final String[] mediaTypeList = new String[] {MediaFormat.MIMETYPE_VIDEO_VP9};
         final List<Object[]> argsList = new ArrayList<>();

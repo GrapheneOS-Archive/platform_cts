@@ -25,7 +25,7 @@ java_defaults {
     srcs: ["src/**/*.java"],
     asset_dirs: ["assets"],
     sdk_version: "current",
-    min_sdk_version: "4",
+    min_sdk_version: "21",
     aapt_include_all_resources: true,
     static_libs: [
         "androidx.test.rules",
@@ -48,8 +48,8 @@ android_test_helper_app {
         "hdpi-v4",
         "xhdpi-v4",
         "xxhdpi-v4",
-        "v7",
         "v23",
+        "v30",
         "fr",
         "de",
     ],
@@ -62,7 +62,6 @@ android_test_helper_app {
     // Feature splits are dependent on this base, so it must be exported.
     export_package_resources: true,
     test_suites: [
-        "cts",
         "general-tests",
         "mts-mainline-infra",
     ],
@@ -75,7 +74,7 @@ android_test_helper_app {
 android_test_helper_app {
     name: "CtsSplitAppDiffRevision",
     defaults: ["CtsSplitAppDefaults"],
-    package_splits: ["v7"],
+    package_splits: ["v23"],
     certificate: ":cts-testkey1",
     aaptflags: [
         "--version-code 100",
@@ -84,7 +83,6 @@ android_test_helper_app {
         "--replace-version",
     ],
     test_suites: [
-        "cts",
         "general-tests",
     ],
     lint: {
@@ -96,7 +94,7 @@ android_test_helper_app {
 android_test_helper_app {
     name: "CtsSplitAppDiffVersion",
     defaults: ["CtsSplitAppDefaults"],
-    package_splits: ["v7"],
+    package_splits: ["v23"],
     certificate: ":cts-testkey1",
     aaptflags: [
         "--version-code 101",
@@ -104,7 +102,6 @@ android_test_helper_app {
         "--replace-version",
     ],
     test_suites: [
-        "cts",
         "general-tests",
     ],
     lint: {
@@ -116,7 +113,7 @@ android_test_helper_app {
 android_test_helper_app {
     name: "CtsSplitAppDiffCert",
     defaults: ["CtsSplitAppDefaults"],
-    package_splits: ["v7"],
+    package_splits: ["v23"],
     certificate: ":cts-testkey2",
     aaptflags: [
         "--version-code 100",
@@ -124,7 +121,6 @@ android_test_helper_app {
         "--replace-version",
     ],
     test_suites: [
-        "cts",
         "general-tests",
     ],
     lint: {
@@ -145,7 +141,6 @@ android_test_helper_app {
         "--replace-version",
     ],
     test_suites: [
-        "cts",
         "general-tests",
     ],
     lint: {
@@ -167,7 +162,7 @@ android_test_helper_app {
     ],
     asset_dirs: ["revision_a/assets"],
     manifest: "revision_a/AndroidManifest.xml",
-    package_splits: ["v7"],
+    package_splits: ["v23"],
     certificate: ":cts-testkey1",
     aaptflags: [
         "--version-code 100",
@@ -176,7 +171,6 @@ android_test_helper_app {
         "--replace-version",
     ],
     test_suites: [
-        "cts",
         "general-tests",
     ],
     lint: {
@@ -197,7 +191,6 @@ android_test_helper_app {
         "--replace-version",
     ],
     test_suites: [
-        "cts",
         "general-tests",
     ],
     lint: {

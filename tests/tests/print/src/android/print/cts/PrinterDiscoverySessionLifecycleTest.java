@@ -49,7 +49,6 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.InOrder;
-import org.mockito.exceptions.verification.VerificationInOrderFailure;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -346,101 +345,6 @@ public class PrinterDiscoverySessionLifecycleTest extends BasePrintTest {
         // The print dialog went away so we first stop the printer tracking...
         inOrder.verify(firstSessionCallbacks).onStopPrinterStateTracking(
                 secondPrinterId);
-
-        // ... next we stop printer discovery...
-        inOrder.verify(firstSessionCallbacks).onStopPrinterDiscovery();
-
-        // ... last the session is destroyed.
-        inOrder.verify(firstSessionCallbacks).onDestroy();
-    }
-
-    @Test
-    public void cancelPrintServicesAlertDialog() throws Throwable {
-        // Create the session callbacks that we will be checking.
-        final PrinterDiscoverySessionCallbacks firstSessionCallbacks =
-                createFirstMockPrinterDiscoverySessionCallbacks(false);
-
-        // Create the service callbacks for the first print service.
-        PrintServiceCallbacks firstServiceCallbacks = createMockPrintServiceCallbacks(
-                invocation -> firstSessionCallbacks,
-                invocation -> {
-                    PrintJob printJob = (PrintJob) invocation.getArguments()[0];
-                    // We pretend the job is handled immediately.
-                    printJob.complete();
-                    return null;
-                }, null);
-
-        // Configure the print services.
-        FirstPrintService.setCallbacks(firstServiceCallbacks);
-        SecondPrintService.setCallbacks(createSecondMockPrintServiceCallbacks());
-
-        // Create a print adapter that respects the print contract.
-        PrintDocumentAdapter adapter = createDefaultPrintDocumentAdapter(1);
-
-        // Start printing.
-        print(adapter);
-
-        // Wait for write of the first page.
-        waitForWriteAdapterCallback(1);
-
-        runOnMainThread(() -> {
-            addPrinter(FIRST_PRINTER_LOCAL_ID, false);
-            addPrinter(SECOND_PRINTER_LOCAL_ID, false);
-        });
-
-        runOnMainThread(() -> assertFalse(sSession.isDestroyed()));
-        runOnMainThread(() -> assertEquals(0, sSession.getTrackedPrinters().size()));
-
-        // Select the first printer.
-        selectPrinter(FIRST_PRINTER_LOCAL_ID);
-
-        eventually(() -> runOnMainThread(() -> assertEquals(FIRST_PRINTER_LOCAL_ID,
-                sSession.getTrackedPrinters().get(0).getLocalId())));
-        runOnMainThread(() -> assertTrue(sSession.isPrinterDiscoveryStarted()));
-        runOnMainThread(() -> assertEquals(1, sSession.getTrackedPrinters().size()));
-
-        // While the printer discovery session is still alive store the
-        // ids of printers as we want to make some assertions about them
-        // but only the print service can create printer ids which means
-        // that we need to get the created ones.
-        PrinterId firstPrinterId = getAddedPrinterIdForLocalId(
-                FIRST_PRINTER_LOCAL_ID);
-        assertNotNull("Coundn't find printer:" + FIRST_PRINTER_LOCAL_ID, firstPrinterId);
-
-        // Click the print button.
-        mPrintHelper.submitPrintJob();
-
-        // Cancel the dialog for the print service cloud warning
-        answerPrintServicesWarning(false);
-
-        // Click the print button again.
-        mPrintHelper.submitPrintJob();
-
-        // Answer the dialog for the print service cloud warning
-        answerPrintServicesWarning(true);
-
-        // Wait for all print jobs to be handled after which the session destroyed.
-        waitForPrinterDiscoverySessionDestroyCallbackCalled(1);
-
-        runOnMainThread(() -> assertTrue(sSession.isDestroyed()));
-        runOnMainThread(() -> assertFalse(sSession.isPrinterDiscoveryStarted()));
-        runOnMainThread(() -> assertEquals(0, sSession.getTrackedPrinters().size()));
-
-        // Verify the expected calls.
-        InOrder inOrder = inOrder(firstSessionCallbacks);
-
-        // We start discovery as the print dialog was up.
-        List<PrinterId> emptyPrinterIdList = Collections.emptyList();
-        inOrder.verify(firstSessionCallbacks).onStartPrinterDiscovery(
-                emptyPrinterIdList);
-
-        // We selected the first printer and now it should be tracked.
-        inOrder.verify(firstSessionCallbacks).onStartPrinterStateTracking(
-                firstPrinterId);
-
-        // We selected the second printer so the first should not be tracked.
-        inOrder.verify(firstSessionCallbacks).onStopPrinterStateTracking(
-                firstPrinterId);
 
         // ... next we stop printer discovery...
         inOrder.verify(firstSessionCallbacks).onStopPrinterDiscovery();

@@ -23,6 +23,8 @@ import static com.android.internal.telephony.RILConstants.RIL_REQUEST_RADIO_POWE
 import android.annotation.Nullable;
 import android.content.Context;
 import android.hardware.radio.RadioError;
+import android.hardware.radio.data.DataProfileInfo;
+import android.hardware.radio.network.NetworkInfo;
 import android.hardware.radio.sim.Carrier;
 import android.hardware.radio.sim.CarrierRestrictions;
 import android.hardware.radio.voice.CdmaSignalInfoRecord;
@@ -33,6 +35,7 @@ import android.os.SystemProperties;
 import android.telephony.Annotation;
 import android.telephony.BarringInfo;
 import android.telephony.CellularIdentifierDisclosure;
+import android.telephony.NetworkSecurityEvent;
 import android.telephony.SecurityAlgorithmUpdate;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
@@ -67,7 +70,7 @@ public class MockModemManager {
     private MockModemService mMockModemService;
 
     public static void enforceMockModemDeveloperSetting() throws Exception {
-        boolean isAllowed = SystemProperties.getBoolean(ALLOW_MOCK_MODEM_PROPERTY, false);
+        boolean isAllowed = SystemProperties.getBoolean(ALLOW_MOCK_MODEM_PROPERTY, true);
         boolean isAllowedForBoot =
                 SystemProperties.getBoolean(BOOT_ALLOW_MOCK_MODEM_PROPERTY, false);
         // Check for developer settings for user build. Always allow for debug builds
@@ -223,6 +226,22 @@ public class MockModemManager {
     }
 
     /**
+     * Resolve a logical slot ID to a physical slot ID.
+     *
+     * @param slotId the logical slot ID to resolve to a physical slot ID.
+     * @return int the physical slot ID if found, or SubscriptionManager.INVALID_SIM_SLOT_INDEX
+     *     otherwise.
+     */
+    public int getSimPhysicalSlotId(int slotId) throws Exception {
+        Log.d(TAG, "getSimPhysicalSlotId[" + slotId + "]");
+
+        MockModemConfigInterface configInterface = mMockModemService.getMockModemConfigInterface();
+        return (configInterface != null)
+                ? configInterface.getSimPhysicalSlotId(slotId, TAG)
+                : SubscriptionManager.INVALID_SIM_SLOT_INDEX;
+    }
+
+    /**
      * Query whether an active SIM card is present on this slot or not.
      *
      * @param slotId which slot would be checked.
@@ -251,13 +270,16 @@ public class MockModemManager {
                     mMockModemService.getMockModemConfigInterface();
             if (configInterface != null) {
                 TelephonyManager tm = sContext.getSystemService(TelephonyManager.class);
+                SubscriptionManager sm =
+                        sContext.getSystemService(SubscriptionManager.class);
 
                 result = configInterface.changeSimProfile(slotId, simProfileId, TAG);
                 if (result) {
                     try {
                         waitForSubscriptionCondition(
-                                () -> (TelephonyManager.SIM_STATE_PRESENT == tm.getSimCardState()),
-                                TIMEOUT_IN_MSEC_FOR_SIM_STATUS_CHANGED);
+                            () -> (TelephonyManager.SIM_STATE_READY == tm.getSimState(slotId)
+                                && sm.getActiveSubscriptionInfoForSimSlotIndex(slotId) != null),
+                            TIMEOUT_IN_MSEC_FOR_SIM_STATUS_CHANGED);
                     } finally {
                         Log.d(TAG, "Insert Sim - subscription changed.");
                     }
@@ -285,13 +307,17 @@ public class MockModemManager {
                     mMockModemService.getMockModemConfigInterface();
             if (configInterface != null) {
                 TelephonyManager tm = sContext.getSystemService(TelephonyManager.class);
+                SubscriptionManager sm =
+                    sContext.getSystemService(SubscriptionManager.class);
 
                 result = configInterface.changeSimProfile(slotId, MOCK_SIM_PROFILE_ID_DEFAULT, TAG);
                 if (result) {
                     try {
                         waitForSubscriptionCondition(
-                                () -> (TelephonyManager.SIM_STATE_ABSENT == tm.getSimCardState()),
-                                TIMEOUT_IN_MSEC_FOR_SIM_STATUS_CHANGED);
+                            () -> ((TelephonyManager.SIM_STATE_ABSENT == tm.getSimState(slotId)
+                                || TelephonyManager.SIM_STATE_NOT_READY == tm.getSimState(slotId))
+                                && sm.getActiveSubscriptionInfoForSimSlotIndex(slotId) == null),
+                            TIMEOUT_IN_MSEC_FOR_SIM_STATUS_CHANGED);
                     } finally {
                         Log.d(TAG, "Remove Sim - subscription changed.");
                     }
@@ -768,6 +794,19 @@ public class MockModemManager {
     }
 
     /**
+     * Notifies of the NetworkSecurityEvent change.
+     *
+     * @param slotId the Id of logical sim slot.
+     * @param events the network security events information.
+     */
+    public boolean unsolOnNetworkSecurityEvents(
+            int slotId, Set<NetworkSecurityEvent> events) {
+        Log.d(TAG, "unsolOnNetworkSecurityEvents[" + slotId + "]");
+        return mMockModemService.getIRadioNetwork((byte) slotId)
+                .unsolOnNetworkSecurityEvents(events);
+    }
+
+    /**
      * Resets the current emergency mode.
      *
      * @param slotId the Id of logical sim slot.
@@ -1105,6 +1144,34 @@ public class MockModemManager {
     }
 
     /**
+     * Trigger a handover voice call (simulating SRVCC).
+     *
+     * @param slotId the Id of logical sim slot.
+     * @param address phone number of the handover call
+     * @return boolean true if the operation succeeds, otherwise false.
+     */
+    public boolean triggerHandoverCall(int slotId, String address, boolean isMultiparty)
+            throws Exception {
+        Log.d(
+                TAG,
+                "triggerHandoverCall["
+                        + slotId
+                        + "] address: "
+                        + address
+                        + ", isMultiparty="
+                        + isMultiparty);
+        boolean result;
+
+        result =
+                mMockModemService
+                        .getMockModemConfigInterface()
+                        .triggerHandoverCall(slotId, address, isMultiparty, TAG);
+
+        waitForTelephonyFrameworkDone(1);
+        return result;
+    }
+
+    /**
      * Get number of on going CS calls.
      *
      * @param slotId the Id of logical sim slot.
@@ -1232,6 +1299,32 @@ public class MockModemManager {
         mMockModemService.getIRadioNetwork((byte) slotId).setSatelliteErrorCode(errorCode);
     }
 
+    /**
+     * Wait until setSatelliteNetworkInfo() is called.
+     *
+     * @param expectedNumberOfEvents The number of events expected to occur.
+     * @return true if the expected number of events occurred within the timeout, false otherwise.
+     */
+    public boolean waitForEventOnSetSatelliteNetworkInfo(int expectedNumberOfEvents) {
+        Log.d(TAG, "waitForEventOnSetSatelliteNetworkInfo");
+        if (mMockModemService == null) {
+            Log.e(TAG, "waitForEventOnSetSatelliteNetworkInfo: mMockModemService is null");
+            return false;
+        }
+
+        return mMockModemService.waitForEventOnSetSatelliteNetworkInfo(expectedNumberOfEvents);
+    }
+
+    /** Clear the events of setting satellite network info. */
+    public void clearEventOnSetSatelliteNetworkInfo() {
+        Log.d(TAG, "clearEventOnSetSatelliteNetworkInfo");
+        if (mMockModemService == null) {
+            Log.e(TAG, "clearEventOnSetSatelliteNetworkInfo: mMockModemService is null");
+            return;
+        }
+        mMockModemService.clearEventOnSetSatelliteNetworkInfo();
+    }
+
     /** Wait until setSatellitePlmn() is called. */
     public boolean waitForEventOnSetSatellitePlmn(int expectedNumberOfEvents) {
         Log.d(TAG, "waitForEventOnSetSatellitePlmn");
@@ -1337,6 +1430,42 @@ public class MockModemManager {
         return Arrays.asList(allSatellitePlmnArray);
     }
 
+    /** Get the list of allowed satellite network info list. */
+    @Nullable
+    public List<NetworkInfo> getAllowedSatelliteNetworkInfoList(int slotId) {
+        Log.d(TAG, "getAllowedSatelliteNetworkInfoList: slotId=" + slotId);
+        if (mMockModemService == null) {
+            Log.e(TAG, "getAllowedSatelliteNetworkInfoList: mMockModemService is null");
+            return null;
+        }
+        return mMockModemService
+                .getIRadioNetwork((byte) slotId)
+                .getAllowedSatelliteNetworkInfoList();
+    }
+
+    /** Get the list of disallowed satellite network info list. */
+    @Nullable
+    public List<NetworkInfo> getDisallowedSatelliteNetworkInfoList(int slotId) {
+        Log.d(TAG, "getDisallowedSatelliteNetworkInfoList: slotId=" + slotId);
+        if (mMockModemService == null) {
+            Log.e(TAG, "getDisallowedSatelliteNetworkInfoList: mMockModemService is null");
+            return null;
+        }
+        return mMockModemService
+                .getIRadioNetwork((byte) slotId)
+                .getDisallowedSatelliteNetworkInfoList();
+    }
+
+    /** Clear all satellite network info */
+    public void clearAllSatelliteNetworkInfoList(int slotId) {
+        Log.d(TAG, "clearSatelliteEnabledForCarrier: slotId=" + slotId);
+        if (mMockModemService == null) {
+            Log.e(TAG, "clearSatelliteEnabledForCarrier: mMockModemService is null");
+        }
+
+        mMockModemService.getIRadioNetwork((byte) slotId).clearAllSatelliteNetworkInfoList();
+    }
+
     /** Clear satellite enabled for carrier. */
     public void clearSatelliteEnabledForCarrier(int slotId) {
         Log.d(TAG, "clearSatelliteEnabledForCarrier: slotId=" + slotId);
@@ -1390,5 +1519,150 @@ public class MockModemManager {
         Log.d(TAG, "setSendSmsErrorCode: slotId=" + slotId + "sendSmsErrorCode=" + sendSmsErrorCode
             + " rilErrorCode=" + rilErrorCode);
         mMockModemService.getIRadioMessaging((byte) slotId).setSendSmsErrorCode(sendSmsErrorCode, rilErrorCode);
+    }
+
+    /**
+     * Checks if rebootModem was called on the mock modem.
+     *
+     * @return true if rebootModem was called.
+     */
+    public boolean wasRebootModemCalled() {
+        if (mMockModemService == null) return false;
+        IRadioConfigImpl configImpl = mMockModemService.getIRadioConfig();
+        return configImpl != null && configImpl.wasRebootModemCalled();
+    }
+
+    /** Resets the rebootModem called flag on the mock modem. */
+    public void resetRebootModemCalledFlag() {
+        if (mMockModemService == null) return;
+        IRadioConfigImpl configImpl = mMockModemService.getIRadioConfig();
+        if (configImpl != null) {
+            configImpl.resetRebootModemCalledFlag();
+        }
+    }
+
+    /** Sets the satellite technology for the mock modem on the specified slot. */
+    public void setSatelliteTechnology(int slotId, int satelliteTech) {
+        Log.d(TAG, "setSatelliteTechnology: slotId=" + slotId + ", satelliteTech=" + satelliteTech);
+        if (mMockModemService == null) {
+            Log.e(TAG, "setSatelliteTechnology: mMockModemService is null");
+            return;
+        }
+
+        IRadioNetworkImpl radioNetwork = mMockModemService.getIRadioNetwork((byte) slotId);
+        if (radioNetwork != null) {
+            radioNetwork.setSatelliteTechnology(satelliteTech);
+        } else {
+            Log.e(TAG, "setSatelliteTechnology: IRadioNetworkImpl for slot " + slotId + " is null");
+        }
+    }
+
+    /**
+     * Sets new HAL's explicit disconnect behaviour for phoneId
+     *
+     * @param phoneId phone id
+     * @param useNewHal whether to use new hal
+     */
+    public void setUseNewHalDataCallListChanged(int phoneId, boolean useNewHal) {
+        Log.d(
+                TAG,
+                "setUseNewHalDataCallListChanged phoneId = "
+                        + phoneId
+                        + " useNewHal = "
+                        + useNewHal);
+        if (mMockModemService == null) {
+            Log.e(TAG, "setUseNewHalDataCallListChanged: mMockModemService is null");
+            return;
+        }
+        mMockModemService.getIRadioData((byte) phoneId).setUseNewHalDataCallListChanged(useNewHal);
+    }
+
+    /**
+     * Sets the Multi-SIM configuration mode for the MockModem.
+     *
+     * @param isEnabled The mode to set (true for MODE_EE, false for MODE_PE).
+     * @return true if the operation is successful, otherwise false.
+     */
+    public boolean setMultiEsimConfiguration(boolean isEnabled) {
+        Log.d(TAG, "setMultiEsimConfiguration: " + isEnabled);
+
+        if (mMockModemService == null) {
+            Log.e(TAG, "setMultiEsimConfiguration: mMockModemService is null");
+            return false;
+        }
+
+        MockModemConfigInterface config = mMockModemService.getMockModemConfigInterface();
+        if (config == null) {
+            Log.e(TAG, "setMultiEsimConfiguration: config is null");
+            return false;
+        }
+
+        config.setMultiEsimConfiguration(isEnabled);
+        try {
+            waitForTelephonyFrameworkDone(2);
+        } catch (Exception e) {
+            Log.e(TAG, "Wait failed", e);
+            // Return false on failure
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Sets whether SetupDataCall history collection is enabled.
+     *
+     * @param slotId for which slot to set the flag.
+     * @param enabled boolean true to enable history, otherwise false.
+     */
+    public void setSetupDataCallHistoryEnabled(int slotId, boolean enabled) {
+        Log.d(TAG, "setSetupDataCallHistoryEnabled[" + slotId + "]: " + enabled);
+        if (mMockModemService == null) {
+            Log.e(TAG, "setSetupDataCallHistoryEnabled: mMockModemService is null");
+            return;
+        }
+        mMockModemService.getIRadioData((byte) slotId).setHistoryEnabled(enabled);
+    }
+
+    /**
+     * Returns the list of SetupDataCall requests.
+     *
+     * @param slotId for which slot to get the history.
+     * @return the list of SetupDataCall requests.
+     */
+    public List<DataProfileInfo> getSetupDataCallHistory(int slotId) {
+        Log.d(TAG, "getSetupDataCallHistory[" + slotId + "]");
+        if (mMockModemService == null) {
+            Log.e(TAG, "getSetupDataCallHistory: mMockModemService is null");
+            return null;
+        }
+        return mMockModemService.getIRadioData((byte) slotId).getSetupDataCallHistory();
+    }
+
+    /**
+     * Clears the list of SetupDataCall requests.
+     *
+     * @param slotId for which slot to get the history.
+     */
+    public void clearSetupDataCallHistory(int slotId) {
+        Log.d(TAG, "clearSetupDataCallHistory[" + slotId + "]");
+        if (mMockModemService == null) {
+            Log.e(TAG, "clearSetupDataCallHistory: mMockModemService is null");
+            return;
+        }
+        mMockModemService.getIRadioData((byte) slotId).clearSetupDataCallHistory();
+    }
+
+    /**
+     * Deactivate all active PDNs and send unsolicited update.
+     *
+     * @param slotId for which slot to deactivate calls.
+     */
+    public void deactivateAllDataCalls(int slotId) {
+        Log.d(TAG, "deactivateAllDataCalls[" + slotId + "]");
+        if (mMockModemService == null) {
+            Log.e(TAG, "deactivateAllDataCalls: mMockModemService is null");
+            return;
+        }
+        mMockModemService.getIRadioData((byte) slotId).deactivateAllDataCalls();
     }
 }

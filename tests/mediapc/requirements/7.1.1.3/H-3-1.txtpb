@@ -12,52 +12,31 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "7.1.1.3/H-3-1"
+group: GROUP_HARDWARE
 name: "HDR display"
+abbreviated_spec: "HDR display; ≥{{.display_luminance_nits}} nits"
 description: "HDR display"
-test_configs: {
-  key: ""
-  value: {
-    description: "Default test config"
-    proto_field_number: 73
-  }
-}
-measurements: {
-  key: "is_hdr"
-  value: {
-    id: "is_hdr"
-    description: "Does the display support HDR"
-    measurement_type: MEASUREMENT_TYPE_BOOL
-    comparison: COMPARISON_EQUAL
-    proto_field_number: 3
-  }
-}
-measurements: {
-  key: "display_luminance_nits"
-  value: {
-    id: "display_luminance_nits"
-    description: "The display luminance in nits."
-    measurement_type: MEASUREMENT_TYPE_DOUBLE
-    comparison: COMPARISON_GREATER_THAN_OR_EQUAL
-    proto_field_number: 4
-  }
-}
+specification:
+  "MUST have a HDR display supporting at least {{.display_luminance_nits}} "
+  "nits average."
 specs {
   key: 34
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_INVALID
-    specification: "MUST have a HDR display supporting at least 1000 nits"
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_34
+    required_values {
       key: "display_luminance_nits"
-      value: {
-        double_value: 1000
+      value {
+        double_value: 1000.0
       }
     }
-    required_values: {
+    required_values {
       key: "is_hdr"
-      value: {
+      value {
         bool_value: true
       }
     }
@@ -66,17 +45,16 @@ specs {
 specs {
   key: 35
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_INVALID
-    specification: "MUST have a HDR display supporting at least 1000 nits"
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_35
+    required_values {
       key: "display_luminance_nits"
-      value: {
-        double_value: 1000
+      value {
+        double_value: 1000.0
       }
     }
-    required_values: {
+    required_values {
       key: "is_hdr"
-      value: {
+      value {
         bool_value: true
       }
     }
@@ -85,19 +63,48 @@ specs {
 specs {
   key: 37
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_INVALID
-    specification: "MUST have a HDR display supporting at least 1000 nits"
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_37
+    required_values {
       key: "display_luminance_nits"
-      value: {
-        double_value: 1000
+      value {
+        double_value: 1000.0
       }
     }
-    required_values: {
+    required_values {
       key: "is_hdr"
-      value: {
+      value {
         bool_value: true
       }
     }
   }
 }
+measurements {
+  key: "display_luminance_nits"
+  value {
+    id: "display_luminance_nits"
+    description: "The display luminance in nits."
+    measurement_type: MEASUREMENT_TYPE_DOUBLE
+    comparison: COMPARISON_GREATER_THAN_OR_EQUAL
+    proto_field_number: 4
+  }
+}
+measurements {
+  key: "is_hdr"
+  value {
+    id: "is_hdr"
+    description: "Does the display support HDR"
+    measurement_type: MEASUREMENT_TYPE_BOOL
+    comparison: COMPARISON_EQUAL
+    proto_field_number: 3
+  }
+}
+test_configs {
+  key: ""
+  value {
+    description: "Default test config"
+    proto_field_number: 73
+  }
+}
+comment:
+  "This requirement was not added to CTS for MPC 34 until the android16-mr1 "
+  "release."

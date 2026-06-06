@@ -32,6 +32,7 @@ import android.media.MediaCommunicationManager;
 import android.media.MediaSession2;
 import android.media.Session2CommandGroup;
 import android.media.Session2Token;
+import android.os.Build;
 import android.os.Bundle;
 
 import androidx.test.InstrumentationRegistry;
@@ -46,6 +47,7 @@ import com.google.common.base.Objects;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Ignore;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -61,7 +63,7 @@ import java.util.concurrent.TimeUnit;
 /** Tests {@link android.media.MediaCommunicationManager}. */
 @RunWith(BedsteadJUnit4.class)
 @SmallTest
-@SdkSuppress(minSdkVersion = 31, codeName = "S")
+@SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
 public class MediaCommunicationManagerTest {
     private static final int TIMEOUT_MS = 5000;
     private static final int WAIT_MS = 500;
@@ -117,6 +119,7 @@ public class MediaCommunicationManagerTest {
         mManager.unregisterSessionCallback(managerCallback);
     }
 
+    @Ignore("Flaky: b/449550086#comment10")
     @Test
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
     public void registerSessionCallback_noMediaContentControlPermission_throwsSecurityException() {

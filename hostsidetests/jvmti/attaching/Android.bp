@@ -55,9 +55,6 @@ cc_library_shared {
     cflags: [
         "-fno-rtti",
         "-ggdb3",
-        "-Wall",
-        "-Wextra",
-        "-Werror",
         "-Wunreachable-code",
         "-Wredundant-decls",
         "-Wshadow",

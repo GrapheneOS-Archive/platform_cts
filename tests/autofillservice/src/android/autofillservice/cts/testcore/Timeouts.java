@@ -33,6 +33,12 @@ public final class Timeouts {
     public static final long RESPONSE_DELAY_MS = 1000;
 
     /**
+     * Settling delay to guard against transient empty accessibility node trees when elements
+     * transition to a gone/dismissed state.
+     */
+    public static final long SETTLING_DELAY_MS = 200;
+
+    /**
      * Timeout until framework binds / unbinds from service.
      */
     public static final Timeout CONNECTION_TIMEOUT = new Timeout("CONNECTION_TIMEOUT",
@@ -85,6 +91,16 @@ public final class Timeouts {
      * as there is no callback that be received to assert it's not shown.
      */
     public static final long SAVE_NOT_SHOWN_NAPTIME_MS = ONE_NAPTIME_TO_RULE_THEN_ALL_MS;
+
+    /**
+     * Timeout used when fill is not expected to be called.
+     *
+     * A 5,000ms compromise is chosen to align with the standard Android ANR threshold. This
+     * provides a time buffer for asynchronous Binder transactions and event propagation, even
+     * under heavy CPU contention on busy CI emulator environments.
+     */
+    public static final long FILL_NOT_CALLED_NAPTIME_MS = 5_000;
+
 
     /**
      * Timeout for UI operations. Typically used by {@link UiBot}.

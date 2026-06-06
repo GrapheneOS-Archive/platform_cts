@@ -16,9 +16,8 @@
 
 package android.telephony.ims.cts;
 
-import static junit.framework.Assert.assertTrue;
-
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import android.telephony.SmsManager;
 import android.telephony.SmsMessage;
@@ -101,7 +100,9 @@ public class TestImsSmsImpl extends ImsSmsImplBase {
         return mMessageRef;
     }
 
+    @Override
     public void onMemoryAvailable(int token) {
+        super.onMemoryAvailable(token);
         mToken = token;
         mMemoryEventReceived = true;
         mOnMemoryAvailableLatch.countDown();

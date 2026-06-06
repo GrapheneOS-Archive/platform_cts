@@ -27,6 +27,8 @@ android_library {
     platform_apis: true,
     static_libs: [
         "androidx.test.ext.junit",
+        "bedstead-root",
+        "bedstead-root-annotations",
         "compatibility-device-util-axt",
         "ctstestrunner-axt",
         "junit",
@@ -55,13 +57,16 @@ android_test {
         "compatibility-device-util-axt",
         "cts-companion-common",
         "ctstestrunner-axt",
+        "bedstead-enterprise",
         "junit",
         "kotlin-test",
+        "crossdevicesync-testlib",
     ],
     libs: [
         "android.test.base.stubs.system",
         "android.test.runner.stubs.system",
     ],
+    jni_libs: ["submerge_java_static_jni"],
 
     defaults: ["cts_defaults"],
     // Tag this module as a cts test artifact
@@ -73,7 +78,7 @@ android_test {
         ":CompanionDeviceTestApp",
     ],
     per_testcase_directory: true,
-
+    compile_multilib: "both",
     target_sdk_version: "current",
 }
 
@@ -229,4 +234,48 @@ android_test {
     optimize: {
         proguard_flags_files: ["multidevice/client/proguard.flags"],
     },
+}
+
+java_library_static {
+    name: "crossdevicesync-testlib",
+    srcs: [
+        "crossdevicesync/src/**/*.java",
+        "crossdevicesync/src/**/*.kt",
+        ":crossdevicesync-sources",
+    ],
+    proto: {
+        type: "stream",
+    },
+    libs: [
+        "androidx.annotation_annotation",
+        "app-compat-annotations",
+    ],
+    static_libs: [
+        "com_android_crossdevicesync_flags_lib",
+        "connectivity_flags_lib",
+        "cts-companion-common",
+        "error_prone_annotations",
+        "submerge_java",
+        "android.service.notification.flags-aconfig-java",
+    ],
+}
+
+android_test {
+    name: "crossdevicesync-testlib-tests",
+    srcs: ["crossdevicesync/tests/src/**/*.java"],
+    static_libs: [
+        "crossdevicesync-testlib",
+        "androidx.test.ext.junit",
+        "androidx.test.rules",
+        "androidx.test.core",
+        "mockito-target-minus-junit4",
+        "truth",
+        "junit",
+    ],
+    jni_libs: ["submerge_java_static_jni"],
+    platform_apis: true,
+    certificate: "platform",
+    manifest: "crossdevicesync/tests/AndroidManifest.xml",
+    compile_multilib: "both",
+    test_suites: ["device-tests"],
 }

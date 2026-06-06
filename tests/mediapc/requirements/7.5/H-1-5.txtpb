@@ -12,52 +12,74 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "7.5/H-1-5"
+group: GROUP_CAMERA
 name: "Camera Capture Latency"
+abbreviated_spec:
+  "<{{printf \"%.0f\" .front_camera_latency}}ms camera2 JPEG capture latency @ "
+  "1080p"
 description: "Capture latencies"
-is_non_cts_test: true
-test_configs: {
-  key: ""
-  value: {
-    description: "Default test config"
-    proto_field_number: 54
+specification:
+  "MUST have camera2 JPEG capture latency < {{.front_camera_latency}} ms for "
+  "1080p resolution as measured by the CTS camera PerformanceTest under ITS "
+  "lighting conditions (3000K) for both primary cameras."
+comment:
+  "This requirement is split into 7.5/H-1-5-1 and 7.5/H-1-5-2 for independent "
+  "grading."
+specs {
+  key: 10
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_10
+    required_values {
+      key: "front_camera_latency"
+      value {
+        float_value: 1000.0
+      }
+    }
+    required_values {
+      key: "rear_camera_latency"
+      value {
+        float_value: 1000.0
+      }
+    }
   }
 }
-measurements: {
-  key: "rear_camera_latency"
-  value: {
-    description: "Capture latency in ms for the rear primary camera"
-    measurement_type: MEASUREMENT_TYPE_FLOAT
-    comparison: COMPARISON_LESS_THAN_OR_EQUAL
-    proto_field_number: 3
-  }
-}
-measurements: {
-  key: "front_camera_latency"
-  value: {
-    description: "Capture latency in ms for the front primary camera"
-    measurement_type: MEASUREMENT_TYPE_FLOAT
-    comparison: COMPARISON_LESS_THAN_OR_EQUAL
-    proto_field_number: 4
+specs {
+  key: 20
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_20
+    required_values {
+      key: "front_camera_latency"
+      value {
+        float_value: 1000.0
+      }
+    }
+    required_values {
+      key: "rear_camera_latency"
+      value {
+        float_value: 1000.0
+      }
+    }
   }
 }
 specs {
   key: 30
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_11
-    specification: "MUST have camera2 JPEG capture latency < 1000 ms for 1080p resolution as measured by the CTS camera PerformanceTest under ITS lighting conditions (3000K) for both primary cameras."
-    required_values {
-      key: "rear_camera_latency"
-      value {
-        float_value: 1000
-      }
-    }
+    mpc: MEDIA_PERFORMANCE_CLASS_30
     required_values {
       key: "front_camera_latency"
       value {
-        float_value: 1000
+        float_value: 1000.0
+      }
+    }
+    required_values {
+      key: "rear_camera_latency"
+      value {
+        float_value: 1000.0
       }
     }
   }
@@ -65,18 +87,17 @@ specs {
 specs {
   key: 31
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_12
-    specification: "same"
-    required_values {
-      key: "rear_camera_latency"
-      value {
-        float_value: 1000
-      }
-    }
+    mpc: MEDIA_PERFORMANCE_CLASS_31
     required_values {
       key: "front_camera_latency"
       value {
-        float_value: 1000
+        float_value: 1000.0
+      }
+    }
+    required_values {
+      key: "rear_camera_latency"
+      value {
+        float_value: 1000.0
       }
     }
   }
@@ -84,18 +105,17 @@ specs {
 specs {
   key: 33
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_13
-    specification: "same"
-    required_values {
-      key: "rear_camera_latency"
-      value {
-        float_value: 1000
-      }
-    }
+    mpc: MEDIA_PERFORMANCE_CLASS_33
     required_values {
       key: "front_camera_latency"
       value {
-        float_value: 1000
+        float_value: 1000.0
+      }
+    }
+    required_values {
+      key: "rear_camera_latency"
+      value {
+        float_value: 1000.0
       }
     }
   }
@@ -103,18 +123,17 @@ specs {
 specs {
   key: 34
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_14
-    specification: "same"
-    required_values {
-      key: "rear_camera_latency"
-      value {
-        float_value: 1000
-      }
-    }
+    mpc: MEDIA_PERFORMANCE_CLASS_34
     required_values {
       key: "front_camera_latency"
       value {
-        float_value: 1000
+        float_value: 1000.0
+      }
+    }
+    required_values {
+      key: "rear_camera_latency"
+      value {
+        float_value: 1000.0
       }
     }
   }
@@ -122,18 +141,17 @@ specs {
 specs {
   key: 35
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification: "same"
-    required_values {
-      key: "rear_camera_latency"
-      value {
-        float_value: 1000
-      }
-    }
+    mpc: MEDIA_PERFORMANCE_CLASS_35
     required_values {
       key: "front_camera_latency"
       value {
-        float_value: 1000
+        float_value: 1000.0
+      }
+    }
+    required_values {
+      key: "rear_camera_latency"
+      value {
+        float_value: 1000.0
       }
     }
   }
@@ -141,19 +159,44 @@ specs {
 specs {
   key: 37
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification: "same"
-    required_values {
-      key: "rear_camera_latency"
-      value {
-        float_value: 1000
-      }
-    }
+    mpc: MEDIA_PERFORMANCE_CLASS_37
     required_values {
       key: "front_camera_latency"
       value {
-        float_value: 1000
+        float_value: 1000.0
       }
     }
+    required_values {
+      key: "rear_camera_latency"
+      value {
+        float_value: 1000.0
+      }
+    }
+  }
+}
+measurements {
+  key: "front_camera_latency"
+  value {
+    description: "Capture latency in ms for the front primary camera"
+    measurement_type: MEASUREMENT_TYPE_FLOAT
+    comparison: COMPARISON_LESS_THAN_OR_EQUAL
+    proto_field_number: 4
+  }
+}
+measurements {
+  key: "rear_camera_latency"
+  value {
+    description: "Capture latency in ms for the rear primary camera"
+    measurement_type: MEASUREMENT_TYPE_FLOAT
+    comparison: COMPARISON_LESS_THAN_OR_EQUAL
+    proto_field_number: 3
+  }
+}
+is_non_cts_test: true
+test_configs {
+  key: ""
+  value {
+    description: "Default test config"
+    proto_field_number: 54
   }
 }

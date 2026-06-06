@@ -84,6 +84,7 @@ public class EmbeddedSCVHService extends Service {
     private WindowManager mWm;
 
     private InputTransferToken mEmbeddedInputTransferToken;
+    private InputTransferToken mHostInputTransferToken;
 
     @Override
     public void onCreate() {
@@ -185,42 +186,55 @@ public class EmbeddedSCVHService extends Service {
         }
 
         @Override
-        public String attachEmbeddedSurfaceControl(SurfaceControl parentSc,
-                InputTransferToken hostToken, int width, int height, boolean transferTouchToHost,
+        public String attachEmbeddedSurfaceControl(
+                SurfaceControl parentSc,
+                InputTransferToken hostToken,
+                int width,
+                int height,
                 @Nullable IMotionEventReceiver receiver) {
             CountDownLatch registeredLatch = new CountDownLatch(1);
             String name = "Child SurfaceControl";
-            mHandler.post(() -> {
-                mSurfaceControl = new SurfaceControl.Builder().setName(name)
-                        .setParent(parentSc).setBufferSize(width, height).build();
-                new SurfaceControl.Transaction().setVisibility(mSurfaceControl, true).setCrop(
-                        mSurfaceControl, new Rect(0, 0, width, height)).apply();
+            mHandler.post(
+                    () -> {
+                        mHostInputTransferToken = hostToken;
+                        mSurfaceControl =
+                                new SurfaceControl.Builder()
+                                        .setName(name)
+                                        .setParent(parentSc)
+                                        .setBufferSize(width, height)
+                                        .build();
+                        new SurfaceControl.Transaction()
+                                .setVisibility(mSurfaceControl, true)
+                                .setCrop(mSurfaceControl, new Rect(0, 0, width, height))
+                                .apply();
 
-                Surface surface = new Surface(mSurfaceControl);
-                Canvas c = surface.lockCanvas(null);
-                c.drawColor(Color.BLUE);
-                surface.unlockCanvasAndPost(c);
+                        Surface surface = new Surface(mSurfaceControl);
+                        Canvas c = surface.lockCanvas(null);
+                        c.drawColor(Color.BLUE);
+                        surface.unlockCanvasAndPost(c);
 
-                mEmbeddedInputTransferToken = mWm.registerBatchedSurfaceControlInputReceiver(
-                        hostToken, mSurfaceControl, Choreographer.getInstance(),
-                        event -> {
-                            if (event instanceof MotionEvent) {
-                                if (transferTouchToHost) {
-                                    mWm.transferTouchGesture(mEmbeddedInputTransferToken,
-                                            hostToken);
-                                }
-
-                                try {
-                                    receiver.onMotionEventReceived(
-                                            MotionEvent.obtain((MotionEvent) event));
-                                } catch (RemoteException e) {
-                                    Log.e(TAG, "Failed to send motion event to host", e);
-                                }
-                            }
-                            return false;
-                        });
-                registeredLatch.countDown();
-            });
+                        mEmbeddedInputTransferToken =
+                                mWm.registerBatchedSurfaceControlInputReceiver(
+                                        hostToken,
+                                        mSurfaceControl,
+                                        Choreographer.getInstance(),
+                                        event -> {
+                                            if (event instanceof MotionEvent) {
+                                                try {
+                                                    receiver.onMotionEventReceived(
+                                                            MotionEvent.obtain(
+                                                                    (MotionEvent) event));
+                                                } catch (RemoteException e) {
+                                                    Log.e(
+                                                            TAG,
+                                                            "Failed to send motion event to host",
+                                                            e);
+                                                }
+                                            }
+                                            return false;
+                                        });
+                        registeredLatch.countDown();
+                    });
 
             try {
                 if (!registeredLatch.await(WAIT_TIME_S, TimeUnit.SECONDS)) {
@@ -252,48 +266,63 @@ public class EmbeddedSCVHService extends Service {
         }
 
         @Override
-        public boolean attachEmbeddedASurfaceControl(SurfaceControl parentSc,
-                InputTransferToken hostToken, int width, int height, boolean transferTouchToHost,
+        public boolean attachEmbeddedASurfaceControl(
+                SurfaceControl parentSc,
+                InputTransferToken hostToken,
+                int width,
+                int height,
+                boolean batched,
                 @Nullable IMotionEventReceiver receiver) {
             CountDownLatch registeredLatch = new CountDownLatch(2);
-            mHandler.post(() -> {
-                mNativeSurfaceControl = nSurfaceControl_create(
-                        nSurfaceControl_fromJava(parentSc));
-                long surfaceTransaction = nSurfaceTransaction_create();
-                nSurfaceTransaction_setVisibility(mNativeSurfaceControl, surfaceTransaction, true);
-                mBuffer = nSurfaceTransaction_setSolidBuffer(mNativeSurfaceControl,
-                        surfaceTransaction,
-                        width, height, Color.RED);
-                nSurfaceTransaction_setOnCommitCallback(surfaceTransaction,
-                        (latchTime, presentTime) -> registeredLatch.countDown());
-                nSurfaceTransaction_apply(surfaceTransaction);
+            mHandler.post(
+                    () -> {
+                        mHostInputTransferToken = hostToken;
+                        mNativeSurfaceControl =
+                                nSurfaceControl_create(nSurfaceControl_fromJava(parentSc));
+                        long surfaceTransaction = nSurfaceTransaction_create();
+                        nSurfaceTransaction_setVisibility(
+                                mNativeSurfaceControl, surfaceTransaction, true);
+                        mBuffer =
+                                nSurfaceTransaction_setSolidBuffer(
+                                        mNativeSurfaceControl,
+                                        surfaceTransaction,
+                                        width,
+                                        height,
+                                        Color.RED);
+                        nSurfaceTransaction_setOnCommitCallback(
+                                surfaceTransaction,
+                                (latchTime, presentTime) -> registeredLatch.countDown());
+                        nSurfaceTransaction_apply(surfaceTransaction);
 
-                mNativeBatchedInputReceiver = nCreateInputReceiver(true /* batched */,
-                        hostToken, mNativeSurfaceControl, new InputReceiver() {
-                            @Override
-                            public boolean onMotionEvent(MotionEvent motionEvent) {
-                                if (transferTouchToHost && mEmbeddedInputTransferToken != null
-                                        && motionEvent.getAction() == MotionEvent.ACTION_DOWN) {
-                                    mWm.transferTouchGesture(mEmbeddedInputTransferToken,
-                                            hostToken);
-                                }
+                        mNativeBatchedInputReceiver =
+                                nCreateInputReceiver(
+                                        batched,
+                                        hostToken,
+                                        mNativeSurfaceControl,
+                                        new InputReceiver() {
+                                            @Override
+                                            public boolean onMotionEvent(MotionEvent motionEvent) {
+                                                try {
+                                                    receiver.onMotionEventReceived(
+                                                            MotionEvent.obtain(motionEvent));
+                                                } catch (RemoteException e) {
+                                                    Log.e(
+                                                            TAG,
+                                                            "Failed to send motion event to host",
+                                                            e);
+                                                }
+                                                return false;
+                                            }
 
-                                try {
-                                    receiver.onMotionEventReceived(MotionEvent.obtain(motionEvent));
-                                } catch (RemoteException e) {
-                                    Log.e(TAG, "Failed to send motion event to host", e);
-                                }
-                                return false;
-                            }
-
-                            @Override
-                            public boolean onKeyEvent(KeyEvent keyEvent) {
-                                return false;
-                            }
-                        });
-                mEmbeddedInputTransferToken = nGetInputTransferToken(mNativeBatchedInputReceiver);
-                registeredLatch.countDown();
-            });
+                                            @Override
+                                            public boolean onKeyEvent(KeyEvent keyEvent) {
+                                                return false;
+                                            }
+                                        });
+                        mEmbeddedInputTransferToken =
+                                nGetInputTransferToken(mNativeBatchedInputReceiver);
+                        registeredLatch.countDown();
+                    });
 
             try {
                 if (!registeredLatch.await(WAIT_TIME_S, TimeUnit.SECONDS)) {
@@ -304,6 +333,15 @@ public class EmbeddedSCVHService extends Service {
                 return false;
             }
             return true;
+        }
+
+        @Override
+        public void transferInputFromEmbeddedToHost() {
+            mHandler.post(
+                    () -> {
+                        mWm.transferTouchGesture(
+                                mEmbeddedInputTransferToken, mHostInputTransferToken);
+                    });
         }
 
         @Override

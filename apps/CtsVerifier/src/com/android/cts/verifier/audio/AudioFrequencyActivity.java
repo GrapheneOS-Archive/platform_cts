@@ -30,8 +30,19 @@ import android.widget.LinearLayout;
 
 import com.android.compatibility.common.util.ResultType;
 import com.android.compatibility.common.util.ResultUnit;
+import com.android.cts.verifier.audio.wavelib.DspBufferComplex;
+import com.android.cts.verifier.audio.wavelib.DspWindow;
 import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /**
  * Audio Frequency Test base activity
@@ -45,8 +56,9 @@ public class AudioFrequencyActivity extends PassFailButtons.Activity {
 
     private ConnectListener mConnectListener;
 
-    protected AudioDeviceInfo mOutputDevInfo;
-    protected AudioDeviceInfo mInputDevInfo;
+    // Store AudioDeviceInfo objects for the different types of devices.
+    protected Map<Integer, List<AudioDeviceInfo>> mSourceDeviceInfos = new HashMap<>();
+    protected Map<Integer, List<AudioDeviceInfo>> mSinkDeviceInfos = new HashMap<>();
 
     public int mMaxLevel = 0;
 
@@ -63,6 +75,7 @@ public class AudioFrequencyActivity extends PassFailButtons.Activity {
 
         mAudioManager = (AudioManager)getSystemService(AUDIO_SERVICE);
         mConnectListener = new ConnectListener();
+        scanPeripheralList(mAudioManager.getDevices(AudioManager.GET_DEVICES_ALL));
     }
 
     @Override
@@ -122,8 +135,17 @@ public class AudioFrequencyActivity extends PassFailButtons.Activity {
     protected static final String KEY_POINTS_TOTAL = "points_total";
     protected static final String KEY_MAGNITUDE_SPECTRUM_LOG = "magnitude_spectrum_log";
     protected static final String KEY_BANDS = "bands";
+    private static final String KEY_FREQ_START = "freq_start";
+    private static final String KEY_FREQ_STOP = "freq_stop";
+    private static final String KEY_RIPPLE_START_TOP = "ripple_start_top";
+    private static final String KEY_RIPPLE_START_BOTTOM = "ripple_start_bottom";
+    private static final String KEY_RIPPLE_STOP_TOP = "ripple_stop_top";
+    private static final String KEY_RIPPLE_STOP_BOTTOM = "ripple_stop_bottom";
+    private static final String KEY_OFFSET = "offset";
 
     protected static final String LOG_ERROR_STR = "Could not log metric.";
+    private static final double SINE_CREST_FACTOR = Math.sqrt(2.0);
+    private static final double WHITE_NOISE_CREST_FACTOR = 4.0;
 
     private void recordRefMicStatus(boolean has) {
         getReportLog().addValue(
@@ -139,6 +161,26 @@ public class AudioFrequencyActivity extends PassFailButtons.Activity {
                 found,
                 ResultType.NEUTRAL,
                 ResultUnit.NONE);
+    }
+
+    protected void recordBandSpecs(String label, AudioBandSpecs[] bandSpecs) {
+        try {
+            JSONArray bandsArray = new JSONArray();
+            for (int b = 0; b < bandSpecs.length; b++) {
+                JSONObject bandObject = new JSONObject();
+                bandObject.put(KEY_FREQ_START, bandSpecs[b].mFreqStart);
+                bandObject.put(KEY_FREQ_STOP, bandSpecs[b].mFreqStop);
+                bandObject.put(KEY_RIPPLE_START_TOP, bandSpecs[b].mRippleStartTop);
+                bandObject.put(KEY_RIPPLE_START_BOTTOM, bandSpecs[b].mRippleStartBottom);
+                bandObject.put(KEY_RIPPLE_STOP_TOP, bandSpecs[b].mRippleStopTop);
+                bandObject.put(KEY_RIPPLE_STOP_BOTTOM, bandSpecs[b].mRippleStopBottom);
+                bandObject.put(KEY_OFFSET, bandSpecs[b].mOffset);
+                bandsArray.put(bandObject);
+            }
+            getReportLog().addValues(label, bandsArray);
+        } catch (Exception e) {
+            Log.e(TAG, LOG_ERROR_STR, e);
+        }
     }
 
     //
@@ -209,25 +251,122 @@ public class AudioFrequencyActivity extends PassFailButtons.Activity {
         }
     }
 
+    protected double[] computeMagnitudeSpectrum(DspBufferComplex fftResult, DspWindow window) {
+        int windowSize = window.mBuffer.getSize();
+        double[] halfMagnitude = new double[windowSize / 2];
+        for (int i = 0; i < windowSize / 2; i++) {
+            halfMagnitude[i] =
+                    Math.sqrt(
+                            fftResult.mReal[i] * fftResult.mReal[i]
+                                    + fftResult.mImag[i] * fftResult.mImag[i]);
+        }
+        return halfMagnitude;
+    }
+
+    protected double[] computeSineMagnitudeSpectrum(DspBufferComplex fftResult, DspWindow window) {
+        int windowSize = window.mBuffer.getSize();
+        double[] halfMagnitude = new double[windowSize / 2];
+        // The `sqrt(2.0)` factor is used to convert the magnitude of the single-sided
+        // spectrum (which represents half the total amplitude of a real sine wave)
+        // The sum of window weights compensates for the amplitude reduction caused by
+        // the window function.
+        // For details on FFT scaling, see:
+        // https://holometer.fnal.gov/GH_FFT.pdf
+        double scale = Math.sqrt(2.0) / Arrays.stream(window.mBuffer.mData).sum();
+        for (int i = 0; i < windowSize / 2; i++) {
+            halfMagnitude[i] = scale * Math.sqrt(fftResult.mReal[i] * fftResult.mReal[i] +
+                    fftResult.mImag[i] * fftResult.mImag[i]);
+        }
+        return halfMagnitude;
+    }
+
+    protected double[] computeSineAmplitudePeak(DspBufferComplex fftResult, DspWindow window) {
+        double magnitudes[] = computeSineMagnitudeSpectrum(fftResult, window);
+        for (int i = 0; i < magnitudes.length; i++) {
+            magnitudes[i] = SINE_CREST_FACTOR * magnitudes[i];
+        }
+        return magnitudes;
+    }
+
+    protected double[] estimateWhiteNoiseRMS(DspBufferComplex complex, DspWindow window, int samplingRate) {
+        int windowSize = window.mBuffer.mData.length;
+        double[] result = new double[windowSize / 2];
+        double incoherent = 0;
+
+        for (int i = 0; i < windowSize; i++) {
+             incoherent += window.mBuffer.mData[i] * window.mBuffer.mData[i];
+        }
+        for (int i = 0; i < windowSize / 2; i++) {
+            result[i] = Math.sqrt(complex.mReal[i] * complex.mReal[i] +
+                    complex.mImag[i] * complex.mImag[i]);
+        }
+
+        for (int i = 0; i < windowSize / 2; i++) {
+            // Converts the magnitude spectrum to an estimate of the white noise RMS.
+            // This involves two transformations:
+            // 1. Magnitude spectrum to Power Spectral Density (PSD):
+            //    PSD[i] = 2 * magnitudes[i]^2 / (incoherent * sampling rate)
+            //    Ref: https://holometer.fnal.gov/GH_FFT.pdf
+            // 2. PSD to White Noise RMS:
+            //    White noise RMS = sqrt(PSD[i] * (sampling rate / 2))
+            // Combining these yields: White noise RMS = magnitudes[i] / sqrt(incoherent)
+            result[i] = result[i] / Math.sqrt(incoherent);
+        }
+
+        return result;
+    }
+
+    protected double[] estimateWhiteNoisePeak(DspBufferComplex complex, DspWindow window, int samplingRate) {
+        double[] magnitudes = estimateWhiteNoiseRMS(complex, window, samplingRate);
+        for (int i = 0; i < magnitudes.length; i++) {
+            magnitudes[i] = WHITE_NOISE_CREST_FACTOR * magnitudes[i];
+        }
+        return magnitudes;
+    }
+
+    protected AudioDeviceInfo getBuiltInMic() {
+        List<AudioDeviceInfo> mics = mSourceDeviceInfos.get(AudioDeviceInfo.TYPE_BUILTIN_MIC);
+        if (mics == null || mics.isEmpty()) {
+            return null;
+        }
+        AudioDeviceInfo selectedMic = null;
+        for (AudioDeviceInfo mic : mics) {
+            if (selectedMic == null || mic.getAddress().equals("bottom")) {
+                selectedMic = mic;
+            }
+        }
+        return selectedMic;
+    }
+
+    protected AudioDeviceInfo getUsbMic() {
+        List<AudioDeviceInfo> usbDevices = mSourceDeviceInfos.get(AudioDeviceInfo.TYPE_USB_DEVICE);
+        if (usbDevices == null || usbDevices.isEmpty()) {
+            return null;
+        }
+        return usbDevices.get(0);
+    }
+
+
     private void scanPeripheralList(AudioDeviceInfo[] devices) {
-        // Can't just use the first record because then we will only get
-        // Source OR sink, not both even on devices that are both.
-        mOutputDevInfo = null;
-        mInputDevInfo = null;
+        mSourceDeviceInfos.clear();
+        mSinkDeviceInfos.clear();
 
         // Any valid peripherals
         for(AudioDeviceInfo devInfo : devices) {
-            if (devInfo.getType() == AudioDeviceInfo.TYPE_USB_DEVICE ||
-                    devInfo.getType() == AudioDeviceInfo.TYPE_USB_HEADSET) {
-                if (devInfo.isSink()) {
-                    mOutputDevInfo = devInfo;
+            int type = devInfo.getType();
+            if (devInfo.isSource()) {
+                if (!mSourceDeviceInfos.containsKey(type)) {
+                    mSourceDeviceInfos.put(type, new ArrayList<>());
                 }
-                if (devInfo.isSource()) {
-                    mInputDevInfo = devInfo;
+                mSourceDeviceInfos.get(type).add(devInfo);
+            }
+            if (devInfo.isSink()) {
+                if (!mSinkDeviceInfos.containsKey(type)) {
+                    mSinkDeviceInfos.put(type, new ArrayList<>());
                 }
+                mSinkDeviceInfos.get(type).add(devInfo);
             }
         }
-
     }
 
     private class ConnectListener extends AudioDeviceCallback {

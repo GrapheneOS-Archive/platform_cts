@@ -39,6 +39,9 @@ public final class HidDevice extends VirtualInputDevice {
     private static final String TAG = "HidDevice";
     // hid executable expects "-" argument to read from stdin instead of a file
     private static final String HID_COMMAND = "hid -";
+    // UHID event types from <linux/uhid.h>.
+    public static final byte UHID_OUTPUT = 6;
+    public static final byte UHID_SET_REPORT = 13;
 
     @GuardedBy("mLock")
     private List<HidResultData> mResults = new ArrayList<HidResultData>();
@@ -133,4 +136,20 @@ public final class HidDevice extends VirtualInputDevice {
         writeCommands(json.toString().getBytes());
     }
 
+    /**
+     * Send a SET_REPORT reply to the device.
+     *
+     * @param success True if the SET_REPORT request was successful.
+     */
+    public void sendSetReportReply(boolean success) {
+        JSONObject json = new JSONObject();
+        try {
+            json.put("command", "send_set_report_reply");
+            json.put("id", mId);
+            json.put("success", String.valueOf(success));
+        } catch (JSONException e) {
+            throw new RuntimeException("Could not process SET_REPORT reply: " + success);
+        }
+        writeCommands(json.toString().getBytes());
+    }
 }

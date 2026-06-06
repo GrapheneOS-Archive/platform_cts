@@ -155,8 +155,30 @@ public class MediaCodecTest {
             "MediaCodec#getInputBuffer", "MediaCodec#getOutputBuffer",
             "MediaCodec#setCallback", "MediaCodec#getName"})
     @Test
+    @FrameworkSpecificTest // testing media codec sdk api
     public void testException() throws Exception {
         boolean tested = false;
+        MediaCodec codec;
+        for (boolean isEncoder : new boolean[]{true, false}) {
+            // create improperly
+            final String methodName = isEncoder ? "createEncoderByType" : "createDecoderByType";
+            try {
+                codec = createCodecByType(null, isEncoder);
+                fail(methodName + " should return NullPointerException on null");
+            } catch (NullPointerException e) { // expected
+            }
+            try {
+                codec = createCodecByType("foobarplan9", isEncoder); // invalid type
+                fail(methodName + " should return IllegalArgumentException on invalid type");
+            } catch (IllegalArgumentException e) { // expected
+            }
+        }
+        try {
+            codec = MediaCodec.createByCodecName("foobarplan9"); // invalid name
+            fail("createByCodecName should return IllegalArgumentException on invalid name");
+        } catch (IllegalArgumentException e) { // expected
+        }
+        // TODO(b/505085892): choose codecs such that an a/v encoder, a/v decoder is tested
         // audio decoder (MP3 should be present on all Android devices)
         MediaFormat format = MediaFormat.createAudioFormat(
                 MediaFormat.MIMETYPE_AUDIO_MPEG, 44100 /* sampleRate */, 2 /* channelCount */);
@@ -220,23 +242,6 @@ public class MediaCodecTest {
         // create codec (enter Initialized State)
         MediaCodec codec;
 
-        // create improperly
-        final String methodName = isEncoder ? "createEncoderByType" : "createDecoderByType";
-        try {
-            codec = createCodecByType(null, isEncoder);
-            fail(methodName + " should return NullPointerException on null");
-        } catch (NullPointerException e) { // expected
-        }
-        try {
-            codec = createCodecByType("foobarplan9", isEncoder); // invalid type
-            fail(methodName + " should return IllegalArgumentException on invalid type");
-        } catch (IllegalArgumentException e) { // expected
-        }
-        try {
-            codec = MediaCodec.createByCodecName("foobarplan9"); // invalid name
-            fail(methodName + " should return IllegalArgumentException on invalid name");
-        } catch (IllegalArgumentException e) { // expected
-        }
         // correct
         codec = createCodecByType(format.getString(MediaFormat.KEY_MIME), isEncoder);
 
@@ -568,7 +573,7 @@ public class MediaCodecTest {
      */
     @ApiTest(apis = "MediaCodec#createInputSurface")
     @Test
-    @FrameworkSpecificTest // tests only the first MIME_TYPE codec, which is usually hardware
+    @FrameworkSpecificTest // testing media codec sdk api
     public void testCreateInputSurfaceErrors() {
         if (!supportsCodec(MIME_TYPE, true)) {
             Log.i(TAG, "No encoder found for mimeType= " + MIME_TYPE);
@@ -621,7 +626,7 @@ public class MediaCodecTest {
      */
     @ApiTest(apis = "MediaCodec#signalEndOfInputStream")
     @Test
-    @FrameworkSpecificTest // tests only the first MIME_TYPE codec, which is usually hardware
+    @FrameworkSpecificTest // testing media codec sdk api
     public void testSignalSurfaceEOS() {
         if (!supportsCodec(MIME_TYPE, true)) {
             Log.i(TAG, "No encoder found for mimeType= " + MIME_TYPE);
@@ -681,7 +686,7 @@ public class MediaCodecTest {
      */
     @ApiTest(apis = "MediaCodec#stop")
     @Test
-    @FrameworkSpecificTest // tests only the first MIME_TYPE codec, which is usually hardware
+    @FrameworkSpecificTest // testing media codec sdk api
     public void testAbruptStop() {
         if (!supportsCodec(MIME_TYPE, true)) {
             Log.i(TAG, "No encoder found for mimeType= " + MIME_TYPE);
@@ -739,6 +744,7 @@ public class MediaCodecTest {
 
     @ApiTest(apis = {"MediaCodec#flush", "MediaCodec#release"})
     @Test
+    @FrameworkSpecificTest // testing media codec sdk api
     public void testReleaseAfterFlush() throws IOException, InterruptedException {
         String mimes[] = new String[] { MIME_TYPE, MIME_TYPE_AUDIO};
         for (String mime : mimes) {
@@ -803,12 +809,14 @@ public class MediaCodecTest {
 
     @ApiTest(apis = {"MediaCodec#setCallback", "MediaCodec#flush", "MediaCodec#reset"})
     @Test
+    @FrameworkSpecificTest // testing media codec sdk api
     public void testAsyncFlushAndReset() throws Exception, InterruptedException {
         testAsyncReset(false /* testStop */);
     }
 
     @ApiTest(apis = {"MediaCodec#setCallback", "MediaCodec#stop", "MediaCodec#reset"})
     @Test
+    @FrameworkSpecificTest // testing media codec sdk api
     public void testAsyncStopAndReset() throws Exception, InterruptedException {
         testAsyncReset(true /* testStop */);
     }
@@ -1140,7 +1148,7 @@ public class MediaCodecTest {
      */
     @ApiTest(apis = {"MediaCodec#dequeueInputBuffer", "MediaCodec#getMetrics"})
     @Test
-    @FrameworkSpecificTest // tests only the first MIME_TYPE codec, which is usually hardware
+    @FrameworkSpecificTest // testing media codec sdk api
     public void testDequeueSurface() {
         if (!supportsCodec(MIME_TYPE, true)) {
             Log.i(TAG, "No encoder found for mimeType= " + MIME_TYPE);
@@ -1202,7 +1210,7 @@ public class MediaCodecTest {
     @ApiTest(apis = {"MediaCodec#configure", "MediaCodec#signalEndOfInputStream",
             "MediaCodec#getMetrics"})
     @Test
-    @FrameworkSpecificTest // tests only the first MIME_TYPE codec, which is usually hardware
+    @FrameworkSpecificTest // testing media codec sdk api
     public void testReconfigureWithoutSurface() {
         if (!supportsCodec(MIME_TYPE, true)) {
             Log.i(TAG, "No encoder found for mimeType= " + MIME_TYPE);
@@ -1273,6 +1281,7 @@ public class MediaCodecTest {
 
     @ApiTest(apis = "MediaCodec#flush")
     @Test
+    @FrameworkSpecificTest // testing media codec sdk api
     public void testDecodeAfterFlush() throws InterruptedException {
         testDecodeAfterFlush(true /* audio */);
         testDecodeAfterFlush(false /* audio */);
@@ -1455,6 +1464,7 @@ public class MediaCodecTest {
      */
     @ApiTest(apis = {"MediaCodecInfo.CodecCapabilities#COLOR_FormatSurface"})
     @Test
+    @FrameworkSpecificTest // testing media codec sdk api
     public void testDecodeShortInput() throws InterruptedException {
         // Input buffers from this input video are queued up to and including the video frame with
         // timestamp LAST_BUFFER_TIMESTAMP_US.
@@ -1570,6 +1580,7 @@ public class MediaCodecTest {
             "android.media.MediaFormat#KEY_SAMPLE_RATE",
             "android.media.MediaFormat#KEY_CHANNEL_COUNT"})
     @Test
+    @FrameworkSpecificTest // testing media codec sdk api
     public void testCreateTwoAudioDecoders() {
         final MediaFormat format = MediaFormat.createAudioFormat(
                 MIME_TYPE_AUDIO, AUDIO_SAMPLE_RATE, AUDIO_CHANNEL_COUNT);
@@ -1621,6 +1632,7 @@ public class MediaCodecTest {
             "android.media.MediaFormat#KEY_SAMPLE_RATE",
             "android.media.MediaFormat#KEY_CHANNEL_COUNT"})
     @Test
+    @FrameworkSpecificTest // testing media codec sdk api
     public void testCreateAudioDecoderAndEncoder() {
         if (!supportsCodec(MIME_TYPE_AUDIO, true)) {
             Log.i(TAG, "No encoder found for mimeType= " + MIME_TYPE_AUDIO);
@@ -1685,6 +1697,7 @@ public class MediaCodecTest {
             "android.media.MediaFormat#KEY_WIDTH",
             "android.media.MediaFormat#KEY_HEIGHT"})
     @Test
+    @FrameworkSpecificTest // testing media codec sdk api
     public void testConcurrentAudioVideoEncodings() throws InterruptedException {
         if (!supportsCodec(MIME_TYPE_AUDIO, true)) {
             Log.i(TAG, "No encoder found for mimeType= " + MIME_TYPE_AUDIO);
@@ -1732,9 +1745,10 @@ public class MediaCodecTest {
         public int mBitRate;
     }
 
-    @ApiTest(apis = {"MediaCodec#CryptoInfo", "MediaCodec#CryptoInfo#Pattern"})
+    @ApiTest(apis = {"android.media.MediaCodec#CryptoInfo",
+             "android.media.MediaCodec.CryptoInfo#Pattern"})
     @Test
-    @FrameworkSpecificTest // media mainline doesn't update crypto
+    @FrameworkSpecificTest // testing media codec sdk api
     public void testCryptoInfoPattern() {
         CryptoInfo info = new CryptoInfo();
         Pattern pattern = new Pattern(1 /*blocksToEncrypt*/, 2 /*blocksToSkip*/);
@@ -2064,6 +2078,11 @@ public class MediaCodecTest {
             final boolean isEncoder = codecInfo.isEncoder();
             final String name = codecInfo.getName();
 
+            if (!TestUtils.isTestableCodecInCurrentMode(name)) {
+                Log.d(TAG, "skip testing codec " + name + " in current mode:"
+                                + TestUtils.currentTestModeName());
+                continue;
+            }
             for (String type : codecInfo.getSupportedTypes()) {
                 final MediaCodecInfo.CodecCapabilities ccaps =
                         codecInfo.getCapabilitiesForType(type);
@@ -2237,6 +2256,7 @@ public class MediaCodecTest {
 
     @ApiTest(apis = "MediaCodec#release")
     @Test
+    @FrameworkSpecificTest // testing media codec sdk api
     public void testAsyncRelease() throws Exception {
         OutputSurface outputSurface = new OutputSurface(1, 1);
         MediaExtractor mediaExtractor = getMediaExtractorForMimeType(INPUT_RESOURCE, "video/");
@@ -2325,6 +2345,7 @@ public class MediaCodecTest {
 
     @ApiTest(apis = "MediaCodec#setAudioPresentation")
     @Test
+    @FrameworkSpecificTest // testing media codec sdk api
     public void testSetAudioPresentation() throws Exception {
         MediaFormat format = MediaFormat.createAudioFormat(
                 MediaFormat.MIMETYPE_AUDIO_MPEG, 44100 /* sampleRate */, 2 /* channelCount */);
@@ -2344,6 +2365,11 @@ public class MediaCodecTest {
     public void testPrependHeadersToSyncFrames() throws IOException {
         MediaCodecList mcl = new MediaCodecList(MediaCodecList.REGULAR_CODECS);
         for (MediaCodecInfo info : mcl.getCodecInfos()) {
+            if (!TestUtils.isTestableCodecInCurrentMode(info.getName())) {
+                Log.d(TAG, "skip testing codec " + info.getName() + " in current mode:"
+                                + TestUtils.currentTestModeName());
+                continue;
+            }
             boolean isEncoder = info.isEncoder();
             for (String mime: info.getSupportedTypes()) {
                 CodecCapabilities caps = info.getCapabilitiesForType(mime);
@@ -2416,6 +2442,7 @@ public class MediaCodecTest {
      */
     @ApiTest(apis = "MediaCodec#flush")
     @Test
+    @FrameworkSpecificTest // testing media codec sdk api
     public void testFlushAfterFirstBuffer() throws Exception {
         if (MediaUtils.check(mIsAtLeastR, "test needs Android 11")) {
             for (int i = 0; i < 100; ++i) {

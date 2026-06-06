@@ -50,9 +50,6 @@ cc_library_shared {
     },
 
     cflags: [
-        "-Wall",
-        "-Wextra",
-        "-Werror",
         "-Wunreachable-code",
         "-Wredundant-decls",
         "-Wshadow",

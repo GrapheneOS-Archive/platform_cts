@@ -1,0 +1,70 @@
+# Copyright (C) 2025 The Android Open Source Project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
+# proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
+id: "5.6/H-3-1"
+group: GROUP_MEDIA
+name: "Audio CPU Workload"
+abbreviated_spec: "Switch 1 to {{.alternate_num_voices}} voices; 0 underruns"
+specification:
+  "MUST be able to handle switching from playing 1 sine wave to "
+  "{{.alternate_num_voices}} sine waves with no underrun of audio buffers."
+description: "Test the ability to switch audio loads without glitching."
+specs {
+  key: 37
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_37
+    required_values {
+      key: "alternate_num_voices"
+      value {
+        int_value: 20
+      }
+    }
+    required_values {
+      key: "underrun_count"
+      value {
+        int_value: 0
+      }
+    }
+  }
+}
+measurements {
+  key: "alternate_num_voices"
+  value {
+    description: "The number of voices for high workload in the test."
+    measurement_type: MEASUREMENT_TYPE_INT
+    comparison: COMPARISON_GREATER_THAN_OR_EQUAL
+    proto_field_number: 4
+  }
+}
+measurements {
+  key: "underrun_count"
+  value {
+    description: "The count of audio underruns."
+    measurement_type: MEASUREMENT_TYPE_INT
+    comparison: COMPARISON_LESS_THAN_OR_EQUAL
+    proto_field_number: 3
+  }
+}
+is_non_cts_test: true
+test_configs {
+  key: ""
+  value {
+    description: "Default test config"
+    proto_field_number: 86
+  }
+}

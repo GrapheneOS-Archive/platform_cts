@@ -17,7 +17,10 @@
 package android.appwidget.cts;
 
 import static android.content.Intent.FLAG_ACTIVITY_NEW_TASK;
+import static android.content.pm.cts.util.PackageTestUtils.setPackageAppLockEnabledScoped;
 import static android.server.wm.UiDeviceUtils.pressHomeButton;
+
+import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -33,16 +36,26 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.LauncherApps;
+import android.content.pm.PackageManager;
+import android.content.pm.cts.util.AppLockSupportRule;
+import android.content.pm.cts.util.RequiresAppLockSupported;
 import android.os.Bundle;
 import android.platform.test.annotations.AppModeFull;
+import android.platform.test.annotations.DisabledOnRavenwood;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.WindowManagerStateHelper;
 import android.util.Log;
 
+import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.SystemUtil;
+import com.android.sts.common.LockSettingsUtil;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 
 import java.util.Arrays;
@@ -53,7 +66,14 @@ import java.util.concurrent.TimeUnit;
 
 @AppModeFull(reason = "Instant apps cannot provide or host app widgets")
 public class RequestPinAppWidgetTest extends AppWidgetTestCase {
+    @Rule
+    public final AppLockSupportRule mAppLockSupportRule = new AppLockSupportRule();
 
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
+    private static final String FIRST_WIDGET_CLASS =
+            "android.appwidget.cts.provider.FirstAppWidgetProvider";
     private static final String LAUNCHER_CLASS = "android.appwidget.cts.packages.Launcher";
     private static final String ACTION_PIN_RESULT = "android.appwidget.cts.ACTION_PIN_RESULT";
     private static final String APPBAL_PACKAGE = "android.appwidget.cts.appbal";
@@ -75,12 +95,7 @@ public class RequestPinAppWidgetTest extends AppWidgetTestCase {
         mWaitExecutor.shutdownNow();
 
         // Close the activities opened in the test.
-        SystemUtil.runWithShellPermissionIdentity(
-                () ->
-                        getInstrumentation()
-                                .getContext()
-                                .getSystemService(ActivityManager.class)
-                                .forceStopPackage(APPBAL_PACKAGE));
+        forceStopPackage(APPBAL_PACKAGE);
     }
 
     @CddTest(requirement = "3.8.2/C-2-2")
@@ -166,6 +181,59 @@ public class RequestPinAppWidgetTest extends AppWidgetTestCase {
         verifyIsRequestPinAppWidgetSupported("android.appwidget.cts.packages.launcher3", false);
     }
 
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresAppLockSupported
+    @RequiresFlagsEnabled({
+        android.security.Flags.FLAG_APP_LOCK_APIS,
+        android.appwidget.flags.Flags.FLAG_APP_LOCK_WIDGET_REMOVAL
+    })
+    @ApiTest(apis = { "android.appwidget.AppWidgetManager#isRequestPinAppWidgetSupported" })
+    public void testIsRequestPinAppWidgetSupported_whenAppLockIsEnabled_returnsFalse() throws
+            Exception {
+        final Context context = getInstrumentation().getContext();
+        final AppWidgetManager appWidgetManager = AppWidgetManager.getInstance(context);
+        final String launcherPkg = "android.appwidget.cts.packages.launcher1";
+
+        // Setup a valid launcher and verify pinning is supported before enabling App Lock.
+        setLauncher(launcherPkg + "/" + LAUNCHER_CLASS);
+        assertThat(appWidgetManager.isRequestPinAppWidgetSupported()).isTrue();
+
+        try (AutoCloseable withLockScreen = new LockSettingsUtil(context).withLockScreen();
+                AutoCloseable withAppLockEnabled = setPackageAppLockEnabledScoped(
+                        context.getPackageName(), context.getPackageManager())) {
+            assertThat(appWidgetManager.isRequestPinAppWidgetSupported()).isFalse();
+        }
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresAppLockSupported
+    @RequiresFlagsEnabled({
+        android.security.Flags.FLAG_APP_LOCK_APIS,
+        android.appwidget.flags.Flags.FLAG_APP_LOCK_WIDGET_REMOVAL
+    })
+    @ApiTest(apis = { "android.appwidget.AppWidgetManager#requestPinAppWidget" })
+    public void testRequestPinAppWidget_whenAppLockIsEnabled_returnsFalse() throws Exception {
+        final Context context = getInstrumentation().getContext();
+        final String packageName = context.getPackageName();
+        final AppWidgetManager appWidgetManager = AppWidgetManager.getInstance(context);
+        final String launcherPkg = "android.appwidget.cts.packages.launcher1";
+        final ComponentName provider = new ComponentName(packageName, FIRST_WIDGET_CLASS);
+
+        // Setup a valid launcher and verify pinning is supported before enabling App Lock.
+        setLauncher(launcherPkg + "/" + LAUNCHER_CLASS);
+        assertThat(appWidgetManager.requestPinAppWidget(provider, /* extras= */ null,
+                /* successCallback= */ null)).isTrue();
+
+        try (AutoCloseable withLockScreen = new LockSettingsUtil(context).withLockScreen();
+                AutoCloseable withAppLockEnabled = setPackageAppLockEnabledScoped(
+                        packageName, context.getPackageManager())) {
+            assertThat(appWidgetManager.requestPinAppWidget(provider, /* extras= */ null,
+                    /* successCallback= */ null)).isFalse();
+        }
+    }
+
     private String getDefaultLauncher() throws Exception {
         final String PREFIX = "Launcher: ComponentInfo{";
         final String POSTFIX = "}";
@@ -181,11 +249,14 @@ public class RequestPinAppWidgetTest extends AppWidgetTestCase {
     private void setLauncher(String component, boolean waitForLauncher) throws Exception {
         Log.i("BalActivity", "cmd package set-home-activity --user "
                 + getInstrumentation().getContext().getUserId() + " " + component);
+        final String previousLauncher = getDefaultLauncher();
         runShellCommand("cmd package set-home-activity --user "
                 + getInstrumentation().getContext().getUserId() + " " + component);
         if (waitForLauncher) {
             waitForLauncher(component);
         }
+        // Force restarting home activities so the new launcher takes effect
+        forceStopPackage(ComponentName.unflattenFromString(previousLauncher).getPackageName());
     }
 
     private void setLauncher(String component) throws Exception {
@@ -215,7 +286,26 @@ public class RequestPinAppWidgetTest extends AppWidgetTestCase {
     }
 
     @Test
-    public void testRequestPinAppWidgetNotAllowBal() throws Exception {
+    public void testRequestPinAppWidgetNotAllowBal_indirectLaunch() throws Exception {
+        runBalTest(/* directActivityLaunch= */ false, /* isBalAllowed= */ false);
+    }
+
+    @Test
+    public void testRequestPinAppWidgetAllowBal_directLaunch() throws Exception {
+        runBalTest(/* directActivityLaunch= */ true, /* isBalAllowed= */ true);
+    }
+
+    /**
+     * Runs the background activity launch test by calling requestPinAppWidget with a PendingIntent
+     * that causes an activity to be launched.
+     *
+     * @param directActivityLaunch If true, the PendingIntent callback given to requestPinAppWidget
+     *     will directly launch an activity. If false, the PendingIntent will launch a background
+     *     service that which launches an activity.
+     * @param isBalAllowed If true, verifies that the background app launch was allowed. If false,
+     *     verifies that the launch was blocked.
+     */
+    private void runBalTest(boolean directActivityLaunch, boolean isBalAllowed) throws Exception {
         String launcherPkg = "android.appwidget.cts.packages.launcher1";
         setLauncher(launcherPkg + "/" + LAUNCHER_CLASS);
         Context context = getInstrumentation().getContext();
@@ -227,6 +317,7 @@ public class RequestPinAppWidgetTest extends AppWidgetTestCase {
         context.startActivity(
                 new Intent(Intent.ACTION_MAIN)
                         .setPackage(APPBAL_PACKAGE)
+                        .putExtra(Constants.EXTRA_DIRECT_LAUNCH, directActivityLaunch)
                         .addFlags(FLAG_ACTIVITY_NEW_TASK));
 
         setupReceiver.await();
@@ -237,12 +328,14 @@ public class RequestPinAppWidgetTest extends AppWidgetTestCase {
         context.sendBroadcast(new Intent(Constants.ACTION_CONFIRM_PIN)
                 .setPackage(launcherPkg));
 
-        // Press home key to ensure stopAppSwitches is called because the last-stop-app-switch-time
-        // is a criteria of allowing background start.
-        pressHomeButton();
-        SystemUtil.runWithShellPermissionIdentity(ActivityManager::resumeAppSwitches);
-        mWmState.waitForHomeActivityVisible();
-        SystemUtil.runWithShellPermissionIdentity(ActivityManager::resumeAppSwitches);
+        if (!directActivityLaunch) {
+            // Press home key to ensure stopAppSwitches is called because the last-stop-app-switch-time
+            // is a criteria of allowing background start.
+            pressHomeButton();
+            SystemUtil.runWithShellPermissionIdentity(ActivityManager::resumeAppSwitches);
+            mWmState.waitForHomeActivityVisible();
+            SystemUtil.runWithShellPermissionIdentity(ActivityManager::resumeAppSwitches);
+        }
 
         boolean result = false;
         // The background activity will be launched 11s after the BalService starts. The
@@ -252,7 +345,19 @@ public class RequestPinAppWidgetTest extends AppWidgetTestCase {
                     "Empty Activity is launched", new ComponentName(context, EmptyActivity.class));
             if (result) break;
         }
-        assertFalse("Should not able to launch background activity", result);
+        if (isBalAllowed) {
+            assertTrue("Should be able to launch background activity", result);
+        } else {
+            assertFalse("Should not able to launch background activity", result);
+        }
     }
 
+    private void forceStopPackage(String packageName) {
+        SystemUtil.runWithShellPermissionIdentity(
+                () ->
+                        getInstrumentation()
+                                .getContext()
+                                .getSystemService(ActivityManager.class)
+                                .forceStopPackage(packageName));
+    }
 }

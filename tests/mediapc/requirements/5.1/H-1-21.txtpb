@@ -12,33 +12,28 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "5.1/H-1-21"
+group: GROUP_MEDIA
 name: "Video Codec Dynamic Color Aspect"
+abbreviated_spec: "FEATURE_DynamicColorAspect for all decoders"
 description: "Video codec dynamic color aspect"
-test_configs: {
-  key: ""
-  value: {
-    description: "Default test config"
-    proto_field_number: 35
-  }
-}
-measurements: {
-  key: "dynamic_color_aspects"
-  value: {
-    description: "Is Dynamic Color Aspect supported."
-    measurement_type: MEASUREMENT_TYPE_BOOL
-    comparison: COMPARISON_EQUAL
-    proto_field_number: 3
-  }
-}
+specification:
+  "MUST support `FEATURE_DynamicColorAspect` for all hardware video "
+  "decoders (AVC, HEVC, VP9, AV1, or later). Note: This means applications "
+  "can update the color aspects of the video content during the decoding "
+  "session. Decoders that support 10-bit and 8-bit content MUST support "
+  "dynamically switching between 8- and 10-bit content in Surface mode. "
+  "Decoders that support HDR transfer function MUST support dynamically "
+  "switching between SDR and HDR content."
 specs {
   key: 35
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification: "MUST support FEATURE_DynamicColorAspect for all hardware video decoders (AVC, HEVC, VP9, AV1, or later). Note: This means applications can update the color aspects of the video content during the decoding session. Decoders that support 10-bit and 8-bit content MUST support dynamically switching between 8- and 10-bit content in Surface mode. Decoders that support HDR transfer function MUST support dynamically switching between SDR and HDR content."
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_35
+    required_values {
       key: "dynamic_color_aspects"
       value {
         bool_value: true
@@ -49,13 +44,28 @@ specs {
 specs {
   key: 37
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification: "MUST support FEATURE_DynamicColorAspect for all hardware video decoders (AVC, HEVC, VP9, AV1, or later). Note: This means applications can update the color aspects of the video content during the decoding session. Decoders that support 10-bit and 8-bit content MUST support dynamically switching between 8- and 10-bit content in Surface mode. Decoders that support HDR transfer function MUST support dynamically switching between SDR and HDR content."
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_37
+    required_values {
       key: "dynamic_color_aspects"
       value {
         bool_value: true
       }
     }
+  }
+}
+measurements {
+  key: "dynamic_color_aspects"
+  value {
+    description: "Is Dynamic Color Aspect supported."
+    measurement_type: MEASUREMENT_TYPE_BOOL
+    comparison: COMPARISON_EQUAL
+    proto_field_number: 3
+  }
+}
+test_configs {
+  key: ""
+  value {
+    description: "Default test config"
+    proto_field_number: 35
   }
 }

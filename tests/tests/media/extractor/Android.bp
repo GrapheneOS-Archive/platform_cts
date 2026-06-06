@@ -38,10 +38,6 @@ cc_test_library {
     ],
     header_libs: ["liblog_headers"],
     stl: "libc++_static",
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     gtest: false,
     sdk_version: "29",
 }
@@ -56,7 +52,7 @@ java_defaults {
     ],
     static_libs: [
         "android.media.extractor.flags-aconfig-java",
-        "cts-media-common",
+        "ctsmediav2common",
         "ctstestrunner-axt",
         "ctstestserver",
     ],
@@ -80,6 +76,7 @@ android_test {
     test_suites: [
         "cts",
         "general-tests",
+        "dts",
     ],
 }
 
@@ -92,5 +89,6 @@ android_test {
         "general-tests",
         "mcts-media",
         "mts-media",
+        "dts",
     ],
 }

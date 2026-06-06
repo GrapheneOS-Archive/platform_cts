@@ -33,6 +33,8 @@ public final class AnimatedImageActivity extends Activity {
 
         // AnimatedImageDrawable only animates if the screen is on, so ensure that the screen stays
         // on for the duration of the test.
+        setTurnScreenOn(true);
+        setShowWhenLocked(true);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 }

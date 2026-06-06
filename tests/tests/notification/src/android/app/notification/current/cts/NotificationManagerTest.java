@@ -23,9 +23,12 @@ import static android.app.Activity.RESULT_OK;
 import static android.app.AppOpsManager.MODE_ALLOWED;
 import static android.app.AppOpsManager.MODE_DEFAULT;
 import static android.app.AppOpsManager.MODE_ERRORED;
+import static android.app.Notification.BridgedNotificationMetadata;
+import static android.app.Notification.EXTRA_PREFER_SMALL_ICON;
 import static android.app.Notification.FLAG_FOREGROUND_SERVICE;
 import static android.app.Notification.FLAG_NO_CLEAR;
 import static android.app.Notification.FLAG_USER_INITIATED_JOB;
+import static android.app.NotificationChannel.NEWS_ID;
 import static android.app.NotificationManager.IMPORTANCE_DEFAULT;
 import static android.app.NotificationManager.IMPORTANCE_HIGH;
 import static android.app.NotificationManager.IMPORTANCE_LOW;
@@ -34,6 +37,8 @@ import static android.app.NotificationManager.IMPORTANCE_NONE;
 import static android.app.NotificationManager.IMPORTANCE_UNSPECIFIED;
 import static android.content.pm.PackageManager.FEATURE_LEANBACK;
 import static android.content.pm.PackageManager.FEATURE_WATCH;
+import static android.service.notification.Adjustment.KEY_TYPE;
+import static android.service.notification.Adjustment.TYPE_NEWS;
 import static android.service.notification.NotificationListenerService.META_DATA_DEFAULT_AUTOBIND;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -61,9 +66,9 @@ import android.app.role.RoleManager;
 import android.app.stubs.GetResultActivity;
 import android.app.stubs.R;
 import android.app.stubs.shared.FutureServiceConnection;
+import android.app.stubs.shared.NotificationHelper;
 import android.app.stubs.shared.NotificationHelper.SEARCH_TYPE;
 import android.app.stubs.shared.TestNotificationListener;
-import android.companion.Flags;
 import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
@@ -94,7 +99,9 @@ import android.platform.test.annotations.RequiresDevice;
 import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.provider.Settings;
+import android.service.notification.Adjustment;
 import android.service.notification.NotificationListenerService;
+import android.service.notification.NotificationListenerService.Ranking;
 import android.service.notification.StatusBarNotification;
 import android.util.ArrayMap;
 import android.util.Log;
@@ -109,6 +116,7 @@ import androidx.test.uiautomator.UiDevice;
 
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.multiuser.annotations.RequireRunNotOnVisibleBackgroundNonProfileUser;
+import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.ThrowingSupplier;
@@ -118,6 +126,8 @@ import com.android.test.notificationlistener.INLSControlService;
 import com.android.test.notificationlistener.INotificationUriAccessService;
 
 import com.google.common.base.Preconditions;
+
+import junit.framework.Assert;
 
 import org.junit.After;
 import org.junit.Before;
@@ -345,14 +355,9 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
 
         StatusBarNotification[] sbns = mNotificationManager.getActiveNotifications();
         for (StatusBarNotification sbn : sbns) {
-            final boolean expectAutogrouped;
-            if (android.service.notification.Flags.notificationForceGrouping()) {
-                expectAutogrouped = isAutogroupSummary(sbn.getNotification())
-                        || autoGroupedIds.contains(sbn.getId());
-            } else {
-                expectAutogrouped = isGroupSummary(sbn.getNotification())
-                        || autoGroupedIds.contains(sbn.getId());
-            }
+            final boolean expectAutogrouped = isAutogroupSummary(sbn.getNotification())
+                    || autoGroupedIds.contains(sbn.getId());
+
             if (expectAutogrouped) {
                 assertTrue(sbn.getKey() + " is unexpectedly not autogrouped",
                         sbn.getOverrideGroupKey() != null);
@@ -384,6 +389,26 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
             }
             // all notis should be in the same group
             assertEquals(expectedGroupKey, sbn.getGroupKey());
+        }
+    }
+
+    private void assertAllNonBridgedPostedNotificationsAutogrouped()
+            throws Exception {
+        String expectedGroupKey = null;
+
+        StatusBarNotification[] sbns = mNotificationManager.getActiveNotifications();
+        for (StatusBarNotification sbn : sbns) {
+            if (sbn.getNotification().getBridgedNotificationMetadata() == null) {
+                // all notis should be in a group determined by autogrouping
+                assertTrue(sbn.getOverrideGroupKey() != null);
+                if (expectedGroupKey == null) {
+                    expectedGroupKey = sbn.getGroupKey();
+                }
+                // all notis should be in the same group
+                assertEquals(expectedGroupKey, sbn.getGroupKey());
+            } else {
+                assertTrue(sbn.getOverrideGroupKey() == null);
+            }
         }
     }
 
@@ -1088,8 +1113,10 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
                 true);
         // wait for notification listener to get response
         notificationRankingLatch.await(500, TimeUnit.MILLISECONDS);
+        mListener = TestNotificationListener.getInstance();
+        assertNotNull(mListener);
         NotificationListenerService.RankingMap rankingMap = mListener.mRankingMap;
-        NotificationListenerService.Ranking outRanking = new NotificationListenerService.Ranking();
+        Ranking outRanking = new Ranking();
         for (String key : rankingMap.getOrderedKeys()) {
             if (key.contains(mListener.getPackageName())) {
                 rankingMap.getRanking(key, outRanking);
@@ -1104,6 +1131,8 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
                 false);
         // wait for notification listener to get response
         notificationRankingLatch.await(500, TimeUnit.MILLISECONDS);
+        mListener = TestNotificationListener.getInstance();
+        assertNotNull(mListener);
         rankingMap = mListener.mRankingMap;
         for (String key : rankingMap.getOrderedKeys()) {
             if (key.contains(mListener.getPackageName())) {
@@ -1345,9 +1374,11 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
         sendNotification(1, R.drawable.black);
         // wait for notification listener to receive notification
         postedLatch.await(500, TimeUnit.MILLISECONDS);
+        mListener = TestNotificationListener.getInstance();
+        assertNotNull(mListener);
         assertEquals(1, mListener.mPosted.size()); // apps targeting P receive notification
         NotificationListenerService.RankingMap rankingMap = mListener.mRankingMap;
-        NotificationListenerService.Ranking outRanking = new NotificationListenerService.Ranking();
+        Ranking outRanking = new Ranking();
         for (String key : rankingMap.getOrderedKeys()) {
             if (key.contains(mListener.getPackageName())) {
                 rankingMap.getRanking(key, outRanking);
@@ -1394,8 +1425,8 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
             // wait for notification listener to receive notification
             postedLatch.await(500, TimeUnit.MILLISECONDS);
             NotificationListenerService.RankingMap rankingMap = mListener.mRankingMap;
-            NotificationListenerService.Ranking outRanking =
-                    new NotificationListenerService.Ranking();
+            Ranking outRanking =
+                    new Ranking();
             for (String key : rankingMap.getOrderedKeys()) {
                 if (key.contains(mListener.getPackageName())) {
                     rankingMap.getRanking(key, outRanking);
@@ -1414,7 +1445,7 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
             rankingUpdateLatch.await(500, TimeUnit.MILLISECONDS);
 
             rankingMap = mListener.mRankingMap;
-            outRanking = new NotificationListenerService.Ranking();
+            outRanking = new Ranking();
             for (String key : rankingMap.getOrderedKeys()) {
                 if (key.contains(mListener.getPackageName())) {
                     assertFalse(outRanking.canShowBadge());
@@ -1444,8 +1475,8 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
         postedLatch.await(500, TimeUnit.MILLISECONDS);
 
         NotificationListenerService.RankingMap rankingMap = mListener.mRankingMap;
-        NotificationListenerService.Ranking outRanking =
-                new NotificationListenerService.Ranking();
+        Ranking outRanking =
+                new Ranking();
 
         StatusBarNotification sbn = mNotificationHelper.findPostedNotification(null, notificationId,
                 SEARCH_TYPE.POSTED);
@@ -1488,7 +1519,7 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
                         .build();
         mNotificationManager.notify(id, notification);
 
-        assertTrue(mNotificationHelper.isNotificationGone(id, SEARCH_TYPE.APP));
+        assertThat(mNotificationHelper.findPostedNotification(null, id, SEARCH_TYPE.APP)).isNull();
     }
 
     @Test
@@ -1726,6 +1757,31 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
         assertAllPostedNotificationsAutogrouped();
     }
 
+    @Test
+    @RequiresFlagsEnabled(android.app.Flags.FLAG_BRIDGED_NOTIFICATIONS)
+    public void testAutogrouping_noAutoGroupingBridgedNotifications() throws Exception {
+        assumeFalse(
+                "NotificationListeners do not support visible background users",
+                mUserHelper.isVisibleBackgroundUser());
+        InstrumentationRegistry.getInstrumentation().getUiAutomation().adoptShellPermissionIdentity(
+                "android.permission.POST_BRIDGED_NOTIFICATIONS");
+        mListener = mNotificationHelper.enableListener(STUB_PACKAGE_NAME);
+        assertNotNull(mListener);
+        CountDownLatch rerankLatch = mListener.setRankingUpdateCountDown(5);
+        CountDownLatch postingLatch = mListener.setPostedCountDown(5);
+        sendNotification(801, R.drawable.black);
+        sendNotification(802, R.drawable.blue);
+        sendNotification(803, R.drawable.yellow);
+        sendNotification(804, R.drawable.yellow);
+        sendNotification(805, null, false, R.drawable.blue, false, null, true);
+
+        // Wait until all the notifications, including the autogroup, are posted and grouped.
+        postingLatch.await(400, TimeUnit.MILLISECONDS);
+        rerankLatch.await(400, TimeUnit.MILLISECONDS);
+        assertNotificationCount(6);
+        assertAllNonBridgedPostedNotificationsAutogrouped();
+    }
+
     private void testAutogrouping_autogroupStaysUntilAllNotificationsCanceled_common(
             final int numExpectedUpdates) throws Exception {
         mListener = mNotificationHelper.enableListener(STUB_PACKAGE_NAME);
@@ -1765,13 +1821,6 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
     }
 
     @Test
-    @RequiresFlagsDisabled(com.android.server.notification.Flags.FLAG_AUTOGROUP_SUMMARY_ICON_UPDATE)
-    public void testAutogrouping_autogroupStaysUntilAllNotificationsCanceled() throws Exception {
-        testAutogrouping_autogroupStaysUntilAllNotificationsCanceled_common(1);
-    }
-
-    @Test
-    @RequiresFlagsEnabled(com.android.server.notification.Flags.FLAG_AUTOGROUP_SUMMARY_ICON_UPDATE)
     public void testAutogrouping_autogroupStaysUntilAllNotificationsCanceled_summaryUpdated()
             throws Exception {
         assumeFalse("NotificationListeners do not support visible background users",
@@ -1829,14 +1878,6 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
     }
 
     @Test
-    @RequiresFlagsDisabled(com.android.server.notification.Flags.FLAG_AUTOGROUP_SUMMARY_ICON_UPDATE)
-    public void testAutogrouping_autogroupStaysUntilAllNotificationsAddedToGroup()
-            throws Exception {
-        testAutogrouping_autogroupStaysUntilAllNotificationsAddedToGroup_common(1);
-    }
-
-    @Test
-    @RequiresFlagsEnabled(com.android.server.notification.Flags.FLAG_AUTOGROUP_SUMMARY_ICON_UPDATE)
     public void testAutogrouping_autogroupStaysUntilAllNotificationsAddedToGroup_summaryUpdated()
             throws Exception {
         assumeFalse("NotificationListeners do not support visible background users",
@@ -1847,14 +1888,18 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
     private void testAutogrouping_forceGrouping_common(boolean summaryOnly) throws Exception {
         mListener = mNotificationHelper.enableListener(STUB_PACKAGE_NAME);
         assertNotNull(mListener);
-        CountDownLatch postingLatch = mListener.setPostedCountDown(5);
-        CountDownLatch rerankLatch = mListener.setRankingUpdateCountDown(5);
+        final int numNotificationsInAutogroup = 5;
+        // Expect 2x number of posted callback because NMS will notify listeners
+        // when notifications were forced grouped through onNotificationPosted
+        final int numExpectedPostedCount = 2 * numNotificationsInAutogroup;
+        CountDownLatch postingLatch = mListener.setPostedCountDown(numExpectedPostedCount);
+        CountDownLatch rerankLatch;
 
         String testGroup = "testGroup";
-        sendNotification(910, testGroup, summaryOnly, R.drawable.black, false, null);
-        sendNotification(920, testGroup, summaryOnly, R.drawable.blue, false, null);
-        sendNotification(930, testGroup, summaryOnly, R.drawable.yellow, false, null);
-        sendNotification(940, testGroup, summaryOnly, R.drawable.yellow, false, null);
+        sendNotification(910, testGroup, summaryOnly, R.drawable.black, false, null, false);
+        sendNotification(920, testGroup, summaryOnly, R.drawable.blue, false, null, false);
+        sendNotification(930, testGroup, summaryOnly, R.drawable.yellow, false, null, false);
+        sendNotification(940, testGroup, summaryOnly, R.drawable.yellow, false, null, false);
 
         List<Integer> postedIds = new ArrayList<>();
         postedIds.add(910);
@@ -1864,8 +1909,7 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
 
         // Wait until all the notifications, including the autogroup, are posted and grouped.
         postingLatch.await(TIMEOUT_FORCE_REGROUP_MS, TimeUnit.MILLISECONDS);
-        rerankLatch.await(TIMEOUT_FORCE_REGROUP_MS, TimeUnit.MILLISECONDS);
-        assertNotificationCount(5);
+        assertNotificationCount(numNotificationsInAutogroup);
         assertAllPostedNotificationsAutogrouped();
 
         // Cancel all autogrouped notifications
@@ -1880,13 +1924,12 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
             assertAllPostedNotificationsAutogrouped();
         }
         // Autogroup summary should be canceled
-        postingLatch.await(400, TimeUnit.MILLISECONDS);
-        rerankLatch.await(400, TimeUnit.MILLISECONDS);
+        removedLatch = mListener.setRemovedCountDown(1);
+        removedLatch.await(400, TimeUnit.MILLISECONDS);
         assertNotificationCount(0);
     }
 
     @Test
-    @RequiresFlagsEnabled(android.service.notification.Flags.FLAG_NOTIFICATION_FORCE_GROUPING)
     public void testAutogrouping_groupWithoutSummary() throws Exception {
         assumeFalse("NotificationListeners do not support visible background users",
                 mUserHelper.isVisibleBackgroundUser());
@@ -1895,7 +1938,6 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.service.notification.Flags.FLAG_NOTIFICATION_FORCE_GROUPING)
     public void testAutogrouping_summaryWithoutChildren() throws Exception {
         assumeFalse("NotificationListeners do not support visible background users",
                 mUserHelper.isVisibleBackgroundUser());
@@ -1904,8 +1946,6 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({android.service.notification.Flags.FLAG_NOTIFICATION_FORCE_GROUPING,
-            com.android.server.notification.Flags.FLAG_NOTIFICATION_FORCE_GROUP_SINGLETONS})
     public void testAutogrouping_sparseGroups() throws Exception {
         assumeFalse("NotificationListeners do not support visible background users",
                 mUserHelper.isVisibleBackgroundUser());
@@ -1922,8 +1962,9 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
             CountDownLatch postingLatch = mListener.setPostedCountDown(2);
             CountDownLatch rerankLatch = mListener.setRankingUpdateCountDown(2);
             String testGroup = "testGroup " + i;
-            sendNotification(startId + i, testGroup, false, R.drawable.black, false, null);
-            sendNotification(startSummaryId + i, testGroup, true, R.drawable.blue, false, null);
+            sendNotification(startId + i, testGroup, false, R.drawable.black, false, null, false);
+            sendNotification(
+                    startSummaryId + i, testGroup, true, R.drawable.blue, false, null, false);
             postedIds.add(startId + i);
             postedSummaryIds.add(startSummaryId + i);
             postingLatch.await(400, TimeUnit.MILLISECONDS);
@@ -1965,8 +2006,6 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({android.service.notification.Flags.FLAG_NOTIFICATION_FORCE_GROUPING,
-            com.android.server.notification.Flags.FLAG_NOTIFICATION_FORCE_GROUP_SINGLETONS})
     public void testAutogrouping_sparseGroups_appCancelsRemovedSummary() throws Exception {
         assumeFalse("NotificationListeners do not support visible background users",
                 mUserHelper.isVisibleBackgroundUser());
@@ -1982,8 +2021,9 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
             CountDownLatch postingLatch = mListener.setPostedCountDown(2);
             CountDownLatch rerankLatch = mListener.setRankingUpdateCountDown(2);
             String testGroup = "testGroup " + i;
-            sendNotification(startId + i, testGroup, false, R.drawable.black, false, null);
-            sendNotification(startSummaryId + i, testGroup, true, R.drawable.blue, false, null);
+            sendNotification(startId + i, testGroup, false, R.drawable.black, false, null, false);
+            sendNotification(
+                    startSummaryId + i, testGroup, true, R.drawable.blue, false, null, false);
             postedSummaryIds.add(startSummaryId + i);
             postingLatch.await(400, TimeUnit.MILLISECONDS);
             rerankLatch.await(400, TimeUnit.MILLISECONDS);
@@ -2063,14 +2103,12 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
             assertOnlySomeNotificationsAutogrouped(postedIds);
         }
 
-        if (android.service.notification.Flags.notificationForceGrouping()) {
-            // post new group summary => avoid forced regrouping
-            int newGroupSummaryId = 999;
-            sendNotification(newGroupSummaryId, newGroup, true, R.drawable.yellow, false, null);
-            postingLatch.await(400, TimeUnit.MILLISECONDS);
-            rerankLatch.await(400, TimeUnit.MILLISECONDS);
-            assertNotificationCount(6);
-        }
+        // post new group summary => avoid forced regrouping
+        int newGroupSummaryId = 999;
+        sendNotification(newGroupSummaryId, newGroup, true, R.drawable.yellow, false, null, false);
+        postingLatch.await(400, TimeUnit.MILLISECONDS);
+        rerankLatch.await(400, TimeUnit.MILLISECONDS);
+        assertNotificationCount(6);
 
         // send a new non-grouped notification. since the autogroup summary still exists,
         // the notification should be added to it
@@ -2085,14 +2123,6 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
     }
 
     @Test
-    @RequiresFlagsDisabled(com.android.server.notification.Flags.FLAG_AUTOGROUP_SUMMARY_ICON_UPDATE)
-    public void testNewNotificationsAddedToAutogroup_ifOriginalNotificationsCanceled()
-            throws Exception {
-        testNewNotificationsAddedToAutogroup_ifOriginalNotificationsCanceled_common(1);
-    }
-
-    @Test
-    @RequiresFlagsEnabled(com.android.server.notification.Flags.FLAG_AUTOGROUP_SUMMARY_ICON_UPDATE)
     public void testNewNotificationsAddedToAutogroup_ifOriginalNotificationsCanceled_summaryUpdated()
             throws Exception {
         assumeFalse("NotificationListeners do not support visible background users",
@@ -3030,7 +3060,7 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
         assertEquals(1, mListener.mPosted.size());
 
         NotificationListenerService.RankingMap rankingMap = mListener.mRankingMap;
-        NotificationListenerService.Ranking outRanking = new NotificationListenerService.Ranking();
+        Ranking outRanking = new Ranking();
         for (String key : rankingMap.getOrderedKeys()) {
             if (key.contains(mListener.getPackageName())) {
                 rankingMap.getRanking(key, outRanking);
@@ -3365,20 +3395,6 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
                             "Non-user-set changes should not override user-set",
                             mNotificationManager.getEnabledNotificationListeners(),
                             hasItem(componentName));
-
-                    if (Flags.enableMedicalProfile()) {
-                        mNotificationManager.setNotificationPolicyAccessGranted(
-                                STUB_PACKAGE_NAME, true);
-                        assertTrue(
-                                mNotificationManager.isNotificationPolicyAccessGrantedForPackage(
-                                        STUB_PACKAGE_NAME));
-
-                        mNotificationManager.setNotificationPolicyAccessGranted(
-                                STUB_PACKAGE_NAME, false);
-                        assertFalse(
-                                mNotificationManager.isNotificationPolicyAccessGrantedForPackage(
-                                        STUB_PACKAGE_NAME));
-                    }
                 });
     }
 
@@ -3423,6 +3439,26 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
 
         assertEquals(NotificationListenerService.REASON_CHANNEL_REMOVED,
                 getCancellationReason(key));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.app.Flags.FLAG_PREFER_SMALL_ICON)
+    public void testPreferSmallIcon() throws Exception {
+        int id = 99;
+        Bundle extras = new Bundle();
+        extras.putBoolean(EXTRA_PREFER_SMALL_ICON, true);
+        final Notification notification =
+                new Notification.Builder(mContext, NOTIFICATION_CHANNEL_ID)
+                        .setSmallIcon(R.drawable.black)
+                        .setExtras(extras)
+                        .build();
+
+        mNotificationManager.notify(id, notification);
+        StatusBarNotification sbn =
+                mNotificationHelper.findPostedNotification(null, id, SEARCH_TYPE.APP);
+        assertNotNull(sbn);
+
+        assertTrue(sbn.getNotification().extras.getBoolean(Notification.EXTRA_PREFER_SMALL_ICON));
     }
 
     @Test
@@ -3586,7 +3622,6 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.Flags.FLAG_HIDE_STATUS_BAR_NOTIFICATION)
     public void testHideStatusBarNotification_noPermission() throws Exception {
         int id = 99;
 
@@ -3611,7 +3646,6 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.Flags.FLAG_HIDE_STATUS_BAR_NOTIFICATION)
     public void testHideStatusBarNotification_hasPermission() throws Exception {
         int id = 99;
 
@@ -3640,12 +3674,35 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
     }
 
     @Test
-    public void testNoPermission() throws Exception {
+    public void testNoPermission_basicNotification() {
+        testNoPermission(
+                7,
+                new Notification.Builder(mContext, NOTIFICATION_CHANNEL_ID)
+                        .setSmallIcon(R.drawable.black)
+                        .build());
+    }
+
+    @Test
+    public void testNoPermission_requestedOngoing() {
+        assertThat(mContext.checkSelfPermission(Manifest.permission.POST_PROMOTED_NOTIFICATIONS))
+                .isEqualTo(PackageManager.PERMISSION_GRANTED);
+
+        testNoPermission(
+                8,
+                new Notification.Builder(mContext, NOTIFICATION_CHANNEL_ID)
+                        .setSmallIcon(R.drawable.black)
+                        .setContentTitle("Knock knock")
+                        .setContentText("Who's there?")
+                        .setOngoing(true)
+                        .setRequestPromotedOngoing(true)
+                        .build());
+    }
+
+    private void testNoPermission(int id, Notification notification) {
         assumeFalse(
                 "Permission for POST_NOTIFICATIONS is always granted on TV and cannot be revoked",
                 mPackageManager.hasSystemFeature(FEATURE_LEANBACK));
 
-        int id = 7;
         SystemUtil.runWithShellPermissionIdentity(
                 () -> mContext.getSystemService(PermissionManager.class)
                         .revokePostNotificationPermissionWithoutKillForTest(
@@ -3654,13 +3711,64 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
                 REVOKE_POST_NOTIFICATIONS_WITHOUT_KILL,
                 REVOKE_RUNTIME_PERMISSIONS);
 
+        mNotificationManager.notify(id, notification);
+
+        assertThat(mNotificationHelper.findPostedNotification(null, id, SEARCH_TYPE.APP)).isNull();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.app.Flags.FLAG_BRIDGED_NOTIFICATIONS)
+    public void testSetBridgedNotificationMetadata_noPermission() throws Exception {
+        int id = 99;
+
+        Icon icon = Icon.createWithBitmap(Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888));
+        BridgedNotificationMetadata metadata =
+                new BridgedNotificationMetadata(
+                        "test_display_name",
+                        "test_package",
+                        "test_channel_id",
+                        icon);
         final Notification notification =
                 new Notification.Builder(mContext, NOTIFICATION_CHANNEL_ID)
                         .setSmallIcon(R.drawable.black)
+                        .setBridgedNotificationMetadata(metadata)
                         .build();
         mNotificationManager.notify(id, notification);
 
-        assertTrue(mNotificationHelper.isNotificationGone(id, SEARCH_TYPE.APP));
+        StatusBarNotification sbn =
+                mNotificationHelper.findPostedNotification(null, id, SEARCH_TYPE.APP);
+        assertNotNull(sbn);
+
+        assertTrue(sbn.getNotification().getBridgedNotificationMetadata() == null);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.app.Flags.FLAG_BRIDGED_NOTIFICATIONS)
+    public void testSetBridgedNotificationMetadata_hasPermission() throws Exception {
+        int id = 99;
+
+        Icon icon = Icon.createWithBitmap(Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888));
+        BridgedNotificationMetadata metadata =
+                new BridgedNotificationMetadata(
+                        "test_display_name",
+                        "test_package",
+                        "test_channel_id",
+                        icon);
+        SystemUtil.runWithShellPermissionIdentity(
+                () -> {
+                    final Notification notification =
+                            new Notification.Builder(mContext, NOTIFICATION_CHANNEL_ID)
+                                    .setSmallIcon(R.drawable.black)
+                                    .setBridgedNotificationMetadata(metadata)
+                                    .build();
+                    mNotificationManager.notify(id, notification);
+                    StatusBarNotification sbn =
+                            mNotificationHelper.findPostedNotification(null, id, SEARCH_TYPE.APP);
+                    assertNotNull(sbn);
+
+                    assertTrue(sbn.getNotification().getBridgedNotificationMetadata() != null);
+                },
+                android.Manifest.permission.POST_BRIDGED_NOTIFICATIONS);
     }
 
     @Test
@@ -3696,7 +3804,7 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
                 SEARCH_TYPE.POSTED);
 
         NotificationListenerService.RankingMap rankingMap = mListener.mRankingMap;
-        NotificationListenerService.Ranking outRanking = new NotificationListenerService.Ranking();
+        Ranking outRanking = new Ranking();
 
         rankingMap.getRanking(lowSbn.getKey(), outRanking);
         assertFalse(outRanking.isAmbient());
@@ -3948,8 +4056,6 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
 
     @Test
     @RequiresFlagsEnabled({
-        android.app.Flags.FLAG_API_RICH_ONGOING,
-        android.app.Flags.FLAG_UI_RICH_ONGOING,
         android.app.Flags.FLAG_API_RICH_ONGOING_PERMISSION
     })
     public void testCanPostPromotedNotifications_apiEnabled() {
@@ -3957,10 +4063,6 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        android.app.Flags.FLAG_API_RICH_ONGOING,
-        android.app.Flags.FLAG_UI_RICH_ONGOING
-    })
     @RequiresFlagsDisabled({android.app.Flags.FLAG_API_RICH_ONGOING_PERMISSION})
     public void testCanPostPromotedNotifications_preApiEnabled() {
         verifyCanPostPromotedNotifications();
@@ -3991,6 +4093,63 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
             });
         }
     }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.service.notification.NotificationListenerService#getActiveNotifications",
+                "android.service.notification.NotificationListenerService#getCurrentRanking",
+                "android.service.notification.NotificationAssistantService#adjustNotification"
+            })
+    public void testListenerCanSeeClassifiedNotifications() throws Exception {
+        FutureServiceConnection pressureService00 = bindServiceConnection(PRESSURE_SERVICE_00);
+        EventCallback callback = new EventCallback();
+        int notificationId1 = 6007;
+
+        mListener = mNotificationHelper.enableListener(STUB_PACKAGE_NAME);
+        assertNotNull(mListener);
+        mListener.addTestPackage(PRESSURE_APP_00);
+        mAssistant = mNotificationHelper.enableAssistant(STUB_PACKAGE_NAME);
+        assertNotNull(mAssistant);
+
+        SystemUtil.runWithShellPermissionIdentity(() ->
+                mNotificationManager.setAssistantAdjustmentKeyTypeState(TYPE_NEWS, true));
+        try {
+            CountDownLatch postedLatch = mListener.setPostedCountDown(1);
+            sendMessage(pressureService00, notificationId1, callback);
+            postedLatch.await(POST_TIMEOUT, TimeUnit.MILLISECONDS);
+            StatusBarNotification preClassification = mNotificationHelper.findPostedNotification(
+                    null, notificationId1, NotificationHelper.SEARCH_TYPE.POSTED);
+            assertThat(preClassification).isNotNull();
+
+            Bundle signals = new Bundle();
+            signals.putInt(KEY_TYPE, Adjustment.TYPE_NEWS);
+            Adjustment adjustment = new Adjustment(preClassification.getPackageName(),
+                    preClassification.getKey(), signals, "", preClassification.getUser());
+
+            CountDownLatch rankingUpdateLatch = mListener.setRankingUpdateCountDown(1);
+            mAssistant.adjustNotification(adjustment);
+            rankingUpdateLatch.await(1000, TimeUnit.MILLISECONDS);
+
+            StatusBarNotification sbn = mNotificationHelper.findPostedNotification(
+                    null, notificationId1, SEARCH_TYPE.LISTENER);
+            assertThat(sbn).isNotNull();
+            Ranking ranking = mNotificationHelper.findPostedNotificationRanking(
+                    sbn.getKey(), SEARCH_TYPE.LISTENER);
+            assertThat(ranking).isNotNull();
+
+            Assert.assertEquals(NEWS_ID, ranking.getChannel().getId());
+        } finally {
+            SystemUtil.runWithShellPermissionIdentity(() ->
+                    mNotificationManager.setAssistantAdjustmentKeyTypeState(TYPE_NEWS, false));
+            sendCancelAll(pressureService00, callback);
+            mContext.unbindService(pressureService00);
+            if (mListener != null) {
+                mListener.removeTestPackage(PRESSURE_APP_00);
+            }
+        }
+    }
+
 
     private static class EventCallback extends Handler {
         private static final int BROADCAST_RECEIVED = 1;

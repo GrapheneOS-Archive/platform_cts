@@ -23,6 +23,7 @@ import android.app.NotificationManager;
 import android.app.Service;
 import android.app.WallpaperManager;
 import android.app.admin.DevicePolicyManager;
+import android.app.supervision.SupervisionManager;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothManager;
 import android.content.BroadcastReceiver;
@@ -128,7 +129,12 @@ import com.android.eventlib.premade.EventLibService;
                     frameworkClass = MediaProjectionManager.class,
                     constructor =
                             "context.getSystemService(android.media.projection."
-                                    + "MediaProjectionManager.class)")
+                                    + "MediaProjectionManager.class)"),
+            @FrameworkClass(
+                    frameworkClass = SupervisionManager.class,
+                    constructor =
+                            "context.getSystemService(android.app.supervision."
+                                    + "SupervisionManager.class)")
         })
 public final class TestAppAppComponentFactory extends AppComponentFactory {
 
@@ -225,6 +231,31 @@ public final class TestAppAppComponentFactory extends AppComponentFactory {
                 return super.instantiateService(
                         classLoader,
                         BaseTestAppCredentialProviderService.class.getName(),
+                        intent);
+            }
+
+            if (className.endsWith("NonPccContentRestrictionAppService")) {
+                Log.d(LOG_TAG, "Service class (" + className
+                        + ") not found, routing to BaseTestNonPccContentRestrictionAppService");
+                return super.instantiateService(
+                        classLoader,
+                        BaseTestNonPccContentRestrictionAppService.class.getName(),
+                        intent);
+            }
+            if (className.endsWith("ContentRestrictionAppService")) {
+                Log.d(LOG_TAG, "Service class (" + className
+                        + ") not found, routing to BaseTestContentRestrictionAppService");
+                return super.instantiateService(
+                        classLoader,
+                        BaseTestContentRestrictionAppService.class.getName(),
+                        intent);
+            }
+            if (className.endsWith("SupervisionAppService")) {
+                Log.d(LOG_TAG, "Service class (" + className
+                        + ") not found, routing to TestSupervisionAppService");
+                return super.instantiateService(
+                        classLoader,
+                        BaseTestSupervisionAppService.class.getName(),
                         intent);
             }
 

@@ -21,13 +21,19 @@ android_test {
     team: "trendy_team_bluetooth",
     defaults: ["cts_defaults"],
     static_libs: [
+        "androidx.core_core-ktx",
         "androidx.test.espresso.intents",
         "androidx.test.rules",
-        "bluetooth_exported_flags_java_lib",
+        "android.companion.flags-aconfig-java",
         "bluetooth-test-util-lib",
-        "compatibility-device-util-axt",
+        "bluetooth_exported_flags_java_lib",
+        "compatibility-device-util-axt-minus-dexmaker",
         "ctstestrunner-axt",
         "flag-junit",
+        "kotlin-test",
+        "mockito-kotlin2",
+        "mockito-target-inline",
+        "bedstead",
         "PlatformProperties",
     ],
     libs: [
@@ -35,10 +41,11 @@ android_test {
         "android.test.runner.stubs.system",
         "framework-bluetooth.stubs.module_lib",
     ],
-    srcs: [
-        "src/**/*.java",
-        "src/**/*.kt",
+    compile_multilib: "both",
+    jni_libs: [
+        "libdexmakerjvmtiagent",
     ],
+    srcs: ["src/**/*.kt"],
     // Allows access to system apis
     platform_apis: true,
     // Tag this module as a cts test artifact
@@ -51,4 +58,5 @@ android_test {
     ],
     min_sdk_version: "Tiramisu",
     sdk_version: "module_current",
+    enable_static_aconfig_pb: true,
 }

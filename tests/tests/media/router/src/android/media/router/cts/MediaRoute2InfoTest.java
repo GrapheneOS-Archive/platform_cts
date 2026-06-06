@@ -402,7 +402,6 @@ public class MediaRoute2InfoTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     public void testSetRequiredPermissionsWithOnePermissionSet() {
         MediaRoute2Info routeInfo =
                 new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
@@ -415,7 +414,6 @@ public class MediaRoute2InfoTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     public void testSetRequiredPermissionsWithMultiplePermissionSets() {
         MediaRoute2Info routeInfo =
                 new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
@@ -428,7 +426,6 @@ public class MediaRoute2InfoTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     public void testEqualsAndHashCodeWithSetRequiredPermissions() {
         MediaRoute2Info routeWithRequiredPermissions =
                 new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
@@ -445,7 +442,6 @@ public class MediaRoute2InfoTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     public void testSetVisibilityRestricted_allowPrivilegedPackages() {
         MediaRoute2Info route =
                 new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
@@ -463,7 +459,6 @@ public class MediaRoute2InfoTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     public void testSetVisibilityRestricted_doNotAllowPrivilegedPackages() {
         MediaRoute2Info route =
                 new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
@@ -481,7 +476,6 @@ public class MediaRoute2InfoTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     public void testSetVisibilityRestricted_allowPrivilegedPackages_parcelAndUnparcel() {
         MediaRoute2Info routeToParcel =
                 new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
@@ -504,7 +498,6 @@ public class MediaRoute2InfoTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ROUTE_VISIBILITY_CONTROL_API)
     public void testEqualsAndHashCodeWithPrivilegedPackagesVisibility() {
         MediaRoute2Info allowsPrivilegedPackages =
                 new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
@@ -519,6 +512,97 @@ public class MediaRoute2InfoTest {
         assertThat(allowsPrivilegedPackages).isNotEqualTo(doesNotAllowPrivilegedPackages);
         assertThat(allowsPrivilegedPackages.hashCode())
                 .isNotEqualTo(doesNotAllowPrivilegedPackages.hashCode());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
+    public void getSupportedRoutingTypes_default() {
+        MediaRoute2Info routeInfo =
+                new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
+                        .addFeature(TEST_ROUTE_TYPE_0)
+                        .build();
+        assertThat(routeInfo.getSupportedRoutingTypes())
+                .containsExactly(MediaRoute2Info.ROUTING_TYPE_REMOTE);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
+    public void setSupportedRoutingTypes() {
+        Set<Integer> routingTypes =
+                Set.of(
+                        MediaRoute2Info.ROUTING_TYPE_AUDIO_PROJECTION,
+                        MediaRoute2Info.ROUTING_TYPE_DISPLAY_MIRRORING);
+        MediaRoute2Info routeInfo =
+                new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
+                        .addFeature(TEST_ROUTE_TYPE_0)
+                        .setSupportedRoutingTypes(routingTypes)
+                        .build();
+        assertThat(routeInfo.getSupportedRoutingTypes()).isEqualTo(routingTypes);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
+    public void setSupportedRoutingTypes_withEmptySet_throwsIAE() {
+        MediaRoute2Info.Builder builder = new MediaRoute2Info.Builder(TEST_ID, TEST_NAME);
+        assertThrows(
+                IllegalArgumentException.class, () -> builder.setSupportedRoutingTypes(Set.of()));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
+    public void setSupportedRoutingTypes_withInvalidValue_throwsIAE() {
+        MediaRoute2Info.Builder builder = new MediaRoute2Info.Builder(TEST_ID, TEST_NAME);
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> builder.setSupportedRoutingTypes(Set.of(12345)));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
+    public void parcelingAndUnParceling_withSupportedRoutingTypes() {
+        Set<Integer> routingTypes =
+                Set.of(
+                        MediaRoute2Info.ROUTING_TYPE_AUDIO_PROJECTION,
+                        MediaRoute2Info.ROUTING_TYPE_DISPLAY_MIRRORING);
+        MediaRoute2Info routeInfo =
+                new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
+                        .addFeature(TEST_ROUTE_TYPE_0)
+                        .setSupportedRoutingTypes(routingTypes)
+                        .build();
+
+        Parcel parcel = Parcel.obtain();
+        parcel.writeParcelable(routeInfo, 0);
+        parcel.setDataPosition(0);
+
+        MediaRoute2Info routeInfoFromParcel = parcel.readParcelable(null, MediaRoute2Info.class);
+        assertThat(routeInfoFromParcel.getSupportedRoutingTypes()).isEqualTo(routingTypes);
+        parcel.recycle();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
+    public void equalsAndHashCode_withSupportedRoutingTypes() {
+        MediaRoute2Info route1 =
+                new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
+                        .addFeature(TEST_ROUTE_TYPE_0)
+                        .setSupportedRoutingTypes(Set.of(MediaRoute2Info.ROUTING_TYPE_REMOTE))
+                        .build();
+        MediaRoute2Info route2 =
+                new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
+                        .addFeature(TEST_ROUTE_TYPE_0)
+                        .setSupportedRoutingTypes(Set.of(MediaRoute2Info.ROUTING_TYPE_REMOTE))
+                        .build();
+        MediaRoute2Info route3 =
+                new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
+                        .addFeature(TEST_ROUTE_TYPE_0)
+                        .setSupportedRoutingTypes(
+                                Set.of(MediaRoute2Info.ROUTING_TYPE_AUDIO_PROJECTION))
+                        .build();
+
+        assertThat(route1).isEqualTo(route2);
+        assertThat(route1.hashCode()).isEqualTo(route2.hashCode());
+        assertThat(route1).isNotEqualTo(route3);
+        assertThat(route1.hashCode()).isNotEqualTo(route3.hashCode());
     }
 
     @Test
@@ -537,5 +621,113 @@ public class MediaRoute2InfoTest {
                         .setDeduplicationIds(TEST_DEDUPLICATION_IDS)
                         .build();
         assertThat(routeInfo.describeContents()).isEqualTo(0);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DEVICE_MANUFACTURER_AND_MODEL_INFO)
+    @Test
+    public void testManufacturerAndModelInfo_withNullValues() {
+        MediaRoute2Info original =
+                new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
+                        .addFeature(TEST_ROUTE_TYPE_0)
+                        .build();
+
+        MediaRoute2Info copy = new MediaRoute2Info.Builder(original).build();
+        Parcel parcel = Parcel.obtain();
+        parcel.writeParcelable(original, 0);
+        parcel.setDataPosition(0);
+        MediaRoute2Info fromParcel =
+                parcel.readParcelable(/* loader= */ null, MediaRoute2Info.class);
+        parcel.recycle();
+
+        assertThat(original.getDeviceManufacturer()).isNull();
+        assertThat(original.getDeviceModel()).isNull();
+        assertThat(copy.getDeviceManufacturer()).isNull();
+        assertThat(copy.getDeviceModel()).isNull();
+        assertThat(fromParcel.getDeviceManufacturer()).isNull();
+        assertThat(fromParcel.getDeviceModel()).isNull();
+        assertThat(original).isEqualTo(copy);
+        assertThat(original).isEqualTo(fromParcel);
+        assertThat(original.hashCode()).isEqualTo(copy.hashCode());
+        assertThat(original.hashCode()).isEqualTo(fromParcel.hashCode());
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DEVICE_MANUFACTURER_AND_MODEL_INFO)
+    @Test
+    public void testManufacturerAndModelInfo_parcelling() {
+        String manufacturer = "test_manufacturer";
+        String model = "test_model";
+        MediaRoute2Info original =
+                new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
+                        .addFeature(TEST_ROUTE_TYPE_0)
+                        .setDeviceManufacturer(manufacturer)
+                        .setDeviceModel(model)
+                        .build();
+
+        Parcel parcel = Parcel.obtain();
+        parcel.writeParcelable(original, 0);
+        parcel.setDataPosition(0);
+        MediaRoute2Info fromParcel =
+                parcel.readParcelable(/* loader= */ null, MediaRoute2Info.class);
+        parcel.recycle();
+
+        assertThat(original.getDeviceManufacturer()).isEqualTo(manufacturer);
+        assertThat(original.getDeviceModel()).isEqualTo(model);
+        assertThat(fromParcel.getDeviceManufacturer()).isEqualTo(manufacturer);
+        assertThat(fromParcel.getDeviceModel()).isEqualTo(model);
+        assertThat(original).isEqualTo(fromParcel);
+        assertThat(original.hashCode()).isEqualTo(fromParcel.hashCode());
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DEVICE_MANUFACTURER_AND_MODEL_INFO)
+    @Test
+    public void testManufacturerAndModelInfo_copying() {
+        String manufacturer = "test_manufacturer";
+        String model = "test_model";
+        MediaRoute2Info original =
+                new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
+                        .addFeature(TEST_ROUTE_TYPE_0)
+                        .setDeviceManufacturer(manufacturer)
+                        .setDeviceModel(model)
+                        .build();
+
+        MediaRoute2Info copy = new MediaRoute2Info.Builder(original).build();
+        Parcel parcel = Parcel.obtain();
+        parcel.writeParcelable(original, 0);
+        parcel.setDataPosition(0);
+        parcel.recycle();
+
+        assertThat(original.getDeviceManufacturer()).isEqualTo(manufacturer);
+        assertThat(original.getDeviceModel()).isEqualTo(model);
+        assertThat(copy.getDeviceManufacturer()).isEqualTo(manufacturer);
+        assertThat(copy.getDeviceModel()).isEqualTo(model);
+        assertThat(original).isEqualTo(copy);
+        assertThat(original.hashCode()).isEqualTo(copy.hashCode());
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DEVICE_MANUFACTURER_AND_MODEL_INFO)
+    @Test
+    public void testManufacturerAndModelInfo_inequality() {
+        String manufacturer = "test_manufacturer";
+        String model = "test_model";
+        MediaRoute2Info original =
+                new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
+                        .addFeature(TEST_ROUTE_TYPE_0)
+                        .setDeviceManufacturer(manufacturer)
+                        .setDeviceModel(model)
+                        .build();
+
+        MediaRoute2Info withChangedManufacturer =
+                new MediaRoute2Info.Builder(original)
+                        .setDeviceManufacturer("a real manufacturer")
+                        .build();
+        MediaRoute2Info withChangedModel =
+                new MediaRoute2Info.Builder(original).setDeviceModel("a real model").build();
+
+        assertThat(original).isNotEqualTo(withChangedManufacturer);
+        assertThat(original.hashCode()).isNotEqualTo(withChangedManufacturer.hashCode());
+        assertThat(original).isNotEqualTo(withChangedModel);
+        assertThat(original.hashCode()).isNotEqualTo(withChangedModel.hashCode());
+        assertThat(withChangedModel).isNotEqualTo(withChangedManufacturer);
+        assertThat(withChangedModel.hashCode()).isNotEqualTo(withChangedManufacturer.hashCode());
     }
 }

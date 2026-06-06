@@ -28,6 +28,7 @@
     <uses-permission android:name="android.permission.DUMP"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.MANAGE_DISPLAYS" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
     <uses-permission android:name="android.permission.READ_LOGS"/>
@@ -39,6 +40,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application android:label="CtsWindowManagerDeviceTestCases"
+                 android:name="android.server.wm.app.TestApplication"
                  android:requestLegacyExternalStorage="true"
                  android:enableOnBackInvokedCallback="false"
                  android:testOnly="true">
@@ -73,8 +75,10 @@
         <activity android:name="android.server.wm.activity.lifecycle.ActivityLifecycleClientTestBase$TranslucentCallbackTrackingActivity"
              android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
 
+        <!-- The "android:configChanges:screenSize|density"below is to prevent activity recreation
+             during tests on AAOS builds. -->
         <activity android:name="android.server.wm.activity.lifecycle.ActivityLifecycleClientTestBase$ShowWhenLockedCallbackTrackingActivity"
-                  android:configChanges="keyboard|keyboardHidden|navigation" />
+                  android:configChanges="screenSize|density|keyboard|keyboardHidden|navigation" />
 
         <activity android:name="android.server.wm.activity.lifecycle.ActivityLifecycleClientTestBase$SecondProcessCallbackTrackingActivity"
              android:process=":SecondProcess"
@@ -101,13 +105,6 @@
              android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
              android:supportsPictureInPicture="true"/>
 
-        <activity android:name="android.server.wm.activity.lifecycle.ActivityLifecycleClientTestBase$AlwaysFocusablePipActivity"
-             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
-             android:resizeableActivity="false"
-             android:supportsPictureInPicture="true"
-             androidprv:alwaysFocusable="true"
-             android:exported="true"/>
-
         <activity android:name="android.server.wm.activity.lifecycle.ActivityLifecycleClientTestBase$SlowActivity"/>
 
         <activity android:name="android.server.wm.activity.lifecycle.ActivityLifecycleClientTestBase$NoDisplayActivity"
@@ -128,12 +125,40 @@
 
         <activity android:name="android.server.wm.activity.lifecycle.ActivityLifecycleLegacySplitScreenTests$ShowImeActivity"/>
 
+        <activity android:name="android.server.wm.activity.lifecycle.ActivityLifecycleTests$NoRecreateFirstActivity"
+             android:configChanges="allKnown"/>
+        <activity android:name="android.server.wm.activity.lifecycle.ActivityLifecycleTests$NoRecreateCallbackTrackingActivity"
+             android:configChanges="allKnown"/>
+        <activity android:name="android.server.wm.activity.lifecycle.ActivityLifecycleTests$NoRecreateSingleTopActivity"
+             android:launchMode="singleTop"
+             android:configChanges="allKnown"/>
+        <activity android:name="android.server.wm.activity.lifecycle.ActivityLifecycleTests$NoRecreateNoDisplayActivity"
+             android:theme="@android:style/Theme.NoDisplay"
+             android:configChanges="allKnown"/>
+        <activity android:name="android.server.wm.activity.lifecycle.ActivityLifecycleTests$NoRecreateResultActivity"
+             android:configChanges="allKnown"/>
+        <activity android:name="android.server.wm.activity.lifecycle.ActivityLifecycleTests$NoRecreateLaunchForResultActivity"
+             android:configChanges="allKnown"/>
+        <activity android:name="android.server.wm.activity.lifecycle.ActivityLifecycleTests$NoRecreateTranslucentCallbackTrackingActivity"
+             android:theme="@android:style/Theme.Translucent.NoTitleBar"
+             android:configChanges="allKnown"/>
+        <activity android:name="android.server.wm.activity.lifecycle.ActivityLifecycleTests$NoRecreateTranslucentActivity"
+             android:theme="@android:style/Theme.Translucent.NoTitleBar"
+             android:configChanges="allKnown"/>
+        <activity android:name="android.server.wm.activity.lifecycle.ActivityLifecycleTests$NoRecreateLaunchForwardResultActivity"
+             android:configChanges="allKnown"/>
+
         <activity android:name="android.server.wm.activity.lifecycle.ActivityLifecycleTopResumedStateTests$NoRelaunchCallbackTrackingActivity"
             android:resizeableActivity="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|colorMode|density|touchscreen|keyboard|keyboardHidden|navigation"/>
 
         <activity android:name="android.server.wm.multidisplay.MultiDisplayActivityLaunchTests$ImmediateLaunchTestActivity"
              android:allowEmbedded="true"/>
+
+        <activity android:name="android.server.wm.ime.ImeWindowChangeGlobalTouchModeTests$ImeTestActivity"
+            android:resizeableActivity="true"
+            android:theme="@style/no_starting_window"
+            android:configChanges="allKnown"/>
 
         <activity android:name="android.server.wm.ime.MultiDisplayImeTests$ImeTestActivity"
              android:resizeableActivity="true"
@@ -226,6 +251,8 @@
 
         <!--intent tests-->
         <activity android:name="android.server.wm.intent.Activities$RegularActivity"/>
+        <activity android:name="android.server.wm.intent.Activities$HandleConfigRegularActivity"
+            android:configChanges="allKnown" />
         <activity android:name="android.server.wm.intent.Activities$SingleTopActivity"
              android:launchMode="singleTop"/>
         <activity android:name="android.server.wm.intent.Activities$SingleInstanceActivity"
@@ -400,7 +427,11 @@
 
         <activity android:name="android.server.wm.insets.DecorInsetTestsBase$TestActivity"
                   android:label="DecorInsetTestsBase.TestActivity"
-                  android:exported="true"/>
+                  android:exported="true">
+            <property
+                android:name="android.window.PROPERTY_COMPAT_ALLOW_SAFE_REGION_LETTERBOXING"
+                android:value="false"/>
+        </activity>
 
         <activity android:name="android.server.wm.draganddrop.DragDropTest$SoftwareCanvasDragDropActivity"
             android:screenOrientation="locked"
@@ -422,7 +453,11 @@
 
         <activity android:name="android.server.wm.window.WindowPolicyTests$PortraitTestActivity"
                   android:configChanges="resourcesUnused"
-                  android:screenOrientation="portrait"/>
+                  android:screenOrientation="portrait">
+            <property
+                android:name="android.window.PROPERTY_COMPAT_ALLOW_SAFE_REGION_LETTERBOXING"
+                android:value="false"/>
+        </activity>
 
         <activity android:name="android.server.wm.window.WindowPolicyTests$LandscapeTestActivity"
                   android:configChanges="resourcesUnused"
@@ -477,7 +512,11 @@
 
         <activity android:name="android.server.wm.animations.ActivityTransitionTests$LauncherActivity"
             android:theme="@style/Theme.TranslucentBars"
-            android:fitsSystemWindows="true" />
+            android:fitsSystemWindows="true">
+            <property
+                android:name="android.window.PROPERTY_COMPAT_ALLOW_SAFE_REGION_LETTERBOXING"
+                android:value="false" />
+        </activity>
 
         <activity android:name="android.server.wm.animations.ActivityTransitionTests$TransitionActivity"/>
 
@@ -676,9 +715,12 @@
                 android:name="android.window.PROPERTY_COMPAT_ALLOW_SAFE_REGION_LETTERBOXING"
                 android:value="false" />
         </activity>
+        <!-- The android:configChanges below is to prevent activity recreation
+             during tests on AAOS builds. -->
         <activity android:name="android.server.wm.backnavigation.BackNavigationActivity"
                   android:enableOnBackInvokedCallback="true"
-                  android:exported="true"/>
+                  android:exported="true"
+                  android:configChanges="screenSize|density"/>
         <activity android:name="android.server.wm.backnavigation.OptOutBackNavigationActivity"
             android:enableOnBackInvokedCallback="false"
             android:exported="true"/>
@@ -693,6 +735,7 @@
         <activity android:name="android.server.wm.backnavigation.BackGestureInvokedTest$BackInvokedActivity"
                   android:label="BackInvokedActivity"
                   android:enableOnBackInvokedCallback="true"
+                  android:screenOrientation="locked"
                   android:exported="true" />
         <activity android:name="android.server.wm.backnavigation.BackGestureInvokedTest$NewTaskActivity"
                   android:enableOnBackInvokedCallback="true"

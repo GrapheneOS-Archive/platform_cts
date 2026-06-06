@@ -1,12 +1,10 @@
 # Bug component: 1084732
 #
-# Please CC android-hardware-security on all bugs.
+# Please CC hwtrust@ on all bugs.
 # EMEA
 cvlasov@google.com
-drysdale@google.com
 
 # US
 jbires@google.com
 kwadhera@google.com
 sethmo@google.com
-swillden@google.com

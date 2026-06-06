@@ -27,6 +27,7 @@ java_library {
     srcs: [
         "src/**/*.java",
         "aidl/**/*.aidl",
+        ":framework-telecom-aidl-export-sources",
     ],
     aidl: {
         local_include_dirs: ["aidl/"],
@@ -40,5 +41,13 @@ java_library {
         "ctstestrunner-axt",
         "compatibility-device-util-axt",
         "androidx.test.uiautomator_uiautomator",
+    ],
+    visibility: [
+        "//cts/tests/tests/telecom:__subpackages__",
+        "//cts/tests/tests/telecom-apps:__subpackages__",
+        "//cts/tests/tests/telecom-cuj:__subpackages__",
+        "//cts/tests/tests/telecom2",
+        "//cts/tests/tests/telecom3",
+        "//packages/modules/Telephony:__subpackages__",
     ],
 }

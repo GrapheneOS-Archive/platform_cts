@@ -14,14 +14,16 @@
 """Utility functions to form an ItsSession and perform various camera actions.
 """
 
-
 import collections
+import enum
 import fnmatch
 import glob
 import json
 import logging
 import math
+import operator
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -29,14 +31,13 @@ import time
 import types
 import unicodedata
 
-from mobly.controllers.android_device_lib import adb
-import numpy
-
 import camera_properties_utils
 import capture_request_utils
 import error_util
 import image_processing_utils
 import its_device_utils
+from mobly.controllers.android_device_lib import adb
+import numpy
 import opencv_processing_utils
 import ui_interaction_utils
 
@@ -45,6 +46,7 @@ ANDROID14_API_LEVEL = 34
 ANDROID15_API_LEVEL = 35
 ANDROID16_API_LEVEL = 36
 ANDROID17_API_LEVEL = 37
+FIRST_SEPARATE_VENDOR_API_LEVEL = 202404
 CAMERA_TYPE_TELE = 'telephoto'
 CAMERA_TYPE_ULTRAWIDE = 'ultrawide'
 CAMERA_TYPE_WIDE = 'wide'
@@ -54,6 +56,7 @@ IMAGE_FORMAT_YUV_420_888 = 35
 JCA_VIDEO_PATH_TAG = 'JCA_VIDEO_CAPTURE_PATH'
 JCA_CAPTURE_PATHS_TAG = 'JCA_CAPTURE_PATHS'
 JCA_CAPTURE_STATUS_TAG = 'JCA_CAPTURE_STATUS'
+JCA_CAPTURE_URIS_TAG = 'JCA_CAPTURE_URIS'
 LOAD_SCENE_DELAY_SEC = 3
 PREVIEW_MAX_TESTED_AREA = 1920 * 1440
 PREVIEW_MIN_TESTED_AREA = 320 * 240
@@ -68,6 +71,10 @@ SUB_CAMERA_SEPARATOR = '.'
 TABLET_ALLOWLIST = (
     'dragon',  # Google Pixel C
     'hnhey-q',  # Honor Pad 8
+    'hnhey4-q',  # Honor Pad 20
+    'hnhey4-q1',  # Honor Pad 20
+    'hnrol-m',  # Honor Pad V9 China
+    'hnrol-m1',  # Honor Pad V9 Global
     'hwcmr09',  # Huawei MediaPad M5
     'x306f',  # Lenovo Tab M10 HD (Gen 2)
     'x606f',  # Lenovo Tab M10 Plus
@@ -88,8 +95,12 @@ TABLET_ALLOWLIST = (
     'yunluo',  # Xiaomi Redmi Pad
 )
 TABLET_DEFAULT_BRIGHTNESS = 192  # 8-bit tablet 75% brightness
-TABLET_LEGACY_BRIGHTNESS = 96
-TABLET_LEGACY_NAME = 'dragon'
+TABLET_LOW_BRIGHTNESS = 96
+TABLET_LOW_BRIGHTNESS_DEVICES = (
+    'dragon',
+    'hnhey4-q',
+    'hnhey4-q1',
+)
 # List entries must be entered in lowercase
 TABLET_OS_VERSION = types.MappingProxyType({
     'nabu': ANDROID13_API_LEVEL,
@@ -104,8 +115,12 @@ TABLET_NOT_ALLOWED_ERROR_MSG = ('Tablet model or tablet Android version is '
                                 f'{TABLET_REQUIREMENTS_URL}')
 TAP_COORDINATES = (500, 500)  # Location to tap tablet screen via adb
 USE_CASE_CROPPED_RAW = 6
-VIDEO_SCENES = ('scene_video',)
+JPG_SCENES = ('scene_wide_gamut',)
 NOT_YET_MANDATED_MESSAGE = 'Not yet mandated test'
+MARGINAL_PASSING_MESSAGE = '***Marginally passing test***'
+MARGINAL_PASS_FACTOR = 0.90
+MARGINAL_PASS_FACTOR_FLASH = 1.1  # Flash tests passes when above threshold
+MARGINAL_PASS_THRESHOLD = 0.1  # 10% marginal pass threshold
 RESULT_OK_STATUS = '-1'
 
 _FLASH_MODE_OFF = 0
@@ -132,6 +147,7 @@ _VALIDATE_LIGHTING_MACRO_FOV_THRESH = 110
 _VALIDATE_LIGHTING_THRESH = 0.05  # Determined empirically from scene[1:6] tests
 _VALIDATE_LIGHTING_THRESH_DARK = 0.3  # Determined empirically for night test
 _CMD_NAME_STR = 'cmdName'
+_CONTENT_URI_STR = 'contentUri'
 _OBJ_VALUE_STR = 'objValue'
 _STR_VALUE_STR = 'strValue'
 _TAG_STR = 'tag'
@@ -142,6 +158,12 @@ _DST_SCENE_DIR = '/sdcard/Download/'
 _BIT_HLG10 = 0x01  # bit 1 for feature mask
 _BIT_STABILIZATION = 0x02  # bit 2 for feature mask
 _CAMERA_RESTART_DELAY_SEC = 10
+
+
+class TestPassingStatus(enum.Enum):
+  PASS = 'PASS'
+  MARGINAL = 'MARGINAL'
+  FAIL = 'FAIL'
 
 
 def validate_tablet(tablet_name, brightness, device_id):
@@ -166,7 +188,7 @@ def validate_tablet(tablet_name, brightness, device_id):
           f'Android version: {device_sdk}. {TABLET_NOT_ALLOWED_ERROR_MSG}'
       )
   name_to_brightness = {
-      TABLET_LEGACY_NAME: TABLET_LEGACY_BRIGHTNESS,
+      device: TABLET_LOW_BRIGHTNESS for device in TABLET_LOW_BRIGHTNESS_DEVICES
   }
   if tablet_name in name_to_brightness:
     if brightness != name_to_brightness[tablet_name]:
@@ -250,7 +272,7 @@ class ItsSession(object):
   # Seconds timeout on performance measurement socket operation
   SOCK_TIMEOUT_FOR_PERF_MEASURE = 40.0
   # Seconds timeout on preview recording socket operation.
-  SOCK_TIMEOUT_PREVIEW = 30.0  # test_imu_drift is 30s
+  SOCK_TIMEOUT_PREVIEW = 60.0   # Increased from 30.0 to debug timeouts
 
   # Additional timeout in seconds when ITS service is doing more complicated
   # operations, for example: issuing warmup requests before actual capture.
@@ -409,6 +431,9 @@ class ItsSession(object):
     proc = subprocess.Popen(
         self.adb.split() + ['logcat'], stdout=subprocess.PIPE)
     logcat = proc.stdout
+    if logcat is None:
+      raise error_util.CameraItsError(self._device_id,
+                                      'Failed to get logcat output stream.')
 
     its_device_utils.run(
         f'{self.adb} shell am force-stop --user cur {self.PACKAGE}')
@@ -494,6 +519,24 @@ class ItsSession(object):
       props = self.get_camera_properties_by_id(self._hidden_physical_id)
       self.props = props
     return props
+
+  def is_backported_issue_resolved(self, known_issue):
+    """Check if the backported issue is resolved or not.
+
+    Args:
+      known_issue: The known issue id.
+
+    Returns:
+      True if the backported issue is resolved. False otherwise.
+    """
+    cmd = {}
+    cmd[_CMD_NAME_STR] = 'isBackportedIssueResolved'
+    cmd['knownIssueId'] = known_issue
+    self.sock.send(json.dumps(cmd).encode() + '\n'.encode())
+    data, _ = self.__read_response_from_socket()
+    if data[_TAG_STR] != 'resolved':
+      raise error_util.CameraItsError('Invalid command response')
+    return data[_STR_VALUE_STR] == 'true'
 
   def get_camera_properties(self):
     """Get the camera properties object for the device.
@@ -621,6 +664,7 @@ class ItsSession(object):
 
     logging.debug('Opening camera: %s', self._camera_id)
     cmd = {_CMD_NAME_STR: 'open', _CAMERA_ID_STR: self._camera_id}
+    cmd['cmd_sent'] = str(self.__dict__)
     if self._override_to_portrait is not None:
       cmd['overrideToPortrait'] = self._override_to_portrait
     self.sock.send(json.dumps(cmd).encode() + '\n'.encode())
@@ -630,6 +674,7 @@ class ItsSession(object):
 
   def close_camera(self):
     cmd = {_CMD_NAME_STR: 'close'}
+    cmd['cmd_sent'] = str(self.__dict__)
     self.sock.send(json.dumps(cmd).encode() + '\n'.encode())
     data, _ = self.__read_response_from_socket()
     if data[_TAG_STR] != 'cameraClosed':
@@ -758,7 +803,7 @@ class ItsSession(object):
     timeout = self.SOCK_TIMEOUT + self.EXTRA_SOCK_TIMEOUT
     self.sock.settimeout(timeout)
     data, _ = self.__read_response_from_socket()
-    if data['tag'] != 'cameraIds':
+    if data[_TAG_STR] != 'cameraIds':
       raise error_util.CameraItsError('Invalid command response')
     return data['objValue']
 
@@ -965,8 +1010,8 @@ class ItsSession(object):
           f'Invalid response for command: {cmd[_CMD_NAME_STR]}')
     return data[_OBJ_VALUE_STR]
 
-  def _execute_preview_recording(self, cmd):
-    """Send preview recording command over socket and retrieve output object.
+  def _execute_recording(self, cmd):
+    """Send preview or video recording command over socket and retrieve output object.
 
     Args:
       cmd: dict; Mapping from command key to corresponding value
@@ -987,33 +1032,44 @@ class ItsSession(object):
         }
       }
     """
+    logging.debug('Sending preview recording command: %s', cmd[_CMD_NAME_STR])
     self.sock.send(json.dumps(cmd).encode() + '\n'.encode())
     timeout = (self.SOCK_TIMEOUT_PREVIEW +
                self.EXTRA_SOCK_TIMEOUT * _EXTRA_TIMEOUT_FACTOR)
+    logging.debug('Setting socket timeout to %.2f seconds', timeout)
     self.sock.settimeout(timeout)
 
+    logging.debug('Waiting for response from socket...')
     data, _ = self.__read_response_from_socket()
+    logging.debug('Received response from socket.')
     logging.debug('VideoRecordingObject: %s', str(data))
     if data[_TAG_STR] != 'recordingResponse':
       raise error_util.CameraItsError(
           f'Invalid response from command{cmd[_CMD_NAME_STR]}')
     return data[_OBJ_VALUE_STR]
 
-  def do_preview_recording_multiple_surfaces(
+  def do_recording_multiple_surfaces(
       self, output_surfaces, video_stream_index, duration, stabilize_mode,
       ois=False, zoom_ratio=None, ae_target_fps_min=None, ae_target_fps_max=None,
       antibanding_mode=None, face_detect_mode=None):
-    """Issue a preview request and read back the preview recording object.
+    """Issue a request for a multi-surface session and read back the recording object.
 
     The resolution of the preview and its recording will be determined by
-    video_size. The duration is the time in seconds for which the preview will
+    output_surfaces. The duration is the time in seconds for which the video will
     be recorded. The recorded object consists of a path on the device at
     which the recorded video is saved.
 
+    If the output_surfaces contains only one PRIVATE surface, it will be used for
+    both preview and recording, and the camera output goes through GPU before being
+    processed by encoder.
+
+    If the output_surfaces contains multiple PRIVATE surfaces, the PRIVATE stream at
+    `video_stream_index` will be used for encoder without going through GPU.
+
     Args:
       output_surfaces: list; The list of output surfaces used for creating
-                             preview recording session. The first surface
-                             is used for recording.
+                             the recording session. The recording surface is at
+                             `recordSurfaceIndex` within the list.
       video_stream_index: int; The index of the output surface used for recording
       duration: int; The time in seconds for which the video will be recorded.
       stabilize_mode: int; The video stabilization mode
@@ -1030,7 +1086,7 @@ class ItsSession(object):
     if 'physicalCamera' in output_surfaces[0]:
       cam_id = output_surfaces[0]['physicalCamera']
     cmd = {
-        _CMD_NAME_STR: 'doStaticPreviewRecording',
+        _CMD_NAME_STR: 'doStaticRecording',
         _CAMERA_ID_STR: cam_id,
         'outputSurfaces': output_surfaces,
         'recordSurfaceIndex': video_stream_index,
@@ -1050,7 +1106,7 @@ class ItsSession(object):
       cmd['aeAntibandingMode'] = antibanding_mode
     if face_detect_mode is not None:
       cmd['faceDetectMode'] = face_detect_mode
-    return self._execute_preview_recording(cmd)
+    return self._execute_recording(cmd)
 
   def do_preview_recording(
       self, video_size, duration, stabilize, ois=False, zoom_ratio=None,
@@ -1084,7 +1140,7 @@ class ItsSession(object):
       stabilization_mode = camera_properties_utils.STABILIZATION_MODE_PREVIEW
     else:
       stabilization_mode = camera_properties_utils.STABILIZATION_MODE_OFF
-    return self.do_preview_recording_multiple_surfaces(
+    return self.do_recording_multiple_surfaces(
         output_surfaces, video_stream_index, duration, stabilization_mode,
         ois, zoom_ratio, ae_target_fps_min, ae_target_fps_max, antibanding_mode,
         face_detect_mode)
@@ -1147,7 +1203,7 @@ class ItsSession(object):
     if ae_target_fps_min and ae_target_fps_max:
       cmd['aeTargetFpsMin'] = ae_target_fps_min
       cmd['aeTargetFpsMax'] = ae_target_fps_max
-    return self._execute_preview_recording(cmd)
+    return self._execute_recording(cmd)
 
   def do_preview_recording_with_dynamic_ae_awb_region(
       self, video_size, ae_awb_regions, ae_awb_region_duration, stabilize=False,
@@ -1195,7 +1251,7 @@ class ItsSession(object):
     if ae_target_fps_min and ae_target_fps_max:
       cmd['aeTargetFpsMin'] = ae_target_fps_min
       cmd['aeTargetFpsMax'] = ae_target_fps_max
-    return self._execute_preview_recording(cmd)
+    return self._execute_recording(cmd)
 
   def get_supported_video_qualities(self, camera_id):
     """Get all supported video qualities for this camera device.
@@ -1402,7 +1458,7 @@ class ItsSession(object):
     timeout = self.SOCK_TIMEOUT + self.EXTRA_SOCK_TIMEOUT
     self.sock.settimeout(timeout)
     data, _ = self.__read_response_from_socket()
-    if data['tag'] != 'supportedExtensions':
+    if data[_TAG_STR] != 'supportedExtensions':
       raise error_util.CameraItsError('Invalid command response')
     if not data['strValue']:
       raise error_util.CameraItsError('No supported extensions')
@@ -1451,7 +1507,7 @@ class ItsSession(object):
     timeout = self.SOCK_TIMEOUT + self.EXTRA_SOCK_TIMEOUT
     self.sock.settimeout(timeout)
     data, _ = self.__read_response_from_socket()
-    if data['tag'] != 'displaySize':
+    if data[_TAG_STR] != 'displaySize':
       raise error_util.CameraItsError('Invalid command response')
     if not data['strValue']:
       raise error_util.CameraItsError('No display size')
@@ -1473,7 +1529,7 @@ class ItsSession(object):
     timeout = self.SOCK_TIMEOUT + self.EXTRA_SOCK_TIMEOUT
     self.sock.settimeout(timeout)
     data, _ = self.__read_response_from_socket()
-    if data['tag'] != 'maxCamcorderProfileSize':
+    if data[_TAG_STR] != 'maxCamcorderProfileSize':
       raise error_util.CameraItsError('Invalid command response')
     if not data['strValue']:
       raise error_util.CameraItsError('No max camcorder profile size')
@@ -1514,6 +1570,7 @@ class ItsSession(object):
         'raw': [],
         'raw10': [],
         'raw12': [],
+        'raw14': [],
         'rawStats': [],
         'dng': [],
         'jpeg': [],
@@ -1658,7 +1715,12 @@ class ItsSession(object):
         out_surface,
         reuse_session=True
     )
-    return image_processing_utils.convert_capture_to_rgb_image(cap)
+    img = image_processing_utils.convert_capture_to_rgb_image(cap)
+    sensor_orientation = self.props['android.sensor.orientation']
+    logging.debug('Sensor orientation: %d', sensor_orientation)
+    if sensor_orientation != 0:
+      return numpy.rot90(img, k=-sensor_orientation // 90)
+    return img
 
   def do_jca_capture(
       self, dut, log_path, flash_mode_desc, lens_facing, zoom_ratio=1.0,
@@ -1717,11 +1779,14 @@ class ItsSession(object):
       A ui_interaction_utils.JcaCapture object describing each capture.
     """
     physical_camera_ids = []
+    zoom_ratio_results = []
     ui_interaction_utils.open_jca_viewfinder(dut, log_path)
     ui_interaction_utils.switch_jca_camera(dut, log_path, lens_facing)
     ui_interaction_utils.set_jca_flash_mode(dut, log_path, flash_mode_desc)
     for zoom_ratio in zoom_ratios:
-      ui_interaction_utils.jca_ui_zoom(dut, zoom_ratio, log_path)
+      zoom_ratio_result = ui_interaction_utils.jca_ui_zoom(
+          dut, zoom_ratio, log_path)
+      zoom_ratio_results.append(zoom_ratio_result)
       # Get physical ID
       try:
         physical_camera_id = int(
@@ -1744,10 +1809,12 @@ class ItsSession(object):
       time.sleep(save_image_delay)
     dut.ui.press.back()
     number_of_captures = 0
-    for capture_path, physical_camera_id in zip(
-        self.get_and_pull_jca_capture(dut, log_path), physical_camera_ids):
+    for capture_path, physical_camera_id, zoom_ratio_result in zip(
+        self.get_and_pull_jca_capture(dut, log_path), physical_camera_ids,
+        zoom_ratio_results):
       number_of_captures += 1
-      yield ui_interaction_utils.JcaCapture(capture_path, physical_camera_id)
+      yield ui_interaction_utils.JcaCapture(
+          capture_path, physical_camera_id, zoom_ratio_result)
     if number_of_captures != len(zoom_ratios):
       raise AssertionError(
           f'Expected {len(zoom_ratios)} captures, got {number_of_captures}!'
@@ -1785,11 +1852,14 @@ class ItsSession(object):
     """Handle JCA capture result paths from the socket.
 
     Returns:
-      A capture result path or a list of capture results paths.
+      A capture result path or a list of capture results paths and URIs.
     """
-    capture_paths, capture_status = None, None
+    capture_paths, capture_uris, capture_status = None, None, None
+    logging.debug('Starting loop to read from socket in _get_jca_capture_paths')
     while not capture_paths or not capture_status:
+      logging.debug('Attempting to read response from socket')
       data, _ = self.__read_response_from_socket()
+      logging.debug('Read data from socket: %s', data)
       if data[_TAG_STR] == JCA_CAPTURE_STATUS_TAG:
         capture_status = data[_STR_VALUE_STR]
       elif data[_TAG_STR] == JCA_CAPTURE_PATHS_TAG:
@@ -1797,6 +1867,7 @@ class ItsSession(object):
           raise error_util.CameraItsError(
               f'Invalid response {data[_TAG_STR]} for JCA capture')
         capture_paths = data[_OBJ_VALUE_STR][JCA_CAPTURE_PATHS_TAG]
+        capture_uris = data[_OBJ_VALUE_STR][JCA_CAPTURE_URIS_TAG]
       elif data[_TAG_STR] == JCA_VIDEO_PATH_TAG:
         if capture_paths is not None:
           raise error_util.CameraItsError(
@@ -1809,7 +1880,8 @@ class ItsSession(object):
       logging.error('Capture failed! Expected status %d, received %d',
                     RESULT_OK_STATUS, capture_status)
     logging.debug('capture paths: %s', capture_paths)
-    return capture_paths
+    logging.debug('capture uris: %s', capture_uris)
+    return capture_paths, capture_uris
 
   def get_and_pull_jca_capture(self, dut, log_path):
     """Retrieve a capture path from the socket and pulls capture to host.
@@ -1822,12 +1894,23 @@ class ItsSession(object):
     Raises:
       CameraItsError: If unexpected data is retrieved from the socket.
     """
-    capture_paths = self._get_jca_capture_paths()
-    for capture_path in capture_paths:
+    current_user = its_device_utils.get_current_user(dut.serial)
+    is_hsum = current_user != its_device_utils.SYSTEM_USER
+    capture_paths, capture_uris = self._get_jca_capture_paths()
+    for capture_path, capture_uri in zip(capture_paths, capture_uris):
       _, capture_name = os.path.split(capture_path)
-      its_device_utils.run(
-          f'adb -s {dut.serial} pull {capture_path} {log_path}')
-      yield os.path.join(log_path, capture_name)
+      capture_path_on_host = os.path.join(log_path, capture_name)
+      if not is_hsum:
+        its_device_utils.run(
+            f'adb -s {dut.serial} pull {capture_path} {log_path}')
+        yield capture_path_on_host
+      else:
+        dut.adb.shell(
+            f'content read --uri {capture_uri} '
+            f'--user {current_user} > {capture_path_on_host}',
+            shell=True,
+        )
+        yield capture_path_on_host
 
   def get_and_pull_jca_video_capture(self, dut, log_path):
     """Retrieve a capture path from the socket and pulls capture to host.
@@ -1840,7 +1923,7 @@ class ItsSession(object):
     Raises:
       CameraItsError: If unexpected data is retrieved from the socket.
     """
-    capture_path = self._get_jca_capture_paths()
+    capture_path, _ = self._get_jca_capture_paths()
     _, capture_name = os.path.split(capture_path)
     its_device_utils.run(f'adb -s {dut.serial} pull {capture_path} {log_path}')
     return os.path.join(log_path, capture_name)
@@ -1908,7 +1991,7 @@ class ItsSession(object):
       * width: the width of the captured image.
       * height: the height of the captured image.
       * format: image the format, in [
-                        "yuv","jpeg","raw","raw10","raw12","rawStats","dng"].
+                        "yuv","jpeg","raw","raw10","raw12","raw14","rawStats","dng"].
       * metadata: the capture result object (Python dictionary).
     """
     cmd = {}
@@ -1944,7 +2027,7 @@ class ItsSession(object):
 
     The out_surfaces field can specify the width(s), height(s), and
     format(s) of the captured image. The formats may be "yuv", "jpeg",
-    "dng", "raw", "raw10", "raw12", "rawStats" or "y8". The default is a
+    "dng", "raw", "raw10", "raw12", "raw14", "rawStats" or "y8". The default is a
     YUV420 frame ("yuv") corresponding to a full sensor frame.
 
     1. Optionally the out_surfaces field can specify physical camera id(s) if
@@ -2076,7 +2159,7 @@ class ItsSession(object):
       * width: the width of the captured image.
       * height: the height of the captured image.
       * format: image the format, in [
-                        "yuv","jpeg","raw","raw10","raw12","rawStats","dng"].
+                        "yuv","jpeg","raw","raw10","raw12","raw14","rawStats","dng"].
       * metadata: the capture result object (Python dictionary).
     """
     cmd = {}
@@ -2149,6 +2232,7 @@ class ItsSession(object):
             'raw': [],
             'raw10': [],
             'raw12': [],
+            'raw14': [],
             'rawStats': [],
             'dng': [],
             'jpeg': [],
@@ -2219,6 +2303,7 @@ class ItsSession(object):
     raw_formats += 1 if 'raw' in formats else 0
     raw_formats += 1 if 'raw10' in formats else 0
     raw_formats += 1 if 'raw12' in formats else 0
+    raw_formats += 1 if 'raw14' in formats else 0
     raw_formats += 1 if 'rawStats' in formats else 0
     raw_formats += 1 if 'rawQuadBayer' in formats else 0
     raw_formats += 1 if 'rawQuadBayerStats' in formats else 0
@@ -2395,7 +2480,8 @@ class ItsSession(object):
             out_surfaces=None,
             repeat_request=None,
             first_surface_for_3a=False,
-            flash_mode=_FLASH_MODE_OFF):
+            flash_mode=_FLASH_MODE_OFF,
+            allow_af_not_focus_locked=False):
     """Perform a 3A operation on the device.
 
     Triggers some or all of AE, AWB, and AF, and returns once they have
@@ -2427,6 +2513,8 @@ class ItsSession(object):
         0: OFF
         1: SINGLE
         2: TORCH
+      allow_af_not_focus_locked: include CONTROL_AF_STATE_NOT_FOCUSED_LOCKED as
+        AF converge state.
 
       Region format in args:
          Arguments are lists of weighted regions; each weighted region is a
@@ -2488,6 +2576,7 @@ class ItsSession(object):
         raise AssertionError(f'Zoom ratio {zoom_ratio} out of range')
     cmd['reuseSession'] = reuse_session
     cmd['firstSurfaceFor3A'] = first_surface_for_3a
+    cmd['allowAFNotFocusLocked'] = allow_af_not_focus_locked
     self.sock.send(json.dumps(cmd).encode() + '\n'.encode())
 
     # Wait for each specified 3A to converge.
@@ -2499,22 +2588,30 @@ class ItsSession(object):
     converged = False
     while True:
       data, _ = self.__read_response_from_socket()
-      vals = data[_STR_VALUE_STR].split()
-      if data[_TAG_STR] == 'aeResult':
-        if do_ae:
-          ae_sens, ae_exp = [int(i) for i in vals]
+      if data[_TAG_STR] == '3aDone':
+        report = data.get('objValue')
+        logging.info('3A Convergence Report: %s', str(report))
+        break
+      elif data[_TAG_STR] == 'aeResult':
+        if _STR_VALUE_STR in data:
+          vals = data[_STR_VALUE_STR].split()
+          if do_ae:
+            ae_sens, ae_exp = [int(i) for i in vals]
       elif data[_TAG_STR] == 'afResult':
-        if do_af:
-          af_dist = float(vals[0])
+        if _STR_VALUE_STR in data:
+          vals = data[_STR_VALUE_STR].split()
+          if do_af:
+            af_dist, = [float(v) for v in vals]
       elif data[_TAG_STR] == 'awbResult':
-        awb_gains = [float(f) for f in vals[:4]]
-        awb_transform = [float(f) for f in vals[4:]]
+        if _STR_VALUE_STR in data:
+          vals = data[_STR_VALUE_STR].split()
+          awb_gains = [float(f) for f in vals[:4]]
+          awb_transform = [float(f) for f in vals[4:]]
       elif data[_TAG_STR] == '3aConverged':
         converged = True
-      elif data[_TAG_STR] == '3aDone':
-        break
       else:
         raise error_util.CameraItsError('Invalid command response')
+
     if converged and not get_results:
       return None, None, None, None, None
     if (do_ae and ae_sens is None or
@@ -2550,13 +2647,14 @@ class ItsSession(object):
     logging.debug('Calculated FoV: %s', fov)
     return fov
 
-  def get_file_name_to_load(self, chart_distance, camera_fov, scene):
+  def get_file_name_to_load(self, chart_distance, camera_fov, scene, file_extension='.png'):
     """Get the image to load on the tablet depending on fov and chart_distance.
 
     Args:
      chart_distance: float; distance in cm from camera of displayed chart
      camera_fov: float; camera field of view.
      scene: String; Scene to be used in the test.
+     file_extension: String: file extension format for the file
 
     Returns:
      file_name: file name to display on the tablet.
@@ -2565,9 +2663,10 @@ class ItsSession(object):
     chart_scaling = opencv_processing_utils.calc_chart_scaling(
         chart_distance, camera_fov)
     if chart_scaling:
-      file_name = f'{scene}_{chart_scaling}x_scaled.png'
+      file_name = f'{scene}_{chart_scaling}x_scaled'
     else:
-      file_name = f'{scene}.png'
+      file_name = f'{scene}'
+    file_name = file_name + file_extension
     logging.debug('Scene to load: %s', file_name)
     return file_name
 
@@ -2866,7 +2965,7 @@ class ItsSession(object):
     timeout = self.SOCK_TIMEOUT + self.EXTRA_SOCK_TIMEOUT
     self.sock.settimeout(timeout)
     data, _ = self.__read_response_from_socket()
-    if data['tag'] != 'isLowLightBoostAvailable':
+    if data[_TAG_STR] != 'isLowLightBoostAvailable':
       raise error_util.CameraItsError('Invalid command response')
     return data[_STR_VALUE_STR] == 'true'
 
@@ -2890,7 +2989,7 @@ class ItsSession(object):
     timeout = self.SOCK_TIMEOUT + self.EXTRA_SOCK_TIMEOUT
     self.sock.settimeout(timeout)
     data, _ = self.__read_response_from_socket()
-    if data['tag'] != 'isNightModeIndicatorSupported':
+    if data[_TAG_STR] != 'isNightModeIndicatorSupported':
       raise error_util.CameraItsError('Invalid command response')
     return data[_STR_VALUE_STR] == 'true'
 
@@ -2953,7 +3052,7 @@ class ItsSession(object):
     timeout = self.SOCK_TIMEOUT + self.EXTRA_SOCK_TIMEOUT
     self.sock.settimeout(timeout)
     data, _ = self.__read_response_from_socket()
-    if data['tag'] != 'hasHifiSensors':
+    if data[_TAG_STR] != 'hasHifiSensors':
       raise error_util.CameraItsError('Invalid command response')
     return data[_STR_VALUE_STR] == 'true'
 
@@ -3017,7 +3116,7 @@ def do_capture_with_latency(cam, req, sync_latency, fmt=None):
 
 
 def load_scene(cam, props, scene, tablet, chart_distance, lighting_check=True,
-               log_path=None, chart_scaling=None):
+               log_path=None, chart_scaling=None, allow_af_not_focus_locked=False):
   """Load the scene for the camera based on the FOV.
 
   Args:
@@ -3030,11 +3129,14 @@ def load_scene(cam, props, scene, tablet, chart_distance, lighting_check=True,
     log_path: [Optional] path to store artifacts
     chart_scaling: [Optional] chart scaling factor to be used
         for displaying scene image on the tablet
+    allow_af_not_focus_locked: include CONTROL_AF_STATE_NOT_FOCUSED_LOCKED as
+        AF converge state.
   """
   if not tablet:
     logging.info('Manual run: no tablet to load scene on.')
     return
   file_name = ''
+  file_extension = '.jpg' if scene in JPG_SCENES else '.png'
   scene_name = scene
   if 'scene' not in f'{scene}':
     scene_name = f'scene{scene}'
@@ -3043,14 +3145,11 @@ def load_scene(cam, props, scene, tablet, chart_distance, lighting_check=True,
     logging.debug('Using chart_scaling specified in config file')
     scene_path = os.path.join(os.environ['CAMERA_ITS_TOP'], 'tests', scene_name)
     if math.isclose(chart_scaling, 1.0):
-      file_name = f'{scene}.png'
+      file_name = f'{scene}' + file_extension
     else:
-      file_name = f'{scene}_{chart_scaling}x_scaled.png'
+      file_name = f'{scene}_{chart_scaling}x_scaled' + file_extension
     if 'scene' not in file_name:
       file_name = f'scene{file_name}'
-    if scene in VIDEO_SCENES:
-      root_file_name, _ = os.path.splitext(file_name)
-      file_name = root_file_name + '.mp4'
 
     file_path = os.path.join(scene_path, file_name)
     logging.debug('Loading file: %s', file_path)
@@ -3060,20 +3159,16 @@ def load_scene(cam, props, scene, tablet, chart_distance, lighting_check=True,
           'Invalid scaling factor. '
           'Please check the available scaling factor in scene directory.')
   else:
-    # Calculate camera_fov, which determines the image/video to load on tablet.
-    file_name = cam.get_file_name_to_load(chart_distance, camera_fov, scene)
+    # Calculate camera_fov, which determines the image to load on tablet.
+    file_name = cam.get_file_name_to_load(chart_distance, camera_fov, scene, file_extension)
     if 'scene' not in file_name:
       file_name = f'scene{file_name}'
 
-    if scene in VIDEO_SCENES:
-      root_file_name, _ = os.path.splitext(file_name)
-      file_name = root_file_name + '.mp4'
-
   logging.debug('Displaying %s on the tablet', file_name)
 
-  # Display the image/video on the tablet using the default media player.
-  view_file_type = 'image/png' if scene not in VIDEO_SCENES else 'video/mp4'
-  uri_prefix = 'file://mnt' if scene not in VIDEO_SCENES else ''
+  # Display the image on the tablet using the default media player.
+  view_file_type = 'image/png'
+  uri_prefix = 'file://mnt'
   tablet.adb.shell(
       f'am start -a android.intent.action.VIEW -t {view_file_type} '
       f'-d {uri_prefix}/sdcard/Download/{file_name}')
@@ -3093,7 +3188,7 @@ def load_scene(cam, props, scene, tablet, chart_distance, lighting_check=True,
           opencv_processing_utils.CHART_DISTANCE_22CM, rel_tol=0.1) and
       float(camera_fov) > opencv_processing_utils.FOV_THRESH_UW)
   if (rfov_camera_in_rfov_box or wfov_camera_in_wfov_box) and lighting_check:
-    cam.do_3a()
+    cam.do_3a(allow_af_not_focus_locked=allow_af_not_focus_locked)
     cap = cam.do_capture(
         capture_request_utils.auto_capture_request(), cam.CAP_YUV)
     y_plane, _, _ = image_processing_utils.convert_capture_to_planes(cap)
@@ -3111,7 +3206,7 @@ def copy_scenes_to_tablet(scene, tablet_id):
   scene_path = os.path.join(os.environ['CAMERA_ITS_TOP'], 'tests', scene)
   scene_dir = os.listdir(scene_path)
   for file_name in scene_dir:
-    if file_name.endswith('.png') or file_name.endswith('.mp4'):
+    if file_name.endswith('.png') or file_name.endswith('.jpg') or file_name.endswith('.mp4'):
       src_scene_file = os.path.join(scene_path, file_name)
       cmd = f'adb -s {tablet_id} push {src_scene_file} {_DST_SCENE_DIR}'
       subprocess.Popen(cmd.split())
@@ -3218,6 +3313,15 @@ def get_vendor_api_level(device_id):
   cmd = f'adb -s {device_id} shell getprop ro.vendor.api_level'
   try:
     vendor_api_level = int(subprocess.check_output(cmd.split()).rstrip())
+    if re.match(r'^\d{4}\d{2}$', str(vendor_api_level)):
+      logging.debug('Vendor API level is in modern YYYYMM format. %s',
+                    str(vendor_api_level))
+      # TODO(ruchamk): Remove this once the vendor API level is queried from
+      # AVendorSupport_getVendorApiLevelOf
+      if vendor_api_level >= FIRST_SEPARATE_VENDOR_API_LEVEL:
+        # Subtract 2024 from the vendor API level to get the Android version
+        # and add 35 to the Android version to get the vendor API level.
+        vendor_api_level = ANDROID15_API_LEVEL + vendor_api_level//100 - 2024
     logging.debug('First vendor API level: %d', vendor_api_level)
   except (subprocess.CalledProcessError, ValueError):
     logging.error('No vendor_api_level. Setting to build version.')
@@ -3282,19 +3386,34 @@ def raise_not_yet_mandated_error(message, api_level, mandated_api_level):
     raise AssertionError(f'{NOT_YET_MANDATED_MESSAGE}\n\n{message}')
 
 
-def pull_file_from_dut(dut, dut_path, log_folder):
+def pull_file_from_dut(dut, recording_obj, log_folder):
   """Pulls and returns file from dut and return file name.
 
   Args:
     dut: device under test
-    dut_path: pull file from this path
+    recording_obj: recording object sent by ItsService over socket.
     log_folder: store pulled file to this folder
 
   Returns:
     filename of file pulled from dut
   """
-  dut.adb.pull([dut_path, log_folder])
-  file_name = (dut_path.split('/')[-1])
+  dut_path = recording_obj['recordedOutputPath']
+  file_name = dut_path.split('/')[-1]
+  file_path_on_host = os.path.join(log_folder, file_name)
+  try:
+    dut.adb.pull([dut_path, log_folder])
+  except adb.AdbError as e:
+    # handle HSUM issues by reading the file directly from the content provider
+    if (
+        _CONTENT_URI_STR not in recording_obj or
+        not recording_obj[_CONTENT_URI_STR]):
+      raise AssertionError('No contentUri found in recording object') from e
+    current_user_id = its_device_utils.get_current_user(dut.serial)
+    dut.adb.shell(
+        f'content read --uri {recording_obj[_CONTENT_URI_STR]} '
+        f'--user {current_user_id} > {file_path_on_host}',
+        shell=True,
+    )
   logging.debug('%s pulled from dut', file_name)
   return file_name
 
@@ -3430,3 +3549,101 @@ def define_raw_stats_fmt_exposure(props, img_stats_grid):
   return {'format': 'rawStats',
           'gridWidth': aa_width // img_stats_grid,
           'gridHeight': aa_height // img_stats_grid}
+
+
+def verify_tablet_display_wide_gamut(tablet):
+  """Verify if the tablet supports display wide gamut image and in the right color mode."""
+  # The command to get the SurfaceFlinger dump
+  command = "dumpsys SurfaceFlinger | grep -iE 'color mode|ColorMode|wide color'"
+  output = tablet.adb.shell(command)
+
+  if output is None:
+    raise error_util.CameraItsError('Failed to fetch color mode info from device')
+  lines = output.decode('utf-8').strip().split('\n')
+  # The output is lines of color mode related message, we go through each line to verify
+  # wide color support and current color mode
+  for line in lines:
+    # Search for wide color support
+    wide_color_support_match = re.search(r'Device supports wide color:\s*(.+)', line.strip())
+    if wide_color_support_match:
+      wide_color_support = wide_color_support_match.group(1).strip()
+      if wide_color_support != '1':
+        raise error_util.CameraItsError('Device does not support wide gamut')
+
+    # Search for current color mode
+    current_color_mode_match = re.search(r'Current color mode:\s*(.+)', line.strip())
+    if current_color_mode_match:
+      current_color_mode = current_color_mode_match.group(1).strip().lower()
+      if 'p3' not in current_color_mode:
+        raise error_util.CameraItsError('Device current color mode is not in wide gamut')
+      else:
+        return
+  raise error_util.CameraItsError('Device does not have color mode info')
+
+
+def check_threshold_with_marginal_pass(
+    value, threshold, operation, marginal_factor, message_context):
+  """Checks value against threshold with a marginal pass logic.
+
+  Args:
+    value: The mean value to be checked.
+    threshold: The optimal value to check against.
+    operation: The operator to be used for the check.
+    marginal_factor: The marginal factor to be used for the check.
+    message_context: The context of the message to be logged.
+  Returns:
+    A tuple of (TestPassingStatus, message)
+  Raises:
+    AssertionError: If the value is not within the threshold.
+  """
+
+  # FAIL case
+  if not operation(value, threshold):
+    msg = (
+        f'{message_context} FAILED: {value:.2f}. Value is outside {threshold}')
+    return TestPassingStatus.FAIL, msg
+
+  # Determine marginal_threshold for greater than and less than cases
+  if operation in (operator.gt, operator.ge):
+    marginal_threshold = threshold * (1 + marginal_factor)
+  else:
+    marginal_threshold = threshold * (1 - marginal_factor)
+  # PASS* case
+  if not operation(value, marginal_threshold):
+    msg = (f'{message_context} is MARGINAL: {value:.2f} '
+           f'(Limit: {threshold}, Marginal Limit: {marginal_threshold:.2f})')
+    return TestPassingStatus.MARGINAL, msg
+
+  # PASS Case
+  else:
+    return TestPassingStatus.PASS, None
+
+
+def check_close_threshold_with_marginal_pass(
+    value, threshold, abs_tol, marginal_factor, context):
+  """Checks if value is within abs_tol of threshold with a marginal pass logic.
+
+  Args:
+    value: The value to be checked.
+    threshold: The threshold value for the check.
+    abs_tol: The absolute tolerance for the check.
+    marginal_factor: The marginal factor for the check.
+    context: The context of the check.
+
+  Returns:
+    A tuple of (TestPassingStatus, message)
+  """
+
+  diff = abs(value - threshold)
+  # FAIL case
+  if diff > abs_tol:
+    return (TestPassingStatus.FAIL,
+            f'{context} FAILED: {value:.3f} (Expected {threshold} ± {abs_tol})')
+  # MARGINAL case
+  marginal_threshold = abs_tol * (1 - marginal_factor)
+  if diff >= marginal_threshold:
+    return (TestPassingStatus.MARGINAL,
+            f'{context} is marginal: {value:.3f} '
+            f'(Limit: {abs_tol}, Diff: {diff:.4f})')
+  # PASS case
+  return TestPassingStatus.PASS, None

@@ -31,10 +31,10 @@ import android.app.admin.DevicePolicyManager.LOCK_TASK_FEATURE_OVERVIEW
 import android.app.admin.DevicePolicyManager.LOCK_TASK_FEATURE_QUICK_SETTINGS
 import android.app.admin.DevicePolicyManager.LOCK_TASK_FEATURE_SYSTEM_INFO
 import android.app.supervision.flags.Flags.FLAG_ENABLE_LOCK_TASK_FEATURE_QUICK_SETTINGS
+import android.app.supervision.flags.Flags.FLAG_ENABLE_SUPERVISION_MANAGER_POLICY_APIS
 import android.permission.flags.Flags.FLAG_ENABLE_SYSTEM_SUPERVISION_ROLE_BEHAVIOR
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
-import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode
 import com.android.bedstead.permissions.annotations.EnsureHasPermission
 import com.android.compatibility.common.util.ApiTest
 import com.android.compatibility.common.util.supervision.withSystemSupervisionRoleHeld
@@ -46,11 +46,12 @@ import org.junit.runner.RunWith
 @RequireFlagsEnabled(
     FLAG_ENABLE_LOCK_TASK_FEATURE_QUICK_SETTINGS,
     FLAG_ENABLE_SYSTEM_SUPERVISION_ROLE_BEHAVIOR,
-)
-@RequireNotHeadlessSystemUserMode(
-    reason = "b/434645293 - SYSTEM_SUPERVISION role qualification bypass does not support HSUM"
+    FLAG_ENABLE_SUPERVISION_MANAGER_POLICY_APIS,
 )
 class LockTaskTest : BaseSupervisionTest() {
+
+    val devicePolicyManager by lazy { context.getSystemService(DevicePolicyManager::class.java)!! }
+
     @Test
     @ApiTest(
         apis =
@@ -150,6 +151,5 @@ class LockTaskTest : BaseSupervisionTest() {
                 LOCK_TASK_FEATURE_KEYGUARD,
                 LOCK_TASK_FEATURE_BLOCK_ACTIVITY_START_IN_TASK,
             )
-        val devicePolicyManager = context.getSystemService(DevicePolicyManager::class.java)
     }
 }

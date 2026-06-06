@@ -30,6 +30,9 @@ import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
@@ -43,12 +46,16 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.Vibrator.OnVibratorStateChangedListener;
 import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
+import android.util.Pair;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.cts.input.HidBatteryTestData;
@@ -77,9 +84,18 @@ import java.util.concurrent.atomic.AtomicReference;
 public abstract class InputHidTestCase extends InputTestCase {
 
     private static final String TAG = "InputHidTestCase";
+    /**
+     * Log verbose report messages for HID devices in CTS tests.
+     * The logs will contain the test case name, the raw HID report data being sent,
+     * and the count of expected events being verified.
+     * Enable this via "adb shell setprop log.tag.InputHidTestCase DEBUG".
+     * (Note: This takes effect when the test case is re-run, no device reboot needed).
+     */
+    private static final boolean DEBUG_HID_COMMAND = Log.isLoggable(TAG, Log.DEBUG);
     // Sync with linux uhid_event_type::UHID_OUTPUT
     private static final byte UHID_EVENT_TYPE_UHID_OUTPUT = 6;
     private static final long CALLBACK_TIMEOUT_MILLIS = 5000;
+    private static final long LIGHT_POLLING_TIMEOUT_MILLIS = 5000;
 
     private final int mRegisterResourceId;
     private final WindowManager mWindowManager;
@@ -91,6 +107,9 @@ public abstract class InputHidTestCase extends InputTestCase {
     private InputJsonParser mParser;
     private int mVid;
     private int mPid;
+
+    @Rule
+    public final CheckFlagsRule checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Rule
     public MockitoRule rule = MockitoJUnit.rule();
@@ -214,6 +233,16 @@ public abstract class InputHidTestCase extends InputTestCase {
         return inputDevice.getLightsManager();
     }
 
+    @Nullable
+    private Light findLight(List<Light> lights, int type, String name) {
+        for (Light light : lights) {
+            if (light.getType() == type && name.equals(light.getName())) {
+                return light;
+            }
+        }
+        return null;
+    }
+
     protected void testInputEvents(int resourceId) {
         List<HidTestData> tests = mParser.getHidTestData(resourceId);
         // Remove tests which contain keys that are not forwarded to apps
@@ -225,20 +254,58 @@ public abstract class InputHidTestCase extends InputTestCase {
             // Send all of the HID reports
             for (int i = 0; i < testData.reports.size(); i++) {
                 final String report = testData.reports.get(i);
+                if (DEBUG_HID_COMMAND) {
+                    Log.i(TAG, "[" + testData.name + "] Sending HID report: "
+                            + jsonArrayToHexString(report));
+                }
                 mHidDevice.sendHidReport(report);
+            }
+            if (DEBUG_HID_COMMAND) {
+                Log.i(TAG, "[" + testData.name + "] Verifying "
+                        + testData.events.size() + " expected events");
             }
             verifyEvents(testData.events);
         }
         assertNoMoreEvents();
     }
 
+    private static String jsonArrayToHexString(String jsonArrayStr) {
+        try {
+            JSONArray array = new JSONArray(jsonArrayStr);
+            StringBuilder sb = new StringBuilder("[");
+            for (int i = 0; i < array.length(); i++) {
+                sb.append(String.format("0x%02x", array.getInt(i)));
+                if (i < array.length() - 1) {
+                    sb.append(", ");
+                }
+            }
+            sb.append("]");
+            return sb.toString();
+        } catch (JSONException e) {
+            return jsonArrayStr;
+        }
+    }
+
     private boolean verifyVibratorReportData(HidVibratorTestData test, HidResultData result) {
-        for (Map.Entry<Integer, Integer> entry : test.verifyMap.entrySet()) {
+        for (Map.Entry<Integer, Pair<Integer, Integer>> entry : test.verifyMap.entrySet()) {
             final int index = entry.getKey();
-            final int value = entry.getValue();
-            if ((result.reportData[index] & 0XFF) != value) {
-                Log.v(TAG, "index=" + index + " value= " + value
-                        + "actual= " + (result.reportData[index] & 0XFF));
+            final Pair<Integer, Integer> value = entry.getValue();
+            final int dataMaskForAssertions = value.first;
+            final int expectedValue = value.second;
+            final int maskedValue = (result.reportData[index] & dataMaskForAssertions);
+            if (maskedValue != expectedValue) {
+                Log.e(
+                        TAG,
+                        "index="
+                                + index
+                                + ", dataMaskForAssertions="
+                                + dataMaskForAssertions
+                                + ", expectedValue="
+                                + expectedValue
+                                + ", maskedValue="
+                                + maskedValue
+                                + ", result.reportData[index]="
+                                + result.reportData[index]);
                 return false;
             }
         }
@@ -316,7 +383,7 @@ public abstract class InputHidTestCase extends InputTestCase {
                     }
                 }
             }
-            assertEquals(vibrationCount, totalVibrations);
+            assertEquals(totalVibrations, vibrationCount);
             // Verify vibrator state listener
             verify(mListener, timeout(CALLBACK_TIMEOUT_MILLIS)
                     .times(1)).onVibratorStateChanged(false);
@@ -395,41 +462,67 @@ public abstract class InputHidTestCase extends InputTestCase {
 
         final List<HidBatteryTestData> tests = mParser.getHidBatteryTestData(resourceId);
         for (HidBatteryTestData testData : tests) {
-
-            // Send all of the HID reports
-            for (int i = 0; i < testData.reports.size(); i++) {
-                final String report = testData.reports.get(i);
-                mHidDevice.sendHidReport(report);
-            }
-            // Wait for power_supply sysfs node get updated.
-            SystemClock.sleep(100);
-
-            final BatteryState batteryState = inputDevice.getBatteryState();
-            assertNotNull(batteryState);
-            assertEquals("Test: " + testData.name, testData.status, batteryState.getStatus());
-            final float capacity = batteryState.getCapacity();
-            assertTrue("Test: " + testData.name
-                            + " got capacity " + capacity
-                            + ", expected " + Arrays.toString(testData.capacities),
-                    Floats.contains(testData.capacities, capacity));
+            verifyBatteryState(inputDevice, testData);
         }
+    }
+
+    private void verifyBatteryState(InputDevice inputDevice, HidBatteryTestData testData) {
+        // Send all of the HID reports
+        for (int i = 0; i < testData.reports.size(); i++) {
+            final String report = testData.reports.get(i);
+            if (DEBUG_HID_COMMAND) {
+                Log.i(TAG, "[" + testData.name + "] Sending HID report: "
+                        + jsonArrayToHexString(report));
+            }
+            mHidDevice.sendHidReport(report);
+        }
+        // Wait for power_supply sysfs node to get updated using polling.
+        BatteryState state = PollingCheck.waitFor(
+                CALLBACK_TIMEOUT_MILLIS,
+                inputDevice::getBatteryState,
+                s -> s != null &&
+                       s.getStatus() == testData.status &&
+                       Floats.contains(testData.capacities, s.getCapacity())
+        );
+
+        assertNotNull("Battery state was null", state);
+        assertEquals("Status mismatch for " + testData.name, testData.status, state.getStatus());
+        assertTrue("Capacity mismatch for " + testData.name
+                        + " got " + state.getCapacity()
+                        + " expected " + Arrays.toString(testData.capacities),
+                Floats.contains(testData.capacities, state.getCapacity()));
     }
 
     public void testInputLightsManager(int resourceId) throws Exception {
         final LightsManager lightsManager = getLightsManager();
-        final List<Light> lights = lightsManager.getLights();
-
         final List<HidLightTestData> tests = mParser.getHidLightTestData(resourceId);
+
         for (HidLightTestData test : tests) {
-            Light light = null;
-            for (int i = 0; i < lights.size(); i++) {
-                if (lights.get(i).getType() == test.lightType
-                        && test.lightName.equals(lights.get(i).getName())) {
-                    light = lights.get(i);
-                }
+            final Light[] targetLight = new Light[1];
+            final List<Light> lights = new ArrayList<>();
+            PollingCheck.waitFor(
+                    LIGHT_POLLING_TIMEOUT_MILLIS,
+                    () -> {
+                        lights.clear();
+                        lights.addAll(lightsManager.getLights());
+                        targetLight[0] = findLight(lights, test.lightType, test.lightName);
+                        return targetLight[0] != null;
+                    },
+                    "Timed out waiting for light: type="
+                            + test.lightType
+                            + " name="
+                            + test.lightName);
+
+            final Light light = targetLight[0];
+            if (light == null) {
+                failWithMessage(
+                        "Light type "
+                                + test.lightType
+                                + " name "
+                                + test.lightName
+                                + " does not exist. Lights found: "
+                                + lights);
             }
-            assertNotNull("Light type " + test.lightType + " name " + test.lightName
-                    + " does not exist.  Lights found: " + lights, light);
             try (LightsManager.LightsSession session = lightsManager.openSession()) {
                 // Can't set both player id and color in same LightState
                 assertFalse(test.lightColor > 0 && test.lightPlayerId > 0);
@@ -446,6 +539,10 @@ public abstract class InputHidTestCase extends InputTestCase {
                 // Some devices (e.g. Sixaxis) defer sending output packets until they've seen at
                 // least one input packet.
                 if (!test.report.isEmpty()) {
+                    if (DEBUG_HID_COMMAND) {
+                        Log.i(TAG, "[" + test.lightName + "] Sending HID report: "
+                                + jsonArrayToHexString(test.report));
+                    }
                     mHidDevice.sendHidReport(test.report);
                 }
                 // Delay before sysfs node was updated.

@@ -19,18 +19,11 @@ package android.hardware.cts.helpers;
 import android.app.UiAutomation;
 import android.content.Context;
 import android.os.Bundle;
-import android.util.Log;
 
 import androidx.test.InstrumentationRegistry;
-import android.app.Activity;
-import androidx.test.rule.ActivityTestRule;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Ignore;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.Parameter;
 import org.junit.runners.Parameterized.Parameters;
 
@@ -45,15 +38,20 @@ public class CameraParameterizedTestCase {
 
     private static final String CAMERA_ID_INSTR_ARG_KEY = "camera-id";
     private static final String CAMERA_PERF_MEASURE = "perf-measure";
+    private static final String SKIP_EXTERNAL_CAMERA_CHECK = "skip-external-camera-check";
     private static final Bundle mBundle = InstrumentationRegistry.getArguments();
-    protected static final String mOverrideCameraId = mBundle.getString(CAMERA_ID_INSTR_ARG_KEY);
-    protected static final String mPerfMeasure = mBundle.getString(CAMERA_PERF_MEASURE);
+    protected static final String mOverrideCameraId =
+            CameraTestConfig.SUPPORT_ARGS ? mBundle.getString(CAMERA_ID_INSTR_ARG_KEY) : null;
+    protected static final String mPerfMeasure =
+            CameraTestConfig.SUPPORT_ARGS ? mBundle.getString(CAMERA_PERF_MEASURE) : null;
+    protected static final String mSkipExternalCameraCheck =
+            CameraTestConfig.SUPPORT_ARGS ? mBundle.getString(SKIP_EXTERNAL_CAMERA_CHECK) : null;
 
     public boolean isPerfMeasure() {
         return mPerfMeasure != null && mPerfMeasure.equals("on");
     }
 
-    @Parameters
+    @Parameters(name = "adoptShellPerm={0}")
     public static Iterable<? extends Object> data() {
         List<Boolean> adoptShellPerm = new ArrayList<Boolean>();
         // Only add adoptShellPerm(true) of camera id is not overridden.

@@ -40,7 +40,7 @@
         <package android:name="com.android.cts.mockime" />
     </queries>
 
-    <application>
+    <application android:enableOnBackInvokedCallback="false">
 
         <uses-library android:name="android.test.runner"/>
 
@@ -66,6 +66,7 @@
         <activity android:name=".activities.LoginImportantForCredentialManagerActivity"/>
         <activity android:name=".activities.LoginMixedImportantForCredentialManagerActivity"/>
         <activity android:name=".activities.LoginCredentialMixedActivity"/>
+        <activity android:name=".activities.CustomPasswordViewLoginActivity"/>
         <activity android:name=".activities.WelcomeActivity"
              android:taskAffinity=".WelcomeActivity"/>
         <activity android:name=".activities.ViewActionActivity"
@@ -74,8 +75,10 @@
              android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
-                <data android:scheme="autofillcts"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
                 <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="http"/>
+                <data android:host="cts.autofill.com"/>
             </intent-filter>
         </activity>
         <activity android:name=".activities.SecondActivity"

@@ -20,14 +20,12 @@ import static androidx.test.InstrumentationRegistry.getInstrumentation;
 
 import static com.android.internal.telephony.SmsConstants.ENCODING_8BIT;
 
-import static junit.framework.Assert.assertNotNull;
-
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeNoException;
+import static org.junit.Assume.assumeNotNull;
 import static org.junit.Assume.assumeTrue;
 
 import android.Manifest;
@@ -46,7 +44,6 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
-import android.platform.test.annotations.AppModeNonSdkSandbox;
 import android.platform.test.annotations.AsbSecurityTest;
 import android.provider.Telephony.Sms;
 import android.provider.Telephony.Sms.Intents;
@@ -64,6 +61,8 @@ import android.util.Log;
 
 import androidx.annotation.Nullable;
 
+import com.android.compatibility.common.util.PollingCheck;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -78,12 +77,12 @@ import java.nio.charset.CharsetDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-@AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
 public class VisualVoicemailServiceTest {
 
     private static final String TAG = "VvmServiceTest";
@@ -117,7 +116,7 @@ public class VisualVoicemailServiceTest {
     @Before
     public void setUp() throws Exception {
         mContext = getInstrumentation().getContext();
-        assumeTrue(hasFeatureSupported(mContext));
+        assumeTrue("Device does not support visual voicemail", hasFeatureSupported(mContext));
         // The tests run on real modem with visual voicemail SMS.
         assumeFalse(Build.IS_EMULATOR);
         // Wear does not support Visual Voicemail
@@ -129,13 +128,13 @@ public class VisualVoicemailServiceTest {
         TelecomManager telecomManager = mContext.getSystemService(TelecomManager.class);
         mPhoneAccountHandle = telecomManager
                 .getDefaultOutgoingPhoneAccount(PhoneAccount.SCHEME_TEL);
-        assertNotNull(mPhoneAccountHandle);
+        assumeNotNull(mPhoneAccountHandle);
 
         mTelephonyManager = mContext.getSystemService(TelephonyManager.class)
                 .createForPhoneAccountHandle(mPhoneAccountHandle);
         // If we get null here it means that mPhoneAccountHandle was likely the "E" phone account,
         // which means there was no valid sim present.
-        assertNotNull("This test requires a valid in service SIM.", mTelephonyManager);
+        assumeNotNull("This test requires a valid in service SIM.", mTelephonyManager);
         try {
             mTelephonyManager.getHalVersion(TelephonyManager.HAL_SERVICE_RADIO);
         } catch (IllegalStateException e) {
@@ -149,8 +148,9 @@ public class VisualVoicemailServiceTest {
             SubscriptionManager subscriptionManager = mContext
                     .getSystemService(SubscriptionManager.class);
             mPhoneNumber = subscriptionManager.getPhoneNumber(subId);
-            assertNotNull(mPhoneNumber, "Tests require a line1 number for the active SIM.");
-            assertFalse("[RERUN] SIM card does not provide phone number. Use a suitable SIM Card.",
+            assumeNotNull(mPhoneNumber, "Tests require a line1 number for the active SIM.");
+            assumeFalse(
+                    "[RERUN] SIM card does not provide phone number. Use a suitable SIM Card.",
                     TextUtils.isEmpty(mPhoneNumber));
             Log.d(TAG, "mPhoneNumber:" + mPhoneNumber);
         } finally {
@@ -547,11 +547,12 @@ public class VisualVoicemailServiceTest {
             String text,
             boolean expectVvmSms) {
         int carrierId = mTelephonyManager.getSimCarrierId();
-        assertFalse("[RERUN] Carrier [carrier-id: " + carrierId + "] does not support "
+        assumeFalse("Carrier [carrier-id: " + carrierId + "] does not support "
                         + "loop back messages. Use another carrier.",
                 CarrierCapability.UNSUPPORT_LOOP_BACK_MESSAGES.contains(carrierId));
 
         mTelephonyManager.setVisualVoicemailSmsFilterSettings(settings);
+        waitForSettingsToBeApplied(settings);
 
         CompletableFuture<VisualVoicemailSms> future = new CompletableFuture<>();
         MockVisualVoicemailService.setSmsFuture(future);
@@ -590,6 +591,7 @@ public class VisualVoicemailServiceTest {
     private VisualVoicemailSms getSmsFromData(VisualVoicemailSmsFilterSettings settings, short port,
             String text, boolean expectVvmSms) {
         mTelephonyManager.setVisualVoicemailSmsFilterSettings(settings);
+        waitForSettingsToBeApplied(settings);
 
         CompletableFuture<VisualVoicemailSms> future = new CompletableFuture<>();
         MockVisualVoicemailService.setSmsFuture(future);
@@ -800,6 +802,36 @@ public class VisualVoicemailServiceTest {
                 throw rethrown;
             } catch (Exception ignored) {
             }
+        }
+    }
+
+    private void waitForSettingsToBeApplied(VisualVoicemailSmsFilterSettings settings) {
+        if (settings == null) {
+            return;
+        }
+
+        try {
+            PollingCheck.check(
+                    "Timeout waiting for VVM settings to be applied",
+                    5000,
+                    () -> {
+                        getInstrumentation()
+                                .getUiAutomation()
+                                .adoptShellPermissionIdentity(
+                                        Manifest.permission.READ_PRIVILEGED_PHONE_STATE);
+                        try {
+                            VisualVoicemailSmsFilterSettings currentSettings =
+                                    mTelephonyManager.getActiveVisualVoicemailSmsFilterSettings(
+                                            mTelephonyManager.getSubscriptionId());
+                            return currentSettings != null
+                                    && Objects.equals(
+                                            settings.clientPrefix, currentSettings.clientPrefix);
+                        } finally {
+                            // Identity is maintained for the duration of the test
+                        }
+                    });
+        } catch (Exception e) {
+            throw new RuntimeException(e);
         }
     }
 }

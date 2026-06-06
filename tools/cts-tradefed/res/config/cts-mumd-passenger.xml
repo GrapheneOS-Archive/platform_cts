@@ -18,12 +18,12 @@
     <include name="cts" />
 
     <option name="plan" value="cts-mumd-passenger" />
+    <option name="result-attribute" key="automotive_feature" value="secondary_user_on_secondary_display" />
 
     <!-- Tests included in this subplan -->
     <option name="compatibility:include-filter" value="CtsAccelerationTestCases" />
     <option name="compatibility:include-filter" value="CtsAccountManagerTestCases" />
     <option name="compatibility:include-filter" value="CtsActivityRecognitionTestCases" />
-    <option name="compatibility:include-filter" value="CtsAdServicesDebuggableDeviceTestCases" />
     <option name="compatibility:include-filter" value="CtsAdServicesTopicsConnectionTests" />
     <option name="compatibility:include-filter" value="CtsAlarmManagerTestCases" />
     <option name="compatibility:include-filter" value="CtsAndroidAppTestCases" />
@@ -252,8 +252,6 @@
     <option name="compatibility:include-filter" value="CtsRsBlasTestCases" />
     <option name="compatibility:include-filter" value="CtsRsCppTestCases" />
     <option name="compatibility:include-filter" value="CtsSampleDeviceTestCases" />
-    <option name="compatibility:include-filter" value="CtsSandboxedAdIdManagerTests" />
-    <option name="compatibility:include-filter" value="CtsSandboxedAppSetIdManagerTests" />
     <option name="compatibility:include-filter" value="CtsSaxTestCases" />
     <option name="compatibility:include-filter" value="CtsScopedStorageRedactUriTest" />
     <option name="compatibility:include-filter" value="CtsSdkExtensionsTestCases" />
@@ -318,6 +316,7 @@
     <option name="compatibility:include-filter" value="CtsViewTestCases" />
     <option name="compatibility:include-filter" value="CtsViewTestCasesSdk28" />
     <option name="compatibility:include-filter" value="CtsVirtualDevicesTestCases" />
+    <option name="compatibility:include-filter" value="CtsWebkitMultiuserTestCases" />
     <option name="compatibility:include-filter" value="CtsWebkitTestCases" />
     <option name="compatibility:include-filter" value="CtsWidgetTestCases" />
     <option name="compatibility:include-filter" value="CtsWidgetTestCases29" />

@@ -24,7 +24,10 @@ android_test {
         "cts_app_test_shared_lib",
         "permission-test-util-lib",
         "platformprotosnano",
-        "android.content.flags-aconfig-java",
+        "android.content.flags-aconfig-java-export",
+        "am_flags_lib",
+        "flag-junit",
+        "services.core.unboosted",
     ],
     srcs: [
         "src/**/*.java",

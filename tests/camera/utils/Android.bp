@@ -19,8 +19,8 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
-java_library {
-    name: "CtsCameraUtils",
+java_defaults {
+    name: "CtsCameraUtils_defaults",
 
     static_libs: [
         "compatibility-device-util-axt",
@@ -36,5 +36,16 @@ java_library {
 
     sdk_version: "test_current",
     defaults: ["cts_error_prone_rules_tests"],
+}
 
+java_library {
+    name: "CtsCameraUtils",
+    defaults: ["CtsCameraUtils_defaults"],
+    srcs: ["default-src/android/hardware/cts/helpers/CameraTestConfig.java"],
+}
+
+java_library {
+    name: "CtsCameraUtilsDev",
+    defaults: ["CtsCameraUtils_defaults"],
+    srcs: ["dev-src/android/hardware/cts/helpers/CameraTestConfig.java"],
 }

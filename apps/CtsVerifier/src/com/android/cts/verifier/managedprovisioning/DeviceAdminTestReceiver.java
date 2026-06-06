@@ -30,8 +30,6 @@ import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.os.IBinder;
 import android.os.PersistableBundle;
-import android.os.Process;
-import android.os.RemoteException;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.util.Log;
@@ -43,7 +41,6 @@ import com.android.bedstead.dpmwrapper.TestAppSystemServiceFactory;
 import com.android.compatibility.common.util.enterprise.DeviceAdminReceiverUtils;
 import com.android.cts.verifier.R;
 
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -62,10 +59,6 @@ public class DeviceAdminTestReceiver extends DeviceAdminReceiver {
             DEVICE_OWNER_PKG + ".managedprovisioning.DeviceAdminTestReceiver";
     private static final ComponentName RECEIVER_COMPONENT_NAME = new ComponentName(
             DEVICE_OWNER_PKG, ADMIN_RECEIVER_TEST_CLASS);
-    public static final String EXTRA_MANAGED_USER_TEST =
-            "com.android.cts.verifier.managedprovisioning.extra.MANAGED_USER_TEST";
-    public static final String EXTRA_LOGOUT_ON_START =
-            "com.android.cts.verifier.managedprovisioning.extra.LOGOUT_ON_START";
     public static final String AFFILIATION_ID = "affiliationId";
 
     public static ComponentName getReceiverComponentName() {
@@ -153,35 +146,10 @@ public class DeviceAdminTestReceiver extends DeviceAdminReceiver {
     public void onEnabled(Context context, Intent intent) {
         int myUserId = UserHandle.myUserId();
         Log.i(TAG, "Device admin enabled on user " + myUserId);
-        if (intent.getBooleanExtra(EXTRA_MANAGED_USER_TEST, false)) {
-            DevicePolicyManager dpm = context.getSystemService(DevicePolicyManager.class);
-            ComponentName admin = getReceiverComponentName();
-            dpm.setAffiliationIds(admin,
-                    Collections.singleton(DeviceAdminTestReceiver.AFFILIATION_ID));
-            context.startActivity(
-                    new Intent(context, ManagedUserPositiveTestActivity.class).setFlags(
-                            Intent.FLAG_ACTIVITY_NEW_TASK));
-
-            bindPrimaryUserService(context, iCrossUserService -> {
-                try {
-                    UserHandle userHandle = Process.myUserHandle();
-                    Log.d(TAG, "calling switchUser(" + userHandle + ") from " + myUserId);
-                    iCrossUserService.switchUser(userHandle);
-                } catch (RemoteException re) {
-                    Log.e(TAG, "Error when calling primary user", re);
-                }
-            });
-        } else if (intent.getBooleanExtra(EXTRA_LOGOUT_ON_START, false)) {
-            DevicePolicyManager dpm = context.getSystemService(DevicePolicyManager.class);
-            ComponentName admin = getReceiverComponentName();
-            dpm.setAffiliationIds(admin,
-                    Collections.singleton(DeviceAdminTestReceiver.AFFILIATION_ID));
-            dpm.logoutUser(admin);
-        }
     }
 
     private void setupProfile(Context context) {
-        DevicePolicyManager dpm = (DevicePolicyManager) context.getSystemService(Context.DEVICE_POLICY_SERVICE);
+        DevicePolicyManager dpm = context.getSystemService(DevicePolicyManager.class);
         dpm.setProfileEnabled(new ComponentName(context.getApplicationContext(), getClass()));
 
         // Setup cross-profile intent filter to allow communications between the two versions of CtsVerifier

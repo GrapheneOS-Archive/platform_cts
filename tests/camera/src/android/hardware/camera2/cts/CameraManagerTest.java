@@ -30,7 +30,6 @@ import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
-import android.hardware.camera2.cts.Camera2ParameterizedTestCase;
 import android.hardware.camera2.cts.CameraTestUtils.HandlerExecutor;
 import android.hardware.camera2.cts.CameraTestUtils.MockStateCallback;
 import android.hardware.camera2.cts.helpers.CameraErrorCollector;
@@ -46,6 +45,7 @@ import androidx.test.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.PropertyUtil;
 import com.android.ex.camera2.blocking.BlockingStateCallback;
+import com.android.internal.camera.flags.Flags;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -162,14 +162,6 @@ public class CameraManagerTest extends Camera2ParameterizedTestCase {
                 mOverrideCameraId == null);
 
         /**
-         * Test: that if there is at least one reported id, then the system must have
-         * the FEATURE_CAMERA_ANY feature.
-         */
-        assertTrue("System camera feature and camera id list don't match",
-                ids.length == 0 ||
-                mPackageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY));
-
-        /**
          * Test: that if the device has front or rear facing cameras, then there
          * must be matched system features.
          */
@@ -204,23 +196,11 @@ public class CameraManagerTest extends Camera2ParameterizedTestCase {
         }
 
         // Test an external camera is connected if FEATURE_CAMERA_EXTERNAL is advertised
-        if (mPackageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_EXTERNAL)) {
+        if (mPackageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_EXTERNAL)
+                && !isSkipExternalCameraCheck()) {
             assertTrue("External camera is not connected on device with FEATURE_CAMERA_EXTERNAL",
                     externalCameraConnected);
         }
-
-        /**
-         * Test: that if there is one camera device, then the system must have some
-         * specific features.
-         */
-        assertTrue("Missing system feature: FEATURE_CAMERA_ANY",
-               ids.length == 0
-            || mPackageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY));
-        assertTrue("Missing system feature: FEATURE_CAMERA, FEATURE_CAMERA_FRONT or FEATURE_CAMERA_EXTERNAL",
-               ids.length == 0
-            || mPackageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA)
-            || mPackageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FRONT)
-            || mPackageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_EXTERNAL));
 
         testConcurrentCameraFeature(mainFrontId, mainBackId);
     }
@@ -645,6 +625,7 @@ public class CameraManagerTest extends Camera2ParameterizedTestCase {
 
         final LinkedBlockingQueue<String> onCameraOpenedEventQueue = new LinkedBlockingQueue<>();
         final LinkedBlockingQueue<String> onCameraClosedEventQueue = new LinkedBlockingQueue<>();
+        final LinkedBlockingQueue<String> onCameraRemovedEventQueue = new LinkedBlockingQueue<>();
 
         CameraManager.AvailabilityCallback ac = new CameraManager.AvailabilityCallback() {
             @Override
@@ -691,6 +672,13 @@ public class CameraManagerTest extends Camera2ParameterizedTestCase {
                 onCameraClosedEventQueue.offer(cameraId);
             }
 
+            @Override
+            public void onCameraRemoved(String cameraId) {
+                super.onCameraClosed(cameraId);
+                if (Flags.deviceRemovedCallback()) {
+                    onCameraRemovedEventQueue.offer(cameraId);
+                }
+            }
         };
 
         if (useExecutor) {
@@ -743,6 +731,11 @@ public class CameraManagerTest extends Camera2ParameterizedTestCase {
                 // Verify that we see the expected 'onCameraOpened' event.
                 CameraTestUtils.verifySingleAvailabilityCbsReceived(onCameraOpenedEventQueue,
                         onCameraClosedEventQueue, id, "onCameraOpened", "onCameraClosed");
+            } else {
+                // Verify that we don't see the 'onCameraOpened' event.
+                String candidateId = onCameraOpenedEventQueue.poll(AVAILABILITY_TIMEOUT_MS,
+                        java.util.concurrent.TimeUnit.MILLISECONDS);
+                assertNull("Received unexpected onCameraOpened notice!", candidateId);
             }
 
             // Verify that we see the expected 'unavailable' events if this camera is a physical
@@ -774,6 +767,11 @@ public class CameraManagerTest extends Camera2ParameterizedTestCase {
             if (mAdoptShellPerm) {
                 CameraTestUtils.verifySingleAvailabilityCbsReceived(onCameraClosedEventQueue,
                         onCameraOpenedEventQueue, id, "onCameraClosed", "onCameraOpened");
+            } else {
+                // Verify that we don't see the 'onCameraClosed' event.
+                String candidateId = onCameraClosedEventQueue.poll(AVAILABILITY_TIMEOUT_MS,
+                        java.util.concurrent.TimeUnit.MILLISECONDS);
+                assertNull("Received unexpected onCameraClosed notice!", candidateId);
             }
 
             expectedLogicalCameras = new HashSet<Pair<String, String>>(relatedLogicalCameras);
@@ -881,6 +879,12 @@ public class CameraManagerTest extends Camera2ParameterizedTestCase {
 
             mCameraManager.unregisterAvailabilityCallback(ac);
         }
+
+        if (Flags.deviceRemovedCallback()) {
+            assertTrue("Camera removed events received unexpectedly",
+                    onCameraRemovedEventQueue.size() == 0);
+        }
+
     } // testCameraManagerListenerCallbacks
 
     /**

@@ -40,6 +40,13 @@ public class InstalledIncrementalPackageStatsTests extends PackageManagerStatsTe
             "com.android.cts.packagemanager.stats.emptyapp2";
 
     @Override
+    protected void setUp() throws Exception {
+        getDevice().uninstallPackage(TEST_INSTALL_PACKAGE);
+        getDevice().uninstallPackage(TEST_INSTALL_PACKAGE2);
+        super.setUp();
+    }
+
+    @Override
     protected void tearDown() throws Exception {
         getDevice().uninstallPackage(TEST_INSTALL_PACKAGE);
         getDevice().uninstallPackage(TEST_INSTALL_PACKAGE2);
@@ -73,7 +80,7 @@ public class InstalledIncrementalPackageStatsTests extends PackageManagerStatsTe
         assertEquals(2, filterMetrics.size());
 
         // The order of the UIDs in the metrics can be different from the order of the installations
-        for (AtomsProto.Atom atom : data) {
+        for (AtomsProto.Atom atom : filterMetrics) {
             assertFalse(atom.getInstalledIncrementalPackage().getIsLoading());
             Truth.assertThat(atom.getInstalledIncrementalPackage().getLoadingCompletedTimestamp()
                     ).isGreaterThan(currentEpochTimeSeconds);

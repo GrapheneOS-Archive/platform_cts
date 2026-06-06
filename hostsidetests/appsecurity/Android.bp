@@ -13,7 +13,6 @@
 // limitations under the License.
 
 package {
-    default_team: "trendy_team_framework_android_packages",
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
@@ -80,19 +79,41 @@ java_defaults {
     java_resource_dirs: ["res"],
 
     per_testcase_directory: true,
+    enable_static_aconfig_pb: true,
+}
+
+// Unit tests for utilities used by the CTS tests - not CTS itself
+java_test_host {
+    name: "AppSecurityHostUnitTestCases",
+    team: "trendy_team_framework_android_multiuser",
+    srcs: [
+        "src/**/Utils.java",
+        "src/**/UtilsTest.java",
+    ],
+    static_libs: [
+        "mockito-hostside-prebuilt",
+        "tradefed",
+    ],
+    test_suites: [
+        "general-tests",
+    ],
+    test_config: "AppSecurityHostUnitTestCases.xml",
 }
 
 java_test_host {
     name: "CtsAppSecurityHostTestCases",
+    team: "trendy_team_platform_security",
     defaults: ["appsecurity_cts_defaults"],
 
     srcs: [
         "src/**/ApexSignatureVerificationTest.java",
         "src/**/AppSecurityTests.java",
         "src/**/DeviceIdentifierTest.java",
+        "src/**/HybridSignatureVerificationTest.java",
         "src/**/KeySetHostTest.java",
         "src/**/KeyStoreManagerTest.java",
         "src/**/ListeningPortsTest.java",
+        "src/**/PackageInstallTestUtils.java",
         "src/**/PkgInstallSignatureVerificationTest.java",
         "src/**/StatsdAppSecurityAtomTest.java",
         "src/**/RoleSecurityTest.java",
@@ -122,8 +143,11 @@ java_test_host {
         ":CtsSimpleAppInstallDiffCert",
         ":CtsTargetInstrumentationApp",
         ":CtsUsePermissionDiffCert",
+        ":CtsDeclarePermissions_WithSpaces",
         // DeviceIdentifierTest
         ":CtsAccessDeviceIdentifiers",
+        // HybridSignatureVerificationTest
+        ":CtsV32HybridSigningSchemeTest",
         // KeySetHostTest
         ":CtsKeySetPermDefSigningA",
         ":CtsKeySetPermDefSigningB",
@@ -208,12 +232,17 @@ java_test_host {
         // KeyStoreManagerTest
         ":KeyStoreManagerTestGranteeApp",
         ":KeyStoreManagerTestGranterApp",
+        // RoleSecurityTest
+        ":CtsRoleSecurityTestApp",
     ],
     device_common_java_resources: [":all_apex_certs{.avbpubkey}"],
+
+    test_config: "AppSecurityHostTestCases.xml",
 }
 
 java_test_host {
     name: "CtsPermissionsHostTestCases",
+    team: "trendy_team_android_permissions",
     defaults: ["appsecurity_cts_defaults"],
 
     test_suites: CTS_TEST_SUITES_DEFAULT + ["sts"],
@@ -239,6 +268,7 @@ java_test_host {
 
 java_test_host {
     name: "CtsAppDataIsolationHostTestCases",
+    team: "trendy_team_android_storage",
     defaults: ["appsecurity_cts_defaults"],
 
     test_suites: CTS_TEST_SUITES_DEFAULT,
@@ -259,6 +289,7 @@ java_test_host {
 
 java_test_host {
     name: "CtsUseEmbeddedDexHostTestCases",
+    team: "trendy_team_art_performance",
     defaults: ["appsecurity_cts_defaults"],
 
     test_suites: CTS_TEST_SUITES_DEFAULT,
@@ -280,6 +311,7 @@ java_test_host {
 
 java_test_host {
     name: "CtsPackageManagerHostTestCases",
+    team: "trendy_team_framework_android_packages",
     defaults: ["appsecurity_cts_defaults"],
 
     test_suites: CTS_TEST_SUITES_DEFAULT,
@@ -287,7 +319,6 @@ java_test_host {
     srcs: [
         "src/**/ApplicationVisibilityTest.java",
         "src/**/BaseInstallMultiple.java",
-        "src/**/IsolatedSplitsTests.java",
         "src/**/MajorVersionTest.java",
         "src/**/PackageResolutionHostTest.java",
         "src/**/PackageSetInstallerTest.kt",
@@ -297,28 +328,12 @@ java_test_host {
         "src/**/SessionReferrerUriTest.java",
         "src/**/SettingsProviderInvalidKeyTest.java",
         "src/**/SharedUserIdTest.java",
-        "src/**/SplitTests.java",
         "src/**/UseProcessTest.java",
     ],
     device_common_data: [
         // ApplicationVisibilityTest
         ":CtsPkgInstallTinyApp",
         ":CtsApplicationVisibilityCrossUserApp",
-        // IsolatedSplitsTests
-        ":CtsIsolatedSplitApp",
-        ":CtsIsolatedSplitAppExtractNativeLibsFalseJni",
-        ":CtsIsolatedSplitAppExtractNativeLibsFalseNumberProviderA",
-        ":CtsIsolatedSplitAppExtractNativeLibsFalseNumberProviderB",
-        ":CtsIsolatedSplitAppExtractNativeLibsFalseNumberProxy",
-        ":CtsIsolatedSplitAppExtractNativeLibsTrue",
-        ":CtsIsolatedSplitAppExtractNativeLibsTrueJni",
-        ":CtsIsolatedSplitAppExtractNativeLibsTrueNumberProviderA",
-        ":CtsIsolatedSplitAppExtractNativeLibsTrueNumberProviderB",
-        ":CtsIsolatedSplitAppExtractNativeLibsTrueNumberProxy",
-        ":CtsIsolatedSplitAppFeatureA",
-        ":CtsIsolatedSplitAppFeatureADiffRev",
-        ":CtsIsolatedSplitAppFeatureB",
-        ":CtsIsolatedSplitAppFeatureC",
         // MajorVersionTest
         ":CtsMajorVersion000000000000ffff",
         ":CtsMajorVersion00000000ffffffff",
@@ -350,6 +365,58 @@ java_test_host {
         // SharedUserIdTest
         ":CtsSharedUidInstall",
         ":CtsSharedUidInstallDiffCert",
+        // UseProcessTest
+        ":CtsUseProcessFailActivity",
+        ":CtsUseProcessFailApplication",
+        ":CtsUseProcessFailProvider",
+        ":CtsUseProcessFailReceiver",
+        ":CtsUseProcessFailService",
+        ":CtsUseProcessSuccess",
+    ],
+    test_config_template: "PackageManagerTests.xml",
+}
+
+java_test_host {
+    name: "CtsPackageManagerIsolatedSplitHostTestCases",
+    team: "trendy_team_framework_android_packages",
+    defaults: ["appsecurity_cts_defaults"],
+
+    test_suites: CTS_TEST_SUITES_DEFAULT,
+
+    srcs: [
+        "src/**/IsolatedSplitsTests.java",
+    ],
+    device_common_data: [
+        // IsolatedSplitsTests
+        ":CtsIsolatedSplitApp",
+        ":CtsIsolatedSplitAppExtractNativeLibsFalseJni",
+        ":CtsIsolatedSplitAppExtractNativeLibsFalseNumberProviderA",
+        ":CtsIsolatedSplitAppExtractNativeLibsFalseNumberProviderB",
+        ":CtsIsolatedSplitAppExtractNativeLibsFalseNumberProxy",
+        ":CtsIsolatedSplitAppExtractNativeLibsTrue",
+        ":CtsIsolatedSplitAppExtractNativeLibsTrueJni",
+        ":CtsIsolatedSplitAppExtractNativeLibsTrueNumberProviderA",
+        ":CtsIsolatedSplitAppExtractNativeLibsTrueNumberProviderB",
+        ":CtsIsolatedSplitAppExtractNativeLibsTrueNumberProxy",
+        ":CtsIsolatedSplitAppFeatureA",
+        ":CtsIsolatedSplitAppFeatureADiffRev",
+        ":CtsIsolatedSplitAppFeatureB",
+        ":CtsIsolatedSplitAppFeatureC",
+    ],
+    test_config_template: "PackageManagerTests.xml",
+}
+
+java_test_host {
+    name: "CtsPackageManagerSplitHostTestCases",
+    team: "trendy_team_framework_android_packages",
+    defaults: ["appsecurity_cts_defaults"],
+
+    test_suites: CTS_TEST_SUITES_DEFAULT,
+
+    srcs: [
+        "src/**/SplitTests.java",
+    ],
+    device_common_data: [
         // SplitTests
         ":CtsInvalidRequiredSplitTypeSplitApp",
         ":CtsNeedSplitApp",
@@ -393,19 +460,13 @@ java_test_host {
         ":CtsSplitAppTypeLocale",
         ":CtsSplitAppTypeMultiple",
         ":CtsSplitInstantApp",
-        // UseProcessTest
-        ":CtsUseProcessFailActivity",
-        ":CtsUseProcessFailApplication",
-        ":CtsUseProcessFailProvider",
-        ":CtsUseProcessFailReceiver",
-        ":CtsUseProcessFailService",
-        ":CtsUseProcessSuccess",
     ],
-    test_config: "PackageManagerTests.xml",
+    test_config_template: "PackageManagerTests.xml",
 }
 
 java_test_host {
     name: "CtsInstantAppsHostTestCases",
+    team: "trendy_team_framework_android_packages",
     defaults: ["appsecurity_cts_defaults"],
     test_suites: CTS_TEST_SUITES_DEFAULT + ["sts"],
     srcs: [
@@ -432,6 +493,7 @@ java_test_host {
 
 java_test_host {
     name: "CtsAdoptableHostTestCases",
+    team: "trendy_team_android_storage",
     defaults: ["appsecurity_cts_defaults"],
 
     test_suites: CTS_TEST_SUITES_DEFAULT,
@@ -439,11 +501,22 @@ java_test_host {
     srcs: [
         "src/**/*Adoptable*.java",
     ],
+    device_common_data: [
+        ":CtsSplitApp",
+        ":CtsSplitApp_arm64-v8a",
+        ":CtsSplitApp_armeabi",
+        ":CtsSplitApp_armeabi-v7a",
+        ":CtsSplitApp_mips",
+        ":CtsSplitApp_mips64",
+        ":CtsSplitApp_x86",
+        ":CtsSplitApp_x86_64",
+    ],
     test_config: "AdoptableTests.xml",
 }
 
 java_test_host {
     name: "CtsDirectBootHostTestCases",
+    team: "trendy_team_android_storage",
     defaults: ["appsecurity_cts_defaults"],
 
     test_suites: CTS_TEST_SUITES_DEFAULT,
@@ -460,6 +533,7 @@ java_test_host {
 
 java_test_host {
     name: "CtsStorageHostTestCases",
+    team: "trendy_team_android_storage",
     defaults: ["appsecurity_cts_defaults"],
 
     test_suites: CTS_TEST_SUITES_DEFAULT,
@@ -512,6 +586,7 @@ java_genrule {
 
 java_test_host {
     name: "CtsResumeOnRebootHostTestCases",
+    team: "trendy_team_android_sudo",
     defaults: ["appsecurity_cts_defaults"],
 
     test_suites: CTS_TEST_SUITES_DEFAULT,
@@ -533,6 +608,7 @@ java_test_host {
 
 java_test_host {
     name: "CtsCorruptApkHostTestCases",
+    team: "trendy_team_android_resources",
     defaults: ["appsecurity_cts_defaults"],
 
     test_suites: CTS_TEST_SUITES_DEFAULT,
@@ -554,6 +630,7 @@ java_test_host {
 
 java_test_host {
     name: "CtsOverlayHostTestCases",
+    team: "trendy_team_android_resources",
     defaults: ["appsecurity_cts_defaults"],
 
     test_suites: CTS_TEST_SUITES_DEFAULT,
@@ -585,25 +662,11 @@ filegroup {
 }
 
 test_module_config_host {
-    name: "CtsPackageManagerHostTestCases_cts_splittests",
-    base: "CtsPackageManagerHostTestCases",
-    test_suites: ["general-tests"],
-    include_filters: ["android.appsecurity.cts.SplitTests"],
-}
-
-test_module_config_host {
     name: "CtsInstantAppsHostTestCases_cts_ephemeraltest",
     base: "CtsInstantAppsHostTestCases",
     test_suites: ["general-tests"],
     include_filters: ["android.appsecurity.cts.EphemeralTest"],
     exclude_annotations: ["android.platform.test.annotations.FlakyTest"],
-}
-
-test_module_config_host {
-    name: "CtsPackageManagerHostTestCases_cts_isolatedsplitstests",
-    base: "CtsPackageManagerHostTestCases",
-    test_suites: ["general-tests"],
-    include_filters: ["android.appsecurity.cts.IsolatedSplitsTests"],
 }
 
 test_module_config_host {
@@ -643,6 +706,22 @@ test_module_config_host {
 test_module_config_host {
     name: "CtsPackageManagerHostTestCases_pm_Presubmit",
     base: "CtsPackageManagerHostTestCases",
+    test_suites: ["general-tests"],
+    include_annotations: ["android.platform.test.annotations.Presubmit"],
+    exclude_annotations: ["android.platform.test.annotations.Postsubmit"],
+}
+
+test_module_config_host {
+    name: "CtsPackageManagerSplitHostTestCases_pm_Presubmit",
+    base: "CtsPackageManagerSplitHostTestCases",
+    test_suites: ["general-tests"],
+    include_annotations: ["android.platform.test.annotations.Presubmit"],
+    exclude_annotations: ["android.platform.test.annotations.Postsubmit"],
+}
+
+test_module_config_host {
+    name: "CtsPackageManagerIsolatedSplitHostTestCases_pm_Presubmit",
+    base: "CtsPackageManagerIsolatedSplitHostTestCases",
     test_suites: ["general-tests"],
     include_annotations: ["android.platform.test.annotations.Presubmit"],
     exclude_annotations: ["android.platform.test.annotations.Postsubmit"],

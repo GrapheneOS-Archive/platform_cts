@@ -24,6 +24,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeTrue;
 
 import android.content.Context;
 import android.content.res.AssetFileDescriptor;
@@ -35,24 +36,25 @@ import android.media.MediaMetadataRetriever;
 import android.media.MediaMuxer;
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
+import android.os.SystemProperties;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 
+import androidx.media3.common.ColorInfo;
+import androidx.media3.common.Format;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.util.Util;
+import androidx.media3.exoplayer.source.TrackGroupArray;
+import androidx.media3.inspector.MetadataRetriever;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.MediaUtils;
 import com.android.compatibility.common.util.Preconditions;
-
-import com.google.android.exoplayer2.Format;
-import com.google.android.exoplayer2.MediaItem;
-import com.google.android.exoplayer2.MetadataRetriever;
-import com.google.android.exoplayer2.source.TrackGroupArray;
-import com.google.android.exoplayer2.util.Util;
-import com.google.android.exoplayer2.video.ColorInfo;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -83,8 +85,6 @@ public class MediaMuxerTest {
     private static final float TOLERANCE = 0.0002f;
     private static final long OFFSET_TIME_US = 29 * 60 * 1000000L; // 29 minutes
     private static final String MEDIA_DIR = WorkDir.getMediaDirString();
-
-    private final boolean mAndroid11 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -176,6 +176,11 @@ public class MediaMuxerTest {
     @Test
     @RequiresFlagsEnabled({FLAG_EXTRACTOR_MP4_ENABLE_APV})
     public void testAPVVideoOnlyOutputInMP4() throws Exception {
+        assumeTrue(
+                "Device does not have APV decoder and is not a Google device or emulator",
+                MediaUtils.hasDecoder(MediaFormat.MIMETYPE_VIDEO_APV)
+                        || Build.MANUFACTURER.equals("Google")
+                        || isEmulator());
         final String source = "pattern_640x480_30fps_16mbps_apv_10bit.mp4";
         String outputFilePath =
                 File.createTempFile("testAPVVideoOnlyOutputInMP4", ".mp4").getAbsolutePath();
@@ -193,6 +198,11 @@ public class MediaMuxerTest {
      */
     @Test
     public void testDolbyVisionVideoOnlyP8() throws Exception {
+        assumeTrue(
+                "Device does not have Dolby Vision decoder and is not a Google device or emulator",
+                MediaUtils.hasDecoder(MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION)
+                        || Build.MANUFACTURER.equals("Google")
+                        || isEmulator());
         final String source = "video_dovi_1920x1080_60fps_dvhe_08_04.mp4";
         String outputFilePath = File.createTempFile("MediaMuxerTest_dolbyvisionP8videoOnly", ".mp4")
                 .getAbsolutePath();
@@ -215,6 +225,11 @@ public class MediaMuxerTest {
      */
     @Test
     public void testDolbyVisionVideoOnlyP9() throws Exception {
+        assumeTrue(
+                "Device does not have Dolby Vision decoder and is not a Google device or emulator",
+                MediaUtils.hasDecoder(MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION)
+                        || Build.MANUFACTURER.equals("Google")
+                        || isEmulator());
         final String source = "video_dovi_1920x1080_60fps_dvav_09_02.mp4";
         String outputFilePath = File.createTempFile("MediaMuxerTest_dolbyvisionP9videoOnly", ".mp4")
                 .getAbsolutePath();
@@ -235,6 +250,11 @@ public class MediaMuxerTest {
     private static MediaFormat filterOutNonDolbyVisionFormat(MediaFormat format) {
         String mime = format.getString(MediaFormat.KEY_MIME);
         return mime.equals(MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION) ? format : null;
+    }
+
+    private static boolean isEmulator() {
+        return SystemProperties.getBoolean("ro.boot.qemu", false)
+                || SystemProperties.getBoolean("ro.kernel.qemu", false);
     }
 
     /**
@@ -387,9 +407,8 @@ public class MediaMuxerTest {
      * when video and audio samples start after zero, audio later than video.
      */
     @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.R)
     public void testTimestampsAudioBVideoStartOffsetAudioVideo() throws Exception {
-        if (!MediaUtils.check(mAndroid11, "test needs Android 11")) return;
-
         Vector<Integer> startOffsetUsVect = new Vector<Integer>();
         // Video starts at 200000us.
         startOffsetUsVect.add(200000);
@@ -403,9 +422,8 @@ public class MediaMuxerTest {
      * when video starts after zero and audio starts before zero.
      */
     @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.R)
     public void testTimestampsAudioBVideoStartOffsetNegativeAudioVideo() throws Exception {
-        if (!MediaUtils.check(mAndroid11, "test needs Android 11")) return;
-
         Vector<Integer> startOffsetUsVect = new Vector<Integer>();
         // Video starts at 200000us.
         startOffsetUsVect.add(200000);
@@ -419,9 +437,8 @@ public class MediaMuxerTest {
      * samples start later than video.
      */
     @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.R)
     public void testTimestampsAudioBVideoStartOffsetAudio() throws Exception {
-        if (!MediaUtils.check(mAndroid11, "test needs Android 11")) return;
-
         Vector<Integer> startOffsetUsVect = new Vector<Integer>();
         // Video starts at 0us.
         startOffsetUsVect.add(0);
@@ -435,9 +452,8 @@ public class MediaMuxerTest {
      * audio and video, audio later than video at 0us.
      */
     @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.R)
     public void testTimestampsStartOffsetAudio() throws Exception {
-        if (!MediaUtils.check(mAndroid11, "test needs Android 11")) return;
-
         Vector<Integer> startOffsetUsVect = new Vector<Integer>();
         // Video starts at 0us.
         startOffsetUsVect.add(0);
@@ -451,9 +467,8 @@ public class MediaMuxerTest {
      * audio and video, video later than audio at 0us.
      */
     @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.R)
     public void testTimestampsStartOffsetVideo() throws Exception {
-        if (!MediaUtils.check(mAndroid11, "test needs Android 11")) return;
-
         Vector<Integer> startOffsetUsVect = new Vector<Integer>();
         // Video starts at 500000us.
         startOffsetUsVect.add(500000);
@@ -467,9 +482,8 @@ public class MediaMuxerTest {
      * audio and video, audio later than video, positive offsets for both.
      */
     @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.R)
     public void testTimestampsStartOffsetVideoAudio() throws Exception {
-        if (!MediaUtils.check(mAndroid11, "test needs Android 11")) return;
-
         Vector<Integer> startOffsetUsVect = new Vector<Integer>();
         // Video starts at 250000us.
         startOffsetUsVect.add(250000);
@@ -483,9 +497,8 @@ public class MediaMuxerTest {
      * audio and video, video later than audio, positive offets for both.
      */
     @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.R)
     public void testTimestampsStartOffsetAudioVideo() throws Exception {
-        if (!MediaUtils.check(mAndroid11, "test needs Android 11")) return;
-
         Vector<Integer> startOffsetUsVect = new Vector<Integer>();
         // Video starts at 500000us.
         startOffsetUsVect.add(500000);
@@ -499,9 +512,8 @@ public class MediaMuxerTest {
      * audio and video, video later than audio, audio before zero.
      */
     @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.R)
     public void testTimestampsStartOffsetNegativeAudioVideo() throws Exception {
-        if (!MediaUtils.check(mAndroid11, "test needs Android 11")) return;
-
         Vector<Integer> startOffsetUsVect = new Vector<Integer>();
         // Video starts at 50000us.
         startOffsetUsVect.add(50000);
@@ -577,7 +589,7 @@ public class MediaMuxerTest {
                     MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4,
                     /* signalEOS= */ false,
                     staticMetadataAdditionFunction);
-            assertNull(getVideoColorInfo(outputFilePath));
+            assertNull(getVideoColorInfo(outputFilePath).hdrStaticInfo);
         } finally {
             new File(outputFilePath).delete();
         }
@@ -1492,12 +1504,14 @@ public class MediaMuxerTest {
     /** Returns the static HDR metadata in the given {@code file}, or null if not present. */
     private ColorInfo getVideoColorInfo(String path)
             throws ExecutionException, InterruptedException {
-        TrackGroupArray trackGroupArray =
-                MetadataRetriever.retrieveMetadata(getContext(), MediaItem.fromUri(path)).get();
-        for (int i = 0; i < trackGroupArray.length; i++) {
-            Format format = trackGroupArray.get(i).getFormat(0);
-            if (format.sampleMimeType.startsWith("video/")) {
-                return format.colorInfo;
+        try (MetadataRetriever retriever =
+                new MetadataRetriever.Builder(getContext(), MediaItem.fromUri(path)).build()) {
+            TrackGroupArray trackGroupArray = retriever.retrieveTrackGroups().get();
+            for (int i = 0; i < trackGroupArray.length; i++) {
+                Format format = trackGroupArray.get(i).getFormat(0);
+                if (format.sampleMimeType != null && format.sampleMimeType.startsWith("video/")) {
+                    return format.colorInfo;
+                }
             }
         }
         return null;

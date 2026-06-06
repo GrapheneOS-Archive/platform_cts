@@ -29,6 +29,12 @@ android_test {
     ],
     static_libs: [
         "permission-test-util-lib",
+        "cts-wm-util",
+        "android.content.pm.flags-aconfig-java",
+        "android.security.flags-aconfig-java",
+        "CtsContentPackageManagerUtils",
+        "ravenwood-junit",
+        "sts-device-util",
     ],
     srcs: ["src/**/*.java"],
     test_suites: [
@@ -223,6 +229,9 @@ android_test_helper_app {
     min_sdk_version: "25",
     manifest: "throttling/AndroidManifest.xml",
     static_libs: ["androidx.test.rules"],
+    lint: {
+        baseline_filename: "lint-baseline.xml",
+    },
 }
 
 java_library {

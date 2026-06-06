@@ -16,8 +16,16 @@
 
 package android.content.pm.cts;
 
+import static android.Manifest.permission.TEST_LOCK_APPS;
 import static android.content.pm.Flags.FLAG_ARCHIVING;
-import static android.os.Flags.FLAG_ALLOW_PRIVATE_PROFILE;
+import static android.content.pm.cts.util.PackageTestUtils.APP_LOCK_SUPPORTED_APK;
+import static android.content.pm.cts.util.PackageTestUtils.APP_LOCK_SUPPORTED_PACKAGE_NAME;
+import static android.content.pm.cts.util.PackageTestUtils.clearHomeRoleHolderScoped;
+import static android.content.pm.cts.util.PackageTestUtils.hasLockAppsPermission;
+import static android.content.pm.cts.util.PackageTestUtils.installPackageScoped;
+import static android.content.pm.cts.util.PackageTestUtils.setLskfScoped;
+import static android.content.pm.Flags.FLAG_APP_LOCK_SHORTCUT_REMOVAL;
+import static android.security.Flags.FLAG_APP_LOCK_APIS;
 
 import static com.android.server.pm.shortcutmanagertest.ShortcutManagerTestUtils.getDefaultLauncher;
 import static com.android.server.pm.shortcutmanagertest.ShortcutManagerTestUtils.setDefaultLauncher;
@@ -42,6 +50,7 @@ import android.content.IIntentSender;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.IntentSender;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
 import android.content.pm.LauncherApps.ArchiveCompatibilityParams;
@@ -49,6 +58,8 @@ import android.content.pm.LauncherUserInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.content.pm.ShortcutInfo;
+import android.content.pm.cts.util.AppLockSupportRule;
+import android.content.pm.cts.util.RequiresAppLockSupported;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.BitmapDrawable;
@@ -59,7 +70,7 @@ import android.os.Process;
 import android.os.RemoteException;
 import android.os.UserHandle;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.AppModeSdkSandbox;
+import android.platform.test.annotations.DisabledOnRavenwood;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -69,6 +80,7 @@ import androidx.test.runner.AndroidJUnit4;
 
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.permissions.PermissionContext;
+import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.SystemUtil;
 
 import org.junit.After;
@@ -87,7 +99,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /** Some tests in this class are ignored until b/126946674 is fixed. */
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 @RunWith(AndroidJUnit4.class)
 public class LauncherAppsTest {
     private static CompletableFuture<String> sUnarchiveReceiverPackageName;
@@ -103,6 +114,9 @@ public class LauncherAppsTest {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule =
             DeviceFlagsValueProvider.createCheckFlagsRule();
+
+    @Rule
+    public final AppLockSupportRule mAppLockSupportRule = new AppLockSupportRule();
 
     private static final String PACKAGE_NAME = "android.content.cts";
     private static final String FULL_CLASS_NAME = "android.content.pm.cts.LauncherMockActivity";
@@ -146,6 +160,10 @@ public class LauncherAppsTest {
             "android.content.cts.mocklauncherapp.invisiblelabels";
     private static final String INVISIBLE_LABELS_APK_PATH =
             SAMPLE_APK_BASE + "CtsContentMockLauncherInvisibleLabelsTestApp.apk";
+    private static final String APP_LOCK_SUPPORTED_ACTIVITY_NAME = APP_LOCK_SUPPORTED_PACKAGE_NAME
+            + ".MainActivity";
+    private static final ComponentName APP_LOCK_SUPPORTED_COMPONENT_NAME =
+            new ComponentName(APP_LOCK_SUPPORTED_PACKAGE_NAME, APP_LOCK_SUPPORTED_ACTIVITY_NAME);
 
     @Before
     public void setUp() throws Exception {
@@ -418,8 +436,6 @@ public class LauncherAppsTest {
 
     @Test
     @AppModeFull(reason = "Need special permission")
-    @RequiresFlagsEnabled({FLAG_ALLOW_PRIVATE_PROFILE,
-            android.multiuser.Flags.FLAG_ENABLE_PRIVATE_SPACE_FEATURES})
     public void testLauncherUserInfo() {
         LauncherUserInfo info =
                 mLauncherApps.getLauncherUserInfo(UserHandle.of(UserHandle.myUserId()));
@@ -428,9 +444,7 @@ public class LauncherAppsTest {
 
     @Test
     @AppModeFull(reason = "Need special permission")
-    @RequiresFlagsEnabled({FLAG_ALLOW_PRIVATE_PROFILE,
-            android.multiuser.Flags.FLAG_ENABLE_PRIVATE_SPACE_FEATURES,
-            android.multiuser.Flags.FLAG_ADD_LAUNCHER_USER_CONFIG})
+    @RequiresFlagsEnabled(android.multiuser.Flags.FLAG_ADD_LAUNCHER_USER_CONFIG)
     public void testLauncherUserInfo_addLauncherUserConfig() {
         LauncherUserInfo info =
                 mLauncherApps.getLauncherUserInfo(UserHandle.of(UserHandle.myUserId()));
@@ -440,8 +454,6 @@ public class LauncherAppsTest {
 
     @Test
     @AppModeFull(reason = "Need special permission")
-    @RequiresFlagsEnabled({FLAG_ALLOW_PRIVATE_PROFILE,
-            android.multiuser.Flags.FLAG_ENABLE_PRIVATE_SPACE_FEATURES})
     public void testGetMarketIntent() {
         IntentSender intentSender =
                 mLauncherApps.getAppMarketActivityIntent(
@@ -457,8 +469,6 @@ public class LauncherAppsTest {
 
     @Test
     @AppModeFull(reason = "Need special permission")
-    @RequiresFlagsEnabled({FLAG_ALLOW_PRIVATE_PROFILE,
-            android.multiuser.Flags.FLAG_ENABLE_PRIVATE_SPACE_FEATURES})
     public void testGetPreInstalledSystemPackages() {
         List<String> packages =
                 mLauncherApps.getPreInstalledSystemPackages(UserHandle.of(UserHandle.myUserId()));
@@ -756,6 +766,223 @@ public class LauncherAppsTest {
         assertThat(sUnarchiveReceiverPackageName.get()).isEqualTo(ARCHIVE_PACKAGE_NAME);
 
         mContext.unregisterReceiver(unarchiveReceiver);
+    }
+
+    @Test
+    @AppModeFull(reason = "Need special permission")
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresAppLockSupported
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @ApiTest(apis = { "android.content.pm.LauncherApps#getApplicationInfo" })
+    public void testGetApplicationInfo_withLockAppsPermission_returnsCorrectApplicationInfo()
+            throws Exception {
+        try (AutoCloseable withAppLockSupportedApp = installPackageScoped(
+                APP_LOCK_SUPPORTED_APK, APP_LOCK_SUPPORTED_PACKAGE_NAME)) {
+            assertThat(hasLockAppsPermission(mContext)).isTrue();
+            final ApplicationInfo applicationInfo = mLauncherApps.getApplicationInfo(
+                    APP_LOCK_SUPPORTED_PACKAGE_NAME, /* flags= */ 0,
+                    USER_HANDLE);
+
+            assertThat(applicationInfo.isAppLockSupported).isTrue();
+            assertThat(applicationInfo.isAppLockEnabled).isFalse();
+        }
+    }
+
+    @Test
+    @AppModeFull(reason = "Need special permission")
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresAppLockSupported
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @ApiTest(apis = { "android.content.pm.LauncherApps#getApplicationInfo" })
+    public void testGetApplicationInfo_withoutLockAppsPermission_doesNotSupportAppLock()
+            throws Exception {
+        try (AutoCloseable withAppLockSupportedApp = installPackageScoped(
+                APP_LOCK_SUPPORTED_APK, APP_LOCK_SUPPORTED_PACKAGE_NAME);
+                AutoCloseable withoutLockAppsPermission = clearHomeRoleHolderScoped(mContext)) {
+            assertThat(hasLockAppsPermission(mContext)).isFalse();
+
+            final ApplicationInfo applicationInfo = mLauncherApps.getApplicationInfo(
+                    APP_LOCK_SUPPORTED_PACKAGE_NAME, /* flags= */ 0, USER_HANDLE);
+            assertThat(applicationInfo.isAppLockSupported).isFalse();
+        }
+    }
+
+    @Test
+    @AppModeFull(reason = "Need special permission")
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresAppLockSupported
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @ApiTest(apis = { "android.content.pm.LauncherApps#getActivityList" })
+    public void testGetActivityList_withLockAppsPermission_returnsCorrectLauncherActivityInfo()
+            throws Exception {
+        try (AutoCloseable withAppLockSupportedApp = installPackageScoped(
+                APP_LOCK_SUPPORTED_APK, APP_LOCK_SUPPORTED_PACKAGE_NAME)) {
+            assertThat(hasLockAppsPermission(mContext)).isTrue();
+            final List<LauncherActivityInfo> activities =
+                    mLauncherApps.getActivityList(APP_LOCK_SUPPORTED_PACKAGE_NAME, USER_HANDLE);
+
+            assertThat(activities).hasSize(1);
+            final LauncherActivityInfo launcherActivityInfo = activities.get(0);
+            assertThat(launcherActivityInfo.getApplicationInfo().isAppLockSupported).isTrue();
+            assertThat(launcherActivityInfo.getApplicationInfo().isAppLockEnabled).isFalse();
+        }
+    }
+
+    @Test
+    @AppModeFull(reason = "Need special permission")
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresAppLockSupported
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @ApiTest(apis = { "android.content.pm.LauncherApps#getActivityList" })
+    public void testGetActivityList_withoutLockAppsPermission_doesNotSupportAppLock()
+            throws Exception {
+        try (AutoCloseable withAppLockSupportedApp = installPackageScoped(
+                APP_LOCK_SUPPORTED_APK, APP_LOCK_SUPPORTED_PACKAGE_NAME);
+                AutoCloseable withoutLockAppsPermission = clearHomeRoleHolderScoped(mContext)) {
+            assertThat(hasLockAppsPermission(mContext)).isFalse();
+            final List<LauncherActivityInfo> activities =
+                    mLauncherApps.getActivityList(APP_LOCK_SUPPORTED_PACKAGE_NAME, USER_HANDLE);
+
+            assertThat(activities).hasSize(1);
+            final LauncherActivityInfo launcherActivityInfo = activities.get(0);
+            assertThat(launcherActivityInfo.getApplicationInfo().isAppLockSupported).isFalse();
+        }
+    }
+
+    @Test
+    @AppModeFull(reason = "Need special permission")
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresAppLockSupported
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @ApiTest(apis = { "android.content.pm.LauncherApps#resolveActivity" })
+    public void testResolveActivity_withLockAppsPermission_returnsCorrectLauncherActivityInfo()
+            throws Exception {
+        try (AutoCloseable withAppLockSupportedApp = installPackageScoped(
+                APP_LOCK_SUPPORTED_APK, APP_LOCK_SUPPORTED_PACKAGE_NAME)) {
+            assertThat(hasLockAppsPermission(mContext)).isTrue();
+            final LauncherActivityInfo launcherActivityInfo = mLauncherApps.resolveActivity(
+                    new Intent().setComponent(APP_LOCK_SUPPORTED_COMPONENT_NAME), USER_HANDLE);
+
+            assertThat(launcherActivityInfo).isNotNull();
+            assertThat(launcherActivityInfo.getApplicationInfo().isAppLockSupported).isTrue();
+            assertThat(launcherActivityInfo.getApplicationInfo().isAppLockEnabled).isFalse();
+        }
+    }
+
+    @Test
+    @AppModeFull(reason = "Need special permission")
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresAppLockSupported
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @ApiTest(apis = { "android.content.pm.LauncherApps#resolveActivity" })
+    public void testResolveActivity_withoutLockAppsPermission_doesNotSupportAppLock()
+            throws Exception {
+        try (AutoCloseable withAppLockSupportedApp = installPackageScoped(
+                APP_LOCK_SUPPORTED_APK, APP_LOCK_SUPPORTED_PACKAGE_NAME);
+                AutoCloseable withoutLockAppsPermission = clearHomeRoleHolderScoped(mContext)) {
+            assertThat(hasLockAppsPermission(mContext)).isFalse();
+            final LauncherActivityInfo launcherActivityInfo = mLauncherApps.resolveActivity(
+                    new Intent().setComponent(APP_LOCK_SUPPORTED_COMPONENT_NAME), USER_HANDLE);
+
+            assertThat(launcherActivityInfo).isNotNull();
+            assertThat(launcherActivityInfo.getApplicationInfo().isAppLockSupported).isFalse();
+        }
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresAppLockSupported
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_SHORTCUT_REMOVAL})
+    @ApiTest(apis = { "android.content.pm.LauncherApps#getShortcutConfigActivityList" })
+    public void testGetShortcutConfigActivityList_forAppLockEnabledPackage_returnsEmpty()
+            throws Exception {
+        try (AutoCloseable withAppLockSupportedAppInstalled = installPackageScoped(
+                APP_LOCK_SUPPORTED_APK, APP_LOCK_SUPPORTED_PACKAGE_NAME);
+                AutoCloseable withLskf = setLskfScoped();
+                AutoCloseable withAppLockEnabledApp = setPackageAppLockEnabledScoped(
+                        APP_LOCK_SUPPORTED_PACKAGE_NAME, mContext.getPackageManager())) {
+            List<LauncherActivityInfo> activities = mLauncherApps.getShortcutConfigActivityList(
+                    APP_LOCK_SUPPORTED_PACKAGE_NAME, UserHandle.of(mContext.getUserId()));
+
+            assertThat(activities).isEmpty();
+        }
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresAppLockSupported
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_SHORTCUT_REMOVAL})
+    @ApiTest(apis = { "android.content.pm.LauncherApps#getShortcutConfigActivityList" })
+    public void testGetShortcutConfigActivityList_forAppLockDisabledPackage_returnsNonEmpty()
+            throws Exception {
+        try (AutoCloseable withAppLockSupportedAppInstalled = installPackageScoped(
+                APP_LOCK_SUPPORTED_APK, APP_LOCK_SUPPORTED_PACKAGE_NAME)) {
+            List<LauncherActivityInfo> activities = mLauncherApps.getShortcutConfigActivityList(
+                    APP_LOCK_SUPPORTED_PACKAGE_NAME, UserHandle.of(mContext.getUserId()));
+
+            assertThat(activities).isNotEmpty();
+        }
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresAppLockSupported
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_SHORTCUT_REMOVAL})
+    @ApiTest(apis = { "android.content.pm.LauncherApps#getShortcutConfigActivityList" })
+    public void testGetShortcutConfigActivityList_behaviorChangesWithAppLockState()
+            throws Exception {
+        try (AutoCloseable withAppLockSupportedAppInstalled = installPackageScoped(
+                APP_LOCK_SUPPORTED_APK, APP_LOCK_SUPPORTED_PACKAGE_NAME)) {
+            UserHandle userHandle = UserHandle.of(mContext.getUserId());
+
+            // App Lock disabled: list should be non-empty
+            assertThat(mLauncherApps.getShortcutConfigActivityList(APP_LOCK_SUPPORTED_PACKAGE_NAME,
+                    userHandle)).isNotEmpty();
+
+            try (AutoCloseable withLskf = setLskfScoped();
+                    AutoCloseable withAppLockEnabledApp = setPackageAppLockEnabledScoped(
+                            APP_LOCK_SUPPORTED_PACKAGE_NAME, mContext.getPackageManager())) {
+                // App Lock enabled: list should be empty
+                assertThat(mLauncherApps.getShortcutConfigActivityList(
+                        APP_LOCK_SUPPORTED_PACKAGE_NAME, userHandle)).isEmpty();
+            }
+
+            // App Lock disabled again: list should be non-empty
+            assertThat(mLauncherApps.getShortcutConfigActivityList(APP_LOCK_SUPPORTED_PACKAGE_NAME,
+                    userHandle)).isNotEmpty();
+        }
+    }
+
+    /**
+     * Enables App Lock for the specified package and returns an {@link AutoCloseable} that
+     * automatically disables it upon closing. Using {@link PackageManager#setPackageAppLockEnabled}
+     * requires either {@link TEST_LOCK_APPS} or {@link android.Manifest.permission#LOCK_APPS}
+     * permission. This method uses {@link TEST_LOCK_APPS} by adopting shell permission identity.
+     *
+     * <p>This method asserts that the operation to enable App Lock is successful. The returned
+     * {@link AutoCloseable} also asserts that the operation to disable App Lock is successful
+     * when closed.
+     *
+     * <p><b>Preconditions:</b>
+     * <ul>
+     *   <li>A screen lock must be set up on the device. See {@link setLskfScoped}</li>
+     *   <li>The package must support the App Lock feature.</li>
+     * </ul>
+     *
+     * @param packageName the name of the package for which App Lock should be enabled.
+     * @param pm the {@link PackageManager} instance to use for the operation.
+     * @return an {@link AutoCloseable} that disables App Lock for the package when closed.
+     */
+    private AutoCloseable setPackageAppLockEnabledScoped(String packageName, PackageManager pm) {
+        SystemUtil.runWithShellPermissionIdentity(() -> {
+            assertThat(pm.setPackageAppLockEnabled(packageName, /* enabled= */ true)).isTrue();
+        }, TEST_LOCK_APPS);
+
+        return () -> {
+            SystemUtil.runWithShellPermissionIdentity(() -> {
+                assertThat(pm.setPackageAppLockEnabled(packageName, /* enabled= */ false)).isTrue();
+            }, TEST_LOCK_APPS);
+        };
     }
 
     private void registerDefaultObserver() {

@@ -12,256 +12,521 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "5.1/H-1-2"
+group: GROUP_MEDIA
 name: "Concurrent Video Decoder Sessions"
+abbreviated_spec:
+  "{{.instance_count}}x 8-bit sessions; {{if "
+  ".sessions_1080p}}{{.sessions_1080p}}@1080p{{.fps}} + "
+  "{{.sessions_4k}}@4K{{.fps}}; AV1 only 1080p30 "
+  "x{{.instance_count}}{{else}}{{.instance_count}}@{{.resolution}}p{{.fps}}{{end}}{{if "
+  ".frame_drops_per_sec}}; <{{printf \"%.0f\" .frame_drops_per_sec}} dropped "
+  "frame/s{{end}}"
 description: "Concurrent video decoder sessions"
-test_configs: {
-  key: "720p"
-  value: {
-    description: "Tests running at 720p"
-    proto_field_number: 4
+comment: "concurrent_fps is calculated as concurrent_sessions * 30 * .95"
+specification:
+  "MUST support {{.instance_count}} instances of hardware video decoder "
+  "sessions (AVC or HEVC) in any codec combination running concurrently at "
+  "{{.resolution}}p resolution@{{.fps}} fps."
+specs {
+  key: 10
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_10
+    required_values {
+      key: "concurrent_fps"
+      value {
+        double_value: 57.0
+      }
+    }
+    required_values {
+      key: "resolution"
+      value {
+        int_value: 720
+      }
+    }
+    spec_values {
+      key: "instance_count"
+      value {
+        int_value: 2
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
+      }
+    }
+    variant_specs {
+      key: "AV1"
+      value {
+        required_values {
+          key: "resolution"
+          value {
+            int_value: 720
+          }
+        }
+      }
+    }
+    variant_specs {
+      key: "VP9"
+      value {
+        required_values {
+          key: "resolution"
+          value {
+            int_value: 720
+          }
+        }
+      }
+    }
+    test_config_id: "720p"
   }
 }
-test_configs: {
-  key: "1080p"
-  value: {
-    description: "Tests running at 1080p"
-    proto_field_number: 5
+specs {
+  key: 20
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_20
+    required_values {
+      key: "concurrent_fps"
+      value {
+        double_value: 114.0
+      }
+    }
+    required_values {
+      key: "resolution"
+      value {
+        int_value: 720
+      }
+    }
+    spec_values {
+      key: "instance_count"
+      value {
+        int_value: 4
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
+      }
+    }
+    variant_specs {
+      key: "AV1"
+      value {
+        required_values {
+          key: "resolution"
+          value {
+            int_value: 720
+          }
+        }
+      }
+    }
+    variant_specs {
+      key: "VP9"
+      value {
+        required_values {
+          key: "resolution"
+          value {
+            int_value: 720
+          }
+        }
+      }
+    }
+    test_config_id: "720p"
   }
 }
-test_configs: {
-  key: "4k"
-  value: {
-    description: "Tests running at 4k"
-    proto_field_number: 6
+specs {
+  key: 30
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_30
+    required_values {
+      key: "concurrent_fps"
+      value {
+        double_value: 171.0
+      }
+    }
+    required_values {
+      key: "resolution"
+      value {
+        int_value: 720
+      }
+    }
+    spec_values {
+      key: "instance_count"
+      value {
+        int_value: 6
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
+      }
+    }
+    variant_specs {
+      key: "AV1"
+      value {
+        required_values {
+          key: "resolution"
+          value {
+            int_value: 720
+          }
+        }
+      }
+    }
+    variant_specs {
+      key: "VP9"
+      value {
+        required_values {
+          key: "resolution"
+          value {
+            int_value: 720
+          }
+        }
+      }
+    }
+    test_config_id: "720p"
   }
 }
-variants: {
-  key: "VP9"
-  value: {
-    description: "When one of the codecs is VP9, variant used in 720p tests"
+specs {
+  key: 31
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_31
+    specification:
+      "MUST support {{.instance_count}} instances of hardware video decoder "
+      "sessions (AVC, HEVC, VP9* or later) in any codec combination running "
+      "concurrently at {{.resolution}}p resolution@{{.fps}} fps. *Only "
+      "{{(index .variant \"VP9\").vp9_instance_count}} instances are required "
+      "if VP9 codec is present."
+    required_values {
+      key: "concurrent_fps"
+      value {
+        double_value: 171.0
+      }
+    }
+    required_values {
+      key: "resolution"
+      value {
+        int_value: 720
+      }
+    }
+    spec_values {
+      key: "instance_count"
+      value {
+        int_value: 6
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
+      }
+    }
+    variant_specs {
+      key: "AV1"
+      value {
+        required_values {
+          key: "concurrent_fps"
+          value {
+            double_value: 171.0
+          }
+        }
+        required_values {
+          key: "resolution"
+          value {
+            int_value: 720
+          }
+        }
+      }
+    }
+    variant_specs {
+      key: "VP9"
+      value {
+        required_values {
+          key: "concurrent_fps"
+          value {
+            double_value: 57.0
+          }
+        }
+        required_values {
+          key: "resolution"
+          value {
+            int_value: 720
+          }
+        }
+        spec_values {
+          key: "vp9_instance_count"
+          value {
+            int_value: 2
+          }
+        }
+      }
+    }
+    test_config_id: "720p"
   }
 }
-variants: {
-  key: "AV1"
-  value: {
-    description: "When one of the codecs is AV1, variant used in 720p tests"
+specs {
+  key: 33
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_33
+    specification:
+      "MUST support {{.instance_count}} instances of hardware video decoder "
+      "sessions (AVC, HEVC, VP9, AV1 or later) in any codec combination "
+      "running concurrently at {{.resolution}}p resolution@{{.fps}} fps."
+    required_values {
+      key: "concurrent_fps"
+      value {
+        double_value: 171.0
+      }
+    }
+    required_values {
+      key: "resolution"
+      value {
+        int_value: 1080
+      }
+    }
+    spec_values {
+      key: "instance_count"
+      value {
+        int_value: 6
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
+      }
+    }
+    test_config_id: "1080p"
   }
 }
-measurements: {
+specs {
+  key: 34
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_34
+    specification:
+      "MUST support {{.instance_count}} instances of 8-bit (SDR) hardware "
+      "video decoder sessions (AVC, HEVC, VP9, AV1, or later) in any codec "
+      "combination running concurrently with {{.sessions_1080p}} sessions at "
+      "1080p resolution@{{.fps}} fps and {{.sessions_4k}} sessions at 4K "
+      "resolution@{{.fps}}fps.  _AV1 codecs are only required to support 1080p "
+      "resolution, but are still required to support {{.instance_count}} "
+      "instances at 1080p30fps._"
+    required_values {
+      key: "concurrent_fps"
+      value {
+        double_value: 171.0
+      }
+    }
+    required_values {
+      key: "resolution"
+      value {
+        int_value: 2160
+      }
+    }
+    spec_values {
+      key: "instance_count"
+      value {
+        int_value: 6
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
+      }
+    }
+    spec_values {
+      key: "sessions_1080p"
+      value {
+        int_value: 3
+      }
+    }
+    spec_values {
+      key: "sessions_4k"
+      value {
+        int_value: 3
+      }
+    }
+    test_config_id: "4k"
+  }
+}
+specs {
+  key: 35
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_35
+    specification:
+      "MUST support {{.instance_count}} instances of 8-bit (SDR) hardware "
+      "video decoder sessions (AVC, HEVC, VP9, AV1, or later) in any codec "
+      "combination running concurrently with {{.sessions_1080p}} sessions at "
+      "1080p resolution@{{.fps}} fps and {{.sessions_4k}} sessions at 4K "
+      "resolution@{{.fps}}fps. For all sessions, there MUST NOT be more than 1 "
+      "frame dropped per second. _AV1 codecs are only required to support "
+      "1080p resolution, but are still required to support {{.instance_count}} "
+      "instances at 1080p30fps._"
+    required_values {
+      key: "concurrent_fps"
+      value {
+        double_value: 171.0
+      }
+    }
+    required_values {
+      key: "frame_drops_per_sec"
+      value {
+        double_value: 1.0
+      }
+    }
+    required_values {
+      key: "resolution"
+      value {
+        int_value: 2160
+      }
+    }
+    spec_values {
+      key: "instance_count"
+      value {
+        int_value: 6
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
+      }
+    }
+    spec_values {
+      key: "sessions_1080p"
+      value {
+        int_value: 3
+      }
+    }
+    spec_values {
+      key: "sessions_4k"
+      value {
+        int_value: 3
+      }
+    }
+    test_config_id: "4k"
+  }
+}
+specs {
+  key: 37
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_37
+    specification:
+      "MUST support {{.instance_count}} instances of 8-bit (SDR) hardware "
+      "video decoder sessions (AVC, HEVC, VP9, AV1, or later) in any codec "
+      "combination running concurrently with {{.sessions_1080p}} sessions at "
+      "1080p resolution@{{.fps}} fps and {{.sessions_4k}} sessions at 4k "
+      "resolution@{{.fps}}fps, unless AV1. For all sessions, there MUST NOT be "
+      "more than {{.frame_drops_per_sec}} frame dropped per second. AV1 codecs "
+      "are only required to support 1080p resolution, but are still required "
+      "to support {{.instance_count}} instances at 1080p30fps."
+    required_values {
+      key: "concurrent_fps"
+      value {
+        double_value: 171.0
+      }
+    }
+    required_values {
+      key: "frame_drops_per_sec"
+      value {
+        double_value: 1.0
+      }
+    }
+    required_values {
+      key: "resolution"
+      value {
+        int_value: 2160
+      }
+    }
+    spec_values {
+      key: "instance_count"
+      value {
+        int_value: 6
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
+      }
+    }
+    spec_values {
+      key: "sessions_1080p"
+      value {
+        int_value: 3
+      }
+    }
+    spec_values {
+      key: "sessions_4k"
+      value {
+        int_value: 3
+      }
+    }
+    test_config_id: "4k"
+  }
+}
+measurements {
   key: "concurrent_fps"
-  value: {
+  value {
     description: "The number of frames per second that can be decoded concurrently"
     measurement_type: MEASUREMENT_TYPE_DOUBLE
     comparison: COMPARISON_GREATER_THAN_OR_EQUAL
     proto_field_number: 3
   }
 }
-measurements: {
+measurements {
   key: "frame_drops_per_sec"
-  value: {
+  value {
     description: "The number of frames dropped per second"
     measurement_type: MEASUREMENT_TYPE_DOUBLE
     comparison: COMPARISON_LESS_THAN_OR_EQUAL
     proto_field_number: 4
   }
 }
-measurements: {
+measurements {
   key: "resolution"
-  value: {
+  value {
     description: "The resolution the test was run at"
     measurement_type: MEASUREMENT_TYPE_INT
     comparison: COMPARISON_CONFIG
     proto_field_number: 5
   }
 }
-specs {
-  key: 30
+test_configs {
+  key: "1080p"
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_11
-    specification: "MUST support 6 instances of hardware video decoder sessions (AVC or HEVC) in any codec combination running concurrently at 720p resolution@30 fps."
-    test_config_id: "720p"
-    required_values: {
-      key: "concurrent_fps"
-      value {
-        double_value: 171  # 6 decoders * 30 fps * 0.95 tolerance factor
-      }
-    }
-    required_values: {
-      key: "resolution"
-      value {
-        int_value: 720
-      }
-    }
-    variant_specs: {
-      key: "VP9"
-      value: {
-        required_values: {
-          key: "resolution"
-          value {
-            int_value: 720
-          }
-        }
-      }
-    }
-    variant_specs: {
-      key: "AV1"
-      value: {
-        required_values: {
-          key: "resolution"
-          value {
-            int_value: 720
-          }
-        }
-      }
-    }
+    description: "Tests running at 1080p"
+    proto_field_number: 5
   }
 }
-specs {
-  key: 31
+test_configs {
+  key: "4k"
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_12
-    specification: "MUST support 6 instances of hardware video decoder sessions (AVC, HEVC, VP9* or later) in any codec combination running concurrently at 720p resolution@30 fps. *Only 2 instances are required if VP9 codec is present."
-    test_config_id: "720p"
-    required_values: {
-      key: "concurrent_fps"
-      value {
-        double_value: 171  # 6 decoders * 30 fps * 0.95 tolerance factor
-      }
-    }
-    required_values: {
-      key: "resolution"
-      value {
-        int_value: 720
-      }
-    }
-    variant_specs: {
-      key: "VP9"
-      value: {
-        required_values: {
-          key: "concurrent_fps"
-          value {
-            double_value: 57  # 2 decoders * 30 fps * 0.95 tolerance factor
-          }
-        }
-        required_values: {
-          key: "resolution"
-          value {
-            int_value: 720
-          }
-        }
-      }
-    }
-    variant_specs: {
-      key: "AV1"
-      value: {
-        required_values: {
-          key: "concurrent_fps"
-          value {
-            double_value: 171  # 6 decoders * 30 fps * 0.95 tolerance factor
-          }
-        }
-        required_values: {
-          key: "resolution"
-          value {
-            int_value: 720
-          }
-        }
-      }
-    }
+    description: "Tests running at 4k"
+    proto_field_number: 6
   }
 }
-specs {
-  key: 33
+test_configs {
+  key: "720p"
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_13
-    specification: "MUST support 6 instances of hardware video decoder sessions (AVC, HEVC, VP9, AV1 or later) in any codec combination running concurrently at 1080p resolution@30 fps."
-    test_config_id: "1080p"
-    required_values: {
-      key: "concurrent_fps"
-      value {
-        double_value: 171  # 6 decoders * 30 fps * 0.95 tolerance factor
-      }
-    }
-    required_values: {
-      key: "resolution"
-      value {
-        int_value: 1080
-      }
-    }
+    description: "Tests running at 720p"
+    proto_field_number: 4
   }
 }
-specs {
-  key: 34
+variants {
+  key: "AV1"
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_14
-    specification: "MUST support 6 instances of 8-bit (SDR) hardware video decoder sessions (AVC, HEVC, VP9, AV1 or later) in any codec combination running concurrently with 3 sessions at 1080p resolution@30 fps and 3 sessions at 4k resolution@30fps, unless AV1. AV1 codecs are only required to support 1080p resolution, but are still required to support 6 instances at 1080p30fps."
-    test_config_id: "4k"
-    required_values: {
-      key: "concurrent_fps"
-      value {
-        double_value: 171  # 6 decoders * 30 fps * 0.95 tolerance factor
-      }
-    }
-    required_values: {
-      key: "resolution"
-      value {
-        int_value: 2160
-      }
-    }
+    description: "When one of the codecs is AV1, variant used in 720p tests"
   }
 }
-specs {
-  key: 35
+variants {
+  key: "VP9"
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification: "MUST support 6 instances of 8-bit (SDR) hardware video decoder sessions (AVC, HEVC, VP9, AV1, or later) in any codec combination running concurrently with 3 sessions at 1080p resolution@30 fps and 3 sessions at 4k resolution@30fps, unless AV1. For all sessions, there MUST NOT be more than 1 frame dropped per second. AV1 codecs are only required to support 1080p resolution, but are still required to support 6 instances at 1080p30fps."
-    test_config_id: "4k"
-    required_values: {
-      key: "concurrent_fps"
-      value {
-        double_value: 171  # 6 decoders * 30 fps * 0.95 tolerance factor
-      }
-    }
-    required_values: {
-      key: "frame_drops_per_sec"
-      value {
-        double_value: 1
-      }
-    }
-    required_values: {
-      key: "resolution"
-      value {
-        int_value: 2160
-      }
-    }
-  }
-}
-specs {
-  key: 37
-  value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification: "MUST support 6 instances of 8-bit (SDR) hardware video decoder sessions (AVC, HEVC, VP9, AV1, or later) in any codec combination running concurrently with 3 sessions at 1080p resolution@30 fps and 3 sessions at 4k resolution@30fps, unless AV1. For all sessions, there MUST NOT be more than 1 frame dropped per second. AV1 codecs are only required to support 1080p resolution, but are still required to support 6 instances at 1080p30fps."
-    test_config_id: "4k"
-    required_values: {
-      key: "concurrent_fps"
-      value {
-        double_value: 171  # 6 decoders * 30 fps * 0.95 tolerance factor
-      }
-    }
-    required_values: {
-      key: "frame_drops_per_sec"
-      value {
-        double_value: 1
-      }
-    }
-    required_values: {
-      key: "resolution"
-      value {
-        int_value: 2160
-      }
-    }
+    description: "When one of the codecs is VP9, variant used in 720p tests"
   }
 }

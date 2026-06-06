@@ -25,15 +25,20 @@ import android.content.IntentFilter;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.hardware.camera2.CameraManager;
+import android.hardware.camera2.CameraMetadata;
 import android.hardware.camera2.cts.CameraTestUtils;
 import android.hardware.cts.helpers.CameraUtils;
 import android.hardware.devicestate.DeviceState;
 import android.hardware.devicestate.DeviceStateManager;
 import android.mediapc.cts.common.PerformanceClassEvaluator;
+import android.mediapc.cts.common.Requirement;
 import android.mediapc.cts.common.Requirements;
-import android.mediapc.cts.common.Requirements.CameraCaptureLatencyRequirement;
-import android.mediapc.cts.common.Requirements.CameraStartupLatencyRequirement;
-import android.mediapc.cts.common.Requirements.CameraUltraHDRRequirement;
+import android.mediapc.cts.common.Requirements.FrontCameraCaptureLatencyRequirement;
+import android.mediapc.cts.common.Requirements.FrontCameraStartupLatencyRequirement;
+import android.mediapc.cts.common.Requirements.FrontCameraUltraHDRRequirement;
+import android.mediapc.cts.common.Requirements.RearCameraCaptureLatencyRequirement;
+import android.mediapc.cts.common.Requirements.RearCameraStartupLatencyRequirement;
+import android.mediapc.cts.common.Requirements.RearCameraUltraHDRRequirement;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -46,14 +51,27 @@ import android.util.Pair;
 import android.view.WindowManager;
 import android.widget.TextView;
 import android.widget.Toast;
+
 import androidx.core.content.FileProvider;
+
 import com.android.compatibility.common.util.ResultType;
 import com.android.compatibility.common.util.ResultUnit;
+import com.android.compatibility.common.util.TestResultHistory;
 import com.android.cts.verifier.ArrayTestListAdapter;
 import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.DialogTestListActivity;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.TestResult;
+import com.android.cts.verifier.TestResultHistoryCollection;
+
+import com.google.common.base.Function;
+import com.google.common.collect.ImmutableMap;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.junit.rules.TestName;
+
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileDescriptor;
@@ -77,23 +95,21 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
-import org.junit.rules.TestName;
 
 /**
- * Test for Camera features that require that the camera be aimed at a specific test scene.
- * This test activity requires a USB connection to a computer, and a corresponding host-side run of
- * the python scripts found in the CameraITS directory.
+ * Abstract test activity class for camera features that require that the camera be aimed at a
+ * specific test scene. This test activity requires a USB connection to a computer, and a
+ * corresponding host-side run of the python scripts found in the CameraITS directory.
  */
-public class ItsTestActivity extends DialogTestListActivity {
+public abstract class ItsTestActivity extends DialogTestListActivity {
     private static final String TAG = "ItsTestActivity";
     private static final String EXTRA_CAMERA_ID = "camera.its.extra.CAMERA_ID";
     private static final String EXTRA_RESULTS = "camera.its.extra.RESULTS";
@@ -115,13 +131,18 @@ public class ItsTestActivity extends DialogTestListActivity {
     private static final String JCA_DEBUG_MODE_KEY = "KEY_DEBUG_MODE";
     public static final String JCA_VIDEO_PATH_TAG = "JCA_VIDEO_CAPTURE_PATH";
     public static final String JCA_CAPTURE_PATHS_TAG = "JCA_CAPTURE_PATHS";
+    public static final String JCA_CAPTURE_URIS_TAG = "JCA_CAPTURE_URIS";
     public static final String JCA_CAPTURE_STATUS_TAG = "JCA_CAPTURE_STATUS";
     public static final String JCA_DATE_TIME_TAG = "yyyyMMdd_HHmmss";
 
     private static final String PERF_METRICS = "perf_metrics";
     private static final String CAM_ID_KEY = "camera_id";
     private static final String TABLET_NAME_KEY = "tablet_name";
-    private static final int PERF_METRICS_PERMANENT_KEY_COUNT = 2; // CAM_ID_KEY, TABLET_NAME_KEY
+    private static final String FOLDED_STATE_KEY = "folded_state";
+    private static final int PERF_METRICS_PERMANENT_KEY_COUNT = 3; // CAM_ID_KEY, TABLET_NAME_KEY, FOLDED_STATE_KEY
+
+    private static final String PERF_METRICS_VERSION = "version";
+    private static final String CURRENT_PERF_METRICS_VERSION = "16.0";
 
     private static final String RESULT_PASS = "PASS";
     private static final String RESULT_FAIL = "FAIL";
@@ -140,6 +161,10 @@ public class ItsTestActivity extends DialogTestListActivity {
 
     private static final Pattern PERF_METRICS_YUV_PLUS_JPEG_PATTERN =
             Pattern.compile("test_yuv_plus_jpeg_rms_diff:(\\d+(\\.\\d+)?)");
+    private static final Pattern PERF_METRICS_YUV_JPEG_CAPTURE_SAMENESS_PATTERN =
+            Pattern.compile("test_yuv_jpeg_capture_sameness_.*");
+    private static final Pattern PERF_METRICS_MULTI_CAMERA_SWITCH_PATTERN =
+            Pattern.compile("test_multi_camera_switch_*");
     /* TODO b/346817862 - More concise regex. */
     private static final Pattern PERF_METRICS_YUV_PLUS_RAW_PATTERN =
             Pattern.compile("test_yuv_plus_raw.*");
@@ -183,6 +208,14 @@ public class ItsTestActivity extends DialogTestListActivity {
     private static final String PERF_METRICS_KEY_PREFIX_NOISE_CHROMA_V = "noise_chroma_v";
     private static final String PERF_METRICS_KEY_PREFIX_REDUCTION_PERCENTAGE =
             "reduction_percentage";
+    private static final String PERF_METRICS_KEY_PREFIX_YUV_JPEG_CAPTURE_SAMENESS =
+            "yuv_jpeg_capture_sameness";
+    private static final String PERF_METRICS_KEY_PREFIX_RMS_DIFF =
+            "rms_diff";
+    private static final String PERF_METRICS_KEY_PREFIX_MULTI_CAMERA_SWITCH =
+            "multi_camera_switch";
+    private static final String PERF_METRICS_KEY_PREFIX_CROSSOVER_ZOOM_RATIO =
+            "crossover_zoom_ratio";
 
     private static final Pattern PERF_METRICS_DISTORTION_PATTERN =
             Pattern.compile("test_preview_distortion_.*");
@@ -211,10 +244,14 @@ public class ItsTestActivity extends DialogTestListActivity {
     private static final Pattern SCENE_IP_METRICS_PATTERN =
             Pattern.compile("test_default_jca_ip_.*");
 
+    private static final Pattern JPEG_R_METRICS_PATTERN =
+            Pattern.compile("test_jca_jpegr_ip_.*");
     private static final Pattern PERF_METRICS_PREVIEW_STABILIZATION_FOV_PATTERN =
             Pattern.compile("test_preview_stabilization_fov_.*");
     private static final String PERF_METRICS_KEY_PREFIX_PREVIEW_STABILIZATION_FOV =
             "preview_stabilization_fov";
+
+    private static final int TIME_TO_SET_RESULTS = 3;
 
     private final ResultReceiver mResultsReceiver = new ResultReceiver();
     private final BroadcastReceiver mCommandReceiver = new BroadcastReceiver() {
@@ -257,49 +294,84 @@ public class ItsTestActivity extends DialogTestListActivity {
     private  String mPrimaryFrontCameraIdUnfolded = null;
     private ArrayTestListAdapter mAdapter;
 
-    // Scenes
-    private static final List<String> mSceneIds = List.of(
-            "scene0",
-            "scene1_1",
-            "scene1_2",
-            "scene1_3",
-            "scene2_a",
-            "scene2_b",
-            "scene2_c",
-            "scene2_d",
-            "scene2_e",
-            "scene2_f",
-            "scene2_g",
-            "scene3",
-            "scene4",
-            "scene5",
-            "scene6",
-            "scene7",
-            "scene8",
-            "scene9",
-            "scene_extensions/scene_hdr",
-            "scene_extensions/scene_low_light",
-            "scene_tele/scene6_tele",
-            "scene_tele/scene7_tele",
-            "scene_video",
-            "sensor_fusion",
-            "feature_combination",
-            "scene_flash",
-            "scene_ip",
-            "scene_gen2_chart");
+    private static final int TYPE_STRING = 0;
+    private static final int TYPE_DOUBLE = 1;
+    private static final int TYPE_REPEAT_INT32 = 2;
+    private static final int TYPE_BOOLEAN = 3;
 
-    // This must match scenes of SUB_CAMERA_TESTS in tools/run_all_tests.py
-    private static final List<String> mHiddenPhysicalCameraSceneIds = List.of(
-            "scene0",
-            "scene1_1",
-            "scene1_2",
-            "scene1_3",
-            "scene2_a",
-            "scene4",
-            "scene_tele/scene6_tele",
-            "scene_tele/scene7_tele",
-            "scene_video",
-            "sensor_fusion");
+    protected abstract List<String> getSceneIds();
+
+    protected abstract List<String> getHiddenPhysicalCameraSceneIds();
+
+    // Scenes
+    private List<String> mSceneIds;
+    private List<String> mHiddenPhysicalCameraSceneIds;
+
+    protected ItsTestActivity(int layoutId, int titleId, int infoId, int buttonId) {
+        super(layoutId, titleId, infoId, buttonId);
+        this.mSceneIds = Collections.unmodifiableList(getSceneIds());
+        this.mHiddenPhysicalCameraSceneIds =
+                Collections.unmodifiableList(getHiddenPhysicalCameraSceneIds());
+    }
+
+    private static final ImmutableMap<String, Integer> mPerfMetricsTypeMap =
+            ImmutableMap.<String, Integer>builder()
+                    .put("camera_id", TYPE_STRING)
+                    .put("folded_state", TYPE_STRING)
+                    .put("yuv_plus_jpeg_rms_diff", TYPE_DOUBLE)
+                    .put("yuv_plus_raw_rms_diff", TYPE_DOUBLE)
+                    .put("imu_drift_duration_seconds", TYPE_DOUBLE)
+                    .put("imu_drift_gyro_sampling_rate_hz", TYPE_DOUBLE)
+                    .put("imu_drift_gyro_drift_degrees_xyz", TYPE_STRING)
+                    .put("imu_drift_rv_sampling_rate_hz", TYPE_DOUBLE)
+                    .put("imu_drift_rv_drift_degrees_xyz", TYPE_STRING)
+                    .put("night_extension_chart_luma", TYPE_REPEAT_INT32)
+                    .put("night_extension_avg_luma", TYPE_DOUBLE)
+                    .put("night_extension_delta_avg_luma", TYPE_DOUBLE)
+                    .put("low_light_boost_chart_luma", TYPE_REPEAT_INT32)
+                    .put("low_light_boost_avg_luma", TYPE_DOUBLE)
+                    .put("low_light_boost_delta_avg_luma", TYPE_DOUBLE)
+                    .put("burst_capture_max_frame_time_minus_frameduration_ns", TYPE_DOUBLE)
+                    .put("yuv_plus_raw10_rms_diff", TYPE_DOUBLE)
+                    .put("sensor_fusion_corr_dist", TYPE_DOUBLE)
+                    .put("sensor_fusion_offset_ms", TYPE_DOUBLE)
+                    .put("ae_awb_regions_ae_y_change", TYPE_DOUBLE)
+                    .put("tablet_name", TYPE_STRING)
+                    .put("preview_distortion_min_zoom", TYPE_DOUBLE)
+                    .put("preview_distortion_min_physical_id", TYPE_DOUBLE)
+                    .put("preview_distortion_min_chkr_distortion_error", TYPE_DOUBLE)
+                    .put("preview_distortion_min_chkr_chart_coverage", TYPE_DOUBLE)
+                    .put("preview_distortion_min_aruco_distortion_error", TYPE_DOUBLE)
+                    .put("preview_distortion_min_aruco_chart_coverage", TYPE_DOUBLE)
+                    .put("preview_distortion_max_zoom", TYPE_DOUBLE)
+                    .put("preview_distortion_max_physical_id", TYPE_DOUBLE)
+                    .put("preview_distortion_max_chkr_distortion_error", TYPE_DOUBLE)
+                    .put("preview_distortion_max_chkr_chart_coverage", TYPE_DOUBLE)
+                    .put("preview_distortion_max_aruco_distortion_error", TYPE_DOUBLE)
+                    .put("lens_intrinsic_calibration_max_principal_point_diff", TYPE_DOUBLE)
+                    .put(
+                            "lens_intrinsic_calibration_samples_principal_points_diff_detected",
+                            TYPE_BOOLEAN)
+                    .put("preview_zoom_max_rel_variation", TYPE_DOUBLE)
+                    .put("preview_zoom_max_rel_variation_zoom", TYPE_DOUBLE)
+                    .put("preview_zoom_rms_z_variations", TYPE_DOUBLE)
+                    .put("preview_zoom_rms_rel_variations", TYPE_DOUBLE)
+                    .put("feature_query_proto", TYPE_STRING)
+                    .put("default_jca_ip_fov_match", TYPE_STRING)
+                    .put("default_jca_ip_camera_hardware_level", TYPE_STRING)
+                    .put("default_jca_ip_mean_brightness_diff", TYPE_DOUBLE)
+                    .put("default_jca_ip_mean_white_balance_diff", TYPE_DOUBLE)
+                    .put("default_jca_ip_mean_delta_ab_diff", TYPE_DOUBLE)
+                    .put("jca_jpegr_ip_mean_white_balance_diff", TYPE_DOUBLE)
+                    .put("preview_stabilization_fov_reduction_percentage", TYPE_DOUBLE)
+                    .put("has_gainmap", TYPE_STRING)
+                    .put("camera_launch_time_ms", TYPE_DOUBLE)
+                    .build();
+    // Assign the return value of JSONObject Get functions to stop
+    // the compiler from optimizing away them. We use the Get functions
+    // to catch type mismatch.
+    private static volatile Object sUnused;
+
 
     // TODO: cache the following in saved bundle
     private Set<ResultKey> mAllScenes = null;
@@ -312,12 +384,14 @@ public class ItsTestActivity extends DialogTestListActivity {
     private static final String MPC_ULTRA_HDR_REQ_NUM = "2.2.7.2/7.5/H-1-20";
     // Performance class evaluator used for writing test result
     PerformanceClassEvaluator mPce = new PerformanceClassEvaluator(mTestName);
-    CameraCaptureLatencyRequirement mJpegLatencyReq =
-            Requirements.addR7_5__H_1_5().to(mPce);
-    CameraStartupLatencyRequirement mLaunchLatencyReq =
-            Requirements.addR7_5__H_1_6().to(mPce);
-    CameraUltraHDRRequirement mUltraHdrReq =
-            Requirements.addR7_5__H_1_20().to(mPce);
+
+    RearCameraCaptureLatencyRequirement mRearJpegLatencyReq = null;
+    FrontCameraCaptureLatencyRequirement mFrontJpegLatencyReq = null;
+    RearCameraStartupLatencyRequirement mRearLaunchLatencyReq = null;
+    FrontCameraStartupLatencyRequirement mFrontLaunchLatencyReq = null;
+    FrontCameraUltraHDRRequirement mFrontUltraHdrReq = null;
+    RearCameraUltraHDRRequirement mRearUltraHdrReq = null;
+
     private CtsVerifierReportLog mReportLog;
     // Json Array to store all jsob objects with ITS metrics information
     // stored in the report log
@@ -427,6 +501,7 @@ public class ItsTestActivity extends DialogTestListActivity {
                     }
                 }
 
+                setNotExecutedTestResults(mAdapter);
                 try {
                     /* Sample JSON results string
                     {
@@ -456,9 +531,17 @@ public class ItsTestActivity extends DialogTestListActivity {
                     // permanent keys.
                     camJsonObj.put(CAM_ID_KEY, cameraId);
                     camJsonObj.put(TABLET_NAME_KEY, tabletName);
+                    if (mIsFoldableDevice) {
+                        camJsonObj.put(FOLDED_STATE_KEY, mIsDeviceFolded ? "folded" : "unfolded");
+                    }
+
+                    Set<Requirement> updatedMpcReqs = new HashSet<>();
                     // Update test execution results
                     for (String scene : scenes) {
                         JSONObject sceneResult = jsonResults.getJSONObject(scene);
+                        if (sceneResult.has(FOLDED_STATE_KEY)) {
+                            camJsonObj.put(FOLDED_STATE_KEY, sceneResult.getString(FOLDED_STATE_KEY));
+                        }
                         Log.v(TAG, sceneResult.toString());
                         String result = sceneResult.getString("result");
                         if (result == null) {
@@ -477,15 +560,27 @@ public class ItsTestActivity extends DialogTestListActivity {
                             // Get start/end time per camera/scene for result history collection.
                             mStartTime = sceneResult.getLong("start");
                             mEndTime = sceneResult.getLong("end");
-                            setTestResult(testId(cameraId, scene), pass
-                                    ? TestResult.TEST_RESULT_PASSED : TestResult.TEST_RESULT_FAILED);
-                            Log.e(
-                                    TAG,
-                                    "setTestResult for " + testId(cameraId, scene) + ": " + result);
                             String summary = sceneResult.optString("summary");
                             if (!summary.equals("")) {
                                 mSummaryMap.put(key, summary);
                             }
+                            // Create history collection
+                            TestResultHistoryCollection historyCollection = new TestResultHistoryCollection();
+                            List<TestResultHistory.TestDetails> testDetails = new ArrayList<>();
+                            if (!summary.equals("")) {
+                                addSubTestsToDetails(testDetails, summary);
+                            }
+                            mIsAutomated = true;
+                            // Add the scene level history with details
+                            historyCollection.addAll(testId(cameraId, scene),
+                                    new HashSet<TestResultHistory.ExecutionRecord>(), testDetails);
+
+                            setTestResult(testId(cameraId, scene), pass
+                                    ? TestResult.TEST_RESULT_PASSED : TestResult.TEST_RESULT_FAILED,
+                                    null /*testDetails*/, historyCollection);
+                            Log.e(
+                                    TAG,
+                                    "setTestResult for " + testId(cameraId, scene) + ": " + result);
                         } // do nothing for NOT_EXECUTED scenes
 
                         if (sceneResult.isNull("mpc_metrics")) {
@@ -496,8 +591,11 @@ public class ItsTestActivity extends DialogTestListActivity {
                         for (int i = 0; i < metrics.length(); i++) {
                             String mpcResult = metrics.getString(i);
                             try {
-                                if (!matchMpcResult(cameraId, mpcResult)) {
+                                Requirement updatedReq = matchMpcResult(cameraId, mpcResult);
+                                if (updatedReq == null) {
                                     Log.e(TAG, "Error parsing MPC result string:" + mpcResult);
+                                } else {
+                                    updatedMpcReqs.add(updatedReq);
                                 }
                             } catch (Exception e) {
                                 Log.e(TAG, "Error parsing MPC result string:" + mpcResult, e);
@@ -541,6 +639,20 @@ public class ItsTestActivity extends DialogTestListActivity {
                                     FEATURE_COMBINATION_QUERY_KEY, protoStrBuilder.toString());
                         }
                     }
+
+                    // Save MPC info for any requirements that are ready.
+                    List<Requirement> readyToSubmit = new ArrayList<>();
+                    for (Requirement req : mPce.getRequirements()) {
+                        // Submit if ready and (not yet submitted OR updated in this broadcast)
+                        if (req.isReady()
+                                && (!req.hasBeenSubmitted() || updatedMpcReqs.contains(req))) {
+                            readyToSubmit.add(req);
+                        }
+                    }
+                    if (!readyToSubmit.isEmpty()) {
+                        mPce.submitAndVerify(readyToSubmit);
+                    }
+
                     // Add performance metrics for all scenes along with camera_id as json arr
                     // to CtsVerifierReportLog for each camera.
                     appendJsonObjToMetrics(camJsonObj);
@@ -562,6 +674,10 @@ public class ItsTestActivity extends DialogTestListActivity {
                     ItsTestActivity.this.getReportLog().setSummary(
                             summary.toString(), 1.0, ResultType.NEUTRAL, ResultUnit.NONE);
                 }
+
+                // The result settings are asynchronous, wait before other operations. Otherwise,
+                // the exported test_result.xml file may be empty.
+                sleep(TIME_TO_SET_RESULTS);
 
                 // Display current progress
                 StringBuilder progress = new StringBuilder();
@@ -601,42 +717,43 @@ public class ItsTestActivity extends DialogTestListActivity {
         private void appendJsonObjToMetrics(JSONObject newObj) throws JSONException {
             String cameraId = newObj.getString(CAM_ID_KEY);
             String tabletName = newObj.getString(TABLET_NAME_KEY);
+            String foldedState = newObj.optString(FOLDED_STATE_KEY, "");
 
             boolean foundCameraIdAndTablet = false;
             for (int i = mFinalPerfMetricsArr.length() - 1; i >= 0; i--) {
                 JSONObject obj = mFinalPerfMetricsArr.getJSONObject(i);
                 if (!obj.getString(CAM_ID_KEY).equals(cameraId)
-                        || !obj.getString(TABLET_NAME_KEY).equals(tabletName)) {
+                        || !obj.getString(TABLET_NAME_KEY).equals(tabletName)
+                        || !obj.optString(FOLDED_STATE_KEY, "").equals(foldedState)) {
                     continue;
                 }
 
-                // Remove all outdated keys in mFinalPerfMetricsArr
+                // Merge the new JSON object with existing object of the same camera
+                // ID, tablet and folded state.
                 Iterator<String> keys = newObj.keys();
                 while (keys.hasNext()) {
                     String key = keys.next();
-                    if (key.equals(CAM_ID_KEY) || key.equals(TABLET_NAME_KEY)) {
-                        continue;
-                    }
-
-                    obj.remove(key);
+                    Object value = newObj.get(key);
+                    obj.put(key, value);
                 }
 
-                // Only contains CAM_ID_KEY and TABLET_NAME_KEY
-                if (obj.length() <= PERF_METRICS_PERMANENT_KEY_COUNT) {
-                    mFinalPerfMetricsArr.remove(i);
-                } else {
-                    mFinalPerfMetricsArr.put(i, obj);
-                    foundCameraIdAndTablet = true;
-                }
+                foundCameraIdAndTablet = true;
             }
 
             if (!foundCameraIdAndTablet) {
                 mFinalPerfMetricsArr.put(newObj);
             }
 
-            // Submitting the report log generates a CtsCameraITSTestCases.reportlog.json
-            // on device at path /sdcard/ReportLogFiles
+            // Validate and submit the report log generates a
+            // CtsCameraITSTestCases.reportlog.json on device at path
+            // /sdcard/ReportLogFiles
+            validatePerfMetrics();
             mReportLog.addValues(PERF_METRICS, mFinalPerfMetricsArr);
+            mReportLog.addValue(
+                    PERF_METRICS_VERSION,
+                    CURRENT_PERF_METRICS_VERSION,
+                    ResultType.NEUTRAL,
+                    ResultUnit.NONE);
             mReportLog.submit();
         }
 
@@ -652,6 +769,7 @@ public class ItsTestActivity extends DialogTestListActivity {
                     line = reader.readLine();
                     if (line != null) {
                         summary.append(line);
+                        summary.append("\n");
                     }
                 } while (line != null);
             } catch (FileNotFoundException e) {
@@ -677,7 +795,7 @@ public class ItsTestActivity extends DialogTestListActivity {
             }
         }
 
-        private boolean matchMpcResult(String cameraId, String mpcResult) {
+        private Requirement matchMpcResult(String cameraId, String mpcResult) {
             Matcher launchMatcher = MPC12_CAMERA_LAUNCH_PATTERN.matcher(mpcResult);
             boolean launchMatches = launchMatcher.matches();
 
@@ -689,27 +807,34 @@ public class ItsTestActivity extends DialogTestListActivity {
             Log.i(TAG, "mpcResult: " + mpcResult);
 
             if (!launchMatches && !jpegMatches && !gainmapMatches) {
-                return false;
+                return null;
             }
             if (!cameraId.equals(mPrimaryRearCameraId)
                     && !cameraId.equals(mPrimaryFrontCameraId)) {
-                return false;
+                return null;
             }
 
+            Requirement updatedReq = null;
             if (launchMatches) {
                 float latency = Float.parseFloat(launchMatcher.group(1));
                 if (cameraId.equals(mPrimaryRearCameraId)) {
-                    mLaunchLatencyReq.setRearCameraLatency(latency);
+                    mRearLaunchLatencyReq.setLatencyMs(latency);
+                    updatedReq = mRearLaunchLatencyReq;
                 } else {
-                    mLaunchLatencyReq.setFrontCameraLatency(latency);
+                    mFrontLaunchLatencyReq.setLatencyMs(latency);
+                    updatedReq = mFrontLaunchLatencyReq;
                 }
+
             } else if (jpegMatches) {
                 float latency = Float.parseFloat(jpegMatcher.group(1));
                 if (cameraId.equals(mPrimaryRearCameraId)) {
-                    mJpegLatencyReq.setRearCameraLatency(latency);
+                    mRearJpegLatencyReq.setLatencyMs(latency);
+                    updatedReq = mRearJpegLatencyReq;
                 } else {
-                    mJpegLatencyReq.setFrontCameraLatency(latency);
+                    mFrontJpegLatencyReq.setLatencyMs(latency);
+                    updatedReq = mFrontJpegLatencyReq;
                 }
+
             } else {
                 Log.i(TAG, "Gainmap pattern matches");
                 String result = mpcResult.split(":")[1];
@@ -718,17 +843,51 @@ public class ItsTestActivity extends DialogTestListActivity {
                     hasGainMap = true;
                 }
                 if (cameraId.equals(mPrimaryRearCameraId)) {
-                    mUltraHdrReq.setRearCameraUltraHdrSupported(hasGainMap);
+                    mRearUltraHdrReq.setUltraHdrSupported(hasGainMap);
+                    updatedReq = mRearUltraHdrReq;
                 } else {
-                    mUltraHdrReq.setFrontCameraUltraHdrSupported(hasGainMap);
+                    mFrontUltraHdrReq.setUltraHdrSupported(hasGainMap);
+                    updatedReq = mFrontUltraHdrReq;
+                }
+
+            }
+            return updatedReq;
+        }
+
+        private void validatePerfMetrics() throws JSONException {
+            // Verify all Perf Metrics JSON making sure their values match types.
+            for (int i = 0; i < mFinalPerfMetricsArr.length(); i++) {
+                JSONObject obj = mFinalPerfMetricsArr.getJSONObject(i);
+                for (Map.Entry<String, Integer> entry : mPerfMetricsTypeMap.entrySet()) {
+                    String key = entry.getKey();
+                    Integer type = entry.getValue();
+
+                    if (!obj.has(key)) {
+                        continue;
+                    }
+
+                    switch (type) {
+                        case TYPE_STRING:
+                            sUnused = obj.getString(key);
+                            break;
+                        case TYPE_DOUBLE:
+                            sUnused = obj.getDouble(key);
+                            break;
+                        case TYPE_BOOLEAN:
+                            sUnused = obj.getBoolean(key);
+                            break;
+                        case TYPE_REPEAT_INT32: {
+                            JSONArray intArray = obj.getJSONArray(key);
+                            for (int j = 0; j < intArray.length(); j++) {
+                                sUnused = intArray.getInt(j);
+                            }
+                        }
+                            break;
+                        default:
+                            throw new JSONException("Unhandled ITS Metrics type " + type);
+                    }
                 }
             }
-
-            // Save MPC info once both front primary and rear primary data are collected.
-            if (mPce.isReadyToSubmitItsResults()) {
-                mPce.submitAndVerify();
-            }
-            return true;
         }
 
         private void parsePerfMetrics(String perfMetricsResult, JSONObject obj,
@@ -738,9 +897,13 @@ public class ItsTestActivity extends DialogTestListActivity {
             String resultKey = result.split(":")[0].strip();
             String strValue = result.split(":")[1].strip();
 
+            // Do not write "None" due to incompatibility with various protobuf
+            // types.
             if (strValue.equalsIgnoreCase("None")) {
-                obj.put(resultKey, strValue);
-            } else if (floatKeys.stream().anyMatch(resultKey::contains)) {
+                return;
+            }
+
+            if (floatKeys.stream().anyMatch(resultKey::contains)) {
                 float value = Float.parseFloat(strValue);
                 obj.put(resultKey, value);
             } else if (booleanKeys.stream().anyMatch(resultKey::contains)) {
@@ -762,6 +925,16 @@ public class ItsTestActivity extends DialogTestListActivity {
             Matcher yuvPlusRawMetricsMatcher = PERF_METRICS_YUV_PLUS_RAW_PATTERN.matcher(
                         perfMetricsResult);
             boolean yuvPlusRawMetricsMatches = yuvPlusRawMetricsMatcher.matches();
+
+            Matcher yuvJpegCaptureSamenessMetricsMatcher =
+                    PERF_METRICS_YUV_JPEG_CAPTURE_SAMENESS_PATTERN.matcher(perfMetricsResult);
+            boolean yuvJpegCaptureSamenessMetricsMatches =
+                    yuvJpegCaptureSamenessMetricsMatcher.matches();
+
+            Matcher multiCameraSwitchMetricsMatcher =
+                    PERF_METRICS_MULTI_CAMERA_SWITCH_PATTERN.matcher(perfMetricsResult);
+            boolean multiCameraSwitchMetricsMatches =
+                    multiCameraSwitchMetricsMatcher.matches();
 
             Matcher imuDriftMetricsMatcher = PERF_METRICS_IMU_DRIFT_PATTERN.matcher(
                         perfMetricsResult);
@@ -807,6 +980,10 @@ public class ItsTestActivity extends DialogTestListActivity {
                     perfMetricsResult);
             boolean sceneIpMetricsMatches = sceneIpMetricsMatcher.matches();
 
+            Matcher jpegRMetricsMatcher = JPEG_R_METRICS_PATTERN.matcher(
+                    perfMetricsResult);
+            boolean jpegRMetricsMatches = jpegRMetricsMatcher.matches();
+
             Matcher previewFrameDropMetricsMatcher =
                     PERF_METRICS_PREVIEW_FRAME_DROP_PATTERN.matcher(perfMetricsResult);
             boolean previewFrameDropMetricsMatches = previewFrameDropMetricsMatcher.matches();
@@ -817,19 +994,20 @@ public class ItsTestActivity extends DialogTestListActivity {
 
 
             if (!yuvPlusJpegMetricsMatches && !yuvPlusRawMetricsMatches
-                        && !imuDriftMetricsMatches && !sensorFusionMetricsMatches
-                        && !burstCaptureMetricsMatches && !distortionMetricsMatches
-                        && !intrinsicMetricsMatches && !lowLightBoostMetricsMatches
-                        && !nightModeExtensionMetricsMatches && !aeAwbMetricsMatches
-                        && !multiCamMetricsMatches && !previewFrameDropMetricsMatches
-                        && !previewZoomMetricsMatches && !previewStabilizationFovMetricsMatches
-                        && !sceneIpMetricsMatches) {
+                        && !yuvJpegCaptureSamenessMetricsMatches && !imuDriftMetricsMatches
+                        && !sensorFusionMetricsMatches && !burstCaptureMetricsMatches
+                        && !distortionMetricsMatches && !intrinsicMetricsMatches
+                        && !lowLightBoostMetricsMatches && !nightModeExtensionMetricsMatches
+                        && !aeAwbMetricsMatches && !multiCamMetricsMatches
+                        && !previewFrameDropMetricsMatches && !previewZoomMetricsMatches
+                        && !previewStabilizationFovMetricsMatches && !sceneIpMetricsMatches
+                        && !jpegRMetricsMatches && !multiCameraSwitchMetricsMatches) {
                 return false;
             }
 
             try {
                 if (yuvPlusJpegMetricsMatches) {
-                    Log.i(TAG, "jpeg pattern  matches");
+                    Log.i(TAG, "yuv plus jpeg pattern matches");
                     float diff = Float.parseFloat(yuvPlusJpegMetricsMatcher.group(1));
                     obj.put("yuv_plus_jpeg_rms_diff", diff);
                 }
@@ -837,6 +1015,12 @@ public class ItsTestActivity extends DialogTestListActivity {
                 if (yuvPlusRawMetricsMatches) {
                     Log.i(TAG, "yuv plus raw pattern matches");
                     addPerfMetricsResult(PERF_METRICS_KEY_PREFIX_YUV_PLUS, perfMetricsResult, obj);
+                }
+
+                if (yuvJpegCaptureSamenessMetricsMatches) {
+                    Log.i(TAG, "yuv jpeg capture sameness pattern matches");
+                    addPerfMetricsResult(PERF_METRICS_KEY_PREFIX_YUV_JPEG_CAPTURE_SAMENESS,
+                            perfMetricsResult, obj);
                 }
 
                 if (imuDriftMetricsMatches) {
@@ -885,7 +1069,7 @@ public class ItsTestActivity extends DialogTestListActivity {
                             Collections.emptyList());
                 }
                 if (previewZoomMetricsMatches) {
-                    List<String> floatKeys = Arrays.asList("_variations");
+                    List<String> floatKeys = Arrays.asList("_variation");
                     parsePerfMetrics(perfMetricsResult, obj, floatKeys, Collections.emptyList(),
                             Collections.emptyList());
                 }
@@ -905,9 +1089,20 @@ public class ItsTestActivity extends DialogTestListActivity {
                     addMultiCamPerfMetricsResult(perfMetricsResult, obj);
                 }
 
+                if (multiCameraSwitchMetricsMatches) {
+                    Log.i(TAG, "multi camera switch metrics matches");
+                    addPerfMetricsResult(PERF_METRICS_KEY_PREFIX_MULTI_CAMERA_SWITCH,
+                            perfMetricsResult, obj);
+                }
+
                 if (sceneIpMetricsMatches) {
                     Log.i(TAG, "Scene IP metrics matches");
                     addSceneIpPerfMetricsResult(perfMetricsResult, obj);
+                }
+
+                if (jpegRMetricsMatches) {
+                    Log.i(TAG, "JPEG_R metrics matches");
+                    addJpegRPerfMetricsResult(perfMetricsResult, obj);
                 }
 
                 if (previewFrameDropMetricsMatches) {
@@ -947,13 +1142,51 @@ public class ItsTestActivity extends DialogTestListActivity {
     private void addSceneIpPerfMetricsResult(String perfMetricsResult,
             JSONObject obj) throws org.json.JSONException {
         Log.i(TAG, "Adding Scene IP perf metrics results");
+        addTypedPerfMetricsResult(perfMetricsResult, obj);
+    }
+
+    private void addJpegRPerfMetricsResult(String perfMetricsResult,
+            JSONObject obj) throws org.json.JSONException {
+        Log.i(TAG, "Adding JPEG_R perf metrics results");
+        addTypedPerfMetricsResult(perfMetricsResult, obj);
+    }
+
+    private void addTypedPerfMetricsResult(String perfMetricsResult,
+            JSONObject obj) throws org.json.JSONException {
         String[] parts = perfMetricsResult.split(":", 2); // Limit to 2 to avoid splitting values
         if (parts.length == 2) {
             String key = parts[0].trim().replaceFirst(TEST_PATTERN, "");
             String value = parts[1].trim();
             Log.i(TAG, "Key: " + key);
             Log.i(TAG, "Value: " + value);
-            obj.put(key, value);
+
+            if (mPerfMetricsTypeMap.containsKey(key)) {
+                int type = mPerfMetricsTypeMap.get(key);
+                switch (type) {
+                    case TYPE_DOUBLE:
+                        obj.put(key, Float.parseFloat(value));
+                        break;
+                    case TYPE_BOOLEAN:
+                        obj.put(key, Boolean.parseBoolean(value));
+                        break;
+                    case TYPE_REPEAT_INT32:
+                        JSONArray intArray = new JSONArray();
+                        String[] intStrings = value.replace("[", "").replace("]", "").split(",");
+                        for (String s : intStrings) {
+                            if (!s.trim().isEmpty()) {
+                                intArray.put(Integer.parseInt(s.trim()));
+                            }
+                        }
+                        obj.put(key, intArray);
+                        break;
+                    case TYPE_STRING:
+                    default:
+                        obj.put(key, value);
+                        break;
+                }
+            } else {
+                obj.put(key, value);
+            }
         } else {
             Log.i(TAG, "Invalid output string");
         }
@@ -1018,6 +1251,12 @@ public class ItsTestActivity extends DialogTestListActivity {
         } else if (resultKey.contains(PERF_METRICS_KEY_PREFIX_REDUCTION_PERCENTAGE)) {
             BigDecimal floatValue = new BigDecimal(value);
             obj.put(keyPrefix + "_" + PERF_METRICS_KEY_PREFIX_REDUCTION_PERCENTAGE, floatValue);
+        } else if (resultKey.contains(PERF_METRICS_KEY_PREFIX_RMS_DIFF)) {
+            BigDecimal floatValue = new BigDecimal(value);
+            obj.put(keyPrefix + "_" + PERF_METRICS_KEY_PREFIX_RMS_DIFF, floatValue);
+        } else if (resultKey.contains(PERF_METRICS_KEY_PREFIX_CROSSOVER_ZOOM_RATIO)) {
+            BigDecimal floatValue = new BigDecimal(value);
+            obj.put(keyPrefix + "_" + PERF_METRICS_KEY_PREFIX_CROSSOVER_ZOOM_RATIO, floatValue);
         }
     }
 
@@ -1103,12 +1342,25 @@ public class ItsTestActivity extends DialogTestListActivity {
                 mToBeTestedCameraIds = cameraIdList.mCameraIdCombos;
                 mPrimaryRearCameraId = cameraIdList.mPrimaryRearCameraId;
                 mPrimaryFrontCameraId = cameraIdList.mPrimaryFrontCameraId;
+                initMpcRequirements();
             } catch (ItsException e) {
                 Toast.makeText(ItsTestActivity.this,
                         "Received error from camera service while checking device capabilities: "
                                 + e, Toast.LENGTH_SHORT).show();
             }
         }
+
+        // Access the build number from the generated BuildConfig
+        String buildNumber = BuildConfig.BUILD_NUMBER;
+        Log.i(TAG, "CtsVerifier ITS Test. Android Build Number: " + buildNumber);
+
+        if ("local".equals(buildNumber)) {
+            Log.w(TAG, "Note: This appears to be a local build.");
+        } else {
+            // Potentially add logic specific to official builds
+            Log.i(TAG, "Running on build from ab/" + buildNumber);
+        }
+
 
         super.onCreate(savedInstanceState);
 
@@ -1145,6 +1397,7 @@ public class ItsTestActivity extends DialogTestListActivity {
             toBeTestedCameraIds = cameraIdList.mCameraIdCombos;
             mPrimaryRearCameraId = cameraIdList.mPrimaryRearCameraId;
             mPrimaryFrontCameraId = cameraIdList.mPrimaryFrontCameraId;
+            initMpcRequirements();
             mUnavailablePhysicalCameras = getUnavailablePhysicalCameras();
             Log.i(TAG, "unavailablePhysicalCameras:"
                     + mUnavailablePhysicalCameras.toString());
@@ -1355,6 +1608,77 @@ public class ItsTestActivity extends DialogTestListActivity {
         ItsTestActivity.this.getPassButton().setEnabled(false);
     }
 
+    /** Initializes the MPC requirements for the identified primary cameras. */
+    private void initMpcRequirements() {
+        // 1. Quick exit if no cameras exist
+        if (mPrimaryRearCameraId == null && mPrimaryFrontCameraId == null) {
+            Log.w(TAG, "No primary cameras identified. Skipping MPC requirement initialization.");
+            return;
+        }
+
+        // 2. Initialize or reset requirements
+        mFrontJpegLatencyReq =
+                resetRequirement(mFrontJpegLatencyReq, Requirements.addR7_5__H_1_5_1()::to);
+        mRearJpegLatencyReq =
+                resetRequirement(mRearJpegLatencyReq, Requirements.addR7_5__H_1_5_2()::to);
+        mFrontLaunchLatencyReq =
+                resetRequirement(mFrontLaunchLatencyReq, Requirements.addR7_5__H_1_6_1()::to);
+        mRearLaunchLatencyReq =
+                resetRequirement(mRearLaunchLatencyReq, Requirements.addR7_5__H_1_6_2()::to);
+
+        if (ItsUtils.isAtLeastV()) {
+            mFrontUltraHdrReq =
+                    resetRequirement(mFrontUltraHdrReq, Requirements.addR7_5__H_1_20_1()::to);
+            mRearUltraHdrReq =
+                    resetRequirement(mRearUltraHdrReq, Requirements.addR7_5__H_1_20_2()::to);
+        }
+
+        // 3. Apply failure values for missing hardware
+        if (mPrimaryRearCameraId == null) {
+            applyMissingCameraFailures(CameraMetadata.LENS_FACING_BACK);
+        }
+        if (mPrimaryFrontCameraId == null) {
+            applyMissingCameraFailures(CameraMetadata.LENS_FACING_FRONT);
+        }
+    }
+
+    /** Helper to initialize/re-initialize a requirement if needed */
+    private <T extends Requirement> T resetRequirement(
+            T req, Function<PerformanceClassEvaluator, T> to) {
+        return (req == null || req.hasBeenSubmitted()) ? to.apply(mPce) : req;
+    }
+
+    /** Centralized logic for marking a camera as non-compliant due to absence */
+    private void applyMissingCameraFailures(int lensFacing) {
+        switch (lensFacing) {
+            case CameraMetadata.LENS_FACING_FRONT -> {
+                if (mFrontJpegLatencyReq != null) {
+                    mFrontJpegLatencyReq.setLatencyMs(Float.MAX_VALUE);
+                }
+                if (mFrontLaunchLatencyReq != null) {
+                    mFrontLaunchLatencyReq.setLatencyMs(Float.MAX_VALUE);
+                }
+                if (mFrontUltraHdrReq != null) {
+                    mFrontUltraHdrReq.setUltraHdrSupported(false);
+                }
+            }
+            case CameraMetadata.LENS_FACING_BACK -> {
+                if (mRearJpegLatencyReq != null) {
+                    mRearJpegLatencyReq.setLatencyMs(Float.MAX_VALUE);
+                }
+                if (mRearLaunchLatencyReq != null) {
+                    mRearLaunchLatencyReq.setLatencyMs(Float.MAX_VALUE);
+                }
+                if (mRearUltraHdrReq != null) {
+                    mRearUltraHdrReq.setUltraHdrSupported(false);
+                }
+            }
+            default -> {
+                throw new IllegalArgumentException("Invalid lens facing " + lensFacing);
+            }
+        }
+    }
+
     @Override
     public void handleActivityResult(int requestCode, int resultCode, Intent data) {
         Logt.i(TAG, "request code: " + requestCode + ", result code: " + resultCode);
@@ -1366,14 +1690,16 @@ public class ItsTestActivity extends DialogTestListActivity {
                 Logt.i(TAG, "Result data: " + data.getStringArrayListExtra(
                         MediaStore.EXTRA_OUTPUT).toString());
                 ArrayList<String> jcaCapturePaths = new ArrayList<String>();
+                ArrayList<String> jcaCaptureUris = new ArrayList<String>();
                 DateTimeFormatter formatter = DateTimeFormatter.ofPattern(
                         JCA_DATE_TIME_TAG).withZone(ZoneId.systemDefault());
                 String timestamp = formatter.format(Instant.now());
                 int i = 0;
                 for (String intentUri : data.getStringArrayListExtra(MediaStore.EXTRA_OUTPUT)) {
+                    jcaCaptureUris.add(intentUri);
                     Uri uri = Uri.parse(intentUri);
                     try {
-                        Path imagePath = moveImageFromUri(
+                        Path imagePath = copyImageFromUri(
                                 uri, "ITS_JCA_" + i + "_" + timestamp + ".jpg");
                         jcaCapturePaths.add(imagePath.toString());
                     } catch (FileNotFoundException e) {
@@ -1387,6 +1713,7 @@ public class ItsTestActivity extends DialogTestListActivity {
                 }
                 Intent serviceIntent = new Intent(this, ItsService.class);
                 serviceIntent.putExtra(JCA_CAPTURE_PATHS_TAG, jcaCapturePaths);
+                serviceIntent.putExtra(JCA_CAPTURE_URIS_TAG, jcaCaptureUris);
                 serviceIntent.putExtra(JCA_CAPTURE_STATUS_TAG, resultCode);
                 startService(serviceIntent);
             }
@@ -1414,7 +1741,7 @@ public class ItsTestActivity extends DialogTestListActivity {
         }
     }
 
-    private Path moveImageFromUri(Uri uri, String name)
+    private Path copyImageFromUri(Uri uri, String name)
             throws FileNotFoundException, IOException {
         ParcelFileDescriptor parcelFileDescriptor =
                 getContentResolver().openFileDescriptor(uri, "r");
@@ -1427,7 +1754,6 @@ public class ItsTestActivity extends DialogTestListActivity {
         }
         Path imagePath = new File(imageDir, name).toPath();
         Files.copy(inputStream, imagePath, StandardCopyOption.REPLACE_EXISTING);
-        getContentResolver().delete(uri, null, null);
         return imagePath;
     }
 
@@ -1458,6 +1784,62 @@ public class ItsTestActivity extends DialogTestListActivity {
             startActivityForResult(takeVideoIntent, REQUEST_VIDEO_CAPTURE);
         } catch (ActivityNotFoundException e) {
             Logt.e(TAG, "Error starting video capture intent activity: " + e);
+        }
+    }
+
+    private void addSubTestsToDetails(
+            List<TestResultHistory.TestDetails> testDetails, String summaryPath) {
+        BufferedReader reader = null;
+        try {
+            reader = new BufferedReader(new FileReader(summaryPath));
+            String line;
+            while ((line = reader.readLine()) != null) {
+                // Parse lines like "PASS  test_jitter.py" or "FAIL  test_metadata.py"
+                Log.i(TAG, "line: " + line);
+                String[] parts = line.trim().split("\\s+");
+                if (parts.length >= 2) {
+                    String status = parts[0];
+                    String testName = parts[1];
+                    if (status.equals("PASS") || status.equals("FAIL") || status.equals("SKIP")) {
+                        testDetails.add(new TestResultHistory.TestDetails(testName, status));
+                        Log.i(TAG, "Added test detail: " + testName + " result: " + status);
+                    } else {
+                        Log.i(TAG, "Skipping line, status not PASS/FAIL/SKIP: " + line);
+                    }
+                } else {
+                    Log.i(TAG, "Skipping line, malformed: " + line);
+                }
+            }
+        } catch (IOException e) {
+            Log.e(TAG, "Error reading summary file for details: " + summaryPath, e);
+        } finally {
+            if (reader != null) {
+                try {
+                    reader.close();
+                } catch (IOException e) {
+                    // ignore
+                }
+            }
+        }
+    }
+
+    protected void setTestResult(String testName, int result, String testDetails,
+            TestResultHistoryCollection historyCollection) {
+        // Bundle result in an intent to feed into handleLaunchTestResult
+        Intent resultIntent = new Intent();
+        TestResult.addResultData(resultIntent, result, testName, testDetails,
+                /* reportLog */ null, historyCollection);
+        handleLaunchTestResult(RESULT_OK, resultIntent);
+        if (mCurrentTestPosition + 1 < mAdapter.getCount()) {
+            getListView().smoothScrollToPosition(mCurrentTestPosition + 1);
+        }
+    }
+
+    private void sleep(int seconds) {
+        try {
+            TimeUnit.SECONDS.sleep(seconds);
+        } catch (InterruptedException e) {
+            Log.e(TAG, "Error in thread sleep", e);
         }
     }
 }

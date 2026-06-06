@@ -16,6 +16,8 @@
 
 package android.media.session.cts;
 
+import static com.android.compatibility.common.util.ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn;
+
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
@@ -30,7 +32,6 @@ import android.content.pm.PackageManager;
 import android.hardware.hdmi.HdmiControlManager;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
-import android.media.cts.Utils;
 import android.media.session.MediaSession;
 import android.os.ConditionVariable;
 import android.os.Handler;
@@ -47,7 +48,6 @@ import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.UserType;
 import com.android.bedstead.harrier.annotations.UserTest;
 import com.android.compatibility.common.util.FrameworkSpecificTest;
-import com.android.compatibility.common.util.SystemUtil;
 
 import org.junit.After;
 import org.junit.Before;
@@ -128,10 +128,7 @@ public class MediaActivityTest {
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         intent.putExtra(MediaSessionTestActivity.KEY_SESSION_TOKEN, mSession.getSessionToken());
 
-        SystemUtil.runWithShellPermissionIdentity(
-                () -> mActivityScenario = ActivityScenario.launch(intent),
-                Manifest.permission.START_ACTIVITIES_FROM_SDK_SANDBOX
-        );
+        mActivityScenario = ActivityScenario.launch(intent);
         // Add permission after runWithShellPermissionIdentity else it gets removed.
         mInstrumentation.getUiAutomation().adoptShellPermissionIdentity(
                 Manifest.permission.HDMI_CEC);
@@ -319,14 +316,8 @@ public class MediaActivityTest {
 
     private void changeRingerMode(int ringerMode) throws IOException {
         if (mAudioManager != null && mAudioManager.getRingerMode() != ringerMode) {
-            try {
-                Utils.toggleNotificationPolicyAccess(
-                        mContext.getPackageName(), mInstrumentation, true);
-                mAudioManager.setRingerMode(ringerMode);
-            } finally {
-                Utils.toggleNotificationPolicyAccess(
-                        mContext.getPackageName(), mInstrumentation, false);
-            }
+            invokeMethodWithShellPermissionsNoReturn(
+                    mAudioManager, am -> am.setRingerMode(ringerMode));
         }
     }
 

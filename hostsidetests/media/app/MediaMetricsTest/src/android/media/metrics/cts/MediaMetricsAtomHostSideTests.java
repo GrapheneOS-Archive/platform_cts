@@ -19,6 +19,7 @@ package android.media.metrics.cts;
 import static android.media.cts.MediaMetricsTestConstants.LOG_SESSION_ID_KEY;
 
 import static com.google.common.truth.Truth.assertThat;
+import static org.junit.Assert.assertThrows;
 
 import android.content.Context;
 import android.device.collectors.util.SendToInstrumentation;
@@ -306,6 +307,7 @@ public class MediaMetricsAtomHostSideTests {
 
     @Test
     public void testSessionId() throws Exception {
+        turnOnForTesting();
         Context context = InstrumentationRegistry.getInstrumentation().getContext();
         MediaMetricsManager manager = context.getSystemService(MediaMetricsManager.class);
 
@@ -314,10 +316,12 @@ public class MediaMetricsAtomHostSideTests {
             assertThat(idObj).isNotEqualTo(null);
             assertThat(idObj.getStringId().length()).isGreaterThan(0);
         }
+        resetProperties();
     }
 
     @Test
     public void testRecordingSession() throws Exception {
+        turnOnForTesting();
         Context context = InstrumentationRegistry.getInstrumentation().getContext();
         MediaMetricsManager manager = context.getSystemService(MediaMetricsManager.class);
 
@@ -327,10 +331,12 @@ public class MediaMetricsAtomHostSideTests {
             assertThat(idObj).isNotEqualTo(null);
             assertThat(idObj.getStringId().length()).isGreaterThan(0);
         }
+        resetProperties();
     }
 
     @Test
     public void testEditingSession() throws Exception {
+        turnOnForTesting();
         Context context = InstrumentationRegistry.getInstrumentation().getContext();
         MediaMetricsManager manager = context.getSystemService(MediaMetricsManager.class);
 
@@ -340,11 +346,20 @@ public class MediaMetricsAtomHostSideTests {
             assertThat(idObj).isNotEqualTo(null);
             assertThat(idObj.getStringId().length()).isGreaterThan(0);
         }
+        resetProperties();
     }
 
     @Test
     public void testEditingEndedEvent_default() throws Exception {
         turnOnForTesting();
+        // Set the metrics mode to blocklist but with an empty blocklist, so UID can be logged.
+        mDeviceConfigStateHelper.set(
+                new DeviceConfig.Properties.Builder(DeviceConfig.NAMESPACE_MEDIA)
+                        .setString(MEDIA_METRICS_MODE, MEDIA_METRICS_MODE_BLOCKLIST)
+                        .setString(PLAYER_METRICS_PER_APP_ATTRIBUTION_BLOCKLIST, "")
+                        .setString(PLAYER_METRICS_APP_BLOCKLIST, "")
+                        .build());
+        Thread.sleep(DEVICE_PROPERTY_PROPAGATION_DELAY_MICROSECONDS);
         Context context = InstrumentationRegistry.getInstrumentation().getContext();
         MediaMetricsManager manager = context.getSystemService(MediaMetricsManager.class);
         try (EditingSession s = manager.createEditingSession()) {
@@ -455,6 +470,7 @@ public class MediaMetricsAtomHostSideTests {
 
     @Test
     public void testTranscodingSession() throws Exception {
+        turnOnForTesting();
         Context context = InstrumentationRegistry.getInstrumentation().getContext();
         MediaMetricsManager manager = context.getSystemService(MediaMetricsManager.class);
 
@@ -464,10 +480,12 @@ public class MediaMetricsAtomHostSideTests {
             assertThat(idObj).isNotEqualTo(null);
             assertThat(idObj.getStringId().length()).isGreaterThan(0);
         }
+        resetProperties();
     }
 
     @Test
     public void testBundleSession() throws Exception {
+        turnOnForTesting();
         Context context = InstrumentationRegistry.getInstrumentation().getContext();
         MediaMetricsManager manager = context.getSystemService(MediaMetricsManager.class);
 
@@ -477,6 +495,7 @@ public class MediaMetricsAtomHostSideTests {
             assertThat(idObj).isNotEqualTo(null);
             assertThat(idObj.getStringId().length()).isGreaterThan(0);
         }
+        resetProperties();
     }
 
     @Test
@@ -492,6 +511,70 @@ public class MediaMetricsAtomHostSideTests {
         b.putInt("playbackstateevent-state", PlaybackStateEvent.STATE_JOINING_FOREGROUND);
         b.putLong("playbackstateevent-lifetime", 1763L);
         s.reportBundleMetrics(b);
+        resetProperties();
+    }
+
+    @Test
+    public void testPlaybackSessionReportBundleMetrics() throws Exception {
+        turnOnForTesting();
+        Context context = InstrumentationRegistry.getInstrumentation().getContext();
+        MediaMetricsManager manager = context.getSystemService(MediaMetricsManager.class);
+        try (PlaybackSession s = manager.createPlaybackSession()) {
+            PersistableBundle b = new PersistableBundle();
+            b.putInt(BundleSession.KEY_STATSD_ATOM, 322);
+            b.putString("playbackstateevent-sessionid", s.getSessionId().getStringId());
+            b.putInt("playbackstateevent-state", PlaybackStateEvent.STATE_JOINING_FOREGROUND);
+            b.putLong("playbackstateevent-lifetime", 1763L);
+            s.reportBundleMetrics(b);
+        }
+        resetProperties();
+    }
+
+    @Test
+    public void testRecordingSessionReportBundleMetrics() throws Exception {
+        turnOnForTesting();
+        Context context = InstrumentationRegistry.getInstrumentation().getContext();
+        MediaMetricsManager manager = context.getSystemService(MediaMetricsManager.class);
+        try (RecordingSession s = manager.createRecordingSession()) {
+            PersistableBundle b = new PersistableBundle();
+            b.putInt(BundleSession.KEY_STATSD_ATOM, 322);
+            b.putString("playbackstateevent-sessionid", s.getSessionId().getStringId());
+            b.putInt("playbackstateevent-state", PlaybackStateEvent.STATE_JOINING_FOREGROUND);
+            b.putLong("playbackstateevent-lifetime", 1763L);
+            s.reportBundleMetrics(b);
+        }
+        resetProperties();
+    }
+
+    @Test
+    public void testEditingSessionReportBundleMetrics() throws Exception {
+        turnOnForTesting();
+        Context context = InstrumentationRegistry.getInstrumentation().getContext();
+        MediaMetricsManager manager = context.getSystemService(MediaMetricsManager.class);
+        try (EditingSession s = manager.createEditingSession()) {
+            PersistableBundle b = new PersistableBundle();
+            b.putInt(BundleSession.KEY_STATSD_ATOM, 322);
+            b.putString("playbackstateevent-sessionid", s.getSessionId().getStringId());
+            b.putInt("playbackstateevent-state", PlaybackStateEvent.STATE_JOINING_FOREGROUND);
+            b.putLong("playbackstateevent-lifetime", 1763L);
+            s.reportBundleMetrics(b);
+        }
+        resetProperties();
+    }
+
+    @Test
+    public void testTranscodingSessionReportBundleMetrics() throws Exception {
+        turnOnForTesting();
+        Context context = InstrumentationRegistry.getInstrumentation().getContext();
+        MediaMetricsManager manager = context.getSystemService(MediaMetricsManager.class);
+        try (TranscodingSession s = manager.createTranscodingSession()) {
+            PersistableBundle b = new PersistableBundle();
+            b.putInt(BundleSession.KEY_STATSD_ATOM, 322);
+            b.putString("playbackstateevent-sessionid", s.getSessionId().getStringId());
+            b.putInt("playbackstateevent-state", PlaybackStateEvent.STATE_JOINING_FOREGROUND);
+            b.putLong("playbackstateevent-lifetime", 1763L);
+            s.reportBundleMetrics(b);
+        }
         resetProperties();
     }
 
@@ -651,5 +734,71 @@ public class MediaMetricsAtomHostSideTests {
         Bundle b = new Bundle();
         b.putString(LOG_SESSION_ID_KEY, stringId);
         SendToInstrumentation.sendBundle(InstrumentationRegistry.getInstrumentation(), b);
+    }
+
+    @Test
+    public void testMediaProcessingEvent_valid() throws Exception {
+        turnOnForTesting();
+        Context context = InstrumentationRegistry.getInstrumentation().getContext();
+        MediaMetricsManager manager = context.getSystemService(MediaMetricsManager.class);
+        try (BundleSession s = manager.createBundleSession()) {
+            PersistableBundle b = new PersistableBundle();
+            b.putInt(BundleSession.KEY_STATSD_ATOM, 1279); // MediaProcessingEventReported
+            b.putString("mediaprocessingevent-processor-name", "test.processor");
+            b.putInt("mediaprocessingevent-event", 1); // EVENT_INITIALIZE
+            b.putInt("mediaprocessingevent-status", 1); // STATUS_SUCCEEDED
+            b.putIntArray("mediaprocessingevent-components", new int[] {1}); // COMPONENT_AUDIO_SPEED_ADJUSTMENT
+            b.putIntArray("mediaprocessingevent-component-scopes", new int[] {0});
+            b.putLong("mediaprocessingevent-flags", 123L);
+            b.putIntArray("mediaprocessingevent-metrics", new int[] {1}); // METRIC_AUDIO_SPEED_ADJUSTMENT_FACTOR
+            b.putLongArray("mediaprocessingevent-metric-values", new long[] {15000L}); // 1.5x speed
+            s.reportBundleMetrics(b);
+            writeSessionIdToFile(s.getSessionId().getStringId());
+        }
+        resetProperties();
+    }
+
+    @Test
+    public void testMediaProcessingEvent_invalid_missingComponents() throws Exception {
+        turnOnForTesting();
+        Context context = InstrumentationRegistry.getInstrumentation().getContext();
+        MediaMetricsManager manager = context.getSystemService(MediaMetricsManager.class);
+        try (BundleSession s = manager.createBundleSession()) {
+            PersistableBundle b = new PersistableBundle();
+            b.putInt(BundleSession.KEY_STATSD_ATOM, 1279); // MediaProcessingEventReported
+            b.putString("mediaprocessingevent-processor-name", "test.processor");
+            b.putInt("mediaprocessingevent-event", 1); // EVENT_INITIALIZE
+            b.putInt("mediaprocessingevent-status", 1); // STATUS_SUCCEEDED
+            // Missing components array.
+            b.putIntArray("mediaprocessingevent-component-scopes", new int[] {0});
+            b.putLong("mediaprocessingevent-flags", 123L);
+            b.putIntArray("mediaprocessingevent-metrics", new int[] {1});
+            b.putLongArray("mediaprocessingevent-metric-values", new long[] {15000L});
+            s.reportBundleMetrics(b);
+            writeSessionIdToFile(s.getSessionId().getStringId());
+        }
+        resetProperties();
+    }
+
+    @Test
+    public void testMediaProcessingEvent_invalid_metricsMismatch() throws Exception {
+        turnOnForTesting();
+        Context context = InstrumentationRegistry.getInstrumentation().getContext();
+        MediaMetricsManager manager = context.getSystemService(MediaMetricsManager.class);
+        try (BundleSession s = manager.createBundleSession()) {
+            PersistableBundle b = new PersistableBundle();
+            b.putInt(BundleSession.KEY_STATSD_ATOM, 1279); // MediaProcessingEventReported
+            b.putString("mediaprocessingevent-processor-name", "test.processor");
+            b.putInt("mediaprocessingevent-event", 1); // EVENT_INITIALIZE
+            b.putInt("mediaprocessingevent-status", 1); // NO_ERROR
+            b.putIntArray("mediaprocessingevent-components", new int[] {1});
+            b.putIntArray("mediaprocessingevent-component-scopes", new int[] {0});
+            b.putLong("mediaprocessingevent-flags", 123L);
+            b.putIntArray("mediaprocessingevent-metrics", new int[] {1});
+            b.putLongArray("mediaprocessingevent-metric-values", new long[] {15000L, 99L}); // Mismatch
+            s.reportBundleMetrics(b);
+            writeSessionIdToFile(s.getSessionId().getStringId());
+        }
+        resetProperties();
     }
 }

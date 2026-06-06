@@ -16,11 +16,16 @@
 
 package android.mediav2.cts;
 
+import static android.media.audio.Flags.iamfDefinitionsApi;
 import static android.media.codec.Flags.apvSupport;
+import static android.media.codec.Flags.vvcSupport;
 import static android.mediav2.common.cts.CodecTestBase.SupportClass.CODEC_ALL;
 import static android.mediav2.common.cts.CodecTestBase.SupportClass.CODEC_OPTIONAL;
+import static android.mediav2.cts.DolbyVisionDecoderParamPreparer.getDvTestParams;
 
 import static com.android.media.extractor.flags.Flags.extractorMp4EnableApv;
+import static com.android.media.extractor.flags.Flags.extractorMp4EnableIamf;
+import static com.android.media.extractor.flags.Flags.extractorMp4EnableVvc;
 
 import static org.junit.Assert.fail;
 
@@ -33,6 +38,7 @@ import android.mediav2.common.cts.OutputManager;
 import androidx.test.filters.LargeTest;
 
 import com.android.compatibility.common.util.ApiTest;
+import com.android.compatibility.common.util.MediaUtils;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -63,7 +69,12 @@ public class CodecDecoderPauseTest extends CodecDecoderTestBase {
         mSupportRequirements = supportRequirements;
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}")
+    /**
+     * Parameter Map:
+     * 0: decoder
+     * 1: mediaType
+     */
+    @Parameterized.Parameters(name = "{0}_{1}")
     public static Collection<Object[]> input() {
         final boolean isEncoder = false;
         final boolean needAudio = true;
@@ -82,17 +93,46 @@ public class CodecDecoderPauseTest extends CodecDecoderTestBase {
                 {MediaFormat.MIMETYPE_VIDEO_VP9, "bbb_cif_768kbps_30fps_vp9.mkv", CODEC_ALL},
                 {MediaFormat.MIMETYPE_VIDEO_AV1, "cosmat_520x390_24fps_768kbps_av1_10bit.mkv",
                         CODEC_ALL},
+        }));
+        if (BOARD_SDK_IS_AT_LEAST_202604) {
+            exhaustiveArgsList.addAll(Arrays.asList(new Object[][]{
                 {MediaFormat.MIMETYPE_AUDIO_AC3, "audio/ac3_510_48kHz_256.mp4", CODEC_OPTIONAL},
                 {MediaFormat.MIMETYPE_AUDIO_AC4, "audio/ac4_510_48kHz_256.mp4", CODEC_OPTIONAL},
                 {MediaFormat.MIMETYPE_AUDIO_EAC3, "audio/eac3_510_48kHz_256.mp4", CODEC_OPTIONAL},
-        }));
-        if (IS_AT_LEAST_B && apvSupport() && extractorMp4EnableApv()) {
-            exhaustiveArgsList.addAll(Arrays.asList(new Object[][] {
-                    {MediaFormat.MIMETYPE_VIDEO_APV, "pattern_640x480_30fps_16mbps_apv_10bit.mp4",
-                            CODEC_OPTIONAL},
             }));
         }
+        if (IS_AT_LEAST_B) {
+            if (apvSupport() && extractorMp4EnableApv()) {
+                exhaustiveArgsList.addAll(Arrays.asList(new Object[][] {
+                    {MediaFormat.MIMETYPE_VIDEO_APV, "pattern_640x480_30fps_16mbps_apv_10bit.mp4",
+                            CODEC_OPTIONAL},
+                }));
+            }
+        }
+        if (IS_AFTER_B) {
+            if (vvcSupport() && extractorMp4EnableVvc()) {
+                exhaustiveArgsList.addAll(Arrays.asList(new Object[][] {
+                    {MediaFormat.MIMETYPE_VIDEO_VVC, "bbb_640x360_600kbps_24fps_vvc.mp4",
+                            CODEC_OPTIONAL},
+                }));
+            }
+        }
 
+        // iamf
+        if (IS_AT_LEAST_C) {
+            boolean isRequired = MediaUtils.isIamfRequired();
+            exhaustiveArgsList.add(new Object[] {MediaFormat.MIMETYPE_AUDIO_IAMF,
+                    "audio/7_1_4_Opus_no_video.mp4",
+                    isRequired ? CODEC_ALL : CODEC_OPTIONAL});
+        } else if (IS_B) {
+            if (iamfDefinitionsApi() && extractorMp4EnableIamf()) {
+                exhaustiveArgsList.add(new Object[] {MediaFormat.MIMETYPE_AUDIO_IAMF,
+                        "audio/7_1_4_Opus_no_video.mp4",
+                        CODEC_OPTIONAL});
+            }
+        }
+
+        exhaustiveArgsList.addAll(getDvTestParams(CodecDecoderPauseTest.class));
         return prepareParamList(exhaustiveArgsList, isEncoder, needAudio, needVideo, false);
     }
 

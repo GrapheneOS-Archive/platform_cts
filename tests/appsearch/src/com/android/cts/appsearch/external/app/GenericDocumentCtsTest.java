@@ -256,6 +256,7 @@ public class GenericDocumentCtsTest {
     }
 
     @Test
+    @SuppressWarnings({"StringConcatToTextBlock", "StringSplitter"}) // Not supported in Jetpack.
     public void testDocument_toString() {
         GenericDocument nestedDocValue =
                 new GenericDocument.Builder<GenericDocument.Builder<?>>(
@@ -318,6 +319,7 @@ public class GenericDocumentCtsTest {
     }
 
     @Test
+    @SuppressWarnings({"StringConcatToTextBlock", "StringSplitter"}) // Not supported in Jetpack.
     public void testDocumentEmptyProperties_toString() {
         GenericDocument document =
                 new GenericDocument.Builder<GenericDocument.Builder<?>>(
@@ -469,7 +471,7 @@ public class GenericDocumentCtsTest {
 
         // Make sure old doc hasn't changed
         assertThat(document1.getId()).isEqualTo("id1");
-        assertThat(document1.getNamespace()).isEqualTo("");
+        assertThat(document1.getNamespace()).isEmpty();
         assertThat(document1.getPropertyLongArray("longKey1"))
                 .asList()
                 .containsExactly(1L, 2L, 3L)
@@ -768,7 +770,7 @@ public class GenericDocumentCtsTest {
                         () ->
                                 new GenericDocument.Builder<>("namespace", "id1", "schema1")
                                         .setPropertyString("", "foo"));
-        assertThat(e.getMessage()).isEqualTo("Property name cannot be blank.");
+        assertThat(e).hasMessageThat().isEqualTo("Property name cannot be blank.");
 
         e =
                 assertThrows(
@@ -781,7 +783,7 @@ public class GenericDocumentCtsTest {
                                                                 "namespace", "id2", "schema1")
                                                         .setPropertyString("", "Bat", "Hawk")
                                                         .build()));
-        assertThat(e.getMessage()).isEqualTo("Property name cannot be blank.");
+        assertThat(e).hasMessageThat().isEqualTo("Property name cannot be blank.");
     }
 
     @Test
@@ -1087,7 +1089,6 @@ public class GenericDocumentCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG)
     public void testDocumentEquals_identicalWithEmbeddingValues() {
         EmbeddingVector embedding1 =
                 new EmbeddingVector(new float[] {1.1f, 2.2f, 3.3f}, "my_model_v1");
@@ -1121,7 +1122,6 @@ public class GenericDocumentCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG)
     public void testDocumentEquals_differentOrderWithEmbeddingValues() {
         EmbeddingVector embedding1 =
                 new EmbeddingVector(new float[] {1.1f, 2.2f, 3.3f}, "my_model_v1");
@@ -1155,7 +1155,6 @@ public class GenericDocumentCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG)
     public void testDocumentGetEmbeddingValue() {
         EmbeddingVector embedding =
                 new EmbeddingVector(new float[] {1.1f, 2.2f, 3.3f}, "my_model_v1");
@@ -1210,7 +1209,6 @@ public class GenericDocumentCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG)
     public void testDocumentGetArrayEmbeddingValues() {
         EmbeddingVector embedding1 =
                 new EmbeddingVector(new float[] {1.1f, 2.2f, 3.3f}, "my_model_v1");
@@ -1253,7 +1251,6 @@ public class GenericDocumentCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG)
     public void testDocument_setEmptyEmbeddingValues() {
         GenericDocument document =
                 new GenericDocument.Builder<>("namespace", "id1", "schemaType1")
@@ -1275,7 +1272,6 @@ public class GenericDocumentCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG)
     public void testDocumentInvalid_setNullEmbeddingValues() {
         EmbeddingVector embedding =
                 new EmbeddingVector(new float[] {1.1f, 2.2f, 3.3f}, "my_model_v1");
@@ -1293,7 +1289,6 @@ public class GenericDocumentCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG)
     public void testDocument_toBuilderWithEmbeddingValues() {
         EmbeddingVector embedding1 =
                 new EmbeddingVector(new float[] {1.1f, 2.2f, 3.3f}, "my_model_v1");
@@ -1320,7 +1315,7 @@ public class GenericDocumentCtsTest {
 
         // Make sure old doc hasn't changed
         assertThat(document1.getId()).isEqualTo("id1");
-        assertThat(document1.getNamespace()).isEqualTo("");
+        assertThat(document1.getNamespace()).isEmpty();
         assertThat(document1.getPropertyLongArray("longKey1"))
                 .asList()
                 .containsExactly(1L, 2L, 3L)
@@ -1349,7 +1344,6 @@ public class GenericDocumentCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG)
     public void testDocumentGetPropertyNamesWithEmbeddingValue() {
         EmbeddingVector embedding =
                 new EmbeddingVector(new float[] {1.1f, 2.2f, 3.3f}, "my_model_v1");
@@ -1371,7 +1365,6 @@ public class GenericDocumentCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG)
     public void testEmbeddingValuesCannotBeEmpty() {
         IllegalArgumentException exception =
                 assertThrows(
@@ -1442,7 +1435,6 @@ public class GenericDocumentCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_BLOB_STORE)
     public void testDocumentEquals_identicalWithBlobHandleValues() throws Exception {
         byte[] data1 = generateRandomBytes(10); // 10 Bytes
         byte[] digest1 = calculateDigest(data1);
@@ -1480,7 +1472,6 @@ public class GenericDocumentCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_BLOB_STORE)
     public void testDocumentEquals_differentOrderWithBlobHandleValues() throws Exception {
         byte[] data1 = generateRandomBytes(10); // 10 Bytes
         byte[] digest1 = calculateDigest(data1);
@@ -1518,7 +1509,6 @@ public class GenericDocumentCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_BLOB_STORE)
     public void testDocumentGetBlobHandleValue() throws Exception {
         byte[] data = generateRandomBytes(10); // 10 Bytes
         byte[] digest = calculateDigest(data);
@@ -1566,7 +1556,6 @@ public class GenericDocumentCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_BLOB_STORE)
     public void testDocumentGetArrayBlobHandleValues() throws Exception {
         byte[] data1 = generateRandomBytes(10); // 10 Bytes
         byte[] digest1 = calculateDigest(data1);
@@ -1613,7 +1602,6 @@ public class GenericDocumentCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_BLOB_STORE)
     public void testDocument_setEmptyBlobHandleValues() {
         GenericDocument document =
                 new GenericDocument.Builder<>("namespace", "id1", "schemaType1")
@@ -1635,7 +1623,6 @@ public class GenericDocumentCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_BLOB_STORE)
     public void testDocumentInvalid_setNullBlobHandleValues() throws Exception {
         byte[] data = generateRandomBytes(10); // 10 Bytes
         byte[] digest = calculateDigest(data);
@@ -1654,7 +1641,6 @@ public class GenericDocumentCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_BLOB_STORE)
     public void testDocument_toBuilderWithBlobHandleValues() throws Exception {
         byte[] data1 = generateRandomBytes(10); // 10 Bytes
         byte[] digest1 = calculateDigest(data1);
@@ -1714,7 +1700,6 @@ public class GenericDocumentCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_BLOB_STORE)
     public void testDocumentGetPropertyNamesWithBlobHandleValue() throws Exception {
         byte[] data = generateRandomBytes(10); // 10 Bytes
         byte[] digest = calculateDigest(data);

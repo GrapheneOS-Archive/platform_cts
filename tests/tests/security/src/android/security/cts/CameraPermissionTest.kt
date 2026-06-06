@@ -28,6 +28,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.CameraCompatibilityInfo;
 import android.hardware.Camera
 import android.hardware.ICameraClient
 import android.hardware.ICameraService
@@ -55,7 +56,9 @@ import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.AndroidJUnit4
 import com.android.bedstead.nene.TestApis
+import com.android.compatibility.common.util.SystemUtil.runShellCommand
 import com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity
+import com.android.compatibility.common.util.UserHelper
 import com.android.cts.install.lib.Install
 import com.android.cts.install.lib.TestApp
 import com.android.cts.install.lib.Uninstall
@@ -67,6 +70,7 @@ import org.junit.AfterClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Assume.assumeFalse
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -136,6 +140,7 @@ class CameraPermissionTest {
   private var shouldRestoreAppOpsSettings: Boolean = false
   private val onResumeFuture = CompletableFuture<Intent>()
   private val streamOpenedFuture = CompletableFuture<Intent>()
+  private val backgroundCameraTaskFuture = CompletableFuture<Intent>()
   private var openCameraResultFuture: CompletableFuture<Instrumentation.ActivityResult>? = null
   private var restoreSensorPrivacy: (() -> Unit)? = null
 
@@ -146,6 +151,11 @@ class CameraPermissionTest {
 
   @Before
   fun setUp() {
+    val userHelper = UserHelper()
+    assumeFalse(
+        "Camera is not supported for visible background users.",
+        userHelper.isVisibleBackgroundUser())
+
     TestApis.packages()
         .find(OPEN_CAMERA_APP.packageName)
         .grantPermission(Manifest.permission.CAMERA)
@@ -183,6 +193,11 @@ class CameraPermissionTest {
               OPEN_CAMERA_APP.keys.streamOpened -> {
                 streamOpenedFuture.complete(intent)
               }
+
+              OPEN_CAMERA_APP.keys.backgroundCameraOpenFinished -> {
+                Log.v(TAG, "Background camera operation finished ${intent.toString()}");
+                backgroundCameraTaskFuture.complete(intent)
+              }
             }
           }
         }
@@ -191,6 +206,7 @@ class CameraPermissionTest {
         IntentFilter().apply {
           addAction(OPEN_CAMERA_APP.keys.onResume)
           addAction(OPEN_CAMERA_APP.keys.streamOpened)
+          addAction(OPEN_CAMERA_APP.keys.backgroundCameraOpenFinished)
         }
     context.registerReceiver(broadcastReceiver, filter, Context.RECEIVER_EXPORTED)
   }
@@ -223,6 +239,25 @@ class CameraPermissionTest {
   @Test
   fun testConnectDevice_dataDeliveryPermissionChecks_on() {
     testConnectDevice(expectDenial = false)
+  }
+
+  @Test
+  fun testBackgroundCameraOpen(){
+    // Force stop the helper app before each test to ensure a clean state.
+    // This guarantees it's not in the foreground from a previous test.
+    runShellCommand(instrumentation, "am force-stop " + OPEN_CAMERA_APP.packageName)
+    // Give system some time to process force stop
+    Thread.sleep(5000)
+    // Send broadcast not start an activity, so camera
+    // open attempt can truly be in the background.
+    context.sendBroadcast(
+        Intent(OPEN_CAMERA_APP.keys.startInBackground).apply {
+          putExtra(OPEN_CAMERA_APP.keys.shouldStream, false)
+          putExtra(OPEN_CAMERA_APP.keys.shouldRepeat, false)
+          setPackage(OPEN_CAMERA_APP.packageName)
+          addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
+    })
+    assertCameraOpenFailed()
   }
 
   @Test
@@ -602,7 +637,7 @@ class CameraPermissionTest {
             cameraManager.getCameraIdList()[0],
             0 /*oomScoreOffset*/,
             context.applicationInfo.targetSdkVersion,
-            ICameraService.ROTATION_OVERRIDE_NONE,
+            CameraCompatibilityInfo.Builder().build(),
             clientAttribution,
             DEVICE_POLICY_DEFAULT,
             false)
@@ -632,7 +667,7 @@ class CameraPermissionTest {
             DummyCameraClient(),
             /* cameraId= */ 0,
             context.applicationInfo.targetSdkVersion,
-            ICameraService.ROTATION_OVERRIDE_NONE,
+            CameraCompatibilityInfo.Builder().build(),
             /* forceSlowJpegMode= */ false,
             clientAttribution,
             DEVICE_POLICY_DEFAULT)
@@ -746,17 +781,28 @@ class CameraPermissionTest {
               spm.getSensorPrivacyState(
                   SensorPrivacyManager.TOGGLE_TYPE_SOFTWARE, TOGGLE_SENSOR_CAMERA)
 
-          spm.setSensorPrivacyState(TOGGLE_SENSOR_CAMERA, newState)
+          applySensorPrivacyAndDismiss(spm, newState)
           Log.v(TAG, "${stateStr} sensor privacy")
           restoreSensorPrivacy = {
             TestApis.permissions()
                 .withPermission(
                     Manifest.permission.OBSERVE_SENSOR_PRIVACY,
                     Manifest.permission.MANAGE_SENSOR_PRIVACY)
-                .use { spm.setSensorPrivacyState(TOGGLE_SENSOR_CAMERA, oldState) }
+                .use { applySensorPrivacyAndDismiss(spm, oldState) }
             restoreSensorPrivacy = null
           }
         }
+  }
+
+  private fun applySensorPrivacyAndDismiss(spm: SensorPrivacyManager, state: Int) {
+    spm.setSensorPrivacyState(TOGGLE_SENSOR_CAMERA, state)
+
+    // Wait for the sensor privacy system dialog to appear before attempting to dismiss it
+    Thread.sleep(1000)
+
+    InstrumentationRegistry.getInstrumentation()
+        .uiAutomation
+        .executeShellCommand("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
   }
 
   private fun supportsSoftwarePrivacyToggle(spm: SensorPrivacyManager): Boolean =
@@ -799,6 +845,36 @@ class CameraPermissionTest {
           appOpsManager.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_CAMERA, uid, app.packageName)
       assertEquals(mode, currentMode)
     }
+  }
+
+  private fun assertCameraOpenFailed() {
+    val maybeIntentResult: Intent? = try {
+        backgroundCameraTaskFuture.get(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+    } catch (e: TimeoutException) {
+        Log.e(TAG, "assertCameraOpenFailed: TimeoutException waiting for background task result.", e)
+        null
+    }
+
+    assertNotNull("Background task timed out / returned a null result", maybeIntentResult)
+    val intentResult = maybeIntentResult!!
+
+    // When open fails due to an attempt to open the camera in the background, we'll
+    // get a SecurityException and also a CameraDevice.StateCallback.onError() callback.
+    // Which of these happens first and causes the co-routine continuation in CameraOpener.kt
+    // is not deterministic. So both an error and an exception are acceptable as being returned
+    // in broadcast. What matters is that the camera couldn't be opened.
+    val exceptionMessage = intentResult.getStringExtra(OPEN_CAMERA_APP.keys.exception)
+    val errorCode = intentResult.getIntExtra(OPEN_CAMERA_APP.keys.error, 0)
+
+    val cameraOpenFailedAsExpected =
+            exceptionMessage != null || errorCode != 0
+
+    assertTrue(
+        "Expected camera open to fail (indicated by an extra with key " +
+        "'${OPEN_CAMERA_APP.keys.exception}' or '${OPEN_CAMERA_APP.keys.error}'), " +
+        "but neither was found.",
+        cameraOpenFailedAsExpected
+    )
   }
 
   private fun assertStreamOpened() {

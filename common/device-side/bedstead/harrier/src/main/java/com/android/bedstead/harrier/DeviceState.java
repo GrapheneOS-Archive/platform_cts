@@ -25,6 +25,9 @@ import static com.android.bedstead.nene.utils.Versions.meetsSdkVersionRequiremen
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assume.assumeFalse;
 
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.os.Binder;
 import android.os.Process;
 import android.util.Log;
 
@@ -32,10 +35,10 @@ import com.android.bedstead.harrier.annotations.AfterClass;
 import com.android.bedstead.harrier.annotations.BeforeClass;
 import com.android.bedstead.harrier.annotations.FailureMode;
 import com.android.bedstead.harrier.annotations.RequireSdkVersion;
-import com.android.bedstead.harrier.annotations.UsesAnnotationExecutor;
-import com.android.bedstead.harrier.annotations.UsesTestRuleExecutor;
 import com.android.bedstead.harrier.annotations.meta.ParameterizedAnnotation;
 import com.android.bedstead.harrier.annotations.meta.RequiresBedsteadJUnit4;
+import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor;
+import com.android.bedstead.harrier.annotations.meta.UsesTestRuleExecutor;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.devicepolicy.DevicePolicy;
 import com.android.bedstead.nene.exceptions.NeneException;
@@ -127,6 +130,9 @@ public final class DeviceState extends HarrierRule {
     private Thread mTestThread;
 
     private final DeviceStateLocator mLocator = new DeviceStateLocator();
+    private final BedsteadAnnotationGenerator mAnnotationGenerator;
+    private final Context mContext = TestApis.context().instrumentedContext();
+    private TestClass mTestClass = null;
 
     public DeviceState(Duration maxTestDuration) {
         mMaxTestDuration = maxTestDuration;
@@ -142,6 +148,7 @@ public final class DeviceState extends HarrierRule {
                 SDK_INT);
         mAdditionalFeatures = Arrays.asList(TestApis.instrumentation().arguments().getString(
                 ADDITIONAL_FEATURES_KEY, "").split(","));
+        mAnnotationGenerator = new BedsteadAnnotationGenerator(isHeadlessSystemUserMode());
     }
 
     public DeviceState() {
@@ -279,7 +286,15 @@ public final class DeviceState extends HarrierRule {
         EventLogs.resetLogs();
 
         // Avoid cached activities on screen
-        TestApis.activities().clearAllActivities();
+        if (!isAutomotive()) {
+            // Clearing all activities on automotive would lead to restart of the critical
+            // activities like persistent Maps, cluster, control-bar activities either on the same
+            // display running as multi-window mode or an external display running in fullscreen
+            // windowing mode. Restarting these activities would interfere with the test state
+            // and hence they shouldn't be removed for automotive.
+            // TODO(b/433812040): Potentially remove this altogether.
+            TestApis.activities().clearAllActivities();
+        }
 
         mMinSdkVersionCurrentTest = mMinSdkVersion;
         List<Annotation> annotations = getAnnotations(description);
@@ -291,6 +306,14 @@ public final class DeviceState extends HarrierRule {
         prepareExternalRule(description, testRulesExecutorAnnotations);
 
         Log.d(LOG_TAG, "Finished preparing state for test " + testName);
+    }
+
+    /**
+     * Checks whether the device is automotive
+     */
+    private boolean isAutomotive() {
+        PackageManager pm = mContext.getPackageManager();
+        return pm.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE);
     }
 
     private void applyAnnotations(List<Annotation> annotations) {
@@ -349,12 +372,11 @@ public final class DeviceState extends HarrierRule {
         }
 
         annotations.addAll(description.getAnnotations());
-        annotations.sort(BedsteadJUnit4::annotationSorter);
+        annotations = AnnotationSorterKt.sortedByPriority(annotations);
 
         checkAnnotations(annotations);
 
-        BedsteadJUnit4.resolveRecursiveAnnotations(
-                this, annotations, /* parameterizedAnnotations= */ List.of());
+        annotations = mAnnotationGenerator.resolveRecursiveAnnotations(annotations);
 
         checkAnnotations(annotations);
 
@@ -394,6 +416,12 @@ public final class DeviceState extends HarrierRule {
 
                 TestClass testClass = new TestClass(description.getTestClass());
 
+                if (mTestClass != null && !mTestClass.equals(testClass)) {
+                    throw new IllegalStateException("Bedstead does not support sharing a single "
+                            + "DeviceState instance across multiple test classes.");
+                }
+                mTestClass = testClass;
+
                 if (mSkipTests || mFailTests) {
                     Log.d(
                             LOG_TAG,
@@ -424,7 +452,15 @@ public final class DeviceState extends HarrierRule {
                     TestApis.device().keepScreenOn(true);
 
                     if (!isInstantApp && !isSdkSandbox) {
-                        TestApis.device().setKeyguardEnabled(false);
+                        if (Process.isApplicationUid(Binder.getCallingUid())) {
+                            TestApis.device().setKeyguardEnabled(false);
+                        } else {
+                            Log.i(LOG_TAG, "not disabling Keyguard because we can't do it "
+                                    + "when the calling Uid isn't an Application Uid "
+                                    + "(for example called from the Service)");
+
+                        }
+
                     }
                     TestApis.users().setStopBgUsersOnSwitch(OptionalBoolean.FALSE);
 
@@ -458,7 +494,8 @@ public final class DeviceState extends HarrierRule {
                         teardownShareableState();
                     }
 
-                    if (!isInstantApp && !isSdkSandbox) {
+                    if (!isInstantApp && !isSdkSandbox &&
+                            Process.isApplicationUid(Binder.getCallingUid())) {
                         TestApis.device().setKeyguardEnabled(true);
                     }
                     // TODO(b/249710985): Reset to the default for the device or the previous value
@@ -477,12 +514,13 @@ public final class DeviceState extends HarrierRule {
 
     private void printDevicePolicyDumpDifference(@Nonnull String devicePolicyDumpBeforeTests) {
         String currentDump = DevicePolicy.INSTANCE.dump();
-        // TODO (b/348162683) replace StringLinesDiff with a proper diff
         StringLinesDiff diff = new StringLinesDiff(devicePolicyDumpBeforeTests, currentDump);
         if (diff.countLinesDifference() > DEVICE_POLICY_STANDARD_LINES_DIFFERENCE) {
             Log.w(LOG_TAG, "device_policy dump:\n" + currentDump);
-            String message = "device_policy state has changed, probably a " +
-                    "state leak, these are the new lines:\n" + diff.extraLinesString();
+            String message =
+                    "device_policy state has changed, probably a "
+                            + "state leak, these are the new lines:\n"
+                            + diff.diffString();
             if (THROW_ON_DEVICE_POLICY_LEAKS) {
                 throw new NeneException(message);
             } else {
@@ -601,7 +639,10 @@ public final class DeviceState extends HarrierRule {
     }
 
     private void teardownShareableState() {
-        TestApis.activities().clearAllActivities();
+        if (!isAutomotive()) {
+            // TODO(b/433812040): Potentially remove this altogether.
+            TestApis.activities().clearAllActivities();
+        }
         mLocator.teardownShareableState();
     }
 

@@ -38,6 +38,7 @@ import android.telecom.CallEndpointException;
 import android.telecom.CallScreeningService;
 import android.telecom.Connection;
 import android.telecom.ConnectionService;
+import android.telecom.flags.Flags;
 import android.telecom.InCallService;
 import android.telecom.TelecomManager;
 import android.telecom.VideoProfile;
@@ -129,6 +130,10 @@ public class ExtendedInCallServiceTest extends BaseTelecomTestWithMockServices {
         assertCallState(call, Call.STATE_DIALING);
 
         final int currentInvokeCount = mOnCallAudioStateChangedCounter.getInvokeCount();
+        int initialRequestCount = 0;
+        if (Flags.callEndpointRequestedApi()){
+            initialRequestCount = mOnCallEndpointRequestedCounter.getInvokeCount();
+        }
         mOnCallAudioStateChangedCounter.waitForCount(1);
         CallAudioState callAudioState =
                 (CallAudioState) mOnCallAudioStateChangedCounter.getArgs(0)[0];
@@ -152,12 +157,18 @@ public class ExtendedInCallServiceTest extends BaseTelecomTestWithMockServices {
         ((InCallService) inCallService).setAudioRoute(CallAudioState.ROUTE_SPEAKER);
         mOnCallAudioStateChangedCounter.waitForCount(currentInvokeCount + 1,
                 WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
+        if (Flags.callEndpointRequestedApi()) {
+            assertEquals(initialRequestCount, mOnCallEndpointRequestedCounter.getInvokeCount());
+        }
         assertAudioRoute(connection, CallAudioState.ROUTE_SPEAKER);
         assertAudioRoute(inCallService, CallAudioState.ROUTE_SPEAKER);
 
         inCallService.setAudioRoute(secondRoute);
         mOnCallAudioStateChangedCounter.waitForCount(currentInvokeCount + 2,
                 WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
+        if (Flags.callEndpointRequestedApi()) {
+            assertEquals(initialRequestCount, mOnCallEndpointRequestedCounter.getInvokeCount());
+        }
         assertAudioRoute(connection, secondRoute);
         assertAudioRoute(inCallService, secondRoute);
 
@@ -519,6 +530,11 @@ public class ExtendedInCallServiceTest extends BaseTelecomTestWithMockServices {
         final Call call = inCallService.getLastCall();
         assertCallState(call, Call.STATE_DIALING);
 
+        int initialRequestCount = 0;
+        if (Flags.callEndpointRequestedApi()){
+            initialRequestCount = mOnCallEndpointRequestedCounter.getInvokeCount();
+        }
+
         mOnCallEndpointChangedCounter.waitForCount(1);
         CallEndpoint currentEndpoint = (CallEndpoint) mOnCallEndpointChangedCounter.getArgs(0)[0];
         int currentEndpointType = currentEndpoint.getEndpointType();
@@ -551,6 +567,9 @@ public class ExtendedInCallServiceTest extends BaseTelecomTestWithMockServices {
             // Wait for ICS connection onCallEndpointChanged.
             mOnCallEndpointChangedCounter.waitForCount(currentInvokeCount + 1,
                     WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
+            if (Flags.callEndpointRequestedApi()) {
+                assertEquals(initialRequestCount, mOnCallEndpointRequestedCounter.getInvokeCount());
+            }
             assertEndpointType(connection, anotherEndpointType);
             assertEndpointType(inCallService, anotherEndpointType);
 
@@ -567,6 +586,9 @@ public class ExtendedInCallServiceTest extends BaseTelecomTestWithMockServices {
             // Wait for ICS connection onCallEndpointChanged.
             mOnCallEndpointChangedCounter.waitForCount(currentInvokeCount + 2,
                     WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
+            if (Flags.callEndpointRequestedApi()) {
+                assertEquals(initialRequestCount, mOnCallEndpointRequestedCounter.getInvokeCount());
+            }
             assertEndpointType(connection, currentEndpointType);
             assertEndpointType(inCallService, currentEndpointType);
         }
@@ -952,6 +974,75 @@ public class ExtendedInCallServiceTest extends BaseTelecomTestWithMockServices {
         assertEquals("InCallService.getCalls() should return list with 2 calls.", 2, calls.size());
         assertEquals(call1, calls.get(0));
         assertEquals(call2, calls.get(1));
+    }
+
+    /**
+     * Tests Blind and Assured Transfer Flows
+     */
+    public void testTransferCallToNumber() {
+        if (!mShouldTestTelecom || !Flags.explicitCallTransfer()) {
+            return;
+        }
+
+        placeAndVerifyCall();
+        final MockConnection connection = verifyConnectionForOutgoingCall();
+        final MockInCallService inCallService = mInCallCallbacks.getService();
+        final Call call = inCallService.getLastCall();
+
+        connection.setActive();
+        assertCallState(call, Call.STATE_ACTIVE);
+
+        int capabilities = connection.getConnectionCapabilities();
+        connection.setConnectionCapabilities(capabilities | Connection.CAPABILITY_TRANSFER);
+
+        assertCallCapabilities(call, Call.Details.CAPABILITY_TRANSFER);
+
+        Uri transferNumber = createTestNumber();
+        call.transfer(transferNumber, false);
+
+        TestUtils.InvokeCounter counter = connection.getInvokeCounter(MockConnection.ON_TRANSFER);
+        counter.waitForCount(1);
+
+        assertEquals(transferNumber, counter.getArgs(0)[0]);
+        assertEquals(false, counter.getArgs(0)[1]);
+    }
+
+    /**
+     * Tests Consultative Transfer flow
+     */
+    public void testTransferCallToConnection() {
+        if (!mShouldTestTelecom || !Flags.explicitCallTransfer()) {
+            return;
+        }
+
+        placeAndVerifyCall(); // call 1
+        final MockConnection connection1 = verifyConnectionForOutgoingCall(0);
+        final MockInCallService inCallService = mInCallCallbacks.getService();
+
+        // There can be more than one call, so we get the list of calls.
+        final Call call1 = inCallService.getCalls().get(0);
+        connection1.setActive();
+        assertCallState(call1, Call.STATE_ACTIVE);
+
+        placeAndVerifyCall(); // call 2
+        final MockConnection connection2 = verifyConnectionForOutgoingCall(1);
+        final Call call2 = inCallService.getCalls().get(1);
+        connection2.setActive();
+        assertCallState(call2, Call.STATE_ACTIVE);
+
+        int capabilities = connection1.getConnectionCapabilities();
+        connection1.setConnectionCapabilities(
+                capabilities | Connection.CAPABILITY_TRANSFER_CONSULTATIVE);
+
+        assertCallCapabilities(call1, Call.Details.CAPABILITY_TRANSFER_CONSULTATIVE);
+
+        // Calling with call1 as parameter, as the otherCall.state == HOLD is
+        // expected in transfer()
+        call2.transfer(call1);
+
+        TestUtils.InvokeCounter counter = connection2.getInvokeCounter(MockConnection.ON_TRANSFER);
+        counter.waitForCount(1);
+        assertEquals(connection1, counter.getArgs(0)[0]);
     }
 
     private void assertGetCannedTextResponsesNotEmpty(final Call call) {

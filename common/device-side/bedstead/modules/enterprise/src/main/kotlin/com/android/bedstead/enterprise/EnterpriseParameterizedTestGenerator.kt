@@ -15,51 +15,95 @@
  */
 package com.android.bedstead.enterprise
 
+import android.app.admin.DevicePolicyManager.POLICY_SCOPE_DEVICE
+import android.app.admin.DevicePolicyManager.POLICY_SCOPE_PARENT_USER
+import android.app.admin.DevicePolicyManager.POLICY_SCOPE_USER
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest
+import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
 import com.android.bedstead.harrier.ParameterizedTestGenerator
 import com.google.common.collect.ImmutableSet
 import kotlin.reflect.KClass
 
-/**
- * [ParameterizedTestGenerator] for Enterprise
- */
+/** [ParameterizedTestGenerator] for Enterprise */
 @Suppress("unused")
 class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
 
     override fun generateReplacementAnnotations(
-        annotation: Annotation
-    ): List<Annotation> = when (annotation) {
-        is PolicyAppliesTest -> Policy.policyAppliesStates(unionPolicies(annotation.policy))
-        is PolicyDoesNotApplyTest -> Policy.policyDoesNotApplyStates(
-            unionPolicies(annotation.policy)
-        )
+        annotation: Annotation,
+        classAnnotations: List<Annotation>,
+    ): List<Annotation> =
+        when (annotation) {
+            is PolicyAppliesTest -> Policy.policyAppliesStates(unionPolicies(annotation.policy))
+            is PolicyDoesNotApplyTest ->
+                Policy.policyDoesNotApplyStates(unionPolicies(annotation.policy))
 
-        is CannotSetPolicyTest -> Policy.cannotSetPolicyStates(
-            unionPolicies(annotation.policy),
-            annotation.includeDeviceAdminStates,
-            annotation.includeNonDeviceAdminStates
-        )
-
-        is CanSetPolicyTest -> annotation.logic()
-        else -> emptyList()
-    }
-
-    private fun CanSetPolicyTest.logic(): List<Annotation> {
-        validate()
-
-        val enterprisePolicy = if (policy.isNotEmpty()) {
-            unionPolicies(policy)
-        } else if (policyUnion.isNotEmpty()) {
-            unionPolicies(policyUnion)
-        } else {
-            intersectPolicies(policyIntersection.map { it.java }.toTypedArray())
+            is CannotSetPolicyTest -> annotation.logic(classAnnotations)
+            is CanSetPolicyTest -> annotation.logic(classAnnotations)
+            else -> emptyList()
         }
 
-        return Policy.canSetPolicyStates(enterprisePolicy, singleTestOnly)
+    private fun CannotSetPolicyTest.logic(classAnnotations: List<Annotation>): List<Annotation> {
+        validate()
+
+        val enterprisePolicy =
+            if (policy.isNotEmpty()) {
+                unionPolicies(policy)
+            } else {
+                check(scope != 0) { "validate() should have rejected this annotation" }
+                getPolicyWithScope(classAnnotations, scope)
+            }
+
+        return Policy.cannotSetPolicyStates(
+            enterprisePolicy,
+            includeDeviceAdminStates,
+            includeNonDeviceAdminStates,
+        )
+    }
+
+    private fun CannotSetPolicyTest.validate() {
+        var numberOfUniquePolicySet = 0
+        if (policy.isNotEmpty()) numberOfUniquePolicySet++
+        if (scope != 0) numberOfUniquePolicySet++
+        check(numberOfUniquePolicySet == 1) { "Exactly 1 of policy/scope must be set" }
+    }
+
+    private fun CanSetPolicyTest.logic(classAnnotations: List<Annotation>): List<Annotation> {
+        validate()
+
+        val enterprisePolicy =
+            if (policy.isNotEmpty()) {
+                unionPolicies(policy)
+            } else if (policyUnion.isNotEmpty()) {
+                unionPolicies(policyUnion)
+            } else if (policyIntersection.isNotEmpty()) {
+                intersectPolicies(policyIntersection.map { it.java }.toTypedArray())
+            } else {
+                check(scope != 0) { "validate() should have rejected this annotation" }
+                getPolicyWithScope(classAnnotations, scope)
+            }
+
+        // TODO: (b/517906226) - Policy.java currently crashes with NoSuchElementException during
+        // singleTestOnly sweeps for delegate-only policies (policies with permissions/appOps but no
+        // DPC states) because it hardcodes filtering out DynamicParameterizedAnnotation. This
+        // override forces singleTestOnly to false for delegate-only policies as a temporary
+        // workaround until Policy.java is updated to properly support them.
+        val effectiveSingleTestOnly =
+            if (
+                (enterprisePolicy.dpc.isEmpty() ||
+                    enterprisePolicy.dpc.contentEquals(intArrayOf(EnterprisePolicy.NO))) &&
+                    (enterprisePolicy.permissions.isNotEmpty() ||
+                        enterprisePolicy.appOps.isNotEmpty())
+            ) {
+                false
+            } else {
+                singleTestOnly
+            }
+
+        return Policy.canSetPolicyStates(enterprisePolicy, effectiveSingleTestOnly)
     }
 
     private fun CanSetPolicyTest.validate() {
@@ -67,8 +111,9 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
         if (policy.isNotEmpty()) numberOfUniquePolicySet++
         if (policyUnion.isNotEmpty()) numberOfUniquePolicySet++
         if (policyIntersection.isNotEmpty()) numberOfUniquePolicySet++
+        if (scope != 0) numberOfUniquePolicySet++
         check(numberOfUniquePolicySet == 1) {
-            "Exactly 1 of policy/policyUnion/policyIntersection must be set"
+            "Exactly 1 of policy/policyUnion/policyIntersection/scope must be set"
         }
     }
 
@@ -81,22 +126,24 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
      *
      * Example usage:
      *
-     * Policy 1: APPLIED_BY_DEVICE_OWNER | APPLIES_GLOBALLY, APPLIED_BY_PROFILE_OWNER | APPLIES_TO_OWN_USER
+     * Policy 1: APPLIED_BY_DEVICE_OWNER | APPLIES_GLOBALLY, APPLIED_BY_PROFILE_OWNER |
+     * APPLIES_TO_OWN_USER
      *
      * Policy 2: APPLIED_BY_DEVICE_OWNER | APPLIES_TO_OWN_USER
      *
-     * EnterprisePolicy.dpc(): APPLIED_BY_DEVICE_OWNER | APPLIES_GLOBALLY, APPLIED_BY_PROFILE_OWNER | APPLIES_TO_OWN_USER
+     * EnterprisePolicy.dpc(): APPLIED_BY_DEVICE_OWNER | APPLIES_GLOBALLY, APPLIED_BY_PROFILE_OWNER
+     * | APPLIES_TO_OWN_USER
      *
      * Each policy will have flags validated.
      *
-     * If policies support different delegation scopes, then they cannot be merged and an
-     * exception will be thrown. These policies require separate tests.
+     * If policies support different delegation scopes, then they cannot be merged and an exception
+     * will be thrown. These policies require separate tests.
      */
     private fun unionPolicies(policies: Array<Class<*>>): EnterprisePolicy {
         check(policies.isNotEmpty()) { "Cannot union 0 policies" }
         if (policies.size == 1) {
             // Nothing to merge, just return the only one
-            return policies[0].getAnnotation(EnterprisePolicy::class.java)
+            return policies[0].getAnnotation(EnterprisePolicy::class.java)!!
         }
 
         val dpc: MutableSet<Int> = mutableSetOf()
@@ -118,7 +165,7 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
                     delegatedScopes.isEmpty() || delegatedScopes.containsAll(newDelegatedScopes)
                 ) {
                     "Cannot merge multiple policies which define different delegated scopes. " +
-                            "You should separate this into multiple tests."
+                        "You should separate this into multiple tests."
                 }
 
                 delegatedScopes = newDelegatedScopes
@@ -129,7 +176,7 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
             dpc.toIntArray(),
             permissions.toTypedArray(),
             appOps.toTypedArray(),
-            delegatedScopes.toTypedArray()
+            delegatedScopes.toTypedArray(),
         )
     }
 
@@ -152,7 +199,7 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
         check(policies.isNotEmpty()) { "Cannot intersect 0 policies" }
         if (policies.size == 1) {
             // Nothing to intersect, just return the only one
-            return policies[0].getAnnotation(EnterprisePolicy::class.java)
+            return policies[0].getAnnotation(EnterprisePolicy::class.java)!!
         }
 
         val permissions: MutableSet<EnterprisePolicy.Permission> = HashSet()
@@ -181,7 +228,7 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
                     delegatedScopes.isEmpty() || delegatedScopes.containsAll(newDelegatedScopes)
                 ) {
                     ("Cannot intersect multiple policies which define different delegated scopes." +
-                            " You should separate this into multiple tests.")
+                        " You should separate this into multiple tests.")
                 }
 
                 delegatedScopes = newDelegatedScopes
@@ -192,7 +239,36 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
             intArrayOf(intersectDpc),
             permissions.toTypedArray(),
             appOps.toTypedArray(),
-            delegatedScopes.toTypedArray()
+            delegatedScopes.toTypedArray(),
         )
+    }
+
+    /**
+     * Finds the [UsesEnterprisePolicies] annotation from the parent class's annotations, and
+     * returns the [EnterprisePolicy] for the given [scope].
+     */
+    private fun getPolicyWithScope(
+        classAnnotations: List<Annotation>,
+        scope: Int,
+    ): EnterprisePolicy {
+        val policyUnderTest =
+            classAnnotations.find { it is UsesEnterprisePolicies } as? UsesEnterprisePolicies?
+        if (policyUnderTest == null) {
+            throw IllegalStateException(
+                "UsesEnterprisePolicies annotation must be present on the parent class if scope is used"
+            )
+        }
+        val policyClass =
+            when (scope) {
+                POLICY_SCOPE_USER -> policyUnderTest.scopeUser
+                POLICY_SCOPE_DEVICE -> policyUnderTest.scopeDevice
+                POLICY_SCOPE_PARENT_USER -> policyUnderTest.scopeParentUser
+                else ->
+                    throw IllegalStateException(
+                        "Invalid scope $scope. " +
+                            "Must be one of POLICY_SCOPE_USER, POLICY_SCOPE_DEVICE, POLICY_SCOPE_PARENT_USER"
+                    )
+            }
+        return policyClass.java.getAnnotation(EnterprisePolicy::class.java)!!
     }
 }

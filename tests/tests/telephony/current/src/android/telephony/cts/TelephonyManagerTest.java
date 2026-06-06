@@ -67,6 +67,7 @@ import android.os.AsyncTask;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.DropBoxManager;
+import android.os.IBinder;
 import android.os.Looper;
 import android.os.OutcomeReceiver;
 import android.os.Parcel;
@@ -75,7 +76,6 @@ import android.os.Process;
 import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.os.UserManager;
-import android.platform.test.annotations.AppModeNonSdkSandbox;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -84,7 +84,6 @@ import android.telecom.PhoneAccount;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
 import android.telephony.AccessNetworkConstants;
-import android.telephony.Annotation.RadioPowerState;
 import android.telephony.AvailableNetworkInfo;
 import android.telephony.CallAttributes;
 import android.telephony.CallForwardingInfo;
@@ -135,8 +134,11 @@ import android.util.ArraySet;
 import android.util.Log;
 import android.util.Pair;
 
+import androidx.annotation.RequiresApi;
 import androidx.test.InstrumentationRegistry;
 
+import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.permissions.PermissionContext;
 import com.android.compatibility.common.util.AmUtils;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CarrierPrivilegeUtils;
@@ -159,6 +161,8 @@ import org.junit.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.PublicKey;
@@ -184,6 +188,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 import java.util.regex.Matcher;
@@ -206,9 +211,6 @@ public class TelephonyManagerTest {
     private LocationHelper mLocationHelper;
     private boolean mOnCellInfoChanged = false;
     private boolean mOnSignalStrengthsChanged = false;
-    private boolean mServiceStateChangedCalled = false;
-    private boolean mRadioRebootTriggered = false;
-    private boolean mHasRadioPowerOff = false;
     private ServiceState mServiceState;
     private final Object mLock = new Object();
 
@@ -263,7 +265,8 @@ public class TelephonyManagerTest {
     private static final String STATUS_CHANNEL_NOT_SUPPORTED = "6881";
 
     private static final String TEST_FORWARD_NUMBER = "54321";
-    private static final String TESTING_PLMN = "12345";
+    private static final String TESTING_PLMN = "12345"; // 5-digit
+    private static final String TESTING_PLMN_2 = "456789"; // 6-digit
 
     private static final String BAD_IMSI_CERT_URL = "https:badurl.badurl:8080";
     private static final String IMSI_CERT_STRING_EPDG = "-----BEGIN CERTIFICATE-----"
@@ -328,6 +331,7 @@ public class TelephonyManagerTest {
     private static final int RADIO_HAL_VERSION_2_1 = makeRadioVersion(2, 1);
     private static final int RADIO_HAL_VERSION_2_2 = makeRadioVersion(2, 2);
     private static final int RADIO_HAL_VERSION_2_3 = makeRadioVersion(2, 3);
+    private static final int RADIO_HAL_VERSION_2_4 = makeRadioVersion(2, 4);
 
     static {
         EMERGENCY_NUMBER_SOURCE_SET = new HashSet<Integer>();
@@ -380,6 +384,7 @@ public class TelephonyManagerTest {
     private static final int MAX_READ_BYTES_PER_DROP_BOX_ENTRY = 5000;
     private static final int DROP_BOX_LATCH_TIMEOUT = 3000;
     private CountDownLatch mLatchForDropBox;
+    private volatile long mDropBoxEntryTime = 0L;
     private IntentFilter mDropBoxIntentFilter;
 
     private int mTestSub;
@@ -399,6 +404,9 @@ public class TelephonyManagerTest {
                 "\"com.vzw.hss.myverizon\":{\"carrierIds\":[1839], \"callerSHA256Ids\":"
                     + "[\"AE23A03436DF07B0CD70FE881CDA2EC1D21215D7B7B0CC68E67B67F5DF89526A\"]},");
         cr.append(
+                "\"com.verizon.mips.services\":{\"carrierIds\":[1839],\"callerSHA256Ids\":"
+                    + "[\"FF82050BF6BED1F152AC1A12DC83CACBAD401775161882872C6665FC5E15C8F2\"]},");
+        cr.append(
                 "\"com.google.android.apps.tycho\":{\"carrierIds\":[1989],\"callerSHA256Ids\":"
                     + "[\"B9CFCE1C47A6AC713442718F15EF55B00B3A6D1A6D48CB46249FA8EB51465350\","
                     + "\"4C36AF4A5BDAD97C1F3D8B283416D244496C2AC5EAFE8226079EF6F676FD1859\"]},");
@@ -417,17 +425,24 @@ public class TelephonyManagerTest {
                     + "[\"c9133e8168f97573c8c567f46777dff74ade0c015ecf2c5e91be3e4e76ddcae2\"]},");
         cr.append(
                 "\"com.tmobile.tmte\": {\"carrierIds\": [1],\"callerSHA256Ids\":"
-                    + "[\"3D:1A:4B:EF:6E:E7:AF:7D:34:D1:20:E7:B1:AA:C0:DD:24:55:85:DE:62:37:CF:10:"
-                    + "0F:68:33:3A:FA:CF:F5:62\"]},");
+                    + "[\"8D286D2E50C50EDD4D8426F73558EC5B023CF8B0D3401A8D2569EB380CDF79BC\","
+                    + "\"3D1A4BEF6EE7AF7D34D120E7B1AAC0DD245585DE6237CF100F68333AFACFF562\","
+                    + "\"92B5F8117FBD9BD5738FF168A4FA12CBE284BE834EDE1A7BB44DD8455BA15920\"]},");
         cr.append(
                 "\"com.tmobile.tuesdays\": {\"carrierIds\": [1],\"callerSHA256Ids\":"
-                    + "[\"3D:1A:4B:EF:6E:E7:AF:7D:34:D1:20:E7:B1:AA:C0:DD:24:55:85:DE:62:37:CF:10:"
-                    + "0F:68:33:3A:FA:CF:F5:62\",\"92:B5:F8:11:7F:BD:9B:D5:73:8F:F1:68:A4:FA:12:CB:"
-                    + "E2:84:BE:83:4E:DE:1A:7B:B4:4D:D8:45:5B:A1:59:20\"]},");
+                    + "[\"3D1A4BEF6EE7AF7D34D120E7B1AAC0DD245585DE6237CF100F68333AFACFF562\","
+                    + "\"92B5F8117FBD9BD5738FF168A4FA12CBE284BE834EDE1A7BB44DD8455BA15920\"]},");
         cr.append(
-                "\"com.tmobile.pr.mytmobile\": {\"carrierIds\": [1],\"callerSHA256Ids\":[\"92:B5:"
-                    + "F8:11:7F:BD:9B:D5:73:8F:F1:68:A4:FA:12:CB:E2:84:BE:83:4E:DE:1A:7B:B4:4D:D8:"
-                    + "45:5B:A1:59:20\"]}");
+                "\"com.tmobile.pr.mytmobile\": {\"carrierIds\": [1],\"callerSHA256Ids\":"
+                    + "[\"92B5F8117FBD9BD5738FF168A4FA12CBE284BE834EDE1A7BB44DD8455BA15920\"]},");
+        cr.append(
+                "\"com.dish.wireless.carrierapp\": {\"carrierIds\": [2518,2519,2525],"
+                    + "\"callerSHA256Ids\":"
+                    + "[\"2035BAE39454DC27713A7A7B16C233A1A81A64A7434272234EA583939F48F6AC\"]},");
+        cr.append(
+                "\"com.dish.wireless.boostone\": {\"carrierIds\": [2518,2519,2525],"
+                    + "\"callerSHA256Ids\":"
+                    + "[\"2035BAE39454DC27713A7A7B16C233A1A81A64A7434272234EA583939F48F6AC\"]}");
         cr.append('}');
         return cr.toString();
     }
@@ -588,7 +603,9 @@ public class TelephonyManagerTest {
     public void setUp() throws Exception {
         mCm = getContext().getSystemService(ConnectivityManager.class);
         mPackageManager = getContext().getPackageManager();
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY));
 
         mSubscriptionManager = getContext().getSystemService(SubscriptionManager.class);
         mLocationHelper = new LocationHelper(getContext());
@@ -711,13 +728,62 @@ public class TelephonyManagerTest {
         return mPackageManager.hasSystemFeature(feature);
     }
 
+    /** Checks whether the telephony feature is supported. */
+    private boolean hasFeatureWithLegacySetting(String feature, int legacySetting) {
+        if (mPackageManager.hasSystemFeature(feature)) return true;
+
+        // Check SDK version of the vendor partition.
+        final int vendorApiLevel = SystemProperties.getInt(
+                "ro.vendor.api_level", Build.VERSION.DEVICE_INITIAL_SDK_INT);
+        // Devices shipped with 2024Q2 or later are required to declare FEATURE_TELEPHONY_*
+        // for individual sub-features (calling, messaging, data), so there's no need to check
+        // the legacy setting.
+        if (vendorApiLevel < Build.VENDOR_API_2024_Q2) {
+            return getContext().getResources().getBoolean(legacySetting);
+        }
+        return false;
+    }
+
+    private boolean isTestOrInternationalOperator(String operatorNumeric) {
+        // Check for test operators (001) and international operators (901).
+        return operatorNumeric != null
+                && (operatorNumeric.startsWith("001") || operatorNumeric.startsWith("901"));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+            android.telecom.flags.Flags.FLAG_MOVE_GET_TTY_MODE_TO_TELEPHONY_MANAGER)
+    public void testGetCurrentTtyMode() {
+        assumeTrue("Test requires Telephony feature",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+
+        try {
+            int currentTtyMode = ShellIdentityUtils.invokeMethodWithShellPermissions(
+                    mTelephonyManager, tm -> tm.getCurrentTtyMode(),
+                    permission.READ_PRIVILEGED_PHONE_STATE);
+
+            // We are primarily testing that the API can be called without crashing
+            // and returns a valid value so the TTY mode can be any of the valid modes:
+            assertTrue("Returned TTY mode is invalid: " + currentTtyMode,
+                    currentTtyMode == TelephonyManager.TTY_MODE_OFF ||
+                            currentTtyMode == TelephonyManager.TTY_MODE_FULL ||
+                            currentTtyMode == TelephonyManager.TTY_MODE_HCO ||
+                            currentTtyMode == TelephonyManager.TTY_MODE_VCO);
+
+        } catch (Exception e) {
+            fail("Calling getCurrentTtyMode failed with exception: " + e.getMessage());
+        }
+    }
+
     @Test
     public void testDeviceDataCapable() {
         boolean isDataCapable = mTelephonyManager.isDataCapable();
         // Note: there's no mTelephonyManager.isDeviceDataCapable()
-        boolean hasDataFeature = hasFeature(PackageManager.FEATURE_TELEPHONY_DATA);
+        boolean hasDataFeature = hasFeatureWithLegacySetting(
+                PackageManager.FEATURE_TELEPHONY_DATA,
+                com.android.internal.R.bool.config_mobile_data_capable);
 
-        assertEquals("isDataCapable is not aligned with FEATURE_TELEPHONY_MESSAGING",
+        assertEquals("isDataCapable is not aligned with FEATURE_TELEPHONY_DATA",
                 hasDataFeature, isDataCapable);
     }
 
@@ -725,7 +791,9 @@ public class TelephonyManagerTest {
     public void testDeviceSmsCapable() {
         boolean isSmsCapable = mTelephonyManager.isSmsCapable();
         boolean isDeviceSmsCapable = mTelephonyManager.isDeviceSmsCapable();
-        boolean hasMessagingFeature = hasFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING);
+        boolean hasMessagingFeature = hasFeatureWithLegacySetting(
+                PackageManager.FEATURE_TELEPHONY_MESSAGING,
+                com.android.internal.R.bool.config_sms_capable);
 
         assertEquals("isSmsCapable should return the same as isDeviceSmsCapable",
                 isDeviceSmsCapable, isSmsCapable);
@@ -736,7 +804,9 @@ public class TelephonyManagerTest {
     @Test
     public void testDeviceVoiceCapable() {
         boolean isDeviceVoiceCapable = mTelephonyManager.isDeviceVoiceCapable();
-        boolean hasCallingFeature = hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING);
+        boolean hasCallingFeature = hasFeatureWithLegacySetting(
+                PackageManager.FEATURE_TELEPHONY_CALLING,
+                com.android.internal.R.bool.config_voice_capable);
 
         assertEquals("isDeviceVoiceCapable is not aligned with FEATURE_TELEPHONY_CALLING",
                 hasCallingFeature, isDeviceVoiceCapable);
@@ -744,15 +814,11 @@ public class TelephonyManagerTest {
 
     @Test
     public void testHasCarrierPrivilegesViaCarrierConfigs() throws Exception {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
-        PersistableBundle carrierConfig = mCarrierConfigManager.getConfigForSubId(mTestSub);
-
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        PersistableBundle carrierConfig = new PersistableBundle();
         try {
-            assertNotNull("CarrierConfigManager#getConfigForSubId() returned null",
-                    carrierConfig);
-            assertFalse("CarrierConfigManager#getConfigForSubId() returned empty bundle",
-                    carrierConfig.isEmpty());
-
             // purge the certs in carrierConfigs first
             carrierConfig.putStringArray(
                     CarrierConfigManager.KEY_CARRIER_CERTIFICATE_STRING_ARRAY, new String[]{});
@@ -818,7 +884,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testDevicePolicyApn() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_DATA",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
 
         // These methods aren't accessible to anything except system and phone by design, so we just
         // look for security exceptions here.
@@ -1089,7 +1157,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testGetCallForwarding() throws Exception {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
 
         List<Integer> callForwardingReasons = new ArrayList<>();
         callForwardingReasons.add(CallForwardingInfo.REASON_UNCONDITIONAL);
@@ -1157,7 +1227,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testSetCallForwarding() throws Exception {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
 
         List<Integer> callForwardingReasons = new ArrayList<>();
         callForwardingReasons.add(CallForwardingInfo.REASON_UNCONDITIONAL);
@@ -1241,7 +1313,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testSetCallWaitingStatus() throws Exception {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
 
         Set<Integer> validCallWaitingErrors = new HashSet<Integer>();
         validCallWaitingErrors.add(TelephonyManager.CALL_WAITING_STATUS_UNKNOWN_ERROR);
@@ -1329,7 +1403,9 @@ public class TelephonyManagerTest {
     @Test
     @ApiTest(apis = {"android.telephony.TelephonyManager#getPhoneAccountHandle"})
     public void testGetPhoneAccountHandle() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
 
         TelecomManager telecomManager = getContext().getSystemService(TelecomManager.class);
         List<PhoneAccountHandle> callCapableAccounts = telecomManager
@@ -1519,34 +1595,54 @@ public class TelephonyManagerTest {
     @Test
     @ApiTest(apis = "android.telephony.TelephonyManager#getNetworkCountryIso")
     public void testGetNetworkCountryIso() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
-        String countryCode = mTelephonyManager.getNetworkCountryIso();
-        ServiceState serviceState = mTelephonyManager.getServiceState();
-        if (serviceState != null && (serviceState.getState()
-                == ServiceState.STATE_IN_SERVICE || serviceState.getState()
-                == ServiceState.STATE_EMERGENCY_ONLY)) {
-            assertTrue("Country code '" + countryCode + "' did not match "
-                    + ISO_COUNTRY_CODE_PATTERN,
-                    Pattern.matches(ISO_COUNTRY_CODE_PATTERN, countryCode));
-        } else {
-            assertTrue("Country code could be empty when out of service",
-                    Pattern.matches(ISO_COUNTRY_CODE_PATTERN, countryCode)
-                    || TextUtils.isEmpty(countryCode));
+        String operatorNumeric = mTelephonyManager.getNetworkOperator();
+        if (!isTestOrInternationalOperator(operatorNumeric)) {
+            String countryCode = mTelephonyManager.getNetworkCountryIso();
+            ServiceState serviceState = mTelephonyManager.getServiceState();
+            if (serviceState != null
+                    && (serviceState.getState() == ServiceState.STATE_IN_SERVICE
+                            || serviceState.getState() == ServiceState.STATE_EMERGENCY_ONLY)) {
+                assertTrue(
+                        "Country code '"
+                                + countryCode
+                                + "' did not match "
+                                + ISO_COUNTRY_CODE_PATTERN,
+                        Pattern.matches(ISO_COUNTRY_CODE_PATTERN, countryCode));
+            } else {
+                assertTrue(
+                        "Country code could be empty when out of service",
+                        Pattern.matches(ISO_COUNTRY_CODE_PATTERN, countryCode)
+                                || TextUtils.isEmpty(countryCode));
+            }
         }
 
+        Set<Integer> checkedSlots = new HashSet<>();
         int[] allSubs = ShellIdentityUtils.invokeMethodWithShellPermissions(
                 mSubscriptionManager, (sm) -> sm.getActiveSubscriptionIdList());
-        for (int i : allSubs) {
-            countryCode = mTelephonyManager.getNetworkCountryIso(
-                    SubscriptionManager.getSlotIndex(i));
-            serviceState = mTelephonyManager.createForSubscriptionId(i).getServiceState();
+        for (int subId : allSubs) {
+            TelephonyManager tm = mTelephonyManager.createForSubscriptionId(subId);
+            int slot = SubscriptionManager.getSlotIndex(subId);
+            checkedSlots.add(slot);
 
+            operatorNumeric = tm.getNetworkOperator();
+            if (isTestOrInternationalOperator(operatorNumeric)) continue;
+
+            String countryCode = mTelephonyManager.getNetworkCountryIso(slot);
+            ServiceState serviceState = tm.getServiceState();
             if (serviceState != null && (serviceState.getState()
                     == ServiceState.STATE_IN_SERVICE || serviceState.getState()
                     == ServiceState.STATE_EMERGENCY_ONLY)) {
-                assertTrue("Country code '" + countryCode + "' did not match "
-                        + ISO_COUNTRY_CODE_PATTERN + " for slot " + i,
+                assertTrue(
+                        "Country code '"
+                                + countryCode
+                                + "' did not match "
+                                + ISO_COUNTRY_CODE_PATTERN
+                                + " for slot "
+                                + slot,
                         Pattern.matches(ISO_COUNTRY_CODE_PATTERN, countryCode));
             } else {
                 assertTrue("Country code could be empty when out of service",
@@ -1555,17 +1651,22 @@ public class TelephonyManagerTest {
             }
         }
 
-        for (int i = 0; i < mTelephonyManager.getPhoneCount(); i++) {
-            countryCode = mTelephonyManager.getNetworkCountryIso(i);
-            assertTrue("Country code must match " + ISO_COUNTRY_CODE_PATTERN + "or empty",
+        // Iterate over the remaining slots without active subscriptions.
+        for (int slot = 0; slot < mTelephonyManager.getPhoneCount(); slot++) {
+            if (checkedSlots.contains(slot)) continue;
+            String countryCode = mTelephonyManager.getNetworkCountryIso(slot);
+            assertTrue(
+                    "Country code must match " + ISO_COUNTRY_CODE_PATTERN + " or empty",
                     Pattern.matches(ISO_COUNTRY_CODE_PATTERN, countryCode)
-                    || TextUtils.isEmpty(countryCode));
+                            || TextUtils.isEmpty(countryCode));
         }
     }
 
     @Test
     public void testSetSystemSelectionChannels() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
         assumeFalse(hasFeature(PackageManager.FEATURE_WATCH));
 
         // Get initial list of system selection channels if the API is available
@@ -1635,6 +1736,25 @@ public class TelephonyManagerTest {
         }
     }
 
+    @Test
+    public void testGetSystemSelectionChannels_noPermission_shouldThrowException() {
+        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeFalse(hasFeature(PackageManager.FEATURE_WATCH));
+
+        assertThrows(SecurityException.class, () -> mTelephonyManager.getSystemSelectionChannels());
+    }
+
+    @Test
+    public void testSetSystemSelectionChannels_noPermission_shouldThrowException() {
+        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeFalse(hasFeature(PackageManager.FEATURE_WATCH));
+
+        assertThrows(SecurityException.class, () -> mTelephonyManager.setSystemSelectionChannels(
+                Collections.singletonList(
+                        new RadioAccessSpecifier(TelephonyManager.NETWORK_TYPE_LTE,
+                                new int[] {1}, new int[] {}))));
+    }
+
     private List<RadioAccessSpecifier> tryGetSystemSelectionChannels() {
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         uiAutomation.adoptShellPermissionIdentity();
@@ -1681,7 +1801,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testGetSimCountryIso() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         String countryCode = mTelephonyManager.getSimCountryIso();
         if (mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY) &&
@@ -1745,7 +1867,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testNetworkTypeMatchesDataNetworkType() throws Exception {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
         assertEquals(
                 "Network type is not same as data network type",
                 mTelephonyManager.getDataNetworkType(),
@@ -1754,7 +1878,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testNetworkTypeMatchesCellIdentity() throws Exception {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         mLocationHelper.enable();
 
@@ -1796,7 +1922,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testGetServiceState() throws InterruptedException {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         if (mCm.getNetworkInfo(ConnectivityManager.TYPE_MOBILE) == null) {
             Log.d(TAG, "Skipping test that requires ConnectivityManager.TYPE_MOBILE");
@@ -1958,7 +2086,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testGetServiceStateForInactiveSub() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         if (mCm.getNetworkInfo(ConnectivityManager.TYPE_MOBILE) == null) {
             Log.d(TAG, "Skipping test that requires ConnectivityManager.TYPE_MOBILE");
@@ -1984,7 +2114,9 @@ public class TelephonyManagerTest {
     @Test
     @CddTest(requirement = "7.4.1/C-4-1")
     public void testIWlanServiceState() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         if (mCm.getNetworkInfo(ConnectivityManager.TYPE_MOBILE) == null) {
             Log.d(TAG, "Skipping test that requires ConnectivityManager.TYPE_MOBILE");
@@ -2008,7 +2140,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testGetPhoneCapabilityAndVerify() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY",
+                hasFeature(PackageManager.FEATURE_TELEPHONY));
 
         boolean is5gStandalone = getContext().getResources().getBoolean(
                 Resources.getSystem().getIdentifier("config_telephony5gStandalone", "bool",
@@ -2039,12 +2173,22 @@ public class TelephonyManagerTest {
 
     @Test
     public void testGetSimLocale() throws InterruptedException {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         if (SubscriptionManager.getDefaultSubscriptionId()
                 == SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
             fail("Expected SIM inserted");
         }
+
+        // Skip test on test or international SIM cards, that may not have explicit
+        // locale information.
+        String operatorNumeric = mTelephonyManager.getSimOperator();
+        assumeFalse(
+                "Test skipped for test or international SIM card",
+                isTestOrInternationalOperator(operatorNumeric));
+
         Locale locale = ShellIdentityUtils.invokeMethodWithShellPermissions(mTelephonyManager,
                 (tm) -> tm.getSimLocale());
         Log.d(TAG, "testGetSimLocale: " + locale);
@@ -2097,7 +2241,7 @@ public class TelephonyManagerTest {
     @Test
     public void testGetPrimaryImei() {
         // make sure the modem supports primaryImei feature
-        assumeTrue(mModemHalVersion >= RADIO_HAL_VERSION_2_1);
+        assumeTrue("Modem HAL version is less than 2.1", mModemHalVersion >= RADIO_HAL_VERSION_2_1);
         String primaryImei = ShellIdentityUtils.invokeMethodWithShellPermissions(mTelephonyManager,
                 (tm) -> tm.getPrimaryImei());
 
@@ -2137,7 +2281,9 @@ public class TelephonyManagerTest {
      */
     @Test
     public void testGetRadioPowerState() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         // Also verify that no exception is thrown.
         assertWithMessage("Unexpected power state")
@@ -2151,7 +2297,9 @@ public class TelephonyManagerTest {
      */
     @Test
     public void testSetCarrierDataEnabled() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_DATA",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
 
         // Also verify that no exception is thrown.
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mTelephonyManager,
@@ -2160,105 +2308,127 @@ public class TelephonyManagerTest {
                 (tm) -> tm.setCarrierDataEnabled(true));
     }
 
+    void waitUntilTrue(BooleanSupplier test, Object lock, long waitMillis, String failureMessage) {
+        synchronized (lock) {
+            if (test.getAsBoolean()) return;
+            long timeout = System.currentTimeMillis() + waitMillis;
+            for (; waitMillis > 0; waitMillis = timeout - System.currentTimeMillis()) {
+                try {
+                    lock.wait(waitMillis);
+                    if (test.getAsBoolean()) return;
+                } catch (InterruptedException ie) {
+                    // ignored
+                }
+            }
+            assertTrue(failureMessage, test.getAsBoolean());
+        }
+    }
+
+    static class RadioCallback extends TelephonyCallback
+            implements TelephonyCallback.RadioPowerStateListener,
+                    TelephonyCallback.ServiceStateListener {
+
+        public final Object powerStateLock = new Object();
+        public int powerState;
+
+        public final Object serviceStateLock = new Object();
+        public ServiceState serviceState;
+
+        @Override
+        public void onRadioPowerStateChanged(int state) {
+            synchronized (powerStateLock) {
+                powerState = state;
+                powerStateLock.notifyAll();
+            }
+        }
+
+        @Override
+        public void onServiceStateChanged(ServiceState state) {
+            synchronized (serviceStateLock) {
+                serviceState = state;
+                serviceStateLock.notifyAll();
+            }
+        }
+    }
+
     /**
-     * Verifies that {@link TelephonyManager#rebootModem()} does not throw any exception
-     * and final radio state is radio power on.
+     * Verifies that {@link TelephonyManager#rebootModem()} does not throw any exception and final
+     * radio state is radio power on.
      */
     @Test
-    public void testRebootRadio() throws Throwable {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
-        if (mModemHalVersion < RADIO_HAL_VERSION_2_3) {
-            Log.d(TAG,
-                    "Skipping test since rebootModem is not supported/enforced until IRadio 2.3.");
-            return;
-        }
+    public void testRebootModem() throws Throwable {
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Skipping test since rebootModem is not supported/enforced up to IRadio 2.4.",
+                mModemHalVersion > RADIO_HAL_VERSION_2_4);
 
-        TestThread t = new TestThread(() -> {
-            Looper.prepare();
+        tryRebootModem();
+    }
 
-            mListener = new PhoneStateListener() {
-                @Override
-                public void onRadioPowerStateChanged(@RadioPowerState int state) {
-                    synchronized (mLock) {
-                        if (state == TelephonyManager.RADIO_POWER_ON && mHasRadioPowerOff) {
-                            mRadioRebootTriggered = true;
-                            mLock.notify();
-                        } else if (state == TelephonyManager.RADIO_POWER_OFF) {
-                            // reboot must go to power off
-                            mHasRadioPowerOff = true;
-                        }
-                    }
-                }
-            };
-            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mTelephonyManager,
-                    (tm) -> tm.listen(mListener,
-                            PhoneStateListener.LISTEN_RADIO_POWER_STATE_CHANGED));
-            Looper.loop();
-        });
+    /**
+     * Verify that if rebootModem() does not work on devices where it is optional that it properly
+     * indicates that it does not work.
+     */
+    @Test
+    public void testRebootModemOptional() throws Throwable {
+        // Make this test mutually exclusive with testRebootModem() in order to avoid increasing
+        // test time for newer devices.
+        assumeTrue(
+                "Device supports mandatory rebootModem (Radio Access enabled and HAL > 2.4).",
+                !hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS)
+                        || mModemHalVersion <= RADIO_HAL_VERSION_2_4);
 
-        assertWithMessage("Unexpected power state")
-                .that(mTelephonyManager.getRadioPowerState())
-                .isEqualTo(TelephonyManager.RADIO_POWER_ON);
-        assertWithMessage("Reboot was triggered").that(mRadioRebootTriggered).isFalse();
-        assertWithMessage("Radio power is off").that(mHasRadioPowerOff).isFalse();
-        t.start();
         try {
-            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mTelephonyManager,
-                    TelephonyManager::rebootModem);
-        } catch (Exception ex) {
-            //skip this test if not supported or unsuccessful (success=false)
-            return;
+            tryRebootModem();
+        } catch (UnsupportedOperationException allowed) {
+            // Allowed for devices with vendor partitions locked prior to enforcement of
+            // FEATURE_TELEPHONY_RADIO_ACCESS and which return UNSUPPORTED from the modem
+            // instead, because the HAL has been present and optional since 1.0 through an
+            // NV Write command.
+            // Note: this is the only allowable exception if the method is unsupported.
         }
+    }
 
-        synchronized (mLock) {
-            // reboot takes longer time
-            if (!mRadioRebootTriggered) {
-                mLock.wait(20000);
-            }
+    private void tryRebootModem() throws Throwable {
+        RadioCallback rc = new RadioCallback();
+
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                mTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, rc));
+        try {
+            waitUntilTrue(
+                    () -> rc.powerState == TelephonyManager.RADIO_POWER_ON,
+                    rc.powerStateLock,
+                    10000,
+                    "Never received power on");
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mTelephonyManager, (tm) -> tm.rebootModem());
+            waitUntilTrue(
+                    () ->
+                            rc.powerState == TelephonyManager.RADIO_POWER_UNAVAILABLE
+                                    || rc.powerState == TelephonyManager.RADIO_POWER_OFF,
+                    rc.powerStateLock,
+                    10000,
+                    "Reboot never started");
+            waitUntilTrue(
+                    () -> rc.powerState == TelephonyManager.RADIO_POWER_ON,
+                    rc.powerStateLock,
+                    20000,
+                    "Never received power on after reboot");
+            waitUntilTrue(
+                    () ->
+                            rc.serviceState != null
+                                    && (rc.serviceState.getState() == ServiceState.STATE_IN_SERVICE
+                                            || rc.serviceState.getDataRegState()
+                                                    == ServiceState.STATE_IN_SERVICE),
+                    rc.serviceStateLock,
+                    60000,
+                    "Service state not in service");
+        } finally {
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(rc));
         }
-        assertWithMessage("Radio power is off")
-                .that(mTelephonyManager.getRadioPowerState())
-                .isEqualTo(TelephonyManager.RADIO_POWER_ON);
-        assertWithMessage("Reboot was not triggered").that(mRadioRebootTriggered).isTrue();
-
-        if (mListener != null) {
-            // unregister the listener
-            mTelephonyManager.listen(mListener, PhoneStateListener.LISTEN_NONE);
-        }
-
-        // note, other telephony states might not resumes properly at this point. e.g, service state
-        // might still in the transition from OOS to In service. Thus we need to wait for in
-        // service state before running next tests.
-        t = new TestThread(() -> {
-            Looper.prepare();
-
-            mListener = new PhoneStateListener() {
-                @Override
-                public void onServiceStateChanged(ServiceState serviceState) {
-                    synchronized (mLock) {
-                        if (serviceState.getState() == ServiceState.STATE_IN_SERVICE) {
-                            mServiceStateChangedCalled = true;
-                            mLock.notify();
-                        }
-                    }
-                }
-            };
-            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mTelephonyManager,
-                    (tm) -> tm.listen(mListener, PhoneStateListener.LISTEN_SERVICE_STATE));
-            Looper.loop();
-        });
-
-        synchronized (mLock) {
-            t.start();
-            if (!mServiceStateChangedCalled) {
-                mLock.wait(60000);
-            }
-        }
-        InstrumentationRegistry.getInstrumentation().getUiAutomation()
-                .adoptShellPermissionIdentity(android.Manifest.permission.READ_PHONE_STATE);
-        assertWithMessage("service state not in service")
-                .that(mTelephonyManager.getServiceState().getState())
-                .isEqualTo(ServiceState.STATE_IN_SERVICE);
     }
 
     /**
@@ -2267,7 +2437,9 @@ public class TelephonyManagerTest {
      */
     @Test
     public void testGetAidForAppType() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         ShellIdentityUtils.invokeMethodWithShellPermissions(mTelephonyManager,
                 (tm) -> tm.getAidForAppType(TelephonyManager.APPTYPE_SIM));
@@ -2286,7 +2458,9 @@ public class TelephonyManagerTest {
      */
     @Test
     public void testGetIsimDomain() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         ShellIdentityUtils.invokeMethodWithShellPermissions(mTelephonyManager,
                 (tm) -> tm.getIsimDomain());
@@ -2299,7 +2473,9 @@ public class TelephonyManagerTest {
     @Ignore("API moved back to @hide for Android R.")
     @Test
     public void testGetIsimImpu() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         ShellIdentityUtils.invokeMethodWithShellPermissions(mTelephonyManager,
                 TelephonyManager::getIsimImpu);
@@ -2318,7 +2494,9 @@ public class TelephonyManagerTest {
      */
     @Test
     public void testNetworkRegistrationInfoRegisteredPlmn() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         // get NetworkRegistration object
         ServiceState ss = mTelephonyManager.getServiceState();
@@ -2344,9 +2522,10 @@ public class TelephonyManagerTest {
      * exception.
      */
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
     public void testNetworkRegistrationInfoIsRoaming() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         // get NetworkRegistration object
         NetworkRegistrationInfo nwReg = mTelephonyManager.getServiceState()
@@ -2362,9 +2541,10 @@ public class TelephonyManagerTest {
      * @see ServiceState.RoamingType
      */
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
     public void testNetworkRegistrationInfoGetRoamingType() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         // get NetworkRegistration object for voice
         NetworkRegistrationInfo nwReg = mTelephonyManager.getServiceState()
@@ -2394,7 +2574,9 @@ public class TelephonyManagerTest {
      */
     @Test
     public void testNetworkRegistrationStateGetAccessNetworkTechnology() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         // get NetworkRegistration object for voice
         NetworkRegistrationInfo nwReg = mTelephonyManager.getServiceState()
@@ -2438,7 +2620,9 @@ public class TelephonyManagerTest {
      */
     @Test
     public void testGetForbiddenPlmns() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         String[] plmns = mTelephonyManager.getForbiddenPlmns();
 
@@ -2464,7 +2648,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testGetEquivalentHomePlmns() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         List<String> plmns = mTelephonyManager.getEquivalentHomePlmns();
 
@@ -2479,58 +2665,14 @@ public class TelephonyManagerTest {
     }
 
     /**
-     * Tests that the device properly reports the contents of ManualNetworkSelectionPlmn
-     * The setting is not persisted selection
-     */
-    @Test
-    public void testGetManualNetworkSelectionPlmnNonPersisted() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
-
-        if (mTelephonyManager.getPhoneType() != TelephonyManager.PHONE_TYPE_GSM) return;
-
-        try {
-            ShellIdentityUtils.invokeMethodWithShellPermissions(mTelephonyManager,
-                    (tm) -> tm.setNetworkSelectionModeManual(
-                     TESTING_PLMN/* operatorNumeric */, false /* persistSelection */));
-            String plmn = ShellIdentityUtils.invokeMethodWithShellPermissions(mTelephonyManager,
-                     (tm) -> tm.getManualNetworkSelectionPlmn());
-            assertEquals("Unexpected plmn", TESTING_PLMN, plmn);
-        } finally {
-            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mTelephonyManager,
-                    (tm) -> tm.setNetworkSelectionModeAutomatic());
-        }
-    }
-
-    /**
-     * Tests that the device properly reports the contents of ManualNetworkSelectionPlmn
-     * The setting is persisted selection
-     */
-    @Test
-    public void testGetManualNetworkSelectionPlmnPersisted() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
-
-        if (mTelephonyManager.getPhoneType() != TelephonyManager.PHONE_TYPE_GSM) return;
-
-        try {
-            ShellIdentityUtils.invokeMethodWithShellPermissions(mTelephonyManager,
-                    (tm) -> tm.setNetworkSelectionModeManual(
-                     TESTING_PLMN/* operatorNumeric */, true /* persistSelection */));
-            String plmn = ShellIdentityUtils.invokeMethodWithShellPermissions(mTelephonyManager,
-                     (tm) -> tm.getManualNetworkSelectionPlmn());
-            assertEquals("Unexpected plmn", TESTING_PLMN, plmn);
-        } finally {
-            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mTelephonyManager,
-                    (tm) -> tm.setNetworkSelectionModeAutomatic());
-        }
-    }
-
-    /**
      * Verify that TelephonyManager.getCardIdForDefaultEuicc returns a positive value or either
      * UNINITIALIZED_CARD_ID or UNSUPPORTED_CARD_ID.
      */
     @Test
     public void testGetCardIdForDefaultEuicc() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_EUICC));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_EUICC",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_EUICC));
 
         int cardId = mTelephonyManager.getCardIdForDefaultEuicc();
         assertTrue("Card ID for default EUICC is not a valid value",
@@ -2541,7 +2683,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testSetLine1NumberUpdatesSubscriptionInfo() throws Exception {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         // get a random 10 digit number
         final String randomLine1Number = String.format(
@@ -2589,7 +2733,9 @@ public class TelephonyManagerTest {
      */
     @Test
     public void testGetUiccCardsInfo() throws Exception {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         // With READ_PRIVILEGED_PHONE_STATE only, it should work
         List<UiccCardInfo> infos =
@@ -2653,80 +2799,13 @@ public class TelephonyManagerTest {
     }
 
     /**
-     * Tests that the device properly reports the contents of NetworkSelectionMode
-     */
-    @Test
-    public void testGetNetworkSelectionMode() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
-
-        try {
-            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mTelephonyManager,
-                    (tm) -> tm.setNetworkSelectionModeAutomatic());
-        } catch (Exception e) {
-        }
-
-        int networkMode = ShellIdentityUtils.invokeMethodWithShellPermissions(mTelephonyManager,
-                (tm) -> tm.getNetworkSelectionMode());
-
-        assertEquals(
-                "Network mode is not auto",
-                TelephonyManager.NETWORK_SELECTION_MODE_AUTO,
-                networkMode);
-    }
-
-    /**
-     * Tests that the device properly sets the network selection mode to automatic.
-     * Expects a security exception since the caller does not have carrier privileges.
-     */
-    @Test
-    public void testSetNetworkSelectionModeAutomatic() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
-
-        try {
-            mTelephonyManager.setNetworkSelectionModeAutomatic();
-            fail("Expected SecurityException. App does not have carrier privileges.");
-        } catch (SecurityException expected) {
-        }
-    }
-
-    /**
-     * Tests that the device properly asks the radio to connect to the input network and change
-     * selection mode to manual.
-     * Expects a security exception since the caller does not have carrier privileges.
-     */
-    @Test
-    public void testSetNetworkSelectionModeManual() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
-
-        try {
-            mTelephonyManager.setNetworkSelectionModeManual(
-                    "" /* operatorNumeric */, false /* persistSelection */);
-            fail("Expected SecurityException. App does not have carrier privileges.");
-        } catch (SecurityException expected) {
-        }
-    }
-
-    /**
-     * Tests that the device properly check whether selection mode was manual.
-     */
-    @Test
-    public void testIsManualNetworkSelectionAllowed() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
-
-        if (mTelephonyManager.getPhoneType() != TelephonyManager.PHONE_TYPE_GSM) return;
-
-        assertTrue(
-                "Manual selection is not allowed",
-                ShellIdentityUtils.invokeMethodWithShellPermissions(
-                        mTelephonyManager, (tm) -> tm.isManualNetworkSelectionAllowed()));
-    }
-
-    /**
      * Tests that the device properly sets the VoNr
      */
     @Test
     public void testIsVoNrEnabled() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
 
         try {
             int result = ShellIdentityUtils.invokeMethodWithShellPermissions(mTelephonyManager,
@@ -2748,7 +2827,9 @@ public class TelephonyManagerTest {
      */
     @Test
     public void testSetVoNrEnabledException() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
         try {
             mTelephonyManager.setVoNrEnabled(true);
             fail("Expected SecurityException. App does not have carrier privileges.");
@@ -2859,7 +2940,9 @@ public class TelephonyManagerTest {
      */
     @Test
     public void testGetEmergencyNumberList() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
 
         Map<Integer, List<EmergencyNumber>> emergencyNumberList =
                 mTelephonyManager.getEmergencyNumberList();
@@ -2885,7 +2968,9 @@ public class TelephonyManagerTest {
      */
     @Test
     public void testGetEmergencyNumberListForCategories() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
 
         Map<Integer, List<EmergencyNumber>> emergencyNumberList =
                 mTelephonyManager.getEmergencyNumberList(
@@ -2919,7 +3004,9 @@ public class TelephonyManagerTest {
      */
     @Test
     public void testIsEmergencyNumber() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
 
         for (Map.Entry<String, String> entry : EMERGENCY_NUMBERS_FOR_COUNTRIES.entrySet()) {
             if (mTelephonyManager.getNetworkCountryIso().equals(entry.getKey())) {
@@ -2935,7 +3022,9 @@ public class TelephonyManagerTest {
      */
     @Test
     public void testIsPotentialEmergencyNumber() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
         //NOTE: TelephonyManager#isPotentialEmergencyNumber is a hidden
         //and now deprecated API (from Android-U). This test is updated to make sure we never
         //do a "potential" match, but always use "exact" matching since it can cause issues
@@ -2954,7 +3043,9 @@ public class TelephonyManagerTest {
      */
     @Test
     public void testSetGetCallComposerStatus() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
 
         if (hasFeature(PackageManager.FEATURE_TELEPHONY_IMS)) {
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mTelephonyManager,
@@ -2998,7 +3089,9 @@ public class TelephonyManagerTest {
     @RequiresFlagsEnabled(com.android.server.telecom.flags.Flags.FLAG_BUSINESS_CALL_COMPOSER)
     @Test
     public void testBusinessOnlyCallComposerStatus() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
         if (hasFeature(PackageManager.FEATURE_TELEPHONY_IMS)) {
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mTelephonyManager,
                     tm -> tm.setCallComposerStatus(
@@ -3016,7 +3109,9 @@ public class TelephonyManagerTest {
      */
     @Test
     public void testGetRadioAccessFamily() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         long raf = ShellIdentityUtils.invokeMethodWithShellPermissions(mTelephonyManager,
                 (tm) -> tm.getSupportedRadioAccessFamily());
@@ -3043,7 +3138,9 @@ public class TelephonyManagerTest {
      */
     @Test
     public void testPreferredOpportunisticDataSubscription() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_DATA",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
 
         int randomSubId = 1;
         int activeSubscriptionInfoCount = ShellIdentityUtils.invokeMethodWithShellPermissions(
@@ -3203,7 +3300,9 @@ public class TelephonyManagerTest {
      */
     @Test
     public void testUpdateAvailableNetworks() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         int randomSubId = 1;
         int activeSubscriptionInfoCount = ShellIdentityUtils.invokeMethodWithShellPermissions(
@@ -3267,7 +3366,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testSwitchMultiSimConfig() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         try {
             mTelephonyManager.switchMultiSimConfig(mTelephonyManager.getActiveModemCount());
@@ -3284,7 +3385,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testIccOpenLogicalChannelBySlot() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         // just verify no crash
         try {
@@ -3297,15 +3400,31 @@ public class TelephonyManagerTest {
 
     @Test
     public void testIccOpenLogicalChannelBySlotAndPort() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        var slotAndPort = getValidSlotIndexAndPort();
+        int slotIndex = slotAndPort.getKey();
+        int portIndex = slotAndPort.getValue();
         // just verify no crash
-        ShellIdentityUtils.invokeMethodWithShellPermissions(
-                mTelephonyManager, (tm) -> tm.iccOpenLogicalChannelByPort(0, 0, null, 0));
+        try {
+            ShellIdentityUtils.invokeMethodWithShellPermissions(
+                    mTelephonyManager,
+                    (tm) -> tm.iccOpenLogicalChannelByPort(slotIndex, portIndex, null, 0));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            // IllegalArgumentException and IllegalStateException is okay, just not
+            // SecurityException
+        } catch (SecurityException e) {
+            throw new AssertionError(
+                    "iccOpenLogicalChannelByPort: SecurityException not expected", e);
+        }
     }
 
     @Test
     public void testIccCloseLogicalChannelBySlot() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         // just verify no crash
         try {
@@ -3317,7 +3436,9 @@ public class TelephonyManagerTest {
     }
     @Test
     public void testIccCloseLogicalChannelBySlotAndPort() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         var slotAndPort = getValidSlotIndexAndPort();
         int slotIndex = slotAndPort.getKey();
@@ -3350,7 +3471,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testIccTransmitApduLogicalChannelBySlot() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         int slotIndex = getValidSlotIndexAndPort().getKey();
         // just verify no crash
@@ -3374,7 +3497,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testIccTransmitApduLogicalChannelBySlotAndPort() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         var slotAndPort = getValidSlotIndexAndPort();
         int slotIndex = slotAndPort.getKey();
@@ -3401,7 +3526,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testIccTransmitApduBasicChannelBySlot() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         // just verify no crash
         int slotIndex = getValidSlotIndexAndPort().getKey();
@@ -3422,7 +3549,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testIccTransmitApduBasicChannelBySlotAndPort() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         // just verify no crash
         var slotAndPort = getValidSlotIndexAndPort();
@@ -3442,7 +3571,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testIsIccLockEnabled() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         // verify SecurityException
         try {
@@ -3459,7 +3590,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testIsDataEnabledForApn() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_DATA",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
 
         // verify SecurityException
         try {
@@ -3476,7 +3609,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testIsTetheringApnRequired() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_DATA",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
 
         // verify SecurityException
         try {
@@ -3494,7 +3629,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testGetCarrierInfoForImsiEncryption() throws Exception {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         // test without permission: verify SecurityException
         try {
@@ -3514,13 +3651,7 @@ public class TelephonyManagerTest {
         // test with permission
         PublicKey epdgKey = null;
         PublicKey wlanKey = null;
-        PersistableBundle carrierConfig = mCarrierConfigManager.getConfigForSubId(mTestSub);
-
-        assertNotNull("CarrierConfigManager#getConfigForSubId() returned null",
-                carrierConfig);
-        assertFalse("CarrierConfigManager#getConfigForSubId() returned empty bundle",
-                carrierConfig.isEmpty());
-
+        PersistableBundle carrierConfig = new PersistableBundle();
         // purge the certs in carrierConfigs first
         carrierConfig.putInt(
                 CarrierConfigManager.IMSI_KEY_AVAILABILITY_INT, 3);
@@ -3579,7 +3710,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testResetCarrierKeysForImsiEncryption() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         // test without permission: verify SecurityException
         try {
@@ -3596,7 +3729,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testIsInEmergencySmsMode() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_MESSAGING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING));
 
         // test without permission: verify SecurityException
         try {
@@ -3613,7 +3748,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testGetSubscriptionId() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         TelephonyManager tm = mTelephonyManager.createForSubscriptionId(1);
         int subId = tm.getSubscriptionId();
@@ -3622,7 +3759,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testSetAllowedNetworkTypes() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         // test without permission: verify SecurityException
         long allowedNetworkTypes = TelephonyManager.NETWORK_TYPE_BITMASK_LTE;
@@ -3651,7 +3790,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testDisAllowedNetworkTypes() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         long allowedNetworkTypes = ~TelephonyManager.NETWORK_TYPE_BITMASK_NR;
         long networkTypeBitmask = TelephonyManager.NETWORK_TYPE_BITMASK_LTE
@@ -3694,7 +3835,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testSetAllowedNetworkTypesForReason() throws Exception {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         // test without permission: verify SecurityException
         long allowedNetworkTypes = TelephonyManager.NETWORK_TYPE_BITMASK_LTE;
@@ -3718,7 +3861,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testSetAllowedNetworkTypesForReason_carrierPrivileges() throws Exception {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
         CarrierPrivilegeUtils.withCarrierPrivileges(getContext(),
                 SubscriptionManager.getDefaultSubscriptionId(),
                 () -> {
@@ -3851,7 +3996,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testIsApplicationOnUicc() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         // Expect a security exception without permission.
         try {
@@ -3976,8 +4123,11 @@ public class TelephonyManagerTest {
 
     @Test
     public void testOpportunisticNetworkState() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS)
-                && !mPackageManager.hasSystemFeature(PackageManager.FEATURE_WATCH));
+        assumeTrue(
+                "Skip Test: Only test on devices with FEATURE_TELEPHONY_RADIO_ACCESS and not"
+                        + " FEATURE_WATCH",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS)
+                        && !mPackageManager.hasSystemFeature(PackageManager.FEATURE_WATCH));
 
         boolean isEnabled = ShellIdentityUtils.invokeMethodWithShellPermissions(mTelephonyManager,
                 tm -> tm.isOpportunisticNetworkEnabled());
@@ -3999,7 +4149,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testGetSimApplicationState() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         int simApplicationState = mTelephonyManager.getSimApplicationState();
         assertTrue(
@@ -4034,7 +4186,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testGetSimApplicationStateWithPhysicalSlotIndexAndPortIndex() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         List<UiccCardInfo> cardInfoList =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(mTelephonyManager,
@@ -4065,7 +4219,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testGetSimCardState() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         int simCardState = mTelephonyManager.getSimCardState();
         assertTrue(
@@ -4082,7 +4238,9 @@ public class TelephonyManagerTest {
     @ApiTest(apis = {"android.telephony.TelephonyManager#getUiccCardsInfo",
             "android.telephony.TelephonyManager#getSimCardState"})
     public void getSimCardStateTest() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         InstrumentationRegistry.getInstrumentation()
                 .getUiAutomation()
@@ -4137,11 +4295,20 @@ public class TelephonyManagerTest {
 
     @Test
     public void testThermalDataEnable() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_DATA",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
 
         // Perform this test on default data subscription.
         mTelephonyManager = getContext().getSystemService(TelephonyManager.class)
                 .createForSubscriptionId(SubscriptionManager.getDefaultDataSubscriptionId());
+        // Ensure Mobile Data is Enabled so callbacks will fire
+        if (!ShellIdentityUtils.invokeMethodWithShellPermissions(
+            mTelephonyManager, TelephonyManager::isDataEnabled)) {
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mTelephonyManager,
+                tm -> tm.setDataEnabled(true));
+            waitForMs(1000);
+        }
         // Register data enabled listener
         DataEnabledListenerTest dataEnabledListener = new DataEnabledListenerTest();
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mTelephonyManager,
@@ -4186,7 +4353,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testPolicyDataEnable() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_DATA",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
 
         // Perform this test on default data subscription.
         mTelephonyManager = getContext().getSystemService(TelephonyManager.class)
@@ -4232,44 +4401,79 @@ public class TelephonyManagerTest {
 
     @Test
     public void testCarrierDataEnable() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_DATA",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
 
         // Perform this test on default data subscription.
         mTelephonyManager = getContext().getSystemService(TelephonyManager.class)
                 .createForSubscriptionId(SubscriptionManager.getDefaultDataSubscriptionId());
-        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                mTelephonyManager,
-                (tm) -> tm.setDataEnabledForReason(TelephonyManager.DATA_ENABLED_REASON_CARRIER,
-                        false));
 
-        waitForMs(1000);
-        boolean isDataEnabledForReason = ShellIdentityUtils.invokeMethodWithShellPermissions(
-                mTelephonyManager, (tm) -> tm.isDataEnabledForReason(
-                        TelephonyManager.DATA_ENABLED_REASON_CARRIER));
-        assertFalse("isDataEnabledForReason", isDataEnabledForReason);
+        boolean isUserDataEnabled =
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        mTelephonyManager,
+                        (tm) ->
+                                tm.isDataEnabledForReason(
+                                        TelephonyManager.DATA_ENABLED_REASON_USER));
+        try {
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mTelephonyManager,
+                    (tm) ->
+                            tm.setDataEnabledForReason(
+                                    TelephonyManager.DATA_ENABLED_REASON_USER, true));
 
-        boolean isDataConnectionAvailable = ShellIdentityUtils.invokeMethodWithShellPermissions(
-                mTelephonyManager, TelephonyManager::isDataConnectionAllowed);
-        assertFalse("isDataConnectionAvailable", isDataConnectionAvailable);
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mTelephonyManager,
+                    (tm) ->
+                            tm.setDataEnabledForReason(
+                                    TelephonyManager.DATA_ENABLED_REASON_CARRIER, false));
 
-        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                mTelephonyManager,
-                (tm) -> tm.setDataEnabledForReason(TelephonyManager.DATA_ENABLED_REASON_CARRIER,
-                        true));
+            waitForMs(1000);
+            boolean isDataEnabledForReason =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            mTelephonyManager,
+                            (tm) ->
+                                    tm.isDataEnabledForReason(
+                                            TelephonyManager.DATA_ENABLED_REASON_CARRIER));
+            assertFalse("isDataEnabledForReason", isDataEnabledForReason);
 
-        waitForMs(1000);
-        isDataEnabledForReason = ShellIdentityUtils.invokeMethodWithShellPermissions(
-                mTelephonyManager, (tm) -> tm.isDataEnabledForReason(
-                        TelephonyManager.DATA_ENABLED_REASON_CARRIER));
-        assertTrue("isDataEnabledForReason", isDataEnabledForReason);
-        isDataConnectionAvailable = ShellIdentityUtils.invokeMethodWithShellPermissions(
-                mTelephonyManager, TelephonyManager::isDataConnectionAllowed);
-        assertTrue("isDataConnectionAvailable", isDataConnectionAvailable);
+            boolean isDataConnectionAvailable =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            mTelephonyManager, TelephonyManager::isDataConnectionAllowed);
+            assertFalse("isDataConnectionAvailable", isDataConnectionAvailable);
+
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mTelephonyManager,
+                    (tm) ->
+                            tm.setDataEnabledForReason(
+                                    TelephonyManager.DATA_ENABLED_REASON_CARRIER, true));
+
+            waitForMs(1000);
+            isDataEnabledForReason =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            mTelephonyManager,
+                            (tm) ->
+                                    tm.isDataEnabledForReason(
+                                            TelephonyManager.DATA_ENABLED_REASON_CARRIER));
+            assertTrue("isDataEnabledForReason", isDataEnabledForReason);
+            isDataConnectionAvailable =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            mTelephonyManager, TelephonyManager::isDataConnectionAllowed);
+            assertTrue("isDataConnectionAvailable", isDataConnectionAvailable);
+        } finally {
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mTelephonyManager,
+                    (tm) ->
+                            tm.setDataEnabledForReason(
+                                    TelephonyManager.DATA_ENABLED_REASON_USER, isUserDataEnabled));
+        }
     }
 
     @Test
     public void testUserDataEnable() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_DATA",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
 
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                 mTelephonyManager,
@@ -4303,7 +4507,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testDataDuringVoiceCallPolicy() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_DATA",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
 
         ShellIdentityUtils.ShellPermissionMethodHelper<Boolean, TelephonyManager> getPolicyHelper =
                 (tm) -> tm.isMobileDataPolicyEnabled(
@@ -4372,7 +4578,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testAlwaysAllowMmsDataPolicy() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_DATA",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
 
         ShellIdentityUtils.ShellPermissionMethodHelper<Boolean, TelephonyManager> getPolicyHelper =
                 (tm) -> tm.isMobileDataPolicyEnabled(
@@ -4408,7 +4616,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testAutoDataSwitchPolicy() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_DATA",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
 
         ShellIdentityUtils.ShellPermissionMethodHelper<Boolean, TelephonyManager> getPolicyHelper =
                 (tm) -> tm.isMobileDataPolicyEnabled(
@@ -4469,7 +4679,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testNrDualConnectivityEnable() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         if (!ShellIdentityUtils.invokeMethodWithShellPermissions(
                 mTelephonyManager, (tm) -> tm.isRadioInterfaceCapabilitySupported(
@@ -4513,7 +4725,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testPinResult() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         final String empty_pin = ""; // For getting current remaining pin attempt.
         final String pin = "fake_pin";
@@ -4575,7 +4789,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testSetSignalStrengthUpdateRequest_nullRequest() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         // Verify NPE throws if set request with null object
         try {
@@ -4587,7 +4803,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testSetSignalStrengthUpdateRequest_noPermission() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         final SignalStrengthUpdateRequest normalRequest =
                 new SignalStrengthUpdateRequest.Builder()
@@ -4616,7 +4834,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testSetSignalStrengthUpdateRequest_systemThresholdReportingRequestedWhileIdle() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         // Verify system privileged app with permission LISTEN_ALWAYS_REPORTED_SIGNAL_STRENGTH can
         // set systemThresholdReportingRequestedWhileIdle to true with empty thresholdInfos
@@ -4636,7 +4856,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testSetSignalStrengthUpdateRequest_hysteresisDbSet() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         // Verify SE throws for app when set hysteresisDb in the SignalThresholdInfo
         SignalStrengthUpdateRequest requestWithHysteresisDbSet =
@@ -4667,7 +4889,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testSetSignalStrengthUpdateRequest_hysteresisMsSet() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         // Verify SE throws for app when set hysteresisMs in the SignalThresholdInfo
         SignalStrengthUpdateRequest requestWithHysteresisMsSet =
@@ -4698,7 +4922,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testSetSignalStrengthUpdateRequest_isEnabledSet() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         // Verify SE throws for app when set isEnabled in the SignalThresholdInfo
         SignalStrengthUpdateRequest requestWithThresholdIsEnabledSet =
@@ -4728,7 +4954,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testSetSignalStrengthUpdateRequest_tooShortThresholds() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         // verify SE throws if app set too short thresholds
         SignalStrengthUpdateRequest requestWithTooShortThresholds =
@@ -4756,7 +4984,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testSetSignalStrengthUpdateRequest_tooLongThresholds() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         // verify SE throws if app set too long thresholds
         SignalStrengthUpdateRequest requestWithTooLongThresholds =
@@ -4785,7 +5015,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testSetSignalStrengthUpdateRequest_duplicatedRequest() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         final SignalStrengthUpdateRequest normalRequest =
                 new SignalStrengthUpdateRequest.Builder()
@@ -4817,7 +5049,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testClearSignalStrengthUpdateRequest_nullRequest() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         // Verify NPE should throw if clear request with null object
         try {
@@ -4829,7 +5063,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testClearSignalStrengthUpdateRequest_noPermission() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         final SignalStrengthUpdateRequest normalRequest =
                 new SignalStrengthUpdateRequest.Builder()
@@ -4855,7 +5091,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testClearSignalStrengthUpdateRequest_clearWithNoSet() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         SignalStrengthUpdateRequest requestNeverSetBefore = new SignalStrengthUpdateRequest
                 .Builder()
@@ -4874,7 +5112,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testSendThermalMitigationRequest() throws Exception {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         StringBuilder cmdBuilder = new StringBuilder();
         cmdBuilder.append(THERMAL_MITIGATION_COMMAND_BASE).append(ALLOW_PACKAGE_SUBCOMMAND)
@@ -4994,7 +5234,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testIsRadioInterfaceCapabilitySupported() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         assertFalse("empty", mTelephonyManager.isRadioInterfaceCapabilitySupported("empty"));
         assertFalse("null", mTelephonyManager.isRadioInterfaceCapabilitySupported(null));
@@ -5029,10 +5271,10 @@ public class TelephonyManagerTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(
-            reason = "SDK sandboxes are not allowed to access cell info - no location permission")
-    public void testGetAllCellInfo() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+    public void testGetAllCellInfo() throws Exception {
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         mLocationHelper.enable();
 
@@ -5041,6 +5283,28 @@ public class TelephonyManagerTest {
             mTelephonyManager.getAllCellInfo();
             return;
         }
+
+        // Partial fix for a race condition in the event that devices do not proactively
+        // update Android about a change in the available CellInfo. This bit of code tries
+        // to force the update to happen if it didn't happen organically. Note: it is still
+        // possible that a device which is reselecting between cells during CTS testing
+        // (which is unlikely but possible) will have stale cellInfo during this test due to
+        // power optimizations.
+        final CountDownLatch latch = new CountDownLatch(1);
+        mTelephonyManager.requestCellInfoUpdate(
+                Runnable::run,
+                new TelephonyManager.CellInfoCallback() {
+                    @Override
+                    public void onCellInfo(List<CellInfo> unused) {
+                        latch.countDown();
+                    }
+
+                    @Override
+                    public void onError(int unusedErrorCode, Throwable unusedThrowable) {
+                        latch.countDown();
+                    }
+                });
+        assertTrue(latch.await(500, TimeUnit.MILLISECONDS));
 
         boolean isVoiceCapable = mTelephonyManager.isDeviceVoiceCapable();
         boolean isDataCapable = mTelephonyManager.isDataCapable();
@@ -5118,7 +5382,9 @@ public class TelephonyManagerTest {
             "android.telephony.CarrierConfigManager#KEY_CARRIER_METERED_ROAMING_APN_TYPES_STRINGS",
             "android.telephony.TelephonyManager#isApnMetered"})
     public void testIsApnMetered() throws Exception {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         PersistableBundle carrierConfig = new PersistableBundle();
         carrierConfig.putStringArray(
@@ -5168,6 +5434,8 @@ public class TelephonyManagerTest {
                             android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE);
             PollingCheck.waitFor(5000, () -> mTelephonyManager.isApnMetered(ApnSetting.TYPE_DUN),
                     "Timeout when waiting for DUN APN to become metered");
+            PollingCheck.waitFor(5000, () -> !mTelephonyManager.isApnMetered(ApnSetting.TYPE_MMS),
+                    "Timeout when waiting for MMS APN to become unmetered");
 
             assertFalse("2nd mms", mTelephonyManager.isApnMetered(ApnSetting.TYPE_MMS));
             assertTrue("2nd dun", mTelephonyManager.isApnMetered(ApnSetting.TYPE_DUN));
@@ -5463,7 +5731,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testRegisterTelephonyCallback() throws Throwable {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         mLocationHelper.enable();
 
@@ -5546,7 +5816,9 @@ public class TelephonyManagerTest {
      */
     @Test
     public void testGetNetworkSlicingConfiguration() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         CompletableFuture<NetworkSlicingConfig> resultFuture = new CompletableFuture<>();
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mTelephonyManager,
@@ -5556,7 +5828,9 @@ public class TelephonyManagerTest {
     @Test
     @ApiTest(apis = {"android.telephony.TelephonyManager#checkCarrierPrivilegesForPackage"})
     public void testCheckCarrierPrivilegesForPackageEnforcesReadPrivilege() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         try {
             InstrumentationRegistry.getInstrumentation()
@@ -5572,7 +5846,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testCheckCarrierPrivilegesForPackageThrowsExceptionWithoutReadPrivilege() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         try {
             mTelephonyManager.checkCarrierPrivilegesForPackage(mSelfPackageName);
@@ -5586,7 +5862,9 @@ public class TelephonyManagerTest {
     @Test
     @ApiTest(apis = {"android.telephony.TelephonyManager#checkCarrierPrivilegesForPackageAnyPhone"})
     public void testCheckCarrierPrivilegesForPackageAnyPhone() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         try {
             mTelephonyManager.checkCarrierPrivilegesForPackageAnyPhone(mSelfPackageName);
@@ -5609,7 +5887,9 @@ public class TelephonyManagerTest {
     @Test
     @ApiTest(apis = {"android.telephony.TelephonyManager#getCarrierPackageNamesForIntentAndPhone"})
     public void testGetCarrierPackageNamesForIntentAndPhoneEnforcesReadPrivilege() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         try {
             InstrumentationRegistry.getInstrumentation()
@@ -5627,7 +5907,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testGetCarrierPackageNamesForIntentAndPhoneThrowsExceptionWithoutReadPrivilege() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         try {
             Intent intent = new Intent();
@@ -5647,7 +5929,9 @@ public class TelephonyManagerTest {
     @ApiTest(apis = {"android.telephony.TelephonyManager#getPackagesWithCarrierPrivileges"})
     @RequiresFlagsEnabled(android.os.Flags.FLAG_MAINLINE_VCN_PLATFORM_API)
     public void testGetPackagesWithCarrierPrivilegesEnforcesReadPrivilege() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         try {
             InstrumentationRegistry.getInstrumentation()
@@ -5665,7 +5949,9 @@ public class TelephonyManagerTest {
     @ApiTest(apis = {"android.telephony.TelephonyManager#getPackagesWithCarrierPrivileges"})
     @RequiresFlagsEnabled(android.os.Flags.FLAG_MAINLINE_VCN_PLATFORM_API)
     public void testGetPackagesWithCarrierPrivilegesThrowsExceptionWithoutReadPrivilege() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         try {
             mTelephonyManager.getPackagesWithCarrierPrivileges();
@@ -5680,7 +5966,9 @@ public class TelephonyManagerTest {
     @ApiTest(apis = {"android.telephony.TelephonyManager#getSimSlotMapping",
             "android.telephony.TelephonyManager#setSimSlotMapping"})
     public void testSimSlotMapping() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
         InstrumentationRegistry.getInstrumentation()
                 .getUiAutomation()
                 .adoptShellPermissionIdentity(
@@ -5785,7 +6073,9 @@ public class TelephonyManagerTest {
     @Test
     @ApiTest(apis = {"android.telephony.TelephonyManager#getUiccSlotsInfo"})
     public void getUiccSlotInfoTest() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         InstrumentationRegistry.getInstrumentation()
                 .getUiAutomation()
@@ -5838,7 +6128,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testGetUiccSlotInfosFailsWithoutReadPhoneStatePrivilege() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
         try {
             InstrumentationRegistry.getInstrumentation().getUiAutomation()
                     .dropShellPermissionIdentity();
@@ -5852,7 +6144,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void getSimSlotMappingTestReadPermission() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         try {
             Collection<UiccSlotMapping> simSlotMapping = mTelephonyManager.getSimSlotMapping();
@@ -5864,7 +6158,9 @@ public class TelephonyManagerTest {
 
     @Test
     public void testSetAllowedNetworkTypesForReason_ignoreInvalidNetworkType() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         // NETWORK_TYPE_BITMASK_LTE_CA is invalid, should be converted into NETWORK_TYPE_BITMASK_LTE
         long invalidAllowedNetworkTypes = TelephonyManager.NETWORK_TYPE_BITMASK_LTE
@@ -5892,7 +6188,9 @@ public class TelephonyManagerTest {
     @Test
     @ApiTest(apis = {"android.telephony.TelephonyManager#getSimSlotMapping"})
     public void getSimSlotMappingTest() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         InstrumentationRegistry.getInstrumentation()
                 .getUiAutomation()
@@ -6011,7 +6309,9 @@ public class TelephonyManagerTest {
     @RequiresFlagsEnabled(
             com.android.server.telecom.flags.Flags.FLAG_TELECOM_RESOLVE_HIDDEN_DEPENDENCIES)
     public void testSetVoiceServiceStateOverride() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
         ServiceStateRadioStateListener callback = new ServiceStateRadioStateListener(
                 mTelephonyManager.getServiceState(), mTelephonyManager.getRadioPowerState());
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mTelephonyManager,
@@ -6118,45 +6418,80 @@ public class TelephonyManagerTest {
             "android.telephony.TelephonyManager#requestRadioPowerOffForReason",
             "android.telephony.TelephonyManager#clearRadioPowerOffForReason",
             "android.telephony.TelephonyManager#getRadioPowerOffReasons"})
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have MODIFY_PHONE_STATE permission")
     public void testSetRadioPowerForReasonNearbyDevice() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
         ServiceStateRadioStateListener callback = new ServiceStateRadioStateListener(
                 mTelephonyManager.getServiceState(), mTelephonyManager.getRadioPowerState());
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mTelephonyManager,
                 tm -> tm.registerTelephonyCallback(Runnable::run, callback));
 
-        boolean turnedRadioOn = false;
-        if (mTelephonyManager.getRadioPowerState() == TelephonyManager.RADIO_POWER_OFF) {
-            Log.i(TAG, "testSetRadioPowerForReasonNearbyDevice:"
-                    + "turning on radio since it is off");
-            turnRadioOn(callback, TelephonyManager.RADIO_POWER_REASON_USER);
-            assertEquals("radio state", TelephonyManager.RADIO_POWER_ON, callback.mRadioPowerState);
-            turnedRadioOn = true;
-        }
+        boolean radioOffUserOnExit = false;
+        boolean radioOnNearbyDeviceOnExit = false;
+        try {
+            if (mTelephonyManager.getRadioPowerState() == TelephonyManager.RADIO_POWER_OFF) {
+                Log.i(
+                        TAG,
+                        "testSetRadioPowerForReasonNearbyDevice:"
+                                + "turning on radio since it is off");
+                radioOffUserOnExit = true;
+                turnRadioOn(callback, TelephonyManager.RADIO_POWER_REASON_USER);
+                assertEquals(
+                        "radio state", TelephonyManager.RADIO_POWER_ON, callback.mRadioPowerState);
+            }
 
-        Log.i(TAG, "testSetRadioPowerForReasonNearbyDevice:"
-                + "turning radio off due to nearby device ...");
-        turnRadioOff(callback, TelephonyManager.RADIO_POWER_REASON_NEARBY_DEVICE);
-        assertRadioOffWithReason(callback, TelephonyManager.RADIO_POWER_REASON_NEARBY_DEVICE);
+            Log.i(
+                    TAG,
+                    "testSetRadioPowerForReasonNearbyDevice:"
+                            + "turning radio off due to nearby device ...");
+            radioOnNearbyDeviceOnExit = true;
+            turnRadioOff(callback, TelephonyManager.RADIO_POWER_REASON_NEARBY_DEVICE);
+            assertRadioOffWithReason(callback, TelephonyManager.RADIO_POWER_REASON_NEARBY_DEVICE);
 
-        Log.i(TAG, "testSetRadioPowerForReasonNearbyDevice: turning on airplane mode ...");
-        turnRadioOff(callback, TelephonyManager.RADIO_POWER_REASON_USER);
-        assertRadioOffWithReason(callback, TelephonyManager.RADIO_POWER_REASON_USER);
-
-        Log.i(TAG, "testSetRadioPowerForReasonNearbyDevice: turning off airplane mode ...");
-        turnRadioOn(callback, TelephonyManager.RADIO_POWER_REASON_USER);
-        assertRadioOffWithReason(callback, TelephonyManager.RADIO_POWER_REASON_NEARBY_DEVICE);
-
-        Log.i(TAG, "testSetRadioPowerForReasonNearbyDevice:"
-                + " turning on radio due to nearby device...");
-        turnRadioOn(callback, TelephonyManager.RADIO_POWER_REASON_NEARBY_DEVICE);
-        assertEquals(TelephonyManager.RADIO_POWER_ON, callback.mRadioPowerState);
-
-        if (turnedRadioOn) {
-            Log.i(TAG, "testSetRadioPowerForReasonNearbyDevice: turning radio back off");
+            Log.i(TAG, "testSetRadioPowerForReasonNearbyDevice: turning on airplane mode ...");
             turnRadioOff(callback, TelephonyManager.RADIO_POWER_REASON_USER);
             assertRadioOffWithReason(callback, TelephonyManager.RADIO_POWER_REASON_USER);
+
+            Log.i(TAG, "testSetRadioPowerForReasonNearbyDevice: turning off airplane mode ...");
+            turnRadioOn(callback, TelephonyManager.RADIO_POWER_REASON_USER);
+            assertRadioOffWithReason(callback, TelephonyManager.RADIO_POWER_REASON_NEARBY_DEVICE);
+
+            Log.i(
+                    TAG,
+                    "testSetRadioPowerForReasonNearbyDevice:"
+                            + " turning on radio due to nearby device...");
+            turnRadioOn(callback, TelephonyManager.RADIO_POWER_REASON_NEARBY_DEVICE);
+            assertEquals(TelephonyManager.RADIO_POWER_ON, callback.mRadioPowerState);
+            radioOnNearbyDeviceOnExit = false;
+
+            if (radioOffUserOnExit) {
+                Log.i(TAG, "testSetRadioPowerForReasonNearbyDevice: turning radio back off");
+                turnRadioOff(callback, TelephonyManager.RADIO_POWER_REASON_USER);
+                assertRadioOffWithReason(callback, TelephonyManager.RADIO_POWER_REASON_USER);
+                radioOffUserOnExit = false;
+            }
+        } finally {
+            try {
+                if (radioOnNearbyDeviceOnExit) {
+                    Log.i(
+                            TAG,
+                            "testSetRadioPowerForReasonNearbyDevice: ensure no nearby device"
+                                    + " reason");
+                    turnRadioOn(callback, TelephonyManager.RADIO_POWER_REASON_NEARBY_DEVICE);
+                }
+                if (radioOffUserOnExit) {
+                    Log.i(TAG, "testSetRadioPowerForReasonNearbyDevice: turning radio back off");
+                    turnRadioOff(callback, TelephonyManager.RADIO_POWER_REASON_USER);
+                }
+            } catch (Exception e) {
+                Log.e(
+                        TAG,
+                        "testSetRadioPowerForReasonNearbyDevice: Failed to clean up radio state",
+                        e);
+            }
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mTelephonyManager, tm -> tm.unregisterTelephonyCallback(callback));
         }
     }
 
@@ -6167,48 +6502,82 @@ public class TelephonyManagerTest {
             "android.telephony.TelephonyManager#getRadioPowerOffReasons",
             "android.telephony.TelephonyManager#setRadioEnabled"})
     public void testSetRadioPowerForReasonCarrier() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
         ServiceStateRadioStateListener callback = new ServiceStateRadioStateListener(
                 mTelephonyManager.getServiceState(), mTelephonyManager.getRadioPowerState());
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mTelephonyManager,
                 tm -> tm.registerTelephonyCallback(Runnable::run, callback));
 
-        boolean turnedRadioOn = false;
-        if (mTelephonyManager.getRadioPowerState() == TelephonyManager.RADIO_POWER_OFF) {
-            Log.i(TAG, "testSetRadioPowerForReasonCarrier: turning on radio since it is off");
+        boolean radioOffUserOnExit = false;
+        boolean radioOnCarrierOnExit = false;
+        try {
+            if (mTelephonyManager.getRadioPowerState() == TelephonyManager.RADIO_POWER_OFF) {
+                Log.i(TAG, "testSetRadioPowerForReasonCarrier: turning on radio since it is off");
+                radioOffUserOnExit = true;
+                turnRadioOn(callback, TelephonyManager.RADIO_POWER_REASON_USER);
+                assertEquals(
+                        "callback power state",
+                        TelephonyManager.RADIO_POWER_ON,
+                        callback.mRadioPowerState);
+            }
+
+            Log.i(TAG, "testSetRadioPowerForReasonCarrier: turning radio off due to carrier ...");
+            radioOnCarrierOnExit = true;
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mTelephonyManager,
+                    tm -> tm.setRadioEnabled(false),
+                    permission.MODIFY_PHONE_STATE);
+            callback.waitForRadioStateIntent(TelephonyManager.RADIO_POWER_OFF);
+            assertRadioOffWithReason(callback, TelephonyManager.RADIO_POWER_REASON_CARRIER);
+
+            Log.i(TAG, "testSetRadioPowerForReasonCarrier: turning on airplane mode ...");
+            turnRadioOff(callback, TelephonyManager.RADIO_POWER_REASON_USER);
+            assertRadioOffWithReason(callback, TelephonyManager.RADIO_POWER_REASON_CARRIER);
+
+            Log.i(TAG, "testSetRadioPowerForReasonCarrier: turning off airplane mode ...");
             turnRadioOn(callback, TelephonyManager.RADIO_POWER_REASON_USER);
+            assertRadioOffWithReason(callback, TelephonyManager.RADIO_POWER_REASON_CARRIER);
+
+            Log.i(TAG, "testSetRadioPowerForReasonCarrier: turning on radio due to carrier...");
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mTelephonyManager,
+                    tm -> tm.setRadioEnabled(true),
+                    permission.MODIFY_PHONE_STATE);
+            callback.waitForRadioStateIntent(TelephonyManager.RADIO_POWER_ON);
             assertEquals(
-                    "callback power state",
+                    "radio power state",
                     TelephonyManager.RADIO_POWER_ON,
                     callback.mRadioPowerState);
-            turnedRadioOn = true;
-        }
+            radioOnCarrierOnExit = false;
 
-        Log.i(TAG, "testSetRadioPowerForReasonCarrier: turning radio off due to carrier ...");
-        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mTelephonyManager,
-                tm -> tm.setRadioEnabled(false), permission.MODIFY_PHONE_STATE);
-        callback.waitForRadioStateIntent(TelephonyManager.RADIO_POWER_OFF);
-        assertRadioOffWithReason(callback, TelephonyManager.RADIO_POWER_REASON_CARRIER);
+            if (radioOffUserOnExit) {
+                Log.i(TAG, "testSetRadioPowerForReasonCarrier: turning radio back off");
+                turnRadioOff(callback, TelephonyManager.RADIO_POWER_REASON_USER);
+                assertRadioOffWithReason(callback, TelephonyManager.RADIO_POWER_REASON_USER);
+                radioOffUserOnExit = false;
+            }
 
-        Log.i(TAG, "testSetRadioPowerForReasonCarrier: turning on airplane mode ...");
-        turnRadioOff(callback, TelephonyManager.RADIO_POWER_REASON_USER);
-        assertRadioOffWithReason(callback, TelephonyManager.RADIO_POWER_REASON_CARRIER);
-
-        Log.i(TAG, "testSetRadioPowerForReasonCarrier: turning off airplane mode ...");
-        turnRadioOn(callback, TelephonyManager.RADIO_POWER_REASON_USER);
-        assertRadioOffWithReason(callback, TelephonyManager.RADIO_POWER_REASON_CARRIER);
-
-        Log.i(TAG, "testSetRadioPowerForReasonCarrier: turning on radio due to carrier...");
-        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mTelephonyManager,
-                tm -> tm.setRadioEnabled(true), permission.MODIFY_PHONE_STATE);
-        callback.waitForRadioStateIntent(TelephonyManager.RADIO_POWER_ON);
-        assertEquals(
-                "radio power state", TelephonyManager.RADIO_POWER_ON, callback.mRadioPowerState);
-
-        if (turnedRadioOn) {
-            Log.i(TAG, "testSetRadioPowerForReasonCarrier: turning radio back off");
-            turnRadioOff(callback, TelephonyManager.RADIO_POWER_REASON_USER);
-            assertRadioOffWithReason(callback, TelephonyManager.RADIO_POWER_REASON_USER);
+        } finally {
+            try {
+                if (radioOnCarrierOnExit) {
+                    Log.i(TAG, "testSetRadioPowerForReasonCarrier: ensure no carrier reason");
+                    ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                            mTelephonyManager,
+                            tm -> tm.setRadioEnabled(true),
+                            permission.MODIFY_PHONE_STATE);
+                    callback.waitForRadioStateIntent(TelephonyManager.RADIO_POWER_ON);
+                }
+                if (radioOffUserOnExit) {
+                    Log.i(TAG, "testSetRadioPowerForReasonCarrier: turning radio back off");
+                    turnRadioOff(callback, TelephonyManager.RADIO_POWER_REASON_USER);
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "testSetRadioPowerForReasonCarrier: Failed to clean up radio state", e);
+            }
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mTelephonyManager, tm -> tm.unregisterTelephonyCallback(callback));
         }
     }
 
@@ -6217,7 +6586,9 @@ public class TelephonyManagerTest {
             "android.telephony.TelephonyManager#getCellBroadcastIdRanges",
             "android.telephony.TelephonyManager#setCellBroadcastIdRanges"})
     public void testSetCellBroadcastIdRanges() throws Exception {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_MESSAGING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING));
 
         final List<CellBroadcastIdRange> ranges = new ArrayList<>();
         ranges.add(new CellBroadcastIdRange(0, 999, SmsCbMessage.MESSAGE_FORMAT_3GPP, true));
@@ -6318,9 +6689,10 @@ public class TelephonyManagerTest {
      * exception when called and has the correct permissions.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_ISIM_RECORD)
     public void getImsPrivateUserIdentity() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
         // make sure not to face any permission problem while calling the API
         try {
             setAppOpsPermissionAllowed(true, OPSTR_USE_ICC_AUTH_WITH_DEVICE_IDENTIFIER);
@@ -6337,9 +6709,10 @@ public class TelephonyManagerTest {
      * SecurityException when required permissions are not granted.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_ISIM_RECORD)
     public void getImsPrivateUserIdentity_NoPermissionGranted() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
         try {
             mTelephonyManager.getImsPrivateUserIdentity();
             fail(); // if no SecurityException then it fails()
@@ -6355,9 +6728,10 @@ public class TelephonyManagerTest {
      * exception when granted with READ_PRIVILEGED_PHONE_STATE permission.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_ISIM_RECORD)
     public void getImsPublicUserIdentities_ReadPrivilegedPermission() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
         // make sure not to face any permission problem while calling the API
         try {
             List<Uri> impuList = ShellIdentityUtils.invokeMethodWithShellPermissions(
@@ -6382,9 +6756,10 @@ public class TelephonyManagerTest {
      * SecurityException when called with out any permissions granted.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_ISIM_RECORD)
     public void getImsPublicUserIdentities_NoPermissionGranted() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
         try {
             mTelephonyManager.getImsPublicUserIdentities();
             fail(); // if no SecurityException then it fails()
@@ -6400,9 +6775,10 @@ public class TelephonyManagerTest {
      * SecurityException when granted with READ_PRIVILEGED_PHONE_STATE permission.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_ISIM_RECORD)
     public void getImsPcscfAddresses_WithReadPrivilegedPermission() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
         // make sure not to face any permission problem while calling the API
         try {
             List<String> pcscfList = ShellIdentityUtils.invokeMethodWithShellPermissions(
@@ -6419,9 +6795,10 @@ public class TelephonyManagerTest {
      * when called without any permissions granted.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_ISIM_RECORD)
     public void getImsPcscfAddresses_NoPermissionGranted() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
         try {
             mTelephonyManager.getImsPcscfAddresses();
             fail(); // if no SecurityException then it fails()
@@ -6437,9 +6814,10 @@ public class TelephonyManagerTest {
      * SecurityException when granted with READ_PRIVILEGED_PHONE_STATE permission.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_ISIM_RECORD)
     public void getSimServiceTable_WithReadPrivilegedPermission() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
         // make sure not to face any permission problem while calling the API
         OutcomeReceiver<byte[], Exception> callback =
                 new OutcomeReceiver<>() {
@@ -6468,9 +6846,10 @@ public class TelephonyManagerTest {
      * when called without any permissions granted.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_ISIM_RECORD)
     public void getSimServiceTable_NoPermissionGranted() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         OutcomeReceiver<byte[], Exception> callback =
                 new OutcomeReceiver<>() {
@@ -6494,69 +6873,124 @@ public class TelephonyManagerTest {
     }
 
     /**
-     * Verifies that {@link TelephonyManager#requestUiccIari()} does not cause SecurityException
-     * when granted with READ_PRIVILEGED_PHONE_STATE permission.
+     * Verifies that {@link TelephonyManager#requestUiccIari} does not cause SecurityException when
+     * granted with READ_PRIVILEGED_PHONE_STATE permission.
      */
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_IMS_REGISTRATION_EVENT_DOWNLOAD)
     public void requestIari_WithReadPrivilegedPermission() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
         // make sure not to face any permission problem while calling the API
-        OutcomeReceiver<Set<String>, Exception> callback =
-                new OutcomeReceiver<>() {
-                    @Override
-                    public void onResult(Set<String> iari) {}
+        CompletableFuture<Pair<Set<String>, Exception>> pendingResult = new CompletableFuture<>();
+        OutcomeReceiver<Set<String>, Exception> callback = createOutcomeReceiver(pendingResult);
+        Pair<Set<String>, Exception> result;
+        try (PermissionContext p =
+                TestApis.permissions()
+                        .withPermission(Manifest.permission.READ_PRIVILEGED_PHONE_STATE)) {
+            mTelephonyManager.requestUiccIari(getContext().getMainExecutor(), callback);
+            result = getResultOrFail("requestUiccIari", pendingResult);
+        }
 
-                    @Override
-                    public void onError(@NonNull Exception ex) {
-                        if (ex instanceof SecurityException) {
-                            fail();
-                        } else if (ex instanceof IllegalStateException) {
-                            assumeNoException("Skipping test in case SIM do not support ISIM", ex);
-                        } else {
-                            Log.i(TAG, "Skipping test", ex);
-                        }
-                    }
-                };
-        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                mTelephonyManager,
-                tm -> tm.requestUiccIari(getContext().getMainExecutor(), callback),
-                Manifest.permission.READ_PRIVILEGED_PHONE_STATE);
+        Set<String> iari = result.first;
+        Exception ex = result.second;
+
+        if (ex != null) {
+            if (ex instanceof SecurityException) {
+                fail("requestUiccIari should not throw SecurityException with permission");
+            } else if (ex instanceof IllegalStateException) {
+                assumeNoException("Skipping test because ISIM is not supported", ex);
+            } else {
+                // Other exceptions might be valid device states, so we log and pass.
+                Log.i(TAG, "requestUiccIari returned exception, passing without verification", ex);
+            }
+            return;
+        }
+
+        assertNotNull("On success, the IARI set should not be null", iari);
     }
 
     /**
-     * Verifies that {@link TelephonyManager#requestUiccIari()} cause SecurityException when called
+     * Verifies that {@link TelephonyManager#requestUiccIari} cause SecurityException when called
      * without any permissions granted.
      */
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_IMS_REGISTRATION_EVENT_DOWNLOAD)
     public void requestIari_NoPermissionGranted() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        CompletableFuture<Pair<Set<String>, Exception>> pendingResult = new CompletableFuture<>();
+        OutcomeReceiver<Set<String>, Exception> callback = createOutcomeReceiver(pendingResult);
 
-        OutcomeReceiver<Set<String>, Exception> callback =
-                new OutcomeReceiver<>() {
-                    @Override
-                    public void onResult(Set<String> iari) {
-                        fail(); // if no SecurityException then it fails()
-                    }
-
-                    @Override
-                    public void onError(@NonNull Exception ex) {
-                        if (ex instanceof SecurityException) {
-                            // SecurityException is expected
-                        } else if (ex instanceof IllegalStateException) {
-                            assumeNoException("Skipping test in case SIM do not support ISIM", ex);
-                        } else {
-                            Log.i(TAG, "Skipping test", ex);
-                        }
-                    }
-                };
         mTelephonyManager.requestUiccIari(getContext().getMainExecutor(), callback);
+        Pair<Set<String>, Exception> result = getResultOrFail("requestUiccIari", pendingResult);
+
+        Exception ex = result.second;
+
+        if (ex instanceof SecurityException) {
+            // This is the expected outcome.
+            return;
+        }
+
+        if (ex instanceof IllegalStateException) {
+            assumeNoException("Skipping test because ISIM is not supported", ex);
+        }
+
+        // If we get here, we either received a success response (ex == null)
+        // or an unexpected exception. Both are test failures.
+        fail("Expected SecurityException, but got " + (ex != null ? ex : "a success response"));
+    }
+
+    /**
+     * Creates an OutcomeReceiver that completes a CompletableFuture.
+     *
+     * @param pendingResult The CompletableFuture to complete.
+     * @return A pair where the left hand side is non-null if there was a successful result or the
+     *     right hand side is non-null if there was a RuntimeException thrown.
+     * @param <U> The successful result type
+     * @param <V> The RuntimeException thrown when there was a failure.
+     */
+    private <U, V extends Exception> OutcomeReceiver<U, V> createOutcomeReceiver(
+            CompletableFuture<Pair<U, V>> pendingResult) {
+        return new OutcomeReceiver<>() {
+            @Override
+            public void onResult(U result) {
+                pendingResult.complete(Pair.create(result, null));
+            }
+
+            @Override
+            public void onError(@NonNull V ex) {
+                pendingResult.complete(Pair.create(null, ex));
+            }
+        };
+    }
+
+    /**
+     * Waits {@link #TIMEOUT} time for a result from the given CompletableFuture and calls fail() if
+     * the timeout is hit.
+     *
+     * @param apiName API name used in the failure message if the timeout or error is hit.
+     * @param pendingResult Pending CompletableFuture.
+     * @return The successful result of the pending operation.
+     * @param <T> The Type of the result
+     */
+    private <T> T getResultOrFail(String apiName, CompletableFuture<T> pendingResult) {
+        try {
+            return pendingResult.get(TIMEOUT, TimeUnit.MILLISECONDS);
+        } catch (Exception e) {
+            fail("Failed getting result of " + apiName + ", ex=" + e);
+        }
+        // We should never hit this part, but java wants a return statement, so throwing an IAE.
+        throw new IllegalStateException("getResultOrFail: unexpected path hit");
     }
 
     @Test
     public void testLastKnownCountryIso() throws Exception {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         CountryChangedReceiver countryChangedReceiver = new CountryChangedReceiver();
 
@@ -6689,7 +7123,9 @@ public class TelephonyManagerTest {
             "android.telephony.TelephonyManager#clearRadioPowerOffForReason",
             "android.telephony.TelephonyManager#getRadioPowerOffReasons"})
     public void testSetRadioPowerForMultiSimDevice() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
         if (mTelephonyManager.isMultiSimSupported() != TelephonyManager.MULTISIM_ALLOWED) {
             Log.d(TAG, "testSetRadioPowerForMultiSimDevice: Multi SIM is not supported");
             return;
@@ -6713,63 +7149,101 @@ public class TelephonyManagerTest {
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(secondTelephonyManager,
                 tm -> tm.registerTelephonyCallback(Runnable::run, callbackForSecondSub));
 
-        boolean turnedRadioOn = false;
-        if (mTelephonyManager.getRadioPowerState() == TelephonyManager.RADIO_POWER_OFF) {
-            Log.i(TAG, "testSetRadioPowerForMultiSimDevice:"
-                    + "turning on radio since it is off");
+        boolean radioOffUserOnExit = false;
+        boolean radioOnNearbyDeviceOnExit = false;
+        try {
+            if (mTelephonyManager.getRadioPowerState() == TelephonyManager.RADIO_POWER_OFF) {
+                Log.i(
+                        TAG,
+                        "testSetRadioPowerForMultiSimDevice:" + "turning on radio since it is off");
+                radioOffUserOnExit = true;
+                turnRadioOn(callbackForFirstSub, TelephonyManager.RADIO_POWER_REASON_USER);
+                assertEquals(
+                        "radio power state",
+                        TelephonyManager.RADIO_POWER_ON,
+                        callbackForFirstSub.mRadioPowerState);
+                callbackForSecondSub.waitForRadioStateIntent(TelephonyManager.RADIO_POWER_ON);
+                assertEquals(
+                        "callback power state",
+                        TelephonyManager.RADIO_POWER_ON,
+                        callbackForSecondSub.mRadioPowerState);
+            }
+
+            Log.i(
+                    TAG,
+                    "testSetRadioPowerForMultiSimDevice:"
+                            + "turning radio off due to nearby device ...");
+            radioOnNearbyDeviceOnExit = true;
+            turnRadioOff(callbackForFirstSub, TelephonyManager.RADIO_POWER_REASON_NEARBY_DEVICE);
+            assertRadioOffWithReason(
+                    callbackForFirstSub, TelephonyManager.RADIO_POWER_REASON_NEARBY_DEVICE);
+            callbackForSecondSub.waitForRadioStateIntent(TelephonyManager.RADIO_POWER_OFF);
+            assertRadioOffWithReason(
+                    secondTelephonyManager,
+                    callbackForSecondSub,
+                    TelephonyManager.RADIO_POWER_REASON_NEARBY_DEVICE);
+
+            Log.i(TAG, "testSetRadioPowerForMultiSimDevice: turning on airplane mode ...");
+            turnRadioOff(callbackForFirstSub, TelephonyManager.RADIO_POWER_REASON_USER);
+            assertRadioOffWithReason(callbackForFirstSub, TelephonyManager.RADIO_POWER_REASON_USER);
+            callbackForSecondSub.waitForRadioStateIntent(TelephonyManager.RADIO_POWER_OFF);
+            assertRadioOffWithReason(
+                    secondTelephonyManager,
+                    callbackForSecondSub,
+                    TelephonyManager.RADIO_POWER_REASON_USER);
+
+            Log.i(TAG, "testSetRadioPowerForMultiSimDevice: turning off airplane mode ...");
             turnRadioOn(callbackForFirstSub, TelephonyManager.RADIO_POWER_REASON_USER);
+            assertRadioOffWithReason(
+                    callbackForFirstSub, TelephonyManager.RADIO_POWER_REASON_NEARBY_DEVICE);
+            assertRadioOffWithReason(
+                    secondTelephonyManager,
+                    callbackForSecondSub,
+                    TelephonyManager.RADIO_POWER_REASON_NEARBY_DEVICE);
+
+            Log.i(
+                    TAG,
+                    "testSetRadioPowerForMultiSimDevice:"
+                            + " turning on radio due to nearby device...");
+            turnRadioOn(callbackForFirstSub, TelephonyManager.RADIO_POWER_REASON_NEARBY_DEVICE);
             assertEquals(
-                    "radio power state",
+                    "callback first power state",
                     TelephonyManager.RADIO_POWER_ON,
                     callbackForFirstSub.mRadioPowerState);
             callbackForSecondSub.waitForRadioStateIntent(TelephonyManager.RADIO_POWER_ON);
             assertEquals(
-                    "callback power state",
+                    "callback second power state",
                     TelephonyManager.RADIO_POWER_ON,
                     callbackForSecondSub.mRadioPowerState);
-            turnedRadioOn = true;
-        }
+            radioOnNearbyDeviceOnExit = false;
 
-        Log.i(TAG, "testSetRadioPowerForMultiSimDevice:"
-                + "turning radio off due to nearby device ...");
-        turnRadioOff(callbackForFirstSub, TelephonyManager.RADIO_POWER_REASON_NEARBY_DEVICE);
-        assertRadioOffWithReason(callbackForFirstSub,
-                TelephonyManager.RADIO_POWER_REASON_NEARBY_DEVICE);
-        callbackForSecondSub.waitForRadioStateIntent(TelephonyManager.RADIO_POWER_OFF);
-        assertRadioOffWithReason(secondTelephonyManager, callbackForSecondSub,
-                TelephonyManager.RADIO_POWER_REASON_NEARBY_DEVICE);
-
-        Log.i(TAG, "testSetRadioPowerForMultiSimDevice: turning on airplane mode ...");
-        turnRadioOff(callbackForFirstSub, TelephonyManager.RADIO_POWER_REASON_USER);
-        assertRadioOffWithReason(callbackForFirstSub, TelephonyManager.RADIO_POWER_REASON_USER);
-        callbackForSecondSub.waitForRadioStateIntent(TelephonyManager.RADIO_POWER_OFF);
-        assertRadioOffWithReason(secondTelephonyManager, callbackForSecondSub,
-                TelephonyManager.RADIO_POWER_REASON_USER);
-
-        Log.i(TAG, "testSetRadioPowerForMultiSimDevice: turning off airplane mode ...");
-        turnRadioOn(callbackForFirstSub, TelephonyManager.RADIO_POWER_REASON_USER);
-        assertRadioOffWithReason(callbackForFirstSub,
-                TelephonyManager.RADIO_POWER_REASON_NEARBY_DEVICE);
-        assertRadioOffWithReason(secondTelephonyManager, callbackForSecondSub,
-                TelephonyManager.RADIO_POWER_REASON_NEARBY_DEVICE);
-
-        Log.i(TAG, "testSetRadioPowerForMultiSimDevice:"
-                + " turning on radio due to nearby device...");
-        turnRadioOn(callbackForFirstSub, TelephonyManager.RADIO_POWER_REASON_NEARBY_DEVICE);
-        assertEquals(
-                "callback first power state",
-                TelephonyManager.RADIO_POWER_ON,
-                callbackForFirstSub.mRadioPowerState);
-        callbackForSecondSub.waitForRadioStateIntent(TelephonyManager.RADIO_POWER_ON);
-        assertEquals(
-                "callback second power state",
-                TelephonyManager.RADIO_POWER_ON,
-                callbackForSecondSub.mRadioPowerState);
-
-        if (turnedRadioOn) {
-            Log.i(TAG, "testSetRadioPowerForMultiSimDevice: turning radio back off");
-            turnRadioOff(callbackForFirstSub, TelephonyManager.RADIO_POWER_REASON_USER);
-            callbackForSecondSub.waitForRadioStateIntent(TelephonyManager.RADIO_POWER_OFF);
+            if (radioOffUserOnExit) {
+                Log.i(TAG, "testSetRadioPowerForMultiSimDevice: turning radio back off");
+                turnRadioOff(callbackForFirstSub, TelephonyManager.RADIO_POWER_REASON_USER);
+                callbackForSecondSub.waitForRadioStateIntent(TelephonyManager.RADIO_POWER_OFF);
+                radioOffUserOnExit = false;
+            }
+        } finally {
+            try {
+                if (radioOnNearbyDeviceOnExit) {
+                    Log.i(
+                            TAG,
+                            "testSetRadioPowerForMultiSimDevice: ensure no nearby device reason");
+                    turnRadioOn(
+                            callbackForFirstSub, TelephonyManager.RADIO_POWER_REASON_NEARBY_DEVICE);
+                }
+                if (radioOffUserOnExit) {
+                    Log.i(TAG, "testSetRadioPowerForMultiSimDevice: turning radio back off");
+                    turnRadioOff(callbackForFirstSub, TelephonyManager.RADIO_POWER_REASON_USER);
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "testSetRadioPowerForMultiSimDevice: Failed to clean up radio state", e);
+            }
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mTelephonyManager, tm -> tm.unregisterTelephonyCallback(callbackForFirstSub));
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    secondTelephonyManager,
+                    tm -> tm.unregisterTelephonyCallback(callbackForSecondSub));
         }
     }
 
@@ -6782,7 +7256,9 @@ public class TelephonyManagerTest {
                         + "#setEnableCellularIdentifierDisclosureNotifications"
             })
     public void testSetEnableCellularIdentifierDisclosureNotifications() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
         if (mNetworkHalVersion < RADIO_HAL_VERSION_2_2) {
             Log.d(TAG,
                     "Skipping test since modem does not support IRadioNetwork HAL v2.2");
@@ -6820,7 +7296,9 @@ public class TelephonyManagerTest {
                         + "#setEnableCellularIdentifierDisclosureNotifications"
             })
     public void testCellularIdentifierDisclosureNotificationsPermissions() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
         if (mNetworkHalVersion < RADIO_HAL_VERSION_2_2) {
             Log.d(TAG, "Skipping test since modem does not support IRadioNetwork HAL v2.2");
             return;
@@ -6844,12 +7322,60 @@ public class TelephonyManagerTest {
     }
 
     @Test
+    @ApiTest(
+            apis = {
+                "android.telephony.TelephonyManager"
+                        + "#getSupportedNetworkAlertCategories",
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_NETWORK_SECURITY_EVENT_INDICATIONS)
+    public void testGetSupportedNetworkAlertCategoriesPermissions() {
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        if (mNetworkHalVersion < RADIO_HAL_VERSION_2_4) {
+            Log.d(TAG,
+                    "Skipping test since modem does not support IRadioNetwork HAL v2.4");
+            return;
+        }
+
+        assertThrows(
+                "getSupportedNetworkAlertCategories",
+                SecurityException.class,
+                () -> mTelephonyManager.getSupportedNetworkAlertCategories());
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.telephony.TelephonyManager"
+                        + "#getSupportedNetworkAlertCategories",
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_NETWORK_SECURITY_EVENT_INDICATIONS)
+    public void testGetSupportedNetworkAlertCategories() {
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        if (mNetworkHalVersion < RADIO_HAL_VERSION_2_4) {
+            Log.d(TAG,
+                    "Skipping test since modem does not support IRadioNetwork HAL v2.4");
+            return;
+        }
+
+        int[] supportedCategories =
+        ShellIdentityUtils.invokeMethodWithShellPermissions(mTelephonyManager,
+                (tm) -> tm.getSupportedNetworkAlertCategories());
+        assertNotNull("Supported categories is null", supportedCategories);
+    }
+
+    @Test
     @ApiTest(apis = {"android.telephony.TelephonyManager#getLastKnownCellIdentity"})
-    @RequiresFlagsEnabled(com.android.server.telecom.flags.Flags.FLAG_GET_LAST_KNOWN_CELL_IDENTITY)
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_GET_LAST_KNOWN_CELL_IDENTITY)
     public void testGetLastKnownCellIdentity() {
         mLocationHelper.enable();
 
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
         // Revoking ACCESS_FINE_LOCATION will cause test to crash. Verify that security exception
         // is still thrown if com.android.phone.permission.ACCESS_LAST_KNOWN_CELL_ID is
         // not granted.
@@ -6884,7 +7410,7 @@ public class TelephonyManagerTest {
                         .map(nri -> nri.getCellIdentity())
                         .distinct()
                         .findFirst();
-        assumeTrue(primaryCellIdentity.isPresent());
+        assumeTrue("Primary cell identity is not present", primaryCellIdentity.isPresent());
 
         CellIdentity cellIdentity =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
@@ -6902,7 +7428,9 @@ public class TelephonyManagerTest {
                 "android.telephony.TelephonyManager#setNullCipherNotificationsEnabled"
             })
     public void testsetNullCipherNotificationsEnabled() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
         if (mNetworkHalVersion < RADIO_HAL_VERSION_2_2) {
             Log.d(TAG, "Skipping test since modem does not support IRadioNetwork HAL v2.2");
             return;
@@ -6931,7 +7459,9 @@ public class TelephonyManagerTest {
             "android.telephony.TelephonyManager#isNullCipherNotificationsEnabled",
             "android.telephony.TelephonyManager#setNullCipherNotificationsEnabled"})
     public void testNullCipherNotificationsPermissions() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
         if (mNetworkHalVersion < RADIO_HAL_VERSION_2_2) {
             Log.d(TAG, "Skipping test since modem does not support IRadioNetwork HAL v2.2");
             return;
@@ -6990,27 +7520,29 @@ public class TelephonyManagerTest {
     @ApiTest(apis = {"android.telephony.TelephonyManager#persistEmergencyCallDiagnosticData"})
     @RequiresFlagsEnabled(
             com.android.server.telecom.flags.Flags.FLAG_TELECOM_RESOLVE_HIDDEN_DEPENDENCIES)
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_DROPBOX_DATA permission")
     public void testPersistEmergencyCallDiagnosticData() throws Exception {
-        long startTime = SystemClock.elapsedRealtime();
-        getContext().registerReceiver(new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                String tag =
-                        intent.getStringExtra(DropBoxManager.EXTRA_TAG);
-                if (tag.equals(DROPBOX_TAG)) {
-                    Log.d(TAG, "entry added to dropbox");
-                    mLatchForDropBox.countDown();
-                }
-            }
-        }, mDropBoxIntentFilter);
+        getContext()
+                .registerReceiver(
+                        new BroadcastReceiver() {
+                            @Override
+                            public void onReceive(Context context, Intent intent) {
+                                String tag = intent.getStringExtra(DropBoxManager.EXTRA_TAG);
+                                if (tag.equals(DROPBOX_TAG)) {
+                                    Log.d(TAG, "entry added to dropbox");
+                                    mDropBoxEntryTime =
+                                            intent.getLongExtra(DropBoxManager.EXTRA_TIME, 0L);
+                                    mLatchForDropBox.countDown();
+                                }
+                            }
+                        },
+                        mDropBoxIntentFilter);
 
         TelephonyManager.EmergencyCallDiagnosticData.Builder callDiagnosticBuilder =
                 new TelephonyManager.EmergencyCallDiagnosticData.Builder();
         persistCallDiagnostics(callDiagnosticBuilder, true /* setTelecomDump */,
                 false /* setTelephonyDump */, false /* setLogcatDump */);
-        long nextEntryTime = verifyEmergencyDropBoxEntriesCreatedAndDumped(
-                startTime, false);
+        long nextEntryTime =
+                verifyEmergencyDropBoxEntriesCreatedAndDumped(mDropBoxEntryTime - 1, false);
 
         persistCallDiagnostics(callDiagnosticBuilder, false /* setTelecomDump */,
                 true /* setTelephonyDump */, false /* setLogcatDump */);
@@ -7146,10 +7678,10 @@ public class TelephonyManagerTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(
-            reason = "SDK sandboxes do not have READ_PRIVILEGED_PHONE_STATE permission")
     public void testGetServiceStateForSlot() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         InstrumentationRegistry.getInstrumentation().getUiAutomation()
                 .adoptShellPermissionIdentity(
@@ -7187,7 +7719,9 @@ public class TelephonyManagerTest {
      */
     @Test
     public void testGetCarrierIdFromCarrierIdentifier() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         CarrierIdentifier carrier =
                 new CarrierIdentifier("", "", null, null, null, null);
@@ -7292,7 +7826,9 @@ public class TelephonyManagerTest {
      */
     @Test
     public void testGetGroupIdLevel2() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
 
         // The API requires READ_PRIVILEGED_PHONE_STATE privilege
         try {
@@ -7322,7 +7858,9 @@ public class TelephonyManagerTest {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_SLOT_SWITCHING_2PSIM_1ESIM_CONFIG)
     public void testSimTypeInfo() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
         if (mConfigHalVersion < RADIO_HAL_VERSION_2_3) {
             Log.d(TAG, "Skipping test since SimTypeInfo is not supported until IRadioConfig 2.3.");
             return;
@@ -7363,5 +7901,212 @@ public class TelephonyManagerTest {
         InstrumentationRegistry.getInstrumentation()
                 .getUiAutomation()
                 .dropShellPermissionIdentity();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_AUTO_SIM_PIN_MANAGEMENT)
+    public void testGetSimAutoPinManagementEnrollmentStatus() {
+        TelephonyManager tm = mTelephonyManager.createForSubscriptionId(mTestSub);
+        assertEquals(
+                TelephonyManager.SIM_PIN_ENROLLMENT_STATUS_MANUALLY_MANAGED,
+                tm.getSimAutoPinManagementEnrollmentStatus());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_AUTO_SIM_PIN_MANAGEMENT)
+    public void testEnrollSimInAutoPinManagement_noPermission() {
+        TelephonyManager tm = mTelephonyManager.createForSubscriptionId(mTestSub);
+
+        OutcomeReceiver<String, TelephonyManager.SimAutoPinManagementException> callback =
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(String result) {
+                        fail("Should not get a positive result.");
+                    }
+
+                    @Override
+                    public void onError(TelephonyManager.SimAutoPinManagementException error) {
+                        fail("Should not get an error.");
+                    }
+                };
+
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        tm.enrollSimInAutoPinManagement(
+                                "0000", getContext().getMainExecutor(), callback));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_AUTO_SIM_PIN_MANAGEMENT)
+    public void testUnenrollSimInAutoPinManagement_noPermission() {
+        TelephonyManager tm = mTelephonyManager.createForSubscriptionId(mTestSub);
+
+        OutcomeReceiver<Void, TelephonyManager.SimAutoPinManagementException> callback =
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(Void result) {
+                        fail("Should not get a positive result.");
+                    }
+
+                    @Override
+                    public void onError(TelephonyManager.SimAutoPinManagementException error) {
+                        fail("Should not get an error.");
+                    }
+                };
+
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        tm.unenrollSimFromAutoPinManagement(
+                                getContext().getMainExecutor(), callback));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_AUTO_SIM_PIN_MANAGEMENT)
+    public void testGetAutoManagedPinForSim_noPermission() {
+        TelephonyManager tm = mTelephonyManager.createForSubscriptionId(mTestSub);
+
+        OutcomeReceiver<String, TelephonyManager.SimAutoPinManagementException> callback =
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(String result) {
+                        fail("Should not get a positive result.");
+                    }
+
+                    @Override
+                    public void onError(TelephonyManager.SimAutoPinManagementException error) {
+                        fail("Should not get an error.");
+                    }
+                };
+
+        assertThrows(
+                SecurityException.class,
+                () -> tm.getAutoManagedPinForSim(getContext().getMainExecutor(), callback));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_AUTO_SIM_PIN_MANAGEMENT)
+    public void testSimAutoPinManagementException() {
+        TelephonyManager.SimAutoPinManagementException exception =
+                new TelephonyManager.SimAutoPinManagementException(
+                        TelephonyManager.SIM_PIN_ENROLLMENT_RESULT_FAILED_WRONG_PIN);
+        assertEquals(TelephonyManager.SIM_PIN_ENROLLMENT_RESULT_FAILED_WRONG_PIN,
+                exception.getErrorCode());
+    }
+
+    @Test
+    public void testSetOperatorBrandOverride_withModifyPhoneStatePermission() {
+        if (!mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
+            return;
+        }
+
+        // 1. Ensure we have a valid subId (API likely requires a subscription)
+        int subId = SubscriptionManager.getDefaultSubscriptionId();
+        if (subId == SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+            // Need a SIM to test this API
+            return;
+        }
+
+        try (PermissionContext p = TestApis.permissions().withPermission(
+                android.Manifest.permission.MODIFY_PHONE_STATE)) {
+            // 3. Call the API.
+            boolean result = mTelephonyManager.setOperatorBrandOverride(null);
+
+            // 4. Verify the result
+            assertTrue("setOperatorBrandOverride should return true with permission", result);
+        } catch (SecurityException e) {
+            fail("Should not throw SecurityException when holding MODIFY_PHONE_STATE");
+        }
+    }
+
+    @Test
+    public void testSetOperatorBrandOverride_withoutPermission_throwsSecurityException() {
+        if (!mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
+            return;
+        }
+
+        try (PermissionContext p = TestApis.permissions().withoutPermission(
+                android.Manifest.permission.MODIFY_PHONE_STATE)) {
+            // Attempt to call the API
+            mTelephonyManager.setOperatorBrandOverride(null);
+            fail("SecurityException expected when caller lacks MODIFY_PHONE_STATE "
+                    + "or Carrier Privileges");
+        } catch (SecurityException expected) {
+            // Expected behavior
+        }
+    }
+
+    @Test
+    public void testOverrideCarrierRoamingNtnEligibilityChanged_enforcesShell() {
+        if (!mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
+            return;
+        }
+
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    try {
+                        // Get ITelephony binder
+                        Class<?> serviceManagerClass = Class.forName("android.os.ServiceManager");
+                        Method getServiceMethod =
+                                serviceManagerClass.getMethod("getService", String.class);
+                        IBinder binder =
+                                (IBinder) getServiceMethod.invoke(null, Context.TELEPHONY_SERVICE);
+
+                        // Get ITelephony interface
+                        Class<?> iTelephonyClass =
+                                Class.forName("com.android.internal.telephony.ITelephony");
+                        Class<?> iTelephonyStubClass =
+                                Class.forName("com.android.internal.telephony.ITelephony$Stub");
+                        Method asInterfaceMethod =
+                                iTelephonyStubClass.getMethod("asInterface", IBinder.class);
+                        Object iTelephony = asInterfaceMethod.invoke(null, binder);
+
+                        // Get target method
+                        Method overrideMethod =
+                                iTelephonyClass.getMethod(
+                                        "overrideCarrierRoamingNtnEligibilityChanged",
+                                        boolean.class,
+                                        boolean.class);
+
+                        // Invoke method
+                        overrideMethod.invoke(iTelephony, true, false);
+                    } catch (InvocationTargetException e) {
+                        throw e.getCause(); // Unwrap the exception thrown by the reflected method
+                    } catch (Exception e) {
+                        fail("Reflection failed: " + e);
+                    }
+                });
+    }
+
+    /**
+     * Verify getCarrierRestrictionStatus throws SecurityException when called with a spoofed
+     * package name (a package name not owned by the calling UID).
+     */
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @Test
+    public void getCarrierRestrictionStatus_spoofedPackageName_throwsSecurityException()
+            throws Exception {
+        Context spoofedContext =
+                new android.content.ContextWrapper(getContext()) {
+                    @Override
+                    public String getOpPackageName() {
+                        return "com.google.android.apps.tycho"; // Spoofed carrier app
+                    }
+
+                    @Override
+                    public String getPackageName() {
+                        return "com.google.android.apps.tycho";
+                    }
+                };
+        TelephonyManager spoofedTelephonyManager =
+                spoofedContext.getSystemService(TelephonyManager.class);
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    spoofedTelephonyManager.getCarrierRestrictionStatus(
+                            getContext().getMainExecutor(), Value -> {});
+                });
     }
 }

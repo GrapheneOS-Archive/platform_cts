@@ -30,7 +30,6 @@ import android.app.Activity;
 import android.app.Instrumentation;
 import android.os.IBinder;
 import android.os.SystemClock;
-import android.platform.test.annotations.AppModeSdkSandbox;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.InputDevice;
@@ -64,7 +63,6 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 @LargeTest
 @RunWith(AndroidJUnit4.class)
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 public class TooltipTest {
     private static final String LOG_TAG = "TooltipTest";
 
@@ -87,7 +85,6 @@ public class TooltipTest {
             new AdoptShellPermissionsRule(
                     androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
                             .getUiAutomation(),
-                    Manifest.permission.START_ACTIVITIES_FROM_SDK_SANDBOX,
                     Manifest.permission.ACCESS_SURFACE_FLINGER);
 
     @Rule(order = 1)
@@ -417,8 +414,8 @@ public class TooltipTest {
         assertTrue(hasTooltip(mTooltipView));
 
         // Long-click-triggered tooltip hides after ACTION_UP (with a delay).
-        waitOut(ViewConfiguration.getLongPressTooltipHideTimeout());
-        assertFalse(hasTooltip(mTooltipView));
+        PollingCheck.waitFor(ViewConfiguration.getLongPressTooltipHideTimeout() + WAIT_MARGIN,
+                () -> !hasTooltip(mTooltipView));
     }
 
     @Test
@@ -524,8 +521,8 @@ public class TooltipTest {
         assertTrue(hasTooltip(mTooltipView));
 
         // Long-keypress-triggered tooltip hides after ACTION_UP (with a delay).
-        waitOut(ViewConfiguration.getLongPressTooltipHideTimeout());
-        assertFalse(hasTooltip(mTooltipView));
+        PollingCheck.waitFor(ViewConfiguration.getLongPressTooltipHideTimeout() + WAIT_MARGIN,
+                () -> !hasTooltip(mTooltipView));
     }
 
     @Test
@@ -672,8 +669,8 @@ public class TooltipTest {
         injectLongHoverMove(mTooltipView);
         assertTrue(hasTooltip(mTooltipView));
 
-        waitOut(ViewConfiguration.getHoverTooltipHideTimeout());
-        assertFalse(hasTooltip(mTooltipView));
+        PollingCheck.waitFor(ViewConfiguration.getHoverTooltipHideTimeout() + WAIT_MARGIN,
+                () -> !hasTooltip(mTooltipView));
     }
 
     @Test
@@ -684,8 +681,8 @@ public class TooltipTest {
         injectLongHoverMove(mTooltipView);
         assertTrue(hasTooltip(mTooltipView));
 
-        waitOut(ViewConfiguration.getHoverTooltipHideShortTimeout());
-        assertFalse(hasTooltip(mTooltipView));
+        PollingCheck.waitFor(ViewConfiguration.getHoverTooltipHideShortTimeout() + WAIT_MARGIN,
+                () -> !hasTooltip(mTooltipView));
     }
 
     @Test
@@ -709,9 +706,9 @@ public class TooltipTest {
         injectHoverEvent(ACTION_HOVER_ENTER, mTooltipView);
         injectHoverMove(mTooltipView);
         mActivityRule.runOnUiThread(() -> mTooltipView.setEnabled(false));
-        waitOut(ViewConfiguration.getHoverTooltipShowTimeout());
         // Disabled view still displays a hover tooltip.
-        assertTrue(hasTooltip(mTooltipView));
+        PollingCheck.waitFor(ViewConfiguration.getHoverTooltipShowTimeout() + WAIT_MARGIN,
+                () -> hasTooltip(mTooltipView));
     }
 
     @Test

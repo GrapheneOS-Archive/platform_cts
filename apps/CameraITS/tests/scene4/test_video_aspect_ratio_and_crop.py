@@ -36,7 +36,7 @@ _HGL10_TESTED_QUALITIES = ('HIGH', '480P', '720P', '1080P', '2160P')
 _MAX_8BIT_IMGS = 255
 _MAX_10BIT_IMGS = 1023
 _NAME = os.path.splitext(os.path.basename(__file__))[0]
-_VIDEO_RECORDING_DURATION_SECONDS = 3
+_VIDEO_RECORDING_DURATION_SECONDS = 1
 
 
 def _print_failed_test_results(failed_ar, failed_fov, failed_crop, quality):
@@ -213,12 +213,10 @@ class VideoAspectRatioAndCropTest(its_base_test.ItsBaseTest):
             height = int(video_size.split('x')[-1])
 
             # Pull the video recording file from the device.
-            self.dut.adb.pull([video_recording_obj['recordedOutputPath'],
-                               self.log_path])
             logging.debug('Recorded video is available at: %s',
                           self.log_path)
-            video_file_name = video_recording_obj[
-                'recordedOutputPath'].split('/')[-1]
+            video_file_name = its_session_utils.pull_file_from_dut(
+                self.dut, video_recording_obj, self.log_path)
             logging.debug('video_file_name: %s', video_file_name)
 
             # Validate colorspace
@@ -238,7 +236,7 @@ class VideoAspectRatioAndCropTest(its_base_test.ItsBaseTest):
 
             # Check FoV
             ref_img_name = (f'{name_with_log_path}_{quality}'
-                            f'_w{width}_h{height}_circle.png')
+                            f'_w{width}_h{height}_circle.jpg')
             circle = opencv_processing_utils.find_circle(
                 last_key_frame, ref_img_name, image_fov_utils.CIRCLE_MIN_AREA,
                 image_fov_utils.CIRCLE_COLOR)
@@ -255,7 +253,7 @@ class VideoAspectRatioAndCropTest(its_base_test.ItsBaseTest):
             fov_chk_msg = image_fov_utils.check_fov(
                 circle, ref_fov, width, height)
             if fov_chk_msg:
-              img_name = f'{img_name_stem}_fov.png'
+              img_name = f'{img_name_stem}_fov.jpg'
               fov_chk_quality_msg = f'Quality: {quality} {fov_chk_msg}'
               failed_fov.append(fov_chk_quality_msg)
               image_processing_utils.write_image(
@@ -266,7 +264,7 @@ class VideoAspectRatioAndCropTest(its_base_test.ItsBaseTest):
                 circle, aspect_ratio_gt, width, height,
                 f'{quality}')
             if ar_chk_msg:
-              img_name = f'{img_name_stem}_ar.png'
+              img_name = f'{img_name_stem}_ar.jpg'
               failed_ar.append(ar_chk_msg)
               image_processing_utils.write_image(
                   last_key_frame/max_img_value, img_name, True)
@@ -282,7 +280,7 @@ class VideoAspectRatioAndCropTest(its_base_test.ItsBaseTest):
                   circle, cc_ct_gt, width, height,
                   f'{quality}', crop_thresh_factor)
               if crop_chk_msg:
-                crop_img_name = f'{img_name_stem}_crop.png'
+                crop_img_name = f'{img_name_stem}_crop.jpg'
                 failed_crop.append(crop_chk_msg)
                 image_processing_utils.write_image(last_key_frame/max_img_value,
                                                    crop_img_name, True)

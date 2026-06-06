@@ -24,6 +24,7 @@ import android.hardware.radio.data.DataProfileInfo;
 import android.hardware.radio.data.IRadioData;
 import android.hardware.radio.data.IRadioDataIndication;
 import android.hardware.radio.data.IRadioDataResponse;
+import android.hardware.radio.data.ImsDataNetworkInfo;
 import android.hardware.radio.data.KeepaliveRequest;
 import android.hardware.radio.data.LinkAddress;
 import android.hardware.radio.data.SetupDataCallResult;
@@ -34,7 +35,9 @@ import android.os.Message;
 import android.os.RemoteException;
 import android.util.Log;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -47,6 +50,7 @@ public class IRadioDataImpl extends IRadioData.Stub {
     private static final int LATCH_MAX = 3;
 
     private final CountDownLatch[] mLatches = new CountDownLatch[LATCH_MAX];
+    private final List<DataProfileInfo> mSetupDataCallHistory = new CopyOnWriteArrayList<>();
 
     private final MockModemService mService;
     private final MockDataService mMockDataService;
@@ -55,10 +59,13 @@ public class IRadioDataImpl extends IRadioData.Stub {
     private MockModemConfigInterface mMockModemConfigInterface;
     private static Object sCacheUpdateMutex = new Object();
     private final Handler mHandler;
-    private int mSubId;
+    private int mLogicalSlotIndex;
     private String mTag;
 
     private static MockNetworkService sServiceState;
+
+    private boolean mUseNewHalDataCallListChanged = true;
+    private boolean mHistoryEnabled = false;
 
     // Event
     static final int EVENT_NETWORK_STATUS_CHANGED = 1;
@@ -75,13 +82,13 @@ public class IRadioDataImpl extends IRadioData.Stub {
         this.mService = service;
 
         mMockModemConfigInterface = configInterface;
-        mSubId = instanceId;
+        mLogicalSlotIndex = instanceId;
 
         mHandler = new IRadioDataHandler();
 
         // Register event
         mMockModemConfigInterface.registerForServiceStateChanged(
-                mSubId, mHandler, EVENT_NETWORK_STATUS_CHANGED, null);
+                mLogicalSlotIndex, mHandler, EVENT_NETWORK_STATUS_CHANGED, null);
 
         for (int i = 0; i < LATCH_MAX; i++) {
             mLatches[i] = new CountDownLatch(1);
@@ -90,6 +97,25 @@ public class IRadioDataImpl extends IRadioData.Stub {
 
     public MockDataService getMockDataServiceInstance() {
         return mMockDataService;
+    }
+
+    public List<DataProfileInfo> getSetupDataCallHistory() {
+        return Collections.unmodifiableList(mSetupDataCallHistory);
+    }
+
+    /**
+     * Sets setup data call history enabled.
+     *
+     * @param enabled boolean true to enable history, otherwise false.
+     */
+    public void setHistoryEnabled(boolean enabled) {
+        mHistoryEnabled = enabled;
+        Log.d(mTag, "setHistoryEnabled: " + enabled);
+    }
+
+    /** Clears setup data call history. */
+    public void clearSetupDataCallHistory() {
+        mSetupDataCallHistory.clear();
     }
 
     // Implementation of IRadioData functions
@@ -129,17 +155,32 @@ public class IRadioDataImpl extends IRadioData.Stub {
 
     @Override
     public void deactivateDataCall(int serial, int cid, int reason) {
-        Log.d(mTag, "deactivateDataCall");
-
-        mMockDataService.deactivateDataCall(cid, reason);
-        RadioResponseInfo rsp = mService.makeSolRsp(serial);
-        try {
-            mRadioDataResponse.deactivateDataCallResponse(rsp);
-        } catch (RemoteException ex) {
-            Log.e(mTag, "Failed to deactivateDataCall from AIDL. Exception" + ex);
+        Log.d(
+                mTag,
+                "deactivateDataCall mUseNewHalDataCallListChanged: "
+                        + mUseNewHalDataCallListChanged);
+        if (mUseNewHalDataCallListChanged && getInterfaceVersion() > 4) {
+            mMockDataService.setCallInactive(cid);
+            RadioResponseInfo rsp = mService.makeSolRsp(serial);
+            try {
+                mRadioDataResponse.deactivateDataCallResponse(rsp);
+            } catch (RemoteException ex) {
+                Log.e(mTag, "Failed to deactivateDataCall from AIDL. Exception" + ex);
+            }
+            unsolDataCallListChanged();
+            mMockDataService.deactivateDataCall(cid, reason);
+            unsolDataCallListChanged();
+        } else {
+            mMockDataService.deactivateDataCall(cid, reason);
+            RadioResponseInfo rsp = mService.makeSolRsp(serial);
+            try {
+                mRadioDataResponse.deactivateDataCallResponse(rsp);
+            } catch (RemoteException ex) {
+                Log.e(mTag, "Failed to deactivateDataCall from AIDL. Exception" + ex);
+            }
+            // send the data call list changed
+            unsolDataCallListChanged();
         }
-        // send the data call list changed
-        unsolDataCallListChanged();
     }
 
     @Override
@@ -251,8 +292,13 @@ public class IRadioDataImpl extends IRadioData.Stub {
             boolean matchAllRuleAllowed) {
         Log.d(mTag, "setupDataCall");
 
+        if (mHistoryEnabled) {
+            mSetupDataCallHistory.add(dataProfileInfo);
+        }
+
         RadioResponseInfo rsp;
         SetupDataCallResult dc = new SetupDataCallResult();
+        dc.suggestedRetryTime = -1;
         rsp = mService.makeSolRsp(serial);
         synchronized (sCacheUpdateMutex) {
             if (sServiceState == null || !sServiceState.isPsInService()) {
@@ -265,6 +311,15 @@ public class IRadioDataImpl extends IRadioData.Stub {
                         dc = mMockDataService.setupDataCall(mMockDataService.APN_TYPE_DEFAULT);
                     }
                 } else {
+                    // For all other requests (including Traffic Descriptors used in CTS),
+                    // we return REQUEST_NOT_SUPPORTED. The test will still pass because
+                    // it only verifies the request attempt in the modem history.
+                    Log.d(
+                            mTag,
+                            "setupDataCall: Request not supported. APN="
+                                    + dataProfileInfo.apn
+                                    + " TrafficDescriptor: "
+                                    + dataProfileInfo.trafficDescriptor);
                     rsp = mService.makeSolRsp(serial, RadioError.REQUEST_NOT_SUPPORTED);
                 }
             }
@@ -339,12 +394,7 @@ public class IRadioDataImpl extends IRadioData.Stub {
     }
 
     @Override
-    public void notifyImsDataNetwork(
-            int serial,
-            int accessNetwork,
-            int dataNetworkState,
-            int physicalTransportType,
-            int physicalNetworkModemId) {
+    public void notifyImsDataNetwork(int serial, ImsDataNetworkInfo info) {
         Log.d(mTag, "notifyImsDataNetwork");
         mMockDataService.setImsDataNetworkNotified(true);
         RadioResponseInfo rsp = mService.makeSolRsp(serial, RadioError.REQUEST_NOT_SUPPORTED);
@@ -367,22 +417,49 @@ public class IRadioDataImpl extends IRadioData.Stub {
     }
 
     public void unsolDataCallListChanged() {
-        Log.d(mTag, "unsolDataCallListChanged");
+        Log.d(
+                mTag,
+                "unsolDataCallListChanged mUseNewHalDataCallListChanged: "
+                        + mUseNewHalDataCallListChanged
+                        + " on Interface Version: "
+                        + getInterfaceVersion());
+        if (mUseNewHalDataCallListChanged && getInterfaceVersion() > 4) {
+            if (mRadioDataResponse != null) {
+                List<SetupDataCallResult> dataCallLists = mMockDataService.getDataCallList();
+                SetupDataCallResult[] dcList = new SetupDataCallResult[dataCallLists.size()];
+                dcList = dataCallLists.toArray(dcList);
 
-        if (mRadioDataIndication != null) {
-            List<SetupDataCallResult> dataCallLists = mMockDataService.getDataCallList();
-            SetupDataCallResult[] dcList = new SetupDataCallResult[dataCallLists.size()];
-            dcList = dataCallLists.toArray(dcList);
-
-            try {
-                mRadioDataIndication.dataCallListChanged(RadioIndicationType.UNSOLICITED, dcList);
-            } catch (RemoteException ex) {
-                Log.e(
-                        mTag,
-                        "Failed to invoke dataCallListChanged change from AIDL. Exception" + ex);
+                try {
+                    mRadioDataResponse.dataCallListUpdated(RadioIndicationType.UNSOLICITED, dcList);
+                } catch (RemoteException ex) {
+                    Log.e(
+                            mTag,
+                            "Failed to invoke dataCallListUpdated change from AIDL. Exception"
+                                    + ex);
+                } catch (NoSuchMethodError e) {
+                    Log.e(mTag, "Failed to invoke dataCallListChanged change from AIDL. Error" + e);
+                }
+            } else {
+                Log.e(mTag, "null mRadioDataResponse");
             }
         } else {
-            Log.e(mTag, "null mRadioDataIndication");
+            if (mRadioDataIndication != null) {
+                List<SetupDataCallResult> dataCallLists = mMockDataService.getDataCallList();
+                SetupDataCallResult[] dcList = new SetupDataCallResult[dataCallLists.size()];
+                dcList = dataCallLists.toArray(dcList);
+
+                try {
+                    mRadioDataIndication.dataCallListChanged(
+                            RadioIndicationType.UNSOLICITED, dcList);
+                } catch (RemoteException ex) {
+                    Log.e(
+                            mTag,
+                            "Failed to invoke dataCallListChanged change from AIDL. Exception"
+                                    + ex);
+                }
+            } else {
+                Log.e(mTag, "null mRadioDataIndication");
+            }
         }
     }
 
@@ -453,5 +530,18 @@ public class IRadioDataImpl extends IRadioData.Stub {
                 }
             }
         }
+    }
+
+    /** Force deactivation of all PDNs and send unsolicited update. */
+    public void deactivateAllDataCalls() {
+        Log.d(mTag, "deactivateAllDataCalls");
+        mMockDataService.deactivateAllDataCalls();
+        unsolDataCallListChanged();
+    }
+
+    /** Set to use new HAL explicit disconnect behaviour */
+    public void setUseNewHalDataCallListChanged(boolean useNew) {
+        mUseNewHalDataCallListChanged = useNew;
+        Log.d(TAG, "setUseNewHalDataCallListChanged: " + useNew);
     }
 }

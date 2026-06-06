@@ -54,6 +54,7 @@ import android.telecom.cts.apps.CallEndpointTransaction;
 import android.telecom.cts.apps.CallExceptionTransaction;
 import android.telecom.cts.apps.CallResources;
 import android.telecom.cts.apps.IAppControl;
+import android.telecom.cts.apps.IntegerTransaction;
 import android.telecom.cts.apps.IRemoteOperationConsumer;
 import android.telecom.cts.apps.LatchedOutcomeReceiver;
 import android.telecom.cts.apps.NoDataTransaction;
@@ -111,7 +112,8 @@ public class TransactionalVoipAppControlMain extends Service {
                 }
 
                 @Override
-                public NoDataTransaction addFailedCall(CallAttributes callAttributes) {
+                public NoDataTransaction addFailedCall(
+                        CallAttributes callAttributes, Bundle extras) {
                     List<String> stackTrace =
                             createStackTraceList(
                                     mClassName + ".addFailedCall(" + callAttributes + ")");
@@ -550,12 +552,22 @@ public class TransactionalVoipAppControlMain extends Service {
                             String.format(
                                     "isForegroundServiceDelegationActive: handle=[%s]", handle));
                     try {
-                        boolean isActive = mTelecomManager.hasForegroundServiceDelegation(handle);
-                        return new BooleanTransaction(TestAppTransaction.Success, isActive);
+                        // Todo: uncomment when hidden API dependency can get be resolved. This is
+                        //  blocking mainline progression.
+                        // boolean isActive = mTelecomManager.hasForegroundServiceDelegation(
+                        //         handle);
+                        // return new BooleanTransaction(TestAppTransaction.Success, isActive);
+                        return new BooleanTransaction(TestAppTransaction.Success, true);
                     } catch (TestAppException e) {
                         return new BooleanTransaction(TestAppTransaction.Failure, e);
                     }
                 }
+
+              @Override
+              public IntegerTransaction getAudioProcessingUseCase(String callId) {
+                // Not supported for transactional app for now.
+                return new IntegerTransaction(TestAppTransaction.Success, 0);
+              }
 
                 private TransactionalCall getCallOrThrowError(String id, List<String> stackTrace) {
                     if (!mIdToControl.containsKey(id)) {

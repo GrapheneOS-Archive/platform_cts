@@ -12,37 +12,52 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "7.6.1/H-1-1"
+group: GROUP_HARDWARE
 name: "Android 11 Memory"
-description: "Minimum memory available to the kernel as reported by ActivityManager.MemoryInfo.totalMemory"
-test_configs: {
-  key: ""
-  value: {
-    description: "Default test config"
-    proto_field_number: 74
-  }
-}
-measurements: {
-  key: "physical_memory_mb"
-  value: {
-    description: "Physical memory in MiB as reported by ActivityManager.MemeryInfo.totalMemory."
-    comparison: COMPARISON_GREATER_THAN_OR_EQUAL
-    measurement_type: MEASUREMENT_TYPE_LONG
-    proto_field_number: 3
-  }
-}
+abbreviated_spec: "≥{{.physical_memory_gb}}GB memory"
+description:
+  "Minimum memory available to the kernel as reported by "
+  "ActivityManager.MemoryInfo.totalMemory"
+specification: "MUST have at least {{.physical_memory_gb}} GB of physical memory."
 specs {
   key: 30
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_11
-    specification: "MUST have at least 6 GB of physical memory."
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_30
+    spec_values {
+      key: "physical_memory_gb"
+      value {
+        long_value: 6
+      }
+    }
+    value_diff_explanation: "The physical memory is 6 GB."
+    required_values {
       key: "physical_memory_mb"
-      value: {
+      value {
         long_value: 5120
       }
     }
+  }
+}
+measurements {
+  key: "physical_memory_mb"
+  value {
+    description:
+      "Physical memory in MiB as reported by "
+      "ActivityManager.MemoryInfo.totalMemory."
+    measurement_type: MEASUREMENT_TYPE_LONG
+    comparison: COMPARISON_GREATER_THAN_OR_EQUAL
+    proto_field_number: 3
+  }
+}
+test_configs {
+  key: ""
+  value {
+    description: "Default test config"
+    proto_field_number: 74
   }
 }

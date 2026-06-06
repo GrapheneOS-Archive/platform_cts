@@ -255,7 +255,11 @@ class UsersComponent(locator: BedsteadServiceLocator) : DeviceStateComponent {
             if (users.size < 2) {
                 createUser(resolvedUserType)
             }
-            mAdditionalUser = additionalUserOrNull()
+            mAdditionalUser = Poll.forValue("additional user") { additionalUserOrNull() }
+                .toNotBeNull()
+                .timeout(USER_TIMEOUT)
+                .errorOnFail()
+                .await()
             if (installInstrumentedApp == OptionalBoolean.TRUE) {
                 packages().find(context.getPackageName()).installExisting(mAdditionalUser)
             } else if (installInstrumentedApp == OptionalBoolean.FALSE) {
@@ -276,7 +280,7 @@ class UsersComponent(locator: BedsteadServiceLocator) : DeviceStateComponent {
         enterpriseMediator?.ensureDoesNotHaveUserRestriction(
             UserManager.DISALLOW_ADD_USER
         ) ?: noEnterpriseLog("ensureDoesNotHaveUserRestriction")
-        EnsureCanAddUser().logic()
+        EnsureCanAddUser(userType.name()).logic()
         return try {
             val user = users().createUser()
                 .type(userType)
@@ -375,7 +379,7 @@ class UsersComponent(locator: BedsteadServiceLocator) : DeviceStateComponent {
             if (ephemeralUser != null) {
                 Poll.forValue("Ephemeral user exists") { ephemeralUser.exists() }
                     .toBeEqualTo(false)
-                    .timeout(Duration.ofMinutes(1))
+                    .timeout(USER_TIMEOUT)
                     .errorOnFail()
                     .await()
             }
@@ -665,7 +669,6 @@ class UsersComponent(locator: BedsteadServiceLocator) : DeviceStateComponent {
         profileType: UserType,
         parent: UserReference
     ): UserReference {
-        EnsureCanAddUser().logic()
         ensureCanAddProfile(parent, profileType)
         if (profileType.name() == "android.os.usertype.profile.CLONE") {
             // Special case - we can't create a clone profile if this is set
@@ -735,11 +738,26 @@ class UsersComponent(locator: BedsteadServiceLocator) : DeviceStateComponent {
         )
     }
 
+    fun ensureOnlySpecifiedUsersExist() {
+        val specifiedUsers = mUsers.values
+        val specifiedProfiles = profiles.values.flatMap { it.values }
+
+        val allowedUsers: Set<UserReference> =
+            (specifiedUsers + specifiedProfiles + listOfNotNull(mAdditionalUser)).toSet()
+
+        try {
+            users().ensureNoOtherUsersExcept { user -> user in allowedUsers }
+        } catch (e: NeneException) {
+            throw IllegalStateException("Error ensuring no non-specified users", e)
+        }
+    }
+
     companion object {
         private const val LOG_TAG = "UsersComponent"
         private const val CLONE_PROFILE_TYPE_NAME: String = "android.os.usertype.profile.CLONE"
         private const val TV_PROFILE_TYPE_NAME: String = "com.android.tv.profile"
         private const val PRIVATE_PROFILE_TYPE_NAME: String = "android.os.usertype.profile.PRIVATE"
+        private val USER_TIMEOUT = Duration.ofMinutes(1)
     }
 }
 

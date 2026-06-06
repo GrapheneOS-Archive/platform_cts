@@ -17,6 +17,10 @@
 package android.server.wm.activity;
 
 import static android.view.Display.DEFAULT_DISPLAY;
+import static android.view.Surface.ROTATION_0;
+import static android.view.Surface.ROTATION_180;
+import static android.view.Surface.ROTATION_270;
+import static android.view.Surface.ROTATION_90;
 
 import static junit.framework.Assert.assertFalse;
 
@@ -40,7 +44,6 @@ import android.server.wm.RotationSession;
 import android.server.wm.WindowManagerTestBase;
 import android.util.Log;
 import android.util.Size;
-import android.view.Display;
 
 import androidx.annotation.NonNull;
 
@@ -106,7 +109,7 @@ public class ConfigurationCallbacksTest extends WindowManagerTestBase {
                 mApplicationOnConfigurationChangedTracker);
         mActivity.getApplication().registerComponentCallbacks(mApplicationCallbacks);
 
-        mDisplayListener = new TestDisplayListener(mDisplayListenerTracker);
+        mDisplayListener = new TestDisplayListener(getMainDisplayId(), mDisplayListenerTracker);
         mDm.registerDisplayListener(mDisplayListener, new Handler(Looper.getMainLooper()));
     }
 
@@ -145,11 +148,13 @@ public class ConfigurationCallbacksTest extends WindowManagerTestBase {
                 "Display rotation not supported for visible background user");
 
         final RotationSession rotationSession = createManagedRotationSession();
-        int rotation = rotationSession.get();
-        for (int i = 0; i < 4; i++) {
-            rotation = (rotation + 1) % 4;
+        rotationSession.set(ROTATION_0);
+        final int[] rotations = {ROTATION_270, ROTATION_180, ROTATION_90, ROTATION_0};
+        for (final int rotation : rotations) {
             initTrackers();
             rotationSession.set(rotation);
+            assertEquals("The rotation should be set to " + rotation, rotation,
+                    mWmState.getRotation());
             waitAndAssertRotationInCallbacks(rotation);
         }
     }
@@ -576,8 +581,10 @@ public class ConfigurationCallbacksTest extends WindowManagerTestBase {
 
         @NonNull
         private final WindowConfigTracker mTracker;
+        private final int mMainDisplayId;
 
-        TestDisplayListener(@NonNull WindowConfigTracker tracker) {
+        TestDisplayListener(int mainDisplayId, @NonNull WindowConfigTracker tracker) {
+            mMainDisplayId = mainDisplayId;
             mTracker = tracker;
         }
 
@@ -589,7 +596,7 @@ public class ConfigurationCallbacksTest extends WindowManagerTestBase {
 
         @Override
         public void onDisplayChanged(int displayId) {
-            if (displayId == DEFAULT_DISPLAY) {
+            if (displayId == mMainDisplayId) {
                 // Only test against the default display.
                 Log.d(TAG, "DisplayListener#onDisplayChanged");
                 mTracker.onWindowConfigChanged();

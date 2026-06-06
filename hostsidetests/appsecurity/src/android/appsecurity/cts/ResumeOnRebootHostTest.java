@@ -38,7 +38,11 @@ import com.android.tradefed.testtype.junit4.BaseHostJUnit4Test;
 import com.android.tradefed.util.CommandResult;
 import com.android.tradefed.util.CommandStatus;
 
+import com.google.errorprone.annotations.FormatMethod;
+import com.google.errorprone.annotations.FormatString;
+
 import org.junit.After;
+import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -49,6 +53,8 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import javax.annotation.Nullable;
 
 /**
  * Set of tests that verify behavior of Resume on Reboot, if supported.
@@ -82,11 +88,12 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
     private static final long UNLOCK_BROADCAST_WAIT_SECONDS = 10;
     private static final long DEVICE_SETUP_WAIT_MS = 15_000;
     private static final long LOCK_SCREEN_WAIT_MS = 500;
+    private static final long NETWORK_CONNECTIVITY_WAIT_MS = 10_000;
 
     // This is the PIN set in EncryptionAppTest.testSetUp()
     private static final String DEFAULT_PIN = "1234";
 
-    private boolean mSupportsMultiUser;
+    private boolean mSupportsSecondaryUsers;
     private String mOriginalVerifyAdbInstallerSetting = null;
 
     @Rule(order = 0)
@@ -101,10 +108,14 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
 
     @Before
     public void setUp() throws Exception {
+        assumeSupportedDevice();
+        assumeSupportsFBE();
         assertNotNull(getAbi());
         assertNotNull(getBuild());
+        assertNetworkConnectivity();
 
-        mSupportsMultiUser = getDevice().getMaxNumberOfUsersSupported() > 1;
+        mSupportsSecondaryUsers =
+                getDevice().getMaxNumberOfUsersSupported("android.os.usertype.full.SECONDARY") > 0;
 
         normalizeUserStates();
         setScreenStayOnValue(true);
@@ -125,9 +136,11 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
         removeTestPackages();
         deviceCleanupServerBasedParameter();
         if (mOriginalVerifyAdbInstallerSetting != null) {
-            getDevice().setSetting(
-                    "global", "verifier_verify_adb_installs",
-                    mOriginalVerifyAdbInstallerSetting);
+            getDevice()
+                    .setSetting(
+                            "global",
+                            "verifier_verify_adb_installs",
+                            mOriginalVerifyAdbInstallerSetting);
         }
         setScreenStayOnValue(false);
         resetBatteryOverride();
@@ -135,13 +148,7 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
 
     @Test
     public void resumeOnReboot_ManagedProfile_Success() throws Exception {
-        assumeTrue("Device isn't at least S or has no lock screen", isSupportedSDevice());
-        assumeTrue("Device does not support file-based encryption", supportFileBasedEncryption());
-
-        if (!getDevice().hasFeature("android.software.managed_users")) {
-            CLog.v(TAG, "Device doesn't support managed users; skipping test");
-            return;
-        }
+        assumeHasManagedUsersFeature();
 
         int[] users = prepareUsers(1);
         int initialUser = users[0];
@@ -169,7 +176,7 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
             removeUser(managedUserId);
 
             // Remove secure lock screens and tear down test app
-            runDeviceTestsAsUser("testTearDown", initialUser);
+            runTestTearDownForUsers(initialUser);
 
             deviceClearLskf();
         }
@@ -177,9 +184,7 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
 
     @Test
     public void resumeOnReboot_TwoUsers_SingleUserUnlock_Success() throws Exception {
-        assumeTrue("Device isn't at least S or has no lock screen", isSupportedSDevice());
-        assumeTrue("Device does not support file-based encryption", supportFileBasedEncryption());
-        assumeSupportsMultiUser();
+        assumeSupportsSecondaryUsers();
 
         int[] users = prepareUsers(2);
         int initialUser = users[0];
@@ -216,21 +221,15 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
             switchUser(secondaryUser);
             runDeviceTestsAsUser("testVerifyLockedAndDismiss", secondaryUser);
         } finally {
-            // Remove secure lock screens and tear down test app
-            switchUser(secondaryUser);
-            runDeviceTestsAsUser("testTearDown", secondaryUser);
+            runTestTearDownForUsers(users);
             switchUser(initialUser);
-            runDeviceTestsAsUser("testTearDown", initialUser);
-
             deviceClearLskf();
         }
     }
 
     @Test
     public void resumeOnReboot_TwoUsers_BothUserUnlock_Success() throws Exception {
-        assumeTrue("Device isn't at least S or has no lock screen", isSupportedSDevice());
-        assumeTrue("Device does not support file-based encryption", supportFileBasedEncryption());
-        assumeSupportsMultiUser();
+        assumeSupportsSecondaryUsers();
 
         int[] users = prepareUsers(2);
         int initialUser = users[0];
@@ -269,21 +268,14 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
             switchUser(secondaryUser);
             runDeviceTestsAsUser("testVerifyUnlockedAndDismiss", secondaryUser);
         } finally {
-            // Remove secure lock screens and tear down test app
-            switchUser(secondaryUser);
-            runDeviceTestsAsUser("testTearDown", secondaryUser);
+            runTestTearDownForUsers(users);
             switchUser(initialUser);
-            runDeviceTestsAsUser("testTearDown", initialUser);
-
             deviceClearLskf();
         }
     }
 
     @Test
     public void resumeOnReboot_SingleUser_ServerBased_Success() throws Exception {
-        assumeTrue("Device isn't at least S or has no lock screen", isSupportedSDevice());
-        assumeTrue("Device does not support file-based encryption", supportFileBasedEncryption());
-
         int[] users = prepareUsers(1);
         int initialUser = users[0];
 
@@ -301,22 +293,19 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
             deviceEnterLskf(initialUser);
             deviceRebootAndApply();
 
+            switchUser(initialUser);
             runDeviceTestsAsUser("testVerifyUnlockedAndDismiss", initialUser);
             // Check service interaction as user 0 since RoR always runs as system user.
             runDeviceTestsAsUser("testCheckServiceInteraction", /* userId= */ 0);
         } finally {
             // Remove secure lock screens and tear down test app
-            runDeviceTestsAsUser("testTearDown", initialUser);
-
+            runTestTearDownForUsers(initialUser);
             deviceClearLskf();
         }
     }
 
     @Test
     public void resumeOnReboot_SingleUser_MultiClient_ClientASuccess() throws Exception {
-        assumeTrue("Device isn't at least S or has no lock screen", isSupportedSDevice());
-        assumeTrue("Device does not support file-based encryption", supportFileBasedEncryption());
-
         int[] users = prepareUsers(1);
         int initialUser = users[0];
 
@@ -341,22 +330,19 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
             deviceClearLskf(clientB);
             deviceRebootAndApply(clientA);
 
+            switchUser(initialUser);
             runDeviceTestsAsUser("testVerifyUnlockedAndDismiss", initialUser);
             // Check service interaction as user 0 since RoR always runs as system user.
             runDeviceTestsAsUser("testCheckServiceInteraction", /* userId= */ 0);
         } finally {
             // Remove secure lock screens and tear down test app
-            runDeviceTestsAsUser("testTearDown", initialUser);
-
+            runTestTearDownForUsers(initialUser);
             deviceClearLskf();
         }
     }
 
     @Test
     public void resumeOnReboot_SingleUser_MultiClient_ClientBSuccess() throws Exception {
-        assumeTrue("Device isn't at least S or has no lock screen", isSupportedSDevice());
-        assumeTrue("Device does not support file-based encryption", supportFileBasedEncryption());
-
         int[] users = prepareUsers(1);
         int initialUser = users[0];
 
@@ -380,13 +366,13 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
             deviceRequestLskf(clientB);
             deviceRebootAndApply(clientB);
 
+            switchUser(initialUser);
             runDeviceTestsAsUser("testVerifyUnlockedAndDismiss", initialUser);
             // Check service interaction as user 0 since RoR always runs as system user.
             runDeviceTestsAsUser("testCheckServiceInteraction", /* userId= */ 0);
         } finally {
             // Remove secure lock screens and tear down test app
-            runDeviceTestsAsUser("testTearDown", initialUser);
-
+            runTestTearDownForUsers(initialUser);
             deviceClearLskf();
         }
     }
@@ -406,14 +392,13 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
 
     private void deviceCleanupServerBasedParameter() throws Exception {
         getDevice().executeShellCommand("device_config put ota server_based_ror_enabled false");
-        String res = getDevice().executeShellCommand(
-                "device_config get ota server_based_ror_enabled");
+        String res =
+                getDevice().executeShellCommand("device_config get ota server_based_ror_enabled");
         if (res == null || !res.contains("false")) {
             fail("could not clean up server based ror");
         }
 
-        getDevice().executeShellCommand(
-                "cmd lock_settings set-resume-on-reboot-provider-package ");
+        getDevice().executeShellCommand("cmd lock_settings set-resume-on-reboot-provider-package ");
     }
 
     private void deviceSetup(int userId) throws Exception {
@@ -490,8 +475,9 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
 
     private boolean isLskfCapturedForClient(String clientName) throws Exception {
         Pattern pattern = Pattern.compile(".*LSKF capture status: (\\w+)");
-        String status = getDevice().executeShellCommand(
-                "cmd recovery is-lskf-captured " + clientName);
+        String cmd = "cmd recovery is-lskf-captured " + clientName;
+        String status = getDevice().executeShellCommand(cmd);
+        CLog.d("isLskfCapturedForClient(%s): command '%s' returned '%s'", clientName, cmd, status);
         Matcher matcher = pattern.matcher(status);
         if (!matcher.find()) {
             CLog.i(TAG, "is-lskf-captured isn't implemented on build, assuming captured");
@@ -506,22 +492,22 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
     }
 
     private void deviceRebootAndApply(String clientName) throws Exception {
-        CLog.d("deviceRebootAndApply(clientName=%s)", clientName);
+        var device = getDevice();
+        int currentUserBeforeReboot = device.getCurrentUser();
+        CLog.d(
+                "deviceRebootAndApply(clientName=%s): current user is %d",
+                clientName, currentUserBeforeReboot);
 
         verifyLskfCaptured(clientName);
         mBootCountTrackingRule.increaseExpectedBootCountDifference(1);
 
-        String res =
-                executeShellCommandWithLogging(
-                        "cmd recovery reboot-and-apply " + clientName + " cts-test");
+        String res = rebootWithCommand("cmd recovery reboot-and-apply %s cts-test", clientName);
         if (res != null && res.contains("Reboot and apply status: failure")) {
-            fail("could not call reboot-and-apply");
+            fail("could not call reboot-and-apply. Response was: " + res);
         }
+        CLog.d("After reboot, current user is %d", currentUserBeforeReboot);
 
-        getDevice().waitForDeviceNotAvailable(SHUTDOWN_TIME_MS);
-        getDevice().waitForDeviceOnline(120000);
-
-        waitForBootCompleted(getDevice());
+        waitForBootCompleted(device);
     }
 
     private void installTestPackages() throws Exception {
@@ -554,7 +540,7 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
                         String.format(
                                 Locale.ENGLISH,
                                 "Current user (%d) is not %d after switch (most likely switch"
-                                  + " failed because the current user is locked)",
+                                        + " failed because the current user is locked)",
                                 device.getCurrentUser(),
                                 userId),
                 USER_SWITCH_TIMEOUT_SECONDS,
@@ -592,20 +578,28 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
     private int getUserIdFromCreateUserCommandOutput(String commandOutput) {
         // Extract the id of the new user.
         String[] tokens = commandOutput.split("\\s+");
-        assertThat(commandOutput + " expected to have format \"Success: {USER_ID}\"",
-                tokens.length, greaterThan(0));
-        assertThat("Command output should start with \"Success\"" + commandOutput, tokens[0],
+        assertThat(
+                commandOutput + " expected to have format \"Success: {USER_ID}\"",
+                tokens.length,
+                greaterThan(0));
+        assertThat(
+                "Command output should start with \"Success\"" + commandOutput,
+                tokens[0],
                 is("Success:"));
         return Integer.parseInt(tokens[tokens.length - 1]);
     }
 
     private String getCreateManagedProfileCommandOutput(int parentUserId)
             throws DeviceNotAvailableException {
-        String command = "pm create-user --profileOf " + parentUserId + " --managed "
-                + "TestProfile_" + System.currentTimeMillis();
-        CLog.d("Starting command " + command);
+        String command =
+                "pm create-user --profileOf "
+                        + parentUserId
+                        + " --managed "
+                        + "TestProfile_"
+                        + System.currentTimeMillis();
+        CLog.d("Starting command %s", command);
         String commandOutput = getDevice().executeShellCommand(command);
-        CLog.d("Output for command " + command + ": " + commandOutput);
+        CLog.d("Output for command %s: %s", command, commandOutput);
         return commandOutput;
     }
 
@@ -614,16 +608,51 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
         Utils.runDeviceTests(getDevice(), PKG, CLASS, testMethodName, userId);
     }
 
-    private boolean isSupportedSDevice() throws Exception {
+    private void runTestTearDownForUsers(int... userIds) throws Exception {
+        int currentUserId = getDevice().getCurrentUser();
+        CLog.d(
+                "runTestTearDownForUsers(%s): current user is %d",
+                Arrays.toString(userIds), currentUserId);
+
+        // Unlock the screen for the current user first because the switching to another one while
+        // the current user is still locked may fail.
+        runDeviceTestsAsUser("testTearDown", currentUserId);
+
+        for (int userId : userIds) {
+            if (userId == currentUserId) {
+                continue;
+            }
+
+            switchUser(userId);
+            runDeviceTestsAsUser("testTearDown", userId);
+        }
+    }
+
+    private boolean isSupportedSDevice() throws DeviceNotAvailableException {
         // The following tests targets API level >= S.
-        boolean isAtleastS = ApiLevelUtil.isAfter(getDevice(), 30 /* BUILD.VERSION_CODES.R */)
-                || ApiLevelUtil.codenameEquals(getDevice(), "S");
+        boolean isAtleastS =
+                ApiLevelUtil.isAfter(getDevice(), 30 /* BUILD.VERSION_CODES.R */)
+                        || ApiLevelUtil.codenameEquals(getDevice(), "S");
 
         return isAtleastS && getDevice().hasFeature(FEATURE_SECURE_LOCK_SCREEN);
     }
 
-    private boolean supportFileBasedEncryption() throws Exception {
+    private boolean supportFileBasedEncryption() throws DeviceNotAvailableException {
         return "file".equals(getDevice().getProperty("ro.crypto.type"));
+    }
+
+    private void assumeHasManagedUsersFeature() throws DeviceNotAvailableException {
+        assumeTrue(
+                "Device doesn't support managed users",
+                getDevice().hasFeature("android.software.managed_users"));
+    }
+
+    private void assumeSupportedDevice() throws DeviceNotAvailableException {
+        assumeTrue("Device isn't at least S or has no lock screen", isSupportedSDevice());
+    }
+
+    private void assumeSupportsFBE() throws DeviceNotAvailableException {
+        assumeTrue("Device does not support file-based encryption", supportFileBasedEncryption());
     }
 
     private class InstallMultiple extends BaseInstallMultiple<InstallMultiple> {
@@ -644,16 +673,18 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
     private void unplugBattery() throws DeviceNotAvailableException {
         CommandResult result = getDevice().executeShellV2Command("cmd battery unplug");
         if (result.getStatus() != CommandStatus.SUCCESS) {
-            CLog.w("Could not set device to battery-unplugged state"
-                    + generateErrorStringFromCommandResult(result));
+            CLog.w(
+                    "Could not set device to battery-unplugged state"
+                            + generateErrorStringFromCommandResult(result));
         }
     }
 
     private void resetBatteryOverride() throws DeviceNotAvailableException {
         CommandResult result = getDevice().executeShellV2Command("cmd battery reset");
         if (result.getStatus() != CommandStatus.SUCCESS) {
-            fail("Could not reset device battery state override: "
-                    + generateErrorStringFromCommandResult(result));
+            fail(
+                    "Could not reset device battery state override: "
+                            + generateErrorStringFromCommandResult(result));
         }
     }
 
@@ -664,8 +695,12 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
 
         for (int userId : userIds) {
             CommandResult lockScreenDisabledResult =
-                    getDevice().executeShellV2Command(
-                            "locksettings get-disabled --old " + DEFAULT_PIN + " --user " + userId);
+                    getDevice()
+                            .executeShellV2Command(
+                                    "locksettings get-disabled --old "
+                                            + DEFAULT_PIN
+                                            + " --user "
+                                            + userId);
             if (lockScreenDisabledResult.getStatus() != CommandStatus.SUCCESS) {
                 CLog.w(
                         "Couldn't check whether there's already a PIN on the device for user %d:"
@@ -674,8 +709,12 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
             }
             if ("false".equals(lockScreenDisabledResult.getStdout().trim())) {
                 CommandResult unsetPinResult =
-                        getDevice().executeShellV2Command(
-                                "locksettings clear --old " + DEFAULT_PIN + " --user " + userId);
+                        getDevice()
+                                .executeShellV2Command(
+                                        "locksettings clear --old "
+                                                + DEFAULT_PIN
+                                                + " --user "
+                                                + userId);
                 if (unsetPinResult.getStatus() != CommandStatus.SUCCESS) {
                     CLog.w(
                             "Couldn't unset existing PIN on device for user %d (%s). Test might not"
@@ -687,8 +726,12 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
     }
 
     private static String generateErrorStringFromCommandResult(CommandResult result) {
-        return "Status code: " + result.getStatus() + ", Exit code: " + result.getExitCode()
-                + ", Error: " + result.getStderr();
+        return "Status code: "
+                + result.getStatus()
+                + ", Exit code: "
+                + result.getExitCode()
+                + ", Error: "
+                + result.getStderr();
     }
 
     private String executeShellCommandWithLogging(String command)
@@ -699,11 +742,35 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
         return result;
     }
 
-    private int[] prepareUsers(int users) throws DeviceNotAvailableException {
-        return Utils.prepareMultipleUsers(getDevice(), users);
+    @FormatMethod
+    private String rebootWithCommand(@FormatString String cmdFmt, @Nullable Object... cmdArgs)
+            throws DeviceNotAvailableException {
+        String command = String.format(cmdFmt, cmdArgs);
+        logAndDisplay("Rebooting with command: '%s'", command);
+        String response = getDevice().reboot(command, /* reason= */ null);
+        logAndDisplay("Response: '%s'", response);
+        return response;
     }
 
-    private void assumeSupportsMultiUser() {
-        assumeTrue("Device doesn't support multi-user", mSupportsMultiUser);
+    private int[] prepareUsers(int count) throws DeviceNotAvailableException {
+        int[] preparedUsers = Utils.prepareMultipleFullUsers(getDevice(), count);
+
+        Assert.assertTrue(
+                String.format(
+                        "Only %d users were prepared instead of %d", preparedUsers.length, count),
+                preparedUsers.length == count);
+
+        return preparedUsers;
+    }
+
+    private void assumeSupportsSecondaryUsers() {
+        assumeTrue("Device doesn't support multi-user", mSupportsSecondaryUsers);
+    }
+
+    private void assertNetworkConnectivity() throws DeviceNotAvailableException  {
+        HostSideTestUtils.waitUntil(
+                () -> "Resume on reboot needs network connectivity",
+                NETWORK_CONNECTIVITY_WAIT_MS,
+                () -> getDevice().checkConnectivity());
     }
 }

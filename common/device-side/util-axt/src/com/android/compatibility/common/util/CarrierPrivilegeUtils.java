@@ -36,6 +36,7 @@ import android.telephony.TelephonyManager;
 import android.util.Log;
 
 import java.security.MessageDigest;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
@@ -215,6 +216,60 @@ public final class CarrierPrivilegeUtils {
         return UiccUtil.bytesToHexString(certHash);
     }
 
+    /**
+     * Waits for the {@link CarrierPrivilegesTracker} (CPT) in the telephony framework to finish
+     * loading SIM rules and become ready to accept overrides.
+     *
+     * <p>After SIM insertion, CPT temporarily enters a transient state where rules are not loaded
+     * (returning {@link TelephonyManager#CARRIER_PRIVILEGE_STATUS_RULES_NOT_LOADED}). Any attempt
+     * to check or grant privileges during this window will fail. This method polls the privilege
+     * status until CPT is ready or the 5-second timeout is reached.
+     *
+     * @param c the context
+     * @param subId the subscription ID to check
+     * @param isShell {@code true} if the caller is the shell (to avoid overriding shell identity)
+     * @throws Exception if privilege check or sleep fails
+     */
+    private static void waitForCarrierPrivilegesTrackerReady(Context c, int subId, boolean isShell)
+            throws Exception {
+        TelephonyManager tm = getTelephonyManager(c, subId);
+        String pkgName = c.getOpPackageName();
+
+        Log.d(TAG, "Waiting for CarrierPrivilegesTracker to be ready on subId " + subId);
+
+        long limit = System.currentTimeMillis() + 5000; // 5 seconds timeout
+        int status = TelephonyManager.CARRIER_PRIVILEGE_STATUS_RULES_NOT_LOADED;
+
+        while (System.currentTimeMillis() < limit) {
+            // If the caller is shell, we must not adopt shell identity as it clobbers existing
+            // permissions
+            if (isShell) {
+                status = tm.checkCarrierPrivilegesForPackage(pkgName);
+            } else {
+                final TelephonyManager finalTm = tm;
+                status =
+                        runWithShellPermissionIdentity(
+                                () -> finalTm.checkCarrierPrivilegesForPackage(pkgName),
+                                Manifest.permission.READ_PRIVILEGED_PHONE_STATE);
+            }
+
+            // CPT is ready when it no longer returns RULES_NOT_LOADED (-1) or
+            // ERROR_LOADING_RULES (-2)
+            if (status != TelephonyManager.CARRIER_PRIVILEGE_STATUS_RULES_NOT_LOADED
+                    && status != TelephonyManager.CARRIER_PRIVILEGE_STATUS_ERROR_LOADING_RULES) {
+                Log.d(TAG, "CarrierPrivilegesTracker is ready. Status: " + status);
+                return;
+            }
+
+            // Sleep briefly to prevent busy-waiting and allow the telephony thread to process
+            // events
+            Thread.sleep(50);
+        }
+
+        Log.w(TAG, "Timed out waiting for CarrierPrivilegesTracker to be ready"
+                        + ". Current status: " + status);
+    }
+
     private static void changeCarrierPrivileges(
             Context c,
             int subId,
@@ -225,6 +280,8 @@ public final class CarrierPrivilegeUtils {
         if (!ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU)) {
             throw new IllegalStateException("CarrierPrivilegeUtils requires at least SDK 33");
         }
+
+        waitForCarrierPrivilegesTrackerReady(c, subId, isShell);
 
         if (hasCarrierPrivileges(c, subId) == gainCarrierPrivileges
                 && isCarrierServicePackage(c, subId, isShell) == overrideCarrierServicePackage) {
@@ -302,21 +359,31 @@ public final class CarrierPrivilegeUtils {
     /** Runs the provided action with the calling package granted carrier privileges. */
     public static void withCarrierPrivileges(Context c, int subId, ThrowingRunnable action)
             throws Exception {
+        withCarrierPrivileges(c, List.of(subId), action);
+    }
+
+    /** Runs the provided action with the calling package granted carrier privileges. */
+    public static void withCarrierPrivileges(
+            Context c, List<Integer> subIds, ThrowingRunnable action) throws Exception {
         try (NestedCallChecker checker = new NestedCallChecker()) {
-            changeCarrierPrivileges(
-                    c,
-                    subId,
-                    true /* gainCarrierPrivileges */,
-                    false /* overrideCarrierServicePackage */,
-                    false /* isShell */);
+            for (int subId : subIds) {
+                changeCarrierPrivileges(
+                        c,
+                        subId,
+                        true /* gainCarrierPrivileges */,
+                        false /* overrideCarrierServicePackage */,
+                        false /* isShell */);
+            }
             action.run();
         } finally {
+            for (int subId : subIds) {
             changeCarrierPrivileges(
                     c,
                     subId,
                     false /* gainCarrierPrivileges */,
                     false /* overrideCarrierServicePackage */,
                     false /* isShell */);
+            }
         }
     }
 
@@ -349,21 +416,31 @@ public final class CarrierPrivilegeUtils {
     /** Runs the provided action with the calling package granted carrier privileges. */
     public static <R> R withCarrierPrivileges(Context c, int subId, ThrowingSupplier<R> action)
             throws Exception {
+        return withCarrierPrivileges(c, List.of(subId), action);
+    }
+
+    /** Runs the provided action with the calling package granted carrier privileges. */
+    public static <R> R withCarrierPrivileges(
+            Context c, List<Integer> subIds, ThrowingSupplier<R> action) throws Exception {
         try (NestedCallChecker checker = new NestedCallChecker()) {
+            for (int subId : subIds) {
             changeCarrierPrivileges(
                     c,
                     subId,
                     true /* gainCarrierPrivileges */,
                     false /* overrideCarrierServicePackage */,
                     false /* isShell */);
+            }
             return action.get();
         } finally {
+            for (int subId : subIds) {
             changeCarrierPrivileges(
                     c,
                     subId,
                     false /* gainCarrierPrivileges */,
                     false /* overrideCarrierServicePackage */,
                     false /* isShell */);
+            }
         }
     }
 

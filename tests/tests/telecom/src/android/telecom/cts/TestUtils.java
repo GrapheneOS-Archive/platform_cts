@@ -24,6 +24,7 @@ import android.content.ComponentName;
 import android.content.ContentProviderOperation;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -46,7 +47,7 @@ import android.telecom.VideoProfile;
 import android.telephony.SubscriptionManager;
 import android.util.Log;
 
-import androidx.test.InstrumentationRegistry;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import junit.framework.AssertionFailedError;
 import junit.framework.TestCase;
@@ -81,7 +82,15 @@ public class TestUtils {
 
     // Non-final to allow modification by tests not in this package (e.g. permission-related
     // tests in the Telecom2 test package.
-    public static String PACKAGE = "android.telecom.cts";
+    public static String PACKAGE = getPackageName();
+
+    private static String getPackageName() {
+        try {
+            return InstrumentationRegistry.getInstrumentation().getTargetContext().getPackageName();
+        } catch (Throwable t) {
+            return "android.telecom.cts";
+        }
+    }
     public static String SELF_MANAGED_PACKAGE = "android.telecom.cts.selfmanagedcstestappone";
     // Note: Please add new test packages to the list below:
     public static List<String> TEST_PACKAGES;
@@ -92,7 +101,7 @@ public class TestUtils {
     }
     public static final String TEST_URI_SCHEME = "foobuzz";
     public static final String COMPONENT = "android.telecom.cts.CtsConnectionService";
-    public static final String INCALL_COMPONENT = "android.telecom.cts/.MockInCallService";
+    public static String INCALL_COMPONENT = PACKAGE + "/android.telecom.cts.MockInCallService";
     public static final String SELF_MANAGED_COMPONENT =
             "android.telecom.cts.CtsSelfManagedConnectionService";
     public static final String SELF_MANAGED_COMPONENT_1 =
@@ -198,7 +207,8 @@ public class TestUtils {
             .setAddress(Uri.parse("tel:555-TEST"))
             .setSubscriptionAddress(Uri.parse("tel:555-TEST"))
             .setCapabilities(PhoneAccount.CAPABILITY_CALL_PROVIDER |
-                    PhoneAccount.CAPABILITY_SIM_SUBSCRIPTION)
+                    PhoneAccount.CAPABILITY_SIM_SUBSCRIPTION |
+                    PhoneAccount.CAPABILITY_PLACE_EMERGENCY_CALLS)
             .setHighlightColor(Color.RED)
             .setShortDescription(SIM_ACCOUNT_LABEL)
             .addSupportedUriScheme(PhoneAccount.SCHEME_TEL)
@@ -276,7 +286,7 @@ public class TestUtils {
             .addSupportedUriScheme(PhoneAccount.SCHEME_VOICEMAIL)
             .build();
     public static final String REMOTE_ACCOUNT_LABEL = "CTSRemoteConnectionService";
-    public static final String SELF_MANAGED_ACCOUNT_LABEL = "android.telecom.cts";
+    public static final String SELF_MANAGED_ACCOUNT_LABEL = PACKAGE;
     public static final PhoneAccount TEST_SELF_MANAGED_PHONE_ACCOUNT_3 = PhoneAccount.builder(
             TEST_SELF_MANAGED_HANDLE_3, SELF_MANAGED_ACCOUNT_LABEL)
             .setAddress(Uri.fromParts(TEST_URI_SCHEME, "test@test.com", null))
@@ -680,7 +690,7 @@ public class TestUtils {
 
         boolean success;
         try {
-            success = lock.await(5000, TimeUnit.MILLISECONDS);
+            success = lock.await(WAIT_FOR_STATE_CHANGE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ie) {
             return false;
         }
@@ -730,7 +740,7 @@ public class TestUtils {
     }
     public static boolean hasBluetoothFeature() {
         try {
-            return InstrumentationRegistry.getContext().getPackageManager()
+            return InstrumentationRegistry.getInstrumentation().getContext().getPackageManager()
                     .hasSystemFeature(PackageManager.FEATURE_BLUETOOTH);
         } catch (Exception e) {
             return false;
@@ -738,7 +748,7 @@ public class TestUtils {
     }
     public static boolean hasAutomotiveFeature() {
         try {
-            return InstrumentationRegistry.getContext().getPackageManager()
+            return InstrumentationRegistry.getInstrumentation().getContext().getPackageManager()
                     .hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE);
         } catch (Exception e) {
             return false;
@@ -747,7 +757,7 @@ public class TestUtils {
 
     public static boolean hasWatchFeature() {
         try {
-            return InstrumentationRegistry.getContext().getPackageManager()
+            return InstrumentationRegistry.getInstrumentation().getContext().getPackageManager()
                     .hasSystemFeature(PackageManager.FEATURE_WATCH);
         } catch (Exception e) {
             return false;
@@ -1180,5 +1190,29 @@ public class TestUtils {
             String packageName, String component, int userId) {
         return new PhoneAccountHandle(new ComponentName(packageName, component),
                 getRandomUuid(random).toString(), UserHandle.of(userId));
+    }
+
+    public static <T extends android.os.Parcelable> T getParcelableExtra(Intent intent, String name, Class<T> clazz) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return intent.getParcelableExtra(name, clazz);
+        } else {
+            return intent.getParcelableExtra(name);
+        }
+    }
+
+    public static <T extends android.os.Parcelable> T getParcelable(Bundle bundle, String name, Class<T> clazz) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return bundle.getParcelable(name, clazz);
+        } else {
+            return bundle.getParcelable(name);
+        }
+    }
+
+    public static <T extends android.os.Parcelable> List<T> getParcelableArrayList(Bundle bundle, String name, Class<? extends T> clazz) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return bundle.getParcelableArrayList(name, clazz);
+        } else {
+            return (List<T>) bundle.getParcelableArrayList(name);
+        }
     }
 }

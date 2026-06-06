@@ -52,7 +52,6 @@ object Components : ComponentsProvider() {
     @JvmField val LAUNCHING_ACTIVITY = component("LaunchingActivity")
     @JvmField val LOG_CONFIGURATION_ACTIVITY = component("LogConfigurationActivity")
     @JvmField val MOVE_TASK_TO_BACK_ACTIVITY = component("MoveTaskToBackActivity")
-    @JvmField val MOVE_TASK_TO_BOUNDS_ACTIVITY = component("MoveTaskToBoundsActivity")
     @JvmField val MULTI_WINDOW_FULLSCREEN_ACTIVITY = component("MultiWindowFullscreenActivity")
     @JvmField val NIGHT_MODE_ACTIVITY = component("NightModeActivity")
     @JvmField val NO_DISPLAY_ACTIVITY = component("NoDisplayActivity")
@@ -70,6 +69,8 @@ object Components : ComponentsProvider() {
     @JvmField val LAUNCH_INTO_PIP_HOST_ACTIVITY = component("LaunchIntoPipHostActivity")
     @JvmField val LAUNCH_INTO_PIP_CONTAINER_ACTIVITY = component("LaunchIntoPipContainerActivity")
     @JvmField val PORTRAIT_ORIENTATION_ACTIVITY = component("PortraitOrientationActivity")
+    @JvmField val RECREATE_ON_KEYBOARD_CHANGE_ACTIVITY = component("RecreateOnKeyboardChangeActivity")
+    @JvmField val RECREATE_ON_NAVIGATION_CHANGE_ACTIVITY = component("RecreateOnNavigationChangeActivity")
     @JvmField val RECURSIVE_ACTIVITY = component("RecursiveActivity")
     @JvmField val REPORT_FULLY_DRAWN_ACTIVITY = component("ReportFullyDrawnActivity")
     @JvmField val RESIZEABLE_ACTIVITY = component("ResizeableActivity")
@@ -115,6 +116,10 @@ object Components : ComponentsProvider() {
     @JvmField
     val SHOW_WHEN_LOCKED_WITH_DIALOG_NO_PREVIEW_ACTIVITY =
         component("ShowWhenLockedWithDialogNoPreviewActivity")
+    @JvmField val TASK_MOVE_TEST_ACTIVITY = component("TaskMoveTestActivity")
+    @JvmField val PINNED_WINDOWING_LAYER_ACTIVITY = component("PinnedWindowingLayerActivity")
+    @JvmField val TRANSPARENT_ACTIVITY = component("TransparentActivity")
+    @JvmField val MOVABLE_TASK_TRAMPOLINE_ACTIVITY = component("MovableTaskTrampolineActivity")
 
     @JvmField val TEST_ACTIVITY = component("TestActivity")
     @JvmField val TOP_ACTIVITY = component("TopActivity")
@@ -209,6 +214,8 @@ object Components : ComponentsProvider() {
     @JvmField val KEEP_CLEAR_RECTS_ACTIVITY = component("KeepClearRectsActivity")
 
     @JvmField val KEEP_CLEAR_RECTS_ACTIVITY2 = component("KeepClearRectsActivity2")
+
+    @JvmField val RELAUNCH_INTENT_EXTRA_ACTIVITY = component("RelaunchIntentExtraActivity")
 
     /** The keys are used for [TestJournalProvider] when testing starting window. */
     object TestStartingWindowKeys {
@@ -401,11 +408,6 @@ object Components : ComponentsProvider() {
         // with the value.
         const val ACTION_UPDATE_PIP_STATE = "android.server.wm.app.PipActivity.update_pip_state"
 
-        // Intent action that this activity dynamically registers to enter picture-in-picture
-        // then wait for the onPictureInPictureUiStateChanged callback.
-        const val ACTION_ENTER_PIP_AND_WAIT_FOR_UI_STATE =
-            "android.server.wm.app.PipActivity.enter_pip_and_wait_for_ui_state"
-
         // Intent action that this activity dynamically registers to set requested orientation.
         // Will apply the orientation to the value set in the EXTRA_FIXED_ORIENTATION extra.
         const val ACTION_SET_REQUESTED_ORIENTATION =
@@ -536,9 +538,6 @@ object Components : ComponentsProvider() {
         // Result key for obtaining the PictureInPictureUiState#isStashed result
         const val UI_STATE_STASHED_RESULT = "ui_state_stashed_result"
 
-        // Result key for obtaining the PictureInPictureUiState#isEnteringPip result
-        const val UI_STATE_ENTERING_PIP_RESULT = "ui_state_entering_result"
-
         // Result key for obtaining the Activity#isInPictureInPictureMode result
         const val IS_IN_PIP_MODE_RESULT = "is_in_pip_mode_result"
     }
@@ -666,19 +665,49 @@ object Components : ComponentsProvider() {
         const val EXTRA_ENABLE_WALLPAPER_TOUCH = "enable_wallpaper_touch"
     }
 
-    object MoveTaskToBoundsActivity {
-        const val ACTION_CHECK_IS_TASK_MOVE_ALLOWED = "action_check_is_task_move_allowed"
+    object TaskMoveTestActivity {
         const val ACTION_NOTIFY_TASK_MOVE_REQUEST_RESULT =
                 "action_notify_task_move_request_result"
-        const val ACTION_NOTIFY_TASK_MOVE_ALLOWED_RESULT =
-                "action_notify_task_move_allowed_result"
+        const val ACTION_NOTIFY_START_ACTIVITY_WITH_MOVABLE_FLAG_RESULT =
+                "action_notify_start_activity_with_movable_flag_result"
         const val ACTION_REQUEST_TASK_MOVE = "action_request_task_move"
+        const val ACTION_START_ACTIVITY_WITH_MOVABLE_FLAG =
+                "action_start_activity_with_movable_flag"
         const val EXTRA_BOUNDS_KEY = "extra_bounds_key"
         const val EXTRA_DISPLAY_ID_KEY = "extra_display_id_key"
         const val EXTRA_EXCEPTION_KEY = "extra_exception_key"
         const val EXTRA_SYNC_EXCEPTION_KEY = "extra_sync_exception_key"
-        const val EXTRA_TASK_MOVE_ALLOWED_RESULT =
-                "extra_task_move_allowed_result"
+    }
+
+    object PinnedWindowingLayerActivity {
+        const val ACTION_REQUEST_WINDOWING_LAYER = "action_request_windowing_layer"
+        const val ACTION_REQUEST_WINDOWING_LAYER_RESULT = "action_request_windowing_layer_result"
+        const val ACTION_RELAUNCH_AS_RESIZABLE = "action_relaunch_as_resizable"
+        const val ACTION_RELAUNCH_AS_RESIZABLE_RESULT = "action_relaunch_as_resizable_result"
+        const val ACTION_REQUEST_TASK_MOVE = "action_request_task_move"
+        const val ACTION_TASK_MOVE_RESULT = "action_task_move_result"
+        const val ACTION_ACTIVITY_FINISHED = "action_activity_finished"
+        const val EXTRA_WINDOWING_LAYER_TYPE = "extra_windowing_layer_type"
+        const val EXTRA_RESULT_SUCCESS = "extra_action_result"
+        const val EXTRA_RESULT_DETAILS = "extra_action_result_details"
+        const val EXTRA_BOUNDS = "extra_bounds"
+        const val EXTRA_EXCEPTION = "extra_action_exception"
+    }
+
+    object MovableTaskTrampolineActivity {
+        const val ACTION_NOTIFY_START_ACTIVITY_WITH_MOVABLE_FLAG_RESULT =
+                "action_notify_start_activity_with_movable_flag_result"
+        const val ACTION_START_ACTIVITY_WITH_MOVABLE_FLAG =
+                "action_start_activity_with_movable_flag"
+        const val EXTRA_DISPLAY_ID_KEY = "extra_display_id_key"
+        const val EXTRA_SYNC_EXCEPTION_KEY = "extra_sync_exception_key"
+        const val EXTRA_ACTIVITY_NAME_KEY = "extra_activity_name_key"
+    }
+
+    object RelaunchIntentExtraActivity {
+        @JvmField
+        val RELAUNCH_TARGET_ACTIVITY = RESIZEABLE_ACTIVITY
+        const val EXTRA_IMAGE = "extra_image_bitmap"
     }
 
     @JvmStatic fun getPackageName() = packageName

@@ -42,6 +42,7 @@ import android.view.Surface;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.android.compatibility.common.util.ApiTest;
+import com.android.compatibility.common.util.FrameworkSpecificTest;
 import com.android.compatibility.common.util.Preconditions;
 
 import org.junit.After;
@@ -94,6 +95,7 @@ import java.util.concurrent.atomic.AtomicReference;
         "android.media.MediaMuxer#writeSampleData",
         "android.media.MediaMuxer#release"})
 @TargetApi(18)
+@FrameworkSpecificTest
 @AppModeFull(reason = "Instant apps cannot access the SD card")
 @RunWith(AndroidJUnit4.class)
 public class ExtractDecodeEditEncodeMuxTest extends MediaTestBase {

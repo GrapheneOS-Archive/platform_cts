@@ -20,6 +20,8 @@
     <option name="config-descriptor:metadata" key="parameter" value="instant_app" />
     <!-- WebView based tests for the SDK sandbox are already separately tested -->
     <option name="config-descriptor:metadata" key="parameter" value="not_run_on_sdk_sandbox" />
+    <!-- Tests in this module will only be executed for a single foldable configuration -->
+    <option name="config-descriptor:metadata" key="parameter" value="no_foldable_states" />
 
     <option name="config-descriptor:metadata" key="parameter" value="multi_abi" />
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user" />
@@ -37,6 +39,10 @@
         <option name="run-command" value="svc power stayon true" />
         <option name="run-command" value="input keyevent MENU" />
         <option name="run-command" value="input keyevent HOME" />
+
+        <!-- Ensure consistent Intent launch by overriding device provision. This is necessary for
+        text classifier support (WebViewTest#testSetCustomTextClassifier). -->
+        <option name="run-command" value="settings put global device_provisioned 1" />
     </target_preparer>
     <target_preparer class="android.webkit.cts.preconditions.WebViewVersionPreparer" />
     <test class="com.android.tradefed.testtype.AndroidJUnitTest" >

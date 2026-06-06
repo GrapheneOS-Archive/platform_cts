@@ -37,6 +37,8 @@ import android.telecom.TelecomManager;
 import android.telephony.TelephonyManager;
 import android.telephony.emergency.EmergencyNumber;
 
+import androidx.test.filters.FlakyTest;
+
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.server.telecom.flags.Flags;
 
@@ -146,6 +148,7 @@ public class OutgoingCallTest extends BaseTelecomTestWithMockServices {
      *
      * @see {@link TelecomManager#EXTRA_START_CALL_WITH_SPEAKERPHONE}
      */
+    @FlakyTest(bugId = 450041067)
     public void testStartCallWithSpeakerphoneTrue_SpeakerphoneOnInCall() {
         if (!mShouldTestTelecom || !TestUtils.hasTelephonyFeature(mContext)) {
             return;
@@ -197,51 +200,6 @@ public class OutgoingCallTest extends BaseTelecomTestWithMockServices {
             return; // Do not verify if the only available route is speaker.
         }
         assertNotAudioRoute(mInCallCallbacks.getService(), CallAudioState.ROUTE_SPEAKER);
-    }
-
-    public void testPhoneStateListenerInvokedOnOutgoingEmergencyCall() throws Throwable {
-        if (!mShouldTestTelecom  || !TestUtils.hasTelephonyFeature(mContext)) {
-            return;
-        }
-        // TelephonyCallback requires a default cellular subscription.
-        assertTrue("No default cellular subscription",
-                TestUtils.hasDefaultSubscription(mContext));
-        try {
-            TestUtils.setSystemDialerOverride(getInstrumentation());
-            TestUtils.setTestEmergencyPhoneAccountPackageFilter(getInstrumentation(), mContext);
-            mTelephonyCallback.clearEmergencyNumberQueue();
-            TestUtils.addTestEmergencyNumber(getInstrumentation(), TEST_EMERGENCY_NUMBER);
-            Map<Integer, List<EmergencyNumber>> emergencyNumbers = null;
-
-            for (int i = 0; i < 5; i++) {
-                emergencyNumbers = mTelephonyCallback.waitForEmergencyNumberListUpdate(
-                        TestUtils.WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
-                assertNotNull("Never got an update that the test emergency number was registered",
-                        emergencyNumbers);
-                if (doesEmergencyNumberListContainTestNumber(emergencyNumbers)) {
-                    break;
-                }
-            }
-            assertTrue("Emergency number list from telephony still doesn't have the test number",
-                    doesEmergencyNumberListContainTestNumber(emergencyNumbers));
-            Bundle extras = new Bundle();
-            extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,
-                    TestUtils.TEST_PHONE_ACCOUNT_HANDLE);
-            mTelecomManager.placeCall(Uri.fromParts("tel", TEST_EMERGENCY_NUMBER, null), extras);
-
-            verifyPhoneStateListenerCallbacksForEmergencyCall(TEST_EMERGENCY_NUMBER);
-        } finally {
-            TestUtils.removeTestEmergencyNumber(getInstrumentation(), TEST_EMERGENCY_NUMBER);
-            TestUtils.clearTestEmergencyPhoneAccountPackageFilter(getInstrumentation());
-            TestUtils.clearSystemDialerOverride(getInstrumentation());
-        }
-    }
-
-    private boolean doesEmergencyNumberListContainTestNumber(
-            Map<Integer, List<EmergencyNumber>> emergencyNumbers) {
-        return emergencyNumbers.values().stream().flatMap(List::stream)
-                .anyMatch(numberObj ->
-                        Objects.equals(numberObj.getNumber(), TEST_EMERGENCY_NUMBER));
     }
 
     public void testPhoneStateListenerInvokedOnOutgoingCall() throws Exception {

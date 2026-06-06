@@ -39,15 +39,18 @@ import com.android.bedstead.enterprise.annotations.EnsureDoesNotHaveUserRestrict
 import com.android.bedstead.enterprise.annotations.EnsureHasUserRestriction;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnAdditionalUserWithInitialUserController;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnUserController;
+import com.android.bedstead.enterprise.policies.DisallowPrinting;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireFeature;
-import com.android.bedstead.harrier.policies.DisallowPrinting;
 import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.ApiTest;
 
 import org.junit.ClassRule;
+import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -82,18 +85,11 @@ public final class PrintingTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_PRINTING")
     public void addUserRestriction_disallowPrinting_cannotSet_throwsException() {
-        try {
+        try (CleanUpDisallowPrintingResource cleanUpResource =
+                     new CleanUpDisallowPrintingResource()) {
             assertThrows(SecurityException.class,
                     () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
                             dpc(sDeviceState).componentName(), DISALLOW_PRINTING));
-        } finally {
-            try {
-                dpc(sDeviceState).devicePolicyManager()
-                        .clearUserRestriction(dpc(sDeviceState).componentName(),
-                                DISALLOW_PRINTING);
-            } catch (Exception e) {
-                // Expected
-            }
         }
     }
 
@@ -101,20 +97,13 @@ public final class PrintingTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_PRINTING")
     public void addUserRestriction_disallowPrinting_isSet() {
-        try {
+        try (CleanUpDisallowPrintingResource cleanUpResource =
+                     new CleanUpDisallowPrintingResource()) {
             dpc(sDeviceState).devicePolicyManager().addUserRestriction(
                     dpc(sDeviceState).componentName(), DISALLOW_PRINTING);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_PRINTING))
                     .isTrue();
-        } finally {
-            try {
-                dpc(sDeviceState).devicePolicyManager()
-                        .clearUserRestriction(dpc(sDeviceState).componentName(),
-                                DISALLOW_PRINTING);
-            } catch (Exception e) {
-                // Expected
-            }
         }
     }
 
@@ -122,20 +111,49 @@ public final class PrintingTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_PRINTING")
     public void addUserRestriction_disallowPrinting_isNotSet() {
-        try {
+        try (CleanUpDisallowPrintingResource cleanUpResource =
+                     new CleanUpDisallowPrintingResource()) {
             dpc(sDeviceState).devicePolicyManager().addUserRestriction(
                     dpc(sDeviceState).componentName(), DISALLOW_PRINTING);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_PRINTING))
                     .isFalse();
-        } finally {
-            try {
-                dpc(sDeviceState).devicePolicyManager()
-                        .clearUserRestriction(dpc(sDeviceState).componentName(),
-                                DISALLOW_PRINTING);
-            } catch (Exception e) {
-                // Expected
-            }
+        }
+    }
+
+    @IncludeRunOnUserController
+    @Ignore(
+            "b/461439459 Re-enable once either the feature flag is added or tests are moved to"
+                    + "a different suite.")
+    @ApiTest(apis = "android.os.UserManager#DISALLOW_PRINTING")
+    @Test
+    public void addUserRestriction_disallowPrinting_multiUserManagement_isSet() {
+        try (CleanUpDisallowPrintingResource cleanUpResource =
+                new CleanUpDisallowPrintingResource()) {
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_PRINTING);
+
+            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_PRINTING))
+                    .isTrue();
+        }
+    }
+
+    @IncludeRunOnAdditionalUserWithInitialUserController
+    @Ignore(
+            "b/461439459 Re-enable once either the feature flag is added or tests are moved to"
+                    + "a different suite.")
+    @ApiTest(apis = "android.os.UserManager#DISALLOW_PRINTING")
+    @Test
+    public void addUserRestriction_disallowPrinting_multiUserManagement_isNotSet() {
+        try (CleanUpDisallowPrintingResource cleanUpResource =
+                new CleanUpDisallowPrintingResource()) {
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_PRINTING);
+
+            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_PRINTING))
+                    .isFalse();
         }
     }
 
@@ -161,5 +179,18 @@ public final class PrintingTest {
                         .print(PRINT_NAME, PRINT_DOCUMENT_ADAPTER, /* attributes= */ null));
 
         assertThat(printJob).isNotNull();
+    }
+
+    private static class CleanUpDisallowPrintingResource implements AutoCloseable {
+        @Override
+        public void close() {
+            try {
+                dpc(sDeviceState).devicePolicyManager()
+                        .clearUserRestriction(dpc(sDeviceState).componentName(),
+                                DISALLOW_PRINTING);
+            } catch (Exception e) {
+                // Expected
+            }
+        }
     }
 }

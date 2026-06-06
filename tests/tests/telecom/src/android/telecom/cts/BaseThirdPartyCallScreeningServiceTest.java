@@ -364,12 +364,16 @@ public abstract class BaseThirdPartyCallScreeningServiceTest
         extras.putParcelable(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS, testNumber);
         mTelecomManager.addNewIncomingCall(TestUtils.TEST_PHONE_ACCOUNT_HANDLE, extras);
 
-        // Wait until the new incoming call is processed.
-        waitOnAllHandlers(getInstrumentation());
-
         if (disconnectImmediately) {
+            // Wait until the new incoming call is processed and added to MockInCallService.
+            if (!mInCallCallbacks.lock.tryAcquire(ASYNC_TIMEOUT, TimeUnit.MILLISECONDS)) {
+                fail("Call was not added to MockInCallService within timeout");
+            }
             // Disconnect the call
             disconnectAllCalls();
+        } else {
+            // Wait until the new incoming call is processed.
+            waitOnAllHandlers(getInstrumentation());
         }
 
         // Wait for the content observer to report that we have gotten a new call log entry.
@@ -509,7 +513,7 @@ public abstract class BaseThirdPartyCallScreeningServiceTest
                     }
                 },
                 5000,
-                "mCallScreeningControl is null which means onServiceConnected was never" +
-                 "called");
+                "mCallScreeningControl is null which means onServiceConnected was never "
+                        + "called");
     }
 }

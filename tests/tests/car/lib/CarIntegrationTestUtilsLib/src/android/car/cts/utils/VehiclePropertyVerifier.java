@@ -29,6 +29,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assume.assumeThat;
 import static org.junit.Assume.assumeTrue;
 
+import android.car.Car;
 import android.car.VehicleAreaDoor;
 import android.car.VehicleAreaMirror;
 import android.car.VehicleAreaSeat;
@@ -38,7 +39,6 @@ import android.car.VehicleAreaWindow;
 import android.car.VehiclePropertyIds;
 import android.car.VehiclePropertyType;
 import android.car.feature.Flags;
-import android.car.hardware.CarHvacFanDirection;
 import android.car.hardware.CarPropertyConfig;
 import android.car.hardware.CarPropertyValue;
 import android.car.hardware.property.AreaIdConfig;
@@ -52,8 +52,10 @@ import android.car.hardware.property.CarPropertyManager.SetPropertyCallback;
 import android.car.hardware.property.CarPropertyManager.SetPropertyRequest;
 import android.car.hardware.property.CarPropertyManager.SetPropertyResult;
 import android.car.hardware.property.CarPropertyManager.SupportedValuesChangeCallback;
+import android.car.hardware.property.DetailedErrorCode;
 import android.car.hardware.property.ErrorState;
 import android.car.hardware.property.MinMaxSupportedValue;
+import android.car.hardware.property.PropertyAccessDeniedSecurityException;
 import android.car.hardware.property.PropertyNotAvailableAndRetryException;
 import android.car.hardware.property.PropertyNotAvailableErrorCode;
 import android.car.hardware.property.PropertyNotAvailableException;
@@ -61,6 +63,8 @@ import android.car.hardware.property.Subscription;
 import android.content.Context;
 import android.os.Build;
 import android.os.SystemClock;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.platform.test.flag.util.FlagReadException;
 import android.util.ArrayMap;
 import android.util.ArraySet;
 import android.util.Log;
@@ -68,7 +72,6 @@ import android.util.SparseArray;
 import android.util.SparseIntArray;
 
 import androidx.annotation.Nullable;
-import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.permissions.PermissionContext;
@@ -76,6 +79,7 @@ import com.android.internal.annotations.GuardedBy;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
+import com.google.common.collect.Range;
 import com.google.common.collect.Sets;
 
 import org.hamcrest.Matchers;
@@ -92,6 +96,8 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -207,6 +213,8 @@ public class VehiclePropertyVerifier<T> {
     private static final float FLOAT_INEQUALITY_THRESHOLD = 0.00001f;
     private static final int VENDOR_ERROR_CODE_MINIMUM_VALUE = 0x0;
     private static final int VENDOR_ERROR_CODE_MAXIMUM_VALUE = 0xffff;
+    private static final int PROPERTY_VENDOR_STATUS_MINIMUM_VALUE = 0x0;
+    private static final int PROPERTY_VENDOR_STATUS_MAXIMUM_VALUE = 0xffff;
     private static final int SET_PROPERTY_CALLBACK_TIMEOUT_SEC = 5;
     private static final long CPM_ACTION_DELAY_MS = 20;
     private static final Object sLock = new Object();
@@ -262,15 +270,37 @@ public class VehiclePropertyVerifier<T> {
                     PropertyNotAvailableErrorCode.NOT_AVAILABLE_SPEED_HIGH,
                     PropertyNotAvailableErrorCode.NOT_AVAILABLE_POOR_VISIBILITY,
                     PropertyNotAvailableErrorCode.NOT_AVAILABLE_SAFETY);
-    private static final boolean CAR_PROPERTY_SUPPORTED_VALUE_FLAG =
-            isAtLeastB() && Flags.carPropertySupportedValue();
-    private static final List<Integer> VALID_CAR_PROPERTY_VALUE_STATUSES =
-            Arrays.asList(
+    private static final ImmutableSet<Integer> ASYNC_GENERAL_ERROR_CODES =
+            ImmutableSet.of(
+                    CarPropertyManager.STATUS_ERROR_INTERNAL_ERROR,
+                    CarPropertyManager.STATUS_ERROR_NOT_AVAILABLE,
+                    CarPropertyManager.STATUS_ERROR_TIMEOUT);
+    private static final ImmutableSet<Integer> ASYNC_DETAILED_ERROR_CODES =
+            ImmutableSet.of(
+                    DetailedErrorCode.NO_DETAILED_ERROR_CODE,
+                    DetailedErrorCode.NOT_AVAILABLE_DISABLED,
+                    DetailedErrorCode.NOT_AVAILABLE_SPEED_LOW,
+                    DetailedErrorCode.NOT_AVAILABLE_SPEED_HIGH,
+                    DetailedErrorCode.NOT_AVAILABLE_POOR_VISIBILITY,
+                    DetailedErrorCode.NOT_AVAILABLE_SAFETY);
+    private static final ImmutableSet<Integer> VALID_CAR_PROPERTY_VALUE_STATUSES_BEFORE_C =
+            ImmutableSet.of(
                     CarPropertyValue.STATUS_AVAILABLE,
                     CarPropertyValue.STATUS_UNAVAILABLE,
                     CarPropertyValue.STATUS_ERROR);
-    private static final List<Integer> VALID_SET_ERROR_CODES =
-            Arrays.asList(
+    private static final ImmutableSet<Integer> VALID_CAR_PROPERTY_VALUE_STATUSES =
+            ImmutableSet.of(
+                    CarPropertyValue.STATUS_AVAILABLE,
+                    CarPropertyValue.STATUS_NOT_AVAILABLE_GENERAL,
+                    CarPropertyValue.STATUS_ERROR,
+                    CarPropertyValue.STATUS_NOT_AVAILABLE_DISABLED,
+                    CarPropertyValue.STATUS_NOT_AVAILABLE_SPEED_LOW,
+                    CarPropertyValue.STATUS_NOT_AVAILABLE_SPEED_HIGH,
+                    CarPropertyValue.STATUS_NOT_AVAILABLE_POOR_VISIBILITY,
+                    CarPropertyValue.STATUS_NOT_AVAILABLE_SAFETY,
+                    CarPropertyValue.STATUS_NOT_AVAILABLE_SUBSYSTEM_NOT_CONNECTED);
+    private static final ImmutableSet<Integer> VALID_SET_ERROR_CODES =
+            ImmutableSet.of(
                     CarPropertyManager.CAR_SET_PROPERTY_ERROR_CODE_TRY_AGAIN,
                     CarPropertyManager.CAR_SET_PROPERTY_ERROR_CODE_INVALID_ARG,
                     CarPropertyManager.CAR_SET_PROPERTY_ERROR_CODE_PROPERTY_NOT_AVAILABLE,
@@ -296,8 +326,9 @@ public class VehiclePropertyVerifier<T> {
     private static SparseArray<CarPropertyConfig<?>> sCachedCarPropertyConfigs =
             new SparseArray<>();
 
-    private final Context mContext =
-            InstrumentationRegistry.getInstrumentation().getTargetContext();
+    private static final Context sContext = TestApis.context().instrumentedContext();
+    private static final DeviceFlagsValueProvider sFlagsValueProvider =
+            new DeviceFlagsValueProvider();
     private final CarPropertyManager mCarPropertyManager;
     private final int mPropertyId;
     private final String mPropertyName;
@@ -322,12 +353,17 @@ public class VehiclePropertyVerifier<T> {
     private final boolean mRequireMinMaxValues;
     private final boolean mRequireMinValuesToBeZero;
     private final boolean mRequireZeroToBeContainedInMinMaxRanges;
+    private final Optional<Range<Comparable>> mAllowableMinRange;
+    private final Optional<Range<Comparable>> mAllowableMaxRange;
     private final boolean mPossiblyDependentOnHvacPowerOn;
     private final boolean mVerifyErrorStates;
     // Delay to wait for power state to propagate to dependent properties.
     private final int mPowerPropagationDelayMs;
     private final ImmutableSet<String> mReadPermissions;
     private final ImmutableList<ImmutableSet<String>> mWritePermissions;
+    private final Optional<SupportedValuesGenerator<T>> mSupportedValuesGenerator;
+    private final Optional<Predicate<VerifierContext>> mPropertyImplementedIf;
+    private final String mPropertyImplementedIfMessage;
     private final VerifierContext mVerifierContext;
     private final List<Integer> mStoredProperties = new ArrayList<>();
 
@@ -357,11 +393,16 @@ public class VehiclePropertyVerifier<T> {
             boolean requireMinMaxValues,
             boolean requireMinValuesToBeZero,
             boolean requireZeroToBeContainedInMinMaxRanges,
+            Optional<Range<Comparable>> allowableMinRange,
+            Optional<Range<Comparable>> allowableMaxRange,
             boolean possiblyDependentOnHvacPowerOn,
             boolean verifyErrorStates,
             int powerPropagationDelayMs,
             ImmutableSet<String> readPermissions,
-            ImmutableList<ImmutableSet<String>> writePermissions) {
+            ImmutableList<ImmutableSet<String>> writePermissions,
+            Optional<SupportedValuesGenerator<T>> supportedValuesGenerator,
+            Optional<Predicate<VerifierContext>> propertyImplementedIf,
+            String propertyImplementedIfMessage) {
         assertWithMessage("Must set car property manager").that(carPropertyManager).isNotNull();
         mCarPropertyManager = carPropertyManager;
         mPropertyId = propertyId;
@@ -387,11 +428,16 @@ public class VehiclePropertyVerifier<T> {
         mRequireMinMaxValues = requireMinMaxValues;
         mRequireMinValuesToBeZero = requireMinValuesToBeZero;
         mRequireZeroToBeContainedInMinMaxRanges = requireZeroToBeContainedInMinMaxRanges;
+        mAllowableMinRange = allowableMinRange;
+        mAllowableMaxRange = allowableMaxRange;
         mPossiblyDependentOnHvacPowerOn = possiblyDependentOnHvacPowerOn;
         mVerifyErrorStates = verifyErrorStates;
         mPowerPropagationDelayMs = powerPropagationDelayMs;
         mReadPermissions = readPermissions;
         mWritePermissions = writePermissions;
+        mSupportedValuesGenerator = supportedValuesGenerator;
+        mPropertyImplementedIf = propertyImplementedIf;
+        mPropertyImplementedIfMessage = propertyImplementedIfMessage;
         mPropertyToAreaIdValues = new SparseArray<>();
         mVerifierContext = new VerifierContext(carPropertyManager);
     }
@@ -759,6 +805,13 @@ public class VehiclePropertyVerifier<T> {
                         }
                     }
 
+                    if (mPropertyImplementedIf.isPresent()
+                            && !mPropertyImplementedIf.get().test(mVerifierContext)) {
+                        assertWithMessage(mPropertyImplementedIfMessage)
+                                .that(isSupported())
+                                .isFalse();
+                    }
+
                     if (mRequiredProperty) {
                         assertWithMessage("Must support " + mPropertyName)
                                 .that(isSupported())
@@ -840,7 +893,7 @@ public class VehiclePropertyVerifier<T> {
         for (ImmutableSet<String> writePermissionSet : writePermissions) {
             boolean result = true;
             for (String permission : writePermissionSet) {
-                if (mContext.checkSelfPermission(permission) != PERMISSION_GRANTED) {
+                if (sContext.checkSelfPermission(permission) != PERMISSION_GRANTED) {
                     result = false;
                     break;
                 }
@@ -926,17 +979,17 @@ public class VehiclePropertyVerifier<T> {
                         }
 
                         if (step.equals(STEP_VERIFY_READ_APIS_GET_MIN_MAX_SUPPORTED_VALUE)
-                                && CAR_PROPERTY_SUPPORTED_VALUE_FLAG) {
+                                && isAtLeastB()) {
                             verifyGetMinMaxSupportedValue();
                         }
 
                         if (step.equals(STEP_VERIFY_READ_APIS_GET_SUPPORTED_VALUES_LIST)
-                                && CAR_PROPERTY_SUPPORTED_VALUE_FLAG) {
+                                && isAtLeastB()) {
                             verifyGetSupportedValuesList();
                         }
 
                         if (step.equals(STEP_VERIFY_READ_APIS_REG_UNREG_SUPPORTED_VALUES_CHANGE)
-                                && CAR_PROPERTY_SUPPORTED_VALUE_FLAG) {
+                                && isAtLeastB()) {
                             verifyRegisterUnregisterSupportedValuesChangeCallback();
                         }
 
@@ -980,7 +1033,7 @@ public class VehiclePropertyVerifier<T> {
 
     private boolean hasReadPermissions(ImmutableSet<String> allReadPermissions) {
         for (String permission : allReadPermissions) {
-            if (mContext.checkSelfPermission(permission) == PERMISSION_GRANTED) {
+            if (sContext.checkSelfPermission(permission) == PERMISSION_GRANTED) {
                 return true;
             }
         }
@@ -1062,7 +1115,7 @@ public class VehiclePropertyVerifier<T> {
                                     mCarPropertyManager.registerCallback(
                                             FAKE_CALLBACK, mPropertyId, 0f));
 
-                    if (isAtLeastV() && Flags.variableUpdateRate()) {
+                    if (isAtLeastV()) {
                         // For the new API, if the caller does not read permission, it throws
                         // SecurityException.
                         assertThrows(
@@ -1092,7 +1145,12 @@ public class VehiclePropertyVerifier<T> {
         for (String writePermission : writePermissions) {
             runWithShellPermissionIdentity(
                     () -> {
-                        assertThat(getCarPropertyConfig(/* useCache= */ false)).isNull();
+                        // It is possible that the caller has the read permissions without adopting
+                        // the shell identity (e.g. ATS adopts all GMSCore permissions). In this
+                        // case, getCarPropertyConfig will not return null.
+                        if (!hasReadPermissions(mReadPermissions)) {
+                            assertThat(getCarPropertyConfig(/* useCache= */ false)).isNull();
+                        }
                         assertThrows(
                                 mPropertyName
                                         + " - property ID: "
@@ -1296,12 +1354,17 @@ public class VehiclePropertyVerifier<T> {
 
     /** Stores the property's current values for all areas so that they can be restored later. */
     public void storeCurrentValues() {
-        storeCurrentValuesForProperty(getCarPropertyConfig());
+        storeCurrentValuesForProperty(getCarPropertyConfig(), mAllPossibleUnwritableValues);
     }
 
     private <U> void storeCurrentValuesForProperty(CarPropertyConfig<U> carPropertyConfig) {
+        storeCurrentValuesForProperty(carPropertyConfig, ImmutableSet.of());
+    }
+
+    private <U> void storeCurrentValuesForProperty(
+            CarPropertyConfig<U> carPropertyConfig, Set<U> unwritableValues) {
         SparseArray<U> areaIdToInitialValue =
-                getInitialValuesByAreaId(carPropertyConfig, mCarPropertyManager);
+                getInitialValuesByAreaId(carPropertyConfig, mCarPropertyManager, unwritableValues);
         if (areaIdToInitialValue == null || areaIdToInitialValue.size() == 0) {
             return;
         }
@@ -1361,7 +1424,8 @@ public class VehiclePropertyVerifier<T> {
     // Get a map storing the property's area Ids to the initial values.
     @Nullable
     private static <U> SparseArray<U> getInitialValuesByAreaId(
-            CarPropertyConfig<U> carPropertyConfig, CarPropertyManager carPropertyManager) {
+            CarPropertyConfig<U> carPropertyConfig, CarPropertyManager carPropertyManager,
+            Set<U> unwritableValues) {
         if (!isAtLeastV()
                 && !(canRead(carPropertyConfig.getAccess())
                         && canWrite(carPropertyConfig.getAccess()))) {
@@ -1377,9 +1441,7 @@ public class VehiclePropertyVerifier<T> {
             CarPropertyValue<U> carPropertyValue;
             try {
                 carPropertyValue = carPropertyManager.getProperty(propertyId, areaId);
-            } catch (PropertyNotAvailableAndRetryException
-                    | PropertyNotAvailableException
-                    | CarInternalErrorException e) {
+            } catch (Exception e) {
                 Log.w(
                         TAG,
                         "Failed to get property:"
@@ -1409,6 +1471,17 @@ public class VehiclePropertyVerifier<T> {
                                 + areaId
                                 + " because status: "
                                 + carPropertyValue.getStatus());
+                continue;
+            }
+            if (unwritableValues.contains(carPropertyValue.getValue())) {
+                Log.w(
+                        TAG,
+                        "Cannot save initial value for property:"
+                                + propertyName
+                                + " at area ID: "
+                                + areaId
+                                + " because it is an unwritable value: "
+                                + carPropertyValue.getValue());
                 continue;
             }
             areaIdToInitialValue.put(areaId, (U) carPropertyValue.getValue());
@@ -1486,9 +1559,7 @@ public class VehiclePropertyVerifier<T> {
             CarPropertyValue<?> currentCarPropertyValue;
             try {
                 currentCarPropertyValue = carPropertyManager.getProperty(propertyId, areaId);
-            } catch (PropertyNotAvailableAndRetryException
-                    | PropertyNotAvailableException
-                    | CarInternalErrorException e) {
+            } catch (Exception e) {
                 Log.w(
                         TAG,
                         "Failed to get property:"
@@ -1541,18 +1612,20 @@ public class VehiclePropertyVerifier<T> {
      *
      * <p>The values returned here must not cause {@code IllegalArgumentException} for set.
      *
-     * <p>Returns {@code null} or empty array if we don't know possible values.
+     * <p>Returns empty list if we don't know possible values.
      */
-    public @Nullable Collection<T> getPossibleValues(int areaId) {
+    public List<T> getPossibleValues(int areaId) {
         CarPropertyConfig<T> carPropertyConfig = getCarPropertyConfig();
-        if (Boolean.class.equals(carPropertyConfig.getPropertyType())) {
+        if (mSupportedValuesGenerator.isPresent()) {
+            return mSupportedValuesGenerator
+                    .get()
+                    .generate(mVerifierContext, carPropertyConfig, areaId);
+        } else if (Boolean.class.equals(carPropertyConfig.getPropertyType())) {
             return (List<T>) List.of(Boolean.TRUE, Boolean.FALSE);
         } else if (Integer.class.equals(carPropertyConfig.getPropertyType())) {
             return (List<T>) getPossibleIntegerValues(areaId);
-        } else if (Float.class.equals(carPropertyConfig.getPropertyType())) {
-            return getPossibleFloatValues(areaId);
         }
-        return null;
+        return List.of();
     }
 
     public static boolean isAtLeastR() {
@@ -1579,21 +1652,14 @@ public class VehiclePropertyVerifier<T> {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA;
     }
 
+    public static boolean isAtLeastC() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN;
+    }
+
     /** Gets the possible values for an integer property. */
     private List<Integer> getPossibleIntegerValues(int areaId) {
         CarPropertyConfig<T> carPropertyConfig = getCarPropertyConfig();
         List<Integer> possibleValues = new ArrayList<>();
-        if (mPropertyId == VehiclePropertyIds.HVAC_FAN_DIRECTION) {
-            int[] availableHvacFanDirections =
-                    mCarPropertyManager.getIntArrayProperty(
-                            VehiclePropertyIds.HVAC_FAN_DIRECTION_AVAILABLE, areaId);
-            for (int i = 0; i < availableHvacFanDirections.length; i++) {
-                if (availableHvacFanDirections[i] != CarHvacFanDirection.UNKNOWN) {
-                    possibleValues.add(availableHvacFanDirections[i]);
-                }
-            }
-            return possibleValues;
-        }
         if (mVerifySetterWithConfigArrayValues) {
             for (Integer value : carPropertyConfig.getConfigArray()) {
                 possibleValues.add(value);
@@ -1633,65 +1699,17 @@ public class VehiclePropertyVerifier<T> {
         return possibleValues;
     }
 
-    /** Gets the possible values for a float property. */
-    private Collection<T> getPossibleFloatValues(int areaId) {
-        ImmutableSet.Builder<Float> possibleValuesBuilder = ImmutableSet.builder();
-        if (mPropertyId == VehiclePropertyIds.HVAC_TEMPERATURE_SET) {
-            List<Integer> hvacTempSetConfigArray = getCarPropertyConfig().getConfigArray();
-            if (!hvacTempSetConfigArray.isEmpty()) {
-                // For HVAC_TEMPERATURE_SET, the configArray specifies the supported temperature
-                // values for the property. configArray[0] is the lower bound of the supported
-                // temperatures in Celsius. configArray[1] is the upper bound of the supported
-                // temperatures in Celsius. configArray[2] is the supported temperature increment
-                // between the two bounds. All configArray values are Celsius*10 since the
-                // configArray is List<Integer> but HVAC_TEMPERATURE_SET is a Float type property.
-                for (int possibleHvacTempSetValue = hvacTempSetConfigArray.get(0);
-                        possibleHvacTempSetValue <= hvacTempSetConfigArray.get(1);
-                        possibleHvacTempSetValue += hvacTempSetConfigArray.get(2)) {
-                    possibleValuesBuilder.add((float) possibleHvacTempSetValue / 10.0f);
-                }
-            } else {
-                // If the configArray is not specified, then use min/max values.
-                Float minValueFloat = (Float) getCarPropertyConfig().getMinValue(areaId);
-                Float maxValueFloat = (Float) getCarPropertyConfig().getMaxValue(areaId);
-                possibleValuesBuilder.add(minValueFloat);
-                possibleValuesBuilder.add(maxValueFloat);
-            }
-        } else if (mPropertyId == VehiclePropertyIds.EV_CHARGE_PERCENT_LIMIT) {
-            List<Integer> evChargePercentLimitConfigArray = getCarPropertyConfig().getConfigArray();
-            if (!evChargePercentLimitConfigArray.isEmpty()) {
-                for (Integer possibleEvChargePercentLimit : evChargePercentLimitConfigArray) {
-                    possibleValuesBuilder.add(possibleEvChargePercentLimit.floatValue());
-                }
-            } else {
-                // If the configArray is not specified, then values between 0 and 100 percent must
-                // be supported.
-                possibleValuesBuilder.add(0f);
-                possibleValuesBuilder.add(100f);
-            }
-        } else if (mPropertyId == VehiclePropertyIds.EV_CHARGE_CURRENT_DRAW_LIMIT) {
-            // First value in the configArray specifies the max current draw allowed by the vehicle.
-            Integer vehicleMaxCurrentDrawLimit = getCarPropertyConfig().getConfigArray().get(0);
-            possibleValuesBuilder.add(vehicleMaxCurrentDrawLimit.floatValue());
-        } else if (mPropertyId == VehiclePropertyIds.RANGE_REMAINING) {
-            // Test when no range is remaining
-            possibleValuesBuilder.add(0f);
-        }
-        return (Collection<T>) possibleValuesBuilder.build();
-    }
-
     private void verifyCarPropertyValueSetter() {
         CarPropertyConfig<T> carPropertyConfig = getCarPropertyConfig();
         if (!isAtLeastV() && !canWrite(carPropertyConfig.getAccess())) {
             verifySetPropertyFails(carPropertyConfig.getAreaIds()[0]);
             return;
         }
-        if (Boolean.class.equals(carPropertyConfig.getPropertyType())) {
-            verifyBooleanPropertySetter();
+        if (Boolean.class.equals(carPropertyConfig.getPropertyType())
+                || Float.class.equals(carPropertyConfig.getPropertyType())) {
+            verifyPropertySetter();
         } else if (Integer.class.equals(carPropertyConfig.getPropertyType())) {
             verifyIntegerPropertySetter();
-        } else if (Float.class.equals(carPropertyConfig.getPropertyType())) {
-            verifyFloatPropertySetter();
         } else if (mPropertyId == VehiclePropertyIds.HVAC_TEMPERATURE_VALUE_SUGGESTION) {
             verifyHvacTemperatureValueSuggestionSetter();
         }
@@ -1717,30 +1735,22 @@ public class VehiclePropertyVerifier<T> {
                                 getDefaultValue(mPropertyType)));
     }
 
-    private void verifyBooleanPropertySetter() {
+    private void verifyPropertySetter() {
         CarPropertyConfig<T> carPropertyConfig = getCarPropertyConfig();
         for (int areaId : carPropertyConfig.getAreaIds()) {
             if (!canWrite(carPropertyConfig, areaId)) {
                 verifySetPropertyFails(areaId);
                 continue;
             }
-            for (Boolean valueToSet : List.of(Boolean.TRUE, Boolean.FALSE)) {
-                verifySetProperty(areaId, (T) valueToSet);
+            for (T valueToSet : getPossibleValues(areaId)) {
+                verifySetProperty(areaId, valueToSet);
             }
         }
     }
 
     private void verifyIntegerPropertySetter() {
+        verifyPropertySetter();
         CarPropertyConfig<T> carPropertyConfig = getCarPropertyConfig();
-        for (int areaId : carPropertyConfig.getAreaIds()) {
-            if (!canWrite(carPropertyConfig, areaId)) {
-                verifySetPropertyFails(areaId);
-                continue;
-            }
-            for (Integer valueToSet : getPossibleIntegerValues(areaId)) {
-                verifySetProperty(areaId, (T) valueToSet);
-            }
-        }
         if (!mAllPossibleEnumValues.isEmpty() && isAtLeastU()) {
             for (AreaIdConfig<?> areaIdConfig : carPropertyConfig.getAreaIdConfigs()) {
                 if (!canWrite(carPropertyConfig, areaIdConfig.getAreaId())) {
@@ -1778,14 +1788,6 @@ public class VehiclePropertyVerifier<T> {
                                                 areaIdConfig.getAreaId(), valueToSet));
                     }
                 }
-            }
-        }
-    }
-
-    private void verifyFloatPropertySetter() {
-        for (int areaId : getCarPropertyConfig().getAreaIds()) {
-            for (T valueToSet : getPossibleFloatValues(areaId)) {
-                verifySetProperty(areaId, valueToSet);
             }
         }
     }
@@ -1830,7 +1832,7 @@ public class VehiclePropertyVerifier<T> {
             if (valueEquals(valueToSet, currentCarPropertyValue.getValue())) {
                 return;
             }
-        } catch (PropertyNotAvailableAndRetryException e) {
+        } catch (PropertyAccessDeniedSecurityException | PropertyNotAvailableAndRetryException e) {
             Log.w(
                     TAG,
                     "Skipping SET verification for propertyId: "
@@ -1839,7 +1841,9 @@ public class VehiclePropertyVerifier<T> {
                             + areaId
                             + " valueToSet:"
                             + valueToSet
-                            + " because getProperty threw PropertyNotAvailableAndRetryException - "
+                            + " because getProperty threw "
+                            + e.getClass().getSimpleName()
+                            + " - "
                             + e);
             return;
         } catch (PropertyNotAvailableException e) {
@@ -1919,12 +1923,14 @@ public class VehiclePropertyVerifier<T> {
         spaceOutCarPropertyManagerActions();
         try {
             mCarPropertyManager.setProperty(mPropertyType, mPropertyId, areaId, valueToSet);
-        } catch (PropertyNotAvailableAndRetryException e) {
+        } catch (PropertyAccessDeniedSecurityException | PropertyNotAvailableAndRetryException e) {
             // Do nothing
         } catch (PropertyNotAvailableException e) {
             verifyPropertyNotAvailableException(e);
         } catch (CarInternalErrorException e) {
             verifyInternalErrorException(e);
+        } catch (IllegalArgumentException e) {
+            verifyIllegalArgumentException(e);
         } catch (Exception e) {
             assertWithMessage(
                             "Unexpected exception thrown when trying to setProperty on "
@@ -2119,7 +2125,7 @@ public class VehiclePropertyVerifier<T> {
             CarPropertyManager.CarPropertyEventCallback callback,
             int propertyId,
             float updateRateHz) {
-        if (isAtLeastV() && Flags.variableUpdateRate()) {
+        if (isAtLeastV()) {
             // Use new API if at least V.
             return carPropertyManager.subscribePropertyEvents(
                     List.of(
@@ -2145,7 +2151,7 @@ public class VehiclePropertyVerifier<T> {
             CarPropertyManager carPropertyManager,
             CarPropertyManager.CarPropertyEventCallback callback,
             int propertyId) {
-        if (isAtLeastV() && Flags.variableUpdateRate()) {
+        if (isAtLeastV()) {
             // Use new API if at least V.
             carPropertyManager.unsubscribePropertyEvents(propertyId, callback);
         } else {
@@ -2205,6 +2211,28 @@ public class VehiclePropertyVerifier<T> {
                         carPropertyValue,
                         carPropertyValue.getAreaId(),
                         CAR_PROPERTY_VALUE_SOURCE_CALLBACK);
+                if (isAtLeastC()
+                        && isFeatureFlagEnabledSafe(
+                                Flags.FLAG_CAR_PROPERTY_STATUS_DETAILED_NOT_AVAILABLE)) {
+                    if (sContext.checkSelfPermission(Car.PERMISSION_READ_PROPERTY_VENDOR_STATUS)
+                            != PERMISSION_GRANTED) {
+                        assertThrows(
+                                SecurityException.class,
+                                () -> carPropertyValue.getPropertyVendorStatus());
+                    } else {
+                        assertWithMessage(
+                                        "Property Vendor Status %s is out of expected range [%s,"
+                                                + " %s]",
+                                        carPropertyValue.getPropertyVendorStatus(),
+                                        PROPERTY_VENDOR_STATUS_MINIMUM_VALUE,
+                                        PROPERTY_VENDOR_STATUS_MAXIMUM_VALUE)
+                                .that(carPropertyValue.getPropertyVendorStatus())
+                                .isIn(
+                                        Range.closed(
+                                                PROPERTY_VENDOR_STATUS_MINIMUM_VALUE,
+                                                PROPERTY_VENDOR_STATUS_MAXIMUM_VALUE));
+                    }
+                }
             }
         }
     }
@@ -2375,7 +2403,7 @@ public class VehiclePropertyVerifier<T> {
                         .that(areaIdMaxValue)
                         .isNotNull();
 
-                if (CAR_PROPERTY_SUPPORTED_VALUE_FLAG) {
+                if (isAtLeastB()) {
                     assertWithMessage(
                                     mPropertyName
                                             + " - area ID: "
@@ -2391,6 +2419,27 @@ public class VehiclePropertyVerifier<T> {
                             .that(carPropertyConfig.getAreaIdConfig(areaId).hasMinSupportedValue())
                             .isTrue();
                 }
+            }
+
+            if (mAllowableMinRange.isPresent() && areaIdMinValue != null) {
+                assertWithMessage(
+                                mPropertyName
+                                        + " - areaId: "
+                                        + areaId
+                                        + " min value must be in allowable range: "
+                                        + mAllowableMinRange.get())
+                        .that(mAllowableMinRange.get().contains((Comparable) areaIdMinValue))
+                        .isTrue();
+            }
+            if (mAllowableMaxRange.isPresent() && areaIdMaxValue != null) {
+                assertWithMessage(
+                                mPropertyName
+                                        + " - areaId: "
+                                        + areaId
+                                        + " max value must be in allowable range: "
+                                        + mAllowableMaxRange.get())
+                        .that(mAllowableMaxRange.get().contains((Comparable) areaIdMaxValue))
+                        .isTrue();
             }
 
             if (mRequireMinValuesToBeZero) {
@@ -2461,7 +2510,7 @@ public class VehiclePropertyVerifier<T> {
                                         + mAllPossibleEnumValues)
                         .that(mAllPossibleEnumValues.containsAll(supportedEnumValues))
                         .isTrue();
-                if (CAR_PROPERTY_SUPPORTED_VALUE_FLAG) {
+                if (isAtLeastB()) {
                     assertWithMessage(
                                     mPropertyName
                                             + " - areaId: "
@@ -2681,20 +2730,33 @@ public class VehiclePropertyVerifier<T> {
         if (!isAtLeastU()) {
             return;
         }
-        assertThat(((PropertyNotAvailableException) e).getDetailedErrorCode())
-                .isIn(PROPERTY_NOT_AVAILABLE_ERROR_CODES);
-        int vendorErrorCode = e.getVendorErrorCode();
-        assertThat(vendorErrorCode).isAtLeast(VENDOR_ERROR_CODE_MINIMUM_VALUE);
-        assertThat(vendorErrorCode).isAtMost(VENDOR_ERROR_CODE_MAXIMUM_VALUE);
+        assertThat(e.getDetailedErrorCode()).isIn(PROPERTY_NOT_AVAILABLE_ERROR_CODES);
+        verifyVendorErrorCode(e::getVendorErrorCode);
     }
 
     private static void verifyInternalErrorException(CarInternalErrorException e) {
         if (!isAtLeastU()) {
             return;
         }
-        int vendorErrorCode = e.getVendorErrorCode();
-        assertThat(vendorErrorCode).isAtLeast(VENDOR_ERROR_CODE_MINIMUM_VALUE);
-        assertThat(vendorErrorCode).isAtMost(VENDOR_ERROR_CODE_MAXIMUM_VALUE);
+        verifyVendorErrorCode(e::getVendorErrorCode);
+    }
+
+    /**
+     * CarService may throw IllegalArgumentException for multiple reasons including failed
+     * preconditions or as a result of StatusCode.INVALID_ARG returned from VHAL. The only valid
+     * IllegalArgumentException is the latter case. CarService does not wrap the
+     * ServiceSpecificException, but it does append it to the error message starting Android T. See
+     * {@link android.os.ServiceSpecificException#toString()} and {@link
+     * com.android.car.hal.VehicleHal#set(HalPropValue)}.
+     */
+    private static void verifyIllegalArgumentException(IllegalArgumentException e) {
+        if (!isAtLeastT()) {
+            return;
+        }
+
+        assertWithMessage("Invalid IllegalArgumentException thrown: " + e)
+                .that(e.getMessage())
+                .contains("ServiceSpecificException");
     }
 
     private void verifyCarPropertyValue(
@@ -2750,6 +2812,13 @@ public class VehiclePropertyVerifier<T> {
                                 .collect(Collectors.toList())
                                 .contains(areaId))
                 .isTrue();
+
+        ImmutableSet<Integer> validStatuses = VALID_CAR_PROPERTY_VALUE_STATUSES;
+        if (!(isAtLeastC()
+                && isFeatureFlagEnabledSafe(
+                        Flags.FLAG_CAR_PROPERTY_STATUS_DETAILED_NOT_AVAILABLE))) {
+            validStatuses = VALID_CAR_PROPERTY_VALUE_STATUSES_BEFORE_C;
+        }
         assertWithMessage(
                         mPropertyName
                                 + " - areaId: "
@@ -2757,8 +2826,8 @@ public class VehiclePropertyVerifier<T> {
                                 + " - source: "
                                 + source
                                 + " value must have a valid status: "
-                                + VALID_CAR_PROPERTY_VALUE_STATUSES)
-                .that(VALID_CAR_PROPERTY_VALUE_STATUSES)
+                                + validStatuses)
+                .that(validStatuses)
                 .contains(status);
         assertWithMessage(
                         mPropertyName
@@ -3047,7 +3116,7 @@ public class VehiclePropertyVerifier<T> {
                 .that(mCarPropertyManager.registerCallback(FAKE_CALLBACK, mPropertyId, 0f))
                 .isFalse();
 
-        if (isAtLeastV() && Flags.variableUpdateRate()) {
+        if (isAtLeastV()) {
             // For the new API, if the caller does not have read and write permission, it throws
             // SecurityException.
             assertThrows(
@@ -3174,10 +3243,32 @@ public class VehiclePropertyVerifier<T> {
         void verify(VerifierContext verifierContext, CarPropertyConfig<?> carPropertyConfig);
     }
 
+    /** An interface for generating the supported values for a property. */
+    public interface SupportedValuesGenerator<T> {
+        /** Generates the supported values for a property. */
+        List<T> generate(
+                VerifierContext verifierContext,
+                CarPropertyConfig<?> carPropertyConfig,
+                int areaId);
+    }
+
+    private static <V extends Comparable> Range<V> createRange(V min, V max) {
+        if (min == null && max == null) {
+            return Range.all();
+        }
+        if (min == null) {
+            return Range.atMost(max);
+        }
+        if (max == null) {
+            return Range.atLeast(min);
+        }
+        return Range.closed(min, max);
+    }
+
     /** The builder class. */
     public static class Builder<T> {
         private final int mPropertyId;
-        private final ImmutableSet<Integer> mAllowedAccessModes;
+        private ImmutableSet<Integer> mAllowedAccessModes;
         private final int mAreaType;
         private final int mChangeMode;
         private final Class<T> mPropertyType;
@@ -3199,12 +3290,17 @@ public class VehiclePropertyVerifier<T> {
         private boolean mRequireMinMaxValues = false;
         private boolean mRequireMinValuesToBeZero = false;
         private boolean mRequireZeroToBeContainedInMinMaxRanges = false;
+        private Optional<Range<Comparable>> mAllowableMinRange = Optional.empty();
+        private Optional<Range<Comparable>> mAllowableMaxRange = Optional.empty();
         private boolean mPossiblyDependentOnHvacPowerOn = false;
         private boolean mVerifyErrorStates = false;
         private int mPowerPropagationDelayMs = 2000;
         private ImmutableSet.Builder<String> mReadPermissionsBuilder = ImmutableSet.builder();
         private final ImmutableList.Builder<ImmutableSet<String>> mWritePermissionsBuilder =
                 ImmutableList.builder();
+        private Optional<SupportedValuesGenerator<T>> mSupportedValuesGenerator = Optional.empty();
+        private Optional<Predicate<VerifierContext>> mPropertyImplementedIf = Optional.empty();
+        private String mPropertyImplementedIfMessage = "";
 
         private Builder(
                 int propertyId,
@@ -3245,6 +3341,14 @@ public class VehiclePropertyVerifier<T> {
          */
         public Builder<T> requireProperty(boolean condition) {
             mRequiredProperty = condition;
+            return this;
+        }
+
+        /** Requires the property to only be implemented if the condition is met. */
+        public Builder<T> setPropertyImplementedIf(
+                Predicate<VerifierContext> condition, String message) {
+            mPropertyImplementedIf = Optional.of(condition);
+            mPropertyImplementedIfMessage = message;
             return this;
         }
 
@@ -3360,6 +3464,18 @@ public class VehiclePropertyVerifier<T> {
             return this;
         }
 
+        /** Sets the allowable range for the property's min value. */
+        public Builder<T> setAllowableMinRange(T min, T max) {
+            mAllowableMinRange = Optional.of(createRange((Comparable) min, (Comparable) max));
+            return this;
+        }
+
+        /** Sets the allowable range for the property's max value. */
+        public Builder<T> setAllowableMaxRange(T min, T max) {
+            mAllowableMaxRange = Optional.of(createRange((Comparable) min, (Comparable) max));
+            return this;
+        }
+
         /** Sets that the property might depend on HVAC_POWER_ON. */
         public Builder<T> setPossiblyDependentOnHvacPowerOn() {
             mPossiblyDependentOnHvacPowerOn = true;
@@ -3413,6 +3529,32 @@ public class VehiclePropertyVerifier<T> {
             return this;
         }
 
+        /** Sets the supported values generator. */
+        public Builder<T> setSupportedValuesGenerator(
+                SupportedValuesGenerator<T> supportedValuesGenerator) {
+            mSupportedValuesGenerator = Optional.of(supportedValuesGenerator);
+            return this;
+        }
+
+        /**
+         * Requires that the property is only allowed to be accessed as READ_WRITE, not READ.
+         *
+         * <p>This is only applicable if the property access is READ_WRITE.
+         */
+        public Builder<T> requireReadWrite() {
+            if (mAllowedAccessModes.contains(
+                    CarPropertyConfig.VEHICLE_PROPERTY_ACCESS_READ_WRITE)) {
+                mAllowedAccessModes =
+                        ImmutableSet.of(CarPropertyConfig.VEHICLE_PROPERTY_ACCESS_READ_WRITE);
+            } else {
+                throw new IllegalStateException(
+                        "Cannot require READ_WRITE access mode for property: "
+                                + VehiclePropertyIds.toString(mPropertyId)
+                                + " because it is not configured as READ_WRITE.");
+            }
+            return this;
+        }
+
         /** Builds the verifier. */
         public VehiclePropertyVerifier<T> build() {
             return new VehiclePropertyVerifier<>(
@@ -3439,11 +3581,16 @@ public class VehiclePropertyVerifier<T> {
                     mRequireMinMaxValues,
                     mRequireMinValuesToBeZero,
                     mRequireZeroToBeContainedInMinMaxRanges,
+                    mAllowableMinRange,
+                    mAllowableMaxRange,
                     mPossiblyDependentOnHvacPowerOn,
                     mVerifyErrorStates,
                     mPowerPropagationDelayMs,
                     mReadPermissionsBuilder.build(),
-                    mWritePermissionsBuilder.build());
+                    mWritePermissionsBuilder.build(),
+                    mSupportedValuesGenerator,
+                    mPropertyImplementedIf,
+                    mPropertyImplementedIfMessage);
         }
     }
 
@@ -3893,9 +4040,8 @@ public class VehiclePropertyVerifier<T> {
                 assertWithMessage(
                                 "Received "
                                         + (mGetPropertyResultsCount - mCountDownLatch.getCount())
-                                        + " onSuccess(s), expected "
-                                        + mGetPropertyResultsCount
-                                        + " onSuccess(s)")
+                                        + " onSuccess and onFailure callbacks, expected "
+                                        + mGetPropertyResultsCount)
                         .that(mCountDownLatch.await(5, TimeUnit.SECONDS))
                         .isTrue();
             } catch (InterruptedException e) {
@@ -3953,9 +4099,8 @@ public class VehiclePropertyVerifier<T> {
                 assertWithMessage(
                                 "Received "
                                         + (mSetPropertyResultsCount - mCountDownLatch.getCount())
-                                        + " onSuccess(s), expected "
-                                        + mSetPropertyResultsCount
-                                        + " onSuccess(s)")
+                                        + " onSuccess and onFailure callbacks, expected "
+                                        + mSetPropertyResultsCount)
                         .that(mCountDownLatch.await(5, TimeUnit.SECONDS))
                         .isTrue();
             } catch (InterruptedException e) {
@@ -4064,6 +4209,16 @@ public class VehiclePropertyVerifier<T> {
                                         + propertyAsyncError)
                         .fail();
             }
+            assertThat(propertyAsyncError.getPropertyId()).isEqualTo(mPropertyId);
+            assertThat(propertyAsyncError.getAreaId())
+                    .isEqualTo(requestIdToAreaIdMap.get(requestId));
+            assertThat(propertyAsyncError.getErrorCode()).isIn(ASYNC_GENERAL_ERROR_CODES);
+            verifyVendorErrorCode(propertyAsyncError::getVendorErrorCode);
+
+            if (isAtLeastV()) {
+                assertThat(propertyAsyncError.getDetailedErrorCode())
+                        .isIn(ASYNC_DETAILED_ERROR_CODES);
+            }
         }
     }
 
@@ -4106,8 +4261,8 @@ public class VehiclePropertyVerifier<T> {
 
         for (AreaIdConfig<?> areaIdConfig : carPropertyConfig.getAreaIdConfigs()) {
             int areaId = areaIdConfig.getAreaId();
-            Collection<T> possibleValues = getPossibleValues(areaId);
-            if (possibleValues == null || possibleValues.size() == 0) {
+            List<T> possibleValues = getPossibleValues(areaId);
+            if (possibleValues.isEmpty()) {
                 continue;
             }
             // Convert to a list so that we can access via index later.
@@ -4184,6 +4339,16 @@ public class VehiclePropertyVerifier<T> {
                                             + "requestId: "
                                             + propertyAsyncError)
                             .fail();
+                }
+                assertThat(propertyAsyncError.getPropertyId()).isEqualTo(mPropertyId);
+                assertThat(propertyAsyncError.getAreaId())
+                        .isEqualTo(requestIdToAreaIdMap.get(requestId));
+                assertThat(propertyAsyncError.getErrorCode()).isIn(ASYNC_GENERAL_ERROR_CODES);
+                verifyVendorErrorCode(propertyAsyncError::getVendorErrorCode);
+
+                if (isAtLeastV()) {
+                    assertThat(propertyAsyncError.getDetailedErrorCode())
+                            .isIn(ASYNC_DETAILED_ERROR_CODES);
                 }
             }
         }
@@ -4482,6 +4647,25 @@ public class VehiclePropertyVerifier<T> {
         }
     }
 
+    private static void verifyVendorErrorCode(Supplier<Integer> getVendorErrorCode) {
+        if (isAtLeastC()
+                && isFeatureFlagEnabledSafe(Flags.FLAG_CAR_PROPERTY_VENDOR_ERROR_CODE_PERMISSION)
+                && sContext.checkSelfPermission(Car.PERMISSION_READ_PROPERTY_VENDOR_ERROR_CODE)
+                        != PERMISSION_GRANTED) {
+            assertThrows(SecurityException.class, () -> getVendorErrorCode.get());
+            return;
+        }
+        assertWithMessage(
+                        "Vendor Error Code %s is out of expected range [%s, %s]",
+                        getVendorErrorCode.get(),
+                        VENDOR_ERROR_CODE_MINIMUM_VALUE,
+                        VENDOR_ERROR_CODE_MAXIMUM_VALUE)
+                .that(getVendorErrorCode.get())
+                .isIn(
+                        Range.closed(
+                                VENDOR_ERROR_CODE_MINIMUM_VALUE, VENDOR_ERROR_CODE_MAXIMUM_VALUE));
+    }
+
     private static <U> CarPropertyValue<U> setPropertyAndWaitForChange(
             CarPropertyManager carPropertyManager,
             int propertyId,
@@ -4513,7 +4697,7 @@ public class VehiclePropertyVerifier<T> {
                 .isTrue();
         try {
             carPropertyManager.setProperty(propertyType, propertyId, areaId, valueToSet);
-        } catch (PropertyNotAvailableAndRetryException e) {
+        } catch (PropertyAccessDeniedSecurityException | PropertyNotAvailableAndRetryException e) {
             return null;
         } catch (PropertyNotAvailableException e) {
             verifyPropertyNotAvailableException(e);
@@ -4522,6 +4706,9 @@ public class VehiclePropertyVerifier<T> {
         } catch (CarInternalErrorException e) {
             verifyInternalErrorException(e);
             sExceptionClassOnSet = e.getClass();
+            return null;
+        } catch (IllegalArgumentException e) {
+            verifyIllegalArgumentException(e);
             return null;
         }
 
@@ -4547,6 +4734,20 @@ public class VehiclePropertyVerifier<T> {
                 }
                 SystemClock.sleep(remainingDelayMs);
             } while (true);
+        }
+    }
+
+    /**
+     * Safely checks if a feature flag is enabled, returning false if the flag doesn't exist on the
+     * current platform. Feature flags were introduced in Android V, so this method returns false
+     * for older versions.
+     */
+    private static boolean isFeatureFlagEnabledSafe(String flagName) {
+        try {
+            return isAtLeastV() && sFlagsValueProvider.getBoolean(flagName);
+        } catch (FlagReadException e) {
+            Log.i(TAG, "Feature flag '" + flagName + "' not found. Assuming feature is disabled.");
+            return false;
         }
     }
 }

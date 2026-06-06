@@ -18,6 +18,7 @@ package android.telecom.cts;
 
 import static android.telecom.cts.TestUtils.shouldTestTelecom;
 
+import android.app.role.RoleManager;
 import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
@@ -31,7 +32,6 @@ import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
 import android.telecom.cts.MockCallScreeningService.CallScreeningServiceCallbacks;
 import android.test.InstrumentationTestCase;
-import android.text.TextUtils;
 
 import java.util.concurrent.TimeUnit;
 
@@ -55,7 +55,8 @@ public class CallScreeningServiceTest extends InstrumentationTestCase {
 
     private Context mContext;
     private TelecomManager mTelecomManager;
-    private String mPreviousDefaultDialer;
+    private CtsRoleManagerAdapter mCtsRoleManagerAdapter;
+    private String mPreviousRoleHolder;
     MockConnectionService mConnectionService;
     private boolean mCallFound;
     private ContentResolver mContentResolver;
@@ -67,18 +68,34 @@ public class CallScreeningServiceTest extends InstrumentationTestCase {
         mContext = getInstrumentation().getContext();
         mTelecomManager = (TelecomManager) mContext.getSystemService(Context.TELECOM_SERVICE);
         if (shouldTestTelecom(mContext)) {
-            mPreviousDefaultDialer = TestUtils.getDefaultDialer(getInstrumentation());
-            TestUtils.setDefaultDialer(getInstrumentation(), TestUtils.PACKAGE);
-            setupConnectionService();
             MockCallScreeningService.enableService(mContext);
+            waitForCallScreeningService();
+            mCtsRoleManagerAdapter = new CtsRoleManagerAdapter(getInstrumentation());
+            mPreviousRoleHolder =
+                    mCtsRoleManagerAdapter.getRoleHolder(RoleManager.ROLE_CALL_SCREENING).stream()
+                            .findFirst()
+                            .orElse(null);
+            mCtsRoleManagerAdapter.setByPassRoleQualification(true);
+            mCtsRoleManagerAdapter.setRoleHolder(
+                    RoleManager.ROLE_CALL_SCREENING, TestUtils.PACKAGE);
+            setupConnectionService();
         }
         mContentResolver = getInstrumentation().getTargetContext().getContentResolver();
     }
 
     @Override
     protected void tearDown() throws Exception {
-        if (!TextUtils.isEmpty(mPreviousDefaultDialer)) {
-            TestUtils.setDefaultDialer(getInstrumentation(), mPreviousDefaultDialer);
+        if (shouldTestTelecom(mContext)) {
+            if (mCtsRoleManagerAdapter != null) {
+                if (mPreviousRoleHolder == null) {
+                    mCtsRoleManagerAdapter.removeRoleHolder(
+                            RoleManager.ROLE_CALL_SCREENING, TestUtils.PACKAGE);
+                } else {
+                    mCtsRoleManagerAdapter.setRoleHolder(
+                            RoleManager.ROLE_CALL_SCREENING, mPreviousRoleHolder);
+                }
+                mCtsRoleManagerAdapter.setByPassRoleQualification(false);
+            }
             mTelecomManager.unregisterPhoneAccount(TEST_PHONE_ACCOUNT_HANDLE);
             CtsConnectionService.tearDown();
             mConnectionService = null;
@@ -259,6 +276,26 @@ public class CallScreeningServiceTest extends InstrumentationTestCase {
                 },
                 TestUtils.WAIT_FOR_STATE_CHANGE_TIMEOUT_MS,
                 "Phone account enable failed for " + handle
+        );
+    }
+
+    private void waitForCallScreeningService() {
+        waitUntilConditionIsTrueOrTimeout(
+                new Condition() {
+                    @Override
+                    public Object expected() {
+                        return true;
+                    }
+
+                    @Override
+                    public Object actual() {
+                        android.content.Intent intent = new android.content.Intent(CallScreeningService.SERVICE_INTERFACE);
+                        intent.setPackage(TestUtils.PACKAGE);
+                        return mContext.getPackageManager().queryIntentServices(intent, 0).size() > 0;
+                    }
+                },
+                TestUtils.WAIT_FOR_STATE_CHANGE_TIMEOUT_MS,
+                "MockCallScreeningService not found"
         );
     }
 

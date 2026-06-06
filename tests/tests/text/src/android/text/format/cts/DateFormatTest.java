@@ -78,6 +78,9 @@ public class DateFormatTest {
         mContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
         mDefaultTimeFormat = getTimeFormat();
         mDefaultLocale = Locale.getDefault();
+
+        // Stabilize locale-dependent format tests by fixing default locale to US
+        Locale.setDefault(Locale.US);
     }
 
     @After

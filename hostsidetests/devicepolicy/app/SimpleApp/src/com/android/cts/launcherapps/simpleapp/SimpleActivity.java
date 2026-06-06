@@ -16,9 +16,15 @@
 
 package com.android.cts.launcherapps.simpleapp;
 
+import static com.android.cts.launcherapps.simpleapp.AnrWarningListenerService.CMD_WINDOW_FOCUSED;
+import static com.android.cts.launcherapps.simpleapp.AnrWarningListenerService.EXTRA_MESSENGER;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Message;
+import android.os.Messenger;
+import android.os.RemoteException;
 import android.util.Log;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -30,12 +36,24 @@ import android.view.WindowManager;
 public class SimpleActivity extends Activity {
     public static String ACTIVITY_LAUNCHED_ACTION =
             "com.android.cts.launchertests.LauncherAppsTests.LAUNCHED_ACTION";
+    private static final int ACTION_ANR = 3;
+    private static final int ACTION_NONE = 0;
+    private static final String EXTRA_ACTION = "action";
+    private Messenger mMessenger;
 
     private static final String TAG = "SimpleActivity";
 
     @Override
     public void onCreate(Bundle icicle) {
         super.onCreate(icicle);
+
+        Intent intent = getIntent();
+        int action = intent.getIntExtra(EXTRA_ACTION, ACTION_NONE);
+        mMessenger = intent.getParcelableExtra(EXTRA_MESSENGER, Messenger.class);
+        if (action == ACTION_ANR) {
+            blockMainThread();
+        }
+
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);
         Log.i(TAG, "Created for user " + android.os.Process.myUserHandle());
     }
@@ -58,6 +76,32 @@ public class SimpleActivity extends Activity {
         super.onNewIntent(intent);
         if (intent.getExtras().getBoolean("finish")) {
             finish();
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && mMessenger != null) {
+            sendHasFocusMessage();
+        }
+    }
+
+    private void sendHasFocusMessage() {
+        Message msg = Message.obtain();
+        msg.what = CMD_WINDOW_FOCUSED;
+        try {
+            mMessenger.send(msg);
+        } catch (RemoteException exception) {
+            Log.e(TAG, "Failed to send window focused message", exception);
+        }
+    }
+
+    private void blockMainThread() {
+        try {
+            Thread.sleep(3600 * 1000);
+        } catch (InterruptedException exception) {
+            Log.i(TAG, "Thread.sleep interrupted", exception);
         }
     }
 }

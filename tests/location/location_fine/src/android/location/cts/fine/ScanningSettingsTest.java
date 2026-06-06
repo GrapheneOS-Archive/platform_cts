@@ -31,6 +31,9 @@ import androidx.test.uiautomator.Direction;
 import androidx.test.uiautomator.StaleObjectException;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
+import androidx.test.uiautomator.UiObjectNotFoundException;
+import androidx.test.uiautomator.UiScrollable;
+import androidx.test.uiautomator.UiSelector;
 import androidx.test.uiautomator.Until;
 
 import com.android.compatibility.common.util.CddTest;
@@ -151,6 +154,12 @@ public class ScanningSettingsTest extends AndroidTestCase {
         int resIdTitle =
                 res.getIdentifier(
                         LOCATION_SERVICES_PREFERENCE_TITLE_RES, "string", SETTINGS_PACKAGE);
+        // Temporary workaround for b/513398111.
+        try {
+            new UiScrollable(new UiSelector().packageName(SETTINGS_PACKAGE).scrollable(true))
+                    .scrollToEnd(50);
+        } catch (UiObjectNotFoundException ignored) {
+        }
         UiObject2 pref = mDevice.findObject(By.text(res.getString(resIdMenu)));
         while (pref == null) {
             // Scroll to preference if the UI is scrollable
@@ -188,7 +197,6 @@ public class ScanningSettingsTest extends AndroidTestCase {
                 // Ignore
             }
         } while (!mDevice.wait(
-                Until.hasObject(By.res("android:id/switch_widget")),
-                POLLING_INTERVAL_MILLIS));
+                Until.hasObject(By.res("android:id/switch_widget")), POLLING_INTERVAL_MILLIS));
     }
 }

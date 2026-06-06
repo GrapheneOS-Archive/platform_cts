@@ -24,15 +24,21 @@ import android.os.Build
 import android.os.Bundle
 import com.android.bedstead.enterprise.annotations.DEFAULT_DPC_KEY
 import com.android.bedstead.enterprise.annotations.DEFAULT_KEY
+import com.android.bedstead.enterprise.annotations.EnsureBackupNotActive
 import com.android.bedstead.enterprise.annotations.EnsureHasDelegate
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceAdmin
+import com.android.bedstead.enterprise.annotations.EnsureHasDeviceController
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner
+import com.android.bedstead.enterprise.annotations.EnsureHasDevicePolicyManagerRoleHolder
+import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceController
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDpc
 import com.android.bedstead.enterprise.annotations.EnsureHasNoProfileOwner
 import com.android.bedstead.enterprise.annotations.EnsureHasNoTestDeviceAdmin
+import com.android.bedstead.enterprise.annotations.EnsureHasNoUserController
 import com.android.bedstead.enterprise.annotations.EnsureHasNoWorkProfile
 import com.android.bedstead.enterprise.annotations.EnsureHasProfileOwner
+import com.android.bedstead.enterprise.annotations.EnsureHasUserController
 import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile
 import com.android.bedstead.enterprise.annotations.EnsureTestAppInstalledAsPrimaryDPC
 import com.android.bedstead.enterprise.annotations.MostImportantCoexistenceTest
@@ -54,12 +60,11 @@ import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSec
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSingleDeviceOwnerUser
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSystemDeviceOwnerUser
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnUnaffiliatedDeviceOwnerSecondaryUser
+import com.android.bedstead.enterprise.policies.DisallowBluetooth
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.harrier.UserType
-import com.android.bedstead.harrier.annotations.EnsureTestAppInstalled
-import com.android.bedstead.harrier.annotations.enterprise.AdditionalQueryParameters
-import com.android.bedstead.harrier.policies.DisallowBluetooth
+import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser
 import com.android.bedstead.multiuser.annotations.EnsureHasSecondaryUser
 import com.android.bedstead.multiuser.annotations.RequireHeadlessSystemUserMode
 import com.android.bedstead.multiuser.profile
@@ -72,12 +77,14 @@ import com.android.bedstead.nene.devicepolicy.DeviceOwnerType
 import com.android.bedstead.nene.devicepolicy.ProfileOwner
 import com.android.bedstead.nene.packages.ComponentReference
 import com.android.bedstead.nene.types.OptionalBoolean
-import com.android.bedstead.nene.users.UserReference
 import com.android.bedstead.nene.users.UserType.MANAGED_PROFILE_TYPE_NAME
 import com.android.bedstead.nene.utils.Assert.assertThrows
 import com.android.bedstead.permissions.CommonPermissions
 import com.android.bedstead.remotedpc.RemoteDelegate
+import com.android.bedstead.remotedpc.RemoteDevicePolicyManagerRoleHolder
 import com.android.bedstead.remotedpc.RemoteDpc
+import com.android.bedstead.testapps.annotations.AdditionalQueryParameters
+import com.android.bedstead.testapps.annotations.EnsureTestAppInstalled
 import com.android.bedstead.testapps.testApp
 import com.android.queryable.annotations.BooleanQuery
 import com.android.queryable.annotations.IntegerQuery
@@ -86,7 +93,6 @@ import com.android.queryable.annotations.Query
 import com.android.queryable.annotations.StringQuery
 import com.android.xts.root.annotations.RequireRootInstrumentation
 import com.google.common.truth.Truth.assertThat
-import org.junit.Assert
 import org.junit.ClassRule
 import org.junit.Ignore
 import org.junit.Rule
@@ -345,6 +351,90 @@ class EnterpriseAnnotationExecutorTest {
     @Test
     fun additionalQueryParameters_ensureHasProfileOwner_isRespected() {
         assertThat(sDeviceState.dpc().testApp().targetSdkVersion()).isEqualTo(30)
+    }
+
+    @Test
+    @RequireRunOnInitialUser()
+    @EnsureHasUserController()
+    fun ensureHasUserControllerAnnotation_defaultUser_userControllerIsSet() {
+        assertThat(sDeviceState.userController(UserType.INSTRUMENTED_USER)).isNotNull()
+    }
+
+    @Test
+    @RequireRunOnInitialUser()
+    @EnsureHasUserController(isPrimary = true)
+    fun ensureHasUserControllerAnnotation_defaultUser_primary_userControllerIsSet() {
+        assertThat(
+            sDeviceState.userController(UserType.INSTRUMENTED_USER)
+        ).isNotNull()
+        assertThat(
+            sDeviceState.dpc() is RemoteDpc
+        ).isTrue()
+        assertThat(
+            sDeviceState.userController(UserType.INSTRUMENTED_USER).devicePolicyController()
+        ).isEqualTo((sDeviceState.dpc() as RemoteDpc).devicePolicyController())
+    }
+
+    @Test
+    @EnsureHasSecondaryUser
+    @EnsureHasUserController(onUser = UserType.SECONDARY_USER)
+    fun ensureHasUserControllerAnnotation_otherUser_userControllerIsSet() {
+        assertThat(sDeviceState.userController(UserType.SECONDARY_USER)).isNotNull()
+    }
+
+    @Test
+    @RequireRunOnInitialUser()
+    @EnsureHasNoUserController()
+    fun ensureHasNoUserControllerAnnotation_defaultUser_userControllerIsNotSet() {
+        assertThrows(IllegalStateException::class.java) {
+            sDeviceState.userController(UserType.INSTRUMENTED_USER)
+        }
+    }
+
+    @Test
+    @RequireRunOnInitialUser()
+    @EnsureHasDeviceController(isPrimary = true)
+    fun ensureHasDeviceController_primary_deviceControllerIsSet() {
+        assertThat(
+            sDeviceState.deviceController()
+        ).isNotNull()
+        assertThat(
+            sDeviceState.dpc() is RemoteDevicePolicyManagerRoleHolder
+        ).isTrue()
+        assertThat(
+            sDeviceState.deviceController()
+        ).isEqualTo(sDeviceState.dpc())
+    }
+
+    @Test
+    @RequireRunOnInitialUser()
+    @EnsureHasNoDeviceController()
+    @EnsureHasDevicePolicyManagerRoleHolder(onUser = UserType.SYSTEM_USER)
+    // TODO(b/476342654): Remove this test once the DeviceController definition requires
+    // an ActiveRecord/ActiveAdmin entry.
+    fun ensureHasDevicePolicyManagerRoleHolder_onSystemUser_deviceControllerIsSet() {
+        assertThat(
+            sDeviceState.deviceController()
+        ).isNotNull()
+    }
+
+    @Test
+    @RequireRunOnInitialUser()
+    @EnsureHasNoDeviceController()
+    fun ensureHasNoDeviceController_deviceControllerIsNotSet() {
+        assertThrows(IllegalStateException::class.java) {
+            sDeviceState.deviceController()
+        }
+    }
+
+    @Test
+    @RequireRunOnInitialUser()
+    @EnsureHasNoDeviceController()
+    @EnsureHasDevicePolicyManagerRoleHolder()
+    fun ensureHasDevicePolicyManagerRoleHolder_deviceControllerIsNotSet() {
+        assertThrows(IllegalStateException::class.java) {
+            sDeviceState.deviceController()
+        }
     }
 
     @Test
@@ -807,7 +897,8 @@ class EnterpriseAnnotationExecutorTest {
     }
 
     @EnsureTestAppInstalledAsPrimaryDPC(
-        query = Query(packageName = StringQuery(isEqualTo = TEST_APP_PACKAGE_NAME)))
+        query = Query(packageName = StringQuery(isEqualTo = TEST_APP_PACKAGE_NAME))
+    )
     @Test
     fun dpc_primaryTestApp_returnsTestApp() {
         assertThat(sDeviceState.dpc().packageName()).isEqualTo(TEST_APP_PACKAGE_NAME)
@@ -821,6 +912,16 @@ class EnterpriseAnnotationExecutorTest {
     @Test
     fun additionalQueryParameters_ensureTestAppInstalled_isRespected() {
         assertThat(sDeviceState.dpc().testApp().targetSdkVersion()).isEqualTo(28)
+    }
+
+    @Test
+    @IncludeRunOnSecondaryUserInDifferentProfileGroupToProfileOwnerProfile
+    @EnsureBackupNotActive(onUser = UserType.INSTRUMENTED_USER)
+    fun ensureBackupNotActive_secondaryUser_backupIsInactive() {
+        assertThat(
+            sDeviceState.dpc().devicePolicyManager()
+                .isBackupServiceEnabled(sDeviceState.dpc().componentName())
+        ).isFalse()
     }
 
     companion object {

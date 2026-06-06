@@ -19,11 +19,11 @@
     <option name="test-suite-tag" value="cts" />
     <option name="config-descriptor:metadata" key="component" value="inputmethod" />
     <option name="config-descriptor:metadata" key="parameter" value="all_foldable_states" />
-    <option name="config-descriptor:metadata" key="parameter" value="instant_app" />
+    <option name="config-descriptor:metadata" key="parameter" value="not_instant_app" />
     <option name="config-descriptor:metadata" key="parameter" value="not_multi_abi" />
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user" />
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user_on_secondary_display" />
-    <option name="config-descriptor:metadata" key="parameter" value="run_on_sdk_sandbox" />
+
     <!--
         TODO(yukawa): come up with a proper way to take care of devices that do not support
         installable IMEs.  Ideally target_preparer should have an option to annotate required
@@ -33,11 +33,6 @@
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
         <!--
-            MockIME always needs to be instaleld as a full package, even when CTS is running
-            for instant apps.
-        -->
-        <option name="force-install-mode" value="FULL"/>
-        <!--
             Enabling force-queryable makes package visibility tests impossible. So opt it out.
         -->
         <option name="force-queryable" value="false" />
@@ -45,11 +40,6 @@
     </target_preparer>
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
-        <!--
-            MockIME always needs to be installed as a full package, even when CTS is running
-            for instant apps.
-        -->
-        <option name="force-install-mode" value="FULL"/>
         <!--
             Enabling force-queryable makes package visibility tests impossible. So opt it out.
         -->
@@ -59,11 +49,6 @@
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
         <!--
-            MockSpellChecker always needs to be instaleld as a full package, even when CTS is
-            running for instant apps.
-        -->
-        <option name="force-install-mode" value="FULL"/>
-        <!--
             Enabling force-queryable makes package visibility tests impossible. So opt it out.
         -->
         <option name="force-queryable" value="false" />
@@ -71,20 +56,10 @@
     </target_preparer>
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
-        <!--
-            SpellCheckingIme always needs to be instaleld as a full package, even when CTS is
-            running for instant apps.
-        -->
-        <option name="force-install-mode" value="FULL"/>
         <option name="test-file-name" value="CtsSpellCheckingIme.apk" />
     </target_preparer>
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
-        <!--
-            HiddenFromPickerIme always needs to be installed as a full package, even when CTS is
-            running for instant apps.
-        -->
-        <option name="force-install-mode" value="FULL"/>
         <!--
             Enabling force-queryable makes package visibility tests impossible. So opt it out.
         -->
@@ -94,11 +69,6 @@
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
         <!--
-            CtsMockA11yInputMethod always needs to be instaleld as a full package, even when CTS is
-            running for instant apps.
-        -->
-        <option name="force-install-mode" value="FULL"/>
-        <!--
             Enabling force-queryable makes package visibility tests impossible. So opt it out.
         -->
         <option name="force-queryable" value="false" />
@@ -107,18 +77,15 @@
     <target_preparer class="com.android.compatibility.common.tradefed.targetprep.FilePusher">
         <option name="cleanup" value="true" />
         <!--
-            CtsMockLargeResourceInputMethod should not always be installed, but the apk must be
-            available.
+            These APKs contain a large number of subtypes/services and are not installed
+            by default to avoid slowing down package scanning. They are pushed to the
+            device and installed only by the specific tests that need them.
         -->
         <option name="push" value="CtsMockLargeResourceInputMethod.apk->/data/local/tmp/cts/inputmethod/CtsMockLargeResourceInputMethod.apk" />
+        <option name="push" value="CtsMockInputMethodWithManySubtypes.apk->/data/local/tmp/cts/inputmethod/CtsMockInputMethodWithManySubtypes.apk" />
     </target_preparer>
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
-        <!--
-            CtsMockInputMethodWithSubtypes always needs to be installed as a full package, even when
-            CTS is running for instant apps.
-        -->
-        <option name="force-install-mode" value="FULL"/>
         <!--
             Enabling force-queryable makes package visibility tests impossible. So opt it out.
         -->
@@ -127,11 +94,6 @@
     </target_preparer>
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
-        <!--
-            TestIme always needs to be installed as a full package, even when CTS is running for
-            instant apps.
-        -->
-        <option name="force-install-mode" value="FULL"/>
         <!--
             Enabling force-queryable makes package visibility tests impossible. So opt it out.
         -->
@@ -149,10 +111,6 @@
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
         <option name="run-command" value="input keyevent KEYCODE_WAKEUP" />
         <option name="run-command" value="wm dismiss-keyguard" />
-        <option name="run-command" value="setprop persist.wm.debug.sc.tx.log_match_call setPosition,setScale,setMatrix,apply,merge" />
-        <option name="run-command" value="setprop persist.wm.debug.sc.tx.log_match_name InputMethod" />
-        <option name="teardown-command" value="setprop persist.wm.debug.sc.tx.log_match_call null" />
-        <option name="teardown-command" value="setprop persist.wm.debug.sc.tx.log_match_name null" />
     </target_preparer>
 
     <!--
@@ -189,6 +147,8 @@
         <option name="teardown-command" value="am compat reset ALLOW_TEST_API_ACCESS com.android.cts.mockime" />
         <option name="run-command" value="am compat enable ALLOW_TEST_API_ACCESS com.android.cts.mockime2"  />
         <option name="teardown-command" value="am compat reset ALLOW_TEST_API_ACCESS com.android.cts.mockime2" />
+        <option name="run-command" value="am compat enable ALLOW_TEST_API_ACCESS com.android.cts.mockimemanysubtypes"  />
+        <option name="teardown-command" value="am compat reset ALLOW_TEST_API_ACCESS com.android.cts.mockimemanysubtypes" />
         <option name="run-command" value="am compat enable ALLOW_TEST_API_ACCESS com.android.cts.mocka11yime"  />
         <option name="teardown-command" value="am compat reset ALLOW_TEST_API_ACCESS com.android.cts.mocka11yime" />
         <option name="run-command" value="am compat enable ALLOW_TEST_API_ACCESS android.view.inputmethod.ctstestapp"  />
@@ -203,15 +163,25 @@
         <option name="run-command" value="am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS --receiver-foreground"  />
     </target_preparer>
 
+    <!-- Disable the notification cooldown to improve the determinism of tests utilizing notifications -->
+    <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
+        <option name="run-command" value="settings put system notification_cooldown_enabled 0"  />
+        <option name="teardown-command" value="settings delete system notification_cooldown_enabled" />
+    </target_preparer>
+
     <!-- Create a place to store files for DumpOnFailure -->
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
-        <option name="run-command" value="mkdir -p /sdcard/DumpOnFailure" />
+        <!-- LINT.IfChange(path_prep) -->
+        <option name="run-command" value="mkdir -p /sdcard/Download/DumpOnFailure" />
+        <!-- LINT.ThenChange(:path_collect, /tests/inputmethod/src/android/view/inputmethod/cts/InputMethodManagerTest.java:path_java) -->
     </target_preparer>
     <!-- Collect the files from DumpOnFailure. -->
     <metrics_collector class="com.android.tradefed.device.metric.FilePullerLogCollector">
         <option name="pull-pattern-keys" value="perfetto_file_path"/>
         <option name="pull-pattern-keys" value="android.device.collectors.ScreenshotOnFailureCollector.*\.png"/>
-        <option name="directory-keys" value="/sdcard/DumpOnFailure" />
+        <!-- LINT.IfChange(path_collect) -->
+        <option name="directory-keys" value="/sdcard/Download/DumpOnFailure" />
+        <!-- LINT.ThenChange(:path_prep, /tests/inputmethod/src/android/view/inputmethod/cts/InputMethodManagerTest.java:path_java) -->
         <option name="collect-on-run-ended-only" value="true" />
         <option name="clean-up" value="true" />
     </metrics_collector>

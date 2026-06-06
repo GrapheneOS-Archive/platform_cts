@@ -27,10 +27,6 @@ cc_defaults {
         "libeigen",
     ],
     stl: "libc++_static",
-    cflags: [
-        "-Werror",
-        "-Wall",
-    ],
     gtest: false,
     min_sdk_version: "29",
     sdk_version: "current",

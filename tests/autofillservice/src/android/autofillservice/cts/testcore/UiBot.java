@@ -20,9 +20,11 @@ import static android.autofillservice.cts.testcore.Timeouts.DATASET_PICKER_NOT_S
 import static android.autofillservice.cts.testcore.Timeouts.LONG_PRESS_MS;
 import static android.autofillservice.cts.testcore.Timeouts.SAVE_NOT_SHOWN_NAPTIME_MS;
 import static android.autofillservice.cts.testcore.Timeouts.SAVE_TIMEOUT;
+import static android.autofillservice.cts.testcore.Timeouts.SETTLING_DELAY_MS;
 import static android.autofillservice.cts.testcore.Timeouts.UI_DATASET_PICKER_TIMEOUT;
 import static android.autofillservice.cts.testcore.Timeouts.UI_SCREEN_ORIENTATION_TIMEOUT;
 import static android.autofillservice.cts.testcore.Timeouts.UI_TIMEOUT;
+import static android.content.pm.PackageManager.FEATURE_AUTOMOTIVE;
 import static android.service.autofill.SaveInfo.SAVE_DATA_TYPE_ADDRESS;
 import static android.service.autofill.SaveInfo.SAVE_DATA_TYPE_CREDIT_CARD;
 import static android.service.autofill.SaveInfo.SAVE_DATA_TYPE_DEBIT_CARD;
@@ -32,6 +34,8 @@ import static android.service.autofill.SaveInfo.SAVE_DATA_TYPE_GENERIC_CARD;
 import static android.service.autofill.SaveInfo.SAVE_DATA_TYPE_PASSWORD;
 import static android.service.autofill.SaveInfo.SAVE_DATA_TYPE_PAYMENT_CARD;
 import static android.service.autofill.SaveInfo.SAVE_DATA_TYPE_USERNAME;
+import static android.view.KeyEvent.KEYCODE_BACK;
+import static android.view.KeyEvent.KEYCODE_HOME;
 
 import static com.android.compatibility.common.util.ShellUtils.runShellCommand;
 
@@ -55,7 +59,6 @@ import android.text.Html;
 import android.text.Spanned;
 import android.text.style.URLSpan;
 import android.util.Log;
-import android.view.Display;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.Surface;
@@ -82,14 +85,17 @@ import androidx.test.uiautomator.UiSelector;
 import androidx.test.uiautomator.Until;
 
 import com.android.compatibility.common.util.RetryableException;
+import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.Timeout;
 import com.android.compatibility.common.util.UserHelper;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.TimeoutException;
 
 /**
@@ -110,8 +116,12 @@ public class UiBot {
     private static final String RESOURCE_ID_OVERFLOW = "overflow";
 
     private static final String RESOURCE_STRING_SAVE_TITLE = "autofill_save_title";
+    private static final String RESOURCE_STRING_SAVE_TITLE_EXPRESSIVE =
+            "autofill_save_title_expressive";
     private static final String RESOURCE_STRING_SAVE_TITLE_WITH_TYPE =
             "autofill_save_title_with_type";
+    private static final String RESOURCE_STRING_SAVE_TITLE_WITH_TYPE_EXPRESSIVE =
+            "autofill_save_title_with_type_expressive";
     private static final String RESOURCE_STRING_SAVE_TYPE_PASSWORD = "autofill_save_type_password";
     private static final String RESOURCE_STRING_SAVE_TYPE_ADDRESS = "autofill_save_type_address";
     private static final String RESOURCE_STRING_SAVE_TYPE_CREDIT_CARD =
@@ -131,9 +141,14 @@ public class UiBot {
     private static final String RESOURCE_STRING_SAVE_BUTTON_YES = "autofill_save_yes";
     private static final String RESOURCE_STRING_UPDATE_BUTTON_YES = "autofill_update_yes";
     private static final String RESOURCE_STRING_CONTINUE_BUTTON_YES = "autofill_continue_yes";
+    private static final String RESOURCE_STRING_CANCEL_BUTTON = "cancel";
     private static final String RESOURCE_STRING_UPDATE_TITLE = "autofill_update_title";
+    private static final String RESOURCE_STRING_UPDATE_TITLE_EXPRESSIVE =
+            "autofill_update_title_expressive";
     private static final String RESOURCE_STRING_UPDATE_TITLE_WITH_TYPE =
             "autofill_update_title_with_type";
+    private static final String RESOURCE_STRING_UPDATE_TITLE_WITH_TYPE_EXPRESSIVE =
+            "autofill_update_title_with_type_expressive";
 
     private static final String RESOURCE_STRING_AUTOFILL = "autofill";
     private static final String RESOURCE_STRING_DATASET_PICKER_ACCESSIBILITY_TITLE =
@@ -146,18 +161,7 @@ public class UiBot {
     private static final String RESOURCE_ID_FILL_DIALOG_DATASET = "autofill_dialog_list";
     private static final String RESOURCE_ID_FILL_DIALOG_BUTTON_NO = "autofill_dialog_no";
     private static final String RESOURCE_ID_FILL_DIALOG_BUTTON_YES = "autofill_dialog_yes";
-
-    static final BySelector DATASET_PICKER_SELECTOR = By.res("android", RESOURCE_ID_DATASET_PICKER);
-    private static final BySelector SAVE_UI_SELECTOR = By.res("android", RESOURCE_ID_SAVE_SNACKBAR);
-    private static final BySelector DATASET_HEADER_SELECTOR =
-            By.res("android", RESOURCE_ID_DATASET_HEADER);
-    private static final BySelector FILL_DIALOG_SELECTOR =
-            By.res("android", RESOURCE_ID_FILL_DIALOG_PICKER);
-    private static final BySelector FILL_DIALOG_HEADER_SELECTOR =
-            By.res("android", RESOURCE_ID_FILL_DIALOG_HEADER);
-    private static final BySelector FILL_DIALOG_DATASET_SELECTOR =
-            By.res("android", RESOURCE_ID_FILL_DIALOG_DATASET);
-
+    private static final String RESOURCE_ID_AUTOFILL_CLOSE_BUTTON = "closeButton";
 
     // TODO: figure out a more reliable solution that does not depend on SystemUI resources.
     private static final String SPLIT_WINDOW_DIVIDER_ID =
@@ -180,12 +184,22 @@ public class UiBot {
      */
     public static final int LANDSCAPE = Surface.ROTATION_90;
 
+    private static final long WAIT_FOR_HOME_SCREEN_MS = 1000L;
+
     private final UiDevice mDevice;
     private final Context mContext;
     private final UserHelper mUserHelper;
     private final String mPackageName;
     private final UiAutomation mAutoman;
     private final Timeout mDefaultTimeout;
+    private final boolean mIsAutomotive;
+    private final int mMyDisplayId;
+    private final BySelector mDatasetPickerSelector;
+    private final BySelector mSaveUiSelector;
+    private final BySelector mDatasetHeaderSelector;
+    private final BySelector mFillDialogSelector;
+    private final BySelector mFillDialogHeaderSelector;
+    private final BySelector mDialogDatasetSelector;
 
     private boolean mOkToCallAssertNoDatasets;
 
@@ -201,6 +215,16 @@ public class UiBot {
         mUserHelper = new UserHelper(mContext);
         mPackageName = mContext.getPackageName();
         mAutoman = instrumentation.getUiAutomation();
+        mIsAutomotive = mContext.getPackageManager().hasSystemFeature(FEATURE_AUTOMOTIVE);
+        mMyDisplayId = mUserHelper.getMainDisplayId();
+
+        Configurator.getInstance().setDefaultDisplayId(mMyDisplayId);
+        mDatasetPickerSelector = By.res("android", RESOURCE_ID_DATASET_PICKER);
+        mSaveUiSelector = By.res("android", RESOURCE_ID_SAVE_SNACKBAR);
+        mDatasetHeaderSelector = By.res("android", RESOURCE_ID_DATASET_HEADER);
+        mFillDialogSelector = By.res("android", RESOURCE_ID_FILL_DIALOG_PICKER);
+        mFillDialogHeaderSelector = By.res("android", RESOURCE_ID_FILL_DIALOG_HEADER);
+        mDialogDatasetSelector = By.res("android", RESOURCE_ID_FILL_DIALOG_DATASET);
     }
 
     public void waitForIdle() {
@@ -301,7 +325,7 @@ public class UiBot {
             throw new IllegalStateException(
                     "Cannot call assertNoDatasets() without calling assertDatasets first");
         }
-        mDevice.wait(Until.gone(DATASET_PICKER_SELECTOR), UI_DATASET_PICKER_TIMEOUT.ms());
+        mDevice.wait(Until.gone(mDatasetPickerSelector), UI_DATASET_PICKER_TIMEOUT.ms());
         mOkToCallAssertNoDatasets = false;
     }
 
@@ -312,8 +336,8 @@ public class UiBot {
      * cases where the dataset picker was not previous shown.
      */
     public void assertNoDatasetsEver() throws Exception {
-        assertNeverShown("dataset picker", DATASET_PICKER_SELECTOR,
-                DATASET_PICKER_NOT_SHOWN_NAPTIME_MS);
+        assertNeverShown(
+                "dataset picker", mDatasetPickerSelector, DATASET_PICKER_NOT_SHOWN_NAPTIME_MS);
     }
 
     /**
@@ -356,8 +380,8 @@ public class UiBot {
         final List<String> expectedChild = new ArrayList<>();
         if (header != null) {
             if (Helper.isAutofillWindowFullScreen(mContext)) {
-                final UiObject2 headerView = waitForObject(DATASET_HEADER_SELECTOR,
-                        UI_DATASET_PICKER_TIMEOUT);
+                final UiObject2 headerView =
+                        waitForObject(mDatasetHeaderSelector, UI_DATASET_PICKER_TIMEOUT);
                 assertWithMessage("fullscreen wrong dataset header")
                         .that(getChildrenAsText(headerView))
                         .containsExactlyElementsIn(Arrays.asList(header)).inOrder();
@@ -696,22 +720,49 @@ public class UiBot {
     /** Presses the Back button and waits for idle. */
     public void pressBack() {
         Log.d(TAG, "pressBack()");
-        mDevice.pressBack();
+        if (!mIsAutomotive) {
+            mDevice.pressBack();
+        } else {
+            try {
+                SystemUtil.runShellCommand(
+                        InstrumentationRegistry.getInstrumentation().getUiAutomation(),
+                        String.format("input -d %d keyevent %d", mMyDisplayId, KEYCODE_BACK));
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
+        }
         waitForIdle();
     }
 
     /** Presses the Home button and waits for idle. */
     public void pressHome() {
-        Log.d(TAG, "pressHome()");
-        mDevice.pressHome();
-        waitForIdle();
+      Log.d(TAG, "pressHome()");
+      if (!mIsAutomotive) {
+          mDevice.pressHome();
+          waitForIdle();
+      } else {
+          // TODO(b/452121845): switch to synchorous UiDevice API and remove the sleep logic
+          //  once it supports multi-display.
+          try {
+            SystemUtil.runShellCommand(
+                InstrumentationRegistry.getInstrumentation().getUiAutomation(),
+                String.format("input -d %d keyevent %d", mMyDisplayId, KEYCODE_HOME));
+            // Waits until the current foreground activity is the home activity.
+            // TODO(b/445993405): Use a better way to do this.
+            Thread.sleep(WAIT_FOR_HOME_SCREEN_MS);
+          } catch (IOException | InterruptedException e) {
+              throw new RuntimeException(e);
+          }
+      }
     }
 
     /**
      * Asserts the save snackbar is not showing.
      */
     public void assertSaveNotShowing(int type) throws Exception {
-        assertNeverShown("save UI for type " + saveTypeToString(type), SAVE_UI_SELECTOR,
+        assertNeverShown(
+                "save UI for type " + saveTypeToString(type),
+                mSaveUiSelector,
                 SAVE_NOT_SHOWN_NAPTIME_MS);
     }
 
@@ -720,12 +771,34 @@ public class UiBot {
      */
     public void assertSaveNotShowing(int type, @Nullable String when) throws Exception {
         String suffix = when == null ? "" : " when " + when;
-        assertNeverShown("save UI for type " + saveTypeToString(type) + suffix, SAVE_UI_SELECTOR,
+        assertNeverShown(
+                "save UI for type " + saveTypeToString(type) + suffix,
+                mSaveUiSelector,
                 SAVE_NOT_SHOWN_NAPTIME_MS);
     }
 
     public void assertSaveNotShowing() throws Exception {
-        assertNeverShown("save UI", SAVE_UI_SELECTOR, SAVE_NOT_SHOWN_NAPTIME_MS);
+        assertNeverShown("save UI", mSaveUiSelector, SAVE_NOT_SHOWN_NAPTIME_MS);
+    }
+
+    /**
+     * Asserts the save UI is gone, waiting up to {@link Timeouts#SAVE_TIMEOUT} for it to disappear.
+     * Use this method only AFTER the save UI was previously shown and a dismiss action was taken.
+     *
+     * <p>Introduces a small settling delay of {@link Timeouts#SETTLING_DELAY_MS} ms at the start
+     * to safeguard against transient accessibility tree state glitches.
+     *
+     * <p><b>WARNING:</b> Do not use this method for general 'never shown' or 'remains gone'
+     * assertions. Since it returns success immediately if the Save UI is not currently showing,
+     * using it as a general negative check can cause false-pass flakiness by missing cases where
+     * the dialog erroneously renders late.
+     */
+    public void assertSaveGone() {
+        SystemClock.sleep(SETTLING_DELAY_MS);
+        final boolean gone = mDevice.wait(Until.gone(mSaveUiSelector), SAVE_TIMEOUT.ms());
+        if (!gone) {
+            throw new AssertionError("Save UI should be gone but is still showing");
+        }
     }
 
     private String getSaveTypeString(int type) {
@@ -824,7 +897,7 @@ public class UiBot {
             int positiveButtonStyle, String description, Timeout timeout, String serviceLabel,
             int... types) throws Exception {
 
-        final UiObject2 snackbar = waitForObject(SAVE_UI_SELECTOR, timeout);
+        final UiObject2 snackbar = waitForObject(mSaveUiSelector, timeout);
 
         final UiObject2 titleView =
                 waitForObject(snackbar, By.res("android", RESOURCE_ID_SAVE_TITLE), timeout);
@@ -841,11 +914,23 @@ public class UiBot {
 
         final String titleId, titleWithTypeId;
         if (update) {
-            titleId = RESOURCE_STRING_UPDATE_TITLE;
-            titleWithTypeId = RESOURCE_STRING_UPDATE_TITLE_WITH_TYPE;
+            titleId =
+                    android.service.autofill.Flags.expressiveSaveDialog()
+                            ? RESOURCE_STRING_UPDATE_TITLE_EXPRESSIVE
+                            : RESOURCE_STRING_UPDATE_TITLE;
+            titleWithTypeId =
+                    android.service.autofill.Flags.expressiveSaveDialog()
+                            ? RESOURCE_STRING_UPDATE_TITLE_WITH_TYPE_EXPRESSIVE
+                            : RESOURCE_STRING_UPDATE_TITLE_WITH_TYPE;
         } else {
-            titleId = RESOURCE_STRING_SAVE_TITLE;
-            titleWithTypeId = RESOURCE_STRING_SAVE_TITLE_WITH_TYPE;
+            titleId =
+                    android.service.autofill.Flags.expressiveSaveDialog()
+                            ? RESOURCE_STRING_SAVE_TITLE_EXPRESSIVE
+                            : RESOURCE_STRING_SAVE_TITLE;
+            titleWithTypeId =
+                    android.service.autofill.Flags.expressiveSaveDialog()
+                            ? RESOURCE_STRING_SAVE_TITLE_WITH_TYPE_EXPRESSIVE
+                            : RESOURCE_STRING_SAVE_TITLE_WITH_TYPE;
         }
 
         switch (types.length) {
@@ -1211,7 +1296,7 @@ public class UiBot {
         final String expectedTitle = getString(RESOURCE_STRING_DATASET_PICKER_ACCESSIBILITY_TITLE);
         while (retryCount < MAX_UIOBJECT_RETRY_COUNT) {
             try {
-                picker = waitForObject(DATASET_PICKER_SELECTOR, timeout);
+                picker = waitForObject(mDatasetPickerSelector, timeout);
                 assertAccessibilityTitle(picker, expectedTitle);
                 break;
             } catch (StaleObjectException e) {
@@ -1258,7 +1343,7 @@ public class UiBot {
                 InstrumentationRegistry.getInstrumentation()
                         .getContext()
                         .getSystemService(DisplayManager.class)
-                        .getDisplay(Display.DEFAULT_DISPLAY)
+                        .getDisplay(mMyDisplayId)
                         .getRotation();
         return orientation == currentRotation;
     }
@@ -1277,9 +1362,12 @@ public class UiBot {
         // waitForIdle(). waitForIdle() is not needed here because in AutoFillServiceTestCase we
         // always use UiBot#setScreenOrientation() to change the screen rotation, which blocks until
         // new rotation is reflected on the device.
-        final int currentRotation = InstrumentationRegistry.getInstrumentation().getContext()
-                .getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY)
-                .getRotation();
+        final int currentRotation =
+                InstrumentationRegistry.getInstrumentation()
+                        .getContext()
+                        .getSystemService(DisplayManager.class)
+                        .getDisplay(mMyDisplayId)
+                        .getRotation();
         mAutoman.setRotation(orientation);
 
         if (orientation == currentRotation) {
@@ -1474,8 +1562,9 @@ public class UiBot {
                 }
             }
 
-            // TODO(b/280116881): update this command for secondary display.
-            String command = String.format("input swipe %d %d %d %d", x, startY, x, endY);
+            String command =
+                    String.format(
+                            "input -d %d swipe %d %d %d %d", mMyDisplayId, x, startY, x, endY);
             runShellCommand(command);
             waitForIdle();
         }
@@ -1514,6 +1603,20 @@ public class UiBot {
                         getString(RESOURCE_STRING_SAVE_BUTTON_NO_THANKS).toUpperCase());
     }
 
+    /** Asserts reject button in the fill dialog. */
+    public void assertExpressiveFillDialogRejectButton() throws Exception {
+        final UiObject2 picker = findFillDialogPicker();
+
+        // "No thanks" button shown
+        final UiObject2 rejectButton =
+                picker.findObject(By.res("android", RESOURCE_ID_FILL_DIALOG_BUTTON_NO));
+        assertWithMessage("No reject button in fill dialog").that(rejectButton).isNotNull();
+        assertWithMessage("wrong text on reject button")
+                .that(rejectButton.getText().toUpperCase(Locale.getDefault()))
+                .isEqualTo(
+                        getString(RESOURCE_STRING_CANCEL_BUTTON).toUpperCase(Locale.getDefault()));
+    }
+
     /**
      * Asserts accept button in the fill dialog.
      */
@@ -1528,6 +1631,16 @@ public class UiBot {
         assertWithMessage("wrong text on accept button")
                 .that(acceptButton.getText().toUpperCase()).isEqualTo(
                         getString(RESOURCE_STRING_CONTINUE_BUTTON_YES).toUpperCase());
+    }
+
+    /** Asserts close button in the fill dialog. */
+    public void assertFillDialogCloseButton() throws Exception {
+        final UiObject2 picker = findFillDialogPicker();
+
+        // Close button shown
+        final UiObject2 closeButton =
+                picker.findObject(By.res("android", RESOURCE_ID_AUTOFILL_CLOSE_BUTTON));
+        assertWithMessage("No close button in fill dialog").that(closeButton).isNotNull();
     }
 
     /**
@@ -1580,7 +1693,7 @@ public class UiBot {
      */
     public void touchOutsideSaveDialog() throws Exception {
         Log.v(TAG, "touchOutsideSaveDialog()");
-        final UiObject2 picker = waitForObject(SAVE_UI_SELECTOR, SAVE_TIMEOUT);
+        final UiObject2 picker = waitForObject(mSaveUiSelector, SAVE_TIMEOUT);
         Log.v(TAG, "got picker: " + picker);
         final Rect bounds = picker.getVisibleBounds();
         assertThat(injectClick(new Point(bounds.left, bounds.top / 2))).isTrue();
@@ -1597,23 +1710,55 @@ public class UiBot {
         noButton.click();
     }
 
+    /** click close button on the fill dialog. */
+    public void clickFillDialogClose() throws Exception {
+        Log.v(TAG, "dismissedFillDialog()");
+        final UiObject2 picker = findFillDialogPicker();
+        final UiObject2 closeButton =
+                picker.findObject(By.res("android", RESOURCE_ID_AUTOFILL_CLOSE_BUTTON));
+        closeButton.click();
+    }
+
+    /** click close button on the save dialog. */
+    public void clickSaveDialogClose() throws Exception {
+        Log.v(TAG, "dismissedSaveDialog()");
+        final UiObject2 picker = waitForObject(mSaveUiSelector, SAVE_TIMEOUT);
+        Log.v(TAG, "got picker: " + picker);
+        final UiObject2 closeButton =
+                picker.findObject(By.res("android", RESOURCE_ID_AUTOFILL_CLOSE_BUTTON));
+        closeButton.click();
+    }
+
+    /** click continue button of the fill dialog. */
+    public void clickFillDialogContinue() throws Exception {
+        final UiObject2 picker = findFillDialogPicker();
+        final UiObject2 continueButton =
+                picker.findObject(By.res("android", RESOURCE_ID_FILL_DIALOG_BUTTON_YES));
+        continueButton.click();
+    }
+
     private UiObject2 findFillDialogPicker() throws Exception {
-        return waitForObject(FILL_DIALOG_SELECTOR, UI_DATASET_PICKER_TIMEOUT);
+        return waitForObject(mFillDialogSelector, UI_DATASET_PICKER_TIMEOUT);
     }
 
     public UiObject2 findFillDialogDatasetPicker() throws Exception {
-        return waitForObject(FILL_DIALOG_DATASET_SELECTOR, UI_DATASET_PICKER_TIMEOUT);
+        return waitForObject(mDialogDatasetSelector, UI_DATASET_PICKER_TIMEOUT);
     }
 
     public UiObject2 findFillDialogHeaderPicker() throws Exception {
-        return waitForObject(FILL_DIALOG_HEADER_SELECTOR, UI_DATASET_PICKER_TIMEOUT);
+        return waitForObject(mFillDialogHeaderSelector, UI_DATASET_PICKER_TIMEOUT);
     }
 
     /**
      * Asserts the fill dialog is not shown.
      */
     public void assertNoFillDialog() throws Exception {
-        assertNeverShown("Fill dialog", FILL_DIALOG_SELECTOR, DATASET_PICKER_NOT_SHOWN_NAPTIME_MS);
+        assertNeverShown("Fill dialog", mFillDialogSelector, DATASET_PICKER_NOT_SHOWN_NAPTIME_MS);
+    }
+
+    /** Returns the display ID. */
+    public int getDisplayId() {
+        return mMyDisplayId;
     }
 
     /**

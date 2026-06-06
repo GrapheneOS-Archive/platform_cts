@@ -54,6 +54,7 @@ import android.telecom.Call;
 import android.telecom.CallAudioState;
 import android.telecom.CallEndpoint;
 import android.telecom.Conference;
+import android.telecom.Conferenceable;
 import android.telecom.Connection;
 import android.telecom.ConnectionRequest;
 import android.telecom.InCallService;
@@ -87,6 +88,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 
 /**
@@ -109,13 +111,14 @@ public class BaseTelecomTestWithMockServices extends InstrumentationTestCase {
 
     public static final String TEST_EMERGENCY_NUMBER = "5553637";
     public static final Uri TEST_EMERGENCY_URI = Uri.fromParts("tel", TEST_EMERGENCY_NUMBER, null);
-    public static final String PKG_NAME = "android.telecom.cts";
+    public static final String PKG_NAME = TestUtils.PACKAGE;
     public static final String PERMISSION_PROCESS_OUTGOING_CALLS =
             "android.permission.PROCESS_OUTGOING_CALLS";
     public static final String PERMISSION_PACKAGE_USAGE_STATS =
             "android.permission.PACKAGE_USAGE_STATS";
 
     public static final String OTT_TEST_EVENT_NAME = "test.oem.event_name";
+    private static final String TEL_CLEAN_STUCK_CALLS_CMD = "telecom cleanup-stuck-calls";
 
     Context mContext;
     TelecomManager mTelecomManager;
@@ -142,6 +145,7 @@ public class BaseTelecomTestWithMockServices extends InstrumentationTestCase {
     TestUtils.InvokeCounter mOnCallEndpointChangedCounter;
     TestUtils.InvokeCounter mOnAvailableEndpointsChangedCounter;
     TestUtils.InvokeCounter mOnMuteStateChangedCounter;
+    TestUtils.InvokeCounter mOnCallEndpointRequestedCounter;
     Bundle mPreviousExtras;
     int mPreviousProperties = -1;
     PhoneAccountHandle mPreviousPhoneAccountHandle = null;
@@ -677,6 +681,12 @@ public class BaseTelecomTestWithMockServices extends InstrumentationTestCase {
                         Log.i(TAG, "onMuteStateChanged, isMuted: " + isMuted);
                         mOnMuteStateChangedCounter.invoke(isMuted);
                     }
+
+                    @Override
+                    public void onCallEndpointRequested(CallEndpoint callEndpoint) {
+                        Log.i(TAG, "onCallEndpointRequested, callEndpoint: " + callEndpoint);
+                        mOnCallEndpointRequestedCounter.invoke(callEndpoint);
+                    }
                 };
 
         MockInCallService.setCallbacks(mInCallCallbacks);
@@ -705,6 +715,8 @@ public class BaseTelecomTestWithMockServices extends InstrumentationTestCase {
         mOnAvailableEndpointsChangedCounter = new TestUtils.InvokeCounter(
                 "OnAvailableEndpointsChanged");
         mOnMuteStateChangedCounter = new TestUtils.InvokeCounter("OnMuteStateChanged");
+        mOnCallEndpointRequestedCounter = new TestUtils.InvokeCounter(
+                "OnCallEndpointRequested");
     }
 
     void registerAndEnablePhoneAccount(PhoneAccount phoneAccount) throws Exception {
@@ -817,7 +829,12 @@ public class BaseTelecomTestWithMockServices extends InstrumentationTestCase {
             extras = new Bundle();
         }
         extras.putParcelable(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS, incomingHandle);
-        mTelecomManager.addNewIncomingCall(TestUtils.TEST_PHONE_ACCOUNT_HANDLE, extras);
+        PhoneAccountHandle handle = TestUtils.TEST_PHONE_ACCOUNT_HANDLE;
+        if (extras.containsKey(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE)) {
+            handle = extras.getParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,
+                    PhoneAccountHandle.class);
+        }
+        mTelecomManager.addNewIncomingCall(handle, extras);
 
         return currentCallCount;
     }
@@ -1153,6 +1170,11 @@ public class BaseTelecomTestWithMockServices extends InstrumentationTestCase {
         }
         connection.setConferenceableConnections(confConnections);
         assertEquals(connection.getConferenceables(), confConnections);
+
+        List<Conferenceable> conferenceables = new ArrayList<>();
+        conferenceables.addAll(confConnections);
+        connection.setConferenceables(conferenceables);
+        assertEquals(connection.getConferenceables(), conferenceables);
     }
 
     void addConferenceCall(Call call1, Call call2) {
@@ -1322,6 +1344,13 @@ public class BaseTelecomTestWithMockServices extends InstrumentationTestCase {
             assertNumConferenceCalls(mInCallCallbacks.getService(), 0);
             assertNumCalls(mInCallCallbacks.getService(), 0);
         }
+        // Make sure to clear any stuck calls in Telecom in the case that the callbacks were already
+        // cleared.
+        try {
+            TestUtils.executeShellCommand(getInstrumentation(), TEL_CLEAN_STUCK_CALLS_CMD);
+        } catch (Exception e) {
+            Log.i(TAG, "Exception thrown while cleaning up stuck calls");
+        }
     }
 
     /**
@@ -1341,7 +1370,7 @@ public class BaseTelecomTestWithMockServices extends InstrumentationTestCase {
         }
         Uri number;
         if (extras.containsKey(TestUtils.EXTRA_PHONE_NUMBER)) {
-            number = extras.getParcelable(TestUtils.EXTRA_PHONE_NUMBER);
+            number = TestUtils.getParcelable(extras, TestUtils.EXTRA_PHONE_NUMBER, Uri.class);
         } else {
             number = createTestNumber();
         }
@@ -1365,8 +1394,8 @@ public class BaseTelecomTestWithMockServices extends InstrumentationTestCase {
      * @return Randomized phone number.
      */
     Uri createRandomTestNumber() {
-        return Uri.fromParts("tel", String.format("16%05d", new Random().nextInt(99999))
-                + String.format("%04d", new Random().nextInt(9999)), null);
+        return Uri.fromParts("tel", String.format(java.util.Locale.US, "16%05d", new Random().nextInt(99999))
+                + String.format(java.util.Locale.US, "%04d", new Random().nextInt(9999)), null);
     }
 
     public static Uri getTestNumber() {
@@ -2235,6 +2264,32 @@ public class BaseTelecomTestWithMockServices extends InstrumentationTestCase {
         );
     }
 
+
+    /**
+     * Asserts that a call's direction is as expected.
+     *
+     * @param call The call.
+     * @param expectedDirection The expected call direction.
+     */
+    public void assertCallDirection(final Call call, final int expectedDirection) {
+        waitUntilConditionIsTrueOrTimeout(
+                new Condition() {
+                    @Override
+                    public Object expected() {
+                        return true;
+                    }
+
+                    @Override
+                    public Object actual() {
+                        return call.getDetails() != null &&
+                                call.getDetails().getCallDirection() == expectedDirection;
+                    }
+                },
+                TestUtils.WAIT_FOR_STATE_CHANGE_TIMEOUT_MS,
+                "Call should have direction = " + expectedDirection
+        );
+    }
+
     /**
      * Asserts that a call does not have any of the specified call capability bits specified.
      *
@@ -2603,5 +2658,23 @@ public class BaseTelecomTestWithMockServices extends InstrumentationTestCase {
                 Log.w(TAG, failures.toString());
             }
         });
+    }
+
+    /**
+     * Attempts to check a feature flag's value, returning {@code false} if the flag method does not
+     * exist on the device the test is run on (since the flag would be implicitly off).
+     *
+     * <p>This is used to ensure that we can develop tests in a trunk stable world where the test
+     * suite will run on older OS versions where the flag does not yet exist.
+     *
+     * @param flagToCheck A {@link BooleanSupplier} which checks the flag value.
+     * @return The value of the flag, or {@code false} if the flag does not exist.
+     */
+    public boolean isFlagEnabled(BooleanSupplier flagToCheck) {
+        try {
+            return flagToCheck.getAsBoolean();
+        } catch (NoSuchMethodError nsme) {
+            return false;
+        }
     }
 }

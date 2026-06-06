@@ -1,0 +1,16 @@
+# Sample Mobly Configuration Template for Audio RTS
+# Copy this file to 'config.yaml' (which is ignored by version control) and insert your device serial.
+
+TestBeds:
+  - Name: local_audio_rts_testbed
+    Controllers:
+      AndroidDevice:
+        - serial: "<REPLACE_WITH_ADB_DEVICES_SERIAL>"
+
+    UserParams:
+      # 1. gRPC Port Configuration
+      grpc_host_port: 50001
+      device_grpc_port: 8080
+
+      # 2. Timeout Scaling
+      timeout_multiplier: 1.0

@@ -12,7 +12,32 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "8.2/H-1-5"
-description: "- Read and write performance"
+group: GROUP_PERFORMANCE
+description: "Parallel sequential R/W performance"
+abbreviated_spec: "≥ 50 MB/s"
+specification:
+  "MUST ensure a parallel sequential read and write performance with 2x read "
+  "and 1x write performance of at least 50 MB/s."
+specs {
+  key: 34
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_34
+  }
+}
+specs {
+  key: 35
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_35
+  }
+}
+specs {
+  key: 37
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_37
+  }
+}

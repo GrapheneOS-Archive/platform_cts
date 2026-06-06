@@ -63,6 +63,7 @@ public class CtsConnectionService extends ConnectionService {
 
     @Override
     public void onBindClient(Intent intent) {
+        super.onBindClient(intent);
         Log.i("TelecomCTS", "CS bound");
         onTelecomConnected(this);
     }
@@ -247,6 +248,19 @@ public class CtsConnectionService extends ConnectionService {
         }
     }
 
+    public static void addExistingConnectionToConference(
+            PhoneAccountHandle phoneAccountHandle, Connection connection, Conference conference) {
+        ConnectionService telecomConn = getTelecomConnection();
+        if (telecomConn != null) {
+            telecomConn.addExistingConnection(phoneAccountHandle, connection, conference);
+        } else {
+            Log.e(
+                    LOG_TAG,
+                    "addExistingConnectionToConference called when"
+                            + " sTelecomConnectionService null!");
+        }
+    }
+
     public static Collection<Connection> getAllConnectionsFromTelecom() {
         ConnectionService telecomConn = getTelecomConnection();
         if (telecomConn == null) {
@@ -319,6 +333,46 @@ public class CtsConnectionService extends ConnectionService {
             telecomConn.onRemoteConferenceAdded(conference);
         } else {
             Log.e(LOG_TAG, "onRemoteConferenceAdded called when sConnectionService null!");
+        }
+    }
+
+    @Override
+    public void onConnectionAdded(Connection connection) {
+        ConnectionService testImpl = getTestImpl();
+        if (testImpl != null) {
+            testImpl.onConnectionAdded(connection);
+        } else {
+            Log.e(LOG_TAG, "onConnectionAdded called when sConnectionServiceTestImpl is null!");
+        }
+    }
+
+    @Override
+    public void onConnectionRemoved(Connection connection) {
+        ConnectionService testImpl = getTestImpl();
+        if (testImpl != null) {
+            testImpl.onConnectionRemoved(connection);
+        } else {
+            Log.e(LOG_TAG, "onConnectionRemoved called when sConnectionServiceTestImpl is null!");
+        }
+    }
+
+    @Override
+    public void onConferenceAdded(Conference conference) {
+        ConnectionService testImpl = getTestImpl();
+        if (testImpl != null) {
+            testImpl.onConferenceAdded(conference);
+        } else {
+            Log.e(LOG_TAG, "onConferenceAdded called when sConnectionServiceTestImpl is null!");
+        }
+    }
+
+    @Override
+    public void onConferenceRemoved(Conference conference) {
+        ConnectionService testImpl = getTestImpl();
+        if (testImpl != null) {
+            testImpl.onConferenceRemoved(conference);
+        } else {
+            Log.e(LOG_TAG, "onConferenceRemoved called when sConnectionServiceTestImpl is null!");
         }
     }
 

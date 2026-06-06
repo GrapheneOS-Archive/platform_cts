@@ -16,8 +16,6 @@
 
 package android.display.cts;
 
-import static com.android.server.display.feature.flags.Flags.FLAG_DISPLAY_TOPOLOGY;
-import static com.android.server.display.feature.flags.Flags.FLAG_DISPLAY_TOPOLOGY_API;
 import static com.android.server.display.feature.flags.Flags.FLAG_ENABLE_DISPLAY_CONTENT_MODE_MANAGEMENT;
 
 import static org.junit.Assert.assertEquals;
@@ -25,22 +23,23 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeTrue;
 
-import android.content.Intent;
 import android.hardware.display.DisplayTopology;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
 import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 
+import platform.test.desktop.DesktopModeTestUtil;
 import platform.test.desktop.DisplayDevice;
 import platform.test.desktop.DisplayPeripheral;
 import platform.test.desktop.DisplaySize;
@@ -56,9 +55,6 @@ import java.util.function.Predicate;
 /** Tests that applications can receive topology updates correctly. */
 public class TopologyUpdateDeliveryTest extends EventDeliveryTestBase {
     private static final String TAG = TopologyUpdateDeliveryTest.class.getSimpleName();
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Rule
     public final PeripheralDeviceTestRule mPeripheralDeviceRule = new PeripheralDeviceTestRule();
@@ -141,6 +137,16 @@ public class TopologyUpdateDeliveryTest extends EventDeliveryTestBase {
         }
     }
 
+    @Before
+    public void setUp() {
+        super.setUp();
+    }
+
+    @After
+    public void tearDown() throws Exception {
+        super.tearDown();
+    }
+
     @Override
     protected String getTag() {
         return TAG;
@@ -161,13 +167,12 @@ public class TopologyUpdateDeliveryTest extends EventDeliveryTestBase {
         return TEST_ACTIVITY;
     }
 
-    @Override
-    protected void putExtra(Intent intent) {}
-
     private void testTopologyUpdateInternal(boolean cached) {
         Log.d(TAG, "Start test testTopologyUpdate " + cached);
+        assumeDesktopModeSupported();
+
         // Launch activity and start listening to topology updates
-        int pid = launchTestActivity();
+        int pid = launchTestActivity(intent -> {});
 
         // The test activity in cached or frozen mode won't receive the pending topology updates.
         if (cached) {
@@ -216,12 +221,14 @@ public class TopologyUpdateDeliveryTest extends EventDeliveryTestBase {
         }
     }
 
+    private void assumeDesktopModeSupported() {
+        boolean isDesktopModeSupported =
+                new DesktopModeTestUtil(mContext.getResources()).canEnterDesktopMode();
+        assumeTrue("Device does not support desktop mode", isDesktopModeSupported);
+    }
+
     @Test
-    @RequiresFlagsEnabled({
-        FLAG_DISPLAY_TOPOLOGY,
-        FLAG_DISPLAY_TOPOLOGY_API,
-        FLAG_ENABLE_DISPLAY_CONTENT_MODE_MANAGEMENT
-    })
+    @RequiresFlagsEnabled(FLAG_ENABLE_DISPLAY_CONTENT_MODE_MANAGEMENT)
     public void testTopologyUpdate() {
         testTopologyUpdateInternal(false);
     }
@@ -231,11 +238,7 @@ public class TopologyUpdateDeliveryTest extends EventDeliveryTestBase {
      * app.
      */
     @Test
-    @RequiresFlagsEnabled({
-        FLAG_DISPLAY_TOPOLOGY,
-        FLAG_DISPLAY_TOPOLOGY_API,
-        FLAG_ENABLE_DISPLAY_CONTENT_MODE_MANAGEMENT
-    })
+    @RequiresFlagsEnabled(FLAG_ENABLE_DISPLAY_CONTENT_MODE_MANAGEMENT)
     public void testTopologyUpdateCached() {
         testTopologyUpdateInternal(true);
     }

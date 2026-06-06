@@ -53,6 +53,7 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -191,20 +192,32 @@ public class CompatChangeGatingTestCase extends DeviceTestCase implements IBuild
                     .that(result.isRunFailure()).isFalse();
             assertWithMessage("Should run only exactly one test method!")
                     .that(result.getNumTests()).isEqualTo(1);
-            if (result.hasFailedTests()) {
-                // build a meaningful error message
-                StringBuilder errorBuilder = new StringBuilder("On-device test failed:\n");
-                for (Map.Entry<TestDescription, TestResult> resultEntry :
-                        result.getTestResults().entrySet()) {
-                    if (!resultEntry.getValue().getStatus().equals(TestStatus.PASSED)) {
-                        errorBuilder.append(resultEntry.getKey().toString());
-                        errorBuilder.append(":\n");
-                        errorBuilder.append(resultEntry.getValue().getStackTrace());
-                    }
+            final Map.Entry<TestDescription, TestResult> resultEntry =
+                    result.getTestResults().entrySet().iterator().next();
+            final TestStatus testStatus = resultEntry.getValue().getStatus();
+            switch (testStatus) {
+                case PASSED -> {
+                    /* Do nothing. */
                 }
-                throw new AssertionError(errorBuilder.toString());
+                case FAILURE, INCOMPLETE, IGNORED -> {
+                    throw new AssertionError(
+                            "On-device test failed:\n"
+                                    + resultEntry.getKey().toString()
+                                    + ":\n"
+                                    + resultEntry.getValue().getStackTrace());
+                }
+                case ASSUMPTION_FAILURE -> {
+                    // JUnit3 doesn't support assumption failure. Make the test passing.
+                    // Also skips validatePostRunStatsdReport because device test may not be
+                    // executed.
+                    CLog.w(
+                            "Assumption failed in the test:\n"
+                                    + resultEntry.getKey().toString()
+                                    + ":\n"
+                                    + resultEntry.getValue().getStackTrace());
+                    return;
+                }
             }
-
         } finally {
             // Cleanup compat overrides
             resetCompatConfig(pkgName, enabledChanges, disabledChanges);
@@ -340,8 +353,7 @@ public class CompatChangeGatingTestCase extends DeviceTestCase implements IBuild
      * Remove statsd config for a given id.
      */
     private void removeStatsdConfig(long configId) throws DeviceNotAvailableException {
-        getDevice().executeShellCommand(
-                String.join(" ", REMOVE_CONFIG_CMD, String.valueOf(configId)));
+        getDevice().executeShellCommand(String.format(REMOVE_CONFIG_CMD, configId));
     }
 
     /**
@@ -395,10 +407,35 @@ public class CompatChangeGatingTestCase extends DeviceTestCase implements IBuild
     protected void validatePostRunStatsdReport(long configId, String pkgName,
             Set<Long> loggedEnabledChanges, Set<Long> loggedDisabledChanges)
             throws DeviceNotAvailableException {
-        // Clear statsd report data and remove config
-        Map<Long, Boolean> reportedChanges = getReportedChanges(configId, pkgName);
-        removeStatsdConfig(configId);
-        runCommand("am compat log-change-checks-to-statsd off");
+
+        long startTime = System.currentTimeMillis();
+        long timeout = 5000;
+        Map<Long, Boolean> reportedChanges = new HashMap<>();
+
+        try {
+            while (System.currentTimeMillis() - startTime < timeout) {
+                reportedChanges.putAll(getReportedChanges(configId, pkgName));
+
+                boolean allFound = loggedEnabledChanges.stream()
+                        .allMatch(id -> Boolean.TRUE.equals(reportedChanges.get(id)))
+                        && loggedDisabledChanges.stream()
+                        .allMatch(id -> Boolean.FALSE.equals(reportedChanges.get(id)));
+
+                if (allFound) {
+                    break;
+                }
+
+                try {
+                    Thread.sleep(200);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+        } finally {
+            removeStatsdConfig(configId);
+            runCommand("am compat log-change-checks-to-statsd off");
+        }
 
         for (Long enabledChange : loggedEnabledChanges) {
             assertThat(reportedChanges)

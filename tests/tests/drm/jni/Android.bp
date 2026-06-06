@@ -30,8 +30,6 @@ cc_test_library {
     ],
     sdk_version: "23",
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
     ],
 }

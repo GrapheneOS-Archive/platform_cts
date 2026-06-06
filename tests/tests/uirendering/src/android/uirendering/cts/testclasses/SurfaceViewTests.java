@@ -15,6 +15,9 @@
  */
 package android.uirendering.cts.testclasses;
 
+import static android.view.flags.Flags.FLAG_SURFACE_VIEW_SET_BLUR_REGIONS;
+import static android.view.flags.Flags.FLAG_SURFACE_VIEW_SET_COMPOSITION_ORDER;
+
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -25,7 +28,9 @@ import android.graphics.Bitmap.Config;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.HardwareBufferRenderer;
+import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.RenderNode;
 import android.hardware.DataSpace;
 import android.hardware.HardwareBuffer;
@@ -38,6 +43,8 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.uirendering.cts.R;
+import android.uirendering.cts.bitmapcomparers.ExactComparer;
+import android.uirendering.cts.bitmapverifiers.BlurRegionVerifier;
 import android.uirendering.cts.bitmapverifiers.ColorVerifier;
 import android.uirendering.cts.bitmapverifiers.RectVerifier;
 import android.uirendering.cts.testinfrastructure.ActivityTestBase;
@@ -45,9 +52,11 @@ import android.uirendering.cts.testinfrastructure.CanvasClient;
 import android.uirendering.cts.testinfrastructure.DrawActivity;
 import android.uirendering.cts.testinfrastructure.ViewInitializer;
 import android.uirendering.cts.util.BitmapAsserter;
+import android.view.BlurRegion;
 import android.view.Display;
 import android.view.Gravity;
 import android.view.PixelCopy;
+import android.view.RoundedRectBlurRegion;
 import android.view.SurfaceControl;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
@@ -58,6 +67,7 @@ import android.widget.FrameLayout;
 import androidx.test.filters.LargeTest;
 import androidx.test.runner.AndroidJUnit4;
 
+import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.SynchronousPixelCopy;
 import com.android.compatibility.common.util.WidgetTestUtils;
 import com.android.graphics.hwui.flags.Flags;
@@ -69,6 +79,9 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -619,6 +632,366 @@ public class SurfaceViewTests extends ActivityTestBase {
         }
     }
 
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.BlurRegion#getAlpha",
+                "android.view.BlurRegion#getBlurRadius",
+                "android.view.BlurRegion#setAlpha",
+                "android.view.BlurRegion#setBlurRadius",
+            })
+    @RequiresFlagsEnabled(FLAG_SURFACE_VIEW_SET_BLUR_REGIONS)
+    public void testBlurRegionAttributes() {
+        RectF rect = new RectF(0.0f, 0.0f, TEST_WIDTH, TEST_HEIGHT);
+        float[] cornerRadius = new float[8];
+        Arrays.fill(cornerRadius, 1.0f);
+        BlurRegion blurRegion = new RoundedRectBlurRegion(rect, cornerRadius, 1.0f, 10.0f);
+        blurRegion.setAlpha(0.5f);
+        blurRegion.setBlurRadius(5.0f);
+        Assert.assertEquals(0.5f, blurRegion.getAlpha(), 0.0f);
+        Assert.assertEquals(5.0f, blurRegion.getBlurRadius(), 0.0f);
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.RoundedRectBlurRegion#RoundedRectBlurRegion",
+                "android.view.RoundedRectBlurRegion#copy",
+                "android.view.RoundedRectBlurRegion#getAlpha",
+                "android.view.RoundedRectBlurRegion#getBlurRadius",
+                "android.view.RoundedRectBlurRegion#getBounds",
+                "android.view.RoundedRectBlurRegion#getCornerRadii",
+                "android.view.RoundedRectBlurRegion#setAlpha",
+                "android.view.RoundedRectBlurRegion#setBlurRadius",
+                "android.view.RoundedRectBlurRegion#setBounds",
+                "android.view.RoundedRectBlurRegion#setCornerRadii"
+            })
+    @RequiresFlagsEnabled(FLAG_SURFACE_VIEW_SET_BLUR_REGIONS)
+    public void testRoundedRectBlurRegionAttributes() {
+        RectF rect = new RectF(0.0f, 0.0f, TEST_WIDTH, TEST_HEIGHT);
+        float[] cornerRadius = new float[8];
+        Arrays.fill(cornerRadius, 1.0f);
+
+        RoundedRectBlurRegion blurRegionOne = new RoundedRectBlurRegion();
+        blurRegionOne.setAlpha(1.0f);
+        blurRegionOne.setBlurRadius(10.0f);
+        blurRegionOne.setBounds(rect);
+        blurRegionOne.setCornerRadii(cornerRadius);
+        Assert.assertEquals(1.0f, blurRegionOne.getAlpha(), 0.0f);
+        Assert.assertEquals(10.0f, blurRegionOne.getBlurRadius(), 0.0f);
+        Assert.assertEquals(rect, blurRegionOne.getBounds());
+        Assert.assertArrayEquals(cornerRadius, blurRegionOne.getCornerRadii(), 0.0f);
+        RoundedRectBlurRegion blurRegionTwo = blurRegionOne.copy();
+        Assert.assertEquals(blurRegionTwo, blurRegionOne);
+        blurRegionTwo.setCornerRadii(0.0f);
+        Assert.assertArrayEquals(new float[8], blurRegionTwo.getCornerRadii(), 0.0f);
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.SurfaceView#setBlurRegions",
+                "android.view.SurfaceView#getBlurRegions"
+            })
+    @RequiresFlagsEnabled(FLAG_SURFACE_VIEW_SET_BLUR_REGIONS)
+    public void surfaceViewSetBlurRegions() throws InterruptedException {
+        SurfaceViewHelper helper =
+                new SurfaceViewHelper(
+                        (canvas, width, height) -> {
+                            Assert.assertNotNull(canvas);
+                            Paint redPaint = new Paint();
+                            redPaint.setColor(Color.RED);
+                            Paint bluePaint = new Paint();
+                            bluePaint.setColor(Color.BLUE);
+                            // Draw half the surface red, half blue.
+                            canvas.drawRect(0.0f, 0.0f, width / 2.0f, height, bluePaint);
+                            canvas.drawRect(width / 2.0f, 0.0f, width, height, redPaint);
+                        });
+        DrawActivity activity = getActivity();
+        try {
+            TestPositionInfo testInfo =
+                    activity.enqueueRenderSpecAndWait(
+                            R.layout.frame_layout, null, helper, true, false);
+            assertTrue(helper.hasSurface());
+            waitForScreenshottable();
+            Bitmap initialScreenshot = mScreenshotter.takeScreenshot(testInfo);
+            // Create a blur region that covers the entire SurfaceView.
+            float[] cornerRadius = new float[8];
+            int width = helper.getSurfaceView().getWidth();
+            int height = helper.getSurfaceView().getHeight();
+            RectF rect = new RectF(0.0f, 0.0f, width, height);
+            RoundedRectBlurRegion blurRegionOne =
+                    new RoundedRectBlurRegion(rect, cornerRadius, 1.0f, 10.0f);
+            ArrayList<BlurRegion> blurRegions = new ArrayList<>();
+            blurRegions.add(blurRegionOne);
+
+            activity.runOnUiThread(
+                    () -> {
+                        helper.getSurfaceView().setBlurRegions(blurRegions);
+                        List<BlurRegion> currentRegions = helper.getSurfaceView().getBlurRegions();
+                        Assert.assertEquals(1, currentRegions.size());
+                        Assert.assertEquals(blurRegionOne, currentRegions.get(0));
+                    });
+            waitForScreenshottable();
+            Rect blurRect = new Rect(0, 0, width, height);
+            BitmapAsserter.assertBitmapIsVerified(
+                    mScreenshotter.takeScreenshot(testInfo),
+                    new BlurRegionVerifier(blurRect, 10, 3),
+                    "");
+            activity.runOnUiThread(
+                    () -> {
+                        helper.getSurfaceView().setBlurRegions(null);
+                        List<BlurRegion> currentRegions = helper.getSurfaceView().getBlurRegions();
+                        Assert.assertEquals(0, currentRegions.size());
+                    });
+
+            // Verify after clearing blur regions
+            waitForScreenshottable();
+            BitmapAsserter.assertBitmapsAreSimilar(
+                    initialScreenshot,
+                    mScreenshotter.takeScreenshot(testInfo),
+                    new ExactComparer(),
+                    "");
+        } finally {
+            activity.reset();
+        }
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.SurfaceView#setBlurRegions",
+                "android.view.SurfaceView#getBlurRegions"
+            })
+    @RequiresFlagsEnabled(FLAG_SURFACE_VIEW_SET_BLUR_REGIONS)
+    public void surfaceViewSetBlurRegionsWithTranslation() throws InterruptedException {
+        SurfaceViewHelper helper =
+                new SurfaceViewHelper(
+                        (canvas, width, height) -> {
+                            Assert.assertNotNull(canvas);
+                            Paint redPaint = new Paint();
+                            redPaint.setColor(Color.RED);
+                            Paint bluePaint = new Paint();
+                            bluePaint.setColor(Color.BLUE);
+                            // Draw half the surface red, half blue.
+                            canvas.drawRect(0.0f, 0.0f, width / 2.0f, height, bluePaint);
+                            canvas.drawRect(width / 2.0f, 0.0f, width, height, redPaint);
+                        });
+        DrawActivity activity = getActivity();
+        try {
+            TestPositionInfo testInfo =
+                    activity.enqueueRenderSpecAndWait(
+                            R.layout.frame_layout, null, helper, true, false);
+            assertTrue(helper.hasSurface());
+            activity.runOnUiThread(
+                    () -> {
+                        helper.getSurfaceView()
+                                .setLayoutParams(
+                                        new FrameLayout.LayoutParams(TEST_WIDTH, TEST_HEIGHT / 2));
+                    });
+            activity.waitForRedraw();
+            // Create a blur region that covers the entire surface.
+            float[] cornerRadius = new float[8];
+            int width = helper.getSurfaceView().getWidth();
+            int height = helper.getSurfaceView().getHeight();
+            RectF rect = new RectF(0.0f, 0.0f, width, height);
+            RoundedRectBlurRegion blurRegionOne =
+                    new RoundedRectBlurRegion(rect, cornerRadius, 1.0f, 10.0f);
+            ArrayList<BlurRegion> blurRegions = new ArrayList<>();
+            blurRegions.add(blurRegionOne);
+
+            activity.runOnUiThread(
+                    () -> {
+                        helper.getSurfaceView().setBlurRegions(blurRegions);
+                    });
+            waitForScreenshottable();
+            Rect blurRect = new Rect(0, 0, TEST_WIDTH, TEST_HEIGHT / 2);
+            BitmapAsserter.assertBitmapIsVerified(
+                    mScreenshotter.takeScreenshot(testInfo),
+                    new BlurRegionVerifier(blurRect, 10, 3),
+                    "");
+
+            float translationY = TEST_HEIGHT / 2;
+
+            activity.runOnUiThread(
+                    () -> {
+                        // Move the SurfaceView
+                        helper.getSurfaceView().setTranslationY(translationY);
+                        List<BlurRegion> currentRegions = helper.getSurfaceView().getBlurRegions();
+                        Assert.assertEquals(1, currentRegions.size());
+                        Assert.assertEquals(blurRegionOne, currentRegions.get(0));
+                    });
+            waitForScreenshottable();
+            blurRect = new Rect(0, TEST_HEIGHT / 2, TEST_WIDTH, TEST_HEIGHT);
+            BitmapAsserter.assertBitmapIsVerified(
+                    mScreenshotter.takeScreenshot(testInfo),
+                    new BlurRegionVerifier(blurRect, 10, 3),
+                    "");
+        } finally {
+            activity.reset();
+        }
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.SurfaceView#setBlurRegions",
+                "android.view.SurfaceView#getBlurRegions"
+            })
+    @RequiresFlagsEnabled({
+        FLAG_SURFACE_VIEW_SET_BLUR_REGIONS,
+        FLAG_SURFACE_VIEW_SET_COMPOSITION_ORDER
+    })
+    public void surfaceViewSetBlurRegionsZOrderOnTop() throws InterruptedException {
+        SurfaceViewHelper helper =
+                new SurfaceViewHelper(
+                        (canvas, width, height) -> {
+                            Assert.assertNotNull(canvas);
+                            Paint redPaint = new Paint();
+                            redPaint.setColor(Color.RED);
+                            Paint bluePaint = new Paint();
+                            bluePaint.setColor(Color.BLUE);
+                            // Draw half the surface red, half blue.
+                            canvas.drawRect(0.0f, 0.0f, width / 2.0f, height, bluePaint);
+                            canvas.drawRect(width / 2.0f, 0.0f, width, height, redPaint);
+                        });
+        DrawActivity activity = getActivity();
+        try {
+            TestPositionInfo testInfo =
+                    activity.enqueueRenderSpecAndWait(
+                            R.layout.frame_layout, null, helper, true, false);
+            assertTrue(helper.hasSurface());
+            waitForScreenshottable();
+            Bitmap initialScreenshot = mScreenshotter.takeScreenshot(testInfo);
+
+            // Create a blur region that covers the entire SurfaceView.
+            float[] cornerRadius = new float[8];
+            int width = helper.getSurfaceView().getWidth();
+            int height = helper.getSurfaceView().getHeight();
+            RectF rect = new RectF(0.0f, 0.0f, width, height);
+            RoundedRectBlurRegion blurRegionOne =
+                    new RoundedRectBlurRegion(rect, cornerRadius, 1.0f, 10.0f);
+            ArrayList<BlurRegion> blurRegions = new ArrayList<>();
+            blurRegions.add(blurRegionOne);
+
+            activity.runOnUiThread(
+                    () -> {
+                        helper.getSurfaceView().setCompositionOrder(1);
+                        helper.getSurfaceView().setBlurRegions(blurRegions);
+                        List<BlurRegion> currentRegions = helper.getSurfaceView().getBlurRegions();
+                        Assert.assertEquals(1, currentRegions.size());
+                        Assert.assertEquals(blurRegionOne, currentRegions.get(0));
+                    });
+            waitForScreenshottable();
+            Rect blurRect = new Rect(0, 0, width, height);
+            BitmapAsserter.assertBitmapIsVerified(
+                    mScreenshotter.takeScreenshot(testInfo),
+                    new BlurRegionVerifier(blurRect, 10, 3),
+                    "");
+
+            activity.runOnUiThread(
+                    () -> {
+                        helper.getSurfaceView().setBlurRegions(null);
+                    });
+
+            // Verify after clearing blur regions
+            waitForScreenshottable();
+            BitmapAsserter.assertBitmapsAreSimilar(
+                    initialScreenshot,
+                    mScreenshotter.takeScreenshot(testInfo),
+                    new ExactComparer(),
+                    "");
+        } finally {
+            activity.reset();
+        }
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.SurfaceView#setBlurRegions",
+                "android.view.SurfaceView#getBlurRegions"
+            })
+    @RequiresFlagsEnabled(FLAG_SURFACE_VIEW_SET_BLUR_REGIONS)
+    public void surfaceViewSetBlurRegionsOnFixedSize() throws InterruptedException {
+        SurfaceViewHelper helper =
+                new SurfaceViewHelper(
+                        (canvas, width, height) -> {
+                            Assert.assertNotNull(canvas);
+                            Paint redPaint = new Paint();
+                            redPaint.setColor(Color.RED);
+                            Paint bluePaint = new Paint();
+                            bluePaint.setColor(Color.BLUE);
+                            // Draw half the surface red, half blue.
+                            canvas.drawRect(
+                                    0.0f,
+                                    0.0f,
+                                    canvas.getWidth() / 2.0f,
+                                    canvas.getHeight(),
+                                    bluePaint);
+                            canvas.drawRect(
+                                    canvas.getWidth() / 2.0f,
+                                    0.0f,
+                                    canvas.getWidth(),
+                                    canvas.getHeight(),
+                                    redPaint);
+                        }) {
+                    @Override
+                    public void surfaceCreated(SurfaceHolder holder) {
+                        super.surfaceCreated(holder);
+                        holder.setFixedSize(TEST_WIDTH / 2, TEST_HEIGHT / 2);
+                    }
+                };
+        DrawActivity activity = getActivity();
+        try {
+            TestPositionInfo testInfo =
+                    activity.enqueueRenderSpecAndWait(
+                            R.layout.frame_layout, null, helper, true, false);
+            assertTrue(helper.hasSurface());
+            waitForScreenshottable();
+            Bitmap initialScreenshot = mScreenshotter.takeScreenshot(testInfo);
+
+            // Create a blur region that covers the entire SurfaceView.
+            float[] cornerRadius = new float[8];
+            int width = helper.getSurfaceView().getWidth();
+            int height = helper.getSurfaceView().getHeight();
+            RectF rect = new RectF(0.0f, 0.0f, width, height);
+            RoundedRectBlurRegion blurRegionOne =
+                    new RoundedRectBlurRegion(rect, cornerRadius, 1.0f, 10.0f);
+            ArrayList<BlurRegion> blurRegions = new ArrayList<>();
+            blurRegions.add(blurRegionOne);
+
+            activity.runOnUiThread(
+                    () -> {
+                        helper.getSurfaceView().setBlurRegions(blurRegions);
+                        List<BlurRegion> currentRegions = helper.getSurfaceView().getBlurRegions();
+                        Assert.assertEquals(1, currentRegions.size());
+                        Assert.assertEquals(blurRegionOne, currentRegions.get(0));
+                    });
+            waitForScreenshottable();
+            Rect blurRect = new Rect(0, 0, width, height);
+            BitmapAsserter.assertBitmapIsVerified(
+                    mScreenshotter.takeScreenshot(testInfo),
+                    new BlurRegionVerifier(blurRect, 10, 3),
+                    "");
+
+            activity.runOnUiThread(
+                    () -> {
+                        helper.getSurfaceView().setBlurRegions(null);
+                    });
+
+            // Verify after clearing blur regions
+            waitForScreenshottable();
+            BitmapAsserter.assertBitmapsAreSimilar(
+                    initialScreenshot,
+                    mScreenshotter.takeScreenshot(testInfo),
+                    new ExactComparer(),
+                    "");
+        } finally {
+            activity.reset();
+        }
+    }
+
     // Regression test for b/269113414
     @Test
     public void surfaceViewOffscreenDoesNotPeekThrough() throws InterruptedException {
@@ -1007,7 +1380,6 @@ public class SurfaceViewTests extends ActivityTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(com.android.graphics.surfaceflinger.flags.Flags.FLAG_BEGONE_BRIGHT_HLG)
     public void surfaceViewThrottlesHLGHeadroom() throws InterruptedException {
         CountDownLatch latch = new CountDownLatch(1);
         DrawCallback callback =
@@ -1045,5 +1417,130 @@ public class SurfaceViewTests extends ActivityTestBase {
         } finally {
             activity.reset();
         }
+    }
+
+    @Test
+    public void testSurfaceViewDesiredHdrHeadroomClampsChildren() throws InterruptedException {
+        Assume.assumeTrue(Flags.limitedHdr());
+
+        CountDownLatch latch = new CountDownLatch(1);
+        SurfaceViewHolder initializer =
+                new SurfaceViewHolder(new DrawCallback((holder, w, h) -> latch.countDown()));
+
+        DrawActivity activity = getActivity();
+
+        try {
+            TestPositionInfo testInfo =
+                    activity.enqueueRenderSpecAndWait(
+                            R.layout.frame_layout, null, initializer, true, false);
+            assertTrue(latch.await(5, TimeUnit.SECONDS));
+
+            SurfaceView surfaceView = initializer.getSurfaceView();
+            Display display = activity.getDisplay();
+
+            if (display.isHdrSdrRatioAvailable()) {
+                SurfaceControl childSc =
+                        new SurfaceControl.Builder()
+                                .setName("HLG Child")
+                                .setParent(surfaceView.getSurfaceControl())
+                                .setBufferSize(100, 100)
+                                .setFormat(HardwareBuffer.RGBA_8888)
+                                .build();
+
+                HardwareBuffer buffer =
+                        HardwareBuffer.create(
+                                100,
+                                100,
+                                HardwareBuffer.RGBA_8888,
+                                1,
+                                HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE
+                                        | HardwareBuffer.USAGE_COMPOSER_OVERLAY
+                                        | HardwareBuffer.USAGE_GPU_COLOR_OUTPUT);
+
+                HardwareBufferRenderer renderer = new HardwareBufferRenderer(buffer);
+                RenderNode node = new RenderNode("content");
+                node.setPosition(0, 0, 100, 100);
+                Canvas canvas = node.beginRecording();
+                canvas.drawColor(Color.WHITE);
+                node.endRecording();
+                renderer.setContentRoot(node);
+                CountDownLatch drawLatch = new CountDownLatch(1);
+                renderer.obtainRenderRequest().draw(Runnable::run, result -> drawLatch.countDown());
+                assertTrue(drawLatch.await(5, TimeUnit.SECONDS));
+
+                new SurfaceControl.Transaction()
+                        .setBuffer(childSc, buffer)
+                        .setDataSpace(childSc, DataSpace.DATASPACE_BT2020_HLG)
+                        .setVisibility(childSc, true)
+                        .apply();
+
+                float ratio = getStableHdrSdrRatio(display);
+                Assume.assumeTrue(
+                        "Device does not have enough headroom currently to test this",
+                        ratio > 1.02f);
+
+                float limitRatio = 1.f + (ratio - 1.f) / 2;
+                getInstrumentation()
+                        .runOnMainSync(
+                                () -> {
+                                    surfaceView.setDesiredHdrHeadroom(limitRatio);
+                                });
+
+                float clampedRatio = getStableHdrSdrRatio(display);
+                assertTrue(
+                        "Headroom " + clampedRatio + " should be clamped to limit " + limitRatio,
+                        clampedRatio <= (limitRatio + 0.01f));
+
+                // Cleanup
+                new SurfaceControl.Transaction().reparent(childSc, null).apply();
+                childSc.release();
+                buffer.close();
+            }
+        } finally {
+            activity.reset();
+        }
+    }
+
+    @Test
+    public void testSurfaceViewRotatedClip() {
+        Assume.assumeTrue(Flags.clipSurfaceviews());
+        Assume.assumeTrue(Flags.rotatedClipWorkaroundSurfaceviews());
+
+        CountDownLatch latch = new CountDownLatch(1);
+        sGreenCanvasCallback.setFence(latch);
+        ViewInitializer initializer =
+                new ViewInitializer() {
+                    @Override
+                    public void initializeView(View view) {
+                        FrameLayout root = (FrameLayout) view.findViewById(R.id.frame_layout);
+                        root.setBackgroundColor(Color.WHITE);
+
+                        // Create a clipping container that clips the bottom half of the 90x90 area
+                        FrameLayout clipContainer = new FrameLayout(view.getContext());
+                        clipContainer.setClipChildren(true);
+                        root.addView(
+                                clipContainer,
+                                new FrameLayout.LayoutParams(90, 45, Gravity.START | Gravity.TOP));
+
+                        // Create a rotated container inside the clipping container
+                        FrameLayout rotatedContainer = new FrameLayout(view.getContext());
+                        rotatedContainer.setPivotX(0);
+                        rotatedContainer.setPivotY(0);
+                        rotatedContainer.setRotation(90);
+                        rotatedContainer.setTranslationX(90);
+                        clipContainer.addView(
+                                rotatedContainer, new FrameLayout.LayoutParams(90, 90));
+
+                        // Add the SurfaceView inside the rotated container
+                        SurfaceView surfaceView = new SurfaceView(view.getContext());
+                        surfaceView.getHolder().addCallback(sGreenCanvasCallback);
+                        rotatedContainer.addView(surfaceView, new FrameLayout.LayoutParams(90, 90));
+                    }
+                };
+        createTest()
+                .addLayout(R.layout.frame_layout, initializer, true, latch)
+                .withScreenshotter(mScreenshotter)
+                .runWithVerifier(
+                        new RectVerifier(Color.WHITE, Color.GREEN, new Rect(0, 0, 90, 45)));
     }
 }

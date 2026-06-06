@@ -23,6 +23,7 @@ import static org.junit.Assert.assertThrows;
 import android.app.appsearch.AppSearchSchema;
 import android.app.appsearch.AppSearchSchema.BooleanPropertyConfig;
 import android.app.appsearch.AppSearchSchema.DoublePropertyConfig;
+import android.app.appsearch.AppSearchSchema.EmbeddingPropertyConfig;
 import android.app.appsearch.AppSearchSchema.LongPropertyConfig;
 import android.app.appsearch.AppSearchSchema.PropertyConfig;
 import android.app.appsearch.AppSearchSchema.StringPropertyConfig;
@@ -57,6 +58,19 @@ public class AppSearchSchemaCtsTest {
         assertThat(builder.getCardinality()).isEqualTo(PropertyConfig.CARDINALITY_OPTIONAL);
         assertThat(builder.getJoinableValueType())
                 .isEqualTo(StringPropertyConfig.JOINABLE_VALUE_TYPE_NONE);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DELETE_PROPAGATION_RW)
+    public void testStringPropertyConfigDefaultValues_withDeletePropagationType() {
+        StringPropertyConfig builder = new StringPropertyConfig.Builder("test").build();
+        assertThat(builder.getIndexingType()).isEqualTo(StringPropertyConfig.INDEXING_TYPE_NONE);
+        assertThat(builder.getTokenizerType()).isEqualTo(StringPropertyConfig.TOKENIZER_TYPE_NONE);
+        assertThat(builder.getCardinality()).isEqualTo(PropertyConfig.CARDINALITY_OPTIONAL);
+        assertThat(builder.getJoinableValueType())
+                .isEqualTo(StringPropertyConfig.JOINABLE_VALUE_TYPE_NONE);
+        assertThat(builder.getDeletePropagationType())
+                .isEqualTo(StringPropertyConfig.DELETE_PROPAGATION_TYPE_NONE);
     }
 
     @Test
@@ -497,7 +511,7 @@ public class AppSearchSchemaCtsTest {
         assertThat(
                         ((AppSearchSchema.DocumentPropertyConfig) properties.get(6))
                                 .shouldIndexNestedProperties())
-                .isEqualTo(true);
+                .isTrue();
 
         assertThat(properties.get(7).getName()).isEqualTo("document2");
         assertThat(properties.get(7).getCardinality())
@@ -507,7 +521,7 @@ public class AppSearchSchemaCtsTest {
         assertThat(
                         ((AppSearchSchema.DocumentPropertyConfig) properties.get(7))
                                 .shouldIndexNestedProperties())
-                .isEqualTo(false);
+                .isFalse();
         assertThat(
                         ((AppSearchSchema.DocumentPropertyConfig) properties.get(7))
                                 .getIndexableNestedProperties())
@@ -528,6 +542,65 @@ public class AppSearchSchemaCtsTest {
                         ((AppSearchSchema.StringPropertyConfig) properties.get(9))
                                 .getJoinableValueType())
                 .isEqualTo(AppSearchSchema.StringPropertyConfig.JOINABLE_VALUE_TYPE_QUALIFIED_ID);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DELETE_PROPAGATION_RW)
+    public void testPropertyConfig_withDeletePropagationType() {
+        AppSearchSchema schema =
+                new AppSearchSchema.Builder("Test")
+                        .addProperty(
+                                new AppSearchSchema.StringPropertyConfig.Builder("qualifiedId1")
+                                        .setCardinality(
+                                                AppSearchSchema.PropertyConfig.CARDINALITY_OPTIONAL)
+                                        .setJoinableValueType(
+                                                AppSearchSchema.StringPropertyConfig
+                                                        .JOINABLE_VALUE_TYPE_QUALIFIED_ID)
+                                        .setDeletePropagationType(
+                                                AppSearchSchema.StringPropertyConfig
+                                                        .DELETE_PROPAGATION_TYPE_PROPAGATE_FROM)
+                                        .build())
+                        .addProperty(
+                                new AppSearchSchema.StringPropertyConfig.Builder("qualifiedId2")
+                                        .setCardinality(
+                                                AppSearchSchema.PropertyConfig.CARDINALITY_REQUIRED)
+                                        .setJoinableValueType(
+                                                AppSearchSchema.StringPropertyConfig
+                                                        .JOINABLE_VALUE_TYPE_QUALIFIED_ID)
+                                        .setDeletePropagationType(
+                                                StringPropertyConfig.DELETE_PROPAGATION_TYPE_NONE)
+                                        .build())
+                        .build();
+
+        assertThat(schema.getSchemaType()).isEqualTo("Test");
+        List<PropertyConfig> properties = schema.getProperties();
+        assertThat(properties).hasSize(2);
+
+        assertThat(properties.get(0).getName()).isEqualTo("qualifiedId1");
+        assertThat(properties.get(0).getCardinality())
+                .isEqualTo(AppSearchSchema.PropertyConfig.CARDINALITY_OPTIONAL);
+        assertThat(
+                        ((AppSearchSchema.StringPropertyConfig) properties.get(0))
+                                .getJoinableValueType())
+                .isEqualTo(AppSearchSchema.StringPropertyConfig.JOINABLE_VALUE_TYPE_QUALIFIED_ID);
+        assertThat(
+                        ((AppSearchSchema.StringPropertyConfig) properties.get(0))
+                                .getDeletePropagationType())
+                .isEqualTo(
+                        AppSearchSchema.StringPropertyConfig
+                                .DELETE_PROPAGATION_TYPE_PROPAGATE_FROM);
+
+        assertThat(properties.get(1).getName()).isEqualTo("qualifiedId2");
+        assertThat(properties.get(1).getCardinality())
+                .isEqualTo(AppSearchSchema.PropertyConfig.CARDINALITY_REQUIRED);
+        assertThat(
+                        ((AppSearchSchema.StringPropertyConfig) properties.get(1))
+                                .getJoinableValueType())
+                .isEqualTo(AppSearchSchema.StringPropertyConfig.JOINABLE_VALUE_TYPE_QUALIFIED_ID);
+        assertThat(
+                        ((AppSearchSchema.StringPropertyConfig) properties.get(1))
+                                .getDeletePropagationType())
+                .isEqualTo(AppSearchSchema.StringPropertyConfig.DELETE_PROPAGATION_TYPE_NONE);
     }
 
     @Test
@@ -652,20 +725,25 @@ public class AppSearchSchemaCtsTest {
     }
 
     @Test
-    public void testInvalidStringPropertyConfigsJoinableValueType() {
-        // Setting cardinality to be REPEATED with joinable value type QUALIFIED_ID should fail.
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DELETE_PROPAGATION_RW)
+    public void testSetDeletePropagationTypeWithoutJoinableValueTypeQualifiedId_throwsException() {
+        // Setting delete propagation type PROPAGATE_FROM with joinable value type other than
+        // QUALIFIED_ID should fail.
         final StringPropertyConfig.Builder builder =
                 new StringPropertyConfig.Builder("qualifiedId")
-                        .setCardinality(PropertyConfig.CARDINALITY_REPEATED)
-                        .setJoinableValueType(
-                                StringPropertyConfig.JOINABLE_VALUE_TYPE_QUALIFIED_ID);
+                        .setCardinality(PropertyConfig.CARDINALITY_OPTIONAL)
+                        .setDeletePropagationType(
+                                StringPropertyConfig.DELETE_PROPAGATION_TYPE_PROPAGATE_FROM);
         IllegalStateException e = assertThrows(IllegalStateException.class, () -> builder.build());
         assertThat(e)
                 .hasMessageThat()
-                .contains("Cannot set JOINABLE_VALUE_TYPE_QUALIFIED_ID with CARDINALITY_REPEATED.");
+                .contains(
+                        "Cannot set delete propagation without setting"
+                                + " JOINABLE_VALUE_TYPE_QUALIFIED_ID.");
     }
 
     @Test
+    @SuppressWarnings({"StringConcatToTextBlock", "StringSplitter"}) // Not supported in Jetpack.
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_DESCRIPTION) // setDescription
     public void testAppSearchSchema_toString() {
         AppSearchSchema schema =
@@ -884,6 +962,70 @@ public class AppSearchSchemaCtsTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DELETE_PROPAGATION_RW)
+    public void testAppSearchSchema_toString_withDeletePropagationType() {
+        AppSearchSchema schema =
+                new AppSearchSchema.Builder("testSchema")
+                        .addProperty(
+                                new StringPropertyConfig.Builder("qualifiedId1")
+                                        .setDescription("first qualifiedId")
+                                        .setCardinality(PropertyConfig.CARDINALITY_REQUIRED)
+                                        .setJoinableValueType(
+                                                StringPropertyConfig
+                                                        .JOINABLE_VALUE_TYPE_QUALIFIED_ID)
+                                        .setDeletePropagationType(
+                                                StringPropertyConfig
+                                                        .DELETE_PROPAGATION_TYPE_PROPAGATE_FROM)
+                                        .build())
+                        .addProperty(
+                                new StringPropertyConfig.Builder("qualifiedId2")
+                                        .setDescription("second qualifiedId")
+                                        .setCardinality(PropertyConfig.CARDINALITY_OPTIONAL)
+                                        .setJoinableValueType(
+                                                StringPropertyConfig
+                                                        .JOINABLE_VALUE_TYPE_QUALIFIED_ID)
+                                        .setDeletePropagationType(
+                                                StringPropertyConfig.DELETE_PROPAGATION_TYPE_NONE)
+                                        .build())
+                        .build();
+
+        String schemaString = schema.toString();
+
+        String expectedString =
+                "{\n"
+                        + "  schemaType: \"testSchema\",\n"
+                        + "  properties: [\n"
+                        + "    {\n"
+                        + "      name: \"qualifiedId1\",\n"
+                        + "      description: \"first qualifiedId\",\n"
+                        + "      indexingType: INDEXING_TYPE_NONE,\n"
+                        + "      tokenizerType: TOKENIZER_TYPE_NONE,\n"
+                        + "      joinableValueType: JOINABLE_VALUE_TYPE_QUALIFIED_ID,\n"
+                        + "      deletePropagationType: DELETE_PROPAGATION_TYPE_PROPAGATE_FROM,\n"
+                        + "      cardinality: CARDINALITY_REQUIRED,\n"
+                        + "      dataType: DATA_TYPE_STRING,\n"
+                        + "    },\n"
+                        + "    {\n"
+                        + "      name: \"qualifiedId2\",\n"
+                        + "      description: \"second qualifiedId\",\n"
+                        + "      indexingType: INDEXING_TYPE_NONE,\n"
+                        + "      tokenizerType: TOKENIZER_TYPE_NONE,\n"
+                        + "      joinableValueType: JOINABLE_VALUE_TYPE_QUALIFIED_ID,\n"
+                        + "      deletePropagationType: DELETE_PROPAGATION_TYPE_NONE,\n"
+                        + "      cardinality: CARDINALITY_OPTIONAL,\n"
+                        + "      dataType: DATA_TYPE_STRING,\n"
+                        + "    }\n"
+                        + "  ]\n"
+                        + "}";
+
+        String[] lines = expectedString.split("\n");
+        for (String line : lines) {
+            assertThat(schemaString).contains(line);
+        }
+    }
+
+    @Test
+    @SuppressWarnings({"StringConcatToTextBlock", "StringSplitter"}) // Not supported in Jetpack.
     public void testAppSearchSchema_toStringNoDescriptionSet() {
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("testSchema")
@@ -957,6 +1099,29 @@ public class AppSearchSchemaCtsTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DELETE_PROPAGATION_RW)
+    public void testStringPropertyConfig_setDeletePropagationType() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        new StringPropertyConfig.Builder("qualifiedId")
+                                .setDeletePropagationType(5)
+                                .build());
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        new StringPropertyConfig.Builder("qualifiedId")
+                                .setDeletePropagationType(2)
+                                .build());
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        new StringPropertyConfig.Builder("qualifiedId")
+                                .setDeletePropagationType(-1)
+                                .build());
+    }
+
+    @Test
     public void testLongPropertyConfig_setIndexingType() {
         assertThrows(
                 IllegalArgumentException.class,
@@ -994,7 +1159,6 @@ public class AppSearchSchemaCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG)
     public void testEmbeddingPropertyConfig() {
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Test")
@@ -1025,21 +1189,17 @@ public class AppSearchSchemaCtsTest {
                                         .setShouldIndexNestedProperties(true)
                                         .build())
                         .addProperty(
-                                new AppSearchSchema.EmbeddingPropertyConfig.Builder("embedding")
+                                new EmbeddingPropertyConfig.Builder("embedding")
                                         .setCardinality(
                                                 AppSearchSchema.PropertyConfig.CARDINALITY_OPTIONAL)
-                                        .setIndexingType(
-                                                AppSearchSchema.EmbeddingPropertyConfig
-                                                        .INDEXING_TYPE_NONE)
+                                        .setIndexingType(EmbeddingPropertyConfig.INDEXING_TYPE_NONE)
                                         .build())
                         .addProperty(
-                                new AppSearchSchema.EmbeddingPropertyConfig.Builder(
-                                                "indexableEmbedding")
+                                new EmbeddingPropertyConfig.Builder("indexableEmbedding")
                                         .setCardinality(
                                                 AppSearchSchema.PropertyConfig.CARDINALITY_OPTIONAL)
                                         .setIndexingType(
-                                                AppSearchSchema.EmbeddingPropertyConfig
-                                                        .INDEXING_TYPE_SIMILARITY)
+                                                EmbeddingPropertyConfig.INDEXING_TYPE_SIMILARITY)
                                         .build())
                         .build();
 
@@ -1069,86 +1229,92 @@ public class AppSearchSchemaCtsTest {
         assertThat(
                         ((AppSearchSchema.DocumentPropertyConfig) properties.get(2))
                                 .shouldIndexNestedProperties())
-                .isEqualTo(true);
+                .isTrue();
 
         assertThat(properties.get(3).getName()).isEqualTo("embedding");
         assertThat(properties.get(3).getCardinality())
                 .isEqualTo(AppSearchSchema.PropertyConfig.CARDINALITY_OPTIONAL);
-        assertThat(((AppSearchSchema.EmbeddingPropertyConfig) properties.get(3)).getIndexingType())
-                .isEqualTo(AppSearchSchema.EmbeddingPropertyConfig.INDEXING_TYPE_NONE);
+        assertThat(((EmbeddingPropertyConfig) properties.get(3)).getIndexingType())
+                .isEqualTo(EmbeddingPropertyConfig.INDEXING_TYPE_NONE);
 
         assertThat(properties.get(4).getName()).isEqualTo("indexableEmbedding");
         assertThat(properties.get(4).getCardinality())
                 .isEqualTo(AppSearchSchema.PropertyConfig.CARDINALITY_OPTIONAL);
-        assertThat(((AppSearchSchema.EmbeddingPropertyConfig) properties.get(4)).getIndexingType())
-                .isEqualTo(AppSearchSchema.EmbeddingPropertyConfig.INDEXING_TYPE_SIMILARITY);
+        assertThat(((EmbeddingPropertyConfig) properties.get(4)).getIndexingType())
+                .isEqualTo(EmbeddingPropertyConfig.INDEXING_TYPE_SIMILARITY);
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG)
     public void testEmbeddingPropertyConfig_defaultValues() {
-        AppSearchSchema.EmbeddingPropertyConfig builder =
-                new AppSearchSchema.EmbeddingPropertyConfig.Builder("test").build();
-        assertThat(builder.getIndexingType())
-                .isEqualTo(AppSearchSchema.EmbeddingPropertyConfig.INDEXING_TYPE_NONE);
+        EmbeddingPropertyConfig builder = new EmbeddingPropertyConfig.Builder("test").build();
+        assertThat(builder.getIndexingType()).isEqualTo(EmbeddingPropertyConfig.INDEXING_TYPE_NONE);
         assertThat(builder.getCardinality())
                 .isEqualTo(AppSearchSchema.PropertyConfig.CARDINALITY_OPTIONAL);
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG)
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EMBEDDING_APPROXIMATE_NEAREST_NEIGHBOR)
+    public void testEmbeddingPropertyConfig_setIndexingType_ann() {
+        AppSearchSchema schema =
+                new AppSearchSchema.Builder("Test")
+                        .addProperty(
+                                new EmbeddingPropertyConfig.Builder("titleAnnEmbedding")
+                                        .setIndexingType(
+                                                EmbeddingPropertyConfig
+                                                        .INDEXING_TYPE_APPROXIMATE_NEAREST_NEIGHBOR)
+                                        .build())
+                        .build();
+
+        List<AppSearchSchema.PropertyConfig> properties = schema.getProperties();
+        assertThat(properties).hasSize(1);
+        assertThat(properties.get(0).getName()).isEqualTo("titleAnnEmbedding");
+        assertThat(((EmbeddingPropertyConfig) properties.get(0)).getIndexingType())
+                .isEqualTo(EmbeddingPropertyConfig.INDEXING_TYPE_APPROXIMATE_NEAREST_NEIGHBOR);
+    }
+
+    @Test
     public void testEmbeddingPropertyConfig_setIndexingType() {
         assertThrows(
                 IllegalArgumentException.class,
                 () ->
-                        new AppSearchSchema.EmbeddingPropertyConfig.Builder("titleEmbedding")
+                        new EmbeddingPropertyConfig.Builder("titleEmbedding")
                                 .setIndexingType(5)
                                 .build());
         assertThrows(
                 IllegalArgumentException.class,
                 () ->
-                        new AppSearchSchema.EmbeddingPropertyConfig.Builder("titleEmbedding")
-                                .setIndexingType(2)
+                        new EmbeddingPropertyConfig.Builder("titleEmbedding")
+                                .setIndexingType(3)
                                 .build());
         assertThrows(
                 IllegalArgumentException.class,
                 () ->
-                        new AppSearchSchema.EmbeddingPropertyConfig.Builder("titleEmbedding")
+                        new EmbeddingPropertyConfig.Builder("titleEmbedding")
                                 .setIndexingType(-1)
                                 .build());
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG,
-        Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_QUANTIZATION
-    })
     public void testEmbeddingPropertyConfig_quantization() {
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Test")
                         .addProperty(
-                                new AppSearchSchema.EmbeddingPropertyConfig.Builder(
-                                                "quantizationOff")
+                                new EmbeddingPropertyConfig.Builder("quantizationOff")
                                         .setCardinality(
                                                 AppSearchSchema.PropertyConfig.CARDINALITY_OPTIONAL)
                                         .setIndexingType(
-                                                AppSearchSchema.EmbeddingPropertyConfig
-                                                        .INDEXING_TYPE_SIMILARITY)
+                                                EmbeddingPropertyConfig.INDEXING_TYPE_SIMILARITY)
                                         .setQuantizationType(
-                                                AppSearchSchema.EmbeddingPropertyConfig
-                                                        .QUANTIZATION_TYPE_NONE)
+                                                EmbeddingPropertyConfig.QUANTIZATION_TYPE_NONE)
                                         .build())
                         .addProperty(
-                                new AppSearchSchema.EmbeddingPropertyConfig.Builder(
-                                                "quantization8Bit")
+                                new EmbeddingPropertyConfig.Builder("quantization8Bit")
                                         .setCardinality(
                                                 AppSearchSchema.PropertyConfig.CARDINALITY_OPTIONAL)
                                         .setIndexingType(
-                                                AppSearchSchema.EmbeddingPropertyConfig
-                                                        .INDEXING_TYPE_SIMILARITY)
+                                                EmbeddingPropertyConfig.INDEXING_TYPE_SIMILARITY)
                                         .setQuantizationType(
-                                                AppSearchSchema.EmbeddingPropertyConfig
-                                                        .QUANTIZATION_TYPE_8_BIT)
+                                                EmbeddingPropertyConfig.QUANTIZATION_TYPE_8_BIT)
                                         .build())
                         .build();
 
@@ -1159,58 +1325,45 @@ public class AppSearchSchemaCtsTest {
         assertThat(properties.get(0).getName()).isEqualTo("quantizationOff");
         assertThat(properties.get(0).getCardinality())
                 .isEqualTo(AppSearchSchema.PropertyConfig.CARDINALITY_OPTIONAL);
-        assertThat(((AppSearchSchema.EmbeddingPropertyConfig) properties.get(0)).getIndexingType())
-                .isEqualTo(AppSearchSchema.EmbeddingPropertyConfig.INDEXING_TYPE_SIMILARITY);
-        assertThat(
-                        ((AppSearchSchema.EmbeddingPropertyConfig) properties.get(0))
-                                .getQuantizationType())
-                .isEqualTo(AppSearchSchema.EmbeddingPropertyConfig.QUANTIZATION_TYPE_NONE);
+        assertThat(((EmbeddingPropertyConfig) properties.get(0)).getIndexingType())
+                .isEqualTo(EmbeddingPropertyConfig.INDEXING_TYPE_SIMILARITY);
+        assertThat(((EmbeddingPropertyConfig) properties.get(0)).getQuantizationType())
+                .isEqualTo(EmbeddingPropertyConfig.QUANTIZATION_TYPE_NONE);
 
         assertThat(properties.get(1).getName()).isEqualTo("quantization8Bit");
         assertThat(properties.get(1).getCardinality())
                 .isEqualTo(AppSearchSchema.PropertyConfig.CARDINALITY_OPTIONAL);
-        assertThat(((AppSearchSchema.EmbeddingPropertyConfig) properties.get(1)).getIndexingType())
-                .isEqualTo(AppSearchSchema.EmbeddingPropertyConfig.INDEXING_TYPE_SIMILARITY);
-        assertThat(
-                        ((AppSearchSchema.EmbeddingPropertyConfig) properties.get(1))
-                                .getQuantizationType())
-                .isEqualTo(AppSearchSchema.EmbeddingPropertyConfig.QUANTIZATION_TYPE_8_BIT);
+        assertThat(((EmbeddingPropertyConfig) properties.get(1)).getIndexingType())
+                .isEqualTo(EmbeddingPropertyConfig.INDEXING_TYPE_SIMILARITY);
+        assertThat(((EmbeddingPropertyConfig) properties.get(1)).getQuantizationType())
+                .isEqualTo(EmbeddingPropertyConfig.QUANTIZATION_TYPE_8_BIT);
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG,
-        Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_QUANTIZATION
-    })
     public void testEmbeddingPropertyConfig_defaultQuantizationValue() {
-        AppSearchSchema.EmbeddingPropertyConfig builder =
-                new AppSearchSchema.EmbeddingPropertyConfig.Builder("test").build();
+        EmbeddingPropertyConfig builder = new EmbeddingPropertyConfig.Builder("test").build();
         assertThat(builder.getQuantizationType())
-                .isEqualTo(AppSearchSchema.EmbeddingPropertyConfig.QUANTIZATION_TYPE_NONE);
+                .isEqualTo(EmbeddingPropertyConfig.QUANTIZATION_TYPE_NONE);
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG,
-        Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_QUANTIZATION
-    })
     public void testEmbeddingPropertyConfig_setQuantizationType() {
         assertThrows(
                 IllegalArgumentException.class,
                 () ->
-                        new AppSearchSchema.EmbeddingPropertyConfig.Builder("titleEmbedding")
+                        new EmbeddingPropertyConfig.Builder("titleEmbedding")
                                 .setQuantizationType(5)
                                 .build());
         assertThrows(
                 IllegalArgumentException.class,
                 () ->
-                        new AppSearchSchema.EmbeddingPropertyConfig.Builder("titleEmbedding")
+                        new EmbeddingPropertyConfig.Builder("titleEmbedding")
                                 .setQuantizationType(3)
                                 .build());
         assertThrows(
                 IllegalArgumentException.class,
                 () ->
-                        new AppSearchSchema.EmbeddingPropertyConfig.Builder("titleEmbedding")
+                        new EmbeddingPropertyConfig.Builder("titleEmbedding")
                                 .setQuantizationType(-1)
                                 .build());
     }
@@ -1283,7 +1436,6 @@ public class AppSearchSchemaCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_BLOB_STORE)
     public void testBlobHandlePropertyConfig() {
         AppSearchSchema schema =
                 new AppSearchSchema.Builder("Test")
@@ -1306,12 +1458,63 @@ public class AppSearchSchemaCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_BLOB_STORE)
     public void testBlobHandlePropertyConfig_defaultValues() {
         AppSearchSchema.BlobHandlePropertyConfig builder =
                 new AppSearchSchema.BlobHandlePropertyConfig.Builder("test").build();
         assertThat(builder.getCardinality())
                 .isEqualTo(AppSearchSchema.PropertyConfig.CARDINALITY_OPTIONAL);
         assertThat(builder.getDescription()).isEqualTo("");
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_DESCRIPTION)
+    public void testEmbeddingPropertyConfig_SetDescription() {
+        AppSearchSchema.Builder schemaBuilder =
+                new AppSearchSchema.Builder("Email")
+                        .setDescription("A type of electronic message")
+                        .addProperty(
+                                new EmbeddingPropertyConfig.Builder("subject")
+                                        .setCardinality(PropertyConfig.CARDINALITY_OPTIONAL)
+                                        .setIndexingType(
+                                                EmbeddingPropertyConfig.INDEXING_TYPE_SIMILARITY)
+                                        .setDescription("An embedding of the subject of the email")
+                                        .build());
+        AppSearchSchema schema1 = schemaBuilder.build();
+
+        assertThat(schema1.getProperties().get(0).getDescription())
+                .isEqualTo("An embedding of the subject of the email");
+
+        // Create an identical schema
+        AppSearchSchema schema2 =
+                new AppSearchSchema.Builder("Email")
+                        .setDescription("A type of electronic message")
+                        .addProperty(
+                                new EmbeddingPropertyConfig.Builder("subject")
+                                        .setCardinality(PropertyConfig.CARDINALITY_OPTIONAL)
+                                        .setIndexingType(
+                                                EmbeddingPropertyConfig.INDEXING_TYPE_SIMILARITY)
+                                        .setDescription("An embedding of the subject of the email")
+                                        .build())
+                        .build();
+
+        assertThat(schema1).isEqualTo(schema2);
+        assertThat(schema1.hashCode()).isEqualTo(schema2.hashCode());
+
+        // Create a schema that differs only in the description of the property
+        AppSearchSchema schema3 =
+                new AppSearchSchema.Builder("Email")
+                        .setDescription("A type of electronic message")
+                        .addProperty(
+                                new EmbeddingPropertyConfig.Builder("subject")
+                                        .setCardinality(PropertyConfig.CARDINALITY_OPTIONAL)
+                                        .setIndexingType(
+                                                EmbeddingPropertyConfig.INDEXING_TYPE_SIMILARITY)
+                                        .setDescription("A different description") // <-- changed
+                                        .build())
+                        .build();
+        assertThat(schema1).isNotEqualTo(schema3);
+
+        assertThat(schema1.toString()).contains("An embedding of the subject of the email");
+        assertThat(schema3.toString()).contains("A different description");
     }
 }

@@ -23,15 +23,24 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertThrows;
 
 import android.graphics.Rect;
+import android.graphics.pdf.flags.Flags;
 import android.graphics.pdf.models.FormWidgetInfo;
 import android.graphics.pdf.models.ListItem;
 import android.os.Parcel;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
+import org.junit.Rule;
 import org.junit.Test;
 
 import java.util.List;
 
 public class FormWidgetInfoTest {
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     @Test
     public void testPushButton() {
         Rect widgetRect = new Rect(100, 0, 150, 50);
@@ -58,6 +67,66 @@ public class FormWidgetInfoTest {
         assertThat(pushButton.getMaxLength()).isEqualTo(-1);
         assertThat(pushButton.getFontSize()).isEqualTo(0f);
         assertThat(pushButton.getListItems()).isEmpty();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_FORM_WIDGET_NAME)
+    public void testPushButton_withWidgetName() {
+        Rect widgetRect = new Rect(100, 0, 150, 50);
+        String textValue = "Reset";
+        String a11yLabel = "Reset button";
+        String widgetName = "Button1";
+        FormWidgetInfo pushButton =
+                new FormWidgetInfo.Builder(
+                                /* widgetType= */ FormWidgetInfo.WIDGET_TYPE_PUSHBUTTON,
+                                /* widgetIndex= */ 4,
+                                widgetRect,
+                                textValue,
+                                a11yLabel)
+                        .setWidgetName(widgetName)
+                        .build();
+
+        assertThat(pushButton.getWidgetType()).isEqualTo(FormWidgetInfo.WIDGET_TYPE_PUSHBUTTON);
+        assertThat(pushButton.getWidgetName()).isEqualTo(widgetName);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_FORM_WIDGET_NAME)
+    public void testPushButton_defaultWidgetName() {
+        Rect widgetRect = new Rect(100, 0, 150, 50);
+        String textValue = "Reset";
+        String a11yLabel = "Reset button";
+        FormWidgetInfo pushButton =
+                new FormWidgetInfo.Builder(
+                                /* widgetType= */ FormWidgetInfo.WIDGET_TYPE_PUSHBUTTON,
+                                /* widgetIndex= */ 4,
+                                widgetRect,
+                                textValue,
+                                a11yLabel)
+                        .build();
+
+        assertThat(pushButton.getWidgetType()).isEqualTo(FormWidgetInfo.WIDGET_TYPE_PUSHBUTTON);
+        assertThat(pushButton.getWidgetName()).isNull();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_FORM_WIDGET_NAME)
+    public void testPushButton_withNullWidgetName() {
+        Rect widgetRect = new Rect(100, 0, 150, 50);
+        String textValue = "Reset";
+        String a11yLabel = "Reset button";
+        FormWidgetInfo pushButton =
+                new FormWidgetInfo.Builder(
+                                /* widgetType= */ FormWidgetInfo.WIDGET_TYPE_PUSHBUTTON,
+                                /* widgetIndex= */ 4,
+                                widgetRect,
+                                textValue,
+                                a11yLabel)
+                        .setWidgetName(null)
+                        .build();
+
+        assertThat(pushButton.getWidgetType()).isEqualTo(FormWidgetInfo.WIDGET_TYPE_PUSHBUTTON);
+        assertThat(pushButton.getWidgetName()).isNull();
     }
 
     @Test
@@ -116,6 +185,27 @@ public class FormWidgetInfoTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_FORM_WIDGET_NAME)
+    public void testCheckBox_withWidgetName() {
+        Rect widgetRect = new Rect(0, 0, 50, 50);
+        String textValue = "False";
+        String a11yLabel = "Checkbox";
+        String widgetName = "Checkbox1";
+        FormWidgetInfo checkBox =
+                new FormWidgetInfo.Builder(
+                                /* widgetType= */ FormWidgetInfo.WIDGET_TYPE_CHECKBOX,
+                                /* widgetIndex= */ 3,
+                                widgetRect,
+                                textValue,
+                                a11yLabel)
+                        .setWidgetName(widgetName)
+                        .build();
+
+        assertThat(checkBox.getWidgetType()).isEqualTo(FormWidgetInfo.WIDGET_TYPE_CHECKBOX);
+        assertThat(checkBox.getWidgetName()).isEqualTo(widgetName);
+    }
+
+    @Test
     public void testCheckBox_readOnly() {
         Rect widgetRect = new Rect(10, 50, 160, 200);
         String textValue = "Checkbox";
@@ -168,6 +258,27 @@ public class FormWidgetInfoTest {
         assertThat(radioButton.getMaxLength()).isEqualTo(-1);
         assertThat(radioButton.getFontSize()).isEqualTo(0f);
         assertThat(radioButton.getListItems()).isEmpty();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_FORM_WIDGET_NAME)
+    public void testRadioButton_withWidgetName() {
+        Rect widgetRect = new Rect(330, 655, 390, 715);
+        String textValue = "False";
+        String a11yLabel = "RadioButton";
+        String widgetName = "Radio1";
+        FormWidgetInfo radioButton =
+                new FormWidgetInfo.Builder(
+                                /* widgetType= */ FormWidgetInfo.WIDGET_TYPE_RADIOBUTTON,
+                                /* widgetIndex= */ 9,
+                                widgetRect,
+                                textValue,
+                                a11yLabel)
+                        .setWidgetName(widgetName)
+                        .build();
+
+        assertThat(radioButton.getWidgetType()).isEqualTo(FormWidgetInfo.WIDGET_TYPE_RADIOBUTTON);
+        assertThat(radioButton.getWidgetName()).isEqualTo(widgetName);
     }
 
     @Test
@@ -234,6 +345,29 @@ public class FormWidgetInfoTest {
         assertThat(comboBox.isMultiSelect()).isFalse();
         assertThat(comboBox.isMultiLineText()).isFalse();
         assertThat(comboBox.getMaxLength()).isEqualTo(-1);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_FORM_WIDGET_NAME)
+    public void testCombobox_withWidgetName() {
+        List<ListItem> listItems = List.of(new ListItem("The", /* selected= */ false));
+        Rect widgetRect = new Rect(1250, 0, 1500, 250);
+        String textValue = "quick";
+        String a11yLabel = "Combobox single select";
+        String widgetName = "Combo1";
+        FormWidgetInfo comboBox =
+                new FormWidgetInfo.Builder(
+                                /* widgetType= */ FormWidgetInfo.WIDGET_TYPE_COMBOBOX,
+                                /* widgetIndex= */ 1,
+                                widgetRect,
+                                textValue,
+                                a11yLabel)
+                        .setWidgetName(widgetName)
+                        .setListItems(listItems)
+                        .build();
+
+        assertThat(comboBox.getWidgetType()).isEqualTo(FormWidgetInfo.WIDGET_TYPE_COMBOBOX);
+        assertThat(comboBox.getWidgetName()).isEqualTo(widgetName);
     }
 
     @Test
@@ -372,6 +506,29 @@ public class FormWidgetInfoTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_FORM_WIDGET_NAME)
+    public void testListbox_withWidgetName() {
+        List<ListItem> listItems = List.of(new ListItem("Apple", /* selected= */ false));
+        Rect widgetRect = new Rect(111, 222, 333, 444);
+        String textValue = "Banana";
+        String a11yLabel = "Listbox single select";
+        String widgetName = "Listbox1";
+        FormWidgetInfo listBox =
+                new FormWidgetInfo.Builder(
+                                /* widgetType= */ FormWidgetInfo.WIDGET_TYPE_LISTBOX,
+                                /* widgetIndex= */ 4,
+                                widgetRect,
+                                textValue,
+                                a11yLabel)
+                        .setWidgetName(widgetName)
+                        .setListItems(listItems)
+                        .build();
+
+        assertThat(listBox.getWidgetType()).isEqualTo(FormWidgetInfo.WIDGET_TYPE_LISTBOX);
+        assertThat(listBox.getWidgetName()).isEqualTo(widgetName);
+    }
+
+    @Test
     public void testListbox_readOnly() {
         List<ListItem> listItems = List.of(new ListItem("One", /* selected= */ false),
                 new ListItem("Two", /* selected= */ false),
@@ -442,6 +599,93 @@ public class FormWidgetInfoTest {
     }
 
     @Test
+    public void testUnknownWidget() {
+        Rect widgetRect = new Rect(100, 0, 150, 50);
+        String textValue = "Unknown";
+        String a11yLabel = "Unknown widget";
+        FormWidgetInfo unknownWidget =
+                new FormWidgetInfo.Builder(
+                        /* widgetType= */ FormWidgetInfo.WIDGET_TYPE_UNKNOWN,
+                        /* widgetIndex= */ 4,
+                        widgetRect,
+                        textValue,
+                        a11yLabel)
+                        .build();
+
+        // Required properties
+        assertThat(unknownWidget.getWidgetType()).isEqualTo(FormWidgetInfo.WIDGET_TYPE_UNKNOWN);
+        assertThat(unknownWidget.getWidgetIndex()).isEqualTo(4);
+        assertThat(unknownWidget.getWidgetRect()).isEqualTo(widgetRect);
+        assertThat(unknownWidget.getTextValue()).isEqualTo(textValue);
+        assertThat(unknownWidget.getAccessibilityLabel()).isEqualTo(a11yLabel);
+
+        // Default properties
+        assertThat(unknownWidget.isReadOnly()).isFalse();
+
+        // Inapplicable properties
+        assertThat(unknownWidget.isEditableText()).isFalse();
+        assertThat(unknownWidget.isMultiSelect()).isFalse();
+        assertThat(unknownWidget.isMultiLineText()).isFalse();
+        assertThat(unknownWidget.getMaxLength()).isEqualTo(-1);
+        assertThat(unknownWidget.getFontSize()).isEqualTo(0f);
+        assertThat(unknownWidget.getListItems()).isEmpty();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_FORM_WIDGET_NAME)
+    public void testUnknownWidget_withWidgetName() {
+        Rect widgetRect = new Rect(100, 0, 150, 50);
+        String textValue = "Unknown";
+        String a11yLabel = "Unknown widget";
+        String widgetName = "Unknown1";
+        FormWidgetInfo unknownWidget =
+                new FormWidgetInfo.Builder(
+                                /* widgetType= */ FormWidgetInfo.WIDGET_TYPE_UNKNOWN,
+                                /* widgetIndex= */ 4,
+                                widgetRect,
+                                textValue,
+                                a11yLabel)
+                        .setWidgetName(widgetName)
+                        .build();
+
+        assertThat(unknownWidget.getWidgetType()).isEqualTo(FormWidgetInfo.WIDGET_TYPE_UNKNOWN);
+        assertThat(unknownWidget.getWidgetName()).isEqualTo(widgetName);
+    }
+
+    @Test
+    public void testUnknownWidget_readOnly() {
+        Rect widgetRect = new Rect(150, 210, 225, 260);
+        String textValue = "Unknown";
+        String a11yLabel = "Unknown widget read only";
+        FormWidgetInfo unknownWidget =
+                new FormWidgetInfo.Builder(
+                        /* widgetType= */ FormWidgetInfo.WIDGET_TYPE_UNKNOWN,
+                        /* widgetIndex= */ 2,
+                        widgetRect,
+                        textValue,
+                        a11yLabel)
+                        .setReadOnly(true)
+                        .build();
+
+        // Required properties
+        assertThat(unknownWidget.getWidgetType()).isEqualTo(FormWidgetInfo.WIDGET_TYPE_UNKNOWN);
+        assertThat(unknownWidget.getWidgetIndex()).isEqualTo(2);
+        assertThat(unknownWidget.getWidgetRect()).isEqualTo(widgetRect);
+        assertThat(unknownWidget.getTextValue()).isEqualTo(textValue);
+        assertThat(unknownWidget.getAccessibilityLabel()).isEqualTo(a11yLabel);
+
+        assertThat(unknownWidget.isReadOnly()).isTrue();
+
+        // Inapplicable properties
+        assertThat(unknownWidget.isEditableText()).isFalse();
+        assertThat(unknownWidget.isMultiSelect()).isFalse();
+        assertThat(unknownWidget.isMultiLineText()).isFalse();
+        assertThat(unknownWidget.getMaxLength()).isEqualTo(-1);
+        assertThat(unknownWidget.getFontSize()).isEqualTo(0f);
+        assertThat(unknownWidget.getListItems()).isEmpty();
+    }
+
+    @Test
     public void testTextField() {
         Rect widgetRect = new Rect(0, 0, 100, 100);
         String textValue = "Chameleon";
@@ -467,6 +711,27 @@ public class FormWidgetInfoTest {
         // Inapplicable properties
         assertThat(textField.isMultiSelect()).isFalse();
         assertThat(textField.getListItems()).isEmpty();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_FORM_WIDGET_NAME)
+    public void testTextField_withWidgetName() {
+        Rect widgetRect = new Rect(0, 0, 100, 100);
+        String textValue = "Chameleon";
+        String a11yLabel = "Text field";
+        String widgetName = "TextField1";
+        FormWidgetInfo textField =
+                new FormWidgetInfo.Builder(
+                                /* widgetType= */ FormWidgetInfo.WIDGET_TYPE_TEXTFIELD,
+                                /* widgetIndex= */ 3,
+                                widgetRect,
+                                textValue,
+                                a11yLabel)
+                        .setWidgetName(widgetName)
+                        .build();
+
+        assertThat(textField.getWidgetType()).isEqualTo(FormWidgetInfo.WIDGET_TYPE_TEXTFIELD);
+        assertThat(textField.getWidgetName()).isEqualTo(widgetName);
     }
 
     @Test
@@ -645,6 +910,27 @@ public class FormWidgetInfoTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_FORM_WIDGET_NAME)
+    public void testSignature_withWidgetName() {
+        Rect widgetRect = new Rect(62, 114, 212, 376);
+        String textValue = "John Doe";
+        String a11yLabel = "Signature";
+        String widgetName = "Signature1";
+        FormWidgetInfo signature =
+                new FormWidgetInfo.Builder(
+                                /* widgetType= */ FormWidgetInfo.WIDGET_TYPE_SIGNATURE,
+                                /* widgetIndex= */ 4,
+                                widgetRect,
+                                textValue,
+                                a11yLabel)
+                        .setWidgetName(widgetName)
+                        .build();
+
+        assertThat(signature.getWidgetType()).isEqualTo(FormWidgetInfo.WIDGET_TYPE_SIGNATURE);
+        assertThat(signature.getWidgetName()).isEqualTo(widgetName);
+    }
+
+    @Test
     public void testSignature_readOnly() {
         Rect widgetRect = new Rect(214, 0, 468, 112);
         String textValue = "Jane Doe";
@@ -725,6 +1011,31 @@ public class FormWidgetInfoTest {
         FormWidgetInfo in = new FormWidgetInfo.Builder(
                 /* widgetType= */ FormWidgetInfo.WIDGET_TYPE_TEXTFIELD,
                 /* widgetIndex= */ 22, widgetRect, textValue, a11yLabel).setFontSize(16f).build();
+
+        Parcel parcel = Parcel.obtain();
+        in.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+        FormWidgetInfo out = FormWidgetInfo.CREATOR.createFromParcel(parcel);
+
+        assertEquals(in, out);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_FORM_WIDGET_NAME)
+    public void testParcelable_withWidgetName() {
+        Rect widgetRect = new Rect(100, 0, 150, 50);
+        String textValue = "Reset";
+        String a11yLabel = "Reset button";
+        String widgetName = "Button1";
+        FormWidgetInfo in =
+                new FormWidgetInfo.Builder(
+                                /* widgetType= */ FormWidgetInfo.WIDGET_TYPE_PUSHBUTTON,
+                                /* widgetIndex= */ 4,
+                                widgetRect,
+                                textValue,
+                                a11yLabel)
+                        .setWidgetName(widgetName)
+                        .build();
 
         Parcel parcel = Parcel.obtain();
         in.writeToParcel(parcel, 0);
@@ -866,6 +1177,65 @@ public class FormWidgetInfoTest {
         FormWidgetInfo two = new FormWidgetInfo.Builder(
                 /* widgetType= */ FormWidgetInfo.WIDGET_TYPE_TEXTFIELD,
                 /* widgetIndex= */ 22, widgetRect, textValue, a11yLabel).setFontSize(16f).build();
+
+        assertNotEquals(one, two);
+        assertNotEquals(one.hashCode(), two.hashCode());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_FORM_WIDGET_NAME)
+    public void testEqualsHashCode_withWidgetName_matchingProperties() {
+        Rect widgetRect = new Rect(100, 0, 150, 50);
+        String textValue = "Reset";
+        String a11yLabel = "Reset button";
+        String widgetName = "Button1";
+        FormWidgetInfo one =
+                new FormWidgetInfo.Builder(
+                                /* widgetType= */ FormWidgetInfo.WIDGET_TYPE_PUSHBUTTON,
+                                /* widgetIndex= */ 4,
+                                widgetRect,
+                                textValue,
+                                a11yLabel)
+                        .setWidgetName(widgetName)
+                        .build();
+        FormWidgetInfo two =
+                new FormWidgetInfo.Builder(
+                                /* widgetType= */ FormWidgetInfo.WIDGET_TYPE_PUSHBUTTON,
+                                /* widgetIndex= */ 4,
+                                widgetRect,
+                                textValue,
+                                a11yLabel)
+                        .setWidgetName(widgetName)
+                        .build();
+
+        assertEquals(one, two);
+        assertEquals(one.hashCode(), two.hashCode());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_FORM_WIDGET_NAME)
+    public void testEqualsHashCode_withWidgetName_notMatching() {
+        Rect widgetRect = new Rect(100, 0, 150, 50);
+        String textValue = "Reset";
+        String a11yLabel = "Reset button";
+        FormWidgetInfo one =
+                new FormWidgetInfo.Builder(
+                                /* widgetType= */ FormWidgetInfo.WIDGET_TYPE_PUSHBUTTON,
+                                /* widgetIndex= */ 4,
+                                widgetRect,
+                                textValue,
+                                a11yLabel)
+                        .setWidgetName("Button1")
+                        .build();
+        FormWidgetInfo two =
+                new FormWidgetInfo.Builder(
+                                /* widgetType= */ FormWidgetInfo.WIDGET_TYPE_PUSHBUTTON,
+                                /* widgetIndex= */ 4,
+                                widgetRect,
+                                textValue,
+                                a11yLabel)
+                        .setWidgetName("Button2")
+                        .build();
 
         assertNotEquals(one, two);
         assertNotEquals(one.hashCode(), two.hashCode());

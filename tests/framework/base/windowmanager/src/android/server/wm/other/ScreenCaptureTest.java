@@ -21,6 +21,8 @@ import static android.server.wm.CtsWindowInfoUtils.waitForWindowOnTop;
 
 import static com.android.graphics.surfaceflinger.flags.Flags.FLAG_READBACK_SCREENSHOT;
 
+import static com.google.common.truth.Truth.assertThat;
+
 import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -29,6 +31,7 @@ import static org.junit.Assert.assertThat;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
+import android.app.ActivityOptions;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -41,8 +44,8 @@ import android.os.OutcomeReceiver;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.server.wm.DumpOnFailure;
 import android.server.wm.WindowManagerTestBase;
-import android.view.Display;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -71,6 +74,8 @@ public class ScreenCaptureTest extends WindowManagerTestBase {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
+    @Rule public final DumpOnFailure mDumpOnFailure = new DumpOnFailure();
+
     @RequiresFlagsEnabled(FLAG_READBACK_SCREENSHOT)
     @ApiTest(
             apis = {
@@ -86,7 +91,7 @@ public class ScreenCaptureTest extends WindowManagerTestBase {
                 () -> {
                     launchActivity(false /*secure*/, contentBounds);
                     ScreenCaptureParams params =
-                            new ScreenCaptureParams.Builder(Display.DEFAULT_DISPLAY).build();
+                            new ScreenCaptureParams.Builder(getMainDisplayId()).build();
                     Executor executor = runnable -> runnable.run();
                     SynchronousReceiver receiver = new SynchronousReceiver();
                     ScreenCapture.capture(params, executor, receiver);
@@ -94,11 +99,7 @@ public class ScreenCaptureTest extends WindowManagerTestBase {
                     bitmap[0] = makeSoftwareBitmap(result);
                 });
 
-        int expectedMatchingPixels = contentBounds.width() * contentBounds.height();
-        int actualMatchingPixels =
-                new BitmapPixelChecker(Color.RED, contentBounds)
-                        .getNumMatchingPixels(bitmap[0], contentBounds);
-        assertEquals(expectedMatchingPixels, actualMatchingPixels);
+        verifyBitmap(Color.RED, bitmap[0], contentBounds);
     }
 
     @RequiresFlagsEnabled(FLAG_READBACK_SCREENSHOT)
@@ -109,8 +110,7 @@ public class ScreenCaptureTest extends WindowManagerTestBase {
             })
     @Test
     public void capture_requiresReadFrameBufferPermission() throws Exception {
-        ScreenCaptureParams params =
-                new ScreenCaptureParams.Builder(Display.DEFAULT_DISPLAY).build();
+        ScreenCaptureParams params = new ScreenCaptureParams.Builder(getMainDisplayId()).build();
         Executor executor = runnable -> runnable.run();
         SynchronousReceiver receiver = new SynchronousReceiver();
 
@@ -138,9 +138,10 @@ public class ScreenCaptureTest extends WindowManagerTestBase {
                 () -> {
                     launchActivity(false /*secure*/, contentBounds);
                     ScreenCaptureParams params =
-                            new ScreenCaptureParams.Builder(Display.DEFAULT_DISPLAY)
+                            new ScreenCaptureParams.Builder(getMainDisplayId())
                                     .setCaptureMode(
                                             ScreenCaptureParams.CAPTURE_MODE_REQUIRE_OPTIMIZED)
+                                    .setPixelFormat(0) // Any pixel format.
                                     .build();
                     Executor executor = runnable -> runnable.run();
                     SynchronousReceiver receiver = new SynchronousReceiver();
@@ -149,11 +150,7 @@ public class ScreenCaptureTest extends WindowManagerTestBase {
                     bitmap[0] = makeSoftwareBitmap(result);
                 });
 
-        int expectedMatchingPixels = contentBounds.width() * contentBounds.height();
-        int actualMatchingPixels =
-                new BitmapPixelChecker(Color.RED, contentBounds)
-                        .getNumMatchingPixels(bitmap[0], contentBounds);
-        assertEquals(expectedMatchingPixels, actualMatchingPixels);
+        verifyBitmap(Color.RED, bitmap[0], contentBounds, /* tolerance */ 0.01f);
     }
 
     @RequiresFlagsEnabled(FLAG_READBACK_SCREENSHOT)
@@ -172,9 +169,42 @@ public class ScreenCaptureTest extends WindowManagerTestBase {
                     launchActivity(true /*secure*/, null /*contentBounds*/);
 
                     ScreenCaptureParams params =
-                            new ScreenCaptureParams.Builder(Display.DEFAULT_DISPLAY)
+                            new ScreenCaptureParams.Builder(getMainDisplayId())
                                     .setCaptureMode(
                                             ScreenCaptureParams.CAPTURE_MODE_REQUIRE_OPTIMIZED)
+                                    .build();
+                    Executor executor = runnable -> runnable.run();
+                    SynchronousReceiver receiver = new SynchronousReceiver();
+                    ScreenCapture.capture(params, executor, receiver);
+                    exception[0] = receiver.waitForError();
+                });
+
+        assertThat(exception[0], instanceOf(IllegalStateException.class));
+    }
+
+    @RequiresFlagsEnabled(FLAG_READBACK_SCREENSHOT)
+    @ApiTest(
+            apis = {
+                "android.window.ScreenCapture.ScreenCaptureParams.Builder#setCaptureMode",
+                "android.window.ScreenCapture.ScreenCaptureParams.Builder#setPixelFormat",
+                "android.window.ScreenCapture.ScreenCaptureParams.Builder#build",
+                "android.window.ScreenCapture#capture"
+            })
+    @Test
+    public void capture_CaptureModeOptimizedFailsOnUnsupportedPixelFormat() throws Exception {
+        assumeTrue(ScreenCapture.isScreenCaptureOptimizationEnabled());
+        Exception[] exception = {null};
+        // Pixel format that is not supported by CAPTURE_MODE_REQUIRE_OPTIMIZED.
+        int unsupportedPixelFormat = -1;
+        SystemUtil.runWithShellPermissionIdentity(
+                () -> {
+                    launchActivity(true /*secure*/, null /*contentBounds*/);
+
+                    ScreenCaptureParams params =
+                            new ScreenCaptureParams.Builder(getMainDisplayId())
+                                    .setCaptureMode(
+                                            ScreenCaptureParams.CAPTURE_MODE_REQUIRE_OPTIMIZED)
+                                    .setPixelFormat(unsupportedPixelFormat)
                                     .build();
                     Executor executor = runnable -> runnable.run();
                     SynchronousReceiver receiver = new SynchronousReceiver();
@@ -200,7 +230,7 @@ public class ScreenCaptureTest extends WindowManagerTestBase {
                 () -> {
                     launchActivity(true /*secure*/, contentBounds);
                     ScreenCaptureParams params =
-                            new ScreenCaptureParams.Builder(Display.DEFAULT_DISPLAY).build();
+                            new ScreenCaptureParams.Builder(getMainDisplayId()).build();
                     Executor executor = runnable -> runnable.run();
                     SynchronousReceiver receiver = new SynchronousReceiver();
                     ScreenCapture.capture(params, executor, receiver);
@@ -208,11 +238,7 @@ public class ScreenCaptureTest extends WindowManagerTestBase {
                     bitmap[0] = makeSoftwareBitmap(result);
                 });
 
-        int expectedMatchingPixels = contentBounds.width() * contentBounds.height();
-        int actualMatchingPixels =
-                new BitmapPixelChecker(Color.BLACK, contentBounds)
-                        .getNumMatchingPixels(bitmap[0], contentBounds);
-        assertEquals(expectedMatchingPixels, actualMatchingPixels);
+        verifyBitmap(Color.BLACK, bitmap[0], contentBounds);
     }
 
     @RequiresFlagsEnabled(FLAG_READBACK_SCREENSHOT)
@@ -230,7 +256,7 @@ public class ScreenCaptureTest extends WindowManagerTestBase {
         SystemUtil.runWithShellPermissionIdentity(
                 () -> {
                     ScreenCaptureParams params =
-                            new ScreenCaptureParams.Builder(Display.DEFAULT_DISPLAY)
+                            new ScreenCaptureParams.Builder(getMainDisplayId())
                                     .setPixelFormat(pixelFormat)
                                     .build();
                     Executor executor = runnable -> runnable.run();
@@ -251,7 +277,7 @@ public class ScreenCaptureTest extends WindowManagerTestBase {
             })
     @Test
     public void screenCaptureParamGetters() {
-        int displayId = Display.DEFAULT_DISPLAY;
+        int displayId = getMainDisplayId();
         int captureMode = ScreenCaptureParams.CAPTURE_MODE_REQUIRE_OPTIMIZED;
         int pixelFormat = HardwareBuffer.RGB_565;
 
@@ -287,6 +313,8 @@ public class ScreenCaptureTest extends WindowManagerTestBase {
     void launchActivity(boolean secure, @Nullable Rect outContentBounds)
             throws InterruptedException {
         Class<?> activityClass = secure ? SecureTestActivity.class : TestActivity.class;
+        ActivityOptions options = ActivityOptions.makeBasic();
+        options.setLaunchDisplayId(getMainDisplayId());
         Intent intent =
                 new Intent(
                                 InstrumentationRegistry.getInstrumentation().getTargetContext(),
@@ -294,7 +322,8 @@ public class ScreenCaptureTest extends WindowManagerTestBase {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         TestActivity activity =
                 (TestActivity)
-                        InstrumentationRegistry.getInstrumentation().startActivitySync(intent);
+                        InstrumentationRegistry.getInstrumentation()
+                                .startActivitySync(intent, options.toBundle());
         activity.waitAndAssertWindowFocusState(true /*hasFocus*/);
         assertTrue(
                 "Failed to wait for activity to be on top",
@@ -311,6 +340,26 @@ public class ScreenCaptureTest extends WindowManagerTestBase {
                     Bitmap.wrapHardwareBuffer(hardwareBuffer, result.getColorSpace());
             return hardwareBitmap.copy(Bitmap.Config.ARGB_8888, false);
         }
+    }
+
+    /**
+     * @param tolerance - a float number range [0, 1]. The allowing ratio of total pixels that are
+     *     mismatched. 0 means no tolerance.
+     */
+    private void verifyBitmap(int expectedColor, Bitmap bitmap, Rect contentBounds, float tolerance)
+            throws AssertionError {
+        int expectedMatchingPixels = contentBounds.width() * contentBounds.height();
+        int actualMatchingPixels =
+                new BitmapPixelChecker(expectedColor, contentBounds)
+                        .getNumMatchingPixels(bitmap, contentBounds);
+        mDumpOnFailure.dumpOnFailure("ScreenCaptureResult", bitmap);
+        assertThat(Math.abs(actualMatchingPixels - expectedMatchingPixels))
+                .isAtMost((int) (expectedMatchingPixels * tolerance));
+    }
+
+    private void verifyBitmap(int expectedColor, Bitmap bitmap, Rect contentBounds)
+            throws AssertionError {
+        verifyBitmap(expectedColor, bitmap, contentBounds, 0.0f);
     }
 
     public static class TestActivity extends FocusableActivity {
@@ -333,11 +382,28 @@ public class ScreenCaptureTest extends WindowManagerTestBase {
                         WindowMetrics windowMetrics = getWindowManager().getCurrentWindowMetrics();
                         Rect windowBounds = windowMetrics.getBounds();
                         Insets systemBarInsets = insets.getInsets(WindowInsets.Type.systemBars());
-                        mContentBounds.set(
-                                windowBounds.left + systemBarInsets.left,
-                                windowBounds.top + systemBarInsets.top,
-                                windowBounds.right - systemBarInsets.right,
-                                windowBounds.bottom - systemBarInsets.bottom);
+                        Insets tappableInsets =
+                                insets.getInsets(WindowInsets.Type.tappableElement());
+                        boolean isButtonNavigation = tappableInsets.bottom > 0;
+                        boolean isDesktopMode = insets.isVisible(WindowInsets.Type.captionBar());
+                        if (isDesktopMode || isButtonNavigation) {
+                            // TODO(b/454352473): Use {@link insets#getRoundedCorner()} when it's
+                            //  fully supported.
+                            int radius = 128;
+                            Insets captionBarInsets =
+                                    insets.getInsets(WindowInsets.Type.captionBar());
+                            mContentBounds.set(
+                                    windowBounds.left + systemBarInsets.left,
+                                    windowBounds.top + captionBarInsets.top + radius,
+                                    windowBounds.right - systemBarInsets.right,
+                                    windowBounds.bottom - systemBarInsets.bottom - radius);
+                        } else {
+                            mContentBounds.set(
+                                    windowBounds.left + systemBarInsets.left,
+                                    windowBounds.top + systemBarInsets.top,
+                                    windowBounds.right - systemBarInsets.right,
+                                    windowBounds.bottom - systemBarInsets.bottom);
+                        }
                         mContentBoundsLatch.countDown();
                         return insets;
                     });

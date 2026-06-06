@@ -18,7 +18,7 @@ package com.android.bedstead.enterprise.annotations
 import com.android.bedstead.harrier.UserType
 import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence
 import com.android.bedstead.harrier.annotations.RequireNotInstantApp
-import com.android.bedstead.harrier.annotations.UsesAnnotationExecutor
+import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor
 
 /**
  * Mark that a test requires that there is no bedstead-controlled admin on the device.
@@ -34,7 +34,7 @@ import com.android.bedstead.harrier.annotations.UsesAnnotationExecutor
  */
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY_GETTER,
         AnnotationTarget.PROPERTY_SETTER, AnnotationTarget.ANNOTATION_CLASS, AnnotationTarget.CLASS)
-@Retention(AnnotationRetention.RUNTIME) // TODO(b/206441366): Add instant app support
+@Retention(AnnotationRetention.RUNTIME)
 @RequireNotInstantApp(reason = "Instant Apps cannot run Enterprise Tests")
 @UsesAnnotationExecutor(UsesAnnotationExecutor.ENTERPRISE)
 annotation class EnsureHasNoTestDeviceAdmin(

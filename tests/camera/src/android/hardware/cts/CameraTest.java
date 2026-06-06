@@ -17,6 +17,7 @@
 package android.hardware.cts;
 
 import android.content.pm.PackageManager;
+import android.os.Handler;
 import android.graphics.BitmapFactory;
 import android.graphics.ImageFormat;
 import android.graphics.Rect;
@@ -413,6 +414,19 @@ public class CameraTest extends Assert {
         mPreviewDone.close();
     }
 
+    private void syncLooper() {
+        final android.os.ConditionVariable syncDone = new android.os.ConditionVariable();
+        new Handler(mLooper).post(new Runnable() {
+            @Override
+            public void run() {
+                syncDone.open();
+            }
+        });
+        if (!syncDone.block(WAIT_FOR_COMMAND_TO_COMPLETE)) {
+            Log.w(TAG, "Looper synchronization timed out!");
+        }
+    }
+
     private boolean waitForFocusDone() {
         boolean result = mFocusDone.block(WAIT_FOR_FOCUS_TO_COMPLETE);
         if (!result) {
@@ -534,12 +548,7 @@ public class CameraTest extends Assert {
             assertEquals(size, mCamera.getParameters().getPreviewSize());
             checkPreviewCallback();
             assertEquals(PREVIEW_CALLBACK_RECEIVED, mPreviewCallbackResult);
-            try {
-                // Wait for a while to throw away the remaining preview frames.
-                Thread.sleep(1000);
-            } catch(Exception e) {
-                // ignore
-            }
+            syncLooper();
             mPreviewDone.close();
         }
         terminateMessageLooper();

@@ -26,17 +26,21 @@ import static android.os.Environment.buildPath;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.media.MediaFormat;
-import android.mediav2.common.cts.CodecEncoderSurfaceTestBase;
 import android.mediav2.common.cts.CodecTestBase;
 import android.mediav2.common.cts.EncoderConfigParams;
-import android.mediav2.common.cts.OutputManager;
 import android.os.Environment;
+import android.videoencoding.app.proto.VideoEncodingAppResultProto.VideoEncodingAppResult;
+import android.videoencoding.transcoders.TranscodeStats;
+import android.videoencoding.transcoders.TransformerTranscoder;
 
+import androidx.media3.common.Effect;
+import androidx.media3.effect.LanczosResample;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.LargeTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.Preconditions;
+import com.google.common.collect.ImmutableList;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -53,20 +57,20 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Locale;
 
 /**
  * Test transcoding using media codec api.
- * <p>
- * The test decodes an input clip to surface. This decoded output is fed as input to encoder.
+ *
+ * <p>The test decodes an input clip to surface. This decoded output is fed as input to encoder.
  * Assuming no frame drops, the test expects,
+ *
  * <ul>
- *     <li>The number of encoded frames to be identical to number of frames present in input clip
- *     .</li>
- *     <li>The encoder output timestamps list should be identical to decoder input timestamp list
- *     .</li>
+ *   <li>The number of encoded frames to be identical to number of frames present in input clip .
+ *   <li>The encoder output timestamps list should be identical to decoder input timestamp list .
  * </ul>
- * <p>
- * The test has provision to validate the encoded output by computing PSNR against input. This is
+ *
+ * <p>The test has provision to validate the encoded output by computing PSNR against input. This is
  * however disabled as VMAF is chosen for analysis. This analysis is done on host side.
  */
 @RunWith(AndroidJUnit4.class)
@@ -74,6 +78,7 @@ public class VideoTranscoderTest {
     private static final String SDCARD_MOUNT_POINT =
             Environment.getExternalStorageDirectory().getAbsolutePath();
     private static final String MEDIA_DIR = SDCARD_MOUNT_POINT + "/veq/input/";
+    public static final String VIDEO_ENCODING_APP_RESULT_FILE = "VideoEncodingAppResult.pb";
     public static final String ENC_CONFIG_JSON = "conf-json";
     private static final String ENC_CONFIG_FILE;
     private static String PATH_PREFIX;
@@ -84,6 +89,11 @@ public class VideoTranscoderTest {
     private String mDecoderName;
     private String mTestFileMediaType;
     private String mTestFile;
+    private int mInputWidth;
+    private int mInputHeight;
+    private int mTargetWidth;
+    private int mTargetHeight;
+    private String mScalingAlgorithm;
     private EncoderConfigParams[] mEncCfgParams;
     private String[] mOutputFileNames;
     private int mDecColorFormat;
@@ -93,43 +103,6 @@ public class VideoTranscoderTest {
         ENC_CONFIG_FILE = args.getString(ENC_CONFIG_JSON);
     }
 
-    static class TestTranscode extends CodecEncoderSurfaceTestBase {
-        private final String mOutputFileName;
-
-        TestTranscode(String encoder, String mediaType, String decoder, String testFileMediaType,
-                String testFile, EncoderConfigParams encCfgParams, String outputFileName,
-                int decColorFormat, boolean isOutputToneMapped, boolean usePersistentSurface,
-                String allTestParams) {
-            super(encoder, mediaType, decoder, testFileMediaType, testFile, encCfgParams,
-                    decColorFormat, isOutputToneMapped, usePersistentSurface, allTestParams);
-            mOutputFileName = outputFileName;
-        }
-
-        @Override
-        public void setUpCodecEncoderSurfaceTestBase()
-                throws IOException, CloneNotSupportedException {
-            super.setUpCodecEncoderSurfaceTestBase();
-            mEncoderFormat = mEncCfgParams.getFormat();
-        }
-
-        private String getTempFilePath(String infix) throws IOException {
-            String totalPath = PATH_PREFIX + infix + ".mp4";
-            new FileOutputStream(totalPath).close();
-            return totalPath;
-        }
-
-        public void doTranscode()
-                throws IOException, InterruptedException, CloneNotSupportedException {
-            try {
-                setUpCodecEncoderSurfaceTestBase();
-                encodeToMemory(false, false, false, new OutputManager(), true,
-                        getTempFilePath(mOutputFileName));
-            } finally {
-                tearDownCodecEncoderSurfaceTestBase();
-            }
-        }
-    }
-
     private void parseEncoderConfigurationFile(String jsonPath) throws JSONException, IOException {
         Preconditions.assertTestFileExists(jsonPath);
         String jsonString =
@@ -137,10 +110,23 @@ public class VideoTranscoderTest {
         JSONArray jsonArray = new JSONArray(jsonString);
         JSONObject obj = jsonArray.getJSONObject(0);
         mTestFile = MEDIA_DIR + "samples/" + obj.getString("RefFileName");
+
+        mTargetWidth = obj.getInt("Width");
+        mTargetHeight = obj.getInt("Height");
+
+        mScalingAlgorithm = obj.optString("ScalingAlgorithm", "");
+        if (!mScalingAlgorithm.isEmpty()) {
+            mTargetWidth = obj.getInt("RescaleWidth");
+            mTargetHeight = obj.getInt("RescaleHeight");
+        }
+
+        com.google.common.base.Preconditions.checkArgument(
+                mTargetWidth > 0, "Invalid Config: Target Width is not positive.");
+        com.google.common.base.Preconditions.checkArgument(
+                mTargetHeight > 0, "Invalid Config: Target Height is not positive.");
+
         mTestFileMediaType = obj.getString("RefMediaType");
         mEncMediaType = obj.getString("TestMediaType");
-        int width = obj.getInt("Width");
-        int height = obj.getInt("Height");
         String componentType = obj.getString("EncoderType");
         CodecTestBase.ComponentClass cType = CodecTestBase.ComponentClass.ALL;
         if (componentType.equals("hw")) {
@@ -154,20 +140,22 @@ public class VideoTranscoderTest {
         mOutputFileNames = new String[codecConfigs.length()];
         for (int i = 0; i < codecConfigs.length(); i++) {
             JSONObject codecConfig = codecConfigs.getJSONObject(i);
-            mEncCfgParams[i] = new EncoderConfigParams.Builder(mEncMediaType)
-                    .setWidth(width)
-                    .setHeight(height)
-                    .setKeyFrameInterval(codecConfig.getInt("KeyFrameInterval"))
-                    .setMaxBFrames(codecConfig.getInt("MaxBFrames"))
-                    .setBitRate(codecConfig.getInt("BitRate"))
-                    .setProfile(codecConfig.getInt("Profile"))
-                    .setLevel(codecConfig.getInt("Level"))
-                    .setColorFormat(COLOR_FormatSurface)
-                    .build();
-            String outFileName = codecConfig.getString("EncodedFileName");
-            mOutputFileNames[i] = outFileName.substring(0, outFileName.lastIndexOf('.'));
+            mEncCfgParams[i] =
+                    new EncoderConfigParams.Builder(mEncMediaType)
+                            .setWidth(mTargetWidth)
+                            .setHeight(mTargetHeight)
+                            .setKeyFrameInterval(codecConfig.getInt("KeyFrameInterval"))
+                            .setMaxBFrames(codecConfig.getInt("MaxBFrames"))
+                            .setBitRate(codecConfig.getInt("BitRate"))
+                            .setProfile(codecConfig.getInt("Profile"))
+                            .setLevel(codecConfig.getInt("Level"))
+                            .setColorFormat(COLOR_FormatSurface)
+                            .build();
+            mOutputFileNames[i] = codecConfig.getString("EncodedFileName");
         }
         MediaFormat format = getFormatInStream(mTestFileMediaType, mTestFile);
+        mInputWidth = format.getInteger(MediaFormat.KEY_WIDTH);
+        mInputHeight = format.getInteger(MediaFormat.KEY_HEIGHT);
         mDecoderName = MEDIA_CODEC_LIST_REGULAR.findDecoderForFormat(format);
         ArrayList<MediaFormat> formats = new ArrayList<>();
         for (EncoderConfigParams param : mEncCfgParams) {
@@ -177,29 +165,72 @@ public class VideoTranscoderTest {
         if (!codecs.isEmpty()) mEncoderName = codecs.get(0);
     }
 
+    private String getTempFilePath(String fileName) throws IOException {
+        String totalPath = PATH_PREFIX + fileName;
+        new FileOutputStream(totalPath).close();
+        return totalPath;
+    }
+
     @LargeTest
     @Test(timeout = DEFAULT_TEST_TIMEOUT_MS)
-    public void testTranscode() throws IOException, InterruptedException,
-            JSONException, CloneNotSupportedException {
+    public void testTranscode()
+            throws IOException, InterruptedException, JSONException, CloneNotSupportedException {
         Assume.assumeTrue("Test did not receive config file for encoding", ENC_CONFIG_FILE != null);
         parseEncoderConfigurationFile(MEDIA_DIR + "json/" + ENC_CONFIG_FILE);
         Assume.assumeTrue("Found no encoder supporting the config file", mEncoderName != null);
         Assume.assumeTrue("Found no decoder supporting the config file", mDecoderName != null);
-        Assert.assertEquals("Apk does not have permissions to write to external storage",
+        Assert.assertEquals(
+                "Apk does not have permissions to write to external storage",
                 PackageManager.PERMISSION_GRANTED,
                 getContext().checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE));
+
         File pub = new File(SDCARD_MOUNT_POINT + "/veq/output/");
-        File dir = buildPath(pub,
-                "output_" + ENC_CONFIG_FILE.substring(0, ENC_CONFIG_FILE.lastIndexOf('.')));
+        File dir =
+                buildPath(
+                        pub,
+                        "output_" + ENC_CONFIG_FILE.substring(0, ENC_CONFIG_FILE.lastIndexOf('.')));
         if (!dir.exists()) {
             Assert.assertTrue("Unable to create dir " + dir.getAbsolutePath(), dir.mkdirs());
         }
+
+        ImmutableList.Builder<Effect> effectsBuilder = new ImmutableList.Builder<>();
+        switch (mScalingAlgorithm.toLowerCase(Locale.ROOT)) {
+            case "" -> {
+                if (mTargetWidth != mInputWidth || mTargetHeight != mInputHeight) {
+                    throw new IllegalArgumentException(
+                            "Scaling algorithm is not specified but target dimensions "
+                                    + "do not match input dimensions.");
+                }
+            }
+            case "lanczos" ->
+                effectsBuilder.add(
+                        LanczosResample.scaleToFitWithFlexibleOrientation(
+                                mTargetWidth, mTargetHeight));
+            default ->
+                throw new IllegalArgumentException(
+                        "Unsupported scaling algorithm: " + mScalingAlgorithm);
+        }
+        ImmutableList<Effect> effects = effectsBuilder.build();
+
         PATH_PREFIX = dir.getAbsolutePath() + File.separator;
+        VideoEncodingAppResult.Builder resultBuilder = VideoEncodingAppResult.newBuilder();
         for (int i = 0; i < mEncCfgParams.length; i++) {
-            TestTranscode ep = new TestTranscode(mEncoderName, mEncMediaType,
-                    mDecoderName, mTestFileMediaType, mTestFile, mEncCfgParams[i],
-                    mOutputFileNames[i], mDecColorFormat, false, false, "");
-            ep.doTranscode();
+            TransformerTranscoder transformerTranscoder =
+                    new TransformerTranscoder(
+                            getContext(),
+                            mTestFile,
+                            getTempFilePath(mOutputFileNames[i]),
+                            mEncMediaType,
+                            TransformerTranscoder.convertEncoderConfigParamsToSettings(
+                                    mEncCfgParams[i]),
+                            effects);
+            TranscodeStats stats = transformerTranscoder.transcode();
+            resultBuilder.putTranscodingFpsMap(mOutputFileNames[i], stats.transcodingFps);
+            resultBuilder.putEncodeFpsMap(mOutputFileNames[i], stats.encodeFps);
+        }
+
+        try (FileOutputStream fos = new FileOutputStream(PATH_PREFIX + VIDEO_ENCODING_APP_RESULT_FILE)) {
+            resultBuilder.build().writeTo(fos);
         }
     }
 }

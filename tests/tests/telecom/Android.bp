@@ -87,8 +87,22 @@ filegroup {
     path: "NonUiInCallServiceWoExport/",
 }
 
-android_test {
-    name: "CtsTelecomTestCases",
+filegroup {
+    name: "redirection-app-aidl",
+    srcs: [
+        "aidl/android/telecom/cts/redirectiontestapp/ICtsCallRedirectionServiceController.aidl",
+    ],
+    path: "aidl/",
+}
+
+filegroup {
+    name: "cts-telecom-test-manifest",
+    srcs: ["AndroidManifest.xml"],
+    visibility: ["//packages/modules/Telephony:__subpackages__"],
+}
+
+android_library {
+    name: "CtsTelecomTestLib",
     defaults: ["cts_defaults"],
     static_libs: [
         "compatibility-device-util-axt",
@@ -98,7 +112,10 @@ android_test {
         "CtsTelecomUtilLib",
         "telecom_flags_core_java_lib",
         "telephony_flags_core_java_lib",
+        "telecom_module_flags-export-java",
         "TelecomTestAppUtilsLib",
+        "flag-junit",
+        "telecom_module_flags-java",
     ],
     libs: [
         "android.test.base.stubs.test",
@@ -114,7 +131,7 @@ android_test {
         "ThirdPtyInCallServiceTestApp/**/*.java",
         "ThirdPtyInCallServiceTestApp/**/I*.aidl",
         "CallRedirectionServiceTestApp/**/*.java",
-        "CallRedirectionServiceTestApp/**/I*.aidl",
+        "CallRedirectionServiceTestApp2/**/*.java",
         "Api29InCallServiceTestApp/**/*.java",
         "Api29InCallServiceTestApp/**/I*.aidl",
         "NonUiInCallServiceWoExport/**/*.java",
@@ -124,6 +141,7 @@ android_test {
         "CarModeTestAppSelfManaged/**/*.java",
         "CarModeTestAppTwo/**/*.java",
         "SelfManagedCSTestAppOne/**/*.java",
+        "ThirdPartyCallIntentTestApp/**/*.java",
     ],
     exclude_srcs: [
         "src/android/telecom/cts/SelfManagedConnection.java",
@@ -134,34 +152,23 @@ android_test {
         local_include_dirs: [
             "NonUiInCallServiceWoExport/aidl/",
             "ThirdPtyInCallServiceTestApp/aidl/",
-            "CallRedirectionServiceTestApp/aidl/",
             "CallScreeningServiceTestApp/aidl/",
             "CallStreamingServiceTestApp/aidl/",
             "aidl/",
         ],
     },
     sdk_version: "test_current",
-    min_sdk_version: "21",
-    // Tag this module as a cts test artifact
-    test_suites: [
-        "cts",
-        "general-tests",
+    manifest: "AndroidManifest.xml",
+    resource_dirs: ["res"],
+    jarjar_rules: "jarjar-rules.txt",
+    visibility: [
+        "//cts/tests/tests/telecom:__subpackages__",
+        "//packages/modules/Telephony:__subpackages__",
     ],
-    data: [
-        ":NonUiInCallServiceWoExport",
-        ":ThirdPtyInCallServiceTestApp",
-        ":CarModeTestAppTwo",
-        ":SelfManagedCSTestAppOne",
-        ":Api29InCallServiceTestApp",
-        ":CallRedirectionServiceTestApp",
-        ":ThirdPtyDialerTestAppTwo",
-        ":ThirdPtyDialerTestApp",
-        ":CarModeTestApp",
-        ":CarModeTestAppSelfManaged",
-        ":CallScreeningServiceTestApp",
-        ":CallStreamingServiceTestApp",
-    ],
-    per_testcase_directory: true,
+    lint: {
+        baseline_filename: "lint-baseline.xml",
+    },
+    min_sdk_version: "24",
 }
 
 java_library {
@@ -177,6 +184,15 @@ java_library {
         "androidx.test.core",
         "androidx.test.rules",
     ],
+    visibility: [
+        "//cts/tests/tests/telecom:__subpackages__",
+        "//cts/tests/tests/telecom-apps:__subpackages__",
+        "//cts/tests/tests/telecom-cuj:__subpackages__",
+        "//cts/tests/tests/telecom2",
+        "//cts/tests/tests/telecom3",
+        "//cts/tests/tests/telephony:__subpackages__",
+        "//packages/modules/Telephony:__subpackages__",
+    ],
 }
 
 java_library {
@@ -191,11 +207,13 @@ java_library {
         "androidx.test.core",
         "androidx.test.rules",
     ],
-}
-
-test_module_config {
-    name: "CtsTelecomTestCases_PlatinumTest",
-    base: "CtsTelecomTestCases",
-    test_suites: ["general-tests"],
-    include_annotations: ["android.platform.test.annotations.PlatinumTest"],
+    visibility: [
+        "//cts/tests/tests/telecom:__subpackages__",
+        "//cts/tests/tests/telecom-apps:__subpackages__",
+        "//cts/tests/tests/telecom-cuj:__subpackages__",
+        "//cts/tests/tests/telecom2",
+        "//cts/tests/tests/telecom3",
+        "//cts/tests/tests/telephony:__subpackages__",
+        "//packages/modules/Telephony:__subpackages__",
+    ],
 }

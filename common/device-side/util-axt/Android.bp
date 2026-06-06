@@ -19,7 +19,7 @@ package {
 java_defaults {
     name: "compatibility-device-util-axt-default",
     sdk_version: "test_current",
-    min_sdk_version: "24",
+    min_sdk_version: "29",
     dxflags: ["--multi-dex"],
 
     srcs: [
@@ -45,6 +45,7 @@ java_defaults {
     libs: [
         "android.test.runner.stubs",
         "android.test.base.stubs",
+        "framework-annotations-lib",
     ],
 
     jarjar_rules: "protobuf-jarjar-rules.txt",

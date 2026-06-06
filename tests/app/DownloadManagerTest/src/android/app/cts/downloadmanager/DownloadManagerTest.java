@@ -24,6 +24,8 @@ import static com.android.compatibility.common.util.SystemUtil.runShellCommand;
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
+import static org.junit.Assert.assertTrue;
+
 import android.app.DownloadManager;
 import android.app.DownloadManager.Query;
 import android.app.DownloadManager.Request;
@@ -38,9 +40,13 @@ import android.content.pm.ProviderInfo;
 import android.content.pm.ResolveInfo;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Environment;
 import android.os.FileUtils;
 import android.os.ParcelFileDescriptor;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.util.Log;
@@ -49,13 +55,19 @@ import android.util.Pair;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.FlakyTest;
+import androidx.test.filters.SdkSuppress;
+import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.UiObject;
 import androidx.test.uiautomator.UiObjectNotFoundException;
 import androidx.test.uiautomator.UiSelector;
 
 import com.android.bedstead.multiuser.annotations.RequireRunNotOnVisibleBackgroundNonProfileUser;
 import com.android.compatibility.common.util.CddTest;
+import com.android.compatibility.common.util.SystemUtil;
+import com.android.providers.downloads.flags.Flags;
 
+import org.junit.Assume;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -65,6 +77,13 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLHandshakeException;
 
 @RunWith(AndroidJUnit4.class)
 public final class DownloadManagerTest extends DownloadManagerTestBase {
@@ -76,6 +95,9 @@ public final class DownloadManagerTest extends DownloadManagerTestBase {
     private static final String CONTENT_TYPE = "text/plain";
     private static final boolean SHOW_NOTIFICATION = true;
     private static final String ANDROID_SHELL = "com.android.shell";
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @FlakyTest
     @Test
@@ -142,15 +164,18 @@ public final class DownloadManagerTest extends DownloadManagerTestBase {
         }
 
         // As a result of testDownloadManagerSupportsHttpsWithExternalWebServer relying on an
-        // external resource https://www.example.com this test uses http://www.example.com to help
+        // external resource https://www.android.com this test uses http://www.android.com to help
         // disambiguate errors from testDownloadManagerSupportsHttpsWithExternalWebServer.
+        String urlString = "http://www.android.com";
+
+        checkServerConnectivityHttp(urlString);
 
         final DownloadCompleteReceiver receiver = new DownloadCompleteReceiver();
         try {
             IntentFilter intentFilter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
             mContext.registerReceiver(receiver, intentFilter, Context.RECEIVER_EXPORTED);
 
-            long id = mDownloadManager.enqueue(new Request(Uri.parse("http://www.example.com")));
+            long id = mDownloadManager.enqueue(new Request(Uri.parse(urlString)));
 
             assertThat(getTotalNumberDownloads()).isEqualTo(1);
 
@@ -179,15 +204,18 @@ public final class DownloadManagerTest extends DownloadManagerTestBase {
         // For HTTPS, DownloadManager trusts only SSL server certs issued by CAs trusted by the
         // system. Unfortunately, this means that it cannot trust the mock web server's SSL cert.
         // Until this is resolved (e.g., by making it possible to specify additional CA certs to
-        // trust for a particular download), this test relies on https://www.example.com being
+        // trust for a particular download), this test relies on https://www.android.com being
         // operational and reachable from the Android under test.
+        String urlString = "https://www.android.com";
+
+        checkServerConnectivityHttps(urlString);
 
         final DownloadCompleteReceiver receiver = new DownloadCompleteReceiver();
         try {
             IntentFilter intentFilter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
             mContext.registerReceiver(receiver, intentFilter, Context.RECEIVER_EXPORTED);
 
-            long id = mDownloadManager.enqueue(new Request(Uri.parse("https://www.example.com")));
+            long id = mDownloadManager.enqueue(new Request(Uri.parse(urlString)));
 
             assertThat(getTotalNumberDownloads()).isEqualTo(1);
 
@@ -880,6 +908,59 @@ public final class DownloadManagerTest extends DownloadManagerTestBase {
         }
     }
 
+    @RequiresFlagsEnabled(Flags.FLAG_SET_VISIBLE_DOWNLOADS_AS_UIDT)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE, codeName = "UpsideDownCake")
+    @Test
+    public void testVisibleDownloadJobsAreMarkedAsUidt() throws Exception {
+
+        // The package name for the Download Manager provider
+        String packageName = "com.android.providers.downloads";
+
+        // Run the command before the test logic to remove logs from other tests
+        SystemUtil.runShellCommand(
+                InstrumentationRegistry.getInstrumentation(),
+                "cmd jobscheduler clear " + packageName);
+
+        final DownloadCompleteReceiver receiver = new DownloadCompleteReceiver();
+        try {
+            mContext.registerReceiver(
+                    receiver,
+                    new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+                    Context.RECEIVER_EXPORTED);
+
+            // Create a download request that is visible in the UI.
+            final Request request = new Request(getGoodUrl());
+            request.setVisibleInDownloadsUi(true);
+
+            final long id = mDownloadManager.enqueue(request);
+
+            // Execute the dumpsys command filtered by the package name
+            String dumpsysOutput =
+                    SystemUtil.runShellCommand(
+                            InstrumentationRegistry.getInstrumentation(),
+                            "dumpsys jobscheduler " + packageName);
+
+            // Look for the line that confirms it was started as a User-Initiated Job (UIJ).
+            String expectedLogLine = "userInitiatedApproved: true (started as UIJ: true)";
+
+            // Assert that the filtered dumpsys output contains the confirmation line.
+            assertTrue(
+                    "Job was not scheduled as a user-initiated job.",
+                    dumpsysOutput.contains(expectedLogLine));
+
+            int allDownloads = getTotalNumberDownloads();
+            assertThat(allDownloads).isEqualTo(1);
+            assertDownloadQueryableById(id);
+
+            receiver.waitForDownloadComplete(SHORT_TIMEOUT, id);
+
+            assertDownloadQueryableByStatus(DownloadManager.STATUS_SUCCESSFUL);
+            assertRemoveDownload(id, 0);
+        } finally {
+            mContext.unregisterReceiver(receiver);
+        }
+    }
+
     private GetResultActivity setUpForActivity() {
         final PackageManager pm = mContext.getPackageManager();
         final Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -979,5 +1060,94 @@ public final class DownloadManagerTest extends DownloadManagerTestBase {
             FileUtils.copy(source, target);
         }
         return file;
+    }
+
+    private void checkServerConnectivityHttp(String urlString) {
+        HttpURLConnection connection = null;
+        try {
+            URL url = new URL(urlString);
+            connection = (HttpURLConnection) url.openConnection();
+            connection.setConnectTimeout(5000); // 5 seconds timeout
+            connection.connect();
+        } catch (IOException e) {
+            // If we encounter an IOException, we skip the test as the server might be unreachable.
+            Assume.assumeNoException("Skipping test due to connectivity issue with the server", e);
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+
+    private void checkServerConnectivityHttps(String urlString) {
+        HttpsURLConnection connection = null;
+        try {
+            URL url = new URL(urlString);
+            connection = (HttpsURLConnection) url.openConnection();
+            connection.setConnectTimeout(5000); // 5 seconds timeout
+            connection.connect();
+        } catch (SSLHandshakeException handshakeException) {
+            Assume.assumeNoException(
+                    "Skipping test due to SSL handshake failure with external server: " + urlString,
+                    handshakeException);
+        } catch (IOException ioException) {
+            Assume.assumeNoException(
+                    "Skipping test due to connectivity issue with external server: " + urlString,
+                    ioException);
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_SET_VISIBLE_DOWNLOADS_AS_UIDT)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE, codeName = "UpsideDownCake")
+    @Test
+    public void testVisibleDownloadJobsWithIdleConstraintAreNotMarkedAsUidt() throws Exception {
+        // The package name for the Download Manager provider
+        String packageName = "com.android.providers.downloads";
+
+        // Run the command before the test logic to remove logs from other tests
+        SystemUtil.runShellCommand(
+                InstrumentationRegistry.getInstrumentation(),
+                "cmd jobscheduler clear " + packageName);
+
+        final DownloadCompleteReceiver receiver = new DownloadCompleteReceiver();
+        try {
+            mContext.registerReceiver(
+                    receiver,
+                    new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+                    Context.RECEIVER_EXPORTED);
+
+            // Create a download request that is visible in the UI but requires device idle.
+            // This constraint is incompatible with UIDT jobs.
+            final Request request = new Request(getGoodUrl());
+            request.setVisibleInDownloadsUi(true);
+            request.setRequiresDeviceIdle(true);
+
+            final long id = mDownloadManager.enqueue(request);
+
+            // Execute the dumpsys command filtered by the package name
+            String dumpsysOutput =
+                    SystemUtil.runShellCommand(
+                            InstrumentationRegistry.getInstrumentation(),
+                            "dumpsys jobscheduler " + packageName);
+
+            // Extract our specific job's details block from the dumpsys output.
+            Pattern pattern = Pattern.compile("JOB #\\w+/" + id + ":[\\s\\S]+?(?=JOB #|\\z)");
+            Matcher matcher = pattern.matcher(dumpsysOutput);
+            assertTrue("Job " + id + " details not found in dumpsys", matcher.find());
+            String jobDetails = matcher.group(0);
+
+            // Assert it has Foreground Service (FGS) Bias (Bias 35)
+            assertThat(jobDetails).contains("Bias: 35");
+
+            // Assert it was NOT scheduled as a User-Initiated Job (UIJ)
+            assertThat(jobDetails).doesNotContain("started as UIJ: true");
+
+        } finally {
+            mContext.unregisterReceiver(receiver);
+        }
     }
 }

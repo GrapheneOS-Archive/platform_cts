@@ -66,4 +66,31 @@ fun SettingsPreferenceValue.isEqualTo(second: SettingsPreferenceValue?): Boolean
     }
 }
 
+/**
+ * Prints the content of the value.
+ */
+fun SettingsPreferenceValue.printValue(): String? {
+    return when (type) {
+        TYPE_BOOLEAN -> booleanValue.toString()
+        TYPE_DOUBLE -> doubleValue.toString()
+        TYPE_INT -> intValue.toString()
+        TYPE_LONG -> longValue.toString()
+        TYPE_STRING -> stringValue
+        else -> throw IllegalStateException("unsupported type: $type")
+    }
+}
+
+internal fun String?.removeExternalDataTags(): String? {
+    return if (this?.startsWith(START_TAG) == true) {
+        this.substring(
+            START_TAG.length,
+            this.length - END_TAG.length
+        )
+    } else {
+        this
+    }
+}
+
 private const val RANDOM_STRING = "randomString"
+private const val START_TAG = "<external_data>"
+private const val END_TAG = "</external_data>"

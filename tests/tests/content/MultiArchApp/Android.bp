@@ -22,8 +22,6 @@ cc_test_library {
     gtest: false,
     srcs: ["jni/*.cpp"],
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
     ],
     header_libs: ["jni_headers"],
@@ -64,7 +62,6 @@ android_test_helper_app {
     sdk_version: "current",
     srcs: ["src/**/*.java"],
     test_suites: [
-        "cts",
         "general-tests",
     ],
     use_embedded_native_libs: false,
@@ -77,7 +74,6 @@ android_test_helper_app {
     sdk_version: "current",
     srcs: ["src/**/*.java"],
     test_suites: [
-        "cts",
         "general-tests",
     ],
     use_embedded_native_libs: false,
@@ -90,7 +86,6 @@ android_test_helper_app {
     sdk_version: "current",
     srcs: ["src/**/*.java"],
     test_suites: [
-        "cts",
         "general-tests",
     ],
     use_embedded_native_libs: false,
@@ -104,7 +99,6 @@ android_test_helper_app {
     srcs: ["src/**/*.java"],
     manifest: "AndroidManifest33.xml",
     test_suites: [
-        "cts",
         "general-tests",
     ],
     use_embedded_native_libs: false,
@@ -118,7 +112,6 @@ android_test_helper_app {
     srcs: ["src/**/*.java"],
     manifest: "AndroidManifest33.xml",
     test_suites: [
-        "cts",
         "general-tests",
     ],
     use_embedded_native_libs: false,
@@ -132,7 +125,6 @@ android_test_helper_app {
     srcs: ["src/**/*.java"],
     manifest: "AndroidManifest33.xml",
     test_suites: [
-        "cts",
         "general-tests",
     ],
     use_embedded_native_libs: false,
@@ -145,7 +137,6 @@ android_test_helper_app {
     sdk_version: "current",
     srcs: ["src/**/*.java"],
     test_suites: [
-        "cts",
         "general-tests",
     ],
     use_embedded_native_libs: false,
@@ -158,7 +149,6 @@ android_test_helper_app {
     sdk_version: "current",
     srcs: ["src/**/*.java"],
     test_suites: [
-        "cts",
         "general-tests",
     ],
     use_embedded_native_libs: false,
@@ -171,7 +161,6 @@ android_test_helper_app {
     sdk_version: "current",
     srcs: ["src/**/*.java"],
     test_suites: [
-        "cts",
         "general-tests",
     ],
     use_embedded_native_libs: false,
@@ -185,7 +174,6 @@ android_test_helper_app {
     srcs: ["src/**/*.java"],
     manifest: "AndroidManifest33.xml",
     test_suites: [
-        "cts",
         "general-tests",
     ],
     use_embedded_native_libs: false,
@@ -199,7 +187,6 @@ android_test_helper_app {
     srcs: ["src/**/*.java"],
     manifest: "AndroidManifest33.xml",
     test_suites: [
-        "cts",
         "general-tests",
     ],
     use_embedded_native_libs: false,
@@ -213,7 +200,6 @@ android_test_helper_app {
     srcs: ["src/**/*.java"],
     manifest: "AndroidManifest33.xml",
     test_suites: [
-        "cts",
         "general-tests",
     ],
     use_embedded_native_libs: false,

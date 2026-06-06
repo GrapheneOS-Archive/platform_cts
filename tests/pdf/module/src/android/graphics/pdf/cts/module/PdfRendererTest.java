@@ -2512,6 +2512,50 @@ public class PdfRendererTest {
     @SdkSuppress(
             minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_RENDER_PAGE_OBJECT_FLAGS)
+    public void testCrudOperationOnPageObjectsAfterHidingThem() throws IOException {
+        try (PdfRenderer renderer = createRenderer(R.raw.text_path_image_page_objects, mContext);
+                PdfRenderer.Page firstPage = renderer.openPage(0)) {
+            RenderParams renderParams =
+                    new RenderParams.Builder(RenderParams.RENDER_MODE_FOR_DISPLAY)
+                            .setRenderPageObjectFlags(
+                                    RenderParams.RENDER_PAGE_OBJECT_EXCLUDE_TEXT
+                                            | RenderParams.RENDER_PAGE_OBJECT_EXCLUDE_PATH)
+                            .build();
+            firstPage.render(
+                    Bitmap.createBitmap(A4_WIDTH_PTS, A4_HEIGHT_PTS, Bitmap.Config.ARGB_8888),
+                    null,
+                    null,
+                    renderParams);
+            List<Pair<Integer, PdfPageObject>> pageObjects = firstPage.getPageObjects();
+            // Ensure get operation works even after hiding page objects.
+            assertThat(pageObjects).hasSize(3);
+            assertThat(pageObjects.get(0).second.getPdfObjectType())
+                    .isEqualTo(PdfPageObjectType.TEXT);
+            // Updated a Hidden PageObject.
+            PdfPageTextObject textObject = (PdfPageTextObject) pageObjects.get(0).second;
+            textObject.setText("ByeBye");
+            textObject.setStrokeWidth(10f);
+            boolean result = firstPage.updatePageObject(pageObjects.get(0).first, textObject);
+            assertThat(result).isTrue();
+            // Remove a hidden page object.
+            firstPage.removePageObject(2);
+            List<Pair<Integer, PdfPageObject>> updatedPageObjects = firstPage.getPageObjects();
+            // Assert that the remove operation is successful.
+            assertThat(updatedPageObjects).hasSize(2);
+            PdfPageTextObject updatedTextObject =
+                    (PdfPageTextObject) updatedPageObjects.get(0).second;
+            // Assert the updated page object properties.
+            assertThat(updatedTextObject.getText()).isEqualTo("ByeBye");
+            assertThat(updatedTextObject.getStrokeWidth()).isEqualTo(10f);
+            assertThat(updatedPageObjects.get(1).second.getPdfObjectType()).isEqualTo(IMAGE);
+        }
+    }
+
+    @Test
+    @SdkSuppress(
+            minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
+            codeName = "VanillaIceCream")
     public void testRemovingAnnotationBeforeFormWidgetInAnnotsArray_DoesntImpactWidgetIndex()
             throws IOException {
         try (PdfRenderer renderer =

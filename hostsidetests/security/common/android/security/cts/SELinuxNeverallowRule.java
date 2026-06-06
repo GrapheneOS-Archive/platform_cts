@@ -45,23 +45,28 @@ record SELinuxNeverallowRule(
         boolean launchingWithSOnly,
         boolean compatiblePropertyOnly,
         boolean userOnly,
-        boolean physicalDeviceOnly) {
+        boolean physicalDeviceOnly,
+        boolean launchingWithVsr202604,
+        int vendorApiLevel) {
     private static String[] sConditions = {
         "COMPATIBLE_PROPERTY_ONLY",
         "LAUNCHING_WITH_R_ONLY",
         "LAUNCHING_WITH_S_ONLY",
         "PHYSICAL_DEVICE_ONLY", // Equivalent of @RequiresDevice
+        "LAUNCHING_WITH_VSR_202604_ONLY",
     };
     private static String sUserOnlyMarker = "SUPPRESSED_BY_USERDEBUG_OR_ENG";
 
-    SELinuxNeverallowRule(String text, Map<String, Integer> conditions) {
+    SELinuxNeverallowRule(String text, Map<String, Integer> conditions, int vendorApiLevel) {
         this(
                 cleanupRule(text),
                 (conditions.getOrDefault("LAUNCHING_WITH_R_ONLY", 0) > 0),
                 (conditions.getOrDefault("LAUNCHING_WITH_S_ONLY", 0) > 0),
                 (conditions.getOrDefault("COMPATIBLE_PROPERTY_ONLY", 0) > 0),
                 (conditions.getOrDefault("USER_ONLY", 0) > 0),
-                (conditions.getOrDefault("PHYSICAL_DEVICE_ONLY", 0) > 0));
+                (conditions.getOrDefault("PHYSICAL_DEVICE_ONLY", 0) > 0),
+                (conditions.getOrDefault("LAUNCHING_WITH_VSR_202604_ONLY", 0) > 0),
+                vendorApiLevel);
     }
 
     private static String cleanupRule(String rule) {
@@ -73,6 +78,11 @@ record SELinuxNeverallowRule(
 
     public String getStableId() {
         String id = mText.replaceFirst("^neverallow ", "").replaceAll("[^A-Za-z0-9_]", "_");
+        // b/446175448: The test infrastructure can't support test names longer
+        // than 512 bytes. Truncate beyond 512 bytes to leave space for the module
+        // name, the class name, test name and any prefix in the test ID.
+        int maxlen = 380;
+        id = id.substring(0, Math.min(id.length(), maxlen));
         byte b = 0;
         b += (compatiblePropertyOnly ? 1 : 0) << 1;
         b += (launchingWithROnly ? 1 : 0) << 2;
@@ -89,6 +99,10 @@ record SELinuxNeverallowRule(
 
     private boolean isDeviceLaunchingWithS(ITestDevice device) throws Exception {
         return PropertyUtil.getFirstApiLevel(device) > 30;
+    }
+
+    private boolean isDeviceLaunchingWithVsr202604(ITestDevice device) throws Exception {
+        return PropertyUtil.getVsrApiLevel(device) >= 202604;
     }
 
     private boolean isCompatiblePropertyEnforcedDevice(ITestDevice device) throws Exception {
@@ -122,6 +136,11 @@ record SELinuxNeverallowRule(
             // This test applies to physical devices. Skip on virtual devices (e.g., Cuttlefish).
             return false;
         }
+        if ((launchingWithVsr202604) && (!isDeviceLaunchingWithVsr202604(device))) {
+            // This test applies only to devices launching with VSR 202604 or later, but this device
+            // is not one.
+            return false;
+        }
         if (userOnly && isDebuggableBuild(device)) {
             // This test applies to non-debuggable builds only.
             // Skip on -userdebug, -eng, or forceDebuggable builds.
@@ -131,6 +150,11 @@ record SELinuxNeverallowRule(
     }
 
     public static List<SELinuxNeverallowRule> parsePolicy(String policy) throws Exception {
+        return parsePolicy(policy, 0);
+    }
+
+    public static List<SELinuxNeverallowRule> parsePolicy(String policy, int vendorApiLevel)
+            throws Exception {
         String patternConditions = Arrays.stream(sConditions)
                 .flatMap(condition -> Stream.of("BEGIN_" + condition, "END_" + condition))
                 .collect(Collectors.joining("|"));
@@ -172,7 +196,7 @@ record SELinuxNeverallowRule(
                     rule = rule.replaceAll(sUserOnlyMarker, "");
                     conditions.put("USER_ONLY", 1);
                 }
-                rules.add(new SELinuxNeverallowRule(rule, conditions));
+                rules.add(new SELinuxNeverallowRule(rule, conditions, vendorApiLevel));
                 conditions.put("USER_ONLY", 0);
             } else {
                 throw new Exception("Unknown rule: " + rule);
@@ -205,8 +229,27 @@ record SELinuxNeverallowRule(
             errorString.append("\n");
         }
         p.waitFor();
-        assertTrue("The following errors were encountered when validating the SELinux"
-                   + "neverallow rule:\n" + mText + "\n" + errorString,
-                   errorString.length() == 0);
+
+        String errorMessage;
+
+        if (vendorApiLevel > 0) {
+            errorMessage =
+                    "The following errors were encountered when validating the SELinux "
+                            + "neverallow rule in "
+                            + vendorApiLevel
+                            + "_general_sepolicy.conf:\n"
+                            + mText
+                            + "\n"
+                            + errorString;
+        } else {
+            errorMessage =
+                    "The following errors were encountered when validating the SELinux "
+                            + "neverallow rule:\n"
+                            + mText
+                            + "\n"
+                            + errorString;
+        }
+
+        assertTrue(errorMessage, errorString.length() == 0);
     }
 }

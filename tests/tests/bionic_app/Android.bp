@@ -9,10 +9,6 @@ cc_test_library {
         "bionic_app_jni.cpp",
         "main.cpp",
     ],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     header_libs: ["jni_headers"],
     strip: {
         none: true,
@@ -22,7 +18,6 @@ cc_test_library {
 
 android_test {
     name: "CtsBionicAppTestCases",
-    team: "trendy_team_native_tools_libraries",
     defaults: ["cts_defaults"],
     static_libs: ["ctstestrunner-axt"],
     srcs: ["**/*.java"],

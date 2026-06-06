@@ -17,6 +17,7 @@
 package android.ondeviceintelligence.cts;
 
 import static android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_25Q4;
+import static android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_26Q2;
 import static android.content.Context.RECEIVER_EXPORTED;
 import static android.ondeviceintelligence.cts.CtsIsolatedInferenceService.constructException;
 import static android.ondeviceintelligence.cts.CtsIsolatedInferenceService.constructTokenInfo;
@@ -28,6 +29,7 @@ import static com.android.compatibility.common.util.ShellUtils.runShellCommand;
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.fail;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
@@ -36,15 +38,28 @@ import static java.util.concurrent.TimeUnit.HOURS;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 import android.Manifest;
+import android.app.ondeviceintelligence.Content;
 import android.app.ondeviceintelligence.DownloadCallback;
 import android.app.ondeviceintelligence.Feature;
 import android.app.ondeviceintelligence.InferenceInfo;
+import android.app.ondeviceintelligence.ModelDownloadCallback;
 import android.app.ondeviceintelligence.OnDeviceIntelligenceException;
 import android.app.ondeviceintelligence.OnDeviceIntelligenceManager;
+import android.app.ondeviceintelligence.Part;
 import android.app.ondeviceintelligence.ProcessingCallback;
 import android.app.ondeviceintelligence.ProcessingSignal;
 import android.app.ondeviceintelligence.StreamingProcessingCallback;
 import android.app.ondeviceintelligence.TokenInfo;
+import android.app.ondeviceintelligence.embedding.EmbeddingModel;
+import android.app.ondeviceintelligence.embedding.EmbeddingRequest;
+import android.app.ondeviceintelligence.embedding.EmbeddingResponse;
+import android.app.ondeviceintelligence.embedding.EmbeddingVector;
+import android.app.ondeviceintelligence.imagedescription.ImageDescriptionModel;
+import android.app.ondeviceintelligence.imagedescription.ImageDescriptionCallback;
+import android.app.ondeviceintelligence.imagedescription.ImageDescriptionRequest;
+import android.app.ondeviceintelligence.imagedescription.ImageDescriptionResponse;
+import android.app.ondeviceintelligence.imagedescription.ImageDescriptionResponse.ImageDescription;
+import android.graphics.Bitmap;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
@@ -66,7 +81,6 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.DeviceConfig;
 import android.provider.Settings;
 import android.service.ondeviceintelligence.OnDeviceSandboxedInferenceService.LifecycleListener;
-import android.service.ondeviceintelligence.OnDeviceSandboxedInferenceService.LifecycleListener.LifecycleEvent;
 import android.service.ondeviceintelligence.OnDeviceIntelligenceService;
 import android.text.TextUtils;
 import android.util.Log;
@@ -79,6 +93,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.DeviceConfigStateChangerRule;
 
+import java.io.IOException;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -100,7 +115,8 @@ import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
 /**
- * Test the OnDeviceIntelligenceManager API. Run with "atest OnDeviceIntelligenceManagerTest"
+ * Test the OnDeviceIntelligenceManager API. Run with "atest OnDeviceIntelligenceManagerTest".
+ * TODO:b/458658574 - Please consider using Bedstead permissions APIs.
  * .
  */
 @RunWith(AndroidJUnit4.class)
@@ -118,6 +134,9 @@ public class OnDeviceIntelligenceManagerTest {
     public static final String TOKEN_INFO_PARAMS_KEY = "tokenInfo_params_key";
     public static final String TEST_OD_NAMESPACE = "test_od_namespace";
     public static final String ID_FILTER_KEY = "id_filter";
+    private static final String DOWNLOAD_STATUS_STARTED = "Started";
+    private static final String DOWNLOAD_STATUS_PROGRESS = "Progress";
+    private static final String DOWNLOAD_STATUS_COMPLETED = "Completed";
 
 
     private static final String TAG = OnDeviceIntelligenceManagerTest.class.getSimpleName();
@@ -129,6 +148,12 @@ public class OnDeviceIntelligenceManagerTest {
     public static final String CTS_INFERENCE_SERVICE_NAME =
             CTS_PACKAGE_NAME + "/"
                     + android.ondeviceintelligence.cts.CtsIsolatedInferenceService.class.getCanonicalName();
+    public static final String CTS_DEFAULT_INTELLIGENCE_SERVICE_NAME =
+            CTS_PACKAGE_NAME + "/"
+                    + android.ondeviceintelligence.cts.CtsDefaultIntelligenceService.class.getCanonicalName();
+    public static final String CTS_DEFAULT_INFERENCE_SERVICE_NAME =
+            CTS_PACKAGE_NAME + "/"
+                    + android.ondeviceintelligence.cts.CtsDefaultInferenceService.class.getCanonicalName();
     private static final int TEMPORARY_SERVICE_DURATION = 20000;
     public static final String NAMESPACE_ON_DEVICE_INTELLIGENCE = "ondeviceintelligence";
     public static final String KEY_SERVICE_ENABLED = "service_enabled";
@@ -147,7 +172,7 @@ public class OnDeviceIntelligenceManagerTest {
     public static final int REQUEST_TYPE_TRIGGER_MODEL_LOAD = 1011;
     public static final int REQUEST_TYPE_TRIGGER_MODEL_UNLOAD = 1012;
 
-    private static final Executor EXECUTOR = Executors.newCachedThreadPool();
+    private static final Executor EXECUTOR = Executors.newSingleThreadExecutor();
     private static final String MODEL_LOADED_BROADCAST_ACTION =
             "android.service.ondeviceintelligence.MODEL_LOADED";
 
@@ -179,8 +204,9 @@ public class OnDeviceIntelligenceManagerTest {
     public void setUp() throws Exception {
         mContext = getInstrumentation().getContext();
         mOnDeviceIntelligenceManager = mContext.getSystemService(OnDeviceIntelligenceManager.class);
-        bindToTestableOnDeviceIntelligenceServices();
+        clearTestableOnDeviceIntelligenceService();
         setTestableDeviceConfigNamespace(TEST_OD_NAMESPACE);
+        bindToTestableOnDeviceIntelligenceServices();
     }
 
     @After
@@ -385,11 +411,15 @@ public class OnDeviceIntelligenceManagerTest {
         assertThrows(
                 "no access to registerInferenceServiceLifecycleListener from non system component",
                 SecurityException.class,
-                () -> mOnDeviceIntelligenceManager.registerInferenceServiceLifecycleListener(EXECUTOR,
-                        new LifecycleListener() {
-                            @Override
-                            public void onLifecycleEvent(@LifecycleEvent int event, @NonNull Feature feature) { }
-                        }));
+                () ->
+                        mOnDeviceIntelligenceManager.registerInferenceServiceLifecycleListener(
+                                EXECUTOR,
+                                new LifecycleListener() {
+                                    @Override
+                                    public void onLifecycleEvent(
+                                            /* LifecycleEvent */ int event,
+                                            @NonNull Feature feature) {}
+                                }));
     }
 
     @Test
@@ -626,6 +656,45 @@ public class OnDeviceIntelligenceManagerTest {
                     statusLatch.countDown();
                 });
         assertThat(statusLatch.await(1, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
+    public void resultPopulatedWhenCountTokens() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        CountDownLatch statusLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.listEmbeddingModels(
+                EXECUTOR,
+                new OutcomeReceiver<List<EmbeddingModel>, OnDeviceIntelligenceException>() {
+                    @Override
+                    public void onResult(List<EmbeddingModel> result) {
+                        EmbeddingModel model = result.get(0);
+                        Content request = new Content(List.of(Part.createText("test")));
+                        model.countTokens(
+                                request,
+                                EXECUTOR,
+                                new OutcomeReceiver<Long, OnDeviceIntelligenceException>() {
+                                    @Override
+                                    public void onResult(Long result) {
+                                        assertThat(result).isEqualTo(1L);
+                                        statusLatch.countDown();
+                                    }
+
+                                    @Override
+                                    public void onError(OnDeviceIntelligenceException error) {
+                                        fail("onError called: " + error);
+                                    }
+                                });
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("listEmbeddingModels failed: " + error);
+                    }
+                });
+        assertThat(statusLatch.await(5, SECONDS)).isTrue();
     }
 
     @Test
@@ -1280,11 +1349,12 @@ public class OnDeviceIntelligenceManagerTest {
         }
     }
 
-    private LifecycleListener getLifecycleListenerForLoaded(CountDownLatch latch,
-            @Nullable Feature expectedFeature) {
+    private LifecycleListener getLifecycleListenerForLoaded(
+            CountDownLatch latch, @Nullable Feature expectedFeature) {
         return new LifecycleListener() {
             @Override
-            public void onLifecycleEvent(@LifecycleEvent int event, @NonNull Feature loadedFeature) {
+            public void onLifecycleEvent(
+                    /* LifecycleEvent */ int event, @NonNull Feature loadedFeature) {
                 if (event == LifecycleListener.LIFECYCLE_EVENT_MODEL_LOADED) {
                     Log.i(TAG, "Model loaded callback received.");
                     if (expectedFeature != null) {
@@ -1394,37 +1464,40 @@ public class OnDeviceIntelligenceManagerTest {
                         Manifest.permission.WRITE_SECURE_SETTINGS);
         assumeTrue(isSystemUser());
         updateSecureSettings();
-        // Feature Id to ensure no callbacks are invoked
-        Feature feature = new Feature.Builder(3).build();
-        CtsIntelligenceService.initServiceConnectionLatch();
-        CtsIntelligenceService.initUnbindLatch();
-        mOnDeviceIntelligenceManager.requestFeatureDownload(feature, null, EXECUTOR,
-                new DownloadCallback() {
-                    @Override
-                    public void onDownloadFailed(int failureStatus,
-                            @Nullable String errorMessage,
-                            @NonNull PersistableBundle errorParams) {
-                        Log.e(TAG, "Got Error", new RuntimeException(errorMessage));
-                    }
+         try {
+            // Feature Id to ensure no callbacks are invoked
+            Feature feature = new Feature.Builder(3).build();
+            CtsIntelligenceService.initServiceConnectionLatch();
+            CtsIntelligenceService.initUnbindLatch();
+            mOnDeviceIntelligenceManager.requestFeatureDownload(feature, null, EXECUTOR,
+                    new DownloadCallback() {
+                        @Override
+                        public void onDownloadFailed(int failureStatus,
+                                @Nullable String errorMessage,
+                                @NonNull PersistableBundle errorParams) {
+                            Log.e(TAG, "Got Error", new RuntimeException(errorMessage));
+                        }
 
-                    @Override
-                    public void onDownloadProgress(long bytesDownloaded) {
-                    }
+                        @Override
+                        public void onDownloadProgress(long bytesDownloaded) {
+                        }
 
-                    @Override
-                    public void onDownloadStarted(long bytesDownloaded) {
+                        @Override
+                        public void onDownloadStarted(long bytesDownloaded) {
 
-                    }
+                        }
 
-                    @Override
-                    public void onDownloadCompleted(
-                            @NonNull PersistableBundle downloadParams) {
-                        Log.i(TAG, "Response : =" + downloadParams);
-                    }
-                });
-        CtsIntelligenceService.waitServiceConnect();
-        CtsIntelligenceService.waitForUnbind();
-        resetSecureSettings();
+                        @Override
+                        public void onDownloadCompleted(
+                                @NonNull PersistableBundle downloadParams) {
+                            Log.i(TAG, "Response : =" + downloadParams);
+                        }
+                    });
+            CtsIntelligenceService.waitServiceConnect();
+            CtsIntelligenceService.waitForUnbind();
+        } finally {
+            resetSecureSettings();
+        }
     }
 
     @Test
@@ -1435,19 +1508,22 @@ public class OnDeviceIntelligenceManagerTest {
                         Manifest.permission.WRITE_SECURE_SETTINGS);
         assumeTrue(isSystemUser());
         updateSecureSettings();
-        CtsIntelligenceService.initServiceConnectionLatch();
-        CtsIntelligenceService.initUnbindLatch();
-        CountDownLatch statusLatch = new CountDownLatch(1);
+        try {
+            CtsIntelligenceService.initServiceConnectionLatch();
+            CtsIntelligenceService.initUnbindLatch();
+            CountDownLatch statusLatch = new CountDownLatch(1);
 
-        mOnDeviceIntelligenceManager.getVersion(EXECUTOR,
-                result -> {
-                    Log.i(TAG, "Version : =" + result);
-                    statusLatch.countDown();
-                });
-        assertThat(statusLatch.await(1, SECONDS)).isTrue();
-        CtsIntelligenceService.waitServiceConnect();
-        CtsIntelligenceService.waitForUnbind();
-        resetSecureSettings();
+            mOnDeviceIntelligenceManager.getVersion(EXECUTOR,
+                    result -> {
+                        Log.i(TAG, "Version : =" + result);
+                        statusLatch.countDown();
+                    });
+            assertThat(statusLatch.await(1, SECONDS)).isTrue();
+            CtsIntelligenceService.waitServiceConnect();
+            CtsIntelligenceService.waitForUnbind();
+        } finally {
+            resetSecureSettings();
+        }
     }
 
     @Test
@@ -1496,6 +1572,738 @@ public class OnDeviceIntelligenceManagerTest {
     }
 
 
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
+    public void testListEmbeddingModels() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        CountDownLatch statusLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.listEmbeddingModels(
+                EXECUTOR,
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(List<EmbeddingModel> result) {
+                        assertThat(result).hasSize(2);
+                        assertThat(result.get(0).getModelSignature()).isEqualTo(
+                                "test-embedding-model");
+                        statusLatch.countDown();
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("onError called: " + error);
+                    }
+                });
+        assertThat(statusLatch.await(1, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
+    public void testFetchEmbeddingModel() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        CountDownLatch statusLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.fetchEmbeddingModel(
+                "test-embedding-model",
+                EXECUTOR,
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(EmbeddingModel result) {
+                        assertThat(result.getModelSignature()).isEqualTo("test-embedding-model");
+                        statusLatch.countDown();
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("onError called: " + error);
+                    }
+                });
+        assertThat(statusLatch.await(1, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
+    public void testFetchImageDescriptionModel() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        CountDownLatch statusLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.fetchImageDescriptionModel(
+                "test-image-description-model",
+                EXECUTOR,
+                new OutcomeReceiver<ImageDescriptionModel, OnDeviceIntelligenceException>() {
+                    @Override
+                    public void onResult(ImageDescriptionModel result) {
+                        assertThat(result.getModelSignature()).isEqualTo(
+                                "test-image-description-model");
+                        statusLatch.countDown();
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("onError called: " + error);
+                    }
+                });
+        assertThat(statusLatch.await(1, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
+    public void testListImageDescriptionModels() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        CountDownLatch statusLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.listImageDescriptionModels(
+                EXECUTOR,
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(List<ImageDescriptionModel> result) {
+                        assertThat(result).hasSize(1);
+                        assertThat(result.get(0).getModelSignature()).isEqualTo(
+                                "test-image-description-model");
+                        statusLatch.countDown();
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("onError called: " + error);
+                    }
+                });
+        assertThat(statusLatch.await(1, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
+    public void testGenerateEmbeddings() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        CountDownLatch statusLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.listEmbeddingModels(
+                EXECUTOR,
+                new OutcomeReceiver<List<EmbeddingModel>, OnDeviceIntelligenceException>() {
+                    @Override
+                    public void onResult(List<EmbeddingModel> result) {
+                        EmbeddingModel model = result.get(0);
+                        try (EmbeddingRequest request = new EmbeddingRequest(
+                                List.of(new Content(List.of(Part.createText("test text")))))) {
+                            model.generateEmbeddings(
+                                    request,
+                                    null,
+                                    EXECUTOR,
+                                    new OutcomeReceiver<EmbeddingResponse, OnDeviceIntelligenceException>() {
+                                        @Override
+                                        public void onResult(EmbeddingResponse result) {
+                                            assertThat(result.getEmbeddings()).hasSize(1);
+                                            assertThat(result.getEmbeddings().get(0).getVector())
+                                                    .isEqualTo(new float[] {0.1f, 0.2f, 0.3f});
+                                            statusLatch.countDown();
+                                        }
+
+                                        @Override
+                                        public void onError(OnDeviceIntelligenceException error) {
+                                            fail("onError called: " + error);
+                                        }
+                                    });
+                        } catch (IOException e) {
+                            fail("Error closing EmbeddingRequest: " + e);
+                        }
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("listEmbeddingModels failed: " + error);
+                    }
+                });
+        assertThat(statusLatch.await(5, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
+    public void testGenerateImageDescription() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        CountDownLatch statusLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.listImageDescriptionModels(
+                EXECUTOR,
+                new OutcomeReceiver<List<ImageDescriptionModel>, OnDeviceIntelligenceException>() {
+                    @Override
+                    public void onResult(List<ImageDescriptionModel> result) {
+                        ImageDescriptionModel model = result.get(0);
+                        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(100,
+                                100,
+                                android.graphics.Bitmap.Config.ARGB_8888);
+                        try (ImageDescriptionRequest request = new ImageDescriptionRequest(bitmap,
+                                /* prompt= */
+                                null, java.util.Locale.US)) {
+                            model.generateImageDescription(
+                                    request,
+                                    /* cancellationSignal= */ null,
+                                    EXECUTOR,
+                                    new ImageDescriptionCallback() {
+                                        @Override
+                                        public void onNewText(@NonNull String text) {
+                                        }
+
+                                        @Override
+                                        public void onResult(ImageDescriptionResponse result) {
+                                            assertThat(result.getImageDescriptions().get(0)
+                                                    .getDescription().toString())
+                                                    .isEqualTo("test-description");
+                                            statusLatch.countDown();
+                                        }
+
+                                        @Override
+                                        public void onError(@NonNull OnDeviceIntelligenceException error) {
+                                            fail("onError called: " + error);
+                                        }
+                                    });
+                        } catch (IOException e) {
+                            fail("Error closing ImageDescriptionRequest: " + e);
+                        } finally {
+                            bitmap.recycle();
+                        }
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("listImageDescriptionModels failed: " + error);
+                    }
+                });
+        assertThat(statusLatch.await(5, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
+    public void testGenerateEmbeddings_requestTooLarge() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        CountDownLatch statusLatch = new CountDownLatch(1);
+
+        mOnDeviceIntelligenceManager.listEmbeddingModels(
+                EXECUTOR,
+                new OutcomeReceiver<List<EmbeddingModel>, OnDeviceIntelligenceException>() {
+                    @Override
+                    public void onResult(List<EmbeddingModel> result) {
+                        EmbeddingModel model = result.get(0);
+                        // Create a large string (approx 10MB) to trigger TransactionTooLargeException
+                        StringBuilder sb = new StringBuilder();
+                        for (int i = 0; i < 10000000; i++) {
+                            sb.append("a");
+                        }
+                        String largeText = sb.toString();
+
+                        try (EmbeddingRequest request = new EmbeddingRequest(
+                                List.of(new Content(List.of(Part.createText(largeText)))))) {
+                            model.generateEmbeddings(
+                                    request,
+                                    null,
+                                    EXECUTOR,
+                                    new OutcomeReceiver<EmbeddingResponse, OnDeviceIntelligenceException>() {
+                                        @Override
+                                        public void onResult(EmbeddingResponse result) {
+                                            fail("Should have failed with REQUEST_TOO_LARGE");
+                                        }
+
+                                        @Override
+                                        public void onError(OnDeviceIntelligenceException error) {
+                                            assertThat(error.getErrorCode()).isEqualTo(
+                                                    OnDeviceIntelligenceException.PROCESSING_ERROR_REQUEST_TOO_LARGE);
+                                            statusLatch.countDown();
+                                        }
+                                    });
+                        } catch (IOException e) {
+                            fail("Error closing EmbeddingRequest: " + e);
+                        }
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("listEmbeddingModels failed: " + error);
+                    }
+                });
+        assertThat(statusLatch.await(5, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
+    public void testGenerateImageDescription_requestTooLarge() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        CountDownLatch statusLatch = new CountDownLatch(1);
+
+        mOnDeviceIntelligenceManager.listImageDescriptionModels(
+                EXECUTOR,
+                new OutcomeReceiver<List<ImageDescriptionModel>, OnDeviceIntelligenceException>() {
+                    @Override
+                    public void onResult(List<ImageDescriptionModel> result) {
+                        ImageDescriptionModel model = result.get(0);
+                        // Create a large string (approx 10MB) to trigger TransactionTooLargeException
+                        StringBuilder sb = new StringBuilder();
+                        for (int i = 0; i < 10000000; i++) {
+                            sb.append("a");
+                        }
+                        String largeText = sb.toString();
+                        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(100,
+                                100,
+                                android.graphics.Bitmap.Config.ARGB_8888);
+
+                        try (ImageDescriptionRequest request = new ImageDescriptionRequest(bitmap,
+                                largeText)) {
+                            model.generateImageDescription(
+                                    request,
+                                    null,
+                                    EXECUTOR,
+                                    new ImageDescriptionCallback() {
+                                        @Override
+                                        public void onNewText(@NonNull String text) {
+                                        }
+
+                                        @Override
+                                        public void onResult(ImageDescriptionResponse result) {
+                                            fail("Should have failed with REQUEST_TOO_LARGE");
+                                        }
+
+                                        @Override
+                                        public void onError(@NonNull OnDeviceIntelligenceException error) {
+                                            assertThat(error.getErrorCode()).isEqualTo(
+                                                    OnDeviceIntelligenceException.PROCESSING_ERROR_REQUEST_TOO_LARGE);
+                                            statusLatch.countDown();
+                                        }
+                                    });
+                        } catch (IOException e) {
+                            fail("Error closing ImageDescriptionRequest: " + e);
+                        } finally {
+                            bitmap.recycle();
+                        }
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("listImageDescriptionModels failed: " + error);
+                    }
+                });
+        assertThat(statusLatch.await(5, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
+    public void testGenerateLargeEmbeddings() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        CountDownLatch statusLatch = new CountDownLatch(1);
+        Feature feature = CtsIntelligenceService.getSampleFeature(3);
+        mOnDeviceIntelligenceManager.generateEmbeddings(
+                feature,
+                new EmbeddingRequest(List.of(new Content(List.of(
+                        Part.createText("GenerateLargeResponse"))))),
+                null,
+                EXECUTOR,
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(EmbeddingResponse result) {
+                        assertThat(result.getEmbeddings()).hasSize(100);
+                        assertThat(result.getEmbeddings().get(0).getVector().length)
+                            .isEqualTo(5000);
+                        statusLatch.countDown();
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("onError called: " + error);
+                    }
+                });
+        assertThat(statusLatch.await(10, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
+    public void testGenerateEmbeddings_serviceNotConfigured() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        // Set invalid service names to trigger IllegalStateException in validateServiceElevated
+        setTestableOnDeviceIntelligenceServiceNames(
+                new String[]{"invalid_component", "invalid_component"});
+
+        CountDownLatch statusLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.listEmbeddingModels(
+                EXECUTOR,
+                new OutcomeReceiver<List<EmbeddingModel>, OnDeviceIntelligenceException>() {
+                    @Override
+                    public void onResult(List<EmbeddingModel> result) {
+                        EmbeddingModel model = result.get(0);
+                        try (EmbeddingRequest request = new EmbeddingRequest(
+                                List.of(new Content(List.of(Part.createText("test")))))) {
+                            model.generateEmbeddings(
+                                    request,
+                                    null,
+                                    EXECUTOR,
+                                    new OutcomeReceiver<EmbeddingResponse, OnDeviceIntelligenceException>() {
+                                        @Override
+                                        public void onResult(EmbeddingResponse result) {
+                                            fail("Should have failed with SERVICE_NOT_CONFIGURED");
+                                        }
+
+                                        @Override
+                                        public void onError(OnDeviceIntelligenceException error) {
+                                            assertThat(error.getErrorCode()).isEqualTo(
+                                                    OnDeviceIntelligenceException.PROCESSING_ERROR_SERVICE_NOT_CONFIGURED);
+                                            statusLatch.countDown();
+                                        }
+                                    });
+                        } catch (IOException e) {
+                            fail("Error closing EmbeddingRequest: " + e);
+                        }
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        assertThat(error.getErrorCode()).isEqualTo(
+                                OnDeviceIntelligenceException.PROCESSING_ERROR_SERVICE_NOT_CONFIGURED);
+                        statusLatch.countDown();
+                    }
+                });
+        assertThat(statusLatch.await(5, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
+    public void testGenerateImageDescription_serviceNotConfigured() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        // Set invalid service names to trigger IllegalStateException in validateServiceElevated
+        setTestableOnDeviceIntelligenceServiceNames(
+                new String[]{"invalid_component", "invalid_component"});
+
+        CountDownLatch statusLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.listImageDescriptionModels(
+                EXECUTOR,
+                new OutcomeReceiver<List<ImageDescriptionModel>, OnDeviceIntelligenceException>() {
+                    @Override
+                    public void onResult(List<ImageDescriptionModel> result) {
+                        ImageDescriptionModel model = result.get(0);
+                        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(100,
+                                100,
+                                android.graphics.Bitmap.Config.ARGB_8888);
+                        try (ImageDescriptionRequest request = new ImageDescriptionRequest(bitmap,
+                                null)) {
+                            model.generateImageDescription(
+                                    request,
+                                    null,
+                                    EXECUTOR,
+                                    new ImageDescriptionCallback() {
+                                        @Override
+                                        public void onNewText(@NonNull String text) {
+                                        }
+
+                                        @Override
+                                        public void onResult(ImageDescriptionResponse result) {
+                                            fail("Should have failed with SERVICE_NOT_CONFIGURED");
+                                        }
+
+                                        @Override
+                                        public void onError(@NonNull OnDeviceIntelligenceException error) {
+                                            assertThat(error.getErrorCode()).isEqualTo(
+                                                    OnDeviceIntelligenceException.PROCESSING_ERROR_SERVICE_NOT_CONFIGURED);
+                                            statusLatch.countDown();
+                                        }
+                                    });
+                        } catch (IOException e) {
+                            fail("Error closing ImageDescriptionRequest: " + e);
+                        } finally {
+                            bitmap.recycle();
+                        }
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        assertThat(error.getErrorCode()).isEqualTo(
+                                OnDeviceIntelligenceException.PROCESSING_ERROR_SERVICE_NOT_CONFIGURED);
+                        statusLatch.countDown();
+                    }
+                });
+        assertThat(statusLatch.await(5, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
+    public void testDefaultServiceMethods() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(
+                        Manifest.permission.USE_ON_DEVICE_INTELLIGENCE,
+                        Manifest.permission.WRITE_DEVICE_CONFIG,
+                        "android.permission.WRITE_ALLOWLISTED_DEVICE_CONFIG",
+                        "android.permission.READ_DEVICE_CONFIG",
+                        "android.permission.MONITOR_DEVICE_CONFIG_ACCESS");
+
+        // Bind to default services
+        setTestableOnDeviceIntelligenceServiceNames(
+                new String[] {
+                    CTS_DEFAULT_INTELLIGENCE_SERVICE_NAME, CTS_DEFAULT_INFERENCE_SERVICE_NAME
+                });
+
+        // Verify getFeature succeeds
+        CountDownLatch featureLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.getFeature(
+                1,
+                EXECUTOR,
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(Feature result) {
+                        featureLatch.countDown();
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("Should not fail: " + error);
+                    }
+                });
+        assertThat(featureLatch.await(2, SECONDS)).isTrue();
+
+        // Verify listFeatures returns empty
+        CountDownLatch listLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.listFeatures(
+                EXECUTOR,
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(List<Feature> result) {
+                        assertThat(result).isEmpty();
+                        listLatch.countDown();
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("Should not fail: " + error);
+                    }
+                });
+        assertThat(listLatch.await(2, SECONDS)).isTrue();
+
+        // Verify optional method (listEmbeddingModels) fails
+        CountDownLatch errorLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.listEmbeddingModels(
+                EXECUTOR,
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(List<EmbeddingModel> result) {
+                        fail("Should have failed");
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        errorLatch.countDown();
+                    }
+                });
+        assertThat(errorLatch.await(2, SECONDS)).isTrue();
+
+        // Restore services
+        bindToTestableOnDeviceIntelligenceServices();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
+    public void testEmbeddingModel_getStatus() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        // Use CtsIntelligenceService which is already bound in setUp()
+        CountDownLatch latch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.listEmbeddingModels(
+                EXECUTOR,
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(List<EmbeddingModel> result) {
+                        EmbeddingModel model = result.get(0);
+                        model.getStatus(
+                                EXECUTOR,
+                                new OutcomeReceiver<>() {
+                                    @Override
+                                    public void onResult(Integer status) {
+                                        // CtsIntelligenceService.getSampleFeature(3) ->
+                                        // FeatureDetails status = 3 (AVAILABLE)
+                                        // Assuming FeatureDetails.FEATURE_STATUS_AVAILABLE = 3
+                                        assertThat(status).isEqualTo(3);
+                                        latch.countDown();
+                                    }
+
+                                    @Override
+                                    public void onError(OnDeviceIntelligenceException error) {
+                                        fail("getStatus failed: " + error);
+                                    }
+                                });
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("listEmbeddingModels failed");
+                    }
+                });
+        assertThat(latch.await(5, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
+    public void testModelDownload() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        CountDownLatch latch = new CountDownLatch(1);
+        List<String> events =
+                java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        mOnDeviceIntelligenceManager.listEmbeddingModels(
+                EXECUTOR,
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(List<EmbeddingModel> result) {
+                        // Get the model with ID 3 (which behaves successfully)
+                        EmbeddingModel model =
+                                result.stream()
+                                        .filter(m -> m.getModelSignature()
+                                                                .equals("test-embedding-model"))
+                                        .findFirst()
+                                        .orElseThrow();
+
+                        model.download(
+                                null,
+                                EXECUTOR,
+                                new ModelDownloadCallback() {
+                                    @Override
+                                    public void onDownloadCompleted() {
+                                        events.add(DOWNLOAD_STATUS_COMPLETED);
+                                        latch.countDown();
+                                    }
+
+                                    @Override
+                                    public void onDownloadFailed(int status, String msg) {
+                                        fail("Download failed: " + status + " " + msg);
+                                    }
+
+                                    @Override
+                                    public void onDownloadProgress(long totalBytes) {
+                                        events.add(DOWNLOAD_STATUS_PROGRESS);
+                                    }
+
+                                    @Override
+                                    public void onDownloadStarted(long bytes) {
+                                        events.add(DOWNLOAD_STATUS_STARTED);
+                                    }
+                                });
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("listEmbeddingModels failed");
+                    }
+                });
+        assertThat(latch.await(5, SECONDS)).isTrue();
+        assertThat(events)
+                .containsExactly(
+                        DOWNLOAD_STATUS_STARTED,
+                        DOWNLOAD_STATUS_PROGRESS,
+                        DOWNLOAD_STATUS_PROGRESS,
+                        DOWNLOAD_STATUS_COMPLETED);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
+    public void testModelDownload_failure() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        CountDownLatch latch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.listEmbeddingModels(
+                EXECUTOR,
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(List<EmbeddingModel> result) {
+                        // Get the model with ID 2 (which fails)
+                        EmbeddingModel model =
+                                result.stream()
+                                        .filter(
+                                                m -> m.getModelSignature()
+                                                            .equals(
+                                                                "test-embedding-model-failure"))
+                                        .findFirst()
+                                        .orElseThrow();
+
+                        model.download(
+                                null,
+                                EXECUTOR,
+                                new ModelDownloadCallback() {
+                                    @Override
+                                    public void onDownloadCompleted() {
+                                        fail("Download completed unexpectedly");
+                                    }
+
+                                    @Override
+                                    public void onDownloadFailed(int status, String msg) {
+                                        assertThat(status).isEqualTo(1);
+                                        latch.countDown();
+                                    }
+
+                                    @Override
+                                    public void onDownloadProgress(long totalBytes) {}
+
+                                    @Override
+                                    public void onDownloadStarted(long bytes) {}
+                                });
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("listEmbeddingModels failed");
+                    }
+                });
+        assertThat(latch.await(2, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
+    public void testImageDescriptionModel_getStatus() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        CountDownLatch latch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.listImageDescriptionModels(
+                EXECUTOR,
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(List<ImageDescriptionModel> result) {
+                        ImageDescriptionModel model = result.get(0);
+                        model.getStatus(
+                                EXECUTOR,
+                                new OutcomeReceiver<>() {
+                                    @Override
+                                    public void onResult(Integer status) {
+                                        // ID 4 maps to default status -> MODEL_STATUS_UNAVAILABLE
+                                        // (0)
+                                        assertThat(status).isEqualTo(0);
+                                        latch.countDown();
+                                    }
+
+                                    @Override
+                                    public void onError(OnDeviceIntelligenceException error) {
+                                        fail("getStatus failed: " + error);
+                                    }
+                                });
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("listImageDescriptionModels failed");
+                    }
+                });
+        assertThat(latch.await(5, SECONDS)).isTrue();
+    }
     public static void clearTestableOnDeviceIntelligenceService() {
         runShellCommand("cmd on_device_intelligence set-temporary-services");
     }
@@ -1590,6 +2398,4 @@ public class OnDeviceIntelligenceManagerTest {
             }
         }
     };
-
-
 }

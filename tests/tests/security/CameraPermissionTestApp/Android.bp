@@ -56,6 +56,7 @@ cc_library {
 android_test_helper_app {
     name: "OpenCameraApp",
     srcs: [
+        "src/BackgroundBroadcastReceiver.kt",
         "src/CameraOpener.kt",
         "src/CameraOpenerService.kt",
         "src/OpenCameraActivity.kt",
@@ -72,6 +73,7 @@ android_test_helper_app {
         "libopencameraapp_jni",
     ],
 
+    compile_multilib: "both",
     min_sdk_version: "30",
     target_sdk_version: "30",
     manifest: "AndroidManifestOpen.xml",
@@ -90,6 +92,7 @@ android_test_helper_app {
         "kotlinx-coroutines-android",
     ],
 
+    compile_multilib: "both",
     min_sdk_version: "30",
     target_sdk_version: "30",
     manifest: "AndroidManifestProxy.xml",

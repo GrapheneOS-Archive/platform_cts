@@ -16,8 +16,11 @@
 
 package android.assist.service;
 
+import static android.assist.common.Utils.BROADCAST_SESSION_BUNDLE;
+import static android.assist.common.Utils.SESSION_BUNDLE_KEY;
 import static android.assist.common.Utils.SHOW_SESSION_FLAGS_TO_SET;
 import static android.service.voice.VoiceInteractionSession.SHOW_WITH_ASSIST;
+import static android.service.voice.VoiceInteractionSession.SHOW_WITH_ASSIST_STRUCTURE_SCREEN_CONTENT;
 import static android.service.voice.VoiceInteractionSession.SHOW_WITH_SCREENSHOT;
 
 import android.assist.common.AutoResetLatch;
@@ -64,6 +67,15 @@ public class MainInteractionService extends VoiceInteractionService {
         return START_NOT_STICKY;
     }
 
+    @Override
+    public void onPrepareToShowSession(Bundle args, int flags) {
+        Bundle bundle = new Bundle();
+        bundle.putBundle(SESSION_BUNDLE_KEY, args);
+        bundle.putString(Utils.EXTRA_REMOTE_CALLBACK_ACTION, BROADCAST_SESSION_BUNDLE);
+        mRemoteCallback.sendResult(bundle);
+        super.onPrepareToShowSession(args, flags);
+    }
+
     protected void notify(String action) {
         if (mRemoteCallback == null) {
             throw new IllegalStateException("Test ran expecting " + action + " but did not register"
@@ -99,8 +111,12 @@ public class MainInteractionService extends VoiceInteractionService {
                             mIntent.getStringExtra(Utils.TESTCASE_TYPE));
                     bundle.putParcelable(Utils.EXTRA_REMOTE_CALLBACK,
                             mIntent.getParcelableExtra(Utils.EXTRA_REMOTE_CALLBACK));
-                    showSession(bundle, VoiceInteractionSession.SHOW_WITH_ASSIST |
-                            VoiceInteractionSession.SHOW_WITH_SCREENSHOT);
+                    showSession(
+                            bundle,
+                            VoiceInteractionSession.SHOW_WITH_ASSIST
+                                    | VoiceInteractionSession.SHOW_WITH_SCREENSHOT
+                                    | VoiceInteractionSession
+                                            .SHOW_WITH_ASSIST_STRUCTURE_SCREEN_CONTENT);
                 }
             } else {
                 Log.wtf(TAG, "**** Not starting MainInteractionService because" +
@@ -120,8 +136,12 @@ public class MainInteractionService extends VoiceInteractionService {
                 if (extras == null) {
                     extras = new Bundle();
                 }
-                int showSessionFlags = extras.getInt(SHOW_SESSION_FLAGS_TO_SET,
-                        SHOW_WITH_ASSIST | SHOW_WITH_SCREENSHOT);
+                int showSessionFlags =
+                        extras.getInt(
+                                SHOW_SESSION_FLAGS_TO_SET,
+                                SHOW_WITH_ASSIST
+                                        | SHOW_WITH_SCREENSHOT
+                                        | SHOW_WITH_ASSIST_STRUCTURE_SCREEN_CONTENT);
                 extras.putString(Utils.TESTCASE_TYPE, mIntent.getStringExtra(Utils.TESTCASE_TYPE));
                 extras.putParcelable(Utils.EXTRA_REMOTE_CALLBACK, mRemoteCallback);
                 MainInteractionService.this.showSession(

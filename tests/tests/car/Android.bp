@@ -54,6 +54,8 @@ android_test {
         ":car-service-dump-proto-srcs",
         ":native-dump-proto-srcs",
     ],
+    // Allows access to system apis
+    platform_apis: true,
     // Tag this module as a cts test artifact
     test_suites: [
         "cts",
@@ -68,8 +70,12 @@ android_test {
         ":CtsCarDisplayCompatApp",
         ":CtsCarDeprecatedSdkApp",
         ":CtsCarOverlayWindowTestAppSdk22",
+        ":CtsCalMediaTestApp",
     ],
     java_resources: [
         ":CarSvcProps_JSON",
     ],
+    lint: {
+        baseline_filename: "lint-baseline.xml",
+    },
 }

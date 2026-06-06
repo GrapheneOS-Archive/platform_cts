@@ -21,7 +21,6 @@
     <option name="config-descriptor:metadata" key="parameter" value="not_instant_app" />
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user" />
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user_on_secondary_display" />
-    <option name="config-descriptor:metadata" key="parameter" value="run_on_sdk_sandbox" />
 
     <target_preparer class="com.android.tradefed.targetprep.DeviceSetup">
         <option name="force-skip-system-props" value="true" />
@@ -30,12 +29,19 @@
         <option name="restore-settings" value="true" />
     </target_preparer>
 
+    <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
+        <option name="run-command" value="input keyevent KEYCODE_WAKEUP" />
+        <option name="run-command" value="svc power stayon true" />
+        <option name="run-command" value="wm dismiss-keyguard" />
+    </target_preparer>
+
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
         <option name="test-file-name" value="CtsDeviceInfo.apk" />
         <option name="test-file-name" value="CtsSecurityTestCases.apk" />
         <option name="test-file-name" value="TestIntrusionDetectionApp.apk" />
         <option name="install-arg" value="-t" />
+        <option name="test-file-name" value="CtsSuspendTestApp.apk" />
     </target_preparer>
     <target_preparer class="com.android.compatibility.common.tradefed.targetprep.CrashReporter" />
 
@@ -81,6 +87,9 @@
         <option name="push" value="UpdatedDynamicPermissionTestAttackerApp.apk->/data/local/tmp/cts/security/UpdatedDynamicPermissionTestAttackerApp.apk" />
         <option name="push" value="CtsMultiuserCPInitial.apk->/data/local/tmp/cts/security/CtsMultiuserContentProviderInitial.apk" />
         <option name="push" value="CtsMultiuserCPOther.apk->/data/local/tmp/cts/security/CtsMultiuserContentProviderOther.apk" />
+        <option name="push" value="LargeInputMethodTestApp.apk->/data/local/tmp/cts/security/LargeInputMethodTestApp.apk" />
+        <option name="push" value="ManifestProcessTagWithinLimitTestApp.apk->/data/local/tmp/cts/security/ManifestProcessTagWithinLimitTestApp.apk" />
+        <option name="push" value="ManifestProcessTagOverLimitTestApp.apk->/data/local/tmp/cts/security/ManifestProcessTagOverLimitTestApp.apk" />
     </target_preparer>
 
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">

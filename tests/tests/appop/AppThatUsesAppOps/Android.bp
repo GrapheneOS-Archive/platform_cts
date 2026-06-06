@@ -31,8 +31,6 @@ cc_test_library {
     ],
 
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
     ],
 
@@ -69,7 +67,6 @@ android_test_helper_app {
     ],
 
     test_suites: [
-        "cts",
         "general-tests",
         "mts",
     ],

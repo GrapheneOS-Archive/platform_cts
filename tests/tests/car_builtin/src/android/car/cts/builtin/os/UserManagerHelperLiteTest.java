@@ -30,10 +30,10 @@ import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.bedstead.multiuser.annotations.RequireHeadlessSystemUserMode;
 import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode;
-import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsers;
-import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsersOnDefaultDisplay;
-import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsers;
-import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersOnDefaultDisplay;
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersNotSupported;
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundFullUsersOnDefaultDisplayNotSupported;
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersSupported;
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundFullUsersOnDefaultDisplaySupported;
 import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.ApiTest;
 
@@ -193,7 +193,7 @@ public final class UserManagerHelperLiteTest extends AbstractCarBuiltinTestCase 
     @Test
     @ApiTest(apis = {"android.car.builtin.os.UserManagerHelper#"
             + "isVisibleBackgroundUsersSupported(UserManager)"})
-    @RequireVisibleBackgroundUsers(reason = "Because test is testing exactly that")
+    @RequireVisibleBackgroundUsersSupported(reason = "Because test is testing exactly that")
     public void testIsVisibleBackgroundUsersSupported() {
         expectWithMessage("Users on secondary displays supported").that(
                 UserManagerHelper.isVisibleBackgroundUsersSupported(mUserManager)).isTrue();
@@ -202,7 +202,7 @@ public final class UserManagerHelperLiteTest extends AbstractCarBuiltinTestCase 
     @Test
     @ApiTest(apis = {"android.car.builtin.os.UserManagerHelper#"
             + "isVisibleBackgroundUsersSupported(UserManager)"})
-    @RequireNotVisibleBackgroundUsers(reason = "Because test is testing exactly that")
+    @RequireVisibleBackgroundUsersNotSupported(reason = "Because test is testing exactly that")
     public void testIsVisibleBackgroundUsersSupported_not() {
         expectWithMessage("Users on secondary displays not supported").that(
                 UserManagerHelper.isVisibleBackgroundUsersSupported(mUserManager)).isFalse();
@@ -211,7 +211,8 @@ public final class UserManagerHelperLiteTest extends AbstractCarBuiltinTestCase 
     @Test
     @ApiTest(apis = {"android.car.builtin.os.UserManagerHelper#"
             + "isVisibleBackgroundUsersOnDefaultDisplaySupported(UserManager)"})
-    @RequireVisibleBackgroundUsersOnDefaultDisplay(reason = "Because test is testing exactly that")
+    @RequireVisibleBackgroundFullUsersOnDefaultDisplaySupported(reason = "Because test is testing"
+            + " exactly that")
     public void testIsVisibleBackgroundUsersOnDefaultDisplaySupported() {
         expectWithMessage("Visible background Users on default display supported").that(
                 UserManagerHelper.isVisibleBackgroundUsersOnDefaultDisplaySupported(mUserManager))
@@ -221,19 +222,12 @@ public final class UserManagerHelperLiteTest extends AbstractCarBuiltinTestCase 
     @Test
     @ApiTest(apis = {"android.car.builtin.os.UserManagerHelper#"
             + "isVisibleBackgroundUsersOnDefaultDisplaySupported(UserManager)"})
-    @RequireNotVisibleBackgroundUsersOnDefaultDisplay(
+    @RequireVisibleBackgroundFullUsersOnDefaultDisplayNotSupported(
             reason = "Because test is testing exactly that")
     public void testIsVisibleBackgroundUsersOnDefaultDisplaySupported_not() {
         expectWithMessage("Visible background Users on default display not supported").that(
                 UserManagerHelper.isVisibleBackgroundUsersOnDefaultDisplaySupported(mUserManager))
                     .isFalse();
-    }
-
-    @Test
-    @ApiTest(apis = {"android.car.builtin.os.UserManagerHelper#getMaxSupportedUsers(Context)"})
-    public void testGetMaxSupportedUsers() {
-        expectWithMessage("Max supported users").that(
-                UserManagerHelper.getMaxSupportedUsers(mContext)).isGreaterThan(0);
     }
 
     private void expectGetUserHandlesHasUser(UserHandle user) {

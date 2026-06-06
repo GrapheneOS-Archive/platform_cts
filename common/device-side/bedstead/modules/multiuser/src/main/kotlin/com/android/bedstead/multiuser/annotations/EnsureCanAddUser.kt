@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 The Android Open Source Project
+ * Copyright (C) 2025 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,10 +17,10 @@ package com.android.bedstead.multiuser.annotations
 
 import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence
 import com.android.bedstead.harrier.annotations.FailureMode
-import com.android.bedstead.harrier.annotations.UsesAnnotationExecutor
+import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor
 
 /**
- * Mark that a test method requires the ability to add a new user.
+ * Mark that a test method requires the ability to add a new user of the specified type.
  *
  * You can use `Devicestate` to ensure that the device enters the correct state for the method.
  */
@@ -32,10 +32,18 @@ import com.android.bedstead.harrier.annotations.UsesAnnotationExecutor
     AnnotationTarget.CLASS
 )
 @Retention(AnnotationRetention.RUNTIME)
-@JvmRepeatable(EnsureCanAddUserGroup::class)
-@RequireMultiUserSupport
 @UsesAnnotationExecutor(UsesAnnotationExecutor.MULTI_USER)
 annotation class EnsureCanAddUser(
+    /**
+     * The user type we wish to ensure can be added.
+     * Values are listed in {@link com.android.bedstead.nene.users.UserType}, or equivalently,
+     * the "USER_TYPE_" strings in {@link android.os.UserManager}.
+     * E.g. "android.os.usertype.profile.MANAGED".
+     *
+     * No default; it must be explicitly provided.
+     */
+    val value: String,
+
     /** The number of users we need space for. Defaults to 1.  */
     val number: Int = 1,
     val failureMode: FailureMode = FailureMode.SKIP,

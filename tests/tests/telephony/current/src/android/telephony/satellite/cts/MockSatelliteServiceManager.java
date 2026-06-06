@@ -49,12 +49,13 @@ import android.telephony.satellite.SatelliteSubscriptionInfo;
 import android.telephony.satellite.SystemSelectionSpecifier;
 import android.telephony.satellite.stub.PointingInfo;
 import android.telephony.satellite.stub.SatelliteDatagram;
+import android.telephony.satellite.stub.SatelliteNetworkInfo;
+import android.telephony.satellite.stub.PrioritizedNetworkScanRequest;
 import android.text.TextUtils;
 import android.util.Base64;
 import android.util.IntArray;
 import android.util.Log;
 
-import com.android.internal.R;
 import com.android.internal.telephony.nano.PersistAtomsProto.PersistAtoms;
 
 import java.util.ArrayList;
@@ -71,7 +72,10 @@ import java.util.stream.Collectors;
  */
 class MockSatelliteServiceManager {
     private static final String TAG = "MockSatelliteServiceManager";
-    private static final String PACKAGE = "android.telephony.cts";
+    @NonNull private final String PACKAGE;
+    public String getPackageName() {
+        return PACKAGE;
+    }
     private static final String EXTERNAL_SATELLITE_GATEWAY_PACKAGE =
             ExternalMockSatelliteGatewayService.class.getPackage().getName();
     private static final String EXTERNAL_SATELLITE_PACKAGE =
@@ -165,6 +169,9 @@ class MockSatelliteServiceManager {
     private final Semaphore mSetSatellitePlmnSemaphore = new Semaphore(0);
     private final Semaphore mSetSatelliteEnabledForCarrierSemaphore = new Semaphore(0);
     private final Semaphore mSatelliteEnabledForCarrierStateChangedSemaphore = new Semaphore(0);
+    private final Semaphore mSetSatelliteNetworkInfoSemaphore = new Semaphore(0);
+    private final Semaphore mEnablePrioritizedNetworkScanSemaphore = new Semaphore(0);
+    private final Semaphore mDisablePrioritizedNetworkScanSemaphore = new Semaphore(0);
     @Nullable
     private SatelliteModemEnableRequestAttributes mRequestSatelliteEnabledAttributes = null;
 
@@ -267,16 +274,47 @@ class MockSatelliteServiceManager {
 
                 @Override
                 public void onRequestSatelliteEnabled(
-                    android.telephony.satellite.stub.SatelliteModemEnableRequestAttributes
-                        enableAttributes) {
+                        android.telephony.satellite.stub.SatelliteModemEnableRequestAttributes
+                                enableAttributes) {
                     mRequestSatelliteEnabledAttributes =
                             fromHalEnableRequestAttributes(enableAttributes);
-                    logd("onRequestSatelliteEnabled: mRequestSatelliteEnabledAttributes="
-                            + mRequestSatelliteEnabledAttributes);
+                    logd(
+                            "onRequestSatelliteEnabled: mRequestSatelliteEnabledAttributes="
+                                    + mRequestSatelliteEnabledAttributes);
                     try {
                         mRequestSatelliteEnabledSemaphore.release();
                     } catch (Exception ex) {
                         logd("onRequestSatelliteEnabled: Got exception, ex=" + ex);
+                    }
+                }
+
+                @Override
+                public void onSetSatelliteNetworkInfo() {
+                    logd("onSetSatelliteNetworkInfo()");
+                    try {
+                        mSetSatelliteNetworkInfoSemaphore.release();
+                    } catch (Exception ex) {
+                        logd("onSetSatelliteNetworkInfo: Got exception, ex=" + ex);
+                    }
+                }
+
+                @Override
+                public void onEnablePrioritizedNetworkScan() {
+                    logd("onEnablePrioritizedNetworkScan()");
+                    try {
+                        mEnablePrioritizedNetworkScanSemaphore.release();
+                    } catch (Exception ex) {
+                        logd("onEnablePrioritizedNetworkScan: Got exception, ex=" + ex);
+                    }
+                }
+
+                @Override
+                public void onDisablePrioritizedNetworkScan() {
+                    logd("onDisablePrioritizedNetworkScan()");
+                    try {
+                        mDisablePrioritizedNetworkScanSemaphore.release();
+                    } catch (Exception ex) {
+                        logd("onDisablePrioritizedNetworkScan: Got exception, ex=" + ex);
                     }
                 }
             };
@@ -445,6 +483,7 @@ class MockSatelliteServiceManager {
 
     MockSatelliteServiceManager(Instrumentation instrumentation) {
         mInstrumentation = instrumentation;
+        PACKAGE = mInstrumentation.getContext().getPackageName();
         mIsSatelliteServicePackageConfigured = !TextUtils.isEmpty(getSatelliteServicePackageName());
     }
 
@@ -645,6 +684,7 @@ class MockSatelliteServiceManager {
         mIsPointingUiOverridden = true;
         return true;
     }
+
     boolean restoreSatellitePointingUiClassName() {
         logd("restoreSatellitePointingUiClassName");
         if (!mIsPointingUiOverridden) {
@@ -817,6 +857,54 @@ class MockSatelliteServiceManager {
                 }
             } catch (Exception ex) {
                 loge("OnRequestSatelliteEnabled: Got exception=" + ex);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    boolean waitForEventOnSetSatelliteNetworkInfo(int expectedNumberOfEvents) {
+        for (int i = 0; i < expectedNumberOfEvents; i++) {
+            try {
+                if (!mSetSatelliteNetworkInfoSemaphore.tryAcquire(
+                        TIMEOUT, TimeUnit.MILLISECONDS)) {
+                    loge("Timeout to receive onSetSatelliteNetworkInfo");
+                    return false;
+                }
+            } catch (Exception ex) {
+                loge("onSetSatelliteNetworkInfo: Got exception=" + ex);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    boolean waitForEventOnEnablePrioritizedNetworkScan(int expectedNumberOfEvents) {
+        for (int i = 0; i < expectedNumberOfEvents; i++) {
+            try {
+                if (!mEnablePrioritizedNetworkScanSemaphore.tryAcquire(
+                        TIMEOUT, TimeUnit.MILLISECONDS)) {
+                    loge("Timeout to receive onEnablePrioritizedNetworkScan");
+                    return false;
+                }
+            } catch (Exception ex) {
+                loge("onEnablePrioritizedNetworkScan: Got exception=" + ex);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    boolean waitForEventOnDisablePrioritizedNetworkScan(int expectedNumberOfEvents) {
+        for (int i = 0; i < expectedNumberOfEvents; i++) {
+            try {
+                if (!mDisablePrioritizedNetworkScanSemaphore.tryAcquire(
+                        TIMEOUT, TimeUnit.MILLISECONDS)) {
+                    loge("Timeout to receive onDisablePrioritizedNetworkScan");
+                    return false;
+                }
+            } catch (Exception ex) {
+                loge("onDisablePrioritizedNetworkScan: Got exception=" + ex);
                 return false;
             }
         }
@@ -1319,7 +1407,8 @@ class MockSatelliteServiceManager {
         }
     }
 
-    @Nullable List<String> getCarrierPlmnList() {
+    @Nullable
+    List<String> getCarrierPlmnList() {
         if (mSatelliteService == null) {
             loge("getCarrierPlmnList: mSatelliteService is null");
             return null;
@@ -1327,7 +1416,8 @@ class MockSatelliteServiceManager {
         return mSatelliteService.getCarrierPlmnList();
     }
 
-    @Nullable List<String> getAllSatellitePlmnList() {
+    @Nullable
+    List<String> getAllSatellitePlmnList() {
         if (mSatelliteService == null) {
             loge("getAllSatellitePlmnList: mSatelliteService is null");
             return null;
@@ -1335,7 +1425,8 @@ class MockSatelliteServiceManager {
         return mSatelliteService.getAllSatellitePlmnList();
     }
 
-    @Nullable Boolean getIsSatelliteEnabledForCarrier() {
+    @Nullable
+    Boolean getIsSatelliteEnabledForCarrier() {
         if (mSatelliteService == null) {
             loge("getIsSatelliteEnabledForCarrier: mSatelliteService is null");
             return null;
@@ -1351,12 +1442,14 @@ class MockSatelliteServiceManager {
         mSatelliteService.clearSatelliteEnabledForCarrier();
     }
 
-    @NonNull List<String> getPlmnListFromOverlayConfig() {
+    @NonNull
+    List<String> getPlmnListFromOverlayConfig() {
         String[] plmnArr = readStringArrayFromOverlayConfig("config_satellite_providers");
         return Arrays.stream(plmnArr).toList();
     }
 
-    @Nullable Boolean getIsEmergency() {
+    @Nullable
+    Boolean getIsEmergency() {
         if (mSatelliteService == null) {
             loge("getIsEmergency: mSatelliteService is null");
             return null;
@@ -1432,7 +1525,17 @@ class MockSatelliteServiceManager {
         IntArray tagIds = new IntArray(systemSelectionSpecifier.tagIds.length);
         tagIds.addAll(systemSelectionSpecifier.tagIds);
 
-        return new SystemSelectionSpecifier(mccmnc, bands, earfcns, satelliteInfoArray, tagIds);
+        String iccId = systemSelectionSpecifier.mIccId;
+        String[] mccMncs = new String[0];
+        if (systemSelectionSpecifier.mMccMncs != null) {
+            mccMncs = new String[systemSelectionSpecifier.mMccMncs.length];
+            for (int i = 0; i < systemSelectionSpecifier.mMccMncs.length; i++) {
+                mccMncs[i] = systemSelectionSpecifier.mMccMncs[i];
+            }
+        }
+
+        return new SystemSelectionSpecifier(
+                mccmnc, bands, earfcns, satelliteInfoArray, tagIds, iccId, mccMncs);
     }
 
     /** Set telephony country codes */
@@ -1551,7 +1654,8 @@ class MockSatelliteServiceManager {
         }
     }
 
-    @NonNull public String[] readStringArrayFromOverlayConfig(@NonNull String resourceName) {
+    @NonNull
+    public String[] readStringArrayFromOverlayConfig(@NonNull String resourceName) {
         String[] strArray = null;
         try {
             strArray = mInstrumentation.getContext().getResources().getStringArray(
@@ -1603,9 +1707,13 @@ class MockSatelliteServiceManager {
         }
         CountDownLatch latch = new CountDownLatch(1);
         mSatelliteGatewayServiceConn = new TestSatelliteGatewayServiceConnection(latch);
-        mInstrumentation.getContext().bindService(new Intent(mInstrumentation.getContext(),
-                MockSatelliteGatewayService.class), mSatelliteGatewayServiceConn,
-                Context.BIND_AUTO_CREATE);
+        mInstrumentation
+                .getContext()
+                .bindService(
+                        new Intent(
+                                mInstrumentation.getContext(), MockSatelliteGatewayService.class),
+                        mSatelliteGatewayServiceConn,
+                        Context.BIND_AUTO_CREATE);
         try {
             return latch.await(TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
@@ -1645,7 +1753,7 @@ class MockSatelliteServiceManager {
     }
 
     private boolean setSatellitePointingUiClassName(
-            @Nullable String packageName, @Nullable String className)  {
+            @Nullable String packageName, @Nullable String className) {
         try {
             TelephonyUtils.executeShellCommand(mInstrumentation,
                     SET_SATELLITE_POINTING_UI_CLASS_NAME_CMD + " -p " + packageName
@@ -1672,7 +1780,7 @@ class MockSatelliteServiceManager {
     }
 
     boolean setSatelliteAccessAllowedForSubscriptions(
-        boolean reset, @Nullable String subIdListStr) {
+            boolean reset, @Nullable String subIdListStr) {
         StringBuilder args = new StringBuilder();
         if (reset) {
             args.append(" -r");
@@ -1692,8 +1800,10 @@ class MockSatelliteServiceManager {
         }
     }
 
-    boolean setSatelliteTnScanningSupport(boolean reset, boolean concurrentTnScanningSupported,
-        boolean tnScanningDuringSatelliteSessionAllowed) {
+    boolean setSatelliteTnScanningSupport(
+            boolean reset,
+            boolean concurrentTnScanningSupported,
+            boolean tnScanningDuringSatelliteSessionAllowed) {
         StringBuilder command = new StringBuilder();
         command.append(SET_SATELLITE_TN_SCANNING_SUPPORT_CMD);
         if (reset) {
@@ -1759,10 +1869,13 @@ class MockSatelliteServiceManager {
 
     boolean setSatelliteSubscriberIdListChangedIntentComponent(String name) {
         String option;
+        String value = "";
         if ("package".equalsIgnoreCase(name)) {
             option = "-p";
+            value = " " + mInstrumentation.getContext().getPackageName();
         } else if ("class".equalsIgnoreCase(name)) {
             option = "-c";
+            value = " " + SatelliteReceiver.class.getName();
         } else if ("reset".equalsIgnoreCase(name)) {
             option = "-r";
         } else {
@@ -1771,9 +1884,9 @@ class MockSatelliteServiceManager {
 
         try {
             String result = TelephonyUtils.executeShellCommand(mInstrumentation,
-                    SET_SATELLITE_SUBSCRIBERID_LIST_CHANGED_INTENT_COMPONENT + option);
-            logd("setSatelliteSubscriberIdListChangedIntentComponent(" + option + "): result = "
-                    + result);
+                    SET_SATELLITE_SUBSCRIBERID_LIST_CHANGED_INTENT_COMPONENT + option + value);
+            logd("setSatelliteSubscriberIdListChangedIntentComponent(" + option + value
+                    + "): result = " + result);
             return true;
         } catch (Exception e) {
             loge("setSatelliteSubscriberIdListChangedIntentComponent: e=" + e);
@@ -1796,9 +1909,11 @@ class MockSatelliteServiceManager {
     }
 
     boolean overrideSatelliteEntilementStatusResponseForCtsTest(
-        @Nullable String overriddenEntilementStatusResponse, boolean throwException) {
-        logd("overrideSatelliteEntilementStatusResponseForCtsTest: "
-            + "overriddenEntilementStatusResponse = " + overriddenEntilementStatusResponse);
+            @Nullable String overriddenEntilementStatusResponse, boolean throwException) {
+        logd(
+                "overrideSatelliteEntilementStatusResponseForCtsTest: "
+                        + "overriddenEntilementStatusResponse = "
+                        + overriddenEntilementStatusResponse);
         StringBuilder command = new StringBuilder();
         command.append(OVERRIDE_SATELLITE_ENTITLEMENT_STATUS_RESPONSE_FOR_CTS_TEST_CMD);
         if (!TextUtils.isEmpty(overriddenEntilementStatusResponse)) {
@@ -1821,9 +1936,11 @@ class MockSatelliteServiceManager {
     }
 
     boolean overrideSatelliteEntilementQueryConditions(
-        boolean ignoreInternetConnection, boolean ignoreRefreshCondition) {
-        logd("overrideSatelliteEntilementQueryConditions: "
-            + "ignoreInternetConnection = " + ignoreInternetConnection);
+            boolean ignoreInternetConnection, boolean ignoreRefreshCondition) {
+        logd(
+                "overrideSatelliteEntilementQueryConditions: "
+                        + "ignoreInternetConnection = "
+                        + ignoreInternetConnection);
         StringBuilder command = new StringBuilder();
         command.append(OVERRIDE_SATELLITE_ENTITLEMENT_QUERY_CONDITIONS_CMD);
         if (ignoreInternetConnection) {
@@ -1837,7 +1954,7 @@ class MockSatelliteServiceManager {
                     TelephonyUtils.executeShellCommand(
                             mInstrumentation, command.toString());
             logd("overrideSatelliteEntilementQueryConditions: result = " + result);
-            return true;
+            return "true".equals(result);
         } catch (Exception e) {
             loge("overrideSatelliteEntilementQueryConditions: e=" + e);
             return false;
@@ -1845,8 +1962,7 @@ class MockSatelliteServiceManager {
     }
 
     boolean setMaxAllowedDataModeForCtsTest(int maxAllowedDataMode) {
-        logd("setMaxAllowedDataModeForCtsTest: "
-            + "maxAllowedDataMode = " + maxAllowedDataMode);
+        logd("setMaxAllowedDataModeForCtsTest: " + "maxAllowedDataMode = " + maxAllowedDataMode);
         StringBuilder command = new StringBuilder();
         command.append(SET_MAX_ALLOWED_SATELLITE_DATA_MODE_FOR_CTS_TEST_CMD);
         command.append(" -m ");
@@ -1970,6 +2086,8 @@ class MockSatelliteServiceManager {
 
     private static class MockPointingUiActivityStatusReceiver extends BroadcastReceiver {
         private Semaphore mSemaphore;
+        static final String EXTRA_IS_EMERGENCY = "isEmergency";
+        private boolean mIsEmergency = false;
 
         MockPointingUiActivityStatusReceiver(Semaphore semaphore) {
             mSemaphore = semaphore;
@@ -1983,6 +2101,7 @@ class MockSatelliteServiceManager {
                     || (ExternalMockPointingUi.ACTION_MOCK_POINTING_UI_ACTIVITY_STARTED.equals(
                     intent.getAction()))) {
                 logd("MockPointingUiActivityStatusReceiver: onReceive");
+                mIsEmergency = intent.getBooleanExtra(EXTRA_IS_EMERGENCY, false);
                 try {
                     mSemaphore.release();
                 } catch (Exception ex) {
@@ -1990,11 +2109,25 @@ class MockSatelliteServiceManager {
                 }
             }
         }
+
+        public boolean getEmergencyMode() {
+            return mIsEmergency;
+        }
+    }
+
+    public boolean getPuiEmergencyMode() {
+        return mMockPointingUiActivityStatusReceiver.getEmergencyMode();
     }
 
     private String getSatelliteServicePackageName() {
-        return TextUtils.emptyIfNull(mInstrumentation.getContext().getResources().getString(
-                R.string.config_satellite_service_package));
+        Context context = mInstrumentation.getContext();
+        int resId =
+                context.getResources()
+                        .getIdentifier("config_satellite_service_package", "string", "android");
+        if (resId == 0) {
+            return "";
+        }
+        return TextUtils.emptyIfNull(context.getResources().getString(resId));
     }
 
     @NonNull
@@ -2008,15 +2141,16 @@ class MockSatelliteServiceManager {
 
     private static SatelliteModemEnableRequestAttributes fromHalEnableRequestAttributes(
             android.telephony.satellite.stub.SatelliteModemEnableRequestAttributes
-            halEnableRequestAttributes) {
+                    halEnableRequestAttributes) {
         if (halEnableRequestAttributes == null) {
             return null;
         }
         return new SatelliteModemEnableRequestAttributes(
-            halEnableRequestAttributes.isEnabled,
-            halEnableRequestAttributes.isDemoMode,
-            halEnableRequestAttributes.isEmergencyMode,
-            fromHalSatelliteSubscriptionInfo(halEnableRequestAttributes.satelliteSubscriptionInfo));
+                halEnableRequestAttributes.isEnabled,
+                halEnableRequestAttributes.isDemoMode,
+                halEnableRequestAttributes.isEmergencyMode,
+                fromHalSatelliteSubscriptionInfo(
+                        halEnableRequestAttributes.satelliteSubscriptionInfo));
     }
 
     private static SatelliteSubscriptionInfo fromHalSatelliteSubscriptionInfo(
@@ -2027,5 +2161,31 @@ class MockSatelliteServiceManager {
         return new SatelliteSubscriptionInfo(
                 halSatelliteSubscriptionInfo.iccId,
                 halSatelliteSubscriptionInfo.niddApn);
+    }
+
+    @Nullable
+    public SatelliteNetworkInfo getSatelliteNetworkInfo() {
+        if (mSatelliteService == null) {
+            loge("getSatelliteNetworkInfo: mSatelliteService is null");
+            return null;
+        }
+        return mSatelliteService.getSatelliteNetworkInfo();
+    }
+
+    @Nullable
+    public PrioritizedNetworkScanRequest getPrioritizedNetworkScanRequest() {
+        if (mSatelliteService == null) {
+            loge("getPrioritizedNetworkScanRequest: mSatelliteService is null");
+            return null;
+        }
+        return mSatelliteService.getPrioritizedNetworkScanRequest();
+    }
+
+    public boolean isPrioritizedNetworkScanDisabled() {
+        if (mSatelliteService == null) {
+            loge("isPrioritizedNetworkScanDisabled: mSatelliteService is null");
+            return false;
+        }
+        return mSatelliteService.isPrioritizedNetworkScanDisabled();
     }
 }

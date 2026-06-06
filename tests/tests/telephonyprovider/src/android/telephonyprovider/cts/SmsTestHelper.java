@@ -16,6 +16,9 @@
 
 package android.telephonyprovider.cts;
 
+import static android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
+import static android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+import static android.content.pm.PackageManager.DONT_KILL_APP;
 import static android.provider.Telephony.TextBasedSmsColumns.CONTAINS_OTP;
 import static android.provider.Telephony.TextBasedSmsColumns.OTP_TYPE_CONTAINS_OTP;
 
@@ -23,13 +26,23 @@ import static androidx.test.InstrumentationRegistry.getInstrumentation;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.ContentValues;
+import android.content.Context;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.Telephony;
+import android.telephonyprovider.TelephonyProviderActivity;
+import android.telephonyprovider.TelephonyProviderService;
+import android.telephonyprovider.TelephonyProviderSmsDeliverReceiver;
+import android.telephonyprovider.TelephonyProviderWapPushDeliverReceiver;
+import android.util.Log;
 
 import com.android.compatibility.common.util.SystemUtil;
+
+import java.util.List;
 
 class SmsTestHelper {
 
@@ -37,6 +50,8 @@ class SmsTestHelper {
     private ContentValues mContentValues;
     public static final String SMS_ADDRESS_BODY_1 = "sms CTS text 1",
             SMS_ADDRESS_BODY_2 = "sms CTS text 2";
+    private static final String TAG = SmsTestHelper.class.getSimpleName();
+
     SmsTestHelper() {
         mContentResolver = getInstrumentation().getContext().getContentResolver();
         mContentValues = new ContentValues();
@@ -51,11 +66,15 @@ class SmsTestHelper {
     public Uri insertTestOtpSmsAndWaitForOtpDetection(String testAddress, String testSmsBody,
             long createdTimeMillis) {
         return insertTestOtpSmsAndWaitForOtpDetection(
-                testAddress, testSmsBody, createdTimeMillis, -1);
+                testAddress, testSmsBody, createdTimeMillis, OTP_TYPE_CONTAINS_OTP, -1);
     }
 
     public Uri insertTestOtpSmsAndWaitForOtpDetection(
-            String testAddress, String testSmsBody, long createdTimeMillis, int threadId) {
+            String testAddress,
+            String testSmsBody,
+            long createdTimeMillis,
+            int expectedOtpResult,
+            int threadId) {
         mContentValues.put(Telephony.Sms.ADDRESS, testAddress);
         mContentValues.put(Telephony.Sms.BODY, testSmsBody);
         mContentValues.put(Telephony.Sms.DATE, createdTimeMillis);
@@ -63,24 +82,35 @@ class SmsTestHelper {
             mContentValues.put(Telephony.Sms.THREAD_ID, threadId);
         }
         Uri uri = mContentResolver.insert(Telephony.Sms.CONTENT_URI, mContentValues);
-        waitForOtpDetection(uri);
+        waitForOtpDetection(uri, expectedOtpResult);
         return uri;
     }
 
-    private void waitForOtpDetection(Uri uri) {
-        SystemUtil.eventually(() -> {
-            Cursor cursor = mContentResolver.query(uri, null, null, null);
-            assertThat(cursor.getCount()).isEqualTo(1);
-            cursor.moveToNext();
-            int actualSmsOtpColumn = cursor.getInt(cursor.getColumnIndex(CONTAINS_OTP));
-            assertThat(actualSmsOtpColumn).isEqualTo(OTP_TYPE_CONTAINS_OTP);
-        });
+    private void waitForOtpDetection(Uri uri, int expectedOtpResult) {
+        SystemUtil.eventually(
+                () -> {
+                    Cursor cursor = mContentResolver.query(uri, null, null, null);
+                    assertThat(cursor.getCount()).isEqualTo(1);
+                    cursor.moveToNext();
+                    int actualSmsOtpColumn = cursor.getInt(cursor.getColumnIndex(CONTAINS_OTP));
+                    assertThat(actualSmsOtpColumn).isEqualTo(expectedOtpResult);
+                });
     }
 
     public ContentValues createSmsValues(String messageBody) {
         ContentValues smsRow = new ContentValues();
         smsRow.put(Telephony.Sms.BODY, messageBody);
         return smsRow;
+    }
+
+    public Uri insertTestSmsWithThread(String testAddress, String testSmsBody, int threadId,
+            boolean isRestricted) {
+        mContentValues.put(Telephony.Sms.ADDRESS, testAddress);
+        mContentValues.put(Telephony.Sms.BODY, testSmsBody);
+        mContentValues.put(Telephony.Sms.THREAD_ID, threadId);
+        mContentValues.put(Telephony.ReadRestriction.RESTRICTED, isRestricted);
+
+        return mContentResolver.insert(Telephony.Sms.CONTENT_URI, mContentValues);
     }
 
     public Uri insertTestSmsWithThread(String testAddress, String testSmsBody, int threadId) {
@@ -90,6 +120,16 @@ class SmsTestHelper {
 
         return mContentResolver.insert(Telephony.Sms.CONTENT_URI, mContentValues);
     }
+
+    public Uri insertTestSmsWithTransactionId(
+            String testAddress, String testSmsBody, String transactionId) {
+        mContentValues.put(Telephony.Sms.ADDRESS, testAddress);
+        mContentValues.put(Telephony.Sms.BODY, testSmsBody);
+        mContentValues.put(Telephony.Sms.TRANSACTION_ID, transactionId);
+
+        return mContentResolver.insert(Telephony.Sms.CONTENT_URI, mContentValues);
+    }
+
     /**
      * Asserts the verify message details
      */
@@ -146,6 +186,23 @@ class SmsTestHelper {
         int typeResult = cursorStatus.getInt(cursorStatus.getColumnIndex(Telephony.Sms.TYPE));
         assertThat(typeResult).isAnyOf(1, 2);
         assertThat(typeResult).isEqualTo(type);
+    }
+
+    public static void changeSmsAppComponentsState(Context context, boolean enabled) {
+        Log.d(TAG, "changeSmsAppComponentsState: enabled=" + enabled);
+        PackageManager packageManager = context.getPackageManager();
+        int state = enabled ? COMPONENT_ENABLED_STATE_ENABLED : COMPONENT_ENABLED_STATE_DISABLED;
+        List<Class<?>> components =
+                List.of(
+                        TelephonyProviderSmsDeliverReceiver.class,
+                        TelephonyProviderWapPushDeliverReceiver.class,
+                        TelephonyProviderService.class,
+                        TelephonyProviderActivity.class);
+        for (Class<?> component : components) {
+            Log.d(TAG, "changeSmsAppComponentsState: component=" + component.getSimpleName());
+            packageManager.setComponentEnabledSetting(
+                    new ComponentName(context, component), state, DONT_KILL_APP);
+        }
     }
 }
 

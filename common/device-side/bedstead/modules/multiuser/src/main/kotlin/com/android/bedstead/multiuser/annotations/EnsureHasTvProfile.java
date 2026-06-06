@@ -17,13 +17,13 @@
 package com.android.bedstead.multiuser.annotations;
 
 import static com.android.bedstead.harrier.UserType.INSTRUMENTED_USER;
-import static com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence.REQUIRE_RUN_ON_PRECEDENCE;
+import static com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence.ENSURE_HAS_SPECIFIED_USER_PRIORITY;
 import static com.android.bedstead.nene.types.OptionalBoolean.ANY;
 import static com.android.bedstead.nene.types.OptionalBoolean.TRUE;
 
 import com.android.bedstead.harrier.UserType;
 import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence;
-import com.android.bedstead.harrier.annotations.UsesAnnotationExecutor;
+import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor;
 import com.android.bedstead.multiuser.annotations.meta.EnsureHasProfileAnnotation;
 import com.android.bedstead.nene.types.OptionalBoolean;
 
@@ -55,7 +55,7 @@ public @interface EnsureHasTvProfile {
      */
     OptionalBoolean switchedToParentUser() default ANY;
 
-     /**
+    /**
      * Priority sets the order that annotations will be resolved.
      *
      * <p>Annotations with a lower priority will be resolved before annotations with a higher
@@ -64,8 +64,9 @@ public @interface EnsureHasTvProfile {
      * <p>If there is an order requirement between annotations, ensure that the priority of the
      * annotation which must be resolved first is lower than the one which must be resolved later.
      *
-     * <p>Priority can be set to a {@link AnnotationPriorityRunPrecedence} constant, or to any {@link int}.
+     * <p>Priority can be set to a {@link AnnotationPriorityRunPrecedence} constant, or to any
+     * {@link int}.
      */
     // Must be before RequireRunOn to ensure users exist
-    int priority() default REQUIRE_RUN_ON_PRECEDENCE - 1;
+    int priority() default ENSURE_HAS_SPECIFIED_USER_PRIORITY;
 }

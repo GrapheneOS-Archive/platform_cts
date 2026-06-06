@@ -19,10 +19,9 @@
     <option name="test-suite-tag" value="cts" />
     <option name="config-descriptor:metadata" key="component" value="inputmethod" />
     <option name="config-descriptor:metadata" key="parameter" value="all_foldable_states" />
-    <option name="config-descriptor:metadata" key="parameter" value="instant_app" />
+    <option name="config-descriptor:metadata" key="parameter" value="not_instant_app" />
     <option name="config-descriptor:metadata" key="parameter" value="not_secondary_user" />
     <option name="config-descriptor:metadata" key="parameter" value="not_multi_abi" />
-    <option name="config-descriptor:metadata" key="parameter" value="run_on_sdk_sandbox" />
 
     <object class="com.android.tradefed.testtype.suite.module.DeviceFeatureModuleController"
             type="module_controller">
@@ -37,17 +36,12 @@
 
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
-        <!--
-            MockIME always needs to be installed as a full package, even when CTS is running
-            for instant apps.
-        -->
-        <option name="force-install-mode" value="FULL"/>
         <option name="test-file-name" value="CtsMockInputMethod.apk" />
+        <option name="test-file-name" value="CtsMockInputMethod2.apk" />
     </target_preparer>
 
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
-        <option name="force-install-mode" value="FULL"/>
         <option name="test-file-name" value="CtsInputMethodInstallTestCases.apk" />
     </target_preparer>
 
@@ -90,7 +84,6 @@
     <!-- Collect the test artifacts. -->
     <metrics_collector class="com.android.tradefed.device.metric.FilePullerLogCollector">
         <option name="pull-pattern-keys" value="perfetto_file_path" />
-        <option name="directory-keys" value="/sdcard/DumpOnFailure" />
         <!-- Collect the files generated on error -->
         <option name="pull-pattern-keys" value="android.device.collectors.ScreenshotOnFailureCollector.*\.png" />
         <option name="collect-on-run-ended-only" value="true" />

@@ -33,8 +33,6 @@ android_test {
     libs: [
         "android.car",
         "android.frameworks.automotive.powerpolicy-V1-java",
-        "android.hardware.automotive.vehicle-V2-java",
-        "android.hardware.automotive.vehicle.property-V3-java",
         "android.test.runner.stubs.system",
         "android.test.base.stubs.system",
         "android.test.mock.stubs.system",
@@ -52,13 +50,15 @@ android_test {
         "flag-junit",
     ],
 
+    sdk_version: "test_current",
     platform_apis: true,
 
-    certificate: "platform",
+    certificate: ":cts-testkey1",
 
     min_sdk_version: "33",
 
     test_suites: [
+        "cts",
         "automotive-tests",
         "automotive-general-tests",
         "general-tests",

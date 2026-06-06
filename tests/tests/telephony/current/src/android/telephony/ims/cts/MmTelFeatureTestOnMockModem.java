@@ -45,9 +45,9 @@ import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN
 
 import static junit.framework.Assert.assertFalse;
 import static junit.framework.Assert.assertNotNull;
-import static junit.framework.Assert.assertTrue;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
 
@@ -57,9 +57,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.os.PersistableBundle;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.telephony.CarrierConfigManager;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
@@ -76,13 +73,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.ShellIdentityUtils;
-import com.android.internal.telephony.flags.Flags;
 
 import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -95,9 +90,6 @@ import java.util.concurrent.TimeUnit;
  */
 @RunWith(AndroidJUnit4.class)
 public class MmTelFeatureTestOnMockModem {
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
     private static final String LOG_TAG = "MmTelFeatureTestOnMockModem";
     private static final boolean VDBG = false;
 
@@ -175,7 +167,9 @@ public class MmTelFeatureTestOnMockModem {
         MockModemManager.enforceMockModemDeveloperSetting();
         sMockModemManager = new MockModemManager();
         assertNotNull(sMockModemManager);
-        assertTrue(sMockModemManager.connectMockModemService(MOCK_SIM_PROFILE_ID_TWN_CHT));
+        assertTrue("Failed to connect to mock modem service",
+                sMockModemManager.connectMockModemService());
+        sMockModemManager.insertSimCard(sTestSlot, MOCK_SIM_PROFILE_ID_TWN_CHT);
 
         TimeUnit.MILLISECONDS.sleep(WAIT_SIM_STATE_TIMEOUT_MS);
 
@@ -191,7 +185,9 @@ public class MmTelFeatureTestOnMockModem {
         sTestSub = ImsUtils.getPreferredActiveSubId();
 
         int subId = SubscriptionManager.getSubscriptionId(sTestSlot);
-        assertTrue(SubscriptionManager.isValidSubscriptionId(subId));
+        assertTrue(
+                "Subscription ID should be valid",
+                SubscriptionManager.isValidSubscriptionId(subId));
         sTestSub = subId;
 
         sServiceConnector = new ImsServiceConnector(InstrumentationRegistry.getInstrumentation());
@@ -239,7 +235,9 @@ public class MmTelFeatureTestOnMockModem {
         // Rebind all interfaces which is binding to MockModemService to default.
         if (sMockModemManager != null) {
             //assertNotNull(sMockModemManager);
-            assertTrue(sMockModemManager.disconnectMockModemService());
+            sMockModemManager.removeSimCard(sTestSlot);
+            assertTrue("Failed to disconnect from mock modem service",
+                    sMockModemManager.disconnectMockModemService());
             sMockModemManager = null;
 
             TimeUnit.MILLISECONDS.sleep(WAIT_SIM_STATE_TIMEOUT_MS);
@@ -248,8 +246,10 @@ public class MmTelFeatureTestOnMockModem {
 
     @Before
     public void beforeTest() {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY));
-        assumeTrue(ImsUtils.shouldTestImsService());
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY",
+                hasFeature(PackageManager.FEATURE_TELEPHONY));
+        assumeTrue("IMS Service not supported", ImsUtils.shouldTestImsService());
 
         if (sMockModemManager != null) {
             sMockModemManager.clearImsTrafficState();
@@ -275,7 +275,9 @@ public class MmTelFeatureTestOnMockModem {
     public void testSetTerminalBasedCallWaitingNotSupported() throws Exception {
         if (VDBG) Log.d(LOG_TAG, "testSetTerminalBasedCallWaitingNotSupported");
 
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
 
         if (!ImsUtils.shouldTestImsService()) {
             return;
@@ -304,7 +306,9 @@ public class MmTelFeatureTestOnMockModem {
     public void testSetTerminalBasedCallWaiting() throws Exception {
         if (VDBG) Log.d(LOG_TAG, "testSetTerminalBasedCallWaiting");
 
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
 
         if (!ImsUtils.shouldTestImsService()) {
             return;
@@ -325,7 +329,8 @@ public class MmTelFeatureTestOnMockModem {
                 .getTerminalBasedCallWaitingLatch().await(WAIT_UPDATE_TIMEOUT_MS,
                         TimeUnit.MILLISECONDS);
 
-        assertTrue(sServiceConnector.getCarrierService()
+        assertTrue("Terminal based call waiting should be notified",
+                sServiceConnector.getCarrierService()
                 .getMmTelFeature().isTerminalBasedCallWaitingNotified());
 
         boolean enabled = sServiceConnector.getCarrierService()
@@ -352,7 +357,8 @@ public class MmTelFeatureTestOnMockModem {
                     .getTerminalBasedCallWaitingLatch().await(WAIT_UPDATE_TIMEOUT_MS,
                             TimeUnit.MILLISECONDS);
 
-            assertTrue(sServiceConnector.getCarrierService()
+            assertTrue("Terminal based call waiting should be notified",
+                    sServiceConnector.getCarrierService()
                     .getMmTelFeature().isTerminalBasedCallWaitingNotified());
 
             enabled = sServiceConnector.getCarrierService()
@@ -371,7 +377,9 @@ public class MmTelFeatureTestOnMockModem {
     public void testNotifySrvccState() throws Exception {
         if (VDBG) Log.d(LOG_TAG, "testNotifySrvccState");
 
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
 
         if (!ImsUtils.shouldTestImsService()) {
             return;
@@ -393,17 +401,18 @@ public class MmTelFeatureTestOnMockModem {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_IMS_MMTEL_INTERFACE)
     public void testTriggerEpsFallback() throws Exception {
         if (VDBG) Log.d(LOG_TAG, "testTriggerEpsFallback");
 
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
 
         if (!ImsUtils.shouldTestImsService()) {
             return;
         }
 
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         // Connect to device ImsService with MmTelFeature
         triggerFrameworkConnectToCarrierImsService(0);
@@ -415,21 +424,22 @@ public class MmTelFeatureTestOnMockModem {
 
         sServiceConnector.getCarrierService().getMmTelFeature().triggerEpsFallback(
                 EPS_FALLBACK_REASON_NO_NETWORK_TRIGGER);
-        assertTrue(waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_TRIGGER_EPS_FALLBACK));
+        assertTrue("Timed out waiting for EPS fallback trigger",
+                waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_TRIGGER_EPS_FALLBACK));
 
         assertEquals(EPS_FALLBACK_REASON_NO_NETWORK_TRIGGER,
                 sMockModemManager.getEpsFallbackReason(sTestSlot));
 
         sServiceConnector.getCarrierService().getMmTelFeature().triggerEpsFallback(
                 EPS_FALLBACK_REASON_NO_NETWORK_RESPONSE);
-        assertTrue(waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_TRIGGER_EPS_FALLBACK));
+        assertTrue("Timed out waiting for EPS fallback trigger",
+                waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_TRIGGER_EPS_FALLBACK));
 
         assertEquals(EPS_FALLBACK_REASON_NO_NETWORK_RESPONSE,
                 sMockModemManager.getEpsFallbackReason(sTestSlot));
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_IMS_MMTEL_INTERFACE)
     public void testStartAndStopImsTrafficSession() throws Exception {
         if (VDBG) Log.d(LOG_TAG, "testStartAndStopImsTrafficSession");
 
@@ -437,7 +447,7 @@ public class MmTelFeatureTestOnMockModem {
             return;
         }
 
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         sMockModemManager.blockStartImsTrafficResponse(sTestSlot, true);
 
@@ -451,11 +461,14 @@ public class MmTelFeatureTestOnMockModem {
         sServiceConnector.getCarrierService().getMmTelFeature().startImsTrafficSession(
                 IMS_TRAFFIC_TYPE_EMERGENCY, EUTRAN, IMS_TRAFFIC_DIRECTION_OUTGOING,
                 getContext().getMainExecutor(), callback);
-        assertTrue(waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_START_IMS_TRAFFIC));
+        assertTrue("Timed out waiting for start IMS traffic",
+                waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_START_IMS_TRAFFIC));
 
-        assertTrue(sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_EMERGENCY));
+        assertTrue("IMS traffic (Emergency) should be started",
+                sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_EMERGENCY));
 
-        assertTrue(sMockModemManager.sendStartImsTrafficResponse(sTestSlot,
+        assertTrue("Failed to send start IMS traffic response",
+                sMockModemManager.sendStartImsTrafficResponse(sTestSlot,
                 IMS_TRAFFIC_TYPE_EMERGENCY, 0, 0, 0));
 
         ConnectionFailureInfo result = waitForResult(resultQueue);
@@ -464,7 +477,8 @@ public class MmTelFeatureTestOnMockModem {
         assertEquals(0, result.getReason());
 
         sServiceConnector.getCarrierService().getMmTelFeature().stopImsTrafficSession(callback);
-        assertTrue(waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_STOP_IMS_TRAFFIC));
+        assertTrue("Timed out waiting for stop IMS traffic",
+                waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_STOP_IMS_TRAFFIC));
 
         assertFalse(sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_EMERGENCY));
 
@@ -475,16 +489,19 @@ public class MmTelFeatureTestOnMockModem {
         sServiceConnector.getCarrierService().getMmTelFeature().startImsTrafficSession(
                 IMS_TRAFFIC_TYPE_VOICE, EUTRAN, IMS_TRAFFIC_DIRECTION_OUTGOING,
                 getContext().getMainExecutor(), voiceCallback);
-        assertTrue(waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_START_IMS_TRAFFIC));
+        assertTrue("Timed out waiting for start IMS traffic",
+                waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_START_IMS_TRAFFIC));
 
-        assertTrue(sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_VOICE));
+        assertTrue("IMS traffic (Voice) should be started",
+                sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_VOICE));
         assertFalse(sMockModemManager.isImsTrafficStarted(sTestSlot,
                 IMS_TRAFFIC_TYPE_REGISTRATION));
 
         // handover of voice traffic
         sServiceConnector.getCarrierService().getMmTelFeature().modifyImsTrafficSession(
                 IWLAN, voiceCallback);
-        assertTrue(waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_START_IMS_TRAFFIC));
+        assertTrue("Timed out waiting for start IMS traffic",
+                waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_START_IMS_TRAFFIC));
 
         LinkedBlockingQueue<ConnectionFailureInfo> regResultQueue = new LinkedBlockingQueue<>();
         ImsTrafficSessionCallback regCallback = buildImsTrafficSessionCallback(regResultQueue);
@@ -492,12 +509,16 @@ public class MmTelFeatureTestOnMockModem {
         sServiceConnector.getCarrierService().getMmTelFeature().startImsTrafficSession(
                 IMS_TRAFFIC_TYPE_REGISTRATION, EUTRAN, IMS_TRAFFIC_DIRECTION_OUTGOING,
                 getContext().getMainExecutor(), regCallback);
-        assertTrue(waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_START_IMS_TRAFFIC));
+        assertTrue("Timed out waiting for start IMS traffic",
+                waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_START_IMS_TRAFFIC));
 
-        assertTrue(sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_VOICE));
-        assertTrue(sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_REGISTRATION));
+        assertTrue("IMS traffic (Voice) should be started",
+                sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_VOICE));
+        assertTrue("IMS traffic (Registration) should be started",
+                sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_REGISTRATION));
 
-        assertTrue(sMockModemManager.sendStartImsTrafficResponse(sTestSlot,
+        assertTrue("Failed to send start IMS traffic response",
+                sMockModemManager.sendStartImsTrafficResponse(sTestSlot,
                 IMS_TRAFFIC_TYPE_VOICE, 0, 0, 0));
 
         result = waitForResult(voiceResultQueue);
@@ -507,12 +528,15 @@ public class MmTelFeatureTestOnMockModem {
 
         sServiceConnector.getCarrierService().getMmTelFeature()
                 .stopImsTrafficSession(voiceCallback);
-        assertTrue(waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_STOP_IMS_TRAFFIC));
+        assertTrue("Timed out waiting for stop IMS traffic",
+                waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_STOP_IMS_TRAFFIC));
 
         assertFalse(sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_VOICE));
-        assertTrue(sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_REGISTRATION));
+        assertTrue("IMS traffic (Registration) should be started",
+                sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_REGISTRATION));
 
-        assertTrue(sMockModemManager.sendStartImsTrafficResponse(sTestSlot,
+        assertTrue("Failed to send start IMS traffic response",
+                sMockModemManager.sendStartImsTrafficResponse(sTestSlot,
                 IMS_TRAFFIC_TYPE_REGISTRATION, 0, 0, 0));
 
         result = waitForResult(regResultQueue);
@@ -521,7 +545,8 @@ public class MmTelFeatureTestOnMockModem {
         assertEquals(0, result.getReason());
 
         sServiceConnector.getCarrierService().getMmTelFeature().stopImsTrafficSession(regCallback);
-        assertTrue(waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_STOP_IMS_TRAFFIC));
+        assertTrue("Timed out waiting for stop IMS traffic",
+                waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_STOP_IMS_TRAFFIC));
 
         assertFalse(sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_VOICE));
         assertFalse(sMockModemManager.isImsTrafficStarted(sTestSlot,
@@ -534,11 +559,14 @@ public class MmTelFeatureTestOnMockModem {
         sServiceConnector.getCarrierService().getMmTelFeature().startImsTrafficSession(
                 IMS_TRAFFIC_TYPE_SMS, EUTRAN, IMS_TRAFFIC_DIRECTION_OUTGOING,
                 getContext().getMainExecutor(), callback);
-        assertTrue(waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_START_IMS_TRAFFIC));
+        assertTrue("Timed out waiting for start IMS traffic",
+                waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_START_IMS_TRAFFIC));
 
-        assertTrue(sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_SMS));
+        assertTrue("IMS traffic (SMS) should be started",
+                sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_SMS));
 
-        assertTrue(sMockModemManager.sendStartImsTrafficResponse(sTestSlot,
+        assertTrue("Failed to send start IMS traffic response",
+                sMockModemManager.sendStartImsTrafficResponse(sTestSlot,
                 IMS_TRAFFIC_TYPE_SMS, REASON_RF_BUSY, 0, -1));
 
         result = waitForResult(resultQueue);
@@ -549,7 +577,8 @@ public class MmTelFeatureTestOnMockModem {
         assertEquals(-1, result.getWaitTimeMillis());
 
         sServiceConnector.getCarrierService().getMmTelFeature().stopImsTrafficSession(callback);
-        assertTrue(waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_STOP_IMS_TRAFFIC));
+        assertTrue("Timed out waiting for stop IMS traffic",
+                waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_STOP_IMS_TRAFFIC));
 
         assertFalse(sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_SMS));
 
@@ -560,11 +589,14 @@ public class MmTelFeatureTestOnMockModem {
         sServiceConnector.getCarrierService().getMmTelFeature().startImsTrafficSession(
                 IMS_TRAFFIC_TYPE_VIDEO, EUTRAN, IMS_TRAFFIC_DIRECTION_OUTGOING,
                 getContext().getMainExecutor(), callback);
-        assertTrue(waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_START_IMS_TRAFFIC));
+        assertTrue("Timed out waiting for start IMS traffic",
+                waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_START_IMS_TRAFFIC));
 
-        assertTrue(sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_VIDEO));
+        assertTrue("IMS traffic (Video) should be started",
+                sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_VIDEO));
 
-        assertTrue(sMockModemManager.sendStartImsTrafficResponse(sTestSlot,
+        assertTrue("Failed to send start IMS traffic response",
+                sMockModemManager.sendStartImsTrafficResponse(sTestSlot,
                 IMS_TRAFFIC_TYPE_VIDEO, 0, 0, 0));
 
         result = waitForResult(resultQueue);
@@ -572,7 +604,8 @@ public class MmTelFeatureTestOnMockModem {
         assertNotNull(result);
         assertEquals(0, result.getReason());
 
-        assertTrue(sMockModemManager.sendConnectionFailureInfo(sTestSlot, IMS_TRAFFIC_TYPE_VIDEO,
+        assertTrue("Failed to send connection failure info",
+                sMockModemManager.sendConnectionFailureInfo(sTestSlot, IMS_TRAFFIC_TYPE_VIDEO,
                 REASON_RRC_TIMEOUT, 99, 1000));
 
         result = waitForResult(resultQueue);
@@ -583,13 +616,13 @@ public class MmTelFeatureTestOnMockModem {
         assertEquals(1000, result.getWaitTimeMillis());
 
         sServiceConnector.getCarrierService().getMmTelFeature().stopImsTrafficSession(callback);
-        assertTrue(waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_STOP_IMS_TRAFFIC));
+        assertTrue("Timed out waiting for stop IMS traffic",
+                waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_STOP_IMS_TRAFFIC));
 
         assertFalse(sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_VIDEO));
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_IMS_MMTEL_INTERFACE)
     public void testStartAndStopImsTrafficSessionWhenServiceDisconnected() throws Exception {
         if (VDBG) Log.d(LOG_TAG, "testStartAndStopImsTrafficSessionWhenServiceDisconnected");
 
@@ -597,7 +630,7 @@ public class MmTelFeatureTestOnMockModem {
             return;
         }
 
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         sMockModemManager.blockStartImsTrafficResponse(sTestSlot, true);
 
@@ -611,7 +644,8 @@ public class MmTelFeatureTestOnMockModem {
         sServiceConnector.getCarrierService().getMmTelFeature().startImsTrafficSession(
                 IMS_TRAFFIC_TYPE_EMERGENCY, EUTRAN, IMS_TRAFFIC_DIRECTION_OUTGOING,
                 getContext().getMainExecutor(), callback);
-        assertTrue(waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_START_IMS_TRAFFIC));
+        assertTrue("Timed out waiting for start IMS traffic",
+                waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_START_IMS_TRAFFIC));
 
         // Voice call traffic
         LinkedBlockingQueue<ConnectionFailureInfo> voiceResultQueue = new LinkedBlockingQueue<>();
@@ -620,7 +654,8 @@ public class MmTelFeatureTestOnMockModem {
         sServiceConnector.getCarrierService().getMmTelFeature().startImsTrafficSession(
                 IMS_TRAFFIC_TYPE_VOICE, EUTRAN, IMS_TRAFFIC_DIRECTION_OUTGOING,
                 getContext().getMainExecutor(), voiceCallback);
-        assertTrue(waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_START_IMS_TRAFFIC));
+        assertTrue("Timed out waiting for start IMS traffic",
+                waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_START_IMS_TRAFFIC));
 
         // Registration traffic
         LinkedBlockingQueue<ConnectionFailureInfo> regResultQueue = new LinkedBlockingQueue<>();
@@ -629,11 +664,15 @@ public class MmTelFeatureTestOnMockModem {
         sServiceConnector.getCarrierService().getMmTelFeature().startImsTrafficSession(
                 IMS_TRAFFIC_TYPE_REGISTRATION, EUTRAN, IMS_TRAFFIC_DIRECTION_OUTGOING,
                 getContext().getMainExecutor(), regCallback);
-        assertTrue(waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_START_IMS_TRAFFIC));
+        assertTrue("Timed out waiting for start IMS traffic",
+                waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_START_IMS_TRAFFIC));
 
-        assertTrue(sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_EMERGENCY));
-        assertTrue(sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_VOICE));
-        assertTrue(sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_REGISTRATION));
+        assertTrue("IMS traffic (Emergency) should be started",
+                sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_EMERGENCY));
+        assertTrue("IMS traffic (Voice) should be started",
+                sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_VOICE));
+        assertTrue("IMS traffic (Registration) should be started",
+                sMockModemManager.isImsTrafficStarted(sTestSlot, IMS_TRAFFIC_TYPE_REGISTRATION));
 
         // Unbind the GTS ImsService
         sServiceConnector.disconnectCarrierImsService();
@@ -646,10 +685,12 @@ public class MmTelFeatureTestOnMockModem {
     }
 
     private void triggerFrameworkConnectToCarrierImsService(long capabilities) throws Exception {
-        assertTrue(sServiceConnector.connectCarrierImsServiceLocally());
+        assertTrue("Failed to connect to carrier ImsService locally",
+                sServiceConnector.connectCarrierImsServiceLocally());
         sServiceConnector.getCarrierService().addCapabilities(capabilities);
         // Connect to the ImsService with the MmTel feature.
-        assertTrue(sServiceConnector.triggerFrameworkConnectionToCarrierImsService(
+        assertTrue("Failed to trigger framework connection to carrier ImsService for MMTEL",
+                sServiceConnector.triggerFrameworkConnectionToCarrierImsService(
                 new ImsFeatureConfiguration.Builder()
                 .addFeature(sTestSlot, ImsFeature.FEATURE_MMTEL)
                 .build()));
@@ -706,7 +747,9 @@ public class MmTelFeatureTestOnMockModem {
     }
 
     private void verifySrvccStateChange(int state) throws Exception {
-        assertTrue(sMockModemManager.srvccStateNotify(sTestSlot, state));
+        assertTrue(
+                "Failed to notify SRVCC state",
+                sMockModemManager.srvccStateNotify(sTestSlot, state));
         sServiceConnector.getCarrierService().getMmTelFeature()
                 .getSrvccStateLatch().await(WAIT_UPDATE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
 

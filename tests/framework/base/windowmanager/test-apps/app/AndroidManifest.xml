@@ -30,13 +30,14 @@
 
     <uses-permission android:name="android.permission.TV_IMPLICIT_ENTER_PIP" />
     <uses-permission android:name="android.permission.REPOSITION_SELF_WINDOWS" />
+    <uses-permission android:name="android.permission.USE_PINNED_WINDOWING_LAYER" />
 
     <queries>
         <package android:name="android.server.wm.cts" />
     </queries>
 
     <application
-        android:name="android.server.wm.app.TestApplication"
+        android:name="android.server.wm.app.CrashUnresponsiveAppTestApplication"
         android:debuggable="true">
         <activity android:name=".TestActivity"
              android:resizeableActivity="true"
@@ -151,7 +152,6 @@
         <activity android:name=".LaunchEnterPipActivity"
              android:resizeableActivity="false"
              android:supportsPictureInPicture="true"
-             androidprv:alwaysFocusable="true"
              android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
              android:exported="true"/>
         <activity android:name=".PipActivityWithMinimalSize"
@@ -181,13 +181,17 @@
              android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
              android:exported="true"
              android:taskAffinity="nobody.but.PipActivity"/>
+        <activity android:name=".PinnedWindowingLayerActivity"
+             android:resizeableActivity="true"
+             android:taskAffinity="nobody.but.PinnedWindowingLayerActivity"
+             android:exported="true"/>
         <activity android:name=".FreeformActivity"
              android:resizeableActivity="true"
              android:taskAffinity="nobody.but.FreeformActivity"
              android:exported="true"/>
-        <activity android:name=".MoveTaskToBoundsActivity"
+        <activity android:name=".TaskMoveTestActivity"
              android:resizeableActivity="true"
-             android:taskAffinity="nobody.but.MoveTaskToBoundsActivity"
+             android:taskAffinity="nobody.but.TaskMoveTestActivity"
              android:exported="true">
           <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -346,6 +350,12 @@
         <activity android:name=".DisplayAccessCheckEmbeddingActivity"
              android:allowEmbedded="true"
              android:exported="true"/>
+        <activity android:name=".RecreateOnKeyboardChangeActivity"
+            android:recreateOnConfigChanges="keyboard|keyboardHidden"
+            android:exported="true"/>
+        <activity android:name=".RecreateOnNavigationChangeActivity"
+            android:recreateOnConfigChanges="navigation"
+            android:exported="true"/>
         <receiver android:name=".LaunchBroadcastReceiver"
              android:enabled="true"
              android:exported="true">
@@ -358,7 +368,11 @@
         <activity android:name=".AssistantActivity"
              android:exported="true"
              android:configChanges="orientation|screenSize|screenLayout"
-             android:screenOrientation="locked"/>
+             android:screenOrientation="locked">
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_ASSIST" />
+            </intent-filter>
+        </activity>
         <activity android:name=".TranslucentAssistantActivity"
              android:exported="true"
              android:theme="@style/Theme.Transparent"/>
@@ -517,6 +531,9 @@
         <activity android:name=".SingleTaskInstanceDisplayActivity3"
              android:exported="true"
              android:launchMode="singleInstance"/>
+
+        <activity android:name=".RelaunchIntentExtraActivity"
+            android:exported="true" />
 
         <service android:name=".LiveWallpaper"
              android:permission="android.permission.BIND_WALLPAPER"
@@ -728,6 +745,17 @@
         <activity android:name=".WallpaperTargetActivity"
                   android:configChanges="@integer/config_changes_assets_paths"
                   android:exported="true"/>
+
+        <activity android:name=".TransparentActivity"
+             android:resizeableActivity="true"
+             android:taskAffinity="nobody.but.TransparentActivity"
+             android:theme="@style/Theme.Transparent"
+             android:exported="true"/>
+        <activity android:name=".MovableTaskTrampolineActivity"
+             android:resizeableActivity="true"
+             android:taskAffinity="nobody.but.MovableTaskTrampolineActivity"
+             android:theme="@style/Theme.Transparent"
+             android:exported="true"/>
 
         <meta-data
             android:name="android.software.car.display_compatibility"

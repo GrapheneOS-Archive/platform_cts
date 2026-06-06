@@ -1,0 +1,26 @@
+package {
+    default_team: "trendy_team_enterprise",
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+java_library_host {
+    name: "HarrierHost",
+    srcs: [
+        "src/main/java/**/*.java",
+    ],
+}
+
+java_test_host {
+    name: "HarrierHostTests",
+    srcs: [
+        "src/test/**/*.java",
+        "src/test/**/*kt",
+    ],
+    static_libs: [
+        "BedsteadHost",
+        "truth",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+}

@@ -21,7 +21,6 @@
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user"/>
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user_on_secondary_display"/>
     <option name="config-descriptor:metadata" key="parameter" value="no_foldable_states"/>
-    <option name="config-descriptor:metadata" key="parameter" value="run_on_sdk_sandbox"/>
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="force-install-mode" value="FULL"/>
         <option name="cleanup-apks" value="true"/>
@@ -44,6 +43,12 @@
                 value="pm revoke android.app.cts.appexit android.permission.PACKAGE_USAGE_STATS"/>
         <option name="teardown-command"
                 value="pm revoke android.app.cts.appexit android.permission.READ_LOGS"/>
+    </target_preparer>
+
+    <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
+        <!-- Allow the test app to grow without bounds -->
+        <option name="run-command" value="am memory-limiter ignore all" />
+        <option name="teardown-command" value="am memory-limiter ignore none" />
     </target_preparer>
     <test class="com.android.tradefed.testtype.AndroidJUnitTest">
         <option name="runner" value="androidx.test.runner.AndroidJUnitRunner"/>

@@ -68,6 +68,13 @@ public class CallDiagnosticServiceTest extends BaseTelecomTestWithMockServices {
         if (mConnection != null ) {
             mConnection.onDisconnect();
             mConnection.destroy();
+            mConnection = null;
+        }
+        if (mService != null) {
+            mService.getCalls().clear();
+        }
+        for (android.telecom.Connection c : CtsConnectionService.getAllConnectionsFromTelecom()) {
+            c.destroy();
         }
         runWithShellPermissionIdentity(() -> {
             // Make sure it is unregistered as well.
@@ -230,6 +237,25 @@ public class CallDiagnosticServiceTest extends BaseTelecomTestWithMockServices {
         int messageId = extras.getInt(Call.EXTRA_DIAGNOSTIC_MESSAGE_ID);
         assertEquals(POOR_MESSAGE_ID, messageId);
         assertEquals(POOR_CALL_MESSAGE, message);
+    }
+
+    /**
+     * Test sending a device to device message. This is not actually used, but because APIs are
+     * forever we need to test and cover it.
+     * @throws InterruptedException
+     */
+    public void testSendDeviceToDeviceMessage() throws InterruptedException {
+        if (!shouldTestTelecom(mContext) || !TestUtils.hasTelephonyFeature(mContext)) {
+            return;
+        }
+        setupCall();
+
+        CtsCallDiagnosticService.CtsCallDiagnostics diagnosticCall = mService.getCalls().get(0);
+
+        final TestUtils.InvokeCounter counter = mConnection.getInvokeCounter(
+                MockConnection.ON_CALL_EVENT);
+        diagnosticCall.sendDeviceToDeviceMessage(1, 1);
+        counter.waitForCount(1, WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
     }
 
     /**

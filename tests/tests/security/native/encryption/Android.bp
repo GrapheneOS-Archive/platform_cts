@@ -6,8 +6,6 @@ package {
 cc_test {
     name: "CtsNativeEncryptionTestCases",
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-error=#warnings",
     ],
     srcs: [

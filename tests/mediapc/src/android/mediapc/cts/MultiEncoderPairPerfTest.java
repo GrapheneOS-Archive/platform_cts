@@ -16,11 +16,14 @@
 
 package android.mediapc.cts;
 
-import static android.mediapc.cts.CodecTestBase.codecFilter;
-import static android.mediapc.cts.CodecTestBase.codecPrefix;
-import static android.mediapc.cts.CodecTestBase.mediaTypePrefix;
+import static android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible;
+import static android.mediapc.cts.CodecEncoderPerformanceClassTestBase.getVideoEncoderCfgParams;
+import static android.mediav2.common.cts.CodecTestBase.codecFilter;
+import static android.mediav2.common.cts.CodecTestBase.codecPrefix;
+import static android.mediav2.common.cts.CodecTestBase.mediaTypePrefix;
 
 import android.media.MediaFormat;
+import android.mediapc.cts.common.AutoConstants;
 import android.mediapc.cts.common.CodecMetrics;
 import android.mediapc.cts.common.PerformanceClassEvaluator;
 import android.mediapc.cts.common.PerformanceClassTestRule;
@@ -29,13 +32,14 @@ import android.mediapc.cts.common.Requirements;
 import android.mediapc.cts.common.Requirements.ConcurrentVideoEncoderSessionsRequirement;
 import android.mediapc.cts.common.Requirements.VideoEncoderInstancesRequirement;
 import android.mediapc.cts.common.Utils;
+import android.mediav2.common.cts.CodecTestBase;
+import android.mediav2.common.cts.EncoderConfigParams;
 import android.util.Pair;
 
 import androidx.test.filters.LargeTest;
 
 import com.android.compatibility.common.util.CddTest;
 
-import org.junit.Assume;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -105,7 +109,8 @@ public class MultiEncoderPairPerfTest extends MultiCodecPerfTestBase {
 
     /**
      * This test calculates the number of 720p 30 fps encoder instances that the given two
-     * (mediaType - encoder) pairs can support. Assigns the same number of instances to the two
+     * (mediaType - encoder) pairs can support based on the Media Performance Class (e.g., 2 for MPC
+     * 10, 4 for MPC 20, 6 for MPC 30 and above). Assigns the same number of instances to the two
      * pairs (if max instances are even), or one more to one pair (if odd) and ensures that all the
      * concurrent sessions succeed in encoding.
      */
@@ -113,7 +118,11 @@ public class MultiEncoderPairPerfTest extends MultiCodecPerfTestBase {
     @Test(timeout = CodecTestBase.PER_TEST_TIMEOUT_LARGE_TEST_MS)
     @CddTest(requirements = {"2.2.7.1/5.1/H-1-3", "2.2.7.1/5.1/H-1-4"})
     public void test720p() throws Exception {
-        Assume.assumeTrue(Utils.isSPerfClass() || Utils.isRPerfClass() || !Utils.isPerfClass());
+        Utils.assumeMpcIfDeclaredIsAnyOf(
+                AutoConstants.MPC_10,
+                AutoConstants.MPC_20,
+                AutoConstants.MPC_30,
+                AutoConstants.MPC_31);
 
         boolean hasVP9 = mFirstPair.first.equals(MediaFormat.MIMETYPE_VIDEO_VP9) ||
                 mSecondPair.first.equals(MediaFormat.MIMETYPE_VIDEO_VP9);
@@ -131,7 +140,7 @@ public class MultiEncoderPairPerfTest extends MultiCodecPerfTestBase {
     @Test(timeout = CodecTestBase.PER_TEST_TIMEOUT_LARGE_TEST_MS)
     @CddTest(requirements = {"2.2.7.1/5.1/H-1-3", "2.2.7.1/5.1/H-1-4"})
     public void test1080p() throws Exception {
-        Assume.assumeTrue(Utils.isTPerfClass() || !Utils.isPerfClass());
+        Utils.assumeMpcIfDeclaredIsAnyOf(AutoConstants.MPC_33);
         testCodec(1080, 1920, 10000000, REQUIRED_MIN_CONCURRENT_INSTANCES);
     }
 
@@ -145,7 +154,7 @@ public class MultiEncoderPairPerfTest extends MultiCodecPerfTestBase {
     @Test(timeout = CodecTestBase.PER_TEST_TIMEOUT_LARGE_TEST_MS)
     @CddTest(requirements = {"2.2.7.1/5.1/H-1-3", "2.2.7.1/5.1/H-1-4"})
     public void test4k() throws Exception {
-        Assume.assumeTrue(Utils.isUPerfClass() || Utils.isVPerfClass() || !Utils.isPerfClass());
+        Utils.assumeMpcIfDeclaredIsAtLeast(AutoConstants.MPC_34);
         testCodec(2160, 3840, 30000000, REQUIRED_MIN_CONCURRENT_INSTANCES);
     }
 
@@ -168,32 +177,38 @@ public class MultiEncoderPairPerfTest extends MultiCodecPerfTestBase {
             List<Encode> testList = new ArrayList<>();
             if (height > 1080) {
                 for (int i = 0; i < firstPairInstances1080p; i++) {
-                    testList.add(new Encode(mFirstPair.first, mFirstPair.second, mIsAsync, 1080,
-                            1920, 30, 10000000));
+                    testList.add(new Encode(mFirstPair.first, mFirstPair.second, mIsAsync,
+                            new EncoderConfigParams[] {getVideoEncoderCfgParams(mFirstPair.first,
+                                    10000000, 1920, 1080, 30, COLOR_FormatYUV420Flexible)}));
                 }
                 for (int i = 0; i < secondPairInstances1080p; i++) {
-                    testList.add(new Encode(mSecondPair.first, mSecondPair.second, mIsAsync, 1080,
-                            1920, 30, 10000000));
+                    testList.add(new Encode(mSecondPair.first, mSecondPair.second, mIsAsync,
+                            new EncoderConfigParams[] {getVideoEncoderCfgParams(mSecondPair.first,
+                                    10000000, 1920, 1080, 30, COLOR_FormatYUV420Flexible)}));
                 }
                 firstPairInstances -= firstPairInstances1080p;
                 secondPairInstances -= secondPairInstances1080p;
             }
             for (int i = 0; i < firstPairInstances; i++) {
                 if (height > 1080 && firstPairAV1) {
-                    testList.add(new Encode(mFirstPair.first, mFirstPair.second, mIsAsync, 1080,
-                            1920, 30, 10000000));
+                    testList.add(new Encode(mFirstPair.first, mFirstPair.second, mIsAsync,
+                            new EncoderConfigParams[] {getVideoEncoderCfgParams(mFirstPair.first,
+                                    10000000, 1920, 1080, 30, COLOR_FormatYUV420Flexible)}));
                 } else {
-                    testList.add(new Encode(mFirstPair.first, mFirstPair.second, mIsAsync, height,
-                            width, 30, bitrate));
+                    testList.add(new Encode(mFirstPair.first, mFirstPair.second, mIsAsync,
+                            new EncoderConfigParams[] {getVideoEncoderCfgParams(mFirstPair.first,
+                                    bitrate, width, height, 30, COLOR_FormatYUV420Flexible)}));
                 }
             }
             for (int i = 0; i < secondPairInstances; i++) {
                 if (height > 1080 && secondPairAV1) {
-                    testList.add(new Encode(mSecondPair.first, mSecondPair.second, mIsAsync, 1080,
-                            1920, 30, 10000000));
+                    testList.add(new Encode(mSecondPair.first, mSecondPair.second, mIsAsync,
+                            new EncoderConfigParams[] {getVideoEncoderCfgParams(mSecondPair.first,
+                                    10000000, 1920, 1080, 30, COLOR_FormatYUV420Flexible)}));
                 } else {
-                    testList.add(new Encode(mSecondPair.first, mSecondPair.second, mIsAsync, height,
-                            width, 30, bitrate));
+                    testList.add(new Encode(mSecondPair.first, mSecondPair.second, mIsAsync,
+                            new EncoderConfigParams[] {getVideoEncoderCfgParams(mSecondPair.first,
+                                   bitrate, width, height, 30, COLOR_FormatYUV420Flexible)}));
                 }
             }
             CodecMetrics result = invokeWithThread(maxInstances, testList);

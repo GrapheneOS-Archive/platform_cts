@@ -18,16 +18,18 @@ package android.telecom.cts;
 
 import static android.telecom.cts.TestUtils.shouldTestTelecom;
 
-import com.android.compatibility.common.util.ApiLevelUtil;
-
+import android.content.ComponentName;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.telecom.CallAudioState;
 import android.telecom.Connection;
 import android.telecom.DisconnectCause;
 import android.telecom.StatusHints;
 import android.telecom.TelecomManager;
 import android.test.AndroidTestCase;
+
+import com.android.compatibility.common.util.ApiLevelUtil;
 
 import java.util.Arrays;
 import java.util.List;
@@ -356,6 +358,26 @@ public class ConnectionTest extends AndroidTestCase {
         final StatusHints statusHints = new StatusHints("Test", null, null);
         connection.setStatusHints(statusHints);
         assertEquals(statusHints, connection.getStatusHints());
+
+        // Deprecated constructor, not used.
+        final StatusHints statusHints2 =
+                new StatusHints(new ComponentName("test", "test"), "test", 0, null);
+        connection.setStatusHints(statusHints2);
+        assertEquals(statusHints2, connection.getStatusHints());
+
+        // Deprecated, not used.
+        assertEquals(0, statusHints2.getIconResId());
+
+        // Deprecated, not used.
+        try {
+            assertNull(statusHints2.getIcon(mContext));
+        } catch (NullPointerException npe) {
+            // <sigh> This isn't used any more, and it turns out `getIcon(context)` doesn't check
+            // if there is a valid icon present when it is called, so it will NPE.
+        }
+
+        // This method does nothing.
+        statusHints2.getPackageName();
     }
 
     public void testSetAndGetRingbackRequested() {
@@ -450,6 +472,18 @@ public class ConnectionTest extends AndroidTestCase {
 
         assertEquals("[Properties: PROPERTY_IS_EXTERNAL_CALL]",
                 Connection.propertiesToString(Connection.PROPERTY_IS_EXTERNAL_CALL));
+    }
+
+    public void testSetSupportedAudioRoutes() {
+        if (!shouldTestTelecom(getContext())) {
+            return;
+        }
+
+        final Semaphore lock = new Semaphore(0);
+        Connection connection = createConnection(lock);
+        waitForStateChange(lock);
+
+        connection.setSupportedAudioRoutes(CallAudioState.ROUTE_SPEAKER);
     }
 
     private static Connection createConnection(final Semaphore lock) {

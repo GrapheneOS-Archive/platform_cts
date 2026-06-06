@@ -49,6 +49,8 @@ import android.util.SparseArray;
 
 import androidx.annotation.NonNull;
 
+import com.android.compatibility.common.util.FeatureUtil;
+
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -172,6 +174,17 @@ public class WindowManagerStateHelper extends WindowManagerState {
         }
         assertNotNull("homeActivity should not be null", homeActivity);
         waitForValidState(homeActivity);
+    }
+
+    public void waitAndVerifyHomeInvoked(ComponentName testComponentName) {
+        waitAndAssertVisibilityGone(testComponentName);
+
+        if (!FeatureUtil.isXrHeadset()) {
+            // On XR headsets, when home is invoked, all apps are minimized
+            // to show the home space, instead of showing the home activity.
+            waitForHomeActivityVisible();
+            assertHomeActivityVisible(true);
+        }
     }
 
     public void waitForDreamGone() {
@@ -325,10 +338,6 @@ public class WindowManagerStateHelper extends WindowManagerState {
             final Activity activity = amState.getActivity(activityName);
             return activity != null && activity.mFullConfiguration.orientation == configOrientation;
         }, "orientation of " + getActivityName(activityName) + " to be " + configOrientation);
-    }
-
-    public void waitForDisplayUnfrozen() {
-        waitForWithAmState(state -> !state.isDisplayFrozen(), "Display unfrozen");
     }
 
     public boolean waitForActivityState(ComponentName activityName, String activityState) {

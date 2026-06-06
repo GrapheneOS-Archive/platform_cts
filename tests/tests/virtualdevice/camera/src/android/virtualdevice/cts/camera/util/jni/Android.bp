@@ -23,10 +23,6 @@ cc_library {
         "android_virtualdevice_cts_camera_util_NativeCameraManager.cc",
     ],
     include_dirs: [""],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     shared_libs: [
         "libandroid",
         "liblog",

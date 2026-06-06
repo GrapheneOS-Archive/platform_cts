@@ -18,6 +18,7 @@ package android.devicepolicy.cts
 
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
+import com.android.bedstead.multiuser.annotations.EnsureCanAddSecondaryUser
 import com.android.bedstead.multiuser.annotations.EnsureCanAddUser
 import com.android.bedstead.multiuser.annotations.RequireGuestUserIsEphemeral
 import com.android.bedstead.multiuser.annotations.RequireGuestUserIsNotEphemeral
@@ -37,7 +38,7 @@ import org.junit.runner.RunWith
 class EphemeralUserTest {
 
     @Test
-    @EnsureCanAddUser
+    @EnsureCanAddSecondaryUser
     fun ephemeralUser_removedAfterStop() {
         TestApis.users()
                 .createUser()
@@ -56,7 +57,7 @@ class EphemeralUserTest {
 
     @Test
     @RequireGuestUserIsNotEphemeral
-    @EnsureCanAddUser
+    @EnsureCanAddUser(UserType.USER_TYPE_FULL_GUEST)
     fun guestUser_isNotEphemeral() {
         TestApis.users()
                 .createUser()
@@ -69,7 +70,7 @@ class EphemeralUserTest {
 
     @Test
     @RequireGuestUserIsEphemeral
-    @EnsureCanAddUser
+    @EnsureCanAddUser(UserType.USER_TYPE_FULL_GUEST)
     fun guestUser_isEphemeral() {
         TestApis.users()
                 .createUser()

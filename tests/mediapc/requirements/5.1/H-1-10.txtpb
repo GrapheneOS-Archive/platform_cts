@@ -12,141 +12,181 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "5.1/H-1-10"
+group: GROUP_MEDIA
 name: "Video Decoder Sessions"
+comment: "concurrent_fps is calculated as instance_count * 30 * .95 = 114.0"
+abbreviated_spec:
+  "Total 4; {{if eq .resolution 2160}}3@4K30 (incl 1 secure) + 1@1080p30; ≤2 "
+  "sessions in 10-bit HDR{{else}}4 instances @ 1080p30, incl 1 "
+  "secure{{end}}{{if .frame_drops_per_sec}}; ≤{{.frame_drops_per_sec}} dropped "
+  "frame/s{{end}}"
 description: "hardware decoders, secure with non-secure hardware decoders"
-test_configs: {
-  key: "1080p"
-  value: {
-    description: "Test config for 1080p"
-    proto_field_number: 23
+specification:
+  "MUST support 3 instances of non-secure hardware video decoder sessions "
+  "together with 1 instance of secure hardware video decoder session (4 "
+  "instances total) (AVC, HEVC, VP9, AV1 or later) in any codec "
+  "combination running concurrently at 1080p resolution@30fps."
+specs {
+  key: 33
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_33
+    required_values {
+      key: "concurrent_fps"
+      value {
+        double_value: 114.0
+      }
+    }
+    required_values {
+      key: "resolution"
+      value {
+        int_value: 1080
+      }
+    }
+    test_config_id: "1080p"
   }
 }
-test_configs: {
-  key: "4k"
-  value: {
-    description: "Test config for 4k"
-    proto_field_number: 24
+specs {
+  key: 34
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_34
+    specification:
+      "MUST support 3 instances of non-secure hardware video decoder sessions "
+      "together with 1 instance of secure hardware video decoder session (4 "
+      "instances total) (AVC, HEVC, VP9, AV1, or later) in any codec "
+      "combination running concurrently with 3 sessions at 4K resolution@30 "
+      "fps which includes one secure decoder session and 1 non-secure session "
+      "at 1080p resolution@30fps where at most 2 sessions can be in 10-bit "
+      "HDR. _AV1 codec sessions are only required to support 1080p resolution "
+      "even when this requirement calls for 4K._"
+    required_values {
+      key: "concurrent_fps"
+      value {
+        double_value: 114.0
+      }
+    }
+    required_values {
+      key: "resolution"
+      value {
+        int_value: 2160
+      }
+    }
+    test_config_id: "4k"
   }
 }
-measurements: {
+specs {
+  key: 35
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_35
+    specification:
+      "MUST support 3 instances of non-secure hardware video decoder sessions "
+      "together with 1 instance of secure hardware video decoder session (4 "
+      "instances total) (AVC, HEVC, VP9, AV1, or later) in any codec "
+      "combination running concurrently with 3 sessions at 4K resolution@30fps "
+      "which includes one secure decoder session and 1 non-secure session at "
+      "1080p resolution@30fps where at most 2 sessions can be in 10-bit HDR. "
+      "For all sessions, there MUST NOT be more than {{.frame_drops_per_sec}} "
+      "frame dropped per second. _AV1 codec sessions are only required to "
+      "support 1080p resolution even when this requirement calls for 4K._"
+    required_values {
+      key: "concurrent_fps"
+      value {
+        double_value: 114.0
+      }
+    }
+    required_values {
+      key: "frame_drops_per_sec"
+      value {
+        double_value: 1.0
+      }
+    }
+    required_values {
+      key: "resolution"
+      value {
+        int_value: 2160
+      }
+    }
+    test_config_id: "4k"
+  }
+}
+specs {
+  key: 37
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_37
+    specification:
+      "MUST support 3 instances of non-secure hardware video decoder sessions "
+      "together with 1 instance of secure hardware video decoder session (4 "
+      "instances total) (AVC, HEVC, VP9, AV1, or later) in any codec "
+      "combination running concurrently with 3 sessions at 4K resolution@30fps "
+      "(unless AV1) which includes one secure decoder session and 1 non-secure "
+      "session at 1080p resolution@30fps where at most 2 sessions can be in "
+      "10-bit HDR. For all sessions, there MUST NOT be more than "
+      "{{.frame_drops_per_sec}} frame dropped per second. AV1 codec sessions "
+      "are only required to support 1080p resolution even when this "
+      "requirement calls for 4K."
+    required_values {
+      key: "concurrent_fps"
+      value {
+        double_value: 114.0
+      }
+    }
+    required_values {
+      key: "frame_drops_per_sec"
+      value {
+        double_value: 1.0
+      }
+    }
+    required_values {
+      key: "resolution"
+      value {
+        int_value: 2160
+      }
+    }
+    test_config_id: "4k"
+  }
+}
+measurements {
   key: "concurrent_fps"
-  value: {
+  value {
     description: "Achieved FPS"
     measurement_type: MEASUREMENT_TYPE_DOUBLE
     comparison: COMPARISON_GREATER_THAN_OR_EQUAL
     proto_field_number: 3
   }
 }
-measurements: {
+measurements {
   key: "frame_drops_per_sec"
-  value: {
+  value {
     description: "Number of frame drops per second"
     measurement_type: MEASUREMENT_TYPE_DOUBLE
     comparison: COMPARISON_LESS_THAN_OR_EQUAL
     proto_field_number: 4
   }
 }
-measurements: {
+measurements {
   key: "resolution"
-  value: {
+  value {
     description: "The resolution the test was run at"
     measurement_type: MEASUREMENT_TYPE_INT
     comparison: COMPARISON_CONFIG
     proto_field_number: 5
   }
 }
-specs {
-  key: 33
+test_configs {
+  key: "1080p"
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_13
-    specification: "MUST support 3 instances of non-secure hardware video decoder sessions together with 1 instance of secure hardware video decoder session (4 instances total) (AVC, HEVC, VP9, AV1 or later) in any codec combination running concurrently at 1080p resolution@30fps."
-    test_config_id: "1080p"
-    required_values: {
-      key: "concurrent_fps"
-      value {
-        double_value: 114  # 4 decoders * 30 fps * 0.95 tolerance factor
-      }
-    }
-    required_values: {
-      key: "resolution"
-      value {
-        int_value: 1080
-      }
-    }
+    description: "Test config for 1080p"
+    proto_field_number: 23
   }
 }
-specs {
-  key: 34
+test_configs {
+  key: "4k"
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_14
-    specification: "MUST support 3 instances of non-secure hardware video decoder sessions together with 1 instance of secure hardware video decoder session (4 instances total) (AVC, HEVC, VP9, AV1 or later) in any codec combination running concurrently with 3 sessions at 4K resolution@30 fps (unless AV1) which includes one secure decoder session and 1 nn-secure session at 1080p resolution@30fps where at most 2 sessions can be in 10-bit HDR. AV1 codec sessions are only required to support 1080p resolution even when this requirement calls for 4K."
-    test_config_id: "4k"
-    required_values: {
-      key: "concurrent_fps"
-      value {
-        double_value: 114  # 4 decoders * 30 fps * 0.95 tolerance factor
-      }
-    }
-    required_values: {
-      key: "resolution"
-      value {
-        int_value: 2160
-      }
-    }
-  }
-}
-specs {
-  key: 35
-  value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification: "MUST support 3 instances of non-secure hardware video decoder sessions together with 1 instance of secure hardware video decoder session (4 instances total) (AVC, HEVC, VP9, AV1, or later) in any codec combination running concurrently with 3 sessions at 4K resolution@30fps (unless AV1) which includes one secure decoder session and 1 nn-secure session at 1080p resolution@30fps where at most 2 sessions can be in 10-bit HDR. For all sessions, there MUST NOT be more than 1 frame dropped per second. AV1 codec sessions are only required to support 1080p resolution even when this requirement calls for 4K."
-    test_config_id: "4k"
-    required_values: {
-      key: "concurrent_fps"
-      value {
-        double_value: 114  # 4 decoders * 30 fps * 0.95 tolerance factor
-      }
-    }
-    required_values: {
-      key: "frame_drops_per_sec"
-      value {
-        double_value: 1
-      }
-    }
-    required_values: {
-      key: "resolution"
-      value {
-        int_value: 2160
-      }
-    }
-  }
-}
-specs {
-  key: 37
-  value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification: "MUST support 3 instances of non-secure hardware video decoder sessions together with 1 instance of secure hardware video decoder session (4 instances total) (AVC, HEVC, VP9, AV1, or later) in any codec combination running concurrently with 3 sessions at 4K resolution@30fps (unless AV1) which includes one secure decoder session and 1 nn-secure session at 1080p resolution@30fps where at most 2 sessions can be in 10-bit HDR. For all sessions, there MUST NOT be more than 1 frame dropped per second. AV1 codec sessions are only required to support 1080p resolution even when this requirement calls for 4K."
-    test_config_id: "4k"
-    required_values: {
-      key: "concurrent_fps"
-      value {
-        double_value: 114  # 4 decoders * 30 fps * 0.95 tolerance factor
-      }
-    }
-    required_values: {
-      key: "frame_drops_per_sec"
-      value {
-        double_value: 1
-      }
-    }
-    required_values: {
-      key: "resolution"
-      value {
-        int_value: 2160
-      }
-    }
+    description: "Test config for 4k"
+    proto_field_number: 24
   }
 }

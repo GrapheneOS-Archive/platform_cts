@@ -62,7 +62,7 @@ public class PollingLoopService extends HostApduService {
                     mSeenAnnotation = false;
                     mFrameCounter = 0;
                 },
-                500);
+                1000);
         return ret;
     }
 

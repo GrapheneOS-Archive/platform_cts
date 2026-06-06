@@ -20,6 +20,7 @@ import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.app.ActionBar;
+import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.ContentResolver;
@@ -39,8 +40,10 @@ import android.view.View;
 import android.view.View.OnClickListener;
 import android.widget.ImageButton;
 import android.widget.Toast;
+import android.webkit.WebView;
 
 import com.android.compatibility.common.util.ReportLog;
+import com.android.compatibility.common.util.TestResultHistory;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -67,10 +70,14 @@ public class PassFailButtons {
     // will just be reused, with the old title/message.
     private static final int INFO_DIALOG_ID = 1337;
     private static final int REPORTLOG_DIALOG_ID = 1338;
+    private static final int SKIP_DIALOG_ID = 1339;
 
     private static final String INFO_DIALOG_VIEW_ID = "infoDialogViewId";
     private static final String INFO_DIALOG_TITLE_ID = "infoDialogTitleId";
     private static final String INFO_DIALOG_MESSAGE_ID = "infoDialogMessageId";
+    private static final String INFO_DIALOG_HTML_URL = "infoDialogHtmlUrl";
+
+    private static final String SKIP_DIALOG_MESSAGE = "skipDialogMessage";
 
     // ReportLog file for CTS-Verifier. The "stream" name gets mapped to the test class name.
     public static final String GENERAL_TESTS_REPORT_LOG_NAME = "CtsVerifierGeneralTestCases";
@@ -99,6 +106,41 @@ public class PassFailButtons {
          * @param messageId for the text shown in the dialog's body area
          */
         void setInfoResources(int titleId, int messageId, int viewId);
+
+        /**
+         * Adds an initial informational dialog that appears when entering the test activity for the
+         * first time. Also enables the visibility of an "Info" button between the "Pass" and "Fail"
+         * buttons that can be clicked to show the information dialog again.
+         *
+         * <p>The content of the dialog is loaded from an HTML url from assets if WebView is
+         * supported. Otherwise, it falls back to the provided viewId or messageId.
+         *
+         * <p>Call from {@link Activity#onCreate} after {@link Activity #setContentView(int)}.
+         *
+         * @param titleId for the text shown in the dialog title area.
+         * @param messageId for the text shown in the dialog's body as a fallback.
+         * @param viewId for the layout resource id to be shown in the dialog as a fallback.
+         * @param htmlUrl for the html url to be shown in the dialog's body area.
+         */
+        void setInfoResources(int titleId, int messageId, int viewId, String htmlUrl);
+
+        /**
+         * Shows the skip dialog.
+         *
+         * <p>Example usages:
+         * <pre>
+         * // 1. Dynamic skip reason with no formatting:
+         * showSkipDialog(R.string.skip_reason_non_mandatory_test);
+         *
+         * // 2. Templated skip reason with formatting arguments:
+         * showSkipDialog(
+         *     R.string.skip_reason_below_required_mpc_level_template, claimedMpc, requiredMpc);
+         * </pre>
+         *
+         * @param messageId for the text shown in the dialog's body area
+         * @param formatArgs optional dynamic arguments to format the message template resource
+         */
+        void showSkipDialog(int messageId, Object... formatArgs);
 
         View getPassButton();
 
@@ -236,7 +278,17 @@ public class PassFailButtons {
 
         @Override
         public void setInfoResources(int titleId, int messageId, int viewId) {
-            setInfo(this, titleId, messageId, viewId);
+            setInfo(this, titleId, messageId, viewId, null);
+        }
+
+        @Override
+        public void setInfoResources(int titleId, int messageId, int viewId, String htmlUrl) {
+            setInfo(this, titleId, messageId, viewId, htmlUrl);
+        }
+
+        @Override
+        public void showSkipDialog(int messageId, Object... formatArgs) {
+            PassFailButtons.showSkipDialog(this, messageId, formatArgs);
         }
 
         @Override
@@ -353,7 +405,17 @@ public class PassFailButtons {
 
         @Override
         public void setInfoResources(int titleId, int messageId, int viewId) {
-            setInfo(this, titleId, messageId, viewId);
+            setInfo(this, titleId, messageId, viewId, null);
+        }
+
+        @Override
+        public void setInfoResources(int titleId, int messageId, int viewId, String htmlUrl) {
+            setInfo(this, titleId, messageId, viewId, htmlUrl);
+        }
+
+        @Override
+        public void showSkipDialog(int messageId, Object... formatArgs) {
+            PassFailButtons.showSkipDialog(this, messageId, formatArgs);
         }
 
         @Override
@@ -451,7 +513,17 @@ public class PassFailButtons {
 
         @Override
         public void setInfoResources(int titleId, int messageId, int viewId) {
-            setInfo(this, titleId, messageId, viewId);
+            setInfo(this, titleId, messageId, viewId, null);
+        }
+
+        @Override
+        public void setInfoResources(int titleId, int messageId, int viewId, String htmlUrl) {
+            setInfo(this, titleId, messageId, viewId, htmlUrl);
+        }
+
+        @Override
+        public void showSkipDialog(int messageId, Object... formatArgs) {
+            PassFailButtons.showSkipDialog(this, messageId, formatArgs);
         }
 
         @Override
@@ -543,6 +615,23 @@ public class PassFailButtons {
         public void recordTestResults() {
             // default - NOP
         }
+
+        @Override
+        public void onBackPressed() {
+            TestResultHistoryCollection historyCollection = getHistoryCollection();
+            if (!historyCollection.asSet().isEmpty()) {
+                this.setResult(
+                        android.app.Activity.RESULT_OK,
+                        TestResult.createResult(
+                                this,
+                                TestResult.TEST_RESULT_NOT_EXECUTED,
+                                getTestId(),
+                                getTestDetails(),
+                                getReportLog(),
+                                getHistoryCollection()));
+            }
+            super.onBackPressed();
+        }
     } // class PassFailButtons.TestListActivity
 
     protected static <T extends android.app.Activity & PassFailActivity>
@@ -550,8 +639,15 @@ public class PassFailButtons {
         View.OnClickListener clickListener = new View.OnClickListener() {
             @Override
             public void onClick(View target) {
-                setTestResultAndFinish(activity, activity.getTestId(), activity.getTestDetails(),
-                        activity.getReportLog(), activity.getHistoryCollection(), target);
+                boolean passed;
+                if (target.getId() == R.id.pass_button) {
+                    passed = true;
+                } else if (target.getId() == R.id.fail_button) {
+                    passed = false;
+                } else {
+                    throw new IllegalArgumentException("Unknown id: " + target.getId());
+                }
+                activity.setTestResultAndFinish(passed);
             }
         };
 
@@ -576,15 +672,28 @@ public class PassFailButtons {
         });
     } // class PassFailButtons.<T extends android.app.Activity & PassFailActivity>
 
-    protected static void setInfo(final android.app.Activity activity, final int titleId,
-            final int messageId, final int viewId) {
+    protected static void showSkipDialog(
+            final android.app.Activity activity,
+            final int messageId,
+            final Object... formatArgs) {
+        Bundle args = new Bundle();
+        args.putString(SKIP_DIALOG_MESSAGE, activity.getString(messageId, formatArgs));
+        activity.showDialog(SKIP_DIALOG_ID, args);
+    }
+
+    protected static void setInfo(
+            final android.app.Activity activity,
+            final int titleId,
+            final int messageId,
+            final int viewId,
+            final String htmlUrl) {
         // Show the middle "info" button and make it show the info dialog when clicked.
         View infoButton = activity.findViewById(R.id.info_button);
         infoButton.setVisibility(View.VISIBLE);
         infoButton.setOnClickListener(new OnClickListener() {
             @Override
             public void onClick(View view) {
-                showInfoDialog(activity, titleId, messageId, viewId);
+                showInfoDialog(activity, titleId, messageId, viewId, htmlUrl);
             }
         });
         infoButton.setOnLongClickListener(new View.OnLongClickListener() {
@@ -597,7 +706,7 @@ public class PassFailButtons {
 
         // Show the info dialog if the user has never seen it before.
         if (!hasSeenInfoDialog(activity)) {
-            showInfoDialog(activity, titleId, messageId, viewId);
+            showInfoDialog(activity, titleId, messageId, viewId, htmlUrl);
         }
     }
 
@@ -617,10 +726,16 @@ public class PassFailButtons {
 
     protected static void showInfoDialog(final android.app.Activity activity, int titleId,
             int messageId, int viewId) {
+        showInfoDialog(activity, titleId, messageId, viewId, null);
+    }
+
+    protected static void showInfoDialog(final android.app.Activity activity, int titleId,
+            int messageId, int viewId, String htmlUrl) {
         Bundle args = new Bundle();
         args.putInt(INFO_DIALOG_TITLE_ID, titleId);
         args.putInt(INFO_DIALOG_MESSAGE_ID, messageId);
         args.putInt(INFO_DIALOG_VIEW_ID, viewId);
+        args.putString(INFO_DIALOG_HTML_URL, htmlUrl);
         activity.showDialog(INFO_DIALOG_ID, args);
     }
 
@@ -637,9 +752,23 @@ public class PassFailButtons {
             case INFO_DIALOG_ID:
             case REPORTLOG_DIALOG_ID:
                 return createInfoDialog(activity, id, args);
+            case SKIP_DIALOG_ID:
+                return createSkipDialog(activity, args);
             default:
                 throw new IllegalArgumentException("Bad dialog id: " + id);
         }
+    }
+
+    protected static Dialog createSkipDialog(
+            final android.app.Activity activity,
+            Bundle args) {
+        String message = args.getString(SKIP_DIALOG_MESSAGE);
+        return new AlertDialog.Builder(activity)
+                .setIcon(android.R.drawable.ic_dialog_info)
+                .setTitle(R.string.skip_reason_dialog_title)
+                .setMessage(message)
+                .setPositiveButton(android.R.string.ok, null)
+                .create();
     }
 
     protected static Dialog createInfoDialog(final android.app.Activity activity, int id,
@@ -647,10 +776,17 @@ public class PassFailButtons {
         int viewId = args.getInt(INFO_DIALOG_VIEW_ID);
         int titleId = args.getInt(INFO_DIALOG_TITLE_ID);
         int messageId = args.getInt(INFO_DIALOG_MESSAGE_ID);
+        String htmlUrl = args.getString(INFO_DIALOG_HTML_URL);
+        boolean webViewSupported =
+                activity.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WEBVIEW);
 
         AlertDialog.Builder builder = new AlertDialog.Builder(activity).setIcon(
                 android.R.drawable.ic_dialog_info).setTitle(titleId);
-        if (viewId > 0) {
+        if (htmlUrl != null && webViewSupported) {
+            WebView webView = new WebView(activity);
+            webView.loadUrl(htmlUrl);
+            builder.setView(webView);
+        } else if (viewId > 0) {
             LayoutInflater inflater = (LayoutInflater) activity
                     .getSystemService(Context.LAYOUT_INFLATER_SERVICE);
             builder.setView(inflater.inflate(viewId, null));
@@ -684,30 +820,13 @@ public class PassFailButtons {
         }
     }
 
-    /** Set the test result corresponding to the button clicked and finish the activity. */
-    protected static void setTestResultAndFinish(android.app.Activity activity, String testId,
-            String testDetails, ReportLog reportLog, TestResultHistoryCollection historyCollection,
-            View target) {
-
-        boolean passed;
-        if (target.getId() == R.id.pass_button) {
-            passed = true;
-        } else if (target.getId() == R.id.fail_button) {
-            passed = false;
-        } else {
-            throw new IllegalArgumentException("Unknown id: " + target.getId());
-        }
-
-        // Let test classes record their CTSVerifierReportLogs
-        ((PassFailActivity) activity).recordTestResults();
-
-        setTestResultAndFinishHelper(activity, testId, testDetails, passed, reportLog, historyCollection);
-    }
-
     /** Set the test result and finish the activity. */
     protected static void setTestResultAndFinishHelper(android.app.Activity activity, String testId,
             String testDetails, boolean passed, ReportLog reportLog,
             TestResultHistoryCollection historyCollection) {
+        // Let test classes record their CTSVerifierReportLogs
+        ((PassFailActivity) activity).recordTestResults();
+
         if (passed) {
             TestResult.setPassedResult(activity, testId, testDetails, reportLog, historyCollection);
         } else {

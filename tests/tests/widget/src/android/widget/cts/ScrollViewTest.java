@@ -21,13 +21,18 @@ import static android.widget.cts.util.StretchEdgeUtil.fling;
 
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
+import static com.android.compatibility.common.util.CtsMockitoUtils.within;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
@@ -41,6 +46,9 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.AttributeSet;
 import android.util.Xml;
 import android.view.InputDevice;
@@ -52,6 +60,7 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.view.View.MeasureSpec;
 import android.view.ViewGroup;
+import android.view.flags.Flags;
 import android.widget.EdgeEffect;
 import android.widget.FrameLayout;
 import android.widget.ScrollView;
@@ -116,6 +125,9 @@ public class ScrollViewTest {
             Manifest.permission.START_ACTIVITIES_FROM_SDK_SANDBOX);
 
     @Rule(order = 1)
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
+    @Rule(order = 2)
     public ActivityTestRule<ScrollViewCtsActivity> mActivityRule =
             new ActivityTestRule<>(ScrollViewCtsActivity.class);
 
@@ -860,6 +872,128 @@ public class ScrollViewTest {
 
     @UiThreadTest
     @Test
+    @RequiresFlagsEnabled("android.view.accessibility.fix_focus_scrolling_offsets")
+    public void testRequestChildFocus_withChildScrollOffsets_scrollsToCorrectPhysicalPosition() {
+        mScrollViewCustom.setSmoothScrollingEnabled(false);
+
+        View firstChild = mScrollViewCustom.findViewById(R.id.first_child);
+        View oldLastChild = mScrollViewCustom.findViewById(R.id.last_child);
+
+        // Dynamically replace the last child with a scrollable TextView to support realistic scroll
+        // offsets
+        // in the view which will be focused.
+        android.widget.TextView lastChild = new android.widget.TextView(mActivity);
+        lastChild.setId(R.id.last_child);
+        lastChild.setLayoutParams(
+                new ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        (int) (100 * mActivity.getResources().getDisplayMetrics().density)));
+        lastChild.setText(
+                "Line 1\nLine 2\nLine 3\nLine 4\nLine 5\nLine 6\nLine 7\nLine 8\nLine 9\nLine 10");
+        lastChild.setMaxLines(2);
+        lastChild.setFocusable(true);
+        lastChild.setFocusableInTouchMode(true);
+
+        ViewGroup parent = (ViewGroup) oldLastChild.getParent();
+        int index = parent.indexOfChild(oldLastChild);
+        parent.removeView(oldLastChild);
+        parent.addView(lastChild, index);
+
+        // Set an internal scroll offset on the last child view.
+        lastChild.scrollTo(0, 100);
+
+        // Reset scroll and focus to known state.
+        firstChild.requestFocus();
+        mScrollViewCustom.scrollTo(0, 0);
+
+        // Focus the last child view which has a non-zero internal scroll offset.
+        mScrollViewCustom.requestChildFocus(lastChild, lastChild);
+        final int scrollWithOffset = mScrollViewCustom.getScrollY();
+
+        // Reset child scroll and measure scroll with zero offset as a baseline.
+        lastChild.scrollTo(0, 0);
+        mScrollViewCustom.scrollTo(0, 0);
+        mScrollViewCustom.requestChildFocus(lastChild, lastChild);
+        final int scrollWithoutOffset = mScrollViewCustom.getScrollY();
+
+        // Regardless of whether the last child had an internal scroll, focusing it should result in
+        // the same parent scroll position.
+        assertEquals(
+                "ScrollView overshot or scrolled incorrectly when the focused child had internal"
+                        + " scroll offsets",
+                scrollWithoutOffset,
+                scrollWithOffset);
+    }
+
+    @UiThreadTest
+    @Test
+    @RequiresFlagsEnabled("android.view.accessibility.fix_focus_scrolling_offsets")
+    public void testFocusChangeToChildBelowFold_scrollsScrollViewToRevealChild() {
+        mScrollViewCustom.setSmoothScrollingEnabled(false);
+
+        View firstChild = mScrollViewCustom.findViewById(R.id.first_child);
+        View lastChild = mScrollViewCustom.findViewById(R.id.last_child);
+
+        // Reset scroll and focus to known state.
+        firstChild.requestFocus();
+        mScrollViewCustom.scrollTo(0, 0);
+        assertEquals(0, mScrollViewCustom.getScrollY());
+
+        // Shift focus natively via requestFocus() to the last child, which is far below the fold.
+        lastChild.requestFocus();
+
+        // Verify that the ScrollView automatically scrolled to fully reveal the newly focused
+        // child.
+        Rect visibleRect = new Rect();
+        assertTrue(lastChild.getLocalVisibleRect(visibleRect));
+        assertEquals(
+                "ScrollView failed to scroll and fully reveal the focused child below the fold",
+                lastChild.getHeight(),
+                visibleRect.height());
+    }
+
+    @UiThreadTest
+    @Test
+    @RequiresFlagsEnabled("android.view.accessibility.fix_focus_scrolling_offsets")
+    public void testFocusChangeToPartiallyClippedChild_scrollsScrollViewToRevealEntireChild() {
+        mScrollViewCustom.setSmoothScrollingEnabled(false);
+
+        View firstChild = mScrollViewCustom.findViewById(R.id.first_child);
+        View lastChild = mScrollViewCustom.findViewById(R.id.last_child);
+
+        // Initially focus the first child.
+        firstChild.requestFocus();
+
+        final int lastChildTop = lastChild.getTop();
+        final int lastChildHeight = lastChild.getHeight();
+        final int scrollViewHeight = mScrollViewCustom.getHeight();
+
+        // Scroll the ScrollView so that only the top 10px of the last child is visible in the
+        // viewport.
+        mScrollViewCustom.scrollTo(0, lastChildTop - scrollViewHeight + 10);
+
+        // Verify that the last child is indeed partially visible prior to focus change.
+        Rect visibleRect = new Rect();
+        assertTrue(lastChild.getLocalVisibleRect(visibleRect));
+        assertTrue(
+                "Child should be partially visible before focus transition",
+                visibleRect.height() < lastChildHeight);
+        assertEquals("Incorrect visible height set up for the E2E test", 10, visibleRect.height());
+
+        // Shift focus natively to the last child.
+        lastChild.requestFocus();
+
+        // Verify that the ScrollView panned/scrolled exactly enough to fully reveal the entire
+        // child.
+        lastChild.getLocalVisibleRect(visibleRect);
+        assertEquals(
+                "ScrollView failed to scroll and fully reveal the focused partially clipped child",
+                lastChildHeight,
+                visibleRect.height());
+    }
+
+    @UiThreadTest
+    @Test
     public void testRequestChildRectangleOnScreen() {
         mScrollViewCustom.setSmoothScrollingEnabled(false);
         mScrollViewCustom.setVerticalFadingEdgeEnabled(true);
@@ -1387,6 +1521,66 @@ public class ScrollViewTest {
 
         PollingCheck.waitFor(1000L, () -> edgeEffect.getDistance() == 0);
         PollingCheck.waitFor(1000L, () -> mScrollViewStretch.getScrollY() != 210);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SCROLL_TO_TOP)
+    public void testAccessScrollToTopEnabled() {
+        // Default should be true
+        assertTrue(mScrollViewCustom.isScrollToTopEnabled());
+
+        mScrollViewCustom.setScrollToTopEnabled(false);
+        assertFalse(mScrollViewCustom.isScrollToTopEnabled());
+
+        mScrollViewCustom.setScrollToTopEnabled(true);
+        assertTrue(mScrollViewCustom.isScrollToTopEnabled());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SCROLL_TO_TOP)
+    public void testOnScrollToTop_scrollsToTop() throws Throwable {
+        mScrollViewCustom.setSmoothScrollingEnabled(true);
+        mScrollViewCustom.scrollTo(0, mScrollBottom);
+        assertEquals(mScrollBottom, mScrollViewCustom.getScrollY());
+
+        View.OnScrollChangeListener mockListener = mock(View.OnScrollChangeListener.class);
+        mScrollViewCustom.setOnScrollChangeListener(mockListener);
+
+        mActivityRule.runOnUiThread(
+                () -> {
+                    boolean consumed = mScrollViewCustom.onScrollToTop(0);
+                    assertTrue("Should consume event when scrolled down and enabled", consumed);
+                });
+
+        verify(mockListener, within(10000))
+                .onScrollChange(any(), anyInt(), eq(0), anyInt(), anyInt());
+        assertEquals(0, mScrollViewCustom.getScrollY());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SCROLL_TO_TOP)
+    public void testOnScrollToTop_ignoredWhenAlreadyAtTop() throws Throwable {
+        mScrollViewCustom.scrollTo(0, 0);
+        mActivityRule.runOnUiThread(
+                () -> {
+                    boolean consumed = mScrollViewCustom.onScrollToTop(0);
+                    assertFalse("Should not consume event when already at top", consumed);
+                });
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SCROLL_TO_TOP)
+    public void testOnScrollToTop_ignoredWhenDisabled() throws Throwable {
+        mScrollViewCustom.scrollTo(0, mScrollBottom);
+        mScrollViewCustom.setScrollToTopEnabled(false);
+
+        mActivityRule.runOnUiThread(
+                () -> {
+                    boolean consumed = mScrollViewCustom.onScrollToTop(0);
+                    assertFalse("Should not consume event when disabled", consumed);
+                });
+
+        assertEquals(mScrollBottom, mScrollViewCustom.getScrollY());
     }
 
     private MotionEvent createScrollEvent(float scrollAmount, int source) {

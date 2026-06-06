@@ -25,22 +25,20 @@ import static org.junit.Assert.fail;
 
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
-import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.AppModeInstant;
-import android.platform.test.annotations.AppModeSdkSandbox;
 import android.view.inputmethod.cts.util.EndToEndImeTestBase;
 import android.view.inputmethod.cts.util.MockTestActivityUtil;
-import android.view.inputmethod.cts.util.UnlockScreenRule;
 
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.bedstead.harrier.DeviceState;
 import com.android.cts.mockime.ImeCommand;
 import com.android.cts.mockime.ImeEvent;
 import com.android.cts.mockime.ImeEventStream;
 import com.android.cts.mockime.ImeSettings;
 import com.android.cts.mockime.MockImeSession;
 
+import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
 
@@ -48,26 +46,16 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 @MediumTest
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 public final class PackageVisibilityTest extends EndToEndImeTestBase {
+
+    @ClassRule
+    @Rule
+    public static final DeviceState sDeviceState = new DeviceState();
+
     static final long TIMEOUT = TimeUnit.SECONDS.toMillis(5);
 
-    @Rule
-    public final UnlockScreenRule mUnlockScreenRule = new UnlockScreenRule();
-
-    @AppModeFull
     @Test
     public void testTargetPackageIsVisibleFromImeFull() throws Exception {
-        testTargetPackageIsVisibleFromIme(false /* instant */);
-    }
-
-    @AppModeInstant
-    @Test
-    public void testTargetPackageIsVisibleFromImeInstant() throws Exception {
-        testTargetPackageIsVisibleFromIme(true /* instant */);
-    }
-
-    private void testTargetPackageIsVisibleFromIme(boolean instant) throws Exception {
         try (MockImeSession imeSession = MockImeSession.create(
                 InstrumentationRegistry.getInstrumentation().getContext(),
                 InstrumentationRegistry.getInstrumentation().getUiAutomation(),
@@ -75,8 +63,10 @@ public final class PackageVisibilityTest extends EndToEndImeTestBase {
             final ImeEventStream stream = imeSession.openEventStream();
 
             final String marker = getTestMarker();
-            try (AutoCloseable closeable = MockTestActivityUtil.launchSync(instant,
-                    TIMEOUT, Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker))) {
+            try (AutoCloseable closeable =
+                    MockTestActivityUtil.launchSync(
+                            TIMEOUT,
+                            Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker))) {
                 expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
 
                 final ImeCommand command = imeSession.callGetApplicationInfo(

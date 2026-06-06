@@ -12,28 +12,33 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "5.6/H-1-9"
+group: GROUP_MEDIA
+abbreviated_spec: "≥12 channel mixing"
 description: "- Multichannel audio mixing"
+specification:
+  "MUST support at least 12 channel mixing. This implies the capability to "
+  "open an AudioTrack with 7.1.4 channel mask and properly spatialise or "
+  "downmix all channels to stereo."
 specs {
   key: 34
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_14
-    specification: "MUST support at least 12 channel mixing. This implies the capability to open an AudioTrack with 7.1.4 channel mask and properly spatialise or downmix all channels to stereo."
+    mpc: MEDIA_PERFORMANCE_CLASS_34
   }
 }
 specs {
   key: 35
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification: "same"
+    mpc: MEDIA_PERFORMANCE_CLASS_35
   }
 }
 specs {
   key: 37
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification: "same"
+    mpc: MEDIA_PERFORMANCE_CLASS_37
   }
 }

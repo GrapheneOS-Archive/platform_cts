@@ -34,10 +34,6 @@ cc_test_library {
     ],
     header_libs: ["liblog_headers"],
     stl: "libc++_static",
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     gtest: false,
     // this test suite will run on sdk 29 as part of MTS, make sure it's compatible
     // (revisit if/when we add features to this library that require newer sdk.
@@ -51,10 +47,11 @@ java_defaults {
     compile_multilib: "both",
     static_libs: [
         "android.media.extractor.flags-aconfig-java",
+        "androidx.media3.media3-exoplayer",
+        "androidx.media3.media3-inspector",
         "com.android.media.flags.editing-aconfig-java",
-        "cts-media-common",
+        "ctsmediav2common",
         "ctstestrunner-axt",
-        "exoplayer-mediamuxer_tests",
     ],
     jni_libs: [
         "libctsmediamuxertest_jni",
@@ -76,6 +73,7 @@ android_test {
     test_suites: [
         "cts",
         "general-tests",
+        "dts",
     ],
 }
 
@@ -85,5 +83,6 @@ android_test {
     test_config: "AndroidTest-mcts.xml",
     test_suites: [
         "general-tests",
+        "dts",
     ],
 }

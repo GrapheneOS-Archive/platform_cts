@@ -15,6 +15,8 @@
  */
 package android.telephony.cts;
 
+import static android.Manifest.permission.BIND_CARRIER_SERVICES;
+import static android.Manifest.permission.INTERACT_ACROSS_USERS;
 import static android.telephony.cts.FakeCarrierMessagingService.FAKE_MESSAGE_REF;
 
 import static org.junit.Assert.assertTrue;
@@ -26,7 +28,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.platform.test.annotations.AppModeNonSdkSandbox;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.service.carrier.CarrierMessagingService;
@@ -61,7 +62,6 @@ import java.util.concurrent.TimeoutException;
  *  cts-tradefed run cts -m CtsTelephonyTestCases --test android.telephony.cts.
  *  CarrierMessagingServiceWrapperTest
  */
-@AppModeNonSdkSandbox(reason = "SDK sandbxoes do not have access to CarrierMessagingService")
 public class CarrierMessagingServiceWrapperTest {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule =
@@ -84,6 +84,7 @@ public class CarrierMessagingServiceWrapperTest {
     @Before
     public void setUp() throws Exception {
         assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_MESSAGING",
                 getContext()
                         .getPackageManager()
                         .hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING));
@@ -110,11 +111,12 @@ public class CarrierMessagingServiceWrapperTest {
         String packageName = "android.telephony.cts";
         mServiceWrapper = new CarrierMessagingServiceWrapper();
 
-        InstrumentationRegistry.getInstrumentation().getUiAutomation()
-                .adoptShellPermissionIdentity("android.permission.BIND_CARRIER_SERVICES");
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(BIND_CARRIER_SERVICES, INTERACT_ACROSS_USERS);
         boolean bindResult = mServiceWrapper.bindToCarrierMessagingService(
                 mContext, packageName, Runnable::run, mOnServiceReadyCallback);
-        assertTrue(bindResult);
+        assertTrue("Failed to bind to CarrierMessagingService", bindResult);
 
         waitForServiceReady("Service " + packageName + " should be ready.");
     }
@@ -264,7 +266,7 @@ public class CarrierMessagingServiceWrapperTest {
             mServiceReadyFuture.get(CarrierMessagingServiceWrapperTest.TIMEOUT_IN_MS,
                     TimeUnit.MILLISECONDS);
         } catch (InterruptedException | ExecutionException e) {
-            assertTrue(isServiceReady());
+            assertTrue(failMessage, isServiceReady());
         } catch (TimeoutException e) {
             fail(failMessage + " within "
                     + CarrierMessagingServiceWrapperTest.TIMEOUT_IN_MS + " ms.");

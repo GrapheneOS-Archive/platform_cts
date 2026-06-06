@@ -12,31 +12,87 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "7.1.4.1/H-1-2"
+group: GROUP_GRAPHICS
 name: "EGL"
+abbreviated_spec: "Support {{.egl_img_context_priority}} and {{.egl_ext_protected_content}}"
 description: "Supports EGL_IMG_context_priority and EGL_EXT_protected_content extensions."
-test_configs: {
-  key: ""
-  value: {
-    description: "Default test config"
-    proto_field_number: 84
+specification:
+  "MUST support the {{.egl_img_context_priority}} and "
+  "{{.egl_ext_protected_content}} extensions."
+specs {
+  key: 35
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_35
+    required_values {
+      key: "egl_ext_protected_content"
+      value {
+        bool_value: true
+      }
+    }
+    required_values {
+      key: "egl_img_context_priority"
+      value {
+        bool_value: true
+      }
+    }
+    spec_values {
+      key: "egl_ext_protected_content"
+      value {
+        string_value: "EGL_EXT_protected_content"
+      }
+    }
+    spec_values {
+      key: "egl_img_context_priority"
+      value {
+        string_value: "EGL_IMG_context_priority"
+      }
+    }
+    value_diff_explanation:
+      "The spec_values are the names of the extensions used in the "
+      "specification text."
   }
 }
-measurements: {
-  key: "egl_img_context_priority"
-  value: {
-    id: "egl_img_context_priority"
-    description: "Is EGL_IMG_context_priority supported."
-    measurement_type: MEASUREMENT_TYPE_BOOL
-    comparison: COMPARISON_EQUAL
-    proto_field_number: 3
+specs {
+  key: 37
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_37
+    required_values {
+      key: "egl_ext_protected_content"
+      value {
+        bool_value: true
+      }
+    }
+    required_values {
+      key: "egl_img_context_priority"
+      value {
+        bool_value: true
+      }
+    }
+    spec_values {
+      key: "egl_ext_protected_content"
+      value {
+        string_value: "EGL_EXT_protected_content"
+      }
+    }
+    spec_values {
+      key: "egl_img_context_priority"
+      value {
+        string_value: "EGL_IMG_context_priority"
+      }
+    }
+    value_diff_explanation:
+      "The spec_values are the names of the extensions used in the "
+      "specification text."
   }
 }
-measurements: {
+measurements {
   key: "egl_ext_protected_content"
-  value: {
+  value {
     id: "egl_ext_protected_content"
     description: "Is EGL_EXT_protected_content supported."
     measurement_type: MEASUREMENT_TYPE_BOOL
@@ -44,41 +100,20 @@ measurements: {
     proto_field_number: 4
   }
 }
-specs {
-  key: 35
+measurements {
+  key: "egl_img_context_priority"
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification: "MUST support the EGL_IMG_context_priority and EGL_EXT_protected_content extensions."
-    required_values: {
-      key: "egl_img_context_priority"
-      value: {
-        bool_value: true
-      }
-    }
-    required_values: {
-      key: "egl_ext_protected_content"
-      value: {
-        bool_value: true
-      }
-    }
+    id: "egl_img_context_priority"
+    description: "Is EGL_IMG_context_priority supported."
+    measurement_type: MEASUREMENT_TYPE_BOOL
+    comparison: COMPARISON_EQUAL
+    proto_field_number: 3
   }
 }
-specs {
-  key: 37
+test_configs {
+  key: ""
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification: "MUST support the EGL_IMG_context_priority and EGL_EXT_protected_content extensions."
-    required_values: {
-      key: "egl_img_context_priority"
-      value: {
-        bool_value: true
-      }
-    }
-    required_values: {
-      key: "egl_ext_protected_content"
-      value: {
-        bool_value: true
-      }
-    }
+    description: "Default test config"
+    proto_field_number: 84
   }
 }

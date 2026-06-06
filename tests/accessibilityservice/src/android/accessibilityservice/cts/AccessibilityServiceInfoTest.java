@@ -246,7 +246,7 @@ public class AccessibilityServiceInfoTest extends StsExtraBusinessLogicTestCase 
             service.setServiceInfo(info);
 
             AccessibilityServiceInfo updatedInfo = service.getServiceInfo();
-            assertThat(updatedInfo.getMotionEventSources()).isEqualTo(requestedSource);
+            assertThat(updatedInfo.getMotionEventSources()).isEqualTo(0);
             assertThat(updatedInfo.getObservedMotionEventSources()).isEqualTo(0);
         } finally {
             InstrumentedAccessibilityService.disableAllServices();

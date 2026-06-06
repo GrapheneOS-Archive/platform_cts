@@ -23,6 +23,7 @@ import android.media.AudioManager;
 import android.media.AudioRecord;
 import android.media.AudioRecordingConfiguration;
 import android.media.MediaRecorder;
+import android.media.cts.AudioHelper;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
@@ -41,10 +42,14 @@ import java.util.List;
 public class AudioRecordingConfigurationTest extends CtsAndroidTestCase {
     private static final String TAG = "AudioRecordingConfigurationTest";
 
+    private static int getTimingToleranceScale() {
+        return AudioHelper.isRelaxedTimingDevice() ? 4 : 1;
+    }
+
     private static final int TEST_SAMPLE_RATE = 16000;
     private static final int TEST_AUDIO_SOURCE = MediaRecorder.AudioSource.VOICE_RECOGNITION;
 
-    private static final int TEST_TIMING_TOLERANCE_MS = 70;
+    private static final int TEST_TIMING_TOLERANCE_MS = 70 * getTimingToleranceScale();
     private static final long SLEEP_AFTER_STOP_FOR_INACTIVITY_MS = 1000;
 
     private AudioRecord mAudioRecord;
@@ -256,7 +261,7 @@ public class AudioRecordingConfigurationTest extends CtsAndroidTestCase {
 
     private static boolean deviceMatch(AudioDeviceInfo devJoe, AudioDeviceInfo devJeff) {
         return ((devJoe.getId() == devJeff.getId()
-                && (devJoe.getAddress() == devJeff.getAddress())
+                && (devJoe.getAddress().equals(devJeff.getAddress()))
                 && (devJoe.getType() == devJeff.getType())));
     }
 

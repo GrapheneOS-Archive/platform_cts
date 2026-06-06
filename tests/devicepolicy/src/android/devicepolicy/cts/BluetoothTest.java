@@ -56,22 +56,21 @@ import com.android.bedstead.enterprise.annotations.EnsureHasUserRestriction;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
 import com.android.bedstead.enterprise.annotations.RequireRunOnWorkProfile;
+import com.android.bedstead.enterprise.policies.Bluetooth;
+import com.android.bedstead.enterprise.policies.DisableBluetoothContactSharing;
+import com.android.bedstead.enterprise.policies.DisallowBluetooth;
+import com.android.bedstead.enterprise.policies.DisallowBluetoothGlobally;
+import com.android.bedstead.enterprise.policies.DisallowBluetoothPreU;
+import com.android.bedstead.enterprise.policies.DisallowBluetoothSharing;
+import com.android.bedstead.enterprise.policies.DisallowBluetoothSharingGlobally;
+import com.android.bedstead.enterprise.policies.DisallowBluetoothSharingPreU;
+import com.android.bedstead.enterprise.policies.DisallowConfigBluetooth;
+import com.android.bedstead.enterprise.policies.DisallowConfigBluetoothGlobally;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireFeature;
 import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser;
-import com.android.bedstead.harrier.annotations.enterprise.AdditionalQueryParameters;
-import com.android.bedstead.harrier.policies.Bluetooth;
-import com.android.bedstead.harrier.policies.DisableBluetoothContactSharing;
-import com.android.bedstead.harrier.policies.DisallowBluetooth;
-import com.android.bedstead.harrier.policies.DisallowBluetoothGlobally;
-import com.android.bedstead.harrier.policies.DisallowBluetoothPreU;
-import com.android.bedstead.harrier.policies.DisallowBluetoothSharing;
-import com.android.bedstead.harrier.policies.DisallowBluetoothSharingGlobally;
-import com.android.bedstead.harrier.policies.DisallowBluetoothSharingPreU;
-import com.android.bedstead.harrier.policies.DisallowConfigBluetooth;
-import com.android.bedstead.harrier.policies.DisallowConfigBluetoothGlobally;
 import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
 import com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject;
 import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode;
@@ -81,6 +80,7 @@ import com.android.bedstead.nene.utils.Poll;
 import com.android.bedstead.permissions.PermissionContext;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.bedstead.remotedpc.RemoteDpc;
+import com.android.bedstead.testapps.annotations.AdditionalQueryParameters;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.interactive.Step;
 import com.android.interactive.annotations.Interactive;
@@ -281,6 +281,7 @@ public final class BluetoothTest {
     @Test
     @EnsureHasNoDpc
     @Postsubmit(reason = "new test")
+    @RequireFeature("android.software.managed_users")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_BLUETOOTH_SHARING")
     public void newManagedProfile_disallowBluetoothSharingIsSet() {
         try (RemoteDpc dpc = RemoteDpc.createWorkProfile()) {
@@ -292,6 +293,7 @@ public final class BluetoothTest {
     @Test
     @EnsureHasNoDpc
     @Postsubmit(reason = "new test")
+    @RequireFeature("android.software.managed_users")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_BLUETOOTH_SHARING")
     public void clearDisallowBluetoothSharing_newManagedProfile_disallowBluetoothSharingIsNotSet() {
         try (RemoteDpc dpc = RemoteDpc.createWorkProfile()) {
@@ -429,7 +431,7 @@ public final class BluetoothTest {
     @RequireRunOnInitialUser
     public void share_disallowBluetoothAndSharingRestrictionsAreNotSet_canShare() {
         Assume.assumeTrue("We can't test resolving if opp is disabled", OPP_ENABLED);
-      
+
         Poll.forValue("Opp Launcher Component Enabled",
                 () -> TestApis.packages().activity(OPP_LAUNCHER_COMPONENT)
                         .isEnabled(TestApis.users().current()))
@@ -448,7 +450,7 @@ public final class BluetoothTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_BLUETOOTH_SHARING")
     public void share_disallowBluetoothSharingRestrictionIsSet_canNotShare() {
         Assume.assumeTrue("We can't test resolving if opp is disabled", OPP_ENABLED);
-      
+
         Poll.forValue("Opp Launcher Component Enabled",
                 () -> TestApis.packages().activity(OPP_LAUNCHER_COMPONENT)
                         .isEnabled(TestApis.users().current()))
@@ -506,7 +508,7 @@ public final class BluetoothTest {
     @RequireNotHeadlessSystemUserMode(reason = "b/276405672 bluetooth restriction not enforced on secondary users")
     public void share_disallowBluetoothRestrictionIsSet_canNotShare() {
         Assume.assumeTrue("We can't test resolving if opp is disabled", OPP_ENABLED);
-        
+
         Poll.forValue("Opp Launcher Component Enabled",
                 () -> TestApis.packages().activity(OPP_LAUNCHER_COMPONENT)
                         .isEnabled(TestApis.users().system()))

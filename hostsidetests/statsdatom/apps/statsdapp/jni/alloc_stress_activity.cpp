@@ -17,7 +17,9 @@
 
 #include <android/log.h>
 #include <jni.h>
+#include <string.h>
 #include <sys/mman.h>
+#include <sys/system_properties.h>
 #include <unistd.h>
 
 #include <sstream>
@@ -27,6 +29,15 @@ size_t s = 4 * (1 << 20); // 4 MB
 volatile void *gptr;
 extern "C" JNIEXPORT void JNICALL
 Java_com_android_server_cts_device_statsdatom_MemoryHogger_allocate(JNIEnv *, jobject /* this */) {
+    char characteristics[PROP_VALUE_MAX] = {0};
+    int sleepTime = 5000;
+    // Watches have significantly less memory; allocating 4MB every 5ms creates memory
+    // pressure too rapidly. Increase sleep to give LMKd time to react before the OOM reaper.
+    if (__system_property_get("ro.build.characteristics", characteristics) > 0) {
+        if (strstr(characteristics, "watch") != nullptr) {
+            sleepTime = 20000;
+        }
+    }
     volatile void *ptr;
     long long allocCount = 0;
     while (1) {
@@ -44,6 +55,6 @@ Java_com_android_server_cts_device_statsdatom_MemoryHogger_allocate(JNIEnv *, jo
 
         // If we are too aggressive allocating, we will end up triggering the
         // OOM reaper instead of LMKd.
-        usleep(5000);
+        usleep(sleepTime);
     }
 }

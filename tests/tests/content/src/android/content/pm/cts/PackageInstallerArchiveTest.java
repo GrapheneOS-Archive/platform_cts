@@ -70,6 +70,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
@@ -77,7 +78,6 @@ import android.os.Looper;
 import android.os.RemoteException;
 import android.os.UserHandle;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.AppModeNonSdkSandbox;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -107,7 +107,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
 @AppModeFull
-@AppModeNonSdkSandbox
 @RunWith(AndroidJUnit4.class)
 public class PackageInstallerArchiveTest {
     private static final String SAMPLE_APK_BASE = "/data/local/tmp/cts/content/";
@@ -516,7 +515,8 @@ public class PackageInstallerArchiveTest {
                                 () -> mPackageInstaller.requestArchive(PACKAGE_NAME,
                                         new IntentSender((IIntentSender) mArchiveIntentSender))),
                         Manifest.permission.DELETE_PACKAGES);
-        assertThat(e).hasMessageThat().isEqualTo(PACKAGE_NAME + " is not installed.");
+        assertThat(e).hasMessageThat().isEqualTo(PACKAGE_NAME + " is not installed for user "
+                + UserHandle.myUserId() + ".");
     }
 
     @Test
@@ -618,6 +618,91 @@ public class PackageInstallerArchiveTest {
         assertThat(sessionInfo.installFlags & PackageManager.INSTALL_UNARCHIVE).isNotEqualTo(0);
         assertThat(sessionInfo.isUnarchival()).isTrue();
         mPackageInstaller.abandonSession(sessionId);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ARCHIVING)
+    public void unarchiveApp_draftSessionClearedOnReinstall() throws Exception {
+        installPackage(PACKAGE_NAME, APK_PATH);
+        runWithShellPermissionIdentity(
+                () -> {
+                    mPackageInstaller.requestArchive(PACKAGE_NAME,
+                            new IntentSender((IIntentSender) mArchiveIntentSender));
+                    assertThat(mArchiveIntentSender.mStatus.get(
+                            BROADCAST_RECEIVER_TIMEOUT_SECONDS, TimeUnit.SECONDS)).isEqualTo(
+                            PackageInstaller.STATUS_SUCCESS);
+                },
+                Manifest.permission.DELETE_PACKAGES);
+
+        SessionListener sessionListener = new SessionListener();
+        mPackageInstaller.registerSessionCallback(sessionListener,
+                new Handler(Looper.getMainLooper()));
+
+        runWithShellPermissionIdentity(
+                () -> mPackageInstaller.requestUnarchive(PACKAGE_NAME,
+                        new IntentSender((IIntentSender) mUnarchiveIntentSender)),
+                Manifest.permission.INSTALL_PACKAGES);
+
+        int unarchiveId = sUnarchiveId.get(BROADCAST_RECEIVER_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+
+        int draftSessionId = sessionListener.mSessionIdCreated.get(
+                BROADCAST_RECEIVER_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        assertThat(unarchiveId).isEqualTo(draftSessionId);
+
+        PackageInstaller.SessionInfo sessionInfo = mPackageInstaller.getSessionInfo(
+                draftSessionId);
+        assertThat(sessionInfo).isNotNull();
+
+        sessionListener.setExpectedFinishedSessionId(draftSessionId);
+
+        // Reinstall the app
+        installPackage(PACKAGE_NAME, APK_PATH);
+
+        // Wait for the draft session to be finished (abandoned)
+        int finishedSessionId = sessionListener.mSessionIdFinished.get(
+                BROADCAST_RECEIVER_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        assertThat(finishedSessionId).isEqualTo(draftSessionId);
+
+        // Check that the draft session is removed
+        assertThat(mPackageInstaller.getSessionInfo(unarchiveId)).isNull();
+
+        mPackageInstaller.unregisterSessionCallback(sessionListener);
+
+        // Reset intent senders and listeners to test the second archive/unarchive cycle
+        mArchiveIntentSender = new ArchiveIntentSender();
+        mUnarchiveIntentSender = new UnarchiveIntentSender();
+        sUnarchiveId = new CompletableFuture<>();
+        sUnarchiveReceiverPackageName = new CompletableFuture<>();
+        sUnarchiveReceiverAllUsers = new CompletableFuture<>();
+        SessionListener secondSessionListener = new SessionListener();
+        mPackageInstaller.registerSessionCallback(secondSessionListener,
+                new Handler(Looper.getMainLooper()));
+
+        // Archive the app again
+        runWithShellPermissionIdentity(
+                () -> {
+                    mPackageInstaller.requestArchive(PACKAGE_NAME,
+                            new IntentSender((IIntentSender) mArchiveIntentSender));
+                    assertThat(mArchiveIntentSender.mStatus.get(
+                            BROADCAST_RECEIVER_TIMEOUT_SECONDS, TimeUnit.SECONDS)).isEqualTo(
+                            PackageInstaller.STATUS_SUCCESS);
+                },
+                Manifest.permission.DELETE_PACKAGES);
+
+        // Unarchive the app again
+        runWithShellPermissionIdentity(
+                () -> mPackageInstaller.requestUnarchive(PACKAGE_NAME,
+                        new IntentSender((IIntentSender) mUnarchiveIntentSender)),
+                Manifest.permission.INSTALL_PACKAGES);
+
+        int secondUnarchiveId = sUnarchiveId.get(
+                BROADCAST_RECEIVER_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        int secondDraftSessionId = secondSessionListener.mSessionIdCreated.get(
+                BROADCAST_RECEIVER_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+
+        // Verify the new draft session id is different from the first one
+        assertThat(secondUnarchiveId).isEqualTo(secondDraftSessionId);
+        assertThat(secondUnarchiveId).isNotEqualTo(unarchiveId);
     }
 
     @Test
@@ -976,6 +1061,9 @@ public class PackageInstallerArchiveTest {
     @RequiresFlagsEnabled(Flags.FLAG_ARCHIVING)
     public void startUnarchival_appIsNotDefaultLauncher_permissionDeniedForUnarchival()
             throws NameNotFoundException, ExecutionException, InterruptedException {
+        assumeTrue(
+                "The test case doesn't run on the build is larger than Android B.",
+                Build.VERSION.SDK_INT_FULL <= Build.VERSION_CODES_FULL.BAKLAVA);
         installPackage(PACKAGE_NAME, APK_PATH);
         runWithShellPermissionIdentity(
                 () -> {
@@ -1168,6 +1256,11 @@ public class PackageInstallerArchiveTest {
 
         final CompletableFuture<Integer> mSessionIdCreated = new CompletableFuture<>();
         final CompletableFuture<Integer> mSessionIdFinished = new CompletableFuture<>();
+        private int mExpectedFinishedSessionId = -1;
+
+        public void setExpectedFinishedSessionId(int sessionId) {
+            mExpectedFinishedSessionId = sessionId;
+        }
 
         @Override
         public void onCreated(int sessionId) {
@@ -1188,7 +1281,9 @@ public class PackageInstallerArchiveTest {
 
         @Override
         public void onFinished(int sessionId, boolean success) {
-            mSessionIdFinished.complete(sessionId);
+            if (mExpectedFinishedSessionId == -1 || mExpectedFinishedSessionId == sessionId) {
+                mSessionIdFinished.complete(sessionId);
+            }
         }
     }
 }

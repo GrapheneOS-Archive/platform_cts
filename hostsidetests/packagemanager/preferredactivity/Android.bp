@@ -32,7 +32,6 @@ java_test_host {
         "compatibility-host-util",
         "cts-host-utils",
     ],
-    java_resource_dirs: ["res"],
     device_common_data: [
         ":CtsPackageManagerPreferredActivityApp",
     ],

@@ -19,6 +19,7 @@ package com.android.cts.verifier.audio;
 import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
+import android.media.AudioDeviceInfo;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
 import android.os.Bundle;
@@ -42,6 +43,8 @@ import com.android.cts.verifier.audio.wavelib.VectorAverage;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+
+import java.util.Arrays;
 
 /**
  * Tests Audio built in Microphone response for Voice Recognition audio source feature.
@@ -188,10 +191,11 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
                     DspBufferMath.set(mC, mData);
                     mFftServer.fft(mC, 1);
 
-                    double[] magnitude = new double[BLOCK_SIZE_SAMPLES / 2];
-                    for (i = 0; i < BLOCK_SIZE_SAMPLES / 2; i++) {
-                        magnitude[i] = Math.sqrt(mC.mReal[i] * mC.mReal[i] +
-                                mC.mImag[i] * mC.mImag[i]);
+                    double[] magnitude;
+                    if (mCurrentTest == TEST_TONE) {
+                        magnitude = computeSineAmplitudePeak(mC, mWindow);
+                    } else {
+                        magnitude = estimateWhiteNoisePeak(mC, mWindow, SAMPLING_RATE);
                     }
 
                     switch (mCurrentTest) {
@@ -294,8 +298,8 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
         //Init bands for Tone test
         mBandSpecsTone[0] = new AudioBandSpecs(
                 5, 900,          /* frequency start,stop */
-                -10.0, -100.0,     /* start top,bottom value */
-                -10.0, -100.0      /* stop top,bottom value */);
+                -6.0, -100.0,     /* start top,bottom value */
+                -6.0, -100.0      /* stop top,bottom value */);
 
         mBandSpecsTone[1] = new AudioBandSpecs(
                 900, 1100,       /* frequency start,stop */
@@ -681,21 +685,15 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
                 mTestThread = new Thread(new TestRunnable(TEST_TONE) {
                     public void run() {
                         super.run();
-                        if (!mUsbMicConnected) {
-                            sendMessage(mTestId, TEST_MESSAGE,
-                                    "Testing Built in Microphone: Tone");
-                            mRMSTone = 0;
-                            mRMSMaxTone = 0;
-                            mFreqAverageTone.reset();
-                            mFreqAverageTone.setCaptureType(VectorAverage.CAPTURE_TYPE_MAX);
-                            record(TEST_DURATION_TONE_MS);
-                            sendMessage(mTestId, TEST_ENDED, "Testing Completed");
-                            mTestsDone[mTestId] = true;
-                        } else {
-                            sendMessage(mTestId, TEST_ENDED_ERROR,
-                                    "Please Unplug USB Microphone");
-                            mTestsDone[mTestId] = false;
-                        }
+                        sendMessage(mTestId, TEST_MESSAGE,
+                                "Testing Built in Microphone: Tone");
+                        mRMSTone = 0;
+                        mRMSMaxTone = 0;
+                        mFreqAverageTone.reset();
+                        mFreqAverageTone.setCaptureType(VectorAverage.CAPTURE_TYPE_MAX);
+                        record(TEST_DURATION_TONE_MS, getBuiltInMic());
+                        sendMessage(mTestId, TEST_ENDED, "Testing Completed");
+                        mTestsDone[mTestId] = true;
                     }
                 });
                 break;
@@ -703,19 +701,13 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
                 mTestThread = new Thread(new TestRunnable(TEST_NOISE) {
                     public void run() {
                         super.run();
-                        if (!mUsbMicConnected) {
-                            sendMessage(mTestId, TEST_MESSAGE,
-                                    "Testing Built in Microphone: Noise");
-                            mFreqAverageNoise.reset();
-                            mFreqAverageNoise.setCaptureType(VectorAverage.CAPTURE_TYPE_MAX);
-                            record(TEST_DURATION_NOISE_MS);
-                            sendMessage(mTestId, TEST_ENDED, "Testing Completed");
-                            mTestsDone[mTestId] = true;
-                        } else {
-                            sendMessage(mTestId, TEST_ENDED_ERROR,
-                                    "Please Unplug USB Microphone");
-                            mTestsDone[mTestId] = false;
-                        }
+                        sendMessage(mTestId, TEST_MESSAGE,
+                                "Testing Built in Microphone: Noise");
+                        mFreqAverageNoise.reset();
+                        mFreqAverageNoise.setCaptureType(VectorAverage.CAPTURE_TYPE_MAX);
+                        record(TEST_DURATION_NOISE_MS, getBuiltInMic());
+                        sendMessage(mTestId, TEST_ENDED, "Testing Completed");
+                        mTestsDone[mTestId] = true;
                     }
                 });
                 break;
@@ -730,7 +722,7 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
                             mFreqAverageUsbBackground.reset();
                             mFreqAverageUsbBackground.setCaptureType(
                                     VectorAverage.CAPTURE_TYPE_AVERAGE);
-                            record(TEST_DURATION_USB_BACKGROUND_MS);
+                            record(TEST_DURATION_USB_BACKGROUND_MS, getUsbMic());
                             sendMessage(mTestId, TEST_ENDED, "Testing Completed");
                             mTestsDone[mTestId] = true;
                         } else {
@@ -749,7 +741,7 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
                             sendMessage(mTestId, TEST_MESSAGE, "Testing USB Microphone: Noise");
                             mFreqAverageUsbNoise.reset();
                             mFreqAverageUsbNoise.setCaptureType(VectorAverage.CAPTURE_TYPE_MAX);
-                            record(TEST_DURATION_USB_NOISE_MS);
+                            record(TEST_DURATION_USB_NOISE_MS, getUsbMic());
                             sendMessage(mTestId, TEST_ENDED, "Testing Completed");
                             mTestsDone[mTestId] = true;
                         } else {
@@ -777,8 +769,24 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
             mUsbMicConnected =
                     UsbMicrophoneTester.getIsMicrophoneConnected(mContext);
         };
-        public void record(int durationMs) {
-            mSRecorder.startRecording();
+        public void record(int durationMs, AudioDeviceInfo mic) {
+            if (mic == null) {
+                Log.d(TAG, "Test id " + mTestId  +" no microphone found");
+            } else {
+                Log.d(
+                        TAG,
+                        "Test id "
+                                + mTestId
+                                + " using microphone "
+                                + mic.getType()
+                                + " with address "
+                                + mic.getAddress());
+            }
+            // Start recording.
+            if (!mSRecorder.startRecording(mic)) {
+                Log.e(TAG, "Failed to start recording.");
+                Thread.currentThread().interrupt();
+            }
             try {
                 Thread.sleep(durationMs);
             } catch (InterruptedException e) {
@@ -920,6 +928,11 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
      */
     private static final String SECTION_AUDIOFREQUENCYVOICERECOGNITION =
             "audio_frequency_voice_recognition";
+
+    private static final String KEY_BAND_SPECS_TONE = "band_specs_tone";
+    private static final String KEY_BAND_SPECS_MIC = "band_specs_mic";
+    private static final String KEY_BAND_SPECS_BACK = "band_specs_back";
+
     @Override
     public final String getReportSectionName() {
         return setTestNameSuffix(sCurrentDisplayMode, SECTION_AUDIOFREQUENCYVOICERECOGNITION);
@@ -950,6 +963,9 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
 
     @Override // PassFailButtons
     public void recordTestResults() {
+        recordBandSpecs(KEY_BAND_SPECS_TONE, mBandSpecsTone);
+        recordBandSpecs(KEY_BAND_SPECS_MIC, mBandSpecsMic);
+        recordBandSpecs(KEY_BAND_SPECS_BACK, mBandSpecsBack);
         getReportLog().submit();
     }
 

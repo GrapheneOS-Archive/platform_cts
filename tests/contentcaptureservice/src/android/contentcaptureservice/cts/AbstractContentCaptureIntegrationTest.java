@@ -54,6 +54,7 @@ import org.junit.rules.TestRule;
 import org.junit.runner.RunWith;
 import org.junit.runners.model.Statement;
 
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -102,6 +103,7 @@ public abstract class AbstractContentCaptureIntegrationTest {
                 } finally {
                     Log.v(mTag, "@mServiceDisablerRule: safelyDisableService()");
                     safelyDisableService();
+                    disableServiceWatcher();
                 }
             }
         };
@@ -110,12 +112,18 @@ public abstract class AbstractContentCaptureIntegrationTest {
     private void safelyDisableService() {
         try {
             resetService();
+        } catch (Throwable t) {
+            Log.e(TAG, "error disabling service", t);
+        }
+    }
 
+    private void disableServiceWatcher() {
+        try {
             if (mServiceWatcher != null) {
                 mServiceWatcher.waitOnDestroy();
             }
         } catch (Throwable t) {
-            Log.e(TAG, "error disabling service", t);
+            Log.e(TAG, "error disabling service watcher", t);
         }
     }
 
@@ -235,6 +243,27 @@ public abstract class AbstractContentCaptureIntegrationTest {
         setService(CtsContentCaptureService.SERVICE_NAME);
 
         mServiceWatcher.whitelist(whitelist);
+
+        return mServiceWatcher.waitOnCreate();
+    }
+
+    /**
+     * Sets {@link CtsContentCaptureService} as the service for the current user and waits until its
+     * created, then allowlist the CTS test package, and sets the enabled status for both versions
+     * of Content Capture API.
+     */
+    public CtsContentCaptureService enableService(
+            @Nullable Map<String, Integer> packageVersions,
+            @Nullable Map<ComponentName, Integer> activityVersions)
+            throws InterruptedException {
+        if (mServiceWatcher != null) {
+            throw new IllegalStateException("There Can Be Only One!");
+        }
+        mServiceWatcher = CtsContentCaptureService.setServiceWatcher();
+        setService(CtsContentCaptureService.SERVICE_NAME);
+
+        mServiceWatcher.whitelist(new Pair<>(toSet(MY_PACKAGE), /* whitelistedComponents= */ null));
+        mServiceWatcher.setContentCaptureVersions(packageVersions, activityVersions);
 
         return mServiceWatcher.waitOnCreate();
     }

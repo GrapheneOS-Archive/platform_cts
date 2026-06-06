@@ -20,8 +20,8 @@ import android.app.UiAutomation
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
 
 /**
- * When [UiAutomation.dropShellPermissionIdentity] is called, all previously adopted permissions
- * are cleared. This will also clear any previous permissions adopted with the [EnsureHasPermission]
+ * When [UiAutomation.dropShellPermissionIdentity] is called, all previously adopted permissions are
+ * cleared. This will also clear any previous permissions adopted with the [EnsureHasPermission]
  * annotation. When calling this method, [permissions] are adopted while executing [block].
  * Afterward, it restores the previously adopted permissions.
  */

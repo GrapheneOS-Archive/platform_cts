@@ -16,8 +16,6 @@
 
 package com.android.queryable.info;
 
-import android.os.Bundle;
-
 import java.util.Set;
 
 /**
@@ -26,7 +24,7 @@ import java.util.Set;
 public class ReceiverInfo extends ClassInfo {
 
     private final String mClassName;
-    private Set<Bundle> mMetadata;
+    private Set<MetadataInfo> mMetadata;
 
     public static Builder builder() {
         return new Builder();
@@ -40,7 +38,7 @@ public class ReceiverInfo extends ClassInfo {
         return mClassName;
     }
 
-    public Set<Bundle> metadata() {
+    public Set<MetadataInfo> metadata() {
         return mMetadata;
     }
 
@@ -57,7 +55,7 @@ public class ReceiverInfo extends ClassInfo {
         this.mClassName = receiverClassName;
     }
 
-    private ReceiverInfo(String name, Set<Bundle> metadata) {
+    private ReceiverInfo(String name, Set<MetadataInfo> metadata) {
         super(name);
         this.mClassName = name;
         this.mMetadata = metadata;
@@ -65,14 +63,14 @@ public class ReceiverInfo extends ClassInfo {
 
     public static final class Builder {
         String mClassName;
-        Set<Bundle> mMetadata;
+        Set<MetadataInfo> mMetadata;
 
         public Builder name(String name) {
             mClassName = name;
             return this;
         }
 
-        public Builder metadata(Set<Bundle> metadata) {
+        public Builder metadata(Set<MetadataInfo> metadata) {
             mMetadata = metadata;
             return this;
         }

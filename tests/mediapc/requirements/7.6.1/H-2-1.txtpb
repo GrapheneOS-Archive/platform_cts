@@ -12,35 +12,91 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "7.6.1/H-2-1"
+group: GROUP_HARDWARE
 name: "Memory"
-description: "Minimum memory available to the kernel as reported by ActivityManager.MemoryInfo.totalMemory"
-test_configs: {
-  key: ""
-  value: {
-    description: "Default test config"
-    proto_field_number: 75
+abbreviated_spec: "{{.available_memory_gib}} GiB available memory"
+description:
+  "Minimum memory available to the kernel as reported by "
+  "ActivityManager.MemoryInfo.totalMemory"
+specification:
+  "MUST have at least {{.available_memory_gib}} GiB available to the kernel as "
+  "reported by `android.app.ActivityManager.MemoryInfo`."
+specs {
+  key: 1
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_1
+    spec_values {
+      key: "available_memory_gib"
+      value {
+        double_value: 1.37
+      }
+    }
+    value_diff_explanation: "Template variable for available memory"
+    required_values {
+      key: "physical_memory_mb"
+      value {
+        long_value: 1400
+      }
+    }
   }
 }
-measurements: {
-  key: "physical_memory_mb"
-  value: {
-    description: "Physical memory in MiB as reported by ActivityManager.MemoryInfo.totalMemory."
-    comparison: COMPARISON_GREATER_THAN_OR_EQUAL
-    measurement_type: MEASUREMENT_TYPE_LONG
-    proto_field_number: 3
+specs {
+  key: 10
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_10
+    spec_values {
+      key: "available_memory_gib"
+      value {
+        double_value: 3.05
+      }
+    }
+    value_diff_explanation: "3200 / 1024"
+    required_values {
+      key: "physical_memory_mb"
+      value {
+        long_value: 3200
+      }
+    }
+  }
+}
+specs {
+  key: 20
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_20
+    spec_values {
+      key: "available_memory_gib"
+      value {
+        double_value: 5
+      }
+    }
+    value_diff_explanation: "5120 / 1024"
+    required_values {
+      key: "physical_memory_mb"
+      value {
+        double_value: 5120
+      }
+    }
   }
 }
 specs {
   key: 31
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_12
-    specification: "MUST have at least 6 GB of physical memory."
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_31
+    spec_values {
+      key: "available_memory_gib"
+      value {
+        double_value: 5
+      }
+    }
+    value_diff_explanation: "5120 / 1024"
+    required_values {
       key: "physical_memory_mb"
-      value: {
+      value {
         long_value: 5120
       }
     }
@@ -49,11 +105,17 @@ specs {
 specs {
   key: 33
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_13
-    specification: "MUST have at least 8 GB of physical memory."
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_33
+    spec_values {
+      key: "available_memory_gib"
+      value {
+        double_value: 6.64
+      }
+    }
+    value_diff_explanation: "6800 / 1024"
+    required_values {
       key: "physical_memory_mb"
-      value: {
+      value {
         long_value: 6800
       }
     }
@@ -62,11 +124,17 @@ specs {
 specs {
   key: 34
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_14
-    specification: "MUST have at least 8 GB of physical memory."
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_34
+    spec_values {
+      key: "available_memory_gib"
+      value {
+        double_value: 6.64
+      }
+    }
+    value_diff_explanation: "6800 / 1024"
+    required_values {
       key: "physical_memory_mb"
-      value: {
+      value {
         long_value: 6800
       }
     }
@@ -75,11 +143,17 @@ specs {
 specs {
   key: 35
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification: "MUST have at least 8 GB of physical memory, with at least 6.64 GB available to the kernel as reported by android.app.ActivityManager.MemoryInfo."
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_35
+    spec_values {
+      key: "available_memory_gib"
+      value {
+        double_value: 6.64
+      }
+    }
+    value_diff_explanation: "6800 / 1024"
+    required_values {
       key: "physical_memory_mb"
-      value: {
+      value {
         long_value: 6800
       }
     }
@@ -88,13 +162,37 @@ specs {
 specs {
   key: 37
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification: "MUST have at least 8 GB of physical memory, with at least 6.64 GB available to the kernel as reported by android.app.ActivityManager.MemoryInfo."
-    required_values: {
-      key: "physical_memory_mb"
-      value: {
-        long_value: 6800
+    mpc: MEDIA_PERFORMANCE_CLASS_37
+    spec_values {
+      key: "available_memory_gib"
+      value {
+        double_value: 8.0
       }
     }
+    value_diff_explanation: "Template variable for available memory"
+    required_values {
+      key: "physical_memory_mb"
+      value {
+        long_value: 8000
+      }
+    }
+  }
+}
+measurements {
+  key: "physical_memory_mb"
+  value {
+    description:
+      "Physical memory in MiB as reported by "
+      "ActivityManager.MemoryInfo.totalMemory."
+    measurement_type: MEASUREMENT_TYPE_LONG
+    comparison: COMPARISON_GREATER_THAN_OR_EQUAL
+    proto_field_number: 3
+  }
+}
+test_configs {
+  key: ""
+  value {
+    description: "Default test config"
+    proto_field_number: 75
   }
 }

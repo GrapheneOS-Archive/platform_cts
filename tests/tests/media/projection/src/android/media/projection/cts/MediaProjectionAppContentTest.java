@@ -23,6 +23,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import android.Manifest;
+import android.R;
 import android.app.Instrumentation;
 import android.app.Service;
 import android.content.ComponentName;
@@ -30,6 +31,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.graphics.Bitmap;
+import android.graphics.drawable.Icon;
 import android.media.cts.MediaProjectionRule;
 import android.media.projection.AppContentProjectionService;
 import android.media.projection.IAppContentProjectionCallback;
@@ -71,7 +73,8 @@ import java.util.concurrent.atomic.AtomicReference;
 @RequiresFlagsEnabled(Flags.FLAG_APP_CONTENT_SHARING)
 public class MediaProjectionAppContentTest {
 
-    private static final int THUMBNAIL_SIZE = 5;
+    private static final int THUMBNAIL_SIZE = 10;
+    private static final int ICON_SIZE = 5;
     private static final int TIMEOUT_MILLIS = 5000;
 
     @Rule
@@ -93,13 +96,21 @@ public class MediaProjectionAppContentTest {
         int width = 10;
         int height = 20;
         Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Icon icon = Icon.createWithResource(mContext, R.drawable.ic_info);
         String title = "title";
         int id = 1234;
-        MediaProjectionAppContent appContent = new MediaProjectionAppContent(bitmap, title, id);
+        MediaProjectionAppContent appContent =
+                new MediaProjectionAppContent.Builder(id)
+                        .setThumbnail(bitmap)
+                        .setTitle(title)
+                        .setIcon(icon)
+                        .build();
         assertThat(appContent.getId()).isEqualTo(id);
         assertThat(appContent.getTitle()).isEqualTo(title);
         assertThat(appContent.getThumbnail().getWidth()).isEqualTo(width);
         assertThat(appContent.getThumbnail().getHeight()).isEqualTo(height);
+        assertThat(appContent.getIcon()).isNotNull();
+        assertThat(appContent.getIcon().sameAs(icon)).isTrue();
         Parcel parcel = Parcel.obtain();
         appContent.writeToParcel(parcel, 0);
         parcel.setDataPosition(0);
@@ -109,6 +120,7 @@ public class MediaProjectionAppContentTest {
         assertThat(unparcel.getTitle()).isEqualTo(title);
         assertThat(unparcel.getThumbnail().getWidth()).isEqualTo(width);
         assertThat(unparcel.getThumbnail().getHeight()).isEqualTo(height);
+        assertThat(appContent.getIcon().sameAs(icon)).isTrue();
     }
 
     @Test
@@ -128,7 +140,7 @@ public class MediaProjectionAppContentTest {
                 true /* grantPermission */,
                 contentProjectionCallback -> {
                     contentProjectionCallback.onContentRequest(
-                            contentConsumer, THUMBNAIL_SIZE, THUMBNAIL_SIZE);
+                            contentConsumer, THUMBNAIL_SIZE, THUMBNAIL_SIZE, ICON_SIZE, ICON_SIZE);
                 });
         MediaProjectionAppContent[] appContents = appContentsRef.waitAndGet();
         assertThat(appContents).isNotNull();
@@ -156,12 +168,14 @@ public class MediaProjectionAppContentTest {
                 true /* grantPermission */,
                 contentProjectionCallback -> {
                     contentProjectionCallback.onContentRequest(
-                            contentConsumer, THUMBNAIL_SIZE, THUMBNAIL_SIZE);
+                            contentConsumer, THUMBNAIL_SIZE, THUMBNAIL_SIZE, ICON_SIZE, ICON_SIZE);
                 });
         appContentsRef.waitAndGet();
         assertThat(MediaProjectionAppContentService.sLastAppContentRequest).isNotNull();
         assertThat(MediaProjectionAppContentService.sLastAppContentRequest.getThumbnailSize())
                 .isEqualTo(new Size(THUMBNAIL_SIZE, THUMBNAIL_SIZE));
+        assertThat(MediaProjectionAppContentService.sLastAppContentRequest.getIconSize())
+                .isEqualTo(new Size(ICON_SIZE, ICON_SIZE));
     }
 
     @Test
@@ -170,7 +184,7 @@ public class MediaProjectionAppContentTest {
                 true /* grantPermission */,
                 contentProjectionCallback ->
                         contentProjectionCallback.onLoopbackProjectionStarted(
-                                new IAppContentProjectionSession.Default(), 0));
+                                createStubSession(), 0, false));
         assertThat(MediaProjectionAppContentService.sState)
                 .isEqualTo(MediaProjectionAppContentService.State.SESSION_STARTED);
     }
@@ -188,7 +202,8 @@ public class MediaProjectionAppContentTest {
         withServiceConnected(
                 true /* grantPermission */,
                 contentProjectionCallback -> {
-                    contentProjectionCallback.onLoopbackProjectionStarted(createStubSession(), 0);
+                    contentProjectionCallback.onLoopbackProjectionStarted(
+                            createStubSession(), 0, false);
                     contentProjectionCallback.onSessionStopped();
                 });
 
@@ -203,7 +218,8 @@ public class MediaProjectionAppContentTest {
         withServiceConnected(
                 true /* grantPermission */,
                 contentProjectionCallback -> {
-                    contentProjectionCallback.onLoopbackProjectionStarted(projectionSession, 0);
+                    contentProjectionCallback.onLoopbackProjectionStarted(
+                            projectionSession, 0, false);
                     MediaProjectionAppContentService.stopSession();
                 });
 
@@ -219,12 +235,12 @@ public class MediaProjectionAppContentTest {
                             SecurityException.class,
                             () ->
                                     contentProjectionCallback.onContentRequest(
-                                            new RemoteCallback(result -> {}), 0, 0));
+                                            new RemoteCallback(result -> {}), 0, 0, 0, 0));
                     Assert.expectThrows(
                             SecurityException.class,
                             () ->
                                     contentProjectionCallback.onLoopbackProjectionStarted(
-                                            createStubSession(), 0));
+                                            createStubSession(), 0, false));
                     Assert.expectThrows(
                             SecurityException.class,
                             contentProjectionCallback::onContentRequestCanceled);
@@ -233,6 +249,28 @@ public class MediaProjectionAppContentTest {
                 });
         assertThat(MediaProjectionAppContentService.sStartedSession).isNull();
         assertThat(MediaProjectionAppContentService.sStoppedSession).isNull();
+    }
+
+    @Test
+    public void isAudioRequested_returnsCorrectValue() throws Exception {
+        IAppContentProjectionSession projectionSession = mock(IAppContentProjectionSession.class);
+        withServiceConnected(
+                true /* grantPermission */,
+                contentProjectionCallback -> {
+                    contentProjectionCallback.onLoopbackProjectionStarted(
+                            projectionSession, 0, false);
+                    assertThat(MediaProjectionAppContentService.sStartedSession.isAudioRequested())
+                            .isFalse();
+                });
+
+        withServiceConnected(
+                true /* grantPermission */,
+                contentProjectionCallback -> {
+                    contentProjectionCallback.onLoopbackProjectionStarted(
+                            projectionSession, 1, true);
+                    assertThat(MediaProjectionAppContentService.sStartedSession.isAudioRequested())
+                            .isTrue();
+                });
     }
 
     private static IAppContentProjectionSession createStubSession() {
@@ -278,6 +316,11 @@ public class MediaProjectionAppContentTest {
                     callback.accept(contentProjectionCallback);
                 }
             } else {
+                // Make sure that we don't hold the shell permission at that point,
+                // otherwise we'll have the MANAGE_MEDIA_PROJECTION permission.
+                InstrumentationRegistry.getInstrumentation()
+                        .getUiAutomation()
+                        .dropShellPermissionIdentity();
                 callback.accept(contentProjectionCallback);
             }
         } finally {

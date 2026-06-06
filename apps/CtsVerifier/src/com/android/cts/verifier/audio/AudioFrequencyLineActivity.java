@@ -46,6 +46,8 @@ import com.android.cts.verifier.audio.wavelib.VectorAverage;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.Arrays;
+
 /**
  * Tests Audio Device roundtrip latency by using a loopback plug.
  */
@@ -452,6 +454,9 @@ public class AudioFrequencyLineActivity extends AudioFrequencyActivity implement
      */
     private static final String SECTION_AUDIOFREQUENCYLINE =
             "audio_frequency_line";
+
+    private static final String KEY_BAND_SPECS = "band_specs";
+
     @Override
     public final String getReportSectionName() {
         return setTestNameSuffix(sCurrentDisplayMode, SECTION_AUDIOFREQUENCYLINE);
@@ -482,6 +487,7 @@ public class AudioFrequencyLineActivity extends AudioFrequencyActivity implement
 
     @Override // PassFailButtons
     public void recordTestResults() {
+        recordBandSpecs(KEY_BAND_SPECS, bandSpecsArray);
         getReportLog().submit();
     }
 
@@ -633,10 +639,7 @@ public class AudioFrequencyLineActivity extends AudioFrequencyActivity implement
             DspBufferMath.set(mC, mData);
             mFftServer.fft(mC, 1);
 
-            double[] halfMagnitude = new double[mBlockSizeSamples / 2];
-            for (i = 0; i < mBlockSizeSamples / 2; i++) {
-                halfMagnitude[i] = Math.sqrt(mC.mReal[i] * mC.mReal[i] + mC.mImag[i] * mC.mImag[i]);
-            }
+            double[] halfMagnitude = estimateWhiteNoisePeak(mC, mWindow, mSamplingRate);
 
             mFreqAverageMain.setData(halfMagnitude, false); //average all of them!
 

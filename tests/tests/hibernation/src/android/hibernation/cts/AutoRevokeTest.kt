@@ -33,10 +33,11 @@ import android.os.Process
 import android.os.UserHandle
 import android.platform.test.annotations.AppModeFull
 import android.provider.DeviceConfig
+import android.provider.Settings
 import android.safetycenter.SafetyCenterIssue
 import android.safetycenter.SafetyCenterManager
 import android.view.accessibility.AccessibilityNodeInfo
-import androidx.test.InstrumentationRegistry
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.filters.FlakyTest
 import androidx.test.filters.SdkSuppress
 import androidx.test.runner.AndroidJUnit4
@@ -94,7 +95,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 @CddTest(requirements = ["3.5.2"])
 class AutoRevokeTest {
-    private val context: Context = InstrumentationRegistry.getTargetContext()
+    private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private val instrumentation: Instrumentation = InstrumentationRegistry.getInstrumentation()
 
     private val mPermissionControllerResources: Resources = context.createPackageContext(
@@ -125,7 +126,15 @@ class AutoRevokeTest {
         @JvmStatic
         @BeforeClass
         fun beforeAllTests() {
-            runBootCompleteReceiver(InstrumentationRegistry.getTargetContext(), LOG_TAG)
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val contentResolver = context.contentResolver
+            assumeTrue(
+                "User setup not complete",
+                Settings.Secure.getInt(
+                    contentResolver,
+                    Settings.Secure.USER_SETUP_COMPLETE, 0) != 0
+            )
+            runBootCompleteReceiver(context, LOG_TAG)
         }
     }
 
@@ -142,6 +151,8 @@ class AutoRevokeTest {
                 runShellCommandOrThrow("cmd statusbar collapse"),
                 equalTo(""))
         clearNotifications()
+        // Unplug battery to remove charging overlay
+        runShellCommandOrThrow("cmd battery unplug")
         // Wake up the device
         runShellCommandOrThrow("input keyevent KEYCODE_WAKEUP")
         if ("false".equals(runShellCommandOrThrow("cmd lock_settings get-disabled"))) {
@@ -167,6 +178,8 @@ class AutoRevokeTest {
 
     @After
     fun cleanUp() {
+        // Reset battery state so device charges normally
+        runShellCommandOrThrow("cmd battery reset")
         goBack()
     }
 
@@ -645,7 +658,7 @@ class AutoRevokeTest {
 
     private fun clickUninstallOk() {
         val uninstallSelector = if (hasFeatureWatch()) {
-                By.res(Pattern.compile(".*(button1|positive_button)"))
+                By.desc(Pattern.compile("OK|Confirm", Pattern.CASE_INSENSITIVE))
             } else {
                 // Text may be different depending on package uninstall UI and device config
                 // "Uninstall" text is flagged by new use_pia_v2 flag in package manager
@@ -692,12 +705,16 @@ class AutoRevokeTest {
     }
 
     private fun goToPermissions(packageName: String = supportedAppPackageName) {
-        context.startActivity(Intent(ACTION_AUTO_REVOKE_PERMISSIONS)
+        val intent = Intent(ACTION_AUTO_REVOKE_PERMISSIONS)
                 .setData(Uri.fromParts("package", packageName, null))
                 .addFlags(FLAG_ACTIVITY_NEW_TASK)
-                .addFlags(FLAG_ACTIVITY_CLEAR_TASK))
+                .addFlags(FLAG_ACTIVITY_CLEAR_TASK)
+        val options = android.app.ActivityOptions.makeBasic()
+        options.setLaunchWindowingMode(1) // Fullscreen
+        context.startActivity(intent, options.toBundle())
 
         waitForIdle()
+        runShellCommandOrThrow("input keyevent KEYCODE_WAKEUP")
         scrollToLabel("Permissions")
 
         click("Permissions")
@@ -818,7 +835,7 @@ fun assertPermission(packageName: String, permissionName: String, state: Int) {
             assertEquals(
                     permissionStateToString(state),
                     permissionStateToString(
-                            InstrumentationRegistry.getTargetContext()
+                            InstrumentationRegistry.getInstrumentation().targetContext
                                     .packageManager
                                     .checkPermission(permissionName, packageName)))
         }

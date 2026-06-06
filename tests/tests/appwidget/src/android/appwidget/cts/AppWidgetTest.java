@@ -59,18 +59,22 @@ import android.os.SystemClock;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.DesktopTest;
 import android.platform.test.annotations.AppModeInstant;
+import android.platform.test.annotations.DesktopTest;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.DeviceConfig;
+import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.widget.RemoteViews;
 
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.DeviceConfigStateHelper;
+import com.android.compatibility.common.util.SettingsStateKeeperRule;
+import com.android.compatibility.common.util.SettingsStateManager;
+import com.android.compatibility.common.util.UserSettings;
 
 import org.hamcrest.BaseMatcher;
 import org.hamcrest.Description;
@@ -84,6 +88,7 @@ import org.mockito.invocation.InvocationOnMock;
 import org.mockito.stubbing.Answer;
 
 import java.time.Duration;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -98,11 +103,21 @@ public class AppWidgetTest extends AppWidgetTestCase {
     @Rule(order = 0)
     public final CheckFlagsRule checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
+    @Rule(order = 1)
+    public final SettingsStateKeeperRule fontScaleRule = new SettingsStateKeeperRule(
+        getInstrumentation().getTargetContext(), UserSettings.Namespace.SYSTEM,
+        Settings.System.FONT_SCALE
+    );
+
     private static final long OPERATION_TIMEOUT = 20 * 1000; // 20 sec
 
     private final Object mLock = new Object();
     private final DeviceConfigStateHelper mDeviceConfigStateHelper = new DeviceConfigStateHelper(
             DeviceConfig.NAMESPACE_SYSTEMUI);
+    private final SettingsStateManager mFontScale = new SettingsStateManager(
+        getInstrumentation().getTargetContext(), UserSettings.Namespace.SYSTEM,
+        Settings.System.FONT_SCALE
+    );
 
     @Before
     public void setUpDexmaker() throws Exception {
@@ -1625,6 +1640,101 @@ public class AppWidgetTest extends AppWidgetTestCase {
         }
     }
 
+    @AppModeFull(reason = "Instant apps cannot provide or host app widgets")
+    @Test
+    public void testFontScaleChange() throws Exception {
+        final Context context = getInstrumentation().getTargetContext();
+        final AppWidgetHost host = new AppWidgetHost(context, 0);
+        // Delete host to clear up any old ones.
+        host.deleteHost();
+        host.startListening();
+        try {
+            // Configure the provider behavior.
+            final AtomicInteger invocationCounter = new AtomicInteger();
+            FirstAppWidgetProvider.setCallbacks(createAppWidgetProviderCallbacks(
+                invocationCounter));
+
+            // Bind an instance of the widget
+            grantBindAppWidgetPermission();
+            final AppWidgetProviderInfo provider = getFirstAppWidgetProviderInfo();
+            final int appWidgetId = host.allocateAppWidgetId();
+            getAppWidgetManager().bindAppWidgetIdIfAllowed(appWidgetId,
+                provider.getProfile(), provider.provider, null);
+
+            // Wait for onEnabled and onUpdate
+            waitForCallCount(invocationCounter, 2);
+
+            // Change the font scale
+            final float currentScale = Float.parseFloat(mFontScale.get());
+            final float newScale = currentScale + 0.5f;
+            mFontScale.set(String.format("%.1f", newScale));
+
+            // Wait for onUpdate
+            waitForCallCount(invocationCounter, 3);
+        } finally {
+            FirstAppWidgetProvider.setCallbacks(null);
+            host.deleteHost();
+            revokeBindAppWidgetPermission();
+        }
+    }
+
+    @AppModeFull(reason = "Instant apps cannot provide or host app widgets")
+    @Test
+    public void testWidgetRemovalOnAllocate() throws Exception {
+        grantBindAppWidgetPermission();
+        AppWidgetHost host = new AppWidgetHost(getInstrumentation().getTargetContext(), 0);
+        host.deleteHost();
+        host.startListening();
+
+        try {
+            final AppWidgetProviderInfo provider = getFirstAppWidgetProviderInfo();
+            final AtomicInteger invocationCounter = new AtomicInteger();
+            AppWidgetProviderCallbacks callbacks =
+                    createAppWidgetProviderCallbacks(
+                            invocationCounter);
+            // Track calls to AppWidgetProvider.onDeleted.
+            final ArrayDeque<Integer> removedIds = new ArrayDeque<>();
+            doAnswer((Answer<Void>) invocation -> {
+                int[] deleted = invocation.getArgument(1);
+                for (int i : deleted) {
+                    removedIds.addLast(i);
+                }
+                synchronized (mLock) {
+                    invocationCounter.incrementAndGet();
+                    mLock.notifyAll();
+                }
+                return null;
+            }).when(callbacks).onDeleted(any(Context.class), any(int[].class));
+            FirstAppWidgetProvider.setCallbacks(callbacks);
+
+            // Bind 200 widgets, the maximum allowed per host by AppWidgetServiceImpl.
+            final ArrayDeque<Integer> widgetIds = new ArrayDeque<>();
+            for (int i = 0; i < 200; i++) {
+                final int appWidgetId = host.allocateAppWidgetId();
+                final boolean result = getAppWidgetManager().bindAppWidgetIdIfAllowed(appWidgetId,
+                        provider.getProfile(), provider.provider, null);
+                assertThat(result).isTrue();
+                widgetIds.addLast(appWidgetId);
+            }
+            // 1 onEnabled + 200 onUpdate calls
+            waitForCallCount(invocationCounter, 201);
+            assertThat(removedIds).isEmpty();
+
+            // Each additional allocation should trigger the removal of the oldest widget.
+            for (int i = 0; i < 10; i++) {
+                final int appWidgetId = host.allocateAppWidgetId();
+                waitForCallCount(invocationCounter, 202 + i);
+                assertThat(removedIds.getLast()).isEqualTo(widgetIds.removeFirst());
+                widgetIds.addLast(appWidgetId);
+                // getAppWidgetIds should not return the removed widget.
+                assertThat(host.getAppWidgetIds()).asList().containsExactlyElementsIn(widgetIds);
+            }
+        } finally {
+            host.deleteHost();
+            revokeBindAppWidgetPermission();
+        }
+    }
+
     private void setGeneratedPreviewRateLimit(long resetIntervalMs, int maxCallsPerInterval) {
         final DeviceConfig.Properties props = new DeviceConfig.Properties.Builder(
                 DeviceConfig.NAMESPACE_SYSTEMUI)
@@ -1641,7 +1751,8 @@ public class AppWidgetTest extends AppWidgetTestCase {
                 final long elapsedTimeMillis = SystemClock.uptimeMillis() - startTimeMillis;
                 final long remainingTimeMillis = OPERATION_TIMEOUT - elapsedTimeMillis;
                 if (remainingTimeMillis <= 0) {
-                    fail("Did not get expected call");
+                    fail(String.format("Did not get expected call; counter=%d, expectedCount=%d",
+                            counter.get(), expectedCount));
                 }
                 try {
                     mLock.wait(remainingTimeMillis);

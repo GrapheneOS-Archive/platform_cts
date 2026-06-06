@@ -79,6 +79,7 @@ public class MockInCallService extends InCallService {
         public void onCallEndpointChanged(CallEndpoint callEndpoint) {}
         public void onAvailableCallEndpointsChanged(List<CallEndpoint> availableEndpoints) {}
         public void onMuteStateChanged(boolean isMuted) {}
+        public void onCallEndpointRequested(CallEndpoint callEndpoint) {}
 
         final public MockInCallService getService() {
             return mService;
@@ -360,6 +361,14 @@ public class MockInCallService extends InCallService {
     }
 
     @Override
+    public void onCallEndpointRequested(CallEndpoint callEndpoint) {
+        super.onCallEndpointRequested(callEndpoint);
+        for (InCallServiceCallbacks callback : getCallbacks()) {
+            callback.onCallEndpointRequested(callEndpoint);
+        }
+    }
+
+    @Override
     public void onSilenceRinger(){
         super.onSilenceRinger();
         for (InCallServiceCallbacks callback : getCallbacks()) {
@@ -397,7 +406,7 @@ public class MockInCallService extends InCallService {
 
     public Call getCallWithId(String id) {
         for (Call call : sCalls) {
-            if (call.getDetails().getTelecomCallId().equals(id)) {
+            if (call.getDetails().getId().equals(id)) {
                 return call;
             }
         }

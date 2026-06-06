@@ -12,33 +12,23 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "5.12/H-1-3"
+group: GROUP_MEDIA
 name: "Ext Yuv Target"
+abbreviated_spec: "EXT_YUV_target support for 8 and 10-bit YUV textures"
 description: "YUV texture sampling"
-test_configs: {
-  key: ""
-  value: {
-    description: "Default test config"
-    proto_field_number: 38
-  }
-}
-measurements: {
-  key: "ext_yuv_target_supported"
-  value: {
-    description: "Is EXT_YUV_target supported."
-    measurement_type: MEASUREMENT_TYPE_BOOL
-    comparison: COMPARISON_EQUAL
-    proto_field_number: 3
-  }
-}
+specification:
+  "MUST advertise support for the EXT_YUV_target extension to sample from "
+  "YUV textures in both 8 and 10-bits."
 specs {
   key: 34
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_14
-    specification: "MUST advertise support for the EXT_YUV_target extension to sample from YUV textures in both 8 and 10-bits."
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_34
+    required_values {
       key: "ext_yuv_target_supported"
       value {
         bool_value: true
@@ -49,9 +39,8 @@ specs {
 specs {
   key: 35
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification: "same"
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_35
+    required_values {
       key: "ext_yuv_target_supported"
       value {
         bool_value: true
@@ -62,13 +51,28 @@ specs {
 specs {
   key: 37
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification: "same"
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_37
+    required_values {
       key: "ext_yuv_target_supported"
       value {
         bool_value: true
       }
     }
+  }
+}
+measurements {
+  key: "ext_yuv_target_supported"
+  value {
+    description: "Is EXT_YUV_target supported."
+    measurement_type: MEASUREMENT_TYPE_BOOL
+    comparison: COMPARISON_EQUAL
+    proto_field_number: 3
+  }
+}
+test_configs {
+  key: ""
+  value {
+    description: "Default test config"
+    proto_field_number: 38
   }
 }

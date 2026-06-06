@@ -64,9 +64,7 @@ CV2_LINE_THICKNESS = 3  # line thickness for drawing on images
 CV2_BLACK = (0, 0, 0)
 CV2_BLUE = (0, 0, 255)
 CV2_RED = (255, 0, 0)  # color in cv2 to draw lines
-CV2_RED_NORM = tuple(numpy.array(CV2_RED) / 255)
 CV2_GREEN = (0, 255, 0)
-CV2_GREEN_NORM = tuple(numpy.array(CV2_GREEN) / 255)
 CV2_WHITE = (255, 255, 255)
 CV2_YELLOW = (255, 255, 0)
 CV2_THRESHOLD_BLOCK_SIZE = 11
@@ -198,7 +196,7 @@ def find_opencv_faces(img, scale_factor, min_neighbors):
   """Finds face rectangles with openCV.
 
   Args:
-    img: numpy array; 3-D RBG image with [0,1] values
+    img: numpy uint8 array; 3-D RGB image with [0, 255] values
     scale_factor: float, specifies how much image size is reduced at each scale
     min_neighbors: int, specifies minimum number of neighbors to keep rectangle
   Returns:
@@ -207,8 +205,7 @@ def find_opencv_faces(img, scale_factor, min_neighbors):
   # prep opencv
   opencv_haarcascade_file = _load_opencv_haarcascade_file()
   face_cascade = cv2.CascadeClassifier(opencv_haarcascade_file)
-  img_uint8 = image_processing_utils.convert_image_to_uint8(img)
-  img_gray = cv2.cvtColor(img_uint8, cv2.COLOR_RGB2GRAY)
+  img_gray = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
 
   # find face rectangles with opencv
   faces_opencv = face_cascade.detectMultiScale(
@@ -330,11 +327,11 @@ class Chart(object):
     """
     req = capture_request_utils.auto_capture_request()
     cap_chart = capture_request_utils.stationary_lens_capture(cam, req, fmt)
-    img_3a = image_processing_utils.convert_capture_to_rgb_image(
+    img_3a = image_processing_utils.convert_capture_to_rgb_uint8_image(
         cap_chart, props)
     img_3a = image_processing_utils.rotate_img_per_argv(img_3a)
     af_scene_name = os.path.join(log_path, 'af_scene.jpg')
-    image_processing_utils.write_image(img_3a, af_scene_name)
+    image_processing_utils.write_uint8_image(img_3a, af_scene_name)
     template = cv2.imread(self._file, cv2.IMREAD_ANYDEPTH)
     if rotation is not None:
       logging.debug('Rotating template by %d degrees', rotation)
@@ -394,9 +391,8 @@ class Chart(object):
                   scale_start, scale_stop, scale_step)
     logging.debug('Used offset of %.3f to include stop value.', offset)
     max_match = []
-    # convert [0.0, 1.0] image to [0, 255] and then grayscale
-    scene_uint8 = image_processing_utils.convert_image_to_uint8(scene)
-    scene_gray = image_processing_utils.convert_rgb_to_grayscale(scene_uint8)
+    # convert RGB image to grayscale
+    scene_gray = image_processing_utils.convert_rgb_to_grayscale(scene)
 
     # find scene
     logging.debug('Finding chart in scene...')
@@ -443,8 +439,8 @@ class Chart(object):
       self.xnorm = (top_left[0]) / scene.shape[1]
       self.ynorm = (top_left[1]) / scene.shape[0]
       patch = image_processing_utils.get_image_patch(
-          scene_uint8, self.xnorm, self.ynorm, self.wnorm, self.hnorm) / 255
-      image_processing_utils.write_image(
+          scene, self.xnorm, self.ynorm, self.wnorm, self.hnorm)
+      image_processing_utils.write_uint8_image(
           patch, os.path.join(log_path, 'template_scene.jpg'))
 
 
@@ -503,7 +499,7 @@ def find_circle(img, img_name, min_area, color, use_adaptive_threshold=False):
   """Find the circle in the test image.
 
   Args:
-    img: numpy image array in RGB, with pixel values in [0,255].
+    img: numpy uint8 image array in RGB, with pixel values in [0,255].
     img_name: string with image info of format and size.
     min_area: float of minimum area of circle to find
     color: int of [0 or 255] 0 is black, 255 is white
@@ -521,7 +517,7 @@ def find_circle(img, img_name, min_area, color, use_adaptive_threshold=False):
 
   # convert to gray-scale image and binarize using adaptive/global threshold
   if use_adaptive_threshold:
-    img_gray = cv2.cvtColor(img.astype(numpy.uint8), cv2.COLOR_BGR2GRAY)
+    img_gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     img_bw = cv2.adaptiveThreshold(img_gray, 255, cv2.ADAPTIVE_THRESH_MEAN_C,
                                    cv2.THRESH_BINARY, CV2_THRESHOLD_BLOCK_SIZE,
                                    CV2_THRESHOLD_CONSTANT)
@@ -641,7 +637,7 @@ def find_circle(img, img_name, min_area, color, use_adaptive_threshold=False):
           break
 
   if num_circles == 0:
-    image_processing_utils.write_image(img/255, img_name, True)
+    image_processing_utils.write_uint8_image(img, img_name, apply_gamma=True)
     if not use_adaptive_threshold:
       return find_circle(
           img, img_name, min_area, color, use_adaptive_threshold=True)
@@ -650,12 +646,12 @@ def find_circle(img, img_name, min_area, color, use_adaptive_threshold=False):
                            'Please take pictures according to instructions.')
 
   if num_circles > 1:
-    image_processing_utils.write_image(img/255, img_name, True)
+    image_processing_utils.write_uint8_image(img, img_name, apply_gamma=True)
     cv2.drawContours(img, circle_contours, -1, CV2_RED,
                      CV2_LINE_THICKNESS)
     img_name_parts = img_name.split('.')
-    image_processing_utils.write_image(
-        img/255, f'{img_name_parts[0]}_contours.{img_name_parts[1]}', True)
+    image_processing_utils.write_uint8_image(
+        img, f'{img_name_parts[0]}_contours.{img_name_parts[1]}', apply_gamma=True)
     if not use_adaptive_threshold:
       return find_circle(
           img, img_name, min_area, color, use_adaptive_threshold=True)
@@ -674,7 +670,7 @@ def append_circle_center_to_img(circle, img, img_name, save_img=True):
 
   Args:
     circle: dict with circle location vals.
-    img: numpy float image array in RGB, with pixel values in [0,255].
+    img: numpy uint8 image array in RGB, with pixel values in [0,255].
     img_name: string with image info of format and size.
     save_img: optional boolean to not save image
   """
@@ -720,7 +716,7 @@ def append_circle_center_to_img(circle, img, img_name, save_img=True):
   cv2.putText(img, 'image center', (text_imgct_x, text_imgct_y),
               cv2.FONT_HERSHEY_SIMPLEX, font_size, CV2_RED, line_width)
   if save_img:
-    image_processing_utils.write_image(img/255, img_name, True)  # [0, 1] values
+    image_processing_utils.write_uint8_image(img, img_name, apply_gamma=True)
 
 
 def is_circle_cropped(circle, size):
@@ -748,7 +744,7 @@ def find_white_square(img, min_area):
   """Find the white square in the test image.
 
   Args:
-    img: numpy image array in RGB, with pixel values in [0,255].
+    img: numpy uint8 image array in RGB, with pixel values in [0,255].
     min_area: float of minimum area of circle to find
 
   Returns:
@@ -839,10 +835,8 @@ def get_angle(input_img):
   # Creates copy of image to avoid modifying original.
   img = numpy.array(input_img, copy=True)
 
-  # Scale pixel values from 0-1 to 0-255
-  img_uint8 = image_processing_utils.convert_image_to_uint8(img)
   img_thresh = cv2.adaptiveThreshold(
-      img_uint8, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY, 201, 2)
+      img, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY, 201, 2)
 
   # Find all contours.
   contours = find_all_contours(img_thresh)
@@ -954,17 +948,27 @@ def eliminate_duplicate_centers(coordinates_list):
     non_duplicate_list: list; coordinates of face rectangles' centers
     without duplicates on the same face
   """
-  output = set()
+  if not coordinates_list:
+    return []
 
-  for _, xy1 in enumerate(coordinates_list):
-    for _, xy2 in enumerate(coordinates_list):
-      if scipy.spatial.distance.euclidean(xy1, xy2) < FACE_MIN_CENTER_DELTA:
-        continue
-      if xy1 not in output:
-        output.add(xy1)
-      else:
-        output.add(xy2)
-  return list(output)
+  non_duplicate_list = []
+  for center1 in coordinates_list:
+    center1 = (int(center1[0]), int(center1[1]))
+    is_duplicate = False
+    for center2 in non_duplicate_list:
+      distance = scipy.spatial.distance.euclidean(center1, center2)
+      if distance < FACE_MIN_CENTER_DELTA:
+        is_duplicate = True
+        logging.debug('Center %s is a duplicate of %s (distance: %.2f)',
+                      center1, center2, distance)
+        break
+    if not is_duplicate:
+        non_duplicate_list.append(center1)
+
+  if len(coordinates_list) != len(non_duplicate_list):
+      logging.debug('Eliminated %d duplicate face centers',
+                    len(coordinates_list) - len(non_duplicate_list))
+  return non_duplicate_list
 
 
 def match_face_locations(faces_cropped, faces_opencv, img, img_name):
@@ -977,7 +981,7 @@ def match_face_locations(faces_cropped, faces_opencv, img, img_name):
   Args:
     faces_cropped: list of lists with (l, r, t, b) for each face.
     faces_opencv: list of lists with (x, y, w, h) for each face.
-    img: numpy [0, 1] image array
+    img: numpy uint8 [0, 255] image array
     img_name: text string with path to image file
   """
   # turn faces_opencv into list of center locations
@@ -986,30 +990,30 @@ def match_face_locations(faces_cropped, faces_opencv, img, img_name):
       ((l+r)//2, (t+b)//2) for (l, r, t, b) in faces_cropped]
   faces_opencv_center.sort(key=lambda t: [t[1], t[0]])
   cropped_faces_centers.sort(key=lambda t: [t[1], t[0]])
-  logging.debug('cropped face centers: %s', str(cropped_faces_centers))
-  logging.debug('opencv face center: %s', str(faces_opencv_center))
+  logging.debug('Cropped face centers: %s', str(cropped_faces_centers))
+  logging.debug('Opencv face center: %s', str(faces_opencv_center))
   faces_opencv_centers = []
   num_centers_aligned = 0
 
   # eliminate duplicate openCV face rectangles' centers the same face
   faces_opencv_centers = eliminate_duplicate_centers(faces_opencv_center)
-  logging.debug('opencv face centers: %s', str(faces_opencv_centers))
+  logging.debug('Opencv face centers: %s', str(faces_opencv_centers))
 
   for (x, y) in faces_opencv_centers:
     for (x1, y1) in cropped_faces_centers:
       centers_dist = math.hypot(x-x1, y-y1)
       if centers_dist < FACE_CENTER_MIN_LOGGING_DIST:
-        logging.debug('centers_dist: %.3f', centers_dist)
+        logging.debug('Centers_dist: %.3f', centers_dist)
       if (abs(x-x1) < FACE_CENTER_MATCH_TOL_X and
           abs(y-y1) < FACE_CENTER_MATCH_TOL_Y):
         num_centers_aligned += 1
 
   # If test failed, save image with green AND OpenCV red rectangles
-  image_processing_utils.write_image(img, img_name)
+  image_processing_utils.write_uint8_image(img, img_name)
   if num_centers_aligned < FACES_ALIGNED_MIN_NUM:
     for (x, y, w, h) in faces_opencv:
-      cv2.rectangle(img, (x, y), (x+w, y+h), CV2_RED_NORM, 2)
-      image_processing_utils.write_image(img, img_name)
+      cv2.rectangle(img, (x, y), (x+w, y+h), CV2_RED, 2)
+      image_processing_utils.write_uint8_image(img, img_name)
       logging.debug('centered: %s', str(num_centers_aligned))
     raise AssertionError(f'Face rectangles in wrong location(s)!. '
                          f'Found {num_centers_aligned} rectangles near cropped '
@@ -1020,7 +1024,7 @@ def draw_green_boxes_around_faces(img, faces_cropped, img_name):
   """Correct face rectangles for sensor crop.
 
   Args:
-    img: numpy [0, 1] image array
+    img: numpy uint8 [0, 255] image array
     faces_cropped: list of lists with (l, r, t, b) for each face
     img_name: text string with path to image file
   Returns:
@@ -1028,8 +1032,8 @@ def draw_green_boxes_around_faces(img, faces_cropped, img_name):
   """
   # draw boxes around faces in green and save image
   for (l, r, t, b) in faces_cropped:
-    cv2.rectangle(img, (l, t), (r, b), CV2_GREEN_NORM, 2)
-  image_processing_utils.write_image(img, img_name)
+    cv2.rectangle(img, (l, t), (r, b), CV2_GREEN, 2)
+  image_processing_utils.write_uint8_image(img, img_name)
 
 
 def version_agnostic_detect_markers(image):
@@ -1078,7 +1082,6 @@ def find_aruco_markers(
   """
   corners, ids, rejected_params = version_agnostic_detect_markers(input_img)
   ids = [] if ids is None else ids
-  normalized_input_img = input_img / CH_FULL_SCALE
   if len(ids) >= aruco_marker_count:
     logging.debug(
         'Expected at least %d ArUco markers detected with original image. '
@@ -1087,7 +1090,7 @@ def find_aruco_markers(
     )
     cv2.aruco.drawDetectedMarkers(input_img, corners, ids)
     if save_images:
-      image_processing_utils.write_image(normalized_input_img, output_img_path)
+      image_processing_utils.write_uint8_image(input_img, output_img_path)
   # Try with high-contrast greyscale to see if more markers are detected
   logging.debug('Trying ArUco marker detection with greyscale image.')
   bw_img = convert_image_to_high_contrast_black_white(input_img)
@@ -1101,12 +1104,12 @@ def find_aruco_markers(
     ids, corners, rejected_params = bw_ids, bw_corners, bw_rejected_params
     cv2.aruco.drawDetectedMarkers(bw_img, corners, ids)
     if save_images:
-      image_processing_utils.write_image(
-          bw_img / CH_FULL_SCALE, output_img_path)
+      image_processing_utils.write_uint8_image(
+          bw_img, output_img_path)
   # Handle case where not enough markers are not found
   if len(ids) < aruco_marker_count:
     if save_images:
-      image_processing_utils.write_image(normalized_input_img, output_img_path)
+      image_processing_utils.write_uint8_image(input_img, output_img_path)
     raise AssertionError('Not enough markers detected. Check setup & scene. '
                          f'Found: {len(ids)}, Expected: {aruco_marker_count}.')
   # Log and save results
@@ -1117,7 +1120,7 @@ def find_aruco_markers(
 
 
 def get_patch_from_aruco_markers(
-    input_img, aruco_marker_corners, aruco_marker_ids):
+    input_img, aruco_marker_corners, aruco_marker_ids, use_outer_corner=False):
   """Returns the rectangle patch from the aruco marker corners.
 
   Note: Refer to image used in scene7 for ArUco markers location.
@@ -1129,6 +1132,8 @@ def get_patch_from_aruco_markers(
       opencv_processing_utils.find_aruco_markers
     aruco_marker_ids: array of ids of aruco markers detected by
       opencv_processing_utils.find_aruco_markers
+    use_outer_corner: optional bool to use the outer corner of the rectangle
+      patch
   Returns:
     Numpy float image array of the rectangle patch
   """
@@ -1136,13 +1141,14 @@ def get_patch_from_aruco_markers(
   for corner, marker_id in zip(aruco_marker_corners, aruco_marker_ids):
     corner = corner.reshape(4, 2)  # opencv returns 3D array
     index = marker_id[0]
-    # Roll the array 4x to align with the coordinates of the corner adjacent
-    # to the corner of the rectangle
-    # Marker id: 0 => index 2 coordinates
-    # Marker id: 1 => index 3 coordinates
-    # Marker id: 2 => index 0 coordinates
-    # Marker id: 3 => index 1 coordinates
-    corner = numpy.roll(corner, 4)
+    if not use_outer_corner:
+      # Roll the array 4x to align with the coordinates of the corner adjacent
+      # to the corner of the rectangle
+      # Marker id: 0 => index 2 coordinates
+      # Marker id: 1 => index 3 coordinates
+      # Marker id: 2 => index 0 coordinates
+      # Marker id: 3 => index 1 coordinates
+      corner = numpy.roll(corner, 4)
 
     outer_rect_coordinates[index] = tuple(corner[index])
 
@@ -1166,7 +1172,7 @@ def get_patch_from_aruco_markers(
                          f'red_green_y_diff: {red_green_y_diff} '
                          f'Expected {IMAGE_ROTATION_THRESHOLD}')
   cv2.rectangle(input_img, red_corner, gray_corner,
-                CV2_RED_NORM, CV2_LINE_THICKNESS)
+                CV2_RED, CV2_LINE_THICKNESS)
   return input_img[red_corner[1]:gray_corner[1],
                    red_corner[0]:gray_corner[0]].copy()
 
@@ -1224,10 +1230,98 @@ def get_chart_boundary_from_aruco_markers(
       input_img,
       (top_x + rect_w * 3, top_y), bottom_right,
       CV2_YELLOW, CV2_LINE_THICKNESS)
-  image_processing_utils.write_image(input_img/255, output_img_path)
+  image_processing_utils.write_uint8_image(input_img, output_img_path)
   logging.debug('ArUco marker top_left: %s', top_left)
   logging.debug('ArUco marker bottom_right: %s', bottom_right)
   return top_left, top_right, bottom_right, bottom_left
+
+
+def get_outer_boundary_from_aruco_markers(aruco_marker_corners):
+  """Calculates the bounding box encompassing all detected ArUco markers.
+
+  Args:
+    aruco_marker_corners: array of aruco marker corner coordinates detected by
+    opencv_processing_utils.find_aruco_markers.
+
+  Returns:
+    coordinates of the outer boundary of the aruco markers.
+    - tl: tuple; Top-Left aruco marker corner coordinates in pixel.
+    - tr: tuple; Top-Right aruco marker corner coordinates in pixel.
+    - br: tuple; Bottom-Right aruco marker corner coordinates in pixel.
+    - bl: tuple; Bottom-Left aruco marker corner coordinates in pixel.
+
+  Raises:
+    ValueError: If aruco_marker_corners is empty or contains no points.
+  """
+  if not aruco_marker_corners:
+    raise ValueError(
+        'No ArUco markers detected (aruco_marker_corners is empty).')
+
+  all_points = []
+  for marker_corners in aruco_marker_corners:
+    if marker_corners is not None and marker_corners.size > 0:
+      # Reshape opencv 3D array to 4x2
+      all_points.extend(marker_corners.reshape(4, 2))
+
+  if not all_points:
+    raise ValueError('No corner points found within the detected markers.')
+
+  all_points = numpy.array(all_points)
+
+  # Find the min and max x and y coordinates across all points
+  min_x = numpy.min(all_points[:, 0])
+  max_x = numpy.max(all_points[:, 0])
+  min_y = numpy.min(all_points[:, 1])
+  max_y = numpy.max(all_points[:, 1])
+
+  # Define the four corners of the outer axis-aligned bounding box
+  tl = (min_x, min_y)
+  tr = (max_x, min_y)
+  br = (max_x, max_y)
+  bl = (min_x, max_y)
+
+  return tl, tr, br, bl
+
+
+def get_chart_boundary_scene3(cap, num_aruco_markers, name_with_log_path):
+  """Return chart patch based on ArUco marker location in the first frame.
+
+  Args:
+    cap: Capture image
+    num_aruco_markers: Number of ArUco markers expected in the scene.
+    name_with_log_path: Path to save the chart image
+
+  Returns:
+    patch_x: Normalized x coordinate of the chart patch
+    patch_y: Normalized y coordinate of the chart patch
+    patch_w: Normalized width of the chart patch
+    patch_h: Normalized height of the chart patch
+  """
+  img = image_processing_utils.convert_capture_to_rgb_uint8_image(cap)
+  image_processing_utils.write_uint8_image(
+      img, f'{name_with_log_path}_capture_for_aruco_detection.jpg')
+  img_bgr = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
+  corners, _, _ = find_aruco_markers(
+      img_bgr, f'{name_with_log_path}_aruco.jpg',
+      num_aruco_markers, save_images=False)
+  tl, tr, br, bl = (get_outer_boundary_from_aruco_markers(corners))
+  img_h, img_w = img_bgr.shape[:2]
+
+  # Find min/max pixel coordinates
+  all_x = [tl[0], tr[0], br[0], bl[0]]
+  all_y = [tl[1], tr[1], br[1], bl[1]]
+  min_x = min(all_x)
+  max_x = max(all_x)
+  min_y = min(all_y)
+  max_y = max(all_y)
+
+  # Normalize coordinates
+  patch_x = min_x / img_w
+  patch_y = min_y / img_h
+  patch_w = (max_x - min_x) / img_w
+  patch_h = (max_y - min_y) / img_h
+
+  return patch_x, patch_y, patch_w, patch_h
 
 
 def get_aruco_center(corners):
@@ -1323,41 +1417,19 @@ def mark_zoom_images_to_video(out, image_paths, test_data):
 
 
 def define_metering_rectangle_values(
-    props, top_left, top_right, bottom_right, bottom_left, w, h):
+    top_left, bottom_right, w, h):
   """Find normalized values of coordinates and return 4 metering rects.
 
   Args:
-    props: dict; camera properties object.
     top_left: coordinates; defined by aruco markers for targeted image.
-    top_right: coordinates; defined by aruco markers for targeted image.
     bottom_right: coordinates; defined by aruco markers for targeted image.
-    bottom_left: coordinates; defined by aruco markers for targeted image.
     w: int; active array width in pixels.
     h: int; active array height in pixels.
   Returns:
     meter_rects: 4 metering rectangles made of (x, y, width, height, weight).
       x, y are the top left coordinate of the metering rectangle.
   """
-  # If testing front camera, mirror coordinates either left/right or up/down
-  # Preview are flipped on device's natural orientation
-  # For sensor orientation 90 or 270, it is up or down
-  # For sensor orientation 0 or 180, it is left or right
-  if (props['android.lens.facing'] ==
-      camera_properties_utils.LENS_FACING['FRONT']):
-    if props['android.sensor.orientation'] in (90, 270):
-      tl_coordinates = (bottom_left[0], h - bottom_left[1])
-      br_coordinates = (top_right[0], h - top_right[1])
-      logging.debug('Found sensor orientation %d, flipping up down',
-                    props['android.sensor.orientation'])
-    else:
-      tl_coordinates = (w - top_right[0], top_right[1])
-      br_coordinates = (w - bottom_left[0], bottom_left[1])
-      logging.debug('Found sensor orientation %d, flipping left right',
-                    props['android.sensor.orientation'])
-    logging.debug('Mirrored top-left coordinates: %s', tl_coordinates)
-    logging.debug('Mirrored bottom-right coordinates: %s', br_coordinates)
-  else:
-    tl_coordinates, br_coordinates = top_left, bottom_right
+  tl_coordinates, br_coordinates = top_left, bottom_right
 
   # Normalize coordinates' values to construct metering rectangles
   meter_rects = [None] * NUM_AE_AWB_REGIONS
@@ -1386,9 +1458,7 @@ def convert_image_to_high_contrast_black_white(
   Returns:
     high_contrast_img: high contrast black and white image.
   """
-  copy_img = numpy.ndarray.copy(img)
-  uint8_img = image_processing_utils.convert_image_to_uint8(copy_img)
-  gray_img = convert_to_y(uint8_img)
+  gray_img = convert_to_y(img)
   img_bw = cv2.convertScaleAbs(
       gray_img, alpha=contrast, beta=brightness)
   _, high_contrast_img = cv2.threshold(
@@ -1421,7 +1491,7 @@ def extract_main_patch(corners, ids, img_rgb, img_path, suffix):
       img_rgb, corners, ids)
   patch_path = img_path.with_name(
       f'{img_path.stem}_{suffix}_patch{img_path.suffix}')
-  image_processing_utils.write_image(rectangle_patch/CH_FULL_SCALE, patch_path)
+  image_processing_utils.write_uint8_image(rectangle_patch, patch_path)
   return rectangle_patch
 
 
@@ -1455,9 +1525,8 @@ def define_regions(img, img_path, chart_path, props, width, height):
     regions: 4 regions of the img
   """
   # Extract chart coordinates from aruco markers
-  # TODO: b/330382627 - get chart boundary from 4 aruco markers instead of 2
   aruco_corners, aruco_ids, _ = find_aruco_markers(img, img_path)
-  tl, tr, br, bl = get_chart_boundary_from_aruco_markers(
+  tl, _, br, _ = get_chart_boundary_from_aruco_markers(
       aruco_corners, aruco_ids, img, chart_path)
 
   # Convert image coordinates to sensor coordinates for metering rectangles
@@ -1466,17 +1535,13 @@ def define_regions(img, img_path, chart_path, props, width, height):
   logging.debug('Active array size: %s', aa)
   sc_tl = image_processing_utils.convert_image_coords_to_sensor_coords(
       aa_width, aa_height, tl, width, height)
-  sc_tr = image_processing_utils.convert_image_coords_to_sensor_coords(
-      aa_width, aa_height, tr, width, height)
   sc_br = image_processing_utils.convert_image_coords_to_sensor_coords(
       aa_width, aa_height, br, width, height)
-  sc_bl = image_processing_utils.convert_image_coords_to_sensor_coords(
-      aa_width, aa_height, bl, width, height)
 
   # Define regions through ArUco markers' positions
   region_blue, region_light, region_dark, region_yellow = (
       define_metering_rectangle_values(
-          props, sc_tl, sc_tr, sc_br, sc_bl, aa_width, aa_height))
+          sc_tl, sc_br, aa_width, aa_height))
 
   # Create a dictionary of regions for testing
   regions = {
@@ -1486,3 +1551,46 @@ def define_regions(img, img_path, chart_path, props, width, height):
       'regionYellow': region_yellow,
   }
   return regions
+
+
+def detect_180_degree_rotation_with_aruco_markers(
+    corners, ids, left_id, right_id):
+  """Checks if the scene is rotated 180 deg using known aruco marker locations.
+
+  Args:
+    corners: list of detected corners.
+    ids: list of int ids for each ArUco markers in the input_img.
+    left_id: id of the left marker.
+    right_id: id of the right marker.
+
+  Returns:
+    True if the scene is rotated, False otherwise.
+  """
+  # Check if ids, corners is None or an empty tuple
+  if ids is None or ids.size == 0:
+    raise ValueError('No ArUco markers detected.')
+  if corners is None or not corners:
+    raise ValueError('No ArUco marker corners detected.')
+
+  aruco_marker_ids_flat = ids.flatten()
+  try:
+    left_idx = numpy.where(aruco_marker_ids_flat == left_id)[0][0]
+    right_idx = numpy.where(aruco_marker_ids_flat == right_id)[0][0]
+  except IndexError as e:
+    raise ValueError('Marker ID not found in ids array') from e
+
+  aruco_marker_left = corners[left_idx][0][0]
+  aruco_marker_right = corners[right_idx][0][0]
+  is_rotated = aruco_marker_right[0] < aruco_marker_left[0]
+
+  if is_rotated:
+    logging.debug(
+        'Scene is rotated. Left Aruco marker location: %s, Right Aruco marker '
+        'location: %s, Expected right value < left value on the X-axis of top '
+        'left corner locations.', aruco_marker_left[0], aruco_marker_right[0])
+  else:
+    logging.debug(
+        'Scene is not rotated. X-axis of location of Left marker: %s, '
+        'Right marker: %s', aruco_marker_left[0], aruco_marker_right[0])
+
+  return is_rotated

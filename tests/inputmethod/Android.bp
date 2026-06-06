@@ -50,6 +50,7 @@ android_test {
         "sts-device-util",
         "cts_window-extensions",
         "statsdprotonano",
+        "android.view.accessibility.flags-aconfig-java",
         "android.view.inputmethod.flags-aconfig-java",
         "com.android.input.flags-aconfig-java",
         "com.android.text.flags-aconfig-java",
@@ -73,6 +74,7 @@ android_test {
         ":CtsMockA11yInputMethod",
         ":CtsMockInputMethod",
         ":CtsMockInputMethod2",
+        ":CtsMockInputMethodWithManySubtypes",
         ":CtsSpellCheckingIme",
         ":CtsInputMethodStandaloneTestApp",
         ":CtsMockLargeResourceInputMethod",
@@ -94,7 +96,6 @@ android_ravenwood_test {
         "src/android/view/inputmethod/cts/InputBindingTest.java",
     ],
     auto_gen_config: true,
-    team: "trendy_team_ravenwood",
 }
 
 test_module_config {

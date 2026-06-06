@@ -35,6 +35,7 @@ android_test_helper_app {
         "mts-permission",
     ],
     platform_apis: true,
+    resource_dirs: ["fullbackup/res"],
     manifest: "fullbackup/AndroidManifest.xml",
 }
 
@@ -202,6 +203,29 @@ android_test_helper_app {
 }
 
 android_test_helper_app {
+    name: "CtsBackupAgentProcessPccApp",
+    defaults: [
+        "cts_support_defaults",
+        "mts-target-sdk-version-current",
+    ],
+    min_sdk_version: "30",
+    target_sdk_version: "34",
+    sdk_version: "test_current",
+    srcs: [
+        "src/**/*.java",
+    ],
+    static_libs: [
+        "compatibility-device-util-axt",
+        "ctstestrunner-axt",
+    ],
+    test_suites: [
+        "general-tests",
+        "mts",
+    ],
+    manifest: "BackupAgentProcessPccApp/AndroidManifest.xml",
+}
+
+android_test_helper_app {
     name: "CtsRestrictedModeOptedOutApp",
     defaults: [
         "cts_support_defaults",
@@ -271,4 +295,29 @@ android_test_helper_app {
     ],
     platform_apis: true,
     manifest: "RestrictedModeNoActionApp2/AndroidManifest.xml",
+}
+
+android_test_helper_app {
+    name: "CtsBackupFactoryApp",
+    defaults: [
+        "cts_support_defaults",
+        "mts-target-sdk-version-current",
+    ],
+    sdk_version: "test_current",
+    min_sdk_version: "31",
+    target_sdk_version: "37",
+    srcs: [
+        "src/**/*.java",
+        "src/**/*.kt",
+    ],
+    static_libs: [
+        "compatibility-device-util-axt",
+        "ctstestrunner-axt",
+    ],
+    test_suites: [
+        "general-tests",
+        "mts",
+    ],
+    platform_apis: true,
+    manifest: "backupfactory/AndroidManifest.xml",
 }

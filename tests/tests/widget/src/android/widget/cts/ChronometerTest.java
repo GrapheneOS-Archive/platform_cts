@@ -24,6 +24,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
 import android.Manifest;
@@ -41,6 +42,7 @@ import androidx.test.rule.ActivityTestRule;
 import androidx.test.runner.AndroidJUnit4;
 
 import com.android.compatibility.common.util.AdoptShellPermissionsRule;
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.WidgetTestUtils;
 
 import org.junit.Before;
@@ -154,9 +156,8 @@ public class ChronometerTest {
             assertNotSame(valueBeforeStart, chronometer.getText());
         });
 
-        CharSequence expected = chronometer.getText();
-        SystemClock.sleep(1500);
-        assertFalse(expected.equals(chronometer.getText()));
+        final CharSequence expectedBeforeStart = chronometer.getText();
+        PollingCheck.waitFor(2000, () -> !expectedBeforeStart.toString().equals(chronometer.getText().toString()));
 
         // we will check the text is really NOT updated anymore every 1000ms after stop,
         // so we need sleep a moment to wait this time. The sleep code shouldn't
@@ -168,9 +169,9 @@ public class ChronometerTest {
             assertSame(valueBeforeStop, chronometer.getText());
         });
 
-        expected = chronometer.getText();
+        final CharSequence expectedAfterStop = chronometer.getText();
         SystemClock.sleep(1500);
-        assertTrue(expected.equals(chronometer.getText()));
+        assertTrue(expectedAfterStop.toString().equals(chronometer.getText().toString()));
     }
 
     @Test
@@ -189,8 +190,7 @@ public class ChronometerTest {
         verify(mockTickListener, atLeastOnce()).onChronometerTick(chronometer);
 
         reset(mockTickListener);
-        SystemClock.sleep(1500);
-        verify(mockTickListener, atLeastOnce()).onChronometerTick(chronometer);
+        verify(mockTickListener, timeout(2000).atLeastOnce()).onChronometerTick(chronometer);
     }
 
     @Test
@@ -208,8 +208,7 @@ public class ChronometerTest {
 
         assertTrue(chronometer.isCountDown());
 
-        SystemClock.sleep(5000);
-        verify(mockTickListener, atLeastOnce()).onChronometerTick(chronometer);
+        verify(mockTickListener, timeout(5000).atLeastOnce()).onChronometerTick(chronometer);
     }
 
     @Test
@@ -227,7 +226,6 @@ public class ChronometerTest {
 
         assertFalse(chronometer.isCountDown());
 
-        SystemClock.sleep(5000);
-        verify(mockTickListener, atLeastOnce()).onChronometerTick(chronometer);
+        verify(mockTickListener, timeout(5000).atLeastOnce()).onChronometerTick(chronometer);
     }
 }

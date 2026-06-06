@@ -118,7 +118,7 @@ public class SurfaceSyncGroupTests {
         });
 
         try {
-            finishedRunLatch.await(5, TimeUnit.SECONDS);
+            finishedRunLatch.await(5L * HW_TIMEOUT_MULTIPLIER, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Log.e(TAG, "Failed to wait for transaction committed callback");
         }

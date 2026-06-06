@@ -36,10 +36,6 @@ cc_test_library {
         "libmediandk",
     ],
     header_libs: ["liblog_headers"],
-    cflags: [
-        "-Werror",
-        "-Wall",
-    ],
     stl: "libc++_static",
     gtest: false,
     sdk_version: "29",

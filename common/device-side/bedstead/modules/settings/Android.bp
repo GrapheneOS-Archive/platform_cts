@@ -10,10 +10,14 @@ android_library {
     ],
     manifest: "src/main/AndroidManifest.xml",
     sdk_version: "system_current",
-    min_sdk_version: "33",
+    min_sdk_version: "36",
     static_libs: [
+        "android.app.appfunctions.flags-aconfig-java",
         "bedstead",
     ],
+    lint: {
+        baseline_filename: "lint-baseline.xml",
+    },
 }
 
 android_test {

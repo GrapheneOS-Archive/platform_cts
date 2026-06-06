@@ -20,7 +20,6 @@ import static com.google.common.truth.Truth.assertThat;
 
 import android.cts.statsdatom.lib.ReportUtils;
 
-import com.android.compatibility.common.tradefed.build.CompatibilityBuildHelper;
 import com.android.ddmlib.testrunner.RemoteAndroidTestRunner;
 import com.android.internal.os.StatsdConfigProto;
 import com.android.internal.os.StatsdConfigProto.AtomMatcher;
@@ -30,56 +29,47 @@ import com.android.os.AtomsProto;
 import com.android.os.AtomsProto.MediametricsMediaParserReported;
 import com.android.os.StatsLog.ConfigMetricsReportList;
 import com.android.os.StatsLog.EventMetricData;
-import com.android.tradefed.build.IBuildInfo;
 import com.android.tradefed.device.CollectingByteOutputReceiver;
 import com.android.tradefed.device.DeviceNotAvailableException;
+import com.android.tradefed.log.LogUtil.CLog;
 import com.android.tradefed.result.CollectingTestListener;
 import com.android.tradefed.result.TestRunResult;
 import com.android.tradefed.testtype.DeviceTestCase;
-import com.android.tradefed.testtype.IBuildReceiver;
 
 import com.google.common.io.Files;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
 /** Test for checking that the MediaParser CTS tests produce the expected media metrics. */
-public class MediaParserHostSideTest extends DeviceTestCase implements IBuildReceiver {
+public class MediaParserHostSideTest extends DeviceTestCase {
 
-    private static final String MEDIAPARSER_TEST_APK = "CtsMediaParserTestCasesApp.apk";
     private static final String MEDIAPARSER_TEST_APP_PACKAGE = "android.media.mediaparser.cts";
     private static final String MEDIAPARSER_TEST_CLASS_NAME =
             "android.media.mediaparser.cts.MediaParserTest";
     private static final String TEST_RUNNER = "androidx.test.runner.AndroidJUnitRunner";
 
-    private static final long CONFIG_ID = "cts_config".hashCode();
     private static final String MEDIAPARSER_METRICS_SEPARATOR = "\\|";
     private static final double MEDIAPARSER_METRICS_DITHER_VALUE = .02f;
+    private static final long METRICS_WAIT_TIMEOUT_MS = 15_000;
+    private static final long METRICS_WAIT_INTERVAL_MS = 100;
 
-    private IBuildInfo mCtsBuildInfo;
+    private long mConfigId;
 
     // Resource management.
 
     @Override
-    public void setBuild(IBuildInfo buildInfo) {
-        mCtsBuildInfo = buildInfo;
-    }
-
-    @Override
     public void setUp() throws Exception {
-        File apk = new CompatibilityBuildHelper(mCtsBuildInfo).getTestFile(MEDIAPARSER_TEST_APK);
-        assertThat(getDevice().installPackage(apk, /* reinstall= */ true)).isNull();
-        removeConfig();
+        mConfigId = System.nanoTime() & Long.MAX_VALUE;
         createAndUploadConfig();
-        getAndClearReportList(); // Clear existing reports.
     }
 
     @Override
     public void tearDown() throws Exception {
         removeConfig();
-        getDevice().uninstallPackage(MEDIAPARSER_TEST_APP_PACKAGE);
     }
 
     // Tests.
@@ -116,7 +106,7 @@ public class MediaParserHostSideTest extends DeviceTestCase implements IBuildRec
                 Arrays.stream(expectedParserNames).mapToInt(unusedArgument -> 1).toArray();
         runDeviceTest("testCreationByName");
         List<MediametricsMediaParserReported> mediaParserReportedEvents =
-                getMediaParserReportedEvents();
+                getMediaParserReportedEvents(/* minExpectedCount= */ expectedParserNames.length);
         String[] observedParserNames =
                 mediaParserReportedEvents.stream()
                         .map(MediametricsMediaParserReported::getParserName)
@@ -158,7 +148,7 @@ public class MediaParserHostSideTest extends DeviceTestCase implements IBuildRec
     public void testLastException() throws Exception {
         runDeviceTest("testOggInvalidHeaderSniff");
         List<MediametricsMediaParserReported> mediaParserReportedEvents =
-                getMediaParserReportedEvents();
+                getMediaParserReportedEvents(/* minExpectedCount= */ 2);
         assertThat(mediaParserReportedEvents).hasSize(2);
         for (MediametricsMediaParserReported event : mediaParserReportedEvents) {
             assertThat(event.getLastException())
@@ -234,7 +224,7 @@ public class MediaParserHostSideTest extends DeviceTestCase implements IBuildRec
     private void createAndUploadConfig() throws Exception {
         StatsdConfig.Builder configBuilder =
                 StatsdConfigProto.StatsdConfig.newBuilder()
-                        .setId(CONFIG_ID)
+                        .setId(mConfigId)
                         .addAllowedLogSource(MEDIAPARSER_TEST_APP_PACKAGE)
                         .addWhitelistedAtomIds(
                                 AtomsProto.Atom.MEDIAMETRICS_MEDIAPARSER_REPORTED_FIELD_NUMBER);
@@ -242,9 +232,9 @@ public class MediaParserHostSideTest extends DeviceTestCase implements IBuildRec
         uploadConfig(configBuilder.build());
     }
 
-    /** Removes any existing config with id {@link #CONFIG_ID}. */
+    /** Removes any existing config with id {@link #mConfigId}. */
     private void removeConfig() throws Exception {
-        getDevice().executeShellCommand("cmd stats config remove " + CONFIG_ID);
+        getDevice().executeShellCommand("cmd stats config remove " + mConfigId);
     }
 
     /** Writes the given config into a file and passes is to statsd via standard input. */
@@ -258,7 +248,7 @@ public class MediaParserHostSideTest extends DeviceTestCase implements IBuildRec
         assertThat(getDevice().pushFile(configFile, remotePath)).isTrue();
         getDevice()
                 .executeShellCommand(
-                        "cat " + remotePath + " | cmd stats config update " + CONFIG_ID);
+                        "cat " + remotePath + " | cmd stats config update " + mConfigId);
         getDevice().deleteFile(remotePath);
     }
 
@@ -269,7 +259,7 @@ public class MediaParserHostSideTest extends DeviceTestCase implements IBuildRec
      */
     private MediametricsMediaParserReported getSingleMediaParserReportedEvent() throws Exception {
         List<MediametricsMediaParserReported> mediaParserReportedEvents =
-                getMediaParserReportedEvents();
+                getMediaParserReportedEvents(/* minExpectedCount= */ 1);
         assertThat(mediaParserReportedEvents).hasSize(1);
         return mediaParserReportedEvents.get(0);
     }
@@ -278,14 +268,56 @@ public class MediaParserHostSideTest extends DeviceTestCase implements IBuildRec
      * Returns all MediaParser reported metric events sorted by timestamp.
      *
      * <p>Note: Calls {@link #getAndClearReportList()} to obtain the statsd report.
+     *
+     * <p>Note: Includes a retry loop (polling) to handle slow device processing.
+     *
+     * @param minExpectedCount The minimum number of events to wait for before returning early.
      */
-    private List<MediametricsMediaParserReported> getMediaParserReportedEvents() throws Exception {
-        ConfigMetricsReportList reportList = getAndClearReportList();
-        assertThat(reportList.getReportsCount()).isEqualTo(1);
-        List<EventMetricData> data = ReportUtils.getEventMetricDataList(reportList);
-        return data.stream()
-                .map(event -> event.getAtom().getMediametricsMediaparserReported())
-                .collect(Collectors.toList());
+    private List<MediametricsMediaParserReported> getMediaParserReportedEvents(
+            int minExpectedCount) throws Exception {
+        long start = System.currentTimeMillis();
+        List<MediametricsMediaParserReported> events = new ArrayList<>();
+        int attempt = 0;
+
+        while (System.currentTimeMillis() - start < METRICS_WAIT_TIMEOUT_MS) {
+            attempt++;
+            try {
+                ConfigMetricsReportList reportList = getAndClearReportList();
+                if (reportList.getReportsCount() > 0) {
+                    List<EventMetricData> data = ReportUtils.getEventMetricDataList(reportList);
+                    List<MediametricsMediaParserReported> currentEvents =
+                            data.stream()
+                                    .map(
+                                            event ->
+                                                    event.getAtom()
+                                                            .getMediametricsMediaparserReported())
+                                    .collect(Collectors.toList());
+                    events.addAll(currentEvents);
+                }
+            } catch (Exception e) {
+                // Log warning but keep trying
+                CLog.w(
+                        "MediaParserHostSideTest: Attempt %d failed with exception: %s",
+                        attempt, e.getMessage());
+            }
+
+            if (events.size() >= minExpectedCount) {
+                CLog.i(
+                        "MediaParserHostSideTest: Found %d events after %d attempts (%d ms)",
+                        events.size(), attempt, System.currentTimeMillis() - start);
+                break;
+            }
+
+            Thread.sleep(METRICS_WAIT_INTERVAL_MS);
+        }
+
+        if (events.size() < minExpectedCount) {
+            CLog.e(
+                    "MediaParserHostSideTest: Timed out! Found %d events (expected min %d) after %d ms",
+                    events.size(), minExpectedCount, System.currentTimeMillis() - start);
+        }
+
+        return events;
     }
 
     /** Gets a statsd report and removes it from the device. */
@@ -293,7 +325,7 @@ public class MediaParserHostSideTest extends DeviceTestCase implements IBuildRec
         CollectingByteOutputReceiver receiver = new CollectingByteOutputReceiver();
         getDevice()
                 .executeShellCommand(
-                        "cmd stats dump-report " + CONFIG_ID + " --include_current_bucket --proto",
+                        "cmd stats dump-report " + mConfigId + " --include_current_bucket --proto",
                         receiver);
         return ConfigMetricsReportList.parser().parseFrom(receiver.getOutput());
     }

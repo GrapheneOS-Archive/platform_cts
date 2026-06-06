@@ -16,55 +16,59 @@
 
 package android.app.cts;
 
-import static android.app.cts.testcomponentcaller.Constants.PUT_EXTRA_UNKNOWN_REMOVE_EXTRA_STREAM_SET_RESULT_ACTION_ID;
-import static android.app.cts.testcomponentcaller.Constants.PUT_MODE_FLAGS_TO_CHECK_SET_RESULT_ACTION_ID;
-import static android.app.cts.testcomponentcaller.Constants.GRANT_FLAGS_SET_RESULT_ACTION_ID;
-import static android.app.cts.testcomponentcaller.Constants.NO_ACTION_NEEDED_SET_RESULT_ACTION_ID;
-import static android.app.cts.testcomponentcaller.Constants.NO_URI_PROVIDED_SET_RESULT_ACTION_ID;
-import static android.app.cts.testcomponentcaller.Constants.PUT_NON_URI_EXTRA_STREAM_SET_RESULT_ACTION_ID;
-import static android.app.cts.testcomponentcaller.Constants.RESULT_EXTRA_REFERRER_NAME;
-import static android.app.cts.testcomponentcaller.Constants.RESULT_NON_URI_EXTRA_STREAM;
-import static android.app.cts.testcomponentcaller.Constants.SET_RESULT_ACTION_ID;
-import static android.app.cts.testcomponentcaller.Constants.TEST_ACTION_ID;
 import static android.app.cts.testcomponentcaller.Constants.EXTRA_CHECK_CONTENT_URI_PERMISSION_RESULT;
+import static android.app.cts.testcomponentcaller.Constants.EXTRA_EXTERNAL_URI;
 import static android.app.cts.testcomponentcaller.Constants.EXTRA_ILLEGAL_ARG_EXCEPTION_CAUGHT;
+import static android.app.cts.testcomponentcaller.Constants.EXTRA_SECURITY_EXCEPTION_CAUGHT;
 import static android.app.cts.testcomponentcaller.Constants.EXTRA_UNKNOWN;
+import static android.app.cts.testcomponentcaller.Constants.GRANT_FLAGS_SET_RESULT_ACTION_ID;
 import static android.app.cts.testcomponentcaller.Constants.GRANT_MODE_FLAGS;
+import static android.app.cts.testcomponentcaller.Constants.HELPER_APP_INITIAL_CALLER_ACTIVITY;
 import static android.app.cts.testcomponentcaller.Constants.HELPER_APP_NEW_INTENT_GET_CURRENT_CALLER_ACTIVITY;
 import static android.app.cts.testcomponentcaller.Constants.HELPER_APP_NEW_INTENT_OVERLOAD_CALLER_ACTIVITY;
+import static android.app.cts.testcomponentcaller.Constants.HELPER_APP_PACKAGE;
 import static android.app.cts.testcomponentcaller.Constants.HELPER_APP_RESULT_GET_CURRENT_CALLER_ACTIVITY;
 import static android.app.cts.testcomponentcaller.Constants.HELPER_APP_RESULT_OVERLOAD_CALLER_ACTIVITY;
 import static android.app.cts.testcomponentcaller.Constants.HELPER_APP_URI;
+import static android.app.cts.testcomponentcaller.Constants.INVALID_PERMISSION_RESULT;
 import static android.app.cts.testcomponentcaller.Constants.IS_NEW_INTENT;
 import static android.app.cts.testcomponentcaller.Constants.IS_RESULT;
 import static android.app.cts.testcomponentcaller.Constants.MODE_FLAGS_TO_CHECK;
-import static android.app.cts.testcomponentcaller.Constants.EXTRA_SECURITY_EXCEPTION_CAUGHT;
-import static android.app.cts.testcomponentcaller.Constants.PROVIDER_RESULT_URI_TYPE;
+import static android.app.cts.testcomponentcaller.Constants.NONE_PROVIDED_USE_HELPER_APP_URI_LOCATION_ID;
+import static android.app.cts.testcomponentcaller.Constants.NO_ACTION_NEEDED_SET_RESULT_ACTION_ID;
 import static android.app.cts.testcomponentcaller.Constants.NO_PERMISSION_URI_TYPE;
-import static android.app.cts.testcomponentcaller.Constants.READ_PERMISSION_URI_TYPE;
+import static android.app.cts.testcomponentcaller.Constants.NO_URI_PROVIDED_SET_RESULT_ACTION_ID;
+import static android.app.cts.testcomponentcaller.Constants.PROVIDER_RESULT_URI_TYPE;
+import static android.app.cts.testcomponentcaller.Constants.PUT_EXTRA_UNKNOWN_REMOVE_EXTRA_STREAM_SET_RESULT_ACTION_ID;
 import static android.app.cts.testcomponentcaller.Constants.PUT_MODE_FLAGS;
+import static android.app.cts.testcomponentcaller.Constants.PUT_MODE_FLAGS_TO_CHECK_SET_RESULT_ACTION_ID;
+import static android.app.cts.testcomponentcaller.Constants.PUT_NON_URI_EXTRA_STREAM_SET_RESULT_ACTION_ID;
+import static android.app.cts.testcomponentcaller.Constants.READ_PERMISSION_URI_TYPE;
+import static android.app.cts.testcomponentcaller.Constants.EXTERNAL_URI_TYPE;
+import static android.app.cts.testcomponentcaller.Constants.RESULT_EXTRA_REFERRER_NAME;
+import static android.app.cts.testcomponentcaller.Constants.RESULT_NON_URI_EXTRA_STREAM;
+import static android.app.cts.testcomponentcaller.Constants.RESULT_URI_TYPE;
 import static android.app.cts.testcomponentcaller.Constants.SEND_TEST_BROADCAST_ACTION_ID;
+import static android.app.cts.testcomponentcaller.Constants.SET_RESULT_ACTION_ID;
 import static android.app.cts.testcomponentcaller.Constants.START_TEST_ACTIVITY_ACTION_ID;
+import static android.app.cts.testcomponentcaller.Constants.TEST_ACTION_ID;
+import static android.app.cts.testcomponentcaller.Constants.TEST_RECEIVER_ACTION;
 import static android.app.cts.testcomponentcaller.Constants.TEST_SET_RESULT_ACTIVITY;
 import static android.app.cts.testcomponentcaller.Constants.TRY_TO_RETRIEVE_EXTRA_STREAM_REFERRER_NAME;
 import static android.app.cts.testcomponentcaller.Constants.URI_IN_ARRAY_LIST_EXTRA_STREAMS_LOCATION_ID;
+import static android.app.cts.testcomponentcaller.Constants.URI_IN_CLIP_DATA_LOCATION_ID;
+import static android.app.cts.testcomponentcaller.Constants.URI_IN_DATA_LOCATION_ID;
 import static android.app.cts.testcomponentcaller.Constants.URI_IN_EXTRA_STREAM_LOCATION_ID;
 import static android.app.cts.testcomponentcaller.Constants.URI_IN_EXTRA_UNKNOWN_LOCATION_ID;
 import static android.app.cts.testcomponentcaller.Constants.URI_LOCATION_ID;
-import static android.app.cts.testcomponentcaller.Constants.HELPER_APP_INITIAL_CALLER_ACTIVITY;
-import static android.app.cts.testcomponentcaller.Constants.HELPER_APP_PACKAGE;
-import static android.app.cts.testcomponentcaller.Constants.INVALID_PERMISSION_RESULT;
-import static android.app.cts.testcomponentcaller.Constants.URI_IN_CLIP_DATA_LOCATION_ID;
-import static android.app.cts.testcomponentcaller.Constants.URI_IN_DATA_LOCATION_ID;
-import static android.app.cts.testcomponentcaller.Constants.TEST_RECEIVER_ACTION;
-import static android.app.cts.testcomponentcaller.Constants.NONE_PROVIDED_USE_HELPER_APP_URI_LOCATION_ID;
-import static android.app.cts.testcomponentcaller.Constants.RESULT_URI_TYPE;
 import static android.app.cts.testcomponentcaller.Constants.URI_PROVIDED_SET_RESULT_ACTION_ID;
 import static android.content.pm.PackageManager.PERMISSION_DENIED;
 import static android.content.pm.PackageManager.PERMISSION_GRANTED;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
 import android.app.Activity;
 import android.app.ComponentCaller;
@@ -82,6 +86,7 @@ import android.net.Uri;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.provider.MediaStore;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -90,6 +95,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CddTest;
+import com.android.compatibility.common.util.SystemUtil;
 
 import com.google.common.collect.ImmutableList;
 import com.google.testing.junit.testparameterinjector.TestParameter;
@@ -123,6 +129,8 @@ public class ComponentCallerTest {
     public final CheckFlagsRule mCheckFlagsRule =
             DeviceFlagsValueProvider.createCheckFlagsRule();
 
+    private static final AtomicInteger sCounter = new AtomicInteger(1);
+
     /** This test package doesn't have access to this content URI */
     private static final Uri CONTENT_URI_NO_PERMISSION =
             Uri.parse("content://" + HELPER_APP_PACKAGE + ".provider");
@@ -135,17 +143,31 @@ public class ComponentCallerTest {
 
     private TestReceiver mReceiver;
 
+    private final List<Uri> mUrisToDelete = new ArrayList<>();
+
     @Before
     public final void setUp() {
         TestResults.reset();
         mReceiver = new TestReceiver();
         IntentFilter filter = new IntentFilter(TEST_RECEIVER_ACTION);
         mContext.registerReceiver(mReceiver, filter, Context.RECEIVER_EXPORTED);
+        mUrisToDelete.clear();
     }
 
     @After
     public final void tearDown() {
         mContext.unregisterReceiver(mReceiver);
+        if (mUrisToDelete.isEmpty()) {
+            return;
+        }
+        SystemUtil.runWithShellPermissionIdentity(() -> {
+            for (Uri uri : mUrisToDelete) {
+                if (uri != null) {
+                    mContext.getContentResolver().delete(uri, /* where= */ null,
+                            /* selectionArgs= */ null);
+                }
+            }
+        });
     }
 
     @Test
@@ -485,6 +507,42 @@ public class ComponentCallerTest {
         assertActivityWasInvoked();
         assertEquals("Should return granted because we granted "
                         + modeFlagsToString(modeFlagsToCheck),
+                PERMISSION_GRANTED, TestResults.sCheckContentUriPermissionRes);
+    }
+
+    @Test
+    @ApiTest(apis = {"android.app.Activity#getInitialCaller",
+            "android.app.ComponentCaller#checkContentUriPermission"})
+    @CddTest(requirements = {"3.1/C-0-1"})
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_FIX_WM_DEADLOCK_IN_CONTENT_URI_PERMISSION_APIS)
+    public void testActivityInitialCaller_checkContentUriPermission_forceUriPermissionsEnabled()
+            throws Exception {
+        assumeTrue("MediaProvider not available", isMediaProviderAvailable());
+        final Uri mediaUri = SystemUtil.runWithShellPermissionIdentity(() -> {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Images.Media.DISPLAY_NAME,
+                    "test_image_granted_" + System.currentTimeMillis() + "_"
+                            + sCounter.getAndIncrement() + ".jpg");
+            values.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+            Uri uri = mContext.getContentResolver().insert(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+            if (uri != null) {
+                mUrisToDelete.add(uri);
+                // Grant to the helper app so it can safely call the API.
+                mContext.grantUriPermission(HELPER_APP_PACKAGE, uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            }
+            return uri;
+        });
+        assertNotNull("Failed to insert media URI", mediaUri);
+
+        final Intent intent = getUriInDataSendBroadcastTestIntent(mediaUri,
+                ModeFlags.READ, HELPER_APP_INITIAL_CALLER_ACTIVITY);
+
+        mContext.startActivity(intent);
+
+        assertActivityWasInvoked();
+        assertEquals("Should return granted for media URI when permission is granted",
                 PERMISSION_GRANTED, TestResults.sCheckContentUriPermissionRes);
     }
 
@@ -1108,6 +1166,52 @@ public class ComponentCallerTest {
                 TestResults.sGetCurrentCallerThrowsIllegalStateExceptionInOnNewIntent);
     }
 
+
+    @Test
+    @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
+            "android.app.Activity#onNewIntent(Intent,ComponentCaller)",
+            "android.app.ComponentCaller#checkContentUriPermission"})
+    @CddTest(requirements = {"3.1/C-0-1"})
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_FIX_WM_DEADLOCK_IN_CONTENT_URI_PERMISSION_APIS)
+    public void testActivityNewIntentCaller_checkContentUriPermission_forceUriPermissionsEnabled(
+            @TestParameter NewIntentCallerActivity newIntentCallerActivity) throws Exception {
+        assumeTrue("MediaProvider not available", isMediaProviderAvailable());
+        final Uri mediaUri = SystemUtil.runWithShellPermissionIdentity(() -> {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Images.Media.DISPLAY_NAME,
+                    "test_image_new_intent_" + System.currentTimeMillis() + "_"
+                            + sCounter.getAndIncrement() + ".jpg");
+            values.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+            Uri uri = mContext.getContentResolver().insert(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+            if (uri != null) {
+                mUrisToDelete.add(uri);
+                // Grant to the helper app so it can safely call the API.
+                mContext.grantUriPermission(HELPER_APP_PACKAGE, uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            }
+            return uri;
+        });
+        assertNotNull("Failed to insert media URI", mediaUri);
+
+        // Launch the activity once
+        Intent intent = getUriInDataSendBroadcastTestIntent(HELPER_APP_URI, ModeFlags.READ,
+                newIntentCallerActivity.mComponent);
+        mContext.startActivity(intent);
+        assertActivityWasInvoked();
+
+        // Launch it again with the media URI
+        TestResults.reset();
+        Intent newIntent = getUriInDataSendBroadcastTestIntent(mediaUri,
+                ModeFlags.READ, newIntentCallerActivity.mComponent);
+        mContext.startActivity(newIntent);
+
+        assertActivityWasInvoked();
+        assertEquals("Should return granted for media URI in onNewIntent because the test package"
+                        + " has the READ_MEDIA_IMAGES permission",
+                PERMISSION_GRANTED, TestResults.sCheckContentUriPermissionRes);
+    }
+
     @Test
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onActivityResult(int,int,Intent,ComponentCaller)",
@@ -1601,6 +1705,54 @@ public class ComponentCallerTest {
     }
 
     @Test
+    @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
+            "android.app.Activity#onActivityResult(int,int,Intent,ComponentCaller)",
+            "android.app.ComponentCaller#checkContentUriPermission"})
+    @CddTest(requirements = {"3.1/C-0-1"})
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_FIX_WM_DEADLOCK_IN_CONTENT_URI_PERMISSION_APIS)
+    public void testActivityResultCaller_checkContentUriPermission_forceUriPermissionsEnabled(
+            @TestParameter ResultCallerActivity resultCallerActivity) throws Exception {
+        assumeTrue("MediaProvider not available", isMediaProviderAvailable());
+        final Uri mediaUri = SystemUtil.runWithShellPermissionIdentity(() -> {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Images.Media.DISPLAY_NAME,
+                    "test_image_result_" + System.currentTimeMillis() + "_"
+                            + sCounter.getAndIncrement() + ".jpg");
+            values.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+            Uri uri = mContext.getContentResolver().insert(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+            if (uri != null) {
+                mUrisToDelete.add(uri);
+                // Grant to the helper app so it can safely call the API.
+                mContext.grantUriPermission(HELPER_APP_PACKAGE, uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            }
+            return uri;
+        });
+        assertNotNull("Failed to insert media URI", mediaUri);
+
+        // We launch the test activity with an URI that is supposed to return a denied permission
+        // result. This is to verify that the initial caller is not confused with the result caller.
+        // The test activity will then call {@code startActivityForResult} on the
+        // {@link SetResultTestActivity}, which will modify the result intent and set the correct
+        // URI based on the extras below. Once the test app receives the result, it will send back a
+        // broadcast with the result caller's test results.
+        Intent intent = getUriInDataSendBroadcastTestIntent(CONTENT_URI_NO_PERMISSION,
+                ModeFlags.READ, resultCallerActivity.mComponent);
+
+        intent.putExtra(SET_RESULT_ACTION_ID, URI_PROVIDED_SET_RESULT_ACTION_ID);
+        intent.putExtra(RESULT_URI_TYPE, EXTERNAL_URI_TYPE);
+        intent.putExtra(EXTRA_EXTERNAL_URI, mediaUri);
+
+        mContext.startActivity(intent);
+
+        assertActivityWasInvoked();
+        assertEquals("Should return granted for media URI in onActivityResult because the test"
+                        + " package has the READ_MEDIA_IMAGES permission",
+                PERMISSION_GRANTED, TestResults.sCheckContentUriPermissionRes);
+    }
+
+    @Test
     @ApiTest(apis = {"android.app.Activity#getCaller", "android.app.Activity#getIntent",
             "android.app.Activity#setIntent"})
     @CddTest(requirements = {"4/C-0-2"})
@@ -1681,6 +1833,11 @@ public class ComponentCallerTest {
         intent.putExtra(IS_NEW_INTENT, isNewIntentComponent(component));
         intent.putExtra(IS_RESULT, isResultComponent(component));
         return intent;
+    }
+
+    private boolean isMediaProviderAvailable() {
+        return mContext.getPackageManager().resolveContentProvider(MediaStore.AUTHORITY,
+                /* flags= */ 0) != null;
     }
 
     private String modeFlagsToString(ModeFlags modeFlags) {
@@ -1966,11 +2123,19 @@ public class ComponentCallerTest {
         }
 
         private Uri getProvidedUri(Intent intent) {
-            int uriType = intent.getIntExtra(RESULT_URI_TYPE, -1);
+            final int uriType = intent.getIntExtra(RESULT_URI_TYPE, -1);
             return switch (uriType) {
                 case PROVIDER_RESULT_URI_TYPE -> TestProvider.getContentUri();
                 case NO_PERMISSION_URI_TYPE -> CONTENT_URI_NO_PERMISSION;
                 case READ_PERMISSION_URI_TYPE -> CONTENT_URI_READ_PERMISSION;
+                case EXTERNAL_URI_TYPE -> {
+                    final Uri uri = intent.getParcelableExtra(EXTRA_EXTERNAL_URI, Uri.class);
+                    if (uri == null) {
+                        throw new RuntimeException("External URI not provided in"
+                                + " EXTRA_EXTERNAL_URI for EXTERNAL_URI_TYPE");
+                    }
+                    yield uri;
+                }
                 default -> throw new RuntimeException("Invalid URI type: " + uriType);
             };
         }

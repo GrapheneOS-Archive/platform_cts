@@ -17,6 +17,7 @@ package android.car.cts;
 
 import com.android.tradefed.util.RunUtil;
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import android.cts.statsdatom.lib.AtomTestUtils;
 import android.cts.statsdatom.lib.ConfigUtils;
@@ -28,11 +29,13 @@ import com.android.os.StatsLog.EventMetricData;
 import com.android.tradefed.build.IBuildInfo;
 import com.android.tradefed.testtype.DeviceTestCase;
 import com.android.tradefed.testtype.IBuildReceiver;
+import com.android.tradefed.util.CommandResult;
 
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Verifies that Automotive's Garage Mode reports its status.
@@ -43,6 +46,7 @@ public class GarageModeAtomTests extends DeviceTestCase implements IBuildReceive
 
     private static final String TAG = "Statsd.GarageModeAtomTests";
     private static final String FEATURE_AUTOMOTIVE = "android.hardware.type.automotive";
+    private static final long CMD_TIMEOUT_MS = 60_000L;
 
     private IBuildInfo mCtsBuild;
 
@@ -57,6 +61,21 @@ public class GarageModeAtomTests extends DeviceTestCase implements IBuildReceive
         // Give enough time to remove/clear reports in statsd because that happens
         // asynchronously
         RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_SHORT);
+
+        // Wait for the package manager to be ready before installing the app
+        CommandResult commandResult =
+                getDevice()
+                        .executeShellV2Command(
+                                "cmd -w package path android",
+                                CMD_TIMEOUT_MS,
+                                TimeUnit.MILLISECONDS,
+                                0);
+
+        assertWithMessage(
+                        "Failed to ensure package manager service is available for test setup: %s",
+                        commandResult)
+                .that(commandResult.getExitCode())
+                .isEqualTo(0);
 
         DeviceUtils.installStatsdTestApp(getDevice(), mCtsBuild);
     }

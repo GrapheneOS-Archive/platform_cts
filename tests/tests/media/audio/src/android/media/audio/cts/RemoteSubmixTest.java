@@ -27,6 +27,7 @@ import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeThat;
 
 import android.app.Activity;
@@ -50,6 +51,8 @@ import android.view.KeyEvent;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.UiDevice;
+
+import com.android.compatibility.common.util.MediaUtils;
 
 import org.junit.After;
 import org.junit.Before;
@@ -99,6 +102,7 @@ public class RemoteSubmixTest {
 
     @Before
     public void setup() throws Exception {
+        assumeFalse("Skipping test on cuttlefish", MediaUtils.onCuttlefish());
         mMediaProjection = mMediaProjectionRule.startMediaProjection();
         mActivity = mMediaProjectionRule.getActivity();
         mContext = getInstrumentation().getContext();
@@ -163,15 +167,25 @@ public class RemoteSubmixTest {
         ByteBuffer buffer = ByteBuffer.allocateDirect(bufferSize);
         int retry = RETRY_RECORD_READ;
         boolean silence = true;
-        while (silence && buffer.hasRemaining()) {
+        while (buffer.hasRemaining()) {
             assertNotSame(buffer.remaining() + "/" + bufferSize + " remaining", 0, retry--);
             int written = audioRecord.read(buffer, buffer.remaining());
             assertThat("audioRecord did not read frames", written, greaterThan(0));
-            for (int i = 0; i < written; i++) {
-                if (buffer.get() != 0) {
-                    silence = false;
-                    break;
+            if (silence) {
+                for (int i = 0; i < written; i++) {
+                    if (buffer.get() != 0) {
+                        silence = false;
+                        buffer.position(i);
+                        buffer.limit(written);
+                        buffer.compact();
+                        break;
+                    }
                 }
+                if (silence) {
+                    buffer.clear();
+                }
+            } else {
+                buffer.position(buffer.position() + written);
             }
         }
         buffer.rewind();
@@ -228,30 +242,37 @@ public class RemoteSubmixTest {
     }
 
     private boolean isRecordingBufferContinuous(ByteBuffer buffer) {
-        short[] recordArray = new short[BUFFER_SIZE_IN_BYTES / Short.BYTES];
-
-        for (int i = 0; i < recordArray.length; i++) {
-            recordArray[i] = buffer.getShort();
-        }
-
-        int recordingStartIndex = -1;
-
-        // Skip leading silence of the Recorded Audio
-        for (int i = 0; i < recordArray.length; i++) {
-            if (recordArray[i] != 0) {
-                recordingStartIndex = i;
-                break;
+        int length = BUFFER_SIZE_IN_BYTES / Short.BYTES;
+        boolean audioStarted = false;
+        int maxZeros = 0, currentConsecutiveZeros = 0;
+        for (int i = 0; i < length; i++) {
+            short sample = buffer.getShort();
+            // Skip leading silence of the recorded audio
+            if (!audioStarted) {
+                if (sample != 0) audioStarted = true;
+                continue;
+            }
+            if (sample == 0) {
+                currentConsecutiveZeros++;
+            } else {
+                if (currentConsecutiveZeros >= 2) {
+                    Log.i(TAG, "Gap found of size: " + currentConsecutiveZeros);
+                }
+                maxZeros = Math.max(maxZeros, currentConsecutiveZeros);
+                currentConsecutiveZeros = 0;
             }
         }
+        if (currentConsecutiveZeros >= 2) {
+            Log.i(TAG, "Gap found of size: " + currentConsecutiveZeros + " at the end");
+        }
+        maxZeros = Math.max(maxZeros, currentConsecutiveZeros);
+        assertFalse("No audio recorded", !audioStarted);
 
-        assertFalse("No audio recorded", recordingStartIndex == -1);
-
+        Log.i(TAG, "Max consecutive zero samples: " + maxZeros);
         // Validate that there is no continuous silence in recorded sine audio
-        for (int i = recordingStartIndex; i < recordArray.length - 1; i++) {
-            if (recordArray[i] == 0 && recordArray[i + 1] == 0) {
-                Log.i(TAG, "Discontunuity found in the Recorded Audio");
-                return false;
-            }
+        if (maxZeros >= 2) {
+            Log.w(TAG, "Discontinuity found in the Recorded Audio");
+            return false;
         }
         return true;
     }

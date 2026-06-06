@@ -23,7 +23,6 @@ android_test_helper_app {
     sdk_version: "current",
     // tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }
@@ -35,7 +34,6 @@ android_test_helper_app {
     sdk_version: "current",
     // tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }
@@ -47,7 +45,6 @@ android_test_helper_app {
     sdk_version: "current",
     // tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }
@@ -59,7 +56,17 @@ android_test_helper_app {
     sdk_version: "current",
     // tag this module as a cts test artifact
     test_suites: [
-        "cts",
+        "general-tests",
+    ],
+}
+
+android_test_helper_app {
+    name: "CtsSharedUserMigrationInstallTestApp5",
+    defaults: ["cts_defaults"],
+    manifest: "AndroidManifest5.xml",
+    sdk_version: "current",
+    // tag this module as a cts test artifact
+    test_suites: [
         "general-tests",
     ],
 }

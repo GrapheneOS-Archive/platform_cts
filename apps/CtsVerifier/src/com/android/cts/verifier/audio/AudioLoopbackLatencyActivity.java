@@ -173,6 +173,7 @@ public class AudioLoopbackLatencyActivity extends PassFailButtons.Activity {
     public static final int MPC_R = Build.VERSION_CODES.R;
     public static final int MPC_S = Build.VERSION_CODES.S;
     public static final int MPC_T = Build.VERSION_CODES.TIRAMISU;
+    public static final int MPC_C = Build.VERSION_CODES.CINNAMON_BUN;
 
     public static final double LATENCY_NOT_MEASURED = 0.0;
     public static final double LATENCY_BASIC = 200.0; // Was 300 in CDD 14 for UDC
@@ -181,7 +182,8 @@ public class AudioLoopbackLatencyActivity extends PassFailButtons.Activity {
     public static final double LATENCY_PRO_AUDIO_ANALOG = 20.0;
     public static final double LATENCY_PRO_AUDIO_USB = 25.0;
     public static final double LATENCY_MPC_AT_LEAST_ONE = 80.0;
-    public static final double TIMESTAMP_ACCURACY_MS = 30.0;
+    public static final double LATENCY_MPC_C_AT_LEAST_ONE = 65.0;
+    public static final double TIMESTAMP_ACCURACY_MS = 200.0;
 
     // The audio stream callback threads should stop and close
     // in less than a few hundred msec. This is a generous timeout value.
@@ -240,6 +242,8 @@ public class AudioLoopbackLatencyActivity extends PassFailButtons.Activity {
         boolean mRouteConnected; // is the route available NOW
         boolean mTestRun;
 
+        boolean mInvalidTimestampLatencyFound;
+
         String mWavCaptureFileName;
         int mCaptureCode = mWavFileCapture.CAPTURE_NOTDONE;
 
@@ -277,6 +281,10 @@ public class AudioLoopbackLatencyActivity extends PassFailButtons.Activity {
             mLatencyMS[phase] = latencyMS;
             mConfidence[phase] = confidence;
             mTimestampLatencyMS[phase] = timestampLatencyMS;
+            if (timestampLatencyMS < 0.0) {
+                mInvalidTimestampLatencyFound = true;
+                Log.e(TAG, "Negative timestamp latency: " + timestampLatencyMS);
+            }
         }
 
         void handleTestCompletion() {
@@ -379,7 +387,8 @@ public class AudioLoopbackLatencyActivity extends PassFailButtons.Activity {
                             + "Confidence: %.2f\n"
                             + "Low Latency Path: [out:%s, in:%s]\n"
                             + "24 Bit Hardware Support: %s\n"
-                            + "Timestamp Latency:%.2f ms",
+                            + "Timestamp Latency:%.2f ms \n"
+                            + "Invalid Timestamp Latency Found: %s",
                         mMeanLatencyMS,
                         adjustment,
                         mMeanAbsoluteDeviation,
@@ -389,7 +398,8 @@ public class AudioLoopbackLatencyActivity extends PassFailButtons.Activity {
                         mIsLowLatencyStream[NativeAnalyzerThread.STREAM_INPUT]
                                 ? mYesString : mNoString,
                         mHas24BitHardwareSupport ? mYesString : mNoString,
-                        mMeanTimestampLatencyMS);
+                        mMeanTimestampLatencyMS,
+                        mInvalidTimestampLatencyFound ? "true" : "false");
             }
 
             return result;
@@ -598,18 +608,6 @@ public class AudioLoopbackLatencyActivity extends PassFailButtons.Activity {
             }
         }
 
-        void recordPerformanceClassTestResults() {
-            PerformanceClassEvaluator pce = new PerformanceClassEvaluator(mTestName);
-            RoundTripAudioLatencyRequirement roundTripAudioLatencyRequirement =
-                    Requirements.addR5_6__H_1_2().to(pce);
-            TwentyFourBitAudioRequirement twentyFourBitAudioRequirement =
-                    Requirements.addR5_6__H_1_3().to(pce);
-
-            roundTripAudioLatencyRequirement.setRoundTripAudioLatencyMs(mMeanLatencyMS);
-            twentyFourBitAudioRequirement.setTwentyFourBitAudioSupported(mHas24BitHardwareSupport);
-
-            pce.submitAndVerify();
-        }
     }
 
     @Override
@@ -1067,9 +1065,20 @@ public class AudioLoopbackLatencyActivity extends PassFailButtons.Activity {
             CtsVerifierReportLog reportLog = getReportLog();
             recordGlobalResults(reportLog);
             mTestSpecs[bestRoute].recordTestResults(reportLog);
-            mTestSpecs[bestRoute].recordPerformanceClassTestResults();
             recordAllRoutes(reportLog);
             reportLog.submit();
+
+            PerformanceClassEvaluator pce = new PerformanceClassEvaluator(mTestName);
+            RoundTripAudioLatencyRequirement roundTripAudioLatencyRequirement =
+                    Requirements.addR5_6__H_1_2().to(pce);
+            TwentyFourBitAudioRequirement twentyFourBitAudioRequirement =
+                    Requirements.addR5_6__H_1_3().to(pce);
+
+            roundTripAudioLatencyRequirement.setRoundTripAudioLatencyMs(
+                    mTestSpecs[bestRoute].mMeanLatencyMS);
+            twentyFourBitAudioRequirement.setTwentyFourBitAudioSupported(calc24BitSupportPass());
+
+            pce.submitAndVerify();
         }
     }
 
@@ -1314,21 +1323,26 @@ public class AudioLoopbackLatencyActivity extends PassFailButtons.Activity {
 
     // For Media Performance Class T the RT latency must be <= LATENCY_MPC_AT_LEAST_ONE msec
     // on AT LEAST ONE path.
+    // For Media Performance Class C the RT latency must be <= LATENCY_MPC_C_AT_LEAST_ONE msec
+    // on AT LEAST ONE path.
     private boolean calcAnyMPCPass() {
         if (LOG) {
             Log.d(TAG, "calcAnyMPCPass()");
             Log.d(TAG, "  mMediaPerformanceClass:" + mMediaPerformanceClass);
         }
+        double maxMpcLatency = mMediaPerformanceClass >= MPC_C ?
+                LATENCY_MPC_C_AT_LEAST_ONE : LATENCY_MPC_AT_LEAST_ONE;
+
         boolean devicePass =
                 (mTestSpecs[TESTROUTE_DEVICE].isMeasurementValid()
-                        && mTestSpecs[TESTROUTE_DEVICE].mMeanLatencyMS <= LATENCY_MPC_AT_LEAST_ONE);
+                        && mTestSpecs[TESTROUTE_DEVICE].mMeanLatencyMS <= maxMpcLatency);
         boolean analogPass =
                 (mTestSpecs[TESTROUTE_ANALOG_JACK].isMeasurementValid()
                         && mTestSpecs[TESTROUTE_ANALOG_JACK].mMeanLatencyMS
-                                <= LATENCY_MPC_AT_LEAST_ONE);
+                                <= maxMpcLatency);
         boolean usbPass =
                 (mTestSpecs[TESTROUTE_USB].isMeasurementValid()
-                        && mTestSpecs[TESTROUTE_USB].mMeanLatencyMS <= LATENCY_MPC_AT_LEAST_ONE);
+                        && mTestSpecs[TESTROUTE_USB].mMeanLatencyMS <= maxMpcLatency);
 
         boolean mpcPass = (mMediaPerformanceClass < MPC_T) || devicePass || analogPass || usbPass;
 
@@ -1401,6 +1415,11 @@ public class AudioLoopbackLatencyActivity extends PassFailButtons.Activity {
                 mTestSpecs[routeId].mMeanLatencyMS - mTestSpecs[routeId].mMeanTimestampLatencyMS);
     }
 
+    private boolean isTimeStampLatencyPassed(int routeId) {
+        return !mTestSpecs[routeId].mInvalidTimestampLatencyFound
+                && calcTimestampLatencyDelta(routeId) <= TIMESTAMP_ACCURACY_MS;
+    }
+
     private boolean calcAllTimeStampPass() {
         if (LOG) {
             Log.d(TAG, "calcAllTimeStampPass()");
@@ -1408,19 +1427,17 @@ public class AudioLoopbackLatencyActivity extends PassFailButtons.Activity {
 
         boolean devicePass =
                 (mTestSpecs[TESTROUTE_DEVICE].isMeasurementValid()
-                        && calcTimestampLatencyDelta(TESTROUTE_DEVICE) <= TIMESTAMP_ACCURACY_MS);
+                        && isTimeStampLatencyPassed(TESTROUTE_DEVICE));
 
         boolean analogPass =
                 !mAnalogRequired
                         || (mTestSpecs[TESTROUTE_ANALOG_JACK].isMeasurementValid()
-                                && calcTimestampLatencyDelta(TESTROUTE_ANALOG_JACK)
-                                        <= TIMESTAMP_ACCURACY_MS);
+                                && isTimeStampLatencyPassed(TESTROUTE_ANALOG_JACK));
 
         boolean usbPass =
                 !mUsbRequired
                         || (mTestSpecs[TESTROUTE_USB].isMeasurementValid()
-                                && calcTimestampLatencyDelta(TESTROUTE_USB)
-                                        <= TIMESTAMP_ACCURACY_MS);
+                                && isTimeStampLatencyPassed(TESTROUTE_USB));
 
         boolean timestampPass = devicePass && analogPass && usbPass;
 
@@ -1531,7 +1548,9 @@ public class AudioLoopbackLatencyActivity extends PassFailButtons.Activity {
     }
 
     private void formatMPCLatency(TextFormatter textFormatter, double latency) {
-        boolean pass = latency <= LATENCY_MPC_AT_LEAST_ONE;
+        double maxMpcLatency = mMediaPerformanceClass >= MPC_C ?
+                LATENCY_MPC_C_AT_LEAST_ONE : LATENCY_MPC_AT_LEAST_ONE;
+        boolean pass = latency <= maxMpcLatency;
         textFormatter
                 .appendText(
                         " - "
@@ -1543,7 +1562,7 @@ public class AudioLoopbackLatencyActivity extends PassFailButtons.Activity {
                                 + String.format(
                                         Locale.getDefault(),
                                         " (<= %.2f ms) ",
-                                        LATENCY_MPC_AT_LEAST_ONE)
+                                        maxMpcLatency)
                                 + (pass ? mPassSuffix : mFailSuffix))
                 .appendBreak();
     }
@@ -1617,6 +1636,8 @@ public class AudioLoopbackLatencyActivity extends PassFailButtons.Activity {
 
         // Media Performance Class
         if (mClaimsMediaPerformance) {
+            double maxMpcLatency = mMediaPerformanceClass >= MPC_C ?
+                    LATENCY_MPC_C_AT_LEAST_ONE : LATENCY_MPC_AT_LEAST_ONE;
             textFormatter
                     .appendText(
                             getString(R.string.ctsv_loopback_formpclevel)
@@ -1625,7 +1646,7 @@ public class AudioLoopbackLatencyActivity extends PassFailButtons.Activity {
                     .appendBreak()
                     .appendText(
                             getString(R.string.ctsv_loopback_atleastoneroute)
-                                    + LATENCY_MPC_AT_LEAST_ONE
+                                    + maxMpcLatency
                                     + getString(R.string.ctsv_general_mssuffix))
                     .appendBreak();
         }

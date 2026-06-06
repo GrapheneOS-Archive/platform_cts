@@ -23,6 +23,9 @@ import static android.view.WindowManager.DISPLAY_IME_POLICY_LOCAL;
 
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
+import static com.android.cts.mockime.ImeEventStreamTestUtils.DEFAULT_TIMEOUT;
+import static com.android.cts.mockime.ImeEventStreamTestUtils.NOT_EXPECT_TIMEOUT;
+
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertThrows;
@@ -34,6 +37,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
+import android.Manifest;
 import android.app.Activity;
 import android.companion.virtual.VirtualDeviceManager.VirtualDevice;
 import android.companion.virtual.VirtualDeviceParams;
@@ -45,10 +49,12 @@ import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.inputmethodservice.InputMethodService;
 import android.os.Bundle;
-import android.platform.test.annotations.AppModeFull;
+import android.os.UserHandle;
 import android.server.wm.Condition;
+import android.util.Log;
 import android.view.Display;
 import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.virtualdevice.cts.common.VirtualDeviceRule;
@@ -56,14 +62,15 @@ import android.widget.EditText;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import com.android.bedstead.harrier.DeviceState;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.FeatureUtil;
 import com.android.compatibility.common.util.PollingCheck;
-import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.UserHelper;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -72,20 +79,24 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Tests for IME behavior on virtual devices.
  */
 @RunWith(AndroidJUnit4.class)
-@AppModeFull(reason = "VirtualDeviceManager cannot be accessed by instant apps")
 public class VirtualDeviceImeTest {
 
-    private static final long TIMEOUT_MILLIS = TimeUnit.SECONDS.toMillis(20);
-    private static final long NO_IME_TIMEOUT_MILLIS = TimeUnit.SECONDS.toMillis(5);
+    @ClassRule
+    @Rule
+    public static final DeviceState sDeviceState = new DeviceState();
 
     @Rule
-    public VirtualDeviceRule mRule = VirtualDeviceRule.createDefault();
+    public VirtualDeviceRule mRule =
+            VirtualDeviceRule.withAdditionalPermissions(
+                    // Required for IME shell test APIs
+                    Manifest.permission.INTERACT_ACROSS_USERS_FULL,
+                    Manifest.permission.TEST_INPUT_METHOD,
+                    Manifest.permission.WRITE_SECURE_SETTINGS);
 
     @Rule
     public MockitoRule mMockitoRule = MockitoJUnit.rule();
@@ -114,7 +125,7 @@ public class VirtualDeviceImeTest {
         assumeTrue(FeatureUtil.hasSystemFeature(PackageManager.FEATURE_INPUT_METHODS));
         assumeFalse(new UserHelper(mContext).isVisibleBackgroundUser());
 
-        mUserId = android.os.Process.myUserHandle().getIdentifier();
+        mUserId = UserHandle.myUserId();
 
         DefaultDeviceTestIme.sImeListener = mDefaultDeviceImeListener;
         VirtualDeviceTestIme.sImeListener = mVirtualDeviceImeListener;
@@ -128,7 +139,8 @@ public class VirtualDeviceImeTest {
     public void tearDown() throws Exception {
         DefaultDeviceTestIme.sImeListener = null;
         VirtualDeviceTestIme.sImeListener = null;
-        SystemUtil.runShellCommandOrThrow("ime reset --user " + mUserId);
+        mInputMethodManager.resetInputMethodsForTesting(mUserId);
+        mVirtualDisplayId = Display.INVALID_DISPLAY;
     }
 
     /** The virtualDeviceOnly attribute is propagated to InputMethodInfo. */
@@ -154,7 +166,7 @@ public class VirtualDeviceImeTest {
         createVirtualDeviceAndDisplay(/* imeComponent= */ Optional.empty());
 
         showSoftInputOnDisplay(mVirtualDisplayId);
-        verify(mDefaultDeviceImeListener, timeout(TIMEOUT_MILLIS).atLeastOnce())
+        verify(mDefaultDeviceImeListener, timeout(DEFAULT_TIMEOUT.toMillis()).atLeastOnce())
                 .onShow(mVirtualDisplayId);
     }
 
@@ -166,7 +178,7 @@ public class VirtualDeviceImeTest {
         createVirtualDeviceAndDisplay(/* imeComponent= */ Optional.ofNullable(null));
 
         showSoftInputOnDisplay(mVirtualDisplayId);
-        verify(mDefaultDeviceImeListener, timeout(TIMEOUT_MILLIS).atLeastOnce())
+        verify(mDefaultDeviceImeListener, timeout(DEFAULT_TIMEOUT.toMillis()).atLeastOnce())
                 .onShow(mVirtualDisplayId);
     }
 
@@ -179,7 +191,8 @@ public class VirtualDeviceImeTest {
                 /* imeComponent= */ Optional.of(new ComponentName("foo.bar", "foo.bar.Baz")));
 
         showSoftInputOnDisplay(mVirtualDisplayId);
-        verify(mDefaultDeviceImeListener, after(NO_IME_TIMEOUT_MILLIS).never()).onShow(anyInt());
+        verify(mDefaultDeviceImeListener, after(NOT_EXPECT_TIMEOUT.toMillis()).never())
+                .onShow(anyInt());
     }
 
     /** No IME is used on virtual devices when the custom IME component is invalid. */
@@ -191,7 +204,8 @@ public class VirtualDeviceImeTest {
                 new ComponentName(mContext, ImeActivity.class.getName())));
 
         showSoftInputOnDisplay(mVirtualDisplayId);
-        verify(mDefaultDeviceImeListener, after(NO_IME_TIMEOUT_MILLIS).never()).onShow(anyInt());
+        verify(mDefaultDeviceImeListener, after(NOT_EXPECT_TIMEOUT.toMillis()).never())
+                .onShow(anyInt());
     }
 
     @Test
@@ -206,7 +220,8 @@ public class VirtualDeviceImeTest {
                     mVirtualDisplayId);
             return true;
         }, android.Manifest.permission.INTERNAL_SYSTEM_WINDOW);
-        verify(mVirtualDeviceImeListener, after(NO_IME_TIMEOUT_MILLIS).never()).onShow(anyInt());
+        verify(mVirtualDeviceImeListener, after(NOT_EXPECT_TIMEOUT.toMillis()).never())
+                .onShow(anyInt());
     }
 
     /**
@@ -221,13 +236,13 @@ public class VirtualDeviceImeTest {
                 new ComponentName(mContext, VirtualDeviceTestIme.class.getName())));
 
         showSoftInputOnDisplay(mVirtualDisplayId);
-        verify(mVirtualDeviceImeListener, timeout(TIMEOUT_MILLIS).atLeastOnce())
+        verify(mVirtualDeviceImeListener, timeout(DEFAULT_TIMEOUT.toMillis()).atLeastOnce())
                 .onShow(mVirtualDisplayId);
         assertThat(mInputMethodManager.getCurrentInputMethodInfo().getId())
                 .isEqualTo(mVirtualDeviceImeId);
 
         showSoftInputOnDisplay(Display.DEFAULT_DISPLAY);
-        verify(mDefaultDeviceImeListener, timeout(TIMEOUT_MILLIS).atLeastOnce())
+        verify(mDefaultDeviceImeListener, timeout(DEFAULT_TIMEOUT.toMillis()).atLeastOnce())
                 .onShow(Display.DEFAULT_DISPLAY);
         assertThat(mInputMethodManager.getCurrentInputMethodInfo().getId())
                 .isEqualTo(mDefaultDeviceDefaultImeId);
@@ -242,26 +257,23 @@ public class VirtualDeviceImeTest {
     public void customImeComponent_changeDefaultDeviceIme() {
         createVirtualDeviceAndDisplay(/* imeComponent= */ Optional.of(
                 new ComponentName(mContext, VirtualDeviceTestIme.class.getName())));
-        SystemUtil.runShellCommandOrThrow("ime disable --user " + mUserId + " "
-                + mDefaultDeviceDefaultImeId);
+        mInputMethodManager.disableInputMethodForTesting(mDefaultDeviceDefaultImeId, mUserId);
         assertThat(Condition.waitFor("Disable default device IME",
                 () -> !mDefaultDeviceDefaultImeId.equals(
                         mInputMethodManager.getCurrentInputMethodInfo().getId())))
                 .isTrue();
 
         showSoftInputOnDisplay(mVirtualDisplayId);
-        verify(mVirtualDeviceImeListener, timeout(TIMEOUT_MILLIS).atLeastOnce())
+        verify(mVirtualDeviceImeListener, timeout(DEFAULT_TIMEOUT.toMillis()).atLeastOnce())
                 .onShow(mVirtualDisplayId);
 
-        SystemUtil.runShellCommandOrThrow("ime enable --user " + mUserId + " "
-                + mDefaultDeviceDefaultImeId);
-        SystemUtil.runShellCommandOrThrow("ime set --user " + mUserId + " "
-                + mDefaultDeviceDefaultImeId);
+        mInputMethodManager.enableInputMethodForTesting(mDefaultDeviceDefaultImeId, mUserId);
+        mInputMethodManager.setInputMethodForTesting(mDefaultDeviceDefaultImeId, mUserId);
         assertThat(mInputMethodManager.getCurrentInputMethodInfo().getId())
                 .isEqualTo(mVirtualDeviceImeId);
 
         showSoftInputOnDisplay(Display.DEFAULT_DISPLAY);
-        verify(mDefaultDeviceImeListener, timeout(TIMEOUT_MILLIS).atLeastOnce())
+        verify(mDefaultDeviceImeListener, timeout(DEFAULT_TIMEOUT.toMillis()).atLeastOnce())
                 .onShow(Display.DEFAULT_DISPLAY);
         assertThat(mInputMethodManager.getCurrentInputMethodInfo().getId())
                 .isEqualTo(mDefaultDeviceDefaultImeId);
@@ -277,11 +289,10 @@ public class VirtualDeviceImeTest {
         createVirtualDeviceAndDisplay(/* imeComponent= */ Optional.of(
                 new ComponentName(mContext, VirtualDeviceTestIme.class.getName())));
         showSoftInputOnDisplay(mVirtualDisplayId);
-        verify(mVirtualDeviceImeListener, timeout(TIMEOUT_MILLIS).atLeastOnce())
+        verify(mVirtualDeviceImeListener, timeout(DEFAULT_TIMEOUT.toMillis()).atLeastOnce())
                 .onShow(mVirtualDisplayId);
 
-        SystemUtil.runShellCommandOrThrow("ime disable --user " + mUserId + " "
-                + mDefaultDeviceDefaultImeId);
+        mInputMethodManager.disableInputMethodForTesting(mDefaultDeviceDefaultImeId, mUserId);
         assertThat(mInputMethodManager.getCurrentInputMethodInfo().getId())
                 .isEqualTo(mVirtualDeviceImeId);
 
@@ -293,14 +304,15 @@ public class VirtualDeviceImeTest {
                 () -> !mVirtualDeviceImeId.equals(
                         mInputMethodManager.getCurrentInputMethodInfo().getId())))
                 .isTrue();
-        verify(mDefaultDeviceImeListener, after(NO_IME_TIMEOUT_MILLIS).never()).onShow(anyInt());
+        verify(mDefaultDeviceImeListener, after(NOT_EXPECT_TIMEOUT.toMillis()).never())
+                .onShow(anyInt());
     }
 
     @Test
     public void localImePolicy_isDefault() {
         createVirtualDeviceAndDisplay();
         showSoftInputOnDisplay(mVirtualDisplayId);
-        verify(mDefaultDeviceImeListener, timeout(TIMEOUT_MILLIS).atLeastOnce())
+        verify(mDefaultDeviceImeListener, timeout(DEFAULT_TIMEOUT.toMillis()).atLeastOnce())
                 .onShow(mVirtualDisplayId);
     }
 
@@ -361,7 +373,7 @@ public class VirtualDeviceImeTest {
         waitForImePolicy(mVirtualDisplayId, DISPLAY_IME_POLICY_FALLBACK_DISPLAY);
 
         showSoftInputOnDisplay(mVirtualDisplayId);
-        verify(mDefaultDeviceImeListener, timeout(TIMEOUT_MILLIS).atLeastOnce())
+        verify(mDefaultDeviceImeListener, timeout(DEFAULT_TIMEOUT.toMillis()).atLeastOnce())
                 .onShow(Display.DEFAULT_DISPLAY);
     }
 
@@ -374,7 +386,8 @@ public class VirtualDeviceImeTest {
         waitForImePolicy(mVirtualDisplayId, DISPLAY_IME_POLICY_HIDE);
 
         showSoftInputOnDisplay(mVirtualDisplayId);
-        verify(mDefaultDeviceImeListener, after(NO_IME_TIMEOUT_MILLIS).never()).onShow(anyInt());
+        verify(mDefaultDeviceImeListener, after(NOT_EXPECT_TIMEOUT.toMillis()).never())
+                .onShow(anyInt());
     }
 
     @ApiTest(apis = {
@@ -385,18 +398,19 @@ public class VirtualDeviceImeTest {
         virtualDevice.setDisplayImePolicy(mVirtualDisplayId, DISPLAY_IME_POLICY_HIDE);
         waitForImePolicy(mVirtualDisplayId, DISPLAY_IME_POLICY_HIDE);
         showSoftInputOnDisplay(mVirtualDisplayId);
-        verify(mDefaultDeviceImeListener, after(NO_IME_TIMEOUT_MILLIS).never()).onShow(anyInt());
+        verify(mDefaultDeviceImeListener, after(NOT_EXPECT_TIMEOUT.toMillis()).never())
+                .onShow(anyInt());
 
         virtualDevice.setDisplayImePolicy(mVirtualDisplayId, DISPLAY_IME_POLICY_FALLBACK_DISPLAY);
         waitForImePolicy(mVirtualDisplayId, DISPLAY_IME_POLICY_FALLBACK_DISPLAY);
         showSoftInputOnDisplay(mVirtualDisplayId);
-        verify(mDefaultDeviceImeListener, timeout(TIMEOUT_MILLIS).atLeastOnce())
+        verify(mDefaultDeviceImeListener, timeout(DEFAULT_TIMEOUT.toMillis()).atLeastOnce())
                 .onShow(Display.DEFAULT_DISPLAY);
 
         virtualDevice.setDisplayImePolicy(mVirtualDisplayId, DISPLAY_IME_POLICY_LOCAL);
         waitForImePolicy(mVirtualDisplayId, DISPLAY_IME_POLICY_LOCAL);
         showSoftInputOnDisplay(mVirtualDisplayId);
-        verify(mDefaultDeviceImeListener, timeout(TIMEOUT_MILLIS).atLeastOnce())
+        verify(mDefaultDeviceImeListener, timeout(DEFAULT_TIMEOUT.toMillis()).atLeastOnce())
                 .onShow(mVirtualDisplayId);
     }
 
@@ -425,14 +439,15 @@ public class VirtualDeviceImeTest {
         waitForImePolicy(noImeDisplayId, DISPLAY_IME_POLICY_HIDE);
 
         showSoftInputOnDisplay(noImeDisplayId);
-        verify(mDefaultDeviceImeListener, after(NO_IME_TIMEOUT_MILLIS).never()).onShow(anyInt());
+        verify(mDefaultDeviceImeListener, after(NOT_EXPECT_TIMEOUT.toMillis()).never())
+                .onShow(anyInt());
 
         showSoftInputOnDisplay(mVirtualDisplayId);
-        verify(mDefaultDeviceImeListener, timeout(TIMEOUT_MILLIS).atLeastOnce())
+        verify(mDefaultDeviceImeListener, timeout(DEFAULT_TIMEOUT.toMillis()).atLeastOnce())
                 .onShow(Display.DEFAULT_DISPLAY);
 
         showSoftInputOnDisplay(localImeDisplayId);
-        verify(mDefaultDeviceImeListener, timeout(TIMEOUT_MILLIS).atLeastOnce())
+        verify(mDefaultDeviceImeListener, timeout(DEFAULT_TIMEOUT.toMillis()).atLeastOnce())
                 .onShow(localImeDisplayId);
     }
 
@@ -447,8 +462,9 @@ public class VirtualDeviceImeTest {
         waitForImePolicy(mVirtualDisplayId, DISPLAY_IME_POLICY_FALLBACK_DISPLAY);
 
         showSoftInputOnDisplay(mVirtualDisplayId);
-        verify(mVirtualDeviceImeListener, after(NO_IME_TIMEOUT_MILLIS).never()).onShow(anyInt());
-        verify(mDefaultDeviceImeListener, timeout(TIMEOUT_MILLIS).atLeastOnce())
+        verify(mVirtualDeviceImeListener, after(NOT_EXPECT_TIMEOUT.toMillis()).never())
+                .onShow(anyInt());
+        verify(mDefaultDeviceImeListener, timeout(DEFAULT_TIMEOUT.toMillis()).atLeastOnce())
                 .onShow(Display.DEFAULT_DISPLAY);
     }
 
@@ -463,7 +479,8 @@ public class VirtualDeviceImeTest {
         waitForImePolicy(mVirtualDisplayId, DISPLAY_IME_POLICY_HIDE);
 
         showSoftInputOnDisplay(mVirtualDisplayId);
-        verify(mVirtualDeviceImeListener, after(NO_IME_TIMEOUT_MILLIS).never()).onShow(anyInt());
+        verify(mVirtualDeviceImeListener, after(NOT_EXPECT_TIMEOUT.toMillis()).never())
+                .onShow(anyInt());
         verify(mDefaultDeviceImeListener, never()).onShow(Display.DEFAULT_DISPLAY);
     }
 
@@ -504,11 +521,11 @@ public class VirtualDeviceImeTest {
             Class<T> imeClass, boolean makeDefault) {
         final String imeId =
                 new ComponentName(mContext, imeClass.getName()).flattenToShortString();
-        SystemUtil.runShellCommandOrThrow("ime enable --user " + mUserId + " " + imeId);
+        mInputMethodManager.enableInputMethodForTesting(imeId, mUserId);
         if (makeDefault) {
-            SystemUtil.runShellCommandOrThrow("ime set --user " + mUserId + " " + imeId);
+            mInputMethodManager.setInputMethodForTesting(imeId, mUserId);
             PollingCheck.waitFor(
-                    TIMEOUT_MILLIS,
+                    DEFAULT_TIMEOUT.toMillis(),
                     () -> mInputMethodManager.getCurrentInputMethodInfo().getId().equals(imeId),
                     "enableTestIme shell command failed.");
         }
@@ -525,15 +542,45 @@ public class VirtualDeviceImeTest {
     }
 
     /**
+     * No-op IME implementation used for logging purposes only. Initial IME lifecycle callbacks are
+     * logged for better debugging.
+     */
+    abstract static class LoggingInputMethodService extends InputMethodService {
+
+        String getTag() {
+            return getClass().getSimpleName();
+        }
+
+        @Override
+        public void onCreate() {
+            super.onCreate();
+            Log.d(getTag(), "onCreate");
+        }
+
+        @Override
+        public void onStartInput(EditorInfo attribute, boolean restarting) {
+            super.onStartInput(attribute, restarting);
+            Log.d(getTag(), "onStartInput(attribute=" + attribute + ")");
+        }
+
+        @Override
+        public void onStartInputView(EditorInfo editorInfo, boolean restarting) {
+            super.onStartInputView(editorInfo, restarting);
+            Log.d(getTag(), "onStartInputView");
+        }
+    }
+
+    /**
      * Simple IME implementation forwarding the show input requests to a listener along with a
      * display id.
      */
-    public static class DefaultDeviceTestIme extends InputMethodService {
+    public static class DefaultDeviceTestIme extends LoggingInputMethodService {
 
         static ImeListener sImeListener = null;
 
         @Override
         public boolean onShowInputRequested(int flags, boolean configChange) {
+            Log.d(getTag(), "onShowInputRequested (sImeListener=" + sImeListener + ")");
             if (sImeListener != null) {
                 sImeListener.onShow(getWindow().getContext().getDisplay().getDisplayId());
             }
@@ -545,12 +592,13 @@ public class VirtualDeviceImeTest {
      * Simple IME implementation forwarding the show input requests to a listener along with a
      * display id.
      */
-    public static class VirtualDeviceTestIme extends InputMethodService {
+    public static class VirtualDeviceTestIme extends LoggingInputMethodService {
 
         static ImeListener sImeListener = null;
 
         @Override
         public boolean onShowInputRequested(int flags, boolean configChange) {
+            Log.d(getTag(), "onShowInputRequested (sImeListener=" + sImeListener + ")");
             if (sImeListener != null) {
                 sImeListener.onShow(getWindow().getContext().getDisplay().getDisplayId());
             }

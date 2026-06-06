@@ -16,20 +16,15 @@
 
 package android.hardware.camera2.cts;
 
+import static junit.framework.Assert.assertNotNull;
+import static junit.framework.Assert.assertTrue;
+
 import android.content.Context;
-import android.content.pm.PackageManager;
-import android.hardware.cts.helpers.CameraParameterizedTestCase;
-import android.hardware.camera2.CameraCharacteristics;
-import android.hardware.camera2.cts.CameraTestUtils;
 import android.hardware.camera2.CameraManager;
+import android.hardware.cts.helpers.CameraParameterizedTestCase;
 import android.util.Log;
 
 import java.util.Arrays;
-
-import org.junit.Ignore;
-
-import static junit.framework.Assert.assertNotNull;
-import static junit.framework.Assert.assertTrue;
 
 public class Camera2ParameterizedTestCase extends CameraParameterizedTestCase {
     private static final String TAG = "Camera2ParameterizedTestCase";
@@ -97,12 +92,20 @@ public class Camera2ParameterizedTestCase extends CameraParameterizedTestCase {
         return idsUnderTest;
     }
 
+    public boolean isSkipExternalCameraCheck() {
+        return CameraTestUtils.isSkipExternalCameraCheck(mSkipExternalCameraCheck, mCameraManager);
+    }
+
     public String[] getCameraIdsUnderTest() throws Exception {
         // If external camera is supported, verify that it is connected as part of the camera Ids
         // under test. If the external camera is not connected, an exception will be thrown to
         // prevent bypassing CTS testing for external camera
-        CameraTestUtils.verifyExternalCameraConnected(mCameraManager.getCameraIdListNoLazy(),
-                mContext.getPackageManager(), mCameraManager);
+        if (!isSkipExternalCameraCheck()) {
+            CameraTestUtils.verifyExternalCameraConnected(
+                    mCameraManager.getCameraIdListNoLazy(),
+                    mContext.getPackageManager(),
+                    mCameraManager);
+        }
 
         return mCameraIdsUnderTest;
     }

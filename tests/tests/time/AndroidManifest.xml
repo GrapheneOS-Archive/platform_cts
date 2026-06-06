@@ -30,8 +30,18 @@
     <!-- Required to run a fake SNTP server on the test device for NetworkTimeUpdateService
          tests. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
 
-    <application android:debuggable="true" />
+    <application android:debuggable="true">
+        <service android:name="android.app.time.cts.TestNotificationListener"
+            android:label="TestNotificationListener"
+            android:exported="false"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+     </application>
 
     <instrumentation android:name="androidx.test.runner.AndroidJUnitRunner"
         android:targetPackage="android.time.cts"

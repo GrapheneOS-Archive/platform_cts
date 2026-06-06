@@ -83,8 +83,9 @@ public class CommonConfigLoadingTest {
             // Tradefed runners
             "com.android.tradefed.testtype.AndroidJUnitTest",
             "com.android.tradefed.testtype.ArtRunTest",
-            "com.android.tradefed.testtype.HostTest",
+            "com.android.tradefed.testtype.ArtTest",
             "com.android.tradefed.testtype.GTest",
+            "com.android.tradefed.testtype.HostTest",
             "com.android.tradefed.testtype.mobly.MoblyBinaryHostTest",
             "com.android.tradefed.testtype.pandora.PtsBotTest",
             // VTS specific runners
@@ -92,7 +93,8 @@ public class CommonConfigLoadingTest {
             "com.android.tradefed.testtype.python.PythonBinaryHostTest",
             "com.android.tradefed.testtype.binary.ExecutableTargetTest",
             "com.android.tradefed.testtype.binary.ExecutableHostTest",
-            "com.android.tradefed.testtype.rust.RustBinaryTest"
+            "com.android.tradefed.testtype.rust.RustBinaryTest",
+            "com.android.tradefed.testtype.rust.RustBinaryHostTest"
     ));
 
     /**
@@ -133,6 +135,7 @@ public class CommonConfigLoadingTest {
 
     static {
         ALLOWED_PERFORMANCE_TEST.add("AptsHostSideTestCases");
+        ALLOWED_PERFORMANCE_TEST.add("GtsAppStartupHostSideTestCases");
     }
 
     /**

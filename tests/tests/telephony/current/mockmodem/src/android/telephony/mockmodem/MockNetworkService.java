@@ -390,7 +390,10 @@ public class MockNetworkService {
                 new android.hardware.radio.network.OperatorInfo();
 
         MockModemCell cell = null;
-        if (mCsRegState == RegState.REG_HOME || mPsRegState == RegState.REG_HOME) {
+        if (mCsRegState == RegState.REG_HOME
+                || mPsRegState == RegState.REG_HOME
+                || mCsRegState == RegState.REG_DENIED_EM
+                || mPsRegState == RegState.REG_DENIED_EM) {
             cell = getCarrierStatus(mHomeCarrierId);
         } else if (mCsRegState == RegState.REG_ROAMING || mPsRegState == RegState.REG_ROAMING) {
             cell = getCarrierStatus(mRoamingCarrierId);
@@ -405,7 +408,10 @@ public class MockNetworkService {
                 android.hardware.radio.network.CellIdentity.noinit(true);
 
         MockModemCell cell = null;
-        if (mCsRegState == RegState.REG_HOME || mPsRegState == RegState.REG_HOME) {
+        if (mCsRegState == RegState.REG_HOME
+                || mPsRegState == RegState.REG_HOME
+                || mCsRegState == RegState.REG_DENIED_EM
+                || mPsRegState == RegState.REG_DENIED_EM) {
             cell = getCarrierStatus(mHomeCarrierId);
         } else if (mCsRegState == RegState.REG_ROAMING || mPsRegState == RegState.REG_ROAMING) {
             cell = getCarrierStatus(mRoamingCarrierId);
@@ -449,7 +455,10 @@ public class MockNetworkService {
         int rat = android.hardware.radio.RadioTechnology.UNKNOWN;
 
         MockModemCell cell = null;
-        if (mCsRegState == RegState.REG_HOME || mPsRegState == RegState.REG_HOME) {
+        if (mCsRegState == RegState.REG_HOME
+                || mPsRegState == RegState.REG_HOME
+                || mCsRegState == RegState.REG_DENIED_EM
+                || mPsRegState == RegState.REG_DENIED_EM) {
             cell = getCarrierStatus(mHomeCarrierId);
         } else if (mCsRegState == RegState.REG_ROAMING || mPsRegState == RegState.REG_ROAMING) {
             cell = getCarrierStatus(mRoamingCarrierId);
@@ -464,7 +473,10 @@ public class MockNetworkService {
                 new android.hardware.radio.network.SignalStrength();
 
         MockModemCell cell = null;
-        if (mCsRegState == RegState.REG_HOME || mPsRegState == RegState.REG_HOME) {
+        if (mCsRegState == RegState.REG_HOME
+                || mPsRegState == RegState.REG_HOME
+                || mCsRegState == RegState.REG_DENIED_EM
+                || mPsRegState == RegState.REG_DENIED_EM) {
             cell = getCarrierStatus(mHomeCarrierId);
         } else if (mCsRegState == RegState.REG_ROAMING || mPsRegState == RegState.REG_ROAMING) {
             cell = getCarrierStatus(mRoamingCarrierId);
@@ -485,6 +497,7 @@ public class MockNetworkService {
     }
 
     public boolean isInService() {
+        if (!mIsHomeCamping && !mIsRoamingCamping) return false;
         return ((mCsRegState == RegState.REG_HOME)
                 || (mPsRegState == RegState.REG_HOME)
                 || (mCsRegState == RegState.REG_ROAMING)
@@ -492,6 +505,7 @@ public class MockNetworkService {
     }
 
     public boolean isPsInService() {
+        if (!mIsHomeCamping && !mIsRoamingCamping) return false;
         return ((mPsRegState == RegState.REG_HOME) || (mPsRegState == RegState.REG_ROAMING));
     }
 
@@ -545,6 +559,14 @@ public class MockNetworkService {
         }
     }
 
+    public void setHomeCarrierId(int carrierId) {
+        mHomeCarrierId = carrierId;
+    }
+
+    public void setRoamingCarrierId(int carrierId) {
+        mRoamingCarrierId = carrierId;
+    }
+
     public boolean getIsHomeCamping() {
         return mIsHomeCamping;
     }
@@ -588,6 +610,8 @@ public class MockNetworkService {
             case RegState.NOT_REG_MT_NOT_SEARCHING_OP:
                 /* fallthrough */
             case RegState.REG_DENIED:
+            /* fallthrough */
+            case RegState.REG_DENIED_EM:
                 break;
             default:
                 reg = RegState.NOT_REG_MT_NOT_SEARCHING_OP;

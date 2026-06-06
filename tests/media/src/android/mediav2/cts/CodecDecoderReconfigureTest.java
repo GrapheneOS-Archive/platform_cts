@@ -16,11 +16,16 @@
 
 package android.mediav2.cts;
 
+import static android.media.audio.Flags.iamfDefinitionsApi;
 import static android.media.codec.Flags.apvSupport;
+import static android.media.codec.Flags.vvcSupport;
 import static android.mediav2.common.cts.CodecTestBase.SupportClass.CODEC_ALL;
 import static android.mediav2.common.cts.CodecTestBase.SupportClass.CODEC_OPTIONAL;
+import static android.mediav2.cts.DolbyVisionDecoderParamPreparer.getDvTestParams;
 
 import static com.android.media.extractor.flags.Flags.extractorMp4EnableApv;
+import static com.android.media.extractor.flags.Flags.extractorMp4EnableIamf;
+import static com.android.media.extractor.flags.Flags.extractorMp4EnableVvc;
 
 import static org.junit.Assert.fail;
 
@@ -34,6 +39,7 @@ import android.util.Log;
 import androidx.test.filters.LargeTest;
 
 import com.android.compatibility.common.util.ApiTest;
+import com.android.compatibility.common.util.MediaUtils;
 
 import org.junit.Assume;
 import org.junit.Before;
@@ -143,13 +149,17 @@ public class CodecDecoderReconfigureTest extends CodecDecoderTestBase {
                 "bbb_520x390_1mbps_30fps_vp9.webm", CODEC_ALL},
             {MediaFormat.MIMETYPE_VIDEO_AV1, "bbb_340x280_768kbps_30fps_av1.mp4",
                 "bbb_520x390_1mbps_30fps_av1.mp4", CODEC_ALL},
-            {MediaFormat.MIMETYPE_AUDIO_AC3, "audio/ac3_510_48kHz_256.mp4",
-                "audio/ac3_200_48kHz_128.mp4", CODEC_OPTIONAL},
-            {MediaFormat.MIMETYPE_AUDIO_AC4, "audio/ac4_510_48kHz_256.mp4",
-                "audio/ac4_200_48kHz_48.mp4", CODEC_OPTIONAL},
-            {MediaFormat.MIMETYPE_AUDIO_EAC3, "audio/eac3_510_48kHz_256.mp4",
-                "audio/eac3_200_48kHz_128.mp4", CODEC_OPTIONAL},
         }));
+        if (BOARD_SDK_IS_AT_LEAST_202604) {
+            exhaustiveArgsList.addAll(Arrays.asList(new Object[][]{
+                {MediaFormat.MIMETYPE_AUDIO_AC3, "audio/ac3_510_48kHz_256.mp4",
+                    "audio/ac3_200_48kHz_128.mp4", CODEC_OPTIONAL},
+                {MediaFormat.MIMETYPE_AUDIO_AC4, "audio/ac4_510_48kHz_256.mp4",
+                    "audio/ac4_200_48kHz_48.mp4", CODEC_OPTIONAL},
+                {MediaFormat.MIMETYPE_AUDIO_EAC3, "audio/eac3_510_48kHz_256.mp4",
+                    "audio/eac3_200_48kHz_128.mp4", CODEC_OPTIONAL},
+            }));
+        }
         // Framework P010 support added with android T.
         // These codecs are not required to support P010, but if they advertise support,
         // we are going to test it.
@@ -199,12 +209,40 @@ public class CodecDecoderReconfigureTest extends CodecDecoderTestBase {
                     CODEC_ALL},
             }));
         }
-        if (IS_AT_LEAST_B && apvSupport() && extractorMp4EnableApv()) {
-            exhaustiveArgsList.addAll(Arrays.asList(new Object[][] {
+        if (IS_AT_LEAST_B) {
+            if (apvSupport() && extractorMp4EnableApv()) {
+                exhaustiveArgsList.addAll(Arrays.asList(new Object[][] {
                     {MediaFormat.MIMETYPE_VIDEO_APV, "pattern_640x480_30fps_16mbps_apv_10bit.mp4",
                             "pattern_1280x720_30fps_30mbps_apv_10bit.mp4", CODEC_OPTIONAL},
-            }));
+                }));
+            }
         }
+
+        // iamf
+        if (IS_AT_LEAST_C) {
+            boolean isRequired = MediaUtils.isIamfRequired();
+            exhaustiveArgsList.add(
+                new Object[] {MediaFormat.MIMETYPE_AUDIO_IAMF, "audio/7_1_4_Opus_no_video.mp4",
+                        "audio/7_1_4_PCM16_48000_no_video.mp4",
+                        isRequired ? CODEC_ALL : CODEC_OPTIONAL});
+        } else if (IS_B) {
+            if (iamfDefinitionsApi() && extractorMp4EnableIamf()) {
+                exhaustiveArgsList.add(
+                    new Object[] {MediaFormat.MIMETYPE_AUDIO_IAMF, "audio/7_1_4_Opus_no_video.mp4",
+                            "audio/7_1_4_PCM16_48000_no_video.mp4",
+                            CODEC_OPTIONAL});
+            }
+        }
+
+        if (IS_AFTER_B) {
+            if (vvcSupport() && extractorMp4EnableVvc()) {
+                exhaustiveArgsList.addAll(Arrays.asList(new Object[][] {
+                    {MediaFormat.MIMETYPE_VIDEO_VVC, "bbb_640x360_600kbps_24fps_vvc.mp4",
+                            "bbb_1280x720_1mbps_24fps_vvc_10bit.mp4", CODEC_OPTIONAL},
+                }));
+            }
+        }
+        exhaustiveArgsList.addAll(getDvTestParams(CodecDecoderReconfigureTest.class));
         return prepareParamList(exhaustiveArgsList, isEncoder, needAudio, needVideo, true);
     }
 

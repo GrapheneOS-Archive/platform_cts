@@ -21,6 +21,7 @@ import static android.media.MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION;
 
 import static com.android.media.extractor.flags.Flags.FLAG_EXTRACTOR_MP4_ENABLE_APV;
 import static com.android.media.extractor.flags.Flags.FLAG_EXTRACTOR_MP4_ENABLE_IAMF;
+import static com.android.media.extractor.flags.Flags.FLAG_EXTRACTOR_MP4_ENABLE_VVC;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -30,7 +31,6 @@ import static org.junit.Assume.assumeTrue;
 
 import android.content.Context;
 import android.content.res.AssetFileDescriptor;
-import android.hardware.display.DisplayManager;
 import android.icu.util.ULocale;
 import android.media.AudioFormat;
 import android.media.AudioPresentation;
@@ -44,13 +44,12 @@ import android.media.cts.TestMediaDataSource;
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.os.PersistableBundle;
+import android.os.SystemProperties;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
-import android.view.Display;
-import android.view.Display.HdrCapabilities;
 import android.webkit.cts.CtsTestServer;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -130,6 +129,11 @@ public class MediaExtractorTest {
         return ds;
     }
 
+    private static boolean isEmulator() {
+        return SystemProperties.getBoolean("ro.boot.qemu", false)
+                || SystemProperties.getBoolean("ro.kernel.qemu", false);
+    }
+
     @Test
     @FrameworkSpecificTest
     public void testExtractorFrameworkStub() throws Exception {
@@ -149,10 +153,14 @@ public class MediaExtractorTest {
     }
 
     @RequiresFlagsEnabled(FLAG_EXTRACTOR_MP4_ENABLE_APV)
-    //TODO(b/396702301) Replace with Build.VERSION_CODES.BAKLAVA once it is defined
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM + 1, codeName = "Baklava")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
     @Test
     public void testApvMediaExtractor() throws Exception {
+        assumeTrue(
+                "Device does not have APV decoder and is not a Google device or emulator",
+                MediaUtils.hasDecoder(MediaFormat.MIMETYPE_VIDEO_APV)
+                        || Build.MANUFACTURER.equals("Google")
+                        || isEmulator());
         String testFileName = "pattern_640x480_30fps_16mbps_apv_10bit.mp4";
         Preconditions.assertTestFileExists(mInpPrefix + testFileName);
 
@@ -174,9 +182,14 @@ public class MediaExtractorTest {
     }
 
     @RequiresFlagsEnabled(FLAG_EXTRACTOR_MP4_ENABLE_IAMF)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
     @Test
     public void testIamfAacMediaExtractor() throws Exception {
+        assumeTrue(
+                "Device does not have IAMF decoder and is not a Google device or emulator",
+                MediaUtils.hasDecoder(MediaFormat.MIMETYPE_AUDIO_IAMF)
+                        || Build.MANUFACTURER.equals("Google")
+                        || isEmulator());
         String testFileName = "7_1_4_IAMF_AAC.mp4";
         Preconditions.assertTestFileExists(mInpPrefix + testFileName);
 
@@ -197,9 +210,14 @@ public class MediaExtractorTest {
     }
 
     @RequiresFlagsEnabled(FLAG_EXTRACTOR_MP4_ENABLE_IAMF)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
     @Test
     public void testIamfFlacMediaExtractor() throws Exception {
+        assumeTrue(
+                "Device does not have IAMF decoder and is not a Google device or emulator",
+                MediaUtils.hasDecoder(MediaFormat.MIMETYPE_AUDIO_IAMF)
+                        || Build.MANUFACTURER.equals("Google")
+                        || isEmulator());
         String testFileName = "7_1_4_IAMF_FLAC_48000.mp4";
         Preconditions.assertTestFileExists(mInpPrefix + testFileName);
 
@@ -220,9 +238,14 @@ public class MediaExtractorTest {
     }
 
     @RequiresFlagsEnabled(FLAG_EXTRACTOR_MP4_ENABLE_IAMF)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
     @Test
     public void testIamfOpusMediaExtractor() throws Exception {
+        assumeTrue(
+                "Device does not have IAMF decoder and is not a Google device or emulator",
+                MediaUtils.hasDecoder(MediaFormat.MIMETYPE_AUDIO_IAMF)
+                        || Build.MANUFACTURER.equals("Google")
+                        || isEmulator());
         String testFileName = "7_1_4_IAMF_Opus_no_video.mp4";
         Preconditions.assertTestFileExists(mInpPrefix + testFileName);
 
@@ -243,9 +266,14 @@ public class MediaExtractorTest {
     }
 
     @RequiresFlagsEnabled(FLAG_EXTRACTOR_MP4_ENABLE_IAMF)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
     @Test
     public void testIamfPcmMediaExtractor() throws Exception {
+        assumeTrue(
+                "Device does not have IAMF decoder and is not a Google device or emulator",
+                MediaUtils.hasDecoder(MediaFormat.MIMETYPE_AUDIO_IAMF)
+                        || Build.MANUFACTURER.equals("Google")
+                        || isEmulator());
         String testFileName = "7_1_4_IAMF_PCM16_48000_no_video.mp4";
         Preconditions.assertTestFileExists(mInpPrefix + testFileName);
 
@@ -265,28 +293,83 @@ public class MediaExtractorTest {
                 profile);
     }
 
-    private boolean advertisesDolbyVision() {
-        // Device advertises support for DV if 1) it has a DV decoder, OR
-        // 2) it lists DV on the Display HDR capabilities.
-        if (MediaUtils.hasDecoder(MIMETYPE_VIDEO_DOLBY_VISION)) {
-            return true;
-        }
+    @RequiresFlagsEnabled(FLAG_EXTRACTOR_MP4_ENABLE_VVC)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
+    @Test
+    public void testVvcMediaExtractor() throws Exception {
+        assumeTrue(
+                "Device does not have VVC decoder and is not a Google device or emulator",
+                MediaUtils.hasDecoder(MediaFormat.MIMETYPE_VIDEO_VVC)
+                        || Build.MANUFACTURER.equals("Google")
+                        || isEmulator());
+        String testFileName = "bbb_320x180_360kbps_24fps_vvc_nob.mp4";
+        Preconditions.assertTestFileExists(mInpPrefix + testFileName);
 
-        DisplayManager displayManager = getContext().getSystemService(DisplayManager.class);
-        Display defaultDisplay = displayManager.getDisplay(Display.DEFAULT_DISPLAY);
-        HdrCapabilities cap = defaultDisplay.getHdrCapabilities();
-        for (int type : cap.getSupportedHdrTypes()) {
-            if (type == HdrCapabilities.HDR_TYPE_DOLBY_VISION) {
-                return true;
-            }
-        }
-        return false;
+        TestMediaDataSource dataSource = setDataSource(testFileName);
+        assertNotNull("Extractor failed to initialize", mExtractor);
+
+        MediaFormat trackFormat = mExtractor.getTrackFormat(0);
+        assertNotNull("expected to find a track", trackFormat);
+
+        final String mimeType = trackFormat.getString(MediaFormat.KEY_MIME);
+        assertEquals("Unexpected Mime type value", "video/vvc", mimeType);
+
+        int profile = trackFormat.getInteger(MediaFormat.KEY_PROFILE);
+        assertEquals(
+                "Mismatched profile", MediaCodecInfo.CodecProfileLevel.VVCProfileMain10, profile);
+
+        int level = trackFormat.getInteger(MediaFormat.KEY_LEVEL);
+        assertEquals(
+                "Mismatched level", MediaCodecInfo.CodecProfileLevel.VVCMainTierLevel20, level);
+    }
+
+    @RequiresFlagsEnabled(FLAG_EXTRACTOR_MP4_ENABLE_VVC)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
+    @Test
+    public void testVvcHdrMediaExtractor() throws Exception {
+        assumeTrue(
+                "Device does not have VVC decoder and is not a Google device or emulator",
+                MediaUtils.hasDecoder(MediaFormat.MIMETYPE_VIDEO_VVC)
+                        || Build.MANUFACTURER.equals("Google")
+                        || isEmulator());
+        String testFileName = "bbb_320x180_360kbps_24fps_vvc_nob_bt2020_pq.mp4";
+        Preconditions.assertTestFileExists(mInpPrefix + testFileName);
+
+        TestMediaDataSource dataSource = setDataSource(testFileName);
+        assertNotNull("Extractor failed to initialize", mExtractor);
+
+        MediaFormat trackFormat = mExtractor.getTrackFormat(0);
+        assertNotNull("expected to find a track", trackFormat);
+
+        final String mimeType = trackFormat.getString(MediaFormat.KEY_MIME);
+        assertEquals("Unexpected Mime type value", "video/vvc", mimeType);
+
+        int profile = trackFormat.getInteger(MediaFormat.KEY_PROFILE);
+        assertEquals(
+                "Mismatched profile",
+                MediaCodecInfo.CodecProfileLevel.VVCProfileMain10HDR10,
+                profile);
+
+        int level = trackFormat.getInteger(MediaFormat.KEY_LEVEL);
+        assertEquals(
+                "Mismatched level", MediaCodecInfo.CodecProfileLevel.VVCMainTierLevel20, level);
+
+        int colorSrandard = trackFormat.getInteger(MediaFormat.KEY_COLOR_STANDARD);
+        assertEquals("Mismatched color standard", MediaFormat.COLOR_STANDARD_BT2020, colorSrandard);
+
+        int colorTransfer = trackFormat.getInteger(MediaFormat.KEY_COLOR_TRANSFER);
+        assertEquals("Mismatched color transfer", MediaFormat.COLOR_TRANSFER_ST2084, colorTransfer);
     }
 
     // DolbyVisionMediaExtractor for profile-level (DvheDtr/Fhd30).
     @CddTest(requirements = {"5.3.8/C-1-1", "5.3.8/C-1-3"})
     @Test
     public void testDolbyVisionMediaExtractorProfileDvheDtr() throws Exception {
+        assumeTrue(
+                "Device does not have Dolby Vision decoder and is not a Google device or emulator",
+                MediaUtils.hasDecoder(MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION)
+                        || Build.MANUFACTURER.equals("Google")
+                        || isEmulator());
         TestMediaDataSource dataSource = setDataSource("video_dovi_1920x1080_30fps_dvhe_04.mp4");
 
         assertTrue("There should be either 1 or 2 tracks",
@@ -305,30 +388,27 @@ public class MediaExtractorTest {
             }
         }
 
-        if (advertisesDolbyVision()) {
-            assertEquals("There must be 2 tracks", 2, mExtractor.getTrackCount());
+        assertEquals("There must be 2 tracks", 2, mExtractor.getTrackCount());
 
-            MediaFormat trackFormatForDolbyVision =
-                mExtractor.getTrackFormat(trackCountForDolbyVision);
+        MediaFormat trackFormatForDolbyVision = mExtractor.getTrackFormat(trackCountForDolbyVision);
 
-            final String mimeType = trackFormatForDolbyVision.getString(MediaFormat.KEY_MIME);
-            assertEquals("video/dolby-vision", mimeType);
+        String mimeType = trackFormatForDolbyVision.getString(MediaFormat.KEY_MIME);
+        assertEquals("video/dolby-vision", mimeType);
 
-            int profile = trackFormatForDolbyVision.getInteger(MediaFormat.KEY_PROFILE);
-            assertEquals(MediaCodecInfo.CodecProfileLevel.DolbyVisionProfileDvheDtr, profile);
+        int profile = trackFormatForDolbyVision.getInteger(MediaFormat.KEY_PROFILE);
+        assertEquals(MediaCodecInfo.CodecProfileLevel.DolbyVisionProfileDvheDtr, profile);
 
-            int level = trackFormatForDolbyVision.getInteger(MediaFormat.KEY_LEVEL);
-            assertEquals(MediaCodecInfo.CodecProfileLevel.DolbyVisionLevelFhd30, level);
+        int level = trackFormatForDolbyVision.getInteger(MediaFormat.KEY_LEVEL);
+        assertEquals(MediaCodecInfo.CodecProfileLevel.DolbyVisionLevelFhd30, level);
 
-            final int trackIdForDolbyVision =
+        final int trackIdForDolbyVision =
                 trackFormatForDolbyVision.getInteger(MediaFormat.KEY_TRACK_ID);
 
-            final int trackIdForBackwardCompat = trackFormat.getInteger(MediaFormat.KEY_TRACK_ID);
-            assertEquals(trackIdForDolbyVision, trackIdForBackwardCompat);
-        }
+        final int trackIdForBackwardCompat = trackFormat.getInteger(MediaFormat.KEY_TRACK_ID);
+        assertEquals(trackIdForDolbyVision, trackIdForBackwardCompat);
 
         // The backward-compatible track should have mime video/hevc
-        final String mimeType = trackFormat.getString(MediaFormat.KEY_MIME);
+        mimeType = trackFormat.getString(MediaFormat.KEY_MIME);
         assertEquals("video/hevc", mimeType);
     }
 
@@ -336,6 +416,11 @@ public class MediaExtractorTest {
     @CddTest(requirements = {"5.3.8/C-1-1", "5.3.8/C-1-3"})
     @Test
     public void testDolbyVisionMediaExtractorProfileDvheSt() throws Exception {
+        assumeTrue(
+                "Device does not have Dolby Vision decoder and is not a Google device or emulator",
+                MediaUtils.hasDecoder(MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION)
+                        || Build.MANUFACTURER.equals("Google")
+                        || isEmulator());
         TestMediaDataSource dataSource = setDataSource("video_dovi_1920x1080_60fps_dvhe_08.mp4");
 
         assertTrue("There should be either 1 or 2 tracks",
@@ -354,30 +439,27 @@ public class MediaExtractorTest {
             }
         }
 
-        if (advertisesDolbyVision()) {
-            assertEquals("There must be 2 tracks", 2, mExtractor.getTrackCount());
+        assertEquals("There must be 2 tracks", 2, mExtractor.getTrackCount());
 
-            MediaFormat trackFormatForDolbyVision =
-                mExtractor.getTrackFormat(trackCountForDolbyVision);
+        MediaFormat trackFormatForDolbyVision = mExtractor.getTrackFormat(trackCountForDolbyVision);
 
-            final String mimeType = trackFormatForDolbyVision.getString(MediaFormat.KEY_MIME);
-            assertEquals("video/dolby-vision", mimeType);
+        String mimeType = trackFormatForDolbyVision.getString(MediaFormat.KEY_MIME);
+        assertEquals("video/dolby-vision", mimeType);
 
-            int profile = trackFormatForDolbyVision.getInteger(MediaFormat.KEY_PROFILE);
-            assertEquals(MediaCodecInfo.CodecProfileLevel.DolbyVisionProfileDvheSt, profile);
+        int profile = trackFormatForDolbyVision.getInteger(MediaFormat.KEY_PROFILE);
+        assertEquals(MediaCodecInfo.CodecProfileLevel.DolbyVisionProfileDvheSt, profile);
 
-            int level = trackFormatForDolbyVision.getInteger(MediaFormat.KEY_LEVEL);
-            assertEquals(MediaCodecInfo.CodecProfileLevel.DolbyVisionLevelFhd60, level);
+        int level = trackFormatForDolbyVision.getInteger(MediaFormat.KEY_LEVEL);
+        assertEquals(MediaCodecInfo.CodecProfileLevel.DolbyVisionLevelFhd60, level);
 
-            final int trackIdForDolbyVision =
+        final int trackIdForDolbyVision =
                 trackFormatForDolbyVision.getInteger(MediaFormat.KEY_TRACK_ID);
 
-            final int trackIdForBackwardCompat = trackFormat.getInteger(MediaFormat.KEY_TRACK_ID);
-            assertEquals(trackIdForDolbyVision, trackIdForBackwardCompat);
-        }
+        final int trackIdForBackwardCompat = trackFormat.getInteger(MediaFormat.KEY_TRACK_ID);
+        assertEquals(trackIdForDolbyVision, trackIdForBackwardCompat);
 
         // The backward-compatible track should have mime video/hevc
-        final String mimeType = trackFormat.getString(MediaFormat.KEY_MIME);
+        mimeType = trackFormat.getString(MediaFormat.KEY_MIME);
         assertEquals("video/hevc", mimeType);
     }
 
@@ -385,6 +467,11 @@ public class MediaExtractorTest {
     @CddTest(requirements = {"5.3.8/C-1-1", "5.3.8/C-1-3"})
     @Test
     public void testDolbyVisionMediaExtractorProfileDvavSe() throws Exception {
+        assumeTrue(
+                "Device does not have Dolby Vision decoder and is not a Google device or emulator",
+                MediaUtils.hasDecoder(MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION)
+                        || Build.MANUFACTURER.equals("Google")
+                        || isEmulator());
         TestMediaDataSource dataSource = setDataSource("video_dovi_1920x1080_60fps_dvav_09.mp4");
 
         assertTrue("There should be either 1 or 2 tracks",
@@ -403,30 +490,27 @@ public class MediaExtractorTest {
             }
         }
 
-        if (advertisesDolbyVision()) {
-            assertEquals("There must be 2 tracks", 2, mExtractor.getTrackCount());
+        assertEquals("There must be 2 tracks", 2, mExtractor.getTrackCount());
 
-            MediaFormat trackFormatForDolbyVision =
-                mExtractor.getTrackFormat(trackCountForDolbyVision);
+        MediaFormat trackFormatForDolbyVision = mExtractor.getTrackFormat(trackCountForDolbyVision);
 
-            final String mimeType = trackFormatForDolbyVision.getString(MediaFormat.KEY_MIME);
-            assertEquals("video/dolby-vision", mimeType);
+        String mimeType = trackFormatForDolbyVision.getString(MediaFormat.KEY_MIME);
+        assertEquals("video/dolby-vision", mimeType);
 
-            int profile = trackFormatForDolbyVision.getInteger(MediaFormat.KEY_PROFILE);
-            assertEquals(MediaCodecInfo.CodecProfileLevel.DolbyVisionProfileDvavSe, profile);
+        int profile = trackFormatForDolbyVision.getInteger(MediaFormat.KEY_PROFILE);
+        assertEquals(MediaCodecInfo.CodecProfileLevel.DolbyVisionProfileDvavSe, profile);
 
-            int level = trackFormatForDolbyVision.getInteger(MediaFormat.KEY_LEVEL);
-            assertEquals(MediaCodecInfo.CodecProfileLevel.DolbyVisionLevelFhd60, level);
+        int level = trackFormatForDolbyVision.getInteger(MediaFormat.KEY_LEVEL);
+        assertEquals(MediaCodecInfo.CodecProfileLevel.DolbyVisionLevelFhd60, level);
 
-            final int trackIdForDolbyVision =
+        final int trackIdForDolbyVision =
                 trackFormatForDolbyVision.getInteger(MediaFormat.KEY_TRACK_ID);
 
-            final int trackIdForBackwardCompat = trackFormat.getInteger(MediaFormat.KEY_TRACK_ID);
-            assertEquals(trackIdForDolbyVision, trackIdForBackwardCompat);
-        }
+        final int trackIdForBackwardCompat = trackFormat.getInteger(MediaFormat.KEY_TRACK_ID);
+        assertEquals(trackIdForDolbyVision, trackIdForBackwardCompat);
 
         // The backward-compatible track should have mime video/avc
-        final String mimeType = trackFormat.getString(MediaFormat.KEY_MIME);
+        mimeType = trackFormat.getString(MediaFormat.KEY_MIME);
         assertEquals("video/avc", mimeType);
     }
 
@@ -435,25 +519,26 @@ public class MediaExtractorTest {
     @CddTest(requirements = {"5.3.8/C-1-1"})
     @Test
     public void testDolbyVisionMediaExtractorProfileDvav1() throws Exception {
+        assumeTrue(
+                "Device does not have Dolby Vision decoder and is not a Google device or emulator",
+                MediaUtils.hasDecoder(MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION)
+                        || Build.MANUFACTURER.equals("Google")
+                        || isEmulator());
         TestMediaDataSource dataSource = setDataSource("video_dovi_3840x2160_30fps_dav1_10.mp4");
 
-        if (advertisesDolbyVision()) {
-            assertEquals(1, mExtractor.getTrackCount());
+        assertEquals(1, mExtractor.getTrackCount());
 
-            // Dvav1 10 exposes a single backward compatible track.
-            final MediaFormat trackFormat = mExtractor.getTrackFormat(0);
-            final String mimeType = trackFormat.getString(MediaFormat.KEY_MIME);
+        // Dvav1 10 exposes a single backward compatible track.
+        final MediaFormat trackFormat = mExtractor.getTrackFormat(0);
+        final String mimeType = trackFormat.getString(MediaFormat.KEY_MIME);
 
-            assertEquals("video/dolby-vision", mimeType);
+        assertEquals("video/dolby-vision", mimeType);
 
-            final int profile = trackFormat.getInteger(MediaFormat.KEY_PROFILE);
-            final int level = trackFormat.getInteger(MediaFormat.KEY_LEVEL);
+        final int profile = trackFormat.getInteger(MediaFormat.KEY_PROFILE);
+        final int level = trackFormat.getInteger(MediaFormat.KEY_LEVEL);
 
-            assertEquals(MediaCodecInfo.CodecProfileLevel.DolbyVisionProfileDvav110, profile);
-            assertEquals(MediaCodecInfo.CodecProfileLevel.DolbyVisionLevelUhd30, level);
-        } else {
-            MediaUtils.skipTest("Device does not provide a Dolby Vision decoder");
-        }
+        assertEquals(MediaCodecInfo.CodecProfileLevel.DolbyVisionProfileDvav110, profile);
+        assertEquals(MediaCodecInfo.CodecProfileLevel.DolbyVisionLevelUhd30, level);
     }
 
     // DolbyVisionMediaExtractor for profile-level (Dvav1 10.1/Uhd30)
@@ -461,6 +546,11 @@ public class MediaExtractorTest {
     @CddTest(requirements = {"5.3.8/C-1-1", "5.3.8/C-1-3"})
     @Test
     public void testDolbyVisionMediaExtractorProfileDvav1_2() throws Exception {
+        assumeTrue(
+                "Device does not have Dolby Vision decoder and is not a Google device or emulator",
+                MediaUtils.hasDecoder(MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION)
+                        || Build.MANUFACTURER.equals("Google")
+                        || isEmulator());
         TestMediaDataSource dataSource = setDataSource("video_dovi_3840x2160_30fps_dav1_10_2.mp4");
 
         assertTrue("There should be either 1 or 2 tracks",
@@ -479,30 +569,27 @@ public class MediaExtractorTest {
             }
         }
 
-        if (advertisesDolbyVision()) {
-            assertEquals("There must be 2 tracks", 2, mExtractor.getTrackCount());
+        assertEquals("There must be 2 tracks", 2, mExtractor.getTrackCount());
 
-            MediaFormat trackFormatForDolbyVision =
-                mExtractor.getTrackFormat(trackCountForDolbyVision);
+        MediaFormat trackFormatForDolbyVision = mExtractor.getTrackFormat(trackCountForDolbyVision);
 
-            final String mimeType = trackFormatForDolbyVision.getString(MediaFormat.KEY_MIME);
-            assertEquals("video/dolby-vision", mimeType);
+        String mimeType = trackFormatForDolbyVision.getString(MediaFormat.KEY_MIME);
+        assertEquals("video/dolby-vision", mimeType);
 
-            int profile = trackFormatForDolbyVision.getInteger(MediaFormat.KEY_PROFILE);
-            assertEquals(MediaCodecInfo.CodecProfileLevel.DolbyVisionProfileDvav110, profile);
+        int profile = trackFormatForDolbyVision.getInteger(MediaFormat.KEY_PROFILE);
+        assertEquals(MediaCodecInfo.CodecProfileLevel.DolbyVisionProfileDvav110, profile);
 
-            int level = trackFormatForDolbyVision.getInteger(MediaFormat.KEY_LEVEL);
-            assertEquals(MediaCodecInfo.CodecProfileLevel.DolbyVisionLevelUhd30, level);
+        int level = trackFormatForDolbyVision.getInteger(MediaFormat.KEY_LEVEL);
+        assertEquals(MediaCodecInfo.CodecProfileLevel.DolbyVisionLevelUhd30, level);
 
-            final int trackIdForDolbyVision =
+        final int trackIdForDolbyVision =
                 trackFormatForDolbyVision.getInteger(MediaFormat.KEY_TRACK_ID);
 
-            final int trackIdForBackwardCompat = trackFormat.getInteger(MediaFormat.KEY_TRACK_ID);
-            assertEquals(trackIdForDolbyVision, trackIdForBackwardCompat);
-        }
+        final int trackIdForBackwardCompat = trackFormat.getInteger(MediaFormat.KEY_TRACK_ID);
+        assertEquals(trackIdForDolbyVision, trackIdForBackwardCompat);
 
         // The backward-compatible track should have mime video/av01
-        final String mimeType = trackFormat.getString(MediaFormat.KEY_MIME);
+        mimeType = trackFormat.getString(MediaFormat.KEY_MIME);
         assertEquals("video/av01", mimeType);
     }
 
@@ -513,7 +600,7 @@ public class MediaExtractorTest {
         assertEquals(1, mExtractor.getTrackCount());
 
         // The following values below require API Build.VERSION_CODES.S
-        if (!MediaUtils.check(IS_AT_LEAST_S, "test needs Android 12")) return;
+        assumeTrue("test needs Android 12", IS_AT_LEAST_S);
 
         MediaFormat trackFormat = mExtractor.getTrackFormat(0);
         final String mimeType = trackFormat.getString(MediaFormat.KEY_MIME);
@@ -533,7 +620,7 @@ public class MediaExtractorTest {
         assertEquals(1, mExtractor.getTrackCount());
 
         // The following values below require API Build.VERSION_CODES.S
-        if (!MediaUtils.check(IS_AT_LEAST_S, "test needs Android 12")) return;
+        assumeTrue("test needs Android 12", IS_AT_LEAST_S);
 
         MediaFormat trackFormat = mExtractor.getTrackFormat(0);
         final String mimeType = trackFormat.getString(MediaFormat.KEY_MIME);
@@ -1057,6 +1144,11 @@ public class MediaExtractorTest {
 
     @Test
     public void testDolbyVisionInMP4() throws Exception {
+        assumeTrue(
+                "Device does not have Dolby Vision decoder and is not a Google device or emulator",
+                MediaUtils.hasDecoder(MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION)
+                        || Build.MANUFACTURER.equals("Google")
+                        || isEmulator());
         setDataSource("video_dovi_3840x2160_30fps_dav1_10.mp4");
         readAllData();
     }

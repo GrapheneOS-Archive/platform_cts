@@ -16,7 +16,7 @@
 
 package android.widget.cts;
 
-import static android.view.accessibility.Flags.FLAG_TEXT_CURSOR_BLINK_INTERVAL;
+import static android.view.accessibility.Flags.a11yTextChangeTypesApi;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -750,9 +750,14 @@ public class EditTextTest {
         EditorInfo editorInfo = new EditorInfo();
         editText.onCreateInputConnection(editorInfo);
 
-        assertEquals(InputType.TYPE_CLASS_TEXT
-                | InputType.TYPE_TEXT_FLAG_ENABLE_TEXT_CONVERSION_SUGGESTIONS,
-                        editorInfo.inputType);
+        int expectedInputType =
+                InputType.TYPE_CLASS_TEXT
+                        | InputType.TYPE_TEXT_FLAG_ENABLE_TEXT_CONVERSION_SUGGESTIONS;
+        if (a11yTextChangeTypesApi()) {
+            expectedInputType |= InputType.TYPE_TEXT_FLAG_ENABLE_TEXT_SUGGESTION_SELECTED;
+        }
+
+        assertEquals(expectedInputType, editorInfo.inputType);
     }
 
     @UiThreadTest
@@ -764,6 +769,23 @@ public class EditTextTest {
 
         assertEquals(InputType.TYPE_CLASS_TEXT
                 | InputType.TYPE_TEXT_FLAG_ENABLE_TEXT_CONVERSION_SUGGESTIONS, tv.getInputType());
+    }
+
+    @UiThreadTest
+    @Test
+    @RequiresFlagsEnabled("android.view.accessibility.a11y_text_change_types_api")
+    public void testInputTypeForSuggestionSelectedFlag() {
+        EditText editText = new EditText(mActivity);
+        editText.setInputType(EditorInfo.TYPE_CLASS_TEXT);
+        editText.setText(mActivity.getResources().getText(R.string.even_more_long_text));
+
+        EditorInfo editorInfo = new EditorInfo();
+        editText.onCreateInputConnection(editorInfo);
+
+        assertEquals(
+                InputType.TYPE_CLASS_TEXT
+                        | InputType.TYPE_TEXT_FLAG_ENABLE_TEXT_SUGGESTION_SELECTED,
+                editorInfo.inputType);
     }
 
     @Test
@@ -790,7 +812,6 @@ public class EditTextTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_TEXT_CURSOR_BLINK_INTERVAL)
     public void testCursorShouldNotBlink_WithZeroInterval() {
         Activity testActivity = mEmptyActivityRule.launchActivity(null);
         EditText et = testActivity.findViewById(R.id.edittext_simple1);
@@ -816,7 +837,6 @@ public class EditTextTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_TEXT_CURSOR_BLINK_INTERVAL)
     public void testCursorShouldBlink_WithNonZeroInterval() {
         Activity testActivity = mEmptyActivityRule.launchActivity(null);
         EditText et = testActivity.findViewById(R.id.edittext_simple1);

@@ -12,32 +12,29 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "5.1/H-1-13"
+group: GROUP_MEDIA
 name: "Audio decoder init latency"
-description: "Maximum codec initialization latency for a 128 kbps or lower bitrate audio decoding session for all audio decoders when under load."
-test_configs: {
-  key: ""
-  value: {
-    proto_field_number: 27
-  }
-}
-measurements: {
-  key: "codec_initialization_latency_ms"
-  value: {
-    description: "Codec initialization latency in milliseconds"
-    measurement_type: MEASUREMENT_TYPE_LONG
-    comparison: COMPARISON_LESS_THAN_OR_EQUAL
-    proto_field_number: 3
-  }
-}
+abbreviated_spec: "≤{{.codec_initialization_latency_ms}}ms @≤128kbps under load"
+description:
+  "Maximum codec initialization latency for a 128 kbps or lower bitrate audio "
+  "decoding session for all audio decoders when under load."
+specification:
+  "MUST have a codec initialization latency of "
+  "{{.codec_initialization_latency_ms}} ms or less for a 128 "
+  "kbps or lower bitrate audio decoding session for all audio decoders "
+  "when under load. Load here is defined as a concurrent 1080p to 720p "
+  "video-only transcoding session using hardware video codecs together "
+  "with the 1080p audio-video playback initialization."
 specs {
   key: 33
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_13
-    specification: "MUST have a codec initialization latency of 30 ms or less for a 128 kbps or lower bitrate audio decoding session for all audio decoders when under load. Load here is defined as a concurrent 1080p to 720p video-only transcoding session using hardware video codecs together with the 1080p audio-video playback initialization."
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_33
+    required_values {
       key: "codec_initialization_latency_ms"
       value {
         long_value: 30
@@ -48,9 +45,8 @@ specs {
 specs {
   key: 34
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_14
-    specification: "MUST have a codec initialization latency of 30 ms or less for a 128 kbps or lower bitrate audio decoding session for all audio decoders when under load. Load here is defined as a concurrent 1080p to 720p video-only transcoding session using hardware video codecs together with the 1080p audio-video playback initialization."
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_34
+    required_values {
       key: "codec_initialization_latency_ms"
       value {
         long_value: 30
@@ -61,9 +57,8 @@ specs {
 specs {
   key: 35
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification: "MUST have a codec initialization latency of 30 ms or less for a 128 kbps or lower bitrate audio decoding session for all audio decoders when under load. Load here is defined as a concurrent 1080p to 720p video-only transcoding session using hardware video codecs together with the 1080p audio-video playback initialization."
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_35
+    required_values {
       key: "codec_initialization_latency_ms"
       value {
         long_value: 30
@@ -74,13 +69,27 @@ specs {
 specs {
   key: 37
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification: "MUST have a codec initialization latency of 30 ms or less for a 128 kbps or lower bitrate audio decoding session for all audio decoders when under load. Load here is defined as a concurrent 1080p to 720p video-only transcoding session using hardware video codecs together with the 1080p audio-video playback initialization."
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_37
+    required_values {
       key: "codec_initialization_latency_ms"
       value {
         long_value: 30
       }
     }
+  }
+}
+measurements {
+  key: "codec_initialization_latency_ms"
+  value {
+    description: "Codec initialization latency in milliseconds"
+    measurement_type: MEASUREMENT_TYPE_LONG
+    comparison: COMPARISON_LESS_THAN_OR_EQUAL
+    proto_field_number: 3
+  }
+}
+test_configs {
+  key: ""
+  value {
+    proto_field_number: 27
   }
 }

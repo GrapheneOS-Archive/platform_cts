@@ -40,6 +40,7 @@ import com.android.compatibility.common.util.ResultType;
 import com.android.compatibility.common.util.ResultUnit;
 import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.PassFailButtons;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.analyzers.TapLatencyAnalyzer;
 import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
@@ -120,10 +121,12 @@ public class AudioTap2ToneActivity
     // Stats for latency
     private double mMaxRequiredLatency;
 
-    // REQUIRED CDD  [5.6/H-1-1]
-    private static final int MAX_TAP_2_TONE_LATENCY_BASIC = 300;  // ms
+    // Requirement for handheld in CDD section 5.6
+    private static final int MAX_TAP_2_TONE_LATENCY_BASIC = 250;  // ms
     // Requirement for "R" and "S"
     private static final int MAX_TAP_2_TONE_LATENCY_RS = 100;  // ms
+    // Requirement for "C" (or later)
+    private static final int MAX_TAP_2_TONE_LATENCY_C     = 65;   // ms
     // Requirement for "T" (or later)
     private static final int MAX_TAP_2_TONE_LATENCY_T     = 80;   // ms
     // Requirement for any builds declaring "ProAudio" and "LowLatency"
@@ -137,10 +140,13 @@ public class AudioTap2ToneActivity
     private int mActiveTestAPI = TEST_API_NATIVE;
 
     private int[] mNumMeasurements = new int[NUM_TEST_APIS];
+    private int[] mNumAverageFilterUsed = new int[NUM_TEST_APIS];
     private int[] mLatencySumSamples = new int[NUM_TEST_APIS];
     private double[] mLatencyMin = new double[NUM_TEST_APIS];   // ms
     private double[] mLatencyMax = new double[NUM_TEST_APIS];   // ms
     private double[] mLatencyAve = new double[NUM_TEST_APIS];   // ms
+    private double[] mLatencyMeanAbsoluteDeviation = new double[NUM_TEST_APIS]; //ms
+    private TestStatus mTestStatus = TestStatus.TEST_STATUS_UNSPECIFIED;
 
     // Test State
     private static final int NUM_TEST_PHASES = 5;
@@ -186,19 +192,9 @@ public class AudioTap2ToneActivity
         ((TextView) findViewById(R.id.audio_t2t_low_latency))
                 .setText(claimsLowLatencyAudio ? yesString : noString);
 
-        String mediaPerformanceClassString;
         int mpc = Build.VERSION.MEDIA_PERFORMANCE_CLASS;
-        if (mpc >= Build.VERSION_CODES.TIRAMISU) {
-            mediaPerformanceClassString = "T (or greater)";
-        } else if (mpc == Build.VERSION_CODES.S)  {
-            mediaPerformanceClassString = "S";
-        } else if (mpc == Build.VERSION_CODES.R) {
-            mediaPerformanceClassString = "R";
-        } else {
-            mediaPerformanceClassString = "other [" + mpc + "]";
-            Log.e(TAG, "Unexpected Media Performance Class: " + mpc);
-        }
-        ((TextView) findViewById(R.id.audio_t2t_mpc)).setText(mediaPerformanceClassString);
+        ((TextView) findViewById(R.id.audio_t2t_mpc))
+                .setText(mpc == 0 ? noString : String.valueOf(mpc));
 
         // Note: These tests need to be ordered such that we find the LOWEST allowable latency
         mMaxRequiredLatency = MAX_TAP_2_TONE_LATENCY_BASIC;
@@ -213,6 +209,9 @@ public class AudioTap2ToneActivity
         }
         if (mpc >= Build.VERSION_CODES.TIRAMISU) {
             mMaxRequiredLatency = Math.min(mMaxRequiredLatency, MAX_TAP_2_TONE_LATENCY_T);
+        }
+        if (mpc >= Build.VERSION_CODES.CINNAMON_BUN) {
+            mMaxRequiredLatency = Math.min(mMaxRequiredLatency, MAX_TAP_2_TONE_LATENCY_C);
         }
 
         ((TextView) findViewById(R.id.audio_t2t_required_latency))
@@ -304,6 +303,7 @@ public class AudioTap2ToneActivity
             mDuplexAudioManager = new DuplexAudioManager(sourceProvider, sinkProvider);
             mDuplexAudioManager.setNumRecorderChannels(NUM_RECORD_CHANNELS);
             mDuplexAudioManager.setInputPreset(Recorder.INPUT_PRESET_UNPROCESSED);
+            mDuplexAudioManager.setPlayerSharingMode(BuilderBase.SHARING_MODE_EXCLUSIVE);
         }
 
         int buildStatus = mDuplexAudioManager.buildStreams(mApi, BuilderBase.TYPE_JAVA);
@@ -345,11 +345,12 @@ public class AudioTap2ToneActivity
 
     private void resetStats() {
         mNumMeasurements[mActiveTestAPI] = 0;
+        mNumAverageFilterUsed[mActiveTestAPI] = 0;
         mLatencySumSamples[mActiveTestAPI] = 0;
         mLatencyMin[mActiveTestAPI] =
             mLatencyMax[mActiveTestAPI] =
             mLatencyAve[mActiveTestAPI] = 0;
-
+        mLatencyMeanAbsoluteDeviation[mActiveTestAPI] = 0;
         java.util.Arrays.fill(mLatencyMillis, 0.0);
 
         mTestPhase = 0;
@@ -373,11 +374,13 @@ public class AudioTap2ToneActivity
             mSpecView.setText("");
             mResultsView.setText(getResources().getString(R.string.audio_tap2tone_isemulator));
             enableAudioButtons(false, false);
+            mTestStatus = TestStatus.TEST_STATUS_SKIPPED_UNSUPPORTED_DEVICE;
             getPassButton().setEnabled(true);
         } else if (!mHasMic || !mHasSpeaker) {
             mSpecView.setText("");
             mResultsView.setText(getResources().getString(R.string.audio_tap2tone_noio));
             enableAudioButtons(false, false);
+            mTestStatus = TestStatus.TEST_STATUS_SKIPPED_UNSUPPORTED_DEVICE;
             getPassButton().setEnabled(true);
         } else {
             boolean testCompleted = mTestPhase >= NUM_TEST_PHASES;
@@ -400,6 +403,11 @@ public class AudioTap2ToneActivity
             } else {
                 mSpecView.setText("Average: " + averageLatency + " ms > "
                         + mMaxRequiredLatency + " ms -- FAIL");
+            }
+            if (pass) {
+                mTestStatus = TestStatus.TEST_STATUS_PASSED;
+            } else {
+                mTestStatus = TestStatus.TEST_STATUS_FAILED;
             }
             getPassButton().setEnabled(pass);
         }
@@ -437,6 +445,7 @@ public class AudioTap2ToneActivity
         public float[] filtered;
         public int frameRate;
         public TapLatencyAnalyzer.TapLatencyEvent[] events;
+        public boolean isAverageFilterUsed;
     }
 
     private void processTest(TestResult result) {
@@ -452,8 +461,11 @@ public class AudioTap2ToneActivity
         int latencySamples = cursors[1] - cursors[0];
         mLatencySumSamples[mActiveTestAPI] += latencySamples;
         mNumMeasurements[mActiveTestAPI]++;
+        if (result.isAverageFilterUsed) {
+            mNumAverageFilterUsed[mActiveTestAPI]++;
+        }
 
-        double latencyMillis = 1000 * latencySamples / result.frameRate;
+        double latencyMillis = (1000.0 * Double.valueOf(latencySamples)) / result.frameRate;
         mLatencyMillis[mTestPhase] = latencyMillis;
 
         if (mLatencyMin[mActiveTestAPI] == 0
@@ -468,11 +480,12 @@ public class AudioTap2ToneActivity
         mLatencyAve[mActiveTestAPI] = StatUtils.calculateMean(mLatencyMillis);
         double meanAbsoluteDeviation = StatUtils.calculateMeanAbsoluteDeviation(
                 mLatencyAve[mActiveTestAPI], mLatencyMillis, mTestPhase + 1);
+        mLatencyMeanAbsoluteDeviation[mActiveTestAPI] = meanAbsoluteDeviation;
 
         mTestPhase++;
 
-        mLatencyAve[mActiveTestAPI] = 1000
-                * (mLatencySumSamples[mActiveTestAPI] / mNumMeasurements[mActiveTestAPI])
+        mLatencyAve[mActiveTestAPI] = 1000.0
+                * (Double.valueOf(mLatencySumSamples[mActiveTestAPI]) / mNumMeasurements[mActiveTestAPI])
                 / result.frameRate;
         mResultsView.setText("Phase: " + mTestPhase + " : " + latencyMillis
                 + " ms, Ave: " + mLatencyAve[mActiveTestAPI] + " ms");
@@ -496,6 +509,7 @@ public class AudioTap2ToneActivity
         result.frameRate = sampleRate;
         result.events = mTapLatencyAnalyzer.analyze(buffer, 0, numRead);
         result.filtered = mTapLatencyAnalyzer.getFilteredBuffer();
+        result.isAverageFilterUsed = mTapLatencyAnalyzer.getIfAverageFilterUsed();
 
         // This will come in on a background thread, so switch to the UI thread to update the UI.
         runOnUiThread(new Runnable() {
@@ -571,7 +585,11 @@ public class AudioTap2ToneActivity
     private static final String KEY_LATENCY_MIN = "latency_min_";
     private static final String KEY_LATENCY_MAX = "latency_max_";
     private static final String KEY_LATENCY_AVE = "latency_ave_";
+    private static final String KEY_LATENCY_MEAN_ABSOLUTE_DEVIATION = "latency_mean_absolute_deviation_";
+    private static final String KEY_LATENCY_THRESHOLD = "latency_threshold_";
     private static final String KEY_LATENCY_NUM_MEASUREMENTS = "latency_num_measurements_";
+    private static final String KEY_STATUS = "status";
+    private static final String KEY_NUM_AVERAGE_FILTER_USED = "num_average_filter_used_";
 
     private void reportTestResultForApi(int api) {
         CtsVerifierReportLog reportLog = getReportLog();
@@ -591,8 +609,23 @@ public class AudioTap2ToneActivity
                 ResultType.NEUTRAL,
                 ResultUnit.NONE);
         reportLog.addValue(
+                KEY_LATENCY_MEAN_ABSOLUTE_DEVIATION + api,
+                mLatencyMeanAbsoluteDeviation[api],
+                ResultType.NEUTRAL,
+                ResultUnit.NONE);
+        reportLog.addValue(
+                KEY_LATENCY_THRESHOLD + api,
+                mMaxRequiredLatency,
+                ResultType.NEUTRAL,
+                ResultUnit.NONE);
+        reportLog.addValue(
                 KEY_LATENCY_NUM_MEASUREMENTS + api,
                 mNumMeasurements[api],
+                ResultType.NEUTRAL,
+                ResultUnit.NONE);
+        reportLog.addValue(
+                KEY_NUM_AVERAGE_FILTER_USED + api,
+                mNumAverageFilterUsed[api],
                 ResultType.NEUTRAL,
                 ResultUnit.NONE);
     }
@@ -605,6 +638,11 @@ public class AudioTap2ToneActivity
         getReportLog().addValue(
                 Common.KEY_VERSION_CODE,
                 Common.VERSION_CODE,
+                ResultType.NEUTRAL,
+                ResultUnit.NONE);
+        getReportLog().addValue(
+                KEY_STATUS,
+                mTestStatus.name(),
                 ResultType.NEUTRAL,
                 ResultUnit.NONE);
 

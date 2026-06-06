@@ -18,30 +18,29 @@ package android.mediav2.cts;
 
 import static android.media.codec.Flags.apvSupport;
 import static android.media.codec.Flags.dynamicColorAspects;
+import static android.media.codec.Flags.vvcSupport;
 import static android.mediav2.common.cts.CodecTestBase.IS_AT_LEAST_V;
 import static android.mediav2.common.cts.CodecTestBase.SupportClass.CODEC_ALL;
 import static android.mediav2.common.cts.CodecTestBase.SupportClass.CODEC_HW;
 import static android.mediav2.common.cts.CodecTestBase.SupportClass.CODEC_OPTIONAL;
-import static android.mediav2.common.cts.CodecTestBase.VNDK_IS_AT_MOST_U;
 import static android.mediav2.common.cts.DecodeStreamToYuv.getFormatInStream;
+import static android.mediav2.cts.DolbyVisionDecoderParamPreparer.getDvTestParams;
 
 import static com.android.media.extractor.flags.Flags.extractorMp4EnableApv;
+import static com.android.media.extractor.flags.Flags.extractorMp4EnableVvc;
 
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
-import android.media.MediaExtractor;
 import android.media.MediaFormat;
 import android.mediav2.common.cts.CodecDecoderTestBase;
 import android.mediav2.common.cts.CodecTestActivity;
 import android.mediav2.common.cts.OutputManager;
-import android.util.Pair;
 
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 import androidx.test.filters.LargeTest;
 
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CddTest;
-import com.android.compatibility.common.util.Preconditions;
 
 import org.junit.Assert;
 import org.junit.Assume;
@@ -51,9 +50,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
 
-import java.io.File;
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -81,6 +78,9 @@ public class AdaptivePlaybackTest extends CodecDecoderTestBase {
         MUST_SUPPORT_APB.add(MediaFormat.MIMETYPE_VIDEO_VP9);
         MUST_SUPPORT_APB.add(MediaFormat.MIMETYPE_VIDEO_AVC);
         MUST_SUPPORT_APB.add(MediaFormat.MIMETYPE_VIDEO_HEVC);
+        if (IS_AFTER_B) {
+            MUST_SUPPORT_APB.add(MediaFormat.MIMETYPE_VIDEO_AV1);
+        }
     }
 
     public AdaptivePlaybackTest(String decoder, String mediaType, String[] srcFiles,
@@ -195,14 +195,28 @@ public class AdaptivePlaybackTest extends CodecDecoderTestBase {
             }));
         }
 
-        if (IS_AT_LEAST_B && apvSupport() && extractorMp4EnableApv()) {
-            exhaustiveArgsList.addAll(Arrays.asList(new Object[][] {
+        if (IS_AT_LEAST_B) {
+            if (apvSupport() && extractorMp4EnableApv()) {
+                exhaustiveArgsList.addAll(Arrays.asList(new Object[][] {
                     {MediaFormat.MIMETYPE_VIDEO_APV,
                             new String[] {"pattern_640x480_30fps_16mbps_apv_10bit.mp4",
                                     "pattern_1280x720_30fps_30mbps_apv_10bit.mp4"},
                             CODEC_OPTIONAL},
-            }));
+                }));
+            }
         }
+        if (IS_AFTER_B) {
+            if (vvcSupport() && extractorMp4EnableVvc()) {
+                exhaustiveArgsList.addAll(Arrays.asList(new Object[][] {
+                    {MediaFormat.MIMETYPE_VIDEO_VVC,
+                            new String[] {"bbb_640x360_600kbps_24fps_vvc.mp4",
+                                    "bbb_1280x720_1mbps_24fps_vvc_10bit.mp4",
+                                    "bbb_320x180_600kbps_24fps_vvc.mp4"},
+                            CODEC_OPTIONAL},
+                }));
+            }
+        }
+        exhaustiveArgsList.addAll(getDvTestParams(AdaptivePlaybackTest.class));
         List<Object[]> argsList = prepareParamList(exhaustiveArgsList, isEncoder, needAudio,
                 needVideo, false);
 
@@ -232,6 +246,9 @@ public class AdaptivePlaybackTest extends CodecDecoderTestBase {
                             "cosmat_640x360_24fps_crf22_vp9_10bit.mkv",
                             "bbb_1280x720_1mbps_30fps_vp9.webm",
                             "cosmat_800x640_24fps_crf22_vp9_10bit.mkv"}, CODEC_OPTIONAL},
+                    // even though av1 decoders MUST support 10-bit, it is not expected to
+                    // support clips with hdr10, hdr10+ profiles. As the current list contains
+                    // hdr10 profile clip, set SupportClass to optional.
                     {MediaFormat.MIMETYPE_VIDEO_AV1, new String[]{
                             "bbb_640x360_512kbps_30fps_av1.webm",
                             "cosmat_1280x720_24fps_1200kbps_av1_10bit.mkv",
@@ -240,8 +257,7 @@ public class AdaptivePlaybackTest extends CodecDecoderTestBase {
                             "cosmat_640x360_24fps_512kbps_av1_10bit.mkv",
                             "bbb_1280x720_1mbps_30fps_av1.webm",
                             "cosmat_352x288_hdr10plus_av1.mkv",
-                            "cosmat_800x640_24fps_768kbps_av1_10bit.mkv"},
-                            MAX_DISPLAY_HEIGHT_LAND >= 720 ? CODEC_HW : CODEC_OPTIONAL},
+                            "cosmat_800x640_24fps_768kbps_av1_10bit.mkv"}, CODEC_OPTIONAL},
             });
             argsList.addAll(prepareParamList(dynamicColorAspectsArgs, isEncoder, needAudio,
                     needVideo, false /* mustTestAllCodecs */, ComponentClass.ALL,
@@ -272,107 +288,6 @@ public class AdaptivePlaybackTest extends CodecDecoderTestBase {
             }
         }
         return supportedClips;
-    }
-
-    static Pair<MediaFormat, Long> createInputList(String srcFile, String mediaType,
-            ByteBuffer buffer, List<MediaCodec.BufferInfo> list, int offset, long ptsOffset)
-            throws IOException {
-        Preconditions.assertTestFileExists(srcFile);
-        MediaExtractor extractor = new MediaExtractor();
-        extractor.setDataSource(srcFile);
-        MediaFormat format = null;
-        for (int trackID = 0; trackID < extractor.getTrackCount(); trackID++) {
-            MediaFormat fmt = extractor.getTrackFormat(trackID);
-            if (mediaType.equalsIgnoreCase(fmt.getString(MediaFormat.KEY_MIME))) {
-                format = fmt;
-                extractor.selectTrack(trackID);
-                break;
-            }
-        }
-        if (format == null) {
-            extractor.release();
-            throw new IllegalArgumentException(
-                    "No track with mediaType: " + mediaType + " found in file: " + srcFile);
-        }
-        if (hasCSD(format)) {
-            MediaCodec.BufferInfo bufferInfo = new MediaCodec.BufferInfo();
-            bufferInfo.offset = offset;
-            bufferInfo.size = 0;
-            // For some devices with VNDK versions till Android U, sending a zero
-            // timestamp for CSD results in out of order timestamps at the output.
-            // For devices with VNDK versions > Android U, codecs are expected to
-            // handle CSD buffers with timestamp set to zero.
-            bufferInfo.presentationTimeUs = VNDK_IS_AT_MOST_U ? ptsOffset : 0;
-            bufferInfo.flags = MediaCodec.BUFFER_FLAG_CODEC_CONFIG;
-            for (int i = 0; ; i++) {
-                String csdKey = "csd-" + i;
-                if (format.containsKey(csdKey)) {
-                    ByteBuffer csdBuffer = format.getByteBuffer(csdKey);
-                    bufferInfo.size += csdBuffer.limit();
-                    buffer.put(csdBuffer);
-                    format.removeKey(csdKey);
-                } else break;
-            }
-            list.add(bufferInfo);
-            offset += bufferInfo.size;
-        }
-        long maxPts = ptsOffset;
-        while (true) {
-            MediaCodec.BufferInfo bufferInfo = new MediaCodec.BufferInfo();
-            bufferInfo.size = extractor.readSampleData(buffer, offset);
-            if (bufferInfo.size < 0) break;
-            bufferInfo.offset = offset;
-            bufferInfo.presentationTimeUs = ptsOffset + extractor.getSampleTime();
-            maxPts = Math.max(maxPts, bufferInfo.presentationTimeUs);
-            int flags = extractor.getSampleFlags();
-            bufferInfo.flags = 0;
-            if ((flags & MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {
-                bufferInfo.flags |= MediaCodec.BUFFER_FLAG_KEY_FRAME;
-            }
-            list.add(bufferInfo);
-            extractor.advance();
-            offset += bufferInfo.size;
-        }
-        buffer.clear();
-        buffer.position(offset);
-        extractor.release();
-        return Pair.create(format, maxPts);
-    }
-
-    static class APBTestInputData {
-        public final ByteBuffer mByteBuffer;
-        public final List<MediaCodec.BufferInfo> mInfoList;
-        public final List<MediaFormat> mFormats;
-
-        public APBTestInputData(ByteBuffer byteBuffer, List<MediaCodec.BufferInfo> infoList,
-                List<MediaFormat> formats) {
-            mByteBuffer = byteBuffer;
-            mInfoList = infoList;
-            mFormats = formats;
-        }
-    }
-
-    static APBTestInputData prepareInputList(List<String> resFiles, String mediaType)
-            throws IOException {
-        int totalSize = 0;
-        for (String filePath : resFiles) {
-            File file = new File(filePath);
-            totalSize += (int) file.length();
-        }
-        ByteBuffer buffer = ByteBuffer.allocate(totalSize);
-        ArrayList<MediaCodec.BufferInfo> list = new ArrayList<>();
-        ArrayList<MediaFormat> formats = new ArrayList<>();
-        long ptsOffset = 0;
-        int buffOffset = 0;
-        for (String file : resFiles) {
-            Pair<MediaFormat, Long> metadata =
-                    createInputList(file, mediaType, buffer, list, buffOffset, ptsOffset);
-            formats.add(metadata.first);
-            ptsOffset = metadata.second + 1000000L;
-            MediaCodec.BufferInfo lastInfo = list.get(list.size() - 1);
-            buffOffset = lastInfo.offset + lastInfo.size;
-        }
-        return new APBTestInputData(buffer, list, formats);
     }
 
     /**

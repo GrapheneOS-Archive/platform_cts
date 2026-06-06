@@ -49,6 +49,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.UserHandle;
 import android.os.UserManager;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.SmallTest;
@@ -75,6 +77,9 @@ import java.util.Arrays;
 public class DistractingPackageTest {
     @ClassRule @Rule
     public static final DeviceState sDeviceState = new DeviceState();
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private Context mContext;
     private PackageManager mPackageManager;
@@ -120,6 +125,7 @@ public class DistractingPackageTest {
                 launcherApps.shouldHideFromSuggestions(TEST_APP_PACKAGE_NAME,
                         UserHandle.of(userId)));
     }
+
 
     // This test is skipped for visible background users since it sets the component
     // as profile owner for the current user.

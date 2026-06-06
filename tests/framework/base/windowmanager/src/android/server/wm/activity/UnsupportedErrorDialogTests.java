@@ -28,6 +28,7 @@ import android.os.SystemClock;
 import android.platform.test.annotations.Postsubmit;
 import android.provider.Settings;
 import android.server.wm.ActivityManagerTestBase;
+import android.server.wm.BuildUtils;
 import android.server.wm.annotation.Group3;
 import android.server.wm.app.Components;
 import android.server.wm.settings.SettingsSession;
@@ -160,10 +161,10 @@ public class UnsupportedErrorDialogTests extends ActivityManagerTestBase {
         // leave the settings at their defaults
         // launch non responsive app
         executeShellCommand(getAmStartCmd(Components.UNRESPONSIVE_ACTIVITY) + " --ei "
-                + Components.UnresponsiveActivity.EXTRA_ON_CREATE_DELAY_MS + " 30000");
+                + Components.UnresponsiveActivity.EXTRA_ON_KEYDOWN_DELAY_MS + " 30000");
         // wait for app to be focused
-        mWmState.waitAndAssertAppFocus(Components.UNRESPONSIVE_ACTIVITY.getPackageName(),
-                2_000 /* waitTime */);
+        waitAndAssertResumedAndFocusedActivityOnDisplay(Components.UNRESPONSIVE_ACTIVITY,
+                getMainDisplayId(), "Activity must be top resumed");
         // queue up enough key events to trigger an ANR
         for (int i = 0; i < 20; i++) {
             injectKey(KeyEvent.KEYCODE_TAB, false /* longPress */, false /* sync */);
@@ -194,6 +195,7 @@ public class UnsupportedErrorDialogTests extends ActivityManagerTestBase {
     }
 
     private void ensureActivityNotFocused(ComponentName activity) {
+        mWmState.waitForActivityRemoved(activity);
         mWmState.computeState();
         mWmState.assertNotFocusedActivity("The activity should not be focused", activity);
     }
@@ -202,7 +204,7 @@ public class UnsupportedErrorDialogTests extends ActivityManagerTestBase {
     private UiObject2 findCloseButton() {
         return mUiDevice.wait(
                 Until.findObject(By.res("android:id/aerr_close")),
-                2_000);
+                2_000 * BuildUtils.HW_TIMEOUT_MULTIPLIER);
     }
 
     private void resetAppErrors() {

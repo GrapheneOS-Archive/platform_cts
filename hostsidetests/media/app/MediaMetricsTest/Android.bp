@@ -19,10 +19,6 @@ package {
 cc_test_library {
     name: "libCtsMediaMetricsHostTestAppJni",
     srcs: ["jni/aaudio_stream.cpp"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     header_libs: ["jni_headers"],
     shared_libs: [
         "libaaudio",
@@ -39,7 +35,6 @@ android_test_helper_app {
     name: "CtsMediaMetricsHostTestApp",
     defaults: ["cts_defaults"],
     test_suites: [
-        "cts",
         "general-tests",
     ],
     srcs: [

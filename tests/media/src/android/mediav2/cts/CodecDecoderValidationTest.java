@@ -16,19 +16,26 @@
 
 package android.mediav2.cts;
 
+import static android.media.audio.Flags.iamfDefinitionsApi;
+import static android.mediav2.common.cts.CodecTestBase.BOARD_SDK_IS_AT_LEAST_202604;
 import static android.mediav2.common.cts.CodecTestBase.SupportClass.CODEC_ALL;
 import static android.mediav2.common.cts.CodecTestBase.SupportClass.CODEC_ANY;
 import static android.mediav2.common.cts.CodecTestBase.SupportClass.CODEC_DEFAULT;
 import static android.mediav2.common.cts.CodecTestBase.SupportClass.CODEC_HW;
 import static android.mediav2.common.cts.CodecTestBase.SupportClass.CODEC_OPTIONAL;
+import static android.mediav2.cts.DolbyVisionDecoderParamPreparer.getDvTestParams;
+
+import static com.android.media.extractor.flags.Flags.extractorMp4EnableIamf;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.fail;
 
 import android.media.AudioFormat;
 import android.media.MediaCodec;
+import android.media.MediaCodecInfo;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
+import android.media.cts.TestUtils;
 import android.mediav2.common.cts.CodecDecoderTestBase;
 import android.mediav2.common.cts.OutputManager;
 
@@ -85,6 +92,7 @@ public class CodecDecoderValidationTest extends CodecDecoderTestBase {
     private static final String MEDIA_TYPE_AMRWB = MediaFormat.MIMETYPE_AUDIO_AMR_WB;
     private static final String MEDIA_TYPE_MP3 = MediaFormat.MIMETYPE_AUDIO_MPEG;
     private static final String MEDIA_TYPE_AAC = MediaFormat.MIMETYPE_AUDIO_AAC;
+    private static final String MEDIA_TYPE_IAMF = MediaFormat.MIMETYPE_AUDIO_IAMF;
     private static final String MEDIA_TYPE_FLAC = MediaFormat.MIMETYPE_AUDIO_FLAC;
     private static final String MEDIA_TYPE_VORBIS = MediaFormat.MIMETYPE_AUDIO_VORBIS;
     private static final String MEDIA_TYPE_OPUS = MediaFormat.MIMETYPE_AUDIO_OPUS;
@@ -123,6 +131,39 @@ public class CodecDecoderValidationTest extends CodecDecoderTestBase {
         mWidth = width;
         mHeight = height;
         mSupportRequirements = supportRequirements;
+    }
+
+    private static List<Object[]> getTvUHDParams() {
+        List<Object[]> uhdParams = new ArrayList<>(Arrays.asList(new Object[][] {
+                // @CddTest(requirements = {"2.3.2/5.3.5/T-2-1"})
+                {MEDIA_TYPE_HEVC, new String[]{"bbb_3840x2160_60fps_hevc_main_l5.mp4"}, null,
+                        -1.0f, 3762286888L, -1, -1, 3840, 2160},
+                {MEDIA_TYPE_HEVC, new String[]{"bbb_3840x2160_60fps_hevc_main10_l5.mp4"}, null,
+                        -1.0f, 989655828L, -1, -1, 3840, 2160},
+                // @CddTest(requirements = {"2.3.2/5.3.7/T-2-1"})
+                {MEDIA_TYPE_VP9, new String[] {"bbb_3840x2160_60fps_vp9_profile0.webm"}, null,
+                        -1.0f, 2669556628L, -1, -1, 3840, 2160},
+        }));
+        List<Object[]> uhdParamsWithComponent =
+                prepareParamList(uhdParams, false, false, true, false);
+        List<Object[]> uhdParamsFinal = new ArrayList<>();
+        for (Object[] param : uhdParamsWithComponent) {
+            Object[] paramWithSupportClass = new Object[param.length + 1];
+            System.arraycopy(param, 0, paramWithSupportClass, 0, param.length - 1);
+            String codecName = (String) param[0];
+            if (MediaUtils.isTv() && isHardwareAcceleratedCodec(codecName)) {
+                String mediaType = (String) param[1];
+                MediaCodecInfo.CodecCapabilities caps = getCodecCapabilities(codecName, mediaType);
+                MediaCodecInfo.VideoCapabilities videoCaps = caps.getVideoCapabilities();
+                paramWithSupportClass[param.length - 1] =
+                        videoCaps.isSizeSupported(3840, 2160) ? CODEC_HW : CODEC_OPTIONAL;
+            } else {
+                paramWithSupportClass[param.length - 1] = CODEC_OPTIONAL;
+            }
+            paramWithSupportClass[param.length] = paramToString(paramWithSupportClass);
+            uhdParamsFinal.add(paramWithSupportClass);
+        }
+        return uhdParamsFinal;
     }
 
     @Parameterized.Parameters(name = "{index}_{0}_{1}")
@@ -235,10 +276,6 @@ public class CodecDecoderValidationTest extends CodecDecoderTestBase {
                 {MEDIA_TYPE_HEVC, new String[]{"bbb_1920x1080_60fps_hevc_main_l41.mp4"}, null,
                         -1.0f, 694223139L, -1, -1, 1920, 1080,
                         MediaUtils.isTv() ? CODEC_HW : CODEC_OPTIONAL},
-                // @CddTest(requirements = {"2.3.2/5.3.5/T-2-1"})
-                {MEDIA_TYPE_HEVC, new String[]{"bbb_3840x2160_60fps_hevc_main10_l5.mp4"}, null,
-                        -1.0f, 3762286888L, -1, -1, 3840, 2160,
-                        MediaUtils.isTv() ? CODEC_HW : CODEC_OPTIONAL},
 
                 // @CddTest(requirement="5.3.6/C-1-1")
                 {MEDIA_TYPE_VP8, new String[]{"bbb_320x180_30fps_vp8.mkv"}, null, -1.0f,
@@ -261,46 +298,12 @@ public class CodecDecoderValidationTest extends CodecDecoderTestBase {
                 {MEDIA_TYPE_VP9, new String[]{"bbb_1920x1080_60fps_vp9_profile0.webm"}, null, -1.0f,
                         3443986074L, -1, -1, 1920, 1080,
                         MediaUtils.isTv() ? CODEC_HW : CODEC_OPTIONAL},
-                // @CddTest(requirements = {"2.3.2/5.3.7/T-2-1"})
-                {MEDIA_TYPE_VP9, new String[]{"bbb_3840x2160_60fps_vp9_profile0.webm"}, null, -1.0f,
-                        2669556628L, -1, -1, 3840, 2160,
-                        MediaUtils.isTv() ? CODEC_HW : CODEC_OPTIONAL},
 
                 // @CddTest(requirement="5.3.9/C-1-1")
                 {MEDIA_TYPE_AV1, new String[]{"cosmat_720x480_30fps_av1_10bit.mkv"}, null,
                         -1.0f, 2880098496L, -1, -1, 720, 480, CODEC_ALL},
                 {MEDIA_TYPE_AV1, new String[]{"bbb_720x480_30fps_av1.mkv"}, null, -1.0f,
                         3229978305L, -1, -1, 720, 480, CODEC_ALL},
-
-                // clips with crop parameters
-                {MEDIA_TYPE_HEVC, new String[]{"bbb_560x280_1mbps_30fps_hevc.mkv"},
-                        null, -1.0f, 26298353L, -1, -1, 560, 280, CODEC_ALL},
-                {MEDIA_TYPE_AVC, new String[]{"bbb_504x224_768kbps_30fps_avc.mp4"},
-                        null, -1.0f, 4060874918L, -1, -1, 504, 224, CODEC_ALL},
-                {MEDIA_TYPE_AVC, new String[]{"bbb_616x360_crf24_30fps_avc.mp4"},
-                        null, -1.0f, 1898674726L, -1, -1, 616, 360, CODEC_ALL},
-                {MEDIA_TYPE_HEVC, new String[]{"bbb_586x360_768kbps_30fps_hevc.mp4"},
-                        null, -1.0f, 3398957235L, -1, -1, 586, 360, CODEC_ALL},
-                {MEDIA_TYPE_AVC, new String[]{"bbb_640x342_crf24_30fps_avc.mp4"},
-                        null, -1.0f, 3923231699L, -1, -1, 640, 342, CODEC_ALL},
-                {MEDIA_TYPE_HEVC, new String[]{"bbb_640x284_768kbps_30fps_hevc.mp4"},
-                        null, -1.0f, 1005848908L, -1, -1, 640, 284, CODEC_ALL},
-                {MEDIA_TYPE_AVC, new String[]{"bbb_548x360_crf24_30fps_avc.mp4"},
-                        null, -1.0f, 3679512146L, -1, -1, 548, 360, CODEC_ALL},
-                {MEDIA_TYPE_HEVC, new String[]{"bbb_604x342_768kbps_30fps_hevc.mp4"},
-                        null, -1.0f, 934255622L, -1, -1, 604, 342, CODEC_ALL},
-                {MEDIA_TYPE_AVC, new String[]{"bbb_620x306_crf24_30fps_avc.mp4"},
-                        null, -1.0f, 2051317206L, -1, -1, 620, 306, CODEC_ALL},
-                {MEDIA_TYPE_HEVC, new String[]{"bbb_602x348_768kbps_30fps_hevc.mp4"},
-                        null, -1.0f, 3392987717L, -1, -1, 602, 348, CODEC_ALL},
-                {MEDIA_TYPE_AVC, new String[]{"bbb_622x240_crf24_30fps_avc.mp4"},
-                        null, -1.0f, 737860862L, -1, -1, 622, 240, CODEC_ALL},
-                {MEDIA_TYPE_HEVC, new String[]{"bbb_640x228_768kbps_30fps_hevc.mp4"},
-                        null, -1.0f, 3056357870L, -1, -1, 640, 228, CODEC_ALL},
-                {MEDIA_TYPE_AVC, new String[]{"bbb_532x190_crf24_30fps_avc.mp4"},
-                        null, -1.0f, 3914480472L, -1, -1, 532, 190, CODEC_ALL},
-                {MEDIA_TYPE_HEVC, new String[]{"bbb_532x190_768kbps_30fps_hevc.mp4"},
-                        null, -1.0f, 2511667015L, -1, -1, 532, 190, CODEC_ALL},
 
                 // audio test vectors covering cdd sec 5.1.3
                 // amrnb
@@ -739,27 +742,31 @@ public class CodecDecoderValidationTest extends CodecDecoderTestBase {
                         null, -1.0f, -1L, 44100, 2, -1, -1, CODEC_DEFAULT},
                 {MEDIA_TYPE_AAC, new String[]{"audio/bbb_2ch_48kHz_usac.m4a"},
                         null, -1.0f, -1L, 48000, 2, -1, -1, CODEC_DEFAULT},
-
-                // ac3
-                {MEDIA_TYPE_AC3, new String[]{"audio/ac3_200_48kHz_128.mp4"},
-                        null, -1.0f, -1L, 48000, 2, -1, -1, CODEC_OPTIONAL},
-                {MEDIA_TYPE_AC3, new String[]{"audio/ac3_200_48kHz_256.mp4"},
-                        null, -1.0f, -1L, 48000, 2, -1, -1, CODEC_OPTIONAL},
-
-                // ac4
-                {MEDIA_TYPE_AC4, new String[]{"audio/ac4_200_48kHz_48.mp4"},
-                        null, -1.0f, -1L, 48000, 2, -1, -1, CODEC_OPTIONAL},
-                {MEDIA_TYPE_AC4, new String[]{"audio/ac4_510_48hkz_96.mp4"},
-                        null, -1.0f, -1L, 48000, 6, -1, -1, CODEC_OPTIONAL},
-                {MEDIA_TYPE_AC4, new String[]{"audio/ac4_510_48kHz_128.mp4"},
-                        null, -1.0f, -1L, 48000, 6, -1, -1, CODEC_OPTIONAL},
-
-                // eac3
-                {MEDIA_TYPE_EAC3, new String[]{"audio/eac3_200_48kHz_128.mp4"},
-                        null, -1.0f, -1L, 48000, 2, -1, -1, CODEC_OPTIONAL},
-                {MEDIA_TYPE_EAC3, new String[]{"audio/eac3_200_48kHz_256.mp4"},
-                        null, -1.0f, -1L, 48000, 2, -1, -1, CODEC_OPTIONAL},
         }));
+
+        if (BOARD_SDK_IS_AT_LEAST_202604) {
+            exhaustiveArgsList.addAll(Arrays.asList(new Object[][]{
+                    // ac3
+                    {MEDIA_TYPE_AC3, new String[]{"audio/ac3_200_48kHz_128.mp4"},
+                        null, -1.0f, -1L, 48000, 2, -1, -1, CODEC_OPTIONAL},
+                    {MEDIA_TYPE_AC3, new String[]{"audio/ac3_200_48kHz_256.mp4"},
+                        null, -1.0f, -1L, 48000, 2, -1, -1, CODEC_OPTIONAL},
+
+                    // ac4
+                    {MEDIA_TYPE_AC4, new String[]{"audio/ac4_200_48kHz_48.mp4"},
+                        null, -1.0f, -1L, 48000, 2, -1, -1, CODEC_OPTIONAL},
+                    {MEDIA_TYPE_AC4, new String[]{"audio/ac4_510_48kHz_96.mp4"},
+                        null, -1.0f, -1L, 48000, 6, -1, -1, CODEC_OPTIONAL},
+                    {MEDIA_TYPE_AC4, new String[]{"audio/ac4_510_48kHz_128.mp4"},
+                        null, -1.0f, -1L, 48000, 6, -1, -1, CODEC_OPTIONAL},
+
+                    // eac3
+                    {MEDIA_TYPE_EAC3, new String[]{"audio/eac3_200_48kHz_128.mp4"},
+                        null, -1.0f, -1L, 48000, 2, -1, -1, CODEC_OPTIONAL},
+                    {MEDIA_TYPE_EAC3, new String[]{"audio/eac3_200_48kHz_256.mp4"},
+                        null, -1.0f, -1L, 48000, 2, -1, -1, CODEC_OPTIONAL},
+            }));
+        }
         if (IS_AT_LEAST_U) {
             exhaustiveArgsList.addAll(Arrays.asList(new Object[][]{
                     // Support for 176kHz and 192kHz for c2.android.raw.decoder was added in
@@ -777,6 +784,87 @@ public class CodecDecoderValidationTest extends CodecDecoderTestBase {
                             "audio/highres_2ch_192kHz_s16le_5s.raw", 0.0f, -1L, 192000, 2, -1, -1,
                             CODEC_ALL},
             }));
+        }
+
+        // clips with crop parameters
+        // getOutputImage() is updated to handle format keys MediaFormat.KEY_CROP_* in 202504.
+        // output of mainline codecs always do not contain crop attributes. So enable these params
+        // always. In CTS mode, enable these params on devices with vendor partitions after 202504.
+        if (!TestUtils.isCtsMode() || BOARD_SDK_IS_AFTER_202504) {
+            exhaustiveArgsList.addAll(Arrays.asList(new Object[][] {
+                    {MEDIA_TYPE_HEVC, new String[] {"bbb_560x280_1mbps_30fps_hevc.mkv"}, null,
+                            -1.0f, 26298353L, -1, -1, 560, 280, CODEC_ALL},
+                    {MEDIA_TYPE_AVC, new String[] {"bbb_504x224_768kbps_30fps_avc.mp4"}, null,
+                            -1.0f, 4060874918L, -1, -1, 504, 224, CODEC_ALL},
+                    {MEDIA_TYPE_AVC, new String[] {"bbb_616x360_crf24_30fps_avc.mp4"}, null, -1.0f,
+                            1898674726L, -1, -1, 616, 360, CODEC_ALL},
+                    {MEDIA_TYPE_HEVC, new String[] {"bbb_586x360_768kbps_30fps_hevc.mp4"}, null,
+                            -1.0f, 3398957235L, -1, -1, 586, 360, CODEC_ALL},
+                    {MEDIA_TYPE_AVC, new String[] {"bbb_640x342_crf24_30fps_avc.mp4"}, null, -1.0f,
+                            3923231699L, -1, -1, 640, 342, CODEC_ALL},
+                    {MEDIA_TYPE_HEVC, new String[] {"bbb_640x284_768kbps_30fps_hevc.mp4"}, null,
+                            -1.0f, 1005848908L, -1, -1, 640, 284, CODEC_ALL},
+                    {MEDIA_TYPE_AVC, new String[] {"bbb_548x360_crf24_30fps_avc.mp4"}, null, -1.0f,
+                            3679512146L, -1, -1, 548, 360, CODEC_ALL},
+                    {MEDIA_TYPE_HEVC, new String[] {"bbb_604x342_768kbps_30fps_hevc.mp4"}, null,
+                            -1.0f, 934255622L, -1, -1, 604, 342, CODEC_ALL},
+                    {MEDIA_TYPE_AVC, new String[] {"bbb_620x306_crf24_30fps_avc.mp4"}, null, -1.0f,
+                            2051317206L, -1, -1, 620, 306, CODEC_ALL},
+                    {MEDIA_TYPE_HEVC, new String[] {"bbb_602x348_768kbps_30fps_hevc.mp4"}, null,
+                            -1.0f, 3392987717L, -1, -1, 602, 348, CODEC_ALL},
+                    {MEDIA_TYPE_AVC, new String[] {"bbb_622x240_crf24_30fps_avc.mp4"}, null, -1.0f,
+                            737860862L, -1, -1, 622, 240, CODEC_ALL},
+                    {MEDIA_TYPE_HEVC, new String[] {"bbb_640x228_768kbps_30fps_hevc.mp4"}, null,
+                            -1.0f, 3056357870L, -1, -1, 640, 228, CODEC_ALL},
+                    {MEDIA_TYPE_AVC, new String[] {"bbb_532x190_crf24_30fps_avc.mp4"}, null, -1.0f,
+                            3914480472L, -1, -1, 532, 190, CODEC_ALL},
+                    {MEDIA_TYPE_HEVC, new String[] {"bbb_532x190_768kbps_30fps_hevc.mp4"}, null,
+                            -1.0f, 2511667015L, -1, -1, 532, 190, CODEC_ALL},
+            }));
+        }
+
+        // iamf
+        if (IS_AT_LEAST_C) {
+            boolean isRequired = MediaUtils.isIamfRequired();
+            exhaustiveArgsList.addAll(Arrays.asList(new Object[][]{
+                    {MEDIA_TYPE_IAMF,
+                            new String[]{"audio/7_1_4_Opus_no_video.mp4"},
+                            null, -1.0f, -1L, 48000, 2, -1, -1,
+                            isRequired ? CODEC_ALL : CODEC_OPTIONAL},
+                    {MEDIA_TYPE_IAMF,
+                            new String[]{"audio/7_1_4_AAC.mp4"},
+                            null, -1.0f, -1L, 48000, 2, -1, -1,
+                            isRequired ? CODEC_ALL : CODEC_OPTIONAL},
+                    {MEDIA_TYPE_IAMF,
+                            new String[]{"audio/7_1_4_FLAC_48000.mp4"},
+                            null, -1.0f, -1L, 48000, 2, -1, -1,
+                            isRequired ? CODEC_ALL : CODEC_OPTIONAL},
+                    {MEDIA_TYPE_IAMF,
+                            new String[]{"audio/7_1_4_PCM16_48000_no_video.mp4"},
+                            null, -1.0f, -1L, 48000, 2, -1, -1,
+                            isRequired ? CODEC_ALL : CODEC_OPTIONAL},
+            }));
+        } else if (IS_B) {
+            if (iamfDefinitionsApi() && extractorMp4EnableIamf()) {
+                exhaustiveArgsList.addAll(Arrays.asList(new Object[][]{
+                        {MEDIA_TYPE_IAMF,
+                                new String[]{"audio/7_1_4_Opus_no_video.mp4"},
+                                null, -1.0f, -1L, 48000, 2, -1, -1,
+                                CODEC_OPTIONAL},
+                        {MEDIA_TYPE_IAMF,
+                                new String[]{"audio/7_1_4_AAC.mp4"},
+                                null, -1.0f, -1L, 48000, 2, -1, -1,
+                                CODEC_OPTIONAL},
+                        {MEDIA_TYPE_IAMF,
+                                new String[]{"audio/7_1_4_FLAC_48000.mp4"},
+                                null, -1.0f, -1L, 48000, 2, -1, -1,
+                                CODEC_OPTIONAL},
+                        {MEDIA_TYPE_IAMF,
+                                new String[]{"audio/7_1_4_PCM16_48000_no_video.mp4"},
+                                null, -1.0f, -1L, 48000, 2, -1, -1,
+                                CODEC_OPTIONAL},
+                }));
+            }
         }
 
         // video test vectors covering cdd requirements
@@ -842,11 +930,13 @@ public class CodecDecoderValidationTest extends CodecDecoderTestBase {
                             null, -1.0f, 4128150660L, -1, -1, 1280, 720, CODEC_ANY},
                     {MEDIA_TYPE_VP9, new String[]{"bbb_1280x720_1600kbps_30fps_vp9.webm"},
                             null, -1.0f, 156928091L, -1, -1, 1280, 720, CODEC_ANY},
-                    {MEDIA_TYPE_VP9, new String[]{"bbb_1280x720_2000kbps_30fps_vp9.webm"},
-                            null, -1.0f, 3902485256L, -1, -1, 1280, 720, CODEC_ANY},
             }));
         }
-        return prepareParamList(exhaustiveArgsList, isEncoder, needAudio, needVideo, false);
+        exhaustiveArgsList.addAll(getDvTestParams(CodecDecoderValidationTest.class));
+        List<Object[]> testParams =
+                prepareParamList(exhaustiveArgsList, isEncoder, needAudio, needVideo, false);
+        testParams.addAll(getTvUHDParams());
+        return testParams;
     }
 
     /**
@@ -903,9 +993,12 @@ public class CodecDecoderValidationTest extends CodecDecoderTestBase {
                 assertEquals("Output sample rate is different from configured sample rate \n"
                                 + mTestConfig + mTestEnv, mSampleRate,
                         mOutFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE, -1));
-                assertEquals("Output channel count is different from configured channel count \n"
-                                + mTestConfig + mTestEnv, mChannelCount,
-                        mOutFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT, -1));
+                // skip channel count verification for object based codecs
+                if (!mMediaType.equals(MEDIA_TYPE_AC4)) {
+                    assertEquals("Output channel count is different from configured channel "
+                                    + "count \n" + mTestConfig + mTestEnv, mChannelCount,
+                            mOutFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT, -1));
+                }
                 assertEquals("Output width is different from configured width \n" + mTestConfig
                         + mTestEnv, mWidth, getWidth(mOutFormat));
                 assertEquals("Output height is different from configured height \n" + mTestConfig

@@ -13,20 +13,20 @@
 # limitations under the License.
 """Image processing utility functions."""
 
-
 import copy
 import io
 import logging
 import math
-import matplotlib
-from matplotlib import pyplot as plt
 import os
 import sys
 
 import capture_request_utils
 import error_util
+import matplotlib
+from matplotlib import pyplot as plt
 import noise_model_constants
 import numpy
+from PIL import ExifTags
 from PIL import Image
 from PIL import ImageCms
 
@@ -39,7 +39,10 @@ _CMAP_RED = ('black', 'red', 'lightcoral')
 _CMAP_SIZE = 6  # 6 inches
 _NATURAL_ORIENTATION_PORTRAIT = (90, 270)  # orientation in "normal position"
 _NUM_RAW_CHANNELS = 4  # R, Gr, Gb, B
-
+_RAW10_QUAD_BAYER = 'raw10QuadBayer'
+ORIENTATION_TAG_ID = next(
+    tag for tag, name in ExifTags.TAGS.items() if name == 'Orientation'
+)
 LENS_SHADING_MAP_ON = 1
 
 # The matrix is from JFIF spec
@@ -52,6 +55,10 @@ MAX_LUT_SIZE = 65536
 DEFAULT_GAMMA_LUT = numpy.array([
     math.floor((MAX_LUT_SIZE-1) * math.pow(i/(MAX_LUT_SIZE-1), 1/2.2) + 0.5)
     for i in range(MAX_LUT_SIZE)])
+DEFAULT_GAMMA_LUT_8BIT = numpy.array([
+    math.floor(_CH_FULL_SCALE * math.pow(i/_CH_FULL_SCALE, 1/2.2) + 0.5)
+    for i in range(256)
+], dtype=numpy.uint8)
 RGB2GRAY_WEIGHTS = (0.299, 0.587, 0.114)
 TEST_IMG_DIR = os.path.join(os.environ['CAMERA_ITS_TOP'], 'test_images')
 
@@ -77,10 +84,22 @@ P3_TO_XYZ = numpy.array([
     [-0.0010505, 0.0418791, 0.7840713]
 ]).transpose()
 
+# Color conversion matrix for sRGB to CIEXYZ (D50 white point)
+# Derived from IEC 61966-2.1 with Bradford adaptation to D50
+SRGB_TO_XYZ = numpy.array([
+    [0.4360747, 0.3850649, 0.1430804],
+    [0.2225045, 0.7168786, 0.0606169],
+    [0.0139322, 0.0971045, 0.7141733]
+]).transpose()
+
 # Chosen empirically - tolerance for the point in triangle test for colorspace
 # chromaticities
 COLORSPACE_TRIANGLE_AREA_TOL = 0.00039
 
+COLOR_SPACE_SRGB = 'SRGB'
+COLOR_SPACE_DISPLAY_P3 = 'DISPLAY_P3'
+
+WIDE_GAMUT_PIXELS_THRESHOLD = 0.01
 
 def plot_lsc_maps(lsc_maps, plot_name, test_name_with_log_path):
   """Plot the lens shading correction maps.
@@ -134,7 +153,7 @@ def capture_scene_image(cam, props, name_with_log_path):
 
 
 def convert_image_to_uint8(image):
-  image = image*255
+  image = image * _CH_FULL_SCALE
   return image.astype(numpy.uint8)
 
 
@@ -238,7 +257,7 @@ def convert_raw_capture_to_rgb_image(cap_raw, props, raw_fmt,
   Args:
     cap_raw: A RAW capture object as returned by its_session_utils.do_capture.
     props: camera properties object (of static values).
-    raw_fmt: string of type 'raw', 'raw10', 'raw12'.
+    raw_fmt: string of type 'raw', 'raw10', 'raw12', 'raw14'.
     log_path_with_name: string with test name and save location.
 
   Returns:
@@ -317,13 +336,16 @@ def convert_capture_to_rgb_image(cap,
     assert_props_is_not_none(props)
     cap = unpack_raw12_capture(cap)
 
+  if cap['format'] == 'raw14':
+    assert_props_is_not_none(props)
+    cap = unpack_raw14_capture(cap)
+
   if cap['format'] == 'yuv':
     y = cap['data'][0: w * h]
     u = cap['data'][w * h: w * h * 5//4]
     v = cap['data'][w * h * 5//4: w * h * 6//4]
     return convert_yuv420_planar_to_rgb_image(y, u, v, w, h)
-  elif (cap['format'] == 'jpeg' or cap['format'] == 'jpeg_r' or
-        cap['format'] == 'heic_ultrahdr'):
+  elif cap['format'] in ('jpeg', 'jpeg_r', 'heic_ultrahdr'):
     return decompress_jpeg_to_rgb_image(cap['data'])
   elif (cap['format'] in ('raw', 'rawQuadBayer') or
         cap['format'] in noise_model_constants.VALID_RAW_STATS_FORMATS):
@@ -336,6 +358,65 @@ def convert_capture_to_rgb_image(cap,
     return convert_y8_to_rgb_image(y, w, h)
   else:
     raise error_util.CameraItsError(f"Invalid format {cap['format']}")
+
+
+def convert_capture_to_rgb_uint8_image(cap,
+                                       props=None,
+                                       apply_ccm_raw_to_rgb=True):
+  """Convert a captured image object directly to a RGB uint8 image.
+
+  Converts YUV, JPEG, & Y8 capturing states directly to uint8 arrays
+  without going through floating-point [0.0, 1.0] intermediates, maximizing
+  processing speed and avoiding redundant allocations. RAW streams are processed
+  using floating-point CCM calculations, and then scaled and cast to uint8.
+
+  Args:
+     cap: A capture object as returned by its_session_utils.do_capture.
+     props: (Optional) camera properties object (of static values);
+            required for processing raw images.
+     apply_ccm_raw_to_rgb: (Optional) boolean to apply color correction matrix.
+
+  Returns:
+        RGB uint8 image array, with pixel values in [0, 255].
+  """
+  w = cap['width']
+  h = cap['height']
+  fmt = cap['format']
+
+  # Handle raw unpacking pre-processing steps
+  match fmt:
+    case fmt_val if fmt_val in ('raw10', _RAW10_QUAD_BAYER):
+      assert_props_is_not_none(props)
+      is_quad_bayer = (fmt == _RAW10_QUAD_BAYER)
+      cap = unpack_raw10_capture(cap, is_quad_bayer)
+      fmt = cap['format']
+    case 'raw12':
+      assert_props_is_not_none(props)
+      cap = unpack_raw12_capture(cap)
+      fmt = cap['format']
+    case 'raw14':
+      assert_props_is_not_none(props)
+      cap = unpack_raw14_capture(cap)
+      fmt = cap['format']
+
+  # Match unpacked capture format to the correct uint8 converter
+  match fmt:
+    case 'yuv':
+      y = cap['data'][0: w * h]
+      u = cap['data'][w * h: w * h * 5//4]
+      v = cap['data'][w * h * 5//4: w * h * 6//4]
+      return convert_yuv420_planar_to_rgb_uint8_image(y, u, v, w, h)
+    case 'jpeg' | 'jpeg_r' | 'heic_ultrahdr':
+      return decompress_jpeg_to_rgb_uint8_image(cap['data'])
+    case 'y8':
+      y = cap['data'][0: w * h]
+      return convert_y8_to_rgb_uint8_image(y, w, h)
+    case fmt_raw if (fmt_raw in ('raw', 'rawQuadBayer') or
+                     fmt_raw in noise_model_constants.VALID_RAW_STATS_FORMATS):
+      img_float = convert_capture_to_rgb_image(cap, props, apply_ccm_raw_to_rgb)
+      return convert_image_to_uint8(img_float)
+    case _:
+      raise error_util.CameraItsError(f'Invalid format {fmt}')
 
 
 def unpack_raw10_capture(cap, is_quad_bayer=False):
@@ -445,6 +526,77 @@ def unpack_raw12_image(img):
   return img16
 
 
+def unpack_raw14_capture(cap):
+  """Unpack a raw-14 capture to a raw-16 capture.
+
+  Args:
+    cap: A raw-14 capture object.
+
+  Returns:
+     New capture object with raw-16 data.
+  """
+  # Data is packed as 4x14b pixels in 7 bytes, with the first 4 bytes holding
+  # the MSBs of the pixels, and the last 3 byte holding 4x6b LSBs.
+  w, h = cap['width'], cap['height']
+  if w % 4 != 0:
+    raise error_util.CameraItsError('Invalid raw-14 buffer width')
+  cap = copy.deepcopy(cap)
+  cap['data'] = unpack_raw14_image(cap['data'].reshape(h, w * 7 // 4))
+  cap['format'] = 'raw'
+  return cap
+
+
+def unpack_raw14_image(img):
+  """Unpack a raw-14 image to a raw-16 image.
+
+  Output image will have the 14 LSBs filled in each 16b word, and the 4 MSBs
+  will be set to zero.
+
+  Args:
+   img: A raw-14 image, as a uint8 numpy array.
+
+  Returns:
+    Image as a uint16 numpy array, with all row padding stripped.
+  """
+  if img.shape[1] % 7 != 0:
+    raise error_util.CameraItsError('Invalid raw-14 buffer width')
+  w = img.shape[1] * 4 // 7
+  h = img.shape[0]
+  # Cut out the 4x8b MSBs and shift to bits [13:6] in 16b words.
+  img_grouped = img.reshape(h, w // 4, 7)
+  # Select the first 4 columns (MSBs) from each group
+  msbs_grouped = img_grouped[:, :, 0:4]
+  # Reshape to the final unpacked width
+  msbs = msbs_grouped.reshape(h, w)
+  msbs = msbs.astype(numpy.uint16)
+  msbs = numpy.left_shift(msbs, 6)
+  msbs = msbs.reshape(h, w)
+  # Cut out the 4x6b LSBs and put each in bits [5:0] of their own 8b words.
+  lsbs_packed = img_grouped[:, :, 4:7]
+  reversed_bytes = lsbs_packed[:, :, ::-1]
+  # Reversed Array:
+  # [[[[p3[5], p3[4], p3[3], p3[2], p3[1], p3[0], p2[5], p2[4]],    # Byte 6
+  #    [p2[3], p2[2], p2[1], p2[0], p1[5], p1[4], p1[3], p1[2]],    # Byte 5
+  #    [p1[1], p1[0], p0[5], p0[4], p0[3], p0[2], p0[1], p0[0]]]]]  # Byte 4
+  unpacked = numpy.unpackbits(reversed_bytes)
+  unpacked_lsbs = unpacked.reshape(h, w // 4, 24)
+  p0_lsbs = unpacked_lsbs[:, :, 18:24]
+  p1_lsbs = unpacked_lsbs[:, :, 12:18]
+  p2_lsbs = unpacked_lsbs[:, :, 6:12]
+  p3_lsbs = unpacked_lsbs[:, :, 0:6]
+  p0 = (numpy.packbits(p0_lsbs, axis=2) >> 2).squeeze(axis=2)
+  p1 = (numpy.packbits(p1_lsbs, axis=2) >> 2).squeeze(axis=2)
+  p2 = (numpy.packbits(p2_lsbs, axis=2) >> 2).squeeze(axis=2)
+  p3 = (numpy.packbits(p3_lsbs, axis=2) >> 2).squeeze(axis=2)
+  # Pair the LSB bits group to pixel 0 instead of pixel 1
+  lsbs = numpy.stack([p0, p1, p2, p3], axis=2)
+  lsbs = lsbs.reshape(h, w)
+  lsbs = lsbs.astype(numpy.uint16)
+  # Fuse the MSBs and LSBs back together
+  img16 = numpy.bitwise_or(msbs, lsbs)
+  return img16
+
+
 def convert_yuv420_planar_to_rgb_image(y_plane, u_plane, v_plane,
                                        w, h,
                                        ccm_yuv_to_rgb=DEFAULT_YUV_TO_RGB_CCM,
@@ -463,6 +615,29 @@ def convert_yuv420_planar_to_rgb_image(y_plane, u_plane, v_plane,
   Returns:
     RGB float-3 image array, with pixel values in [0.0, 1.0].
   """
+  img_uint8 = convert_yuv420_planar_to_rgb_uint8_image(
+      y_plane, u_plane, v_plane, w, h, ccm_yuv_to_rgb, yuv_off)
+  return img_uint8.astype(numpy.float32) / _CH_FULL_SCALE
+
+
+def convert_yuv420_planar_to_rgb_uint8_image(y_plane, u_plane, v_plane,
+                                             w, h,
+                                             ccm_yuv_to_rgb=DEFAULT_YUV_TO_RGB_CCM,
+                                             yuv_off=DEFAULT_YUV_OFFSETS):
+  """Convert a YUV420 8-bit planar image directly to a RGB uint8 image.
+
+  Args:
+    y_plane: The packed 8-bit Y plane.
+    u_plane: The packed 8-bit U plane.
+    v_plane: The packed 8-bit V plane.
+    w: The width of the image.
+    h: The height of the image.
+    ccm_yuv_to_rgb: (Optional) the 3x3 CCM to convert from YUV to RGB.
+    yuv_off: (Optional) offsets to subtract from each of Y,U,V values.
+
+  Returns:
+    RGB uint8 image array, with pixel values in [0, 255].
+  """
   y = numpy.subtract(y_plane, yuv_off[0])
   u = numpy.subtract(u_plane, yuv_off[1]).view(numpy.int8)
   v = numpy.subtract(v_plane, yuv_off[2]).view(numpy.int8)
@@ -471,10 +646,10 @@ def convert_yuv420_planar_to_rgb_image(y_plane, u_plane, v_plane,
   yuv = numpy.dstack([y, u.reshape(w * h), v.reshape(w * h)])
   flt = numpy.empty([h, w, 3], dtype=numpy.float32)
   flt.reshape(w * h * 3)[:] = yuv.reshape(h * w * 3)[:]
-  flt = numpy.dot(flt.reshape(w * h, 3), ccm_yuv_to_rgb.T).clip(0, 255)
+  flt = numpy.dot(flt.reshape(w * h, 3), ccm_yuv_to_rgb.T).clip(0, _CH_FULL_SCALE)
   rgb = numpy.empty([h, w, 3], dtype=numpy.uint8)
   rgb.reshape(w * h * 3)[:] = flt.reshape(w * h * 3)[:]
-  return rgb.astype(numpy.float32) / 255.0
+  return rgb
 
 
 def decompress_jpeg_to_rgb_image(jpeg_buffer):
@@ -486,10 +661,46 @@ def decompress_jpeg_to_rgb_image(jpeg_buffer):
   Returns:
      A numpy array for the RGB image, with pixels in [0,1].
   """
+  img_uint8 = decompress_jpeg_to_rgb_uint8_image(jpeg_buffer)
+  return img_uint8 / _CH_FULL_SCALE
+
+
+def decompress_jpeg_to_rgb_uint8_image(jpeg_buffer):
+  """Decompress a JPEG stream directly to a RGB uint8 image.
+
+  Args:
+    jpeg_buffer: The JPEG stream.
+
+  Returns:
+     A numpy array for the RGB image, with pixels in [0, 255] uint8.
+  """
   img = Image.open(io.BytesIO(jpeg_buffer))
   w = img.size[0]
   h = img.size[1]
-  return numpy.array(img).reshape((h, w, 3)) / 255.0
+  return numpy.array(img).reshape((h, w, 3))
+
+
+def decompress_ultrahdr_image(ultrahdr_image_path, rgb_hdr_out_path):
+  """Decompress a UltraHDR-compressed image, returning as an RGB image.
+
+  Args:
+    ultrahdr_image_path: The UltraHDR image path.
+    rgb_hdr_out_path: The RGB HDR image output path.
+  """
+  img = Image.open(ultrahdr_image_path)
+  exif_data = img.getexif()
+  if ORIENTATION_TAG_ID in exif_data:
+    # Get the existing rotation value
+    rotation_value = exif_data[ORIENTATION_TAG_ID]
+    logging.debug(f'Found existing rotation value: {rotation_value}')
+  else:
+    # Default to 1 (Normal) if the tag is not found
+    rotation_value = 1
+    exif_data[ORIENTATION_TAG_ID] = rotation_value
+    logging.debug('Orientation tag not found. '
+                  f'Defaulting to rotation value: {rotation_value}')
+
+  img.save(rgb_hdr_out_path, exif=exif_data)
 
 
 def decompress_jpeg_to_yuv_image(jpeg_buffer):
@@ -505,7 +716,7 @@ def decompress_jpeg_to_yuv_image(jpeg_buffer):
   img = img.convert('YCbCr')
   w = img.size[0]
   h = img.size[1]
-  return numpy.array(img).reshape((h, w, 3)) / 255.0
+  return numpy.array(img).reshape((h, w, 3)) / _CH_FULL_SCALE
 
 
 def extract_luma_from_patch(cap, patch_x, patch_y, patch_w, patch_h):
@@ -605,13 +816,13 @@ def convert_capture_to_planes(cap, props=None):
         Returns Y,U,V planes, where the Y plane is full-res and the U,V planes
         are each 1/2 x 1/2 of the full res.
 
-    For standard Bayer or quad Bayer captures ("raw", "raw10", "raw12",
+    For standard Bayer or quad Bayer captures ("raw", "raw10", "raw12", "raw14",
     "rawQuadBayer", "rawStats", "rawQuadBayerStats", "raw10QuadBayer",
     "raw10Stats", "raw10QuadBayerStats"):
         Returns planes in the order R, Gr, Gb, B, regardless of the Bayer
         pattern layout.
         For full-res raw images ("raw", "rawQuadBayer", "raw10",
-        "raw10QuadBayer", "raw12"), each plane is 1/2 x 1/2 of the full res.
+        "raw10QuadBayer", "raw12", "raw14"), each plane is 1/2 x 1/2 of the full res.
         For standard Bayer stats images, the mean image is returned.
         For quad Bayer stats images, the average mean image is returned.
 
@@ -637,13 +848,16 @@ def convert_capture_to_planes(cap, props=None):
   if cap['format'] == 'raw12':
     assert_props_is_not_none(props)
     cap = unpack_raw12_capture(cap)
+  if cap['format'] == 'raw14':
+    assert_props_is_not_none(props)
+    cap = unpack_raw14_capture(cap)
   if cap['format'] == 'yuv':
     y = cap['data'][0:w * h]
     u = cap['data'][w * h:w * h * 5 // 4]
     v = cap['data'][w * h * 5 // 4:w * h * 6 // 4]
-    return ((y.astype(numpy.float32) / 255.0).reshape(h, w, 1),
-            (u.astype(numpy.float32) / 255.0).reshape(h // 2, w // 2, 1),
-            (v.astype(numpy.float32) / 255.0).reshape(h // 2, w // 2, 1))
+    return ((y.astype(numpy.float32) / _CH_FULL_SCALE).reshape(h, w, 1),
+            (u.astype(numpy.float32) / _CH_FULL_SCALE).reshape(h // 2, w // 2, 1),
+            (v.astype(numpy.float32) / _CH_FULL_SCALE).reshape(h // 2, w // 2, 1))
   elif cap['format'] == 'jpeg':
     rgb = decompress_jpeg_to_rgb_image(cap['data']).reshape(w * h * 3)
     return (rgb[::3].reshape(h, w, 1), rgb[1::3].reshape(h, w, 1),
@@ -848,13 +1062,28 @@ def convert_y8_to_rgb_image(y_plane, w, h):
   Returns:
     RGB float-3 image array, with pixel values in [0.0, 1.0].
   """
+  img_uint8 = convert_y8_to_rgb_uint8_image(y_plane, w, h)
+  return img_uint8.astype(numpy.float32) / _CH_FULL_SCALE
+
+
+def convert_y8_to_rgb_uint8_image(y_plane, w, h):
+  """Convert a Y 8-bit image directly to an RGB uint8 image.
+
+  Args:
+    y_plane: The packed 8-bit Y plane.
+    w: The width of the image.
+    h: The height of the image.
+
+  Returns:
+    RGB uint8 image array, with pixel values in [0, 255].
+  """
   y3 = numpy.dstack([y_plane, y_plane, y_plane])
   rgb = numpy.empty([h, w, 3], dtype=numpy.uint8)
   rgb.reshape(w * h * 3)[:] = y3.reshape(w * h * 3)[:]
-  return rgb.astype(numpy.float32) / 255.0
+  return rgb
 
 
-def write_uint8_image(img, file_name):
+def write_uint8_image(img, file_name, apply_gamma=False):
   """Save a uint8 numpy array image to a file.
 
   Supported output formats: PNG, JPEG, & others; see PIL docs for more.
@@ -862,8 +1091,11 @@ def write_uint8_image(img, file_name):
   Args:
     img: numpy.uint8 array. Can be depth 3 (RGB), 1 (Y), or 2D (grayscale).
     file_name: file name w/ path to save to; extension specifies format.
+    apply_gamma: (Optional) apply gamma to the image prior to writing it.
   """
   if img.dtype == 'uint8':
+    if apply_gamma:
+      img = DEFAULT_GAMMA_LUT_8BIT[img]
     if img.ndim == 2:  # 2D grayscale image (height, width)
       Image.fromarray(img, 'L').save(file_name)  # 'L' mode for black & white
     elif img.ndim == 3:
@@ -874,7 +1106,7 @@ def write_uint8_image(img, file_name):
         Image.fromarray(img.squeeze(), 'L').save(file_name)  # squeeze to 2D
       else:
         raise AssertionError(
-             f'Unsupported image type: 3D array with {chans} channels')
+            f'Unsupported image type: 3D array with {chans} channels')
     else:
       raise AssertionError(
           f'Unsupported image dimensions: {img.ndim}! Expected 2 or 3.')
@@ -905,11 +1137,11 @@ def write_image(img, fname, apply_gamma=False, is_yuv=False):
   (h, w, chans) = img.shape
   if chans == 3:
     if not is_yuv:
-      Image.fromarray((img * 255.0).astype(numpy.uint8), 'RGB').save(fname)
+      Image.fromarray((img * _CH_FULL_SCALE).astype(numpy.uint8), 'RGB').save(fname)
     else:
-      Image.fromarray((img * 255.0).astype(numpy.uint8), 'YCbCr').save(fname)
+      Image.fromarray((img * _CH_FULL_SCALE).astype(numpy.uint8), 'YCbCr').save(fname)
   elif chans == 1:
-    img3 = (img * 255.0).astype(numpy.uint8).repeat(3).reshape(h, w, 3)
+    img3 = (img * _CH_FULL_SCALE).astype(numpy.uint8).repeat(3).reshape(h, w, 3)
     Image.fromarray(img3, 'RGB').save(fname)
   else:
     raise error_util.CameraItsError('Unsupported image type')
@@ -1384,7 +1616,7 @@ def is_jpeg_icc_profile_correct(jpeg_img, color_space, icc_profile_path=None):
   (gx, gy) = get_primary_chromaticity(cms_profile.green_primary)
   (bx, by) = get_primary_chromaticity(cms_profile.blue_primary)
 
-  if color_space == 'DISPLAY_P3':
+  if color_space == COLOR_SPACE_DISPLAY_P3:
     # Expected primaries based on Apple's Display P3 primaries
     expected_rx = EXPECTED_RX_P3
     expected_ry = EXPECTED_RY_P3
@@ -1392,7 +1624,7 @@ def is_jpeg_icc_profile_correct(jpeg_img, color_space, icc_profile_path=None):
     expected_gy = EXPECTED_GY_P3
     expected_bx = EXPECTED_BX_P3
     expected_by = EXPECTED_BY_P3
-  elif color_space == 'SRGB':
+  elif color_space == COLOR_SPACE_SRGB:
     # Expected primaries based on Pixel sRGB profile
     expected_rx = EXPECTED_RX_SRGB
     expected_ry = EXPECTED_RY_SRGB
@@ -1506,45 +1738,6 @@ def ciexyz_to_xy(img):
   img[:, :, 0] = img[:, :, 0] / img_sums
   img[:, :, 1] = img[:, :, 1] / img_sums
   return img[:, :, :2]
-
-
-def p3_img_has_wide_gamut(wide_img):
-  """Check if a DISPLAY_P3 image contains wide gamut pixels.
-
-  Given a DISPLAY_P3 image that should have a wider gamut than SRGB, checks all
-  pixel values to see if any reside outside the SRGB gamut. This is done by
-  converting to CIE xy chromaticities using a Bradford chromatic adaptation for
-  consistency with ICC profiles.
-
-  Args:
-    wide_img: The PIL.Image in the DISPLAY_P3 color space.
-
-  Returns:
-    True if the gamut of wide_img is greater than that of SRGB.
-    False otherwise.
-  """
-  w = wide_img.size[0]
-  h = wide_img.size[1]
-  wide_arr = numpy.array(wide_img)
-  linear_arr = srgb_eotf(wide_arr / float(numpy.iinfo(numpy.uint8).max))
-
-  xyz_arr = numpy.matmul(linear_arr, P3_TO_XYZ)
-  xy_arr = ciexyz_to_xy(xyz_arr)
-
-  for y in range(h):
-    for x in range(w):
-      # Check if the pixel chromaticity is inside or outside the SRGB gamut.
-      # This check is not guaranteed not to emit false positives / negatives,
-      # however the probability of either on an arbitrary DISPLAY_P3 camera
-      # capture is exceedingly unlikely.
-      if not point_in_triangle(x1=EXPECTED_RX_SRGB, y1=EXPECTED_RY_SRGB,
-                               x2=EXPECTED_GX_SRGB, y2=EXPECTED_GY_SRGB,
-                               x3=EXPECTED_BX_SRGB, y3=EXPECTED_BY_SRGB,
-                               xp=xy_arr[y][x][0], yp=xy_arr[y][x][1],
-                               abs_tol=COLORSPACE_TRIANGLE_AREA_TOL):
-        return True
-
-  return False
 
 
 def compute_patch_noise(yuv_img, patch_region):
@@ -1697,7 +1890,7 @@ def check_orientation_and_flip(props, img, img_name_stem):
   """
   img = mirror_preview_image_by_sensor_orientation(
       props['android.sensor.orientation'], img)
-  write_image(img / _CH_FULL_SCALE, f'{img_name_stem}.png')
+  write_uint8_image(img, f'{img_name_stem}.png')
   return img
 
 
@@ -1727,14 +1920,14 @@ def get_four_quadrant_patches(img, img_path, suffix, patch_margin):
       patch_path = img_path.with_name(
           f'{img_path.stem}_{suffix}_patch_'
           f'{i}_{j}{img_path.suffix}')
-      write_image(patch/_CH_FULL_SCALE, patch_path)
+      write_uint8_image(patch, patch_path)
       cropped_patch = patch[patch_margin:-patch_margin,
                             patch_margin:-patch_margin]
       four_quadrant_patches.append(cropped_patch)
       cropped_patch_path = img_path.with_name(
           f'{img_path.stem}_{suffix}_cropped_patch_'
           f'{i}_{j}{img_path.suffix}')
-      write_image(cropped_patch/_CH_FULL_SCALE, cropped_patch_path)
+      write_uint8_image(cropped_patch, cropped_patch_path)
   return four_quadrant_patches
 
 
@@ -1791,4 +1984,46 @@ def get_slanted_edge_patch(img, img_path, suffix, patch_margin):
   )
   write_uint8_image(slanted_edge_patch, filename_with_path)
   return slanted_edge_patch
+
+
+def image_wide_gamut_percentile(wide_img, color_space):
+    """Check the percentile of wide gamut pixels within a DISPLAY_P3 or SRGB image.
+
+      Given an image that should have a wider gamut than SRGB, checks all
+      pixel values to see if any reside outside the SRGB gamut. This is done by
+      converting to CIE xy chromaticities using a Bradford chromatic adaptation for
+      consistency with ICC profiles.
+
+      Args:
+        wide_img: The PIL.Image in the DISPLAY_P3 or SRGB color space.
+        color_space: The color space of the image.
+
+      Returns:
+        True if the gamut percentile of wide_img is greater than that of SRGB.
+        False otherwise.
+    """
+    wide_arr = numpy.array(wide_img)
+    linear_arr = srgb_eotf(wide_arr / float(numpy.iinfo(numpy.uint8).max))
+    if color_space == COLOR_SPACE_SRGB:
+        xyz_D50_arr = numpy.matmul(linear_arr, SRGB_TO_XYZ)
+    elif color_space == COLOR_SPACE_DISPLAY_P3:
+        xyz_D50_arr = numpy.matmul(linear_arr, P3_TO_XYZ)
+    xy_arr = ciexyz_to_xy(xyz_D50_arr)
+
+    flat_xy = xy_arr.reshape(-1, 2)
+    out_of_gamut_count = 0
+    total_pixels = flat_xy.shape[0]
+    for i, (px, py) in enumerate(flat_xy):
+        # Ignore Black/Dark Pixels.
+        if px == 0 and py == 0:
+            continue
+        if not point_in_triangle(EXPECTED_RX_SRGB, EXPECTED_RY_SRGB,
+                                 EXPECTED_GX_SRGB, EXPECTED_GY_SRGB,
+                                 EXPECTED_BX_SRGB, EXPECTED_BY_SRGB,
+                                 px, py,
+                                 COLORSPACE_TRIANGLE_AREA_TOL):
+            out_of_gamut_count += 1
+    percentile = out_of_gamut_count / total_pixels
+    logging.debug(f'The percentile of pixels out of sRGB range: {percentile}')
+    return percentile
 

@@ -99,7 +99,7 @@ android_test_helper_app {
     ],
 }
 
-android_test {
+android_test_helper_app {
     name: "CtsAppTestStubsApp2",
     defaults: ["cts_support_defaults"],
     libs: [
@@ -129,7 +129,6 @@ android_test {
     ],
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
         "sts",
     ],
@@ -279,6 +278,28 @@ android_test_helper_app {
     platform_apis: true,
     aaptflags: [
         "--rename-manifest-package com.android.delayed_start",
+    ],
+}
+
+android_test_helper_app {
+    name: "CtsAppTestClearSelf",
+    defaults: ["cts_support_defaults"],
+    manifest: "ClearSelfAndroidManifest.xml",
+    libs: [
+        "android.test.runner.stubs.system",
+        "android.test.base.stubs.system",
+    ],
+    srcs: [
+        "src/android/app/stubs/ClearSelfDataActivity.java",
+    ],
+    // Tag this module as a cts test artifact
+    test_suites: [
+        "general-tests",
+        "sts",
+    ],
+    platform_apis: true,
+    aaptflags: [
+        "--rename-manifest-package com.android.clearsself",
     ],
 }
 

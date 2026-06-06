@@ -30,14 +30,16 @@ import com.android.bedstead.multiuser.annotations.EnsureHasNoTvProfile
 import com.android.bedstead.multiuser.annotations.EnsureHasPrivateProfile
 import com.android.bedstead.multiuser.annotations.EnsureHasSecondaryUser
 import com.android.bedstead.multiuser.annotations.EnsureHasTvProfile
+import com.android.bedstead.multiuser.annotations.EnsureOnlySpecifiedUsersExist
 import com.android.bedstead.multiuser.annotations.OtherUser
 import com.android.bedstead.multiuser.annotations.RequireGuestUserIsEphemeral
 import com.android.bedstead.multiuser.annotations.RequireGuestUserIsNotEphemeral
 import com.android.bedstead.multiuser.annotations.RequireHasMainUser
 import com.android.bedstead.multiuser.annotations.RequireHeadlessSystemUserMode
+import com.android.bedstead.multiuser.annotations.RequireMaxRunningUsersAtLeast
 import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode
-import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsers
-import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsersOnDefaultDisplay
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersNotSupported
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundFullUsersOnDefaultDisplayNotSupported
 import com.android.bedstead.multiuser.annotations.RequireRunNotOnSecondaryUser
 import com.android.bedstead.multiuser.annotations.RequireRunNotOnVisibleBackgroundNonProfileUser
 import com.android.bedstead.multiuser.annotations.RequireRunOnCloneProfile
@@ -47,12 +49,14 @@ import com.android.bedstead.multiuser.annotations.RequireRunOnSecondaryUser
 import com.android.bedstead.multiuser.annotations.RequireRunOnSystemUser
 import com.android.bedstead.multiuser.annotations.RequireRunOnTvProfile
 import com.android.bedstead.multiuser.annotations.RequireRunOnVisibleBackgroundNonProfileUser
+import com.android.bedstead.multiuser.annotations.RequireSwitchableUserSupport
 import com.android.bedstead.multiuser.annotations.RequireUserSupported
-import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsers
-import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersOnDefaultDisplay
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersSupported
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundFullUsersOnDefaultDisplaySupported
 import com.android.bedstead.nene.TestApis.resources
 import com.android.bedstead.nene.TestApis.users
 import com.android.bedstead.nene.types.OptionalBoolean
+import com.android.bedstead.nene.users.UserReference
 import com.android.bedstead.nene.users.UserType.SECONDARY_USER_TYPE_NAME
 import com.android.bedstead.nene.users.UserType.SYSTEM_USER_TYPE_NAME
 import com.google.common.truth.Truth.assertThat
@@ -66,9 +70,10 @@ import org.junit.runner.RunWith
 @RunWith(BedsteadJUnit4::class)
 class MultiUserAnnotationExecutorTest {
 
-    @EnsureCanAddUser(number = 2)
+    @EnsureCanAddUser(value = SECONDARY_USER_TYPE_NAME, number = 2)
+    @RequireSwitchableUserSupport
     @Test
-    fun ensureCanAddUser_canAddUsers() {
+    fun ensureCanAddSecondaryUser_canAddUsers() {
         users().createUser().create().use { _ ->
             users().createUser().create().use { _ -> }
         }
@@ -411,25 +416,25 @@ class MultiUserAnnotationExecutorTest {
     }
 
     @Test
-    @RequireVisibleBackgroundUsers(reason = "Test")
+    @RequireVisibleBackgroundUsersSupported(reason = "Test")
     fun requireVisibleBackgroundUsersAnnotation_supported() {
         assertThat(users().isVisibleBackgroundUsersSupported).isTrue()
     }
 
     @Test
-    @RequireNotVisibleBackgroundUsers(reason = "Test")
+    @RequireVisibleBackgroundUsersNotSupported(reason = "Test")
     fun requireNotVisibleBackgroundUsersAnnotation_notSupported() {
         assertThat(users().isVisibleBackgroundUsersSupported).isFalse()
     }
 
     @Test
-    @RequireVisibleBackgroundUsersOnDefaultDisplay(reason = "Test")
+    @RequireVisibleBackgroundFullUsersOnDefaultDisplaySupported(reason = "Test")
     fun requireVisibleBackgroundUsersOnDefaultDisplayAnnotation_supported() {
         assertThat(users().isVisibleBackgroundUsersOnDefaultDisplaySupported).isTrue()
     }
 
     @Test
-    @RequireNotVisibleBackgroundUsersOnDefaultDisplay(reason = "Test")
+    @RequireVisibleBackgroundFullUsersOnDefaultDisplayNotSupported(reason = "Test")
     fun requireNotVisibleBackgroundUsersOnDefaultDisplayAnnotation_notSupported() {
         assertThat(users().isVisibleBackgroundUsersOnDefaultDisplaySupported).isFalse()
     }
@@ -448,6 +453,58 @@ class MultiUserAnnotationExecutorTest {
         }
     }
 
+    @Test
+    @EnsureOnlySpecifiedUsersExist
+    fun ensureOnlySpecifiedUsersExist_removesNonSpecifiedUsers() {
+        assertOnlySpecifiedUsersExist()
+    }
+
+    @Test
+    @EnsureHasSecondaryUser
+    @EnsureOnlySpecifiedUsersExist
+    fun ensureOnlySpecifiedUsersExist_withEnsureHasSecondaryUser_onlySpecifiedUsersExist() {
+        assertOnlySpecifiedUsersExist(deviceState.secondaryUser())
+    }
+
+    @Test
+    @EnsureHasCloneProfile
+    @EnsureOnlySpecifiedUsersExist
+    fun ensureOnlySpecifiedUsersExist_withEnsureHasCloneProfile_onlySpecifiedUsersExist() {
+        assertOnlySpecifiedUsersExist(deviceState.cloneProfile())
+    }
+
+    @Test
+    @EnsureHasAdditionalUser
+    @EnsureOnlySpecifiedUsersExist
+    fun ensureOnlySpecifiedUsersExist_withEnsureHasAdditionalUser_onlySpecifiedUsersExist() {
+        assertOnlySpecifiedUsersExist(deviceState.additionalUser())
+    }
+
+    @Test
+    @EnsureHasPrivateProfile
+    @EnsureOnlySpecifiedUsersExist
+    fun ensureOnlySpecifiedUsersExist_withEnsureHasPrivateProfile_onlySpecifiedUsersExist() {
+        assertOnlySpecifiedUsersExist(deviceState.privateProfile())
+    }
+
+    @Test
+    @EnsureHasTvProfile
+    @EnsureOnlySpecifiedUsersExist
+    fun ensureOnlySpecifiedUsersExist_withEnsureHasTvProfile_onlySpecifiedUsersExist() {
+        assertOnlySpecifiedUsersExist(deviceState.tvProfile())
+    }
+
+    private fun assertOnlySpecifiedUsersExist(vararg expectedUsers: UserReference) {
+        val specifiedUsers = expectedUsers.toSet() + expectedUsers.mapNotNull { it.parent() }
+
+        val unexpectedRemovableUsers = users().all().filter {
+            users().isRemovable(it) && it !in specifiedUsers
+        }
+
+        assertWithMessage("Found unexpected removable users: $unexpectedRemovableUsers")
+            .that(unexpectedRemovableUsers).isEmpty()
+    }
+
     @RequireRunOnSystemUser(switchedToUser = OptionalBoolean.ANY)
     @Test
     fun requireRunOnAnnotation_switchedToAny_switches() {
@@ -459,6 +516,30 @@ class MultiUserAnnotationExecutorTest {
     @Test
     fun requireRunOnAnnotation_switchedToAny_AnotherAnnotationSwitches_doesNotSwitch() {
         assertThat(users().instrumented()).isNotEqualTo(users().current())
+    }
+
+    @Test
+    @RequireMaxRunningUsersAtLeast(2)
+    fun requireMaxRunningUsersAtLeast2_multiuserMaxRunningUsersIsAtLeast2() {
+        val maxRunningUsers = resources().system().getInteger("config_multiuserMaxRunningUsers")
+
+        assertThat(maxRunningUsers).isAtLeast(2)
+    }
+
+    @Test
+    @RequireMaxRunningUsersAtLeast(3)
+    fun requireMaxRunningUsersAtLeast3_multiuserMaxRunningUsersIsAtLeast3() {
+        val maxRunningUsers = resources().system().getInteger("config_multiuserMaxRunningUsers")
+
+        assertThat(maxRunningUsers).isAtLeast(3)
+    }
+
+    @Test
+    @RequireMaxRunningUsersAtLeast(10)
+    fun requireMaxRunningUsersAtLeast10_multiuserMaxRunningUsersIsAtLeast10() {
+        val maxRunningUsers = resources().system().getInteger("config_multiuserMaxRunningUsers")
+
+        assertThat(maxRunningUsers).isAtLeast(10)
     }
 
     companion object {

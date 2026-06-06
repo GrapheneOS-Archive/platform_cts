@@ -41,13 +41,13 @@ import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN
 import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN_FET;
 
 import static junit.framework.Assert.assertNotNull;
-import static junit.framework.Assert.assertTrue;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
-import android.annotation.NonNull;
-import android.annotation.Nullable;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -154,7 +154,10 @@ public class DomainSelectionCrossSimRedialingTestOnMockModem extends ImsCallingB
         MockModemManager.enforceMockModemDeveloperSetting();
         sMockModemManager = new MockModemManager();
         assertNotNull(sMockModemManager);
-        assertTrue(sMockModemManager.connectMockModemService(MOCK_SIM_PROFILE_ID_TWN_CHT));
+        assertTrue("Failed to connect to mock modem service",
+                sMockModemManager.connectMockModemService());
+        assertTrue("Failed to insert SIM card",
+                sMockModemManager.insertSimCard(sTestSlot, MOCK_SIM_PROFILE_ID_TWN_CHT));
 
         TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
 
@@ -170,7 +173,8 @@ public class DomainSelectionCrossSimRedialingTestOnMockModem extends ImsCallingB
         sTestSub = ImsUtils.getPreferredActiveSubId();
 
         // Insert a SIM
-        assertTrue(sMockModemManager.insertSimCard(sOtherSlot, MOCK_SIM_PROFILE_ID_TWN_FET));
+        assertTrue("Failed to insert SIM card",
+                sMockModemManager.insertSimCard(sOtherSlot, MOCK_SIM_PROFILE_ID_TWN_FET));
 
         TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
 
@@ -183,7 +187,8 @@ public class DomainSelectionCrossSimRedialingTestOnMockModem extends ImsCallingB
             sTestSub = sub;
         }
 
-        assertTrue(sMockModemManager.changeNetworkService(sTestSlot, 310260, true));
+        assertTrue("Failed to change network service",
+                sMockModemManager.changeNetworkService(sTestSlot, 310260, true));
 
         TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
 
@@ -227,7 +232,9 @@ public class DomainSelectionCrossSimRedialingTestOnMockModem extends ImsCallingB
 
         // Rebind all interfaces which is binding to MockModemService to default.
         if (sMockModemManager != null) {
-            assertTrue(sMockModemManager.disconnectMockModemService());
+            sMockModemManager.removeSimCard(sTestSlot);
+            assertTrue("Failed to disconnect from mock modem service",
+                    sMockModemManager.disconnectMockModemService());
             sMockModemManager = null;
 
             TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
@@ -238,10 +245,12 @@ public class DomainSelectionCrossSimRedialingTestOnMockModem extends ImsCallingB
 
     @Before
     public void beforeTest() throws Exception {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY));
-        assumeTrue(ImsUtils.shouldTestImsService());
-        assumeTrue(sModemCount > 1);
-        assumeTrue(sSupportDomainSelection);
+        assumeTrue(
+                "Device should have FEATURE_TELEPHONY",
+                hasFeature(PackageManager.FEATURE_TELEPHONY));
+        assumeTrue("No ImsService should be tested", ImsUtils.shouldTestImsService());
+        assumeTrue("Modem count should be grater than 1", sModemCount > 1);
+        assumeTrue("Device does not support DOMAIN_SELECTION", sSupportDomainSelection);
 
         if (sMockModemManager != null) {
             unsolBarringInfoChanged(sTestSlot, false, false);
@@ -314,14 +323,16 @@ public class DomainSelectionCrossSimRedialingTestOnMockModem extends ImsCallingB
 
         placeOutgoingCall(TEST_EMERGENCY_NUMBER);
 
-        assertTrue(waitForVoiceLatchCountdown(sTestSlot, LATCH_EMERGENCY_DIAL));
+        assertTrue("Timed out waiting for emergency dial latch on slot " + sTestSlot,
+                waitForVoiceLatchCountdown(sTestSlot, LATCH_EMERGENCY_DIAL));
 
         clearAllCalls(sTestSlot, DisconnectCause.EMERGENCY_TEMP_FAILURE);
         waitForVoiceLatchCountdown(sTestSlot, LATCH_GET_LAST_CALL_FAIL_CAUSE);
 
         TimeUnit.MILLISECONDS.sleep(WAIT_REQUEST_TIMEOUT_MS);
 
-        assertTrue(waitForVoiceLatchCountdown(sOtherSlot, LATCH_EMERGENCY_DIAL));
+        assertTrue("Timed out waiting for emergency dial latch on slot " + sOtherSlot,
+                waitForVoiceLatchCountdown(sOtherSlot, LATCH_EMERGENCY_DIAL));
     }
 
     private void placeOutgoingCall(String address) throws Exception {
@@ -337,7 +348,8 @@ public class DomainSelectionCrossSimRedialingTestOnMockModem extends ImsCallingB
 
     public void bindImsServiceUnregistered() throws Exception  {
         // Connect to the ImsService with the MmTel feature.
-        assertTrue(sServiceConnector.connectCarrierImsService(new ImsFeatureConfiguration.Builder()
+        assertTrue("Failed to connect to carrier ImsService",
+                sServiceConnector.connectCarrierImsService(new ImsFeatureConfiguration.Builder()
                 .addFeature(sTestSlot, ImsFeature.FEATURE_MMTEL)
                 .addFeature(sTestSlot, ImsFeature.FEATURE_EMERGENCY_MMTEL)
                 .build()));
@@ -434,7 +446,8 @@ public class DomainSelectionCrossSimRedialingTestOnMockModem extends ImsCallingB
         if (noAssert) {
             sMockModemManager.unsolBarringInfoChanged(slotId, serviceInfos);
         } else {
-            assertTrue(sMockModemManager.unsolBarringInfoChanged(slotId, serviceInfos));
+            assertTrue("Failed to update barring info",
+                    sMockModemManager.unsolBarringInfoChanged(slotId, serviceInfos));
         }
     }
 

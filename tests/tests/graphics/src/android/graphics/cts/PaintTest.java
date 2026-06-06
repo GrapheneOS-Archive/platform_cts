@@ -48,6 +48,7 @@ import android.graphics.PathEffect;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.Xfermode;
@@ -758,16 +759,55 @@ public class PaintTest {
     @Test
     public void testGetFillPath() {
         Paint p = new Paint();
+        p.setStyle(Style.STROKE);
+
         Path path1 = new Path();
         Path path2 = new Path();
+        RectF fillBounds = new RectF();
 
-        assertTrue(path1.isEmpty());
-        assertTrue(path2.isEmpty());
-        p.getFillPath(path1, path2);
-        assertTrue(path1.isEmpty());
-        assertTrue(path2.isEmpty());
+        {
+            assertTrue(path1.isEmpty());
+            assertTrue(path2.isEmpty());
+            p.getFillPath(path1, path2);
+            assertTrue(path1.isEmpty());
+            assertTrue(path2.isEmpty());
+        }
 
-        // No setter
+        path1.addRect(10, 20, 30, 40, Path.Direction.CW);
+
+        {
+            // hairline stroke
+            p.setStrokeWidth(0);
+
+            assertFalse(p.getFillPath(path1, path2));
+            assertFalse(path1.isEmpty());
+            assertFalse(path2.isEmpty());
+
+            path2.computeBounds(fillBounds);
+            assertTrue(fillBounds.contains(10, 20, 30, 40));
+            assertFalse(fillBounds.contains(9, 19, 31, 41));
+        }
+        {
+            // basic stroke
+            p.setStrokeWidth(10);
+
+            assertTrue(p.getFillPath(path1, path2));
+            assertFalse(path1.isEmpty());
+            assertFalse(path2.isEmpty());
+
+            path2.computeBounds(fillBounds);
+            assertTrue(fillBounds.contains(5, 15, 35, 45));
+            assertFalse(fillBounds.contains(4, 14, 36, 46));
+        }
+        {
+            // in-place support
+            assertTrue(p.getFillPath(path1, path1));
+            assertFalse(path1.isEmpty());
+
+            path1.computeBounds(fillBounds);
+            assertTrue(fillBounds.contains(5, 15, 35, 45));
+            assertFalse(fillBounds.contains(4, 14, 36, 46));
+        }
     }
 
     @Test
@@ -1121,7 +1161,6 @@ public class PaintTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_TYPEFACE_REDESIGN_READONLY)
     public void testSetGetFontVariationOverride() {
         Paint p = new Paint();
         Context context = InstrumentationRegistry.getTargetContext();
@@ -1150,7 +1189,6 @@ public class PaintTest {
     }
 
     @Test(expected = IllegalArgumentException.class)
-    @RequiresFlagsEnabled(Flags.FLAG_TYPEFACE_REDESIGN_READONLY)
     public void testSetFontVariationOverriderInvalidSyntax() {
         new Paint().setFontVariationOverride("invalid syntax");
     }

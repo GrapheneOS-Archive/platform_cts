@@ -22,6 +22,7 @@ filegroup {
         "src/android/server/wm/ActivityLauncher.java",
         "src/android/server/wm/CommandSession.java",
         "src/android/server/wm/ComponentNameUtils.java",
+        "src/android/server/wm/CountSpec.kt",
         "src/android/server/wm/NestedShellPermission.java",
         "src/android/server/wm/TestJournalProvider.java",
         "src/android/server/wm/TestLogClient.java",
@@ -65,5 +66,4 @@ java_test_helper_library {
 android_test_helper_app {
     name: "CtsWindowManagerExternalApp",
     srcs: ["src/android/server/wm/ExternalActivity.java"],
-    test_suites: ["cts"],
 }

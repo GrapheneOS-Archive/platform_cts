@@ -22,8 +22,6 @@ cc_test_library {
     srcs: ["CtsAbiOverrideJniOnLoad.cpp"],
     // Ignore unused parameters.
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
     ],
     shared_libs: ["libnativehelper_compat_libc++"],

@@ -1,0 +1,124 @@
+//
+// Copyright (C) 2026 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+    default_team: "trendy_team_windowing_animations_transitions",
+}
+
+android_test {
+    name: "CtsWindowManagerDeviceWindow",
+    strict_deps: "error",
+    defaults: ["cts_defaults"],
+
+    libs: ["android.test.runner.stubs"],
+
+    test_config_template: "AndroidTestTemplate.xml",
+    static_libs: [
+        "CtsSurfaceValidatorLib",
+        "HarrierInternal",
+        "Nene",
+        "android.app.flags-aconfig-java",
+        "android.permission.flags-aconfig-java",
+        "androidx.annotation_annotation",
+        "androidx.test.core-nodeps",
+        "androidx.test.monitor-nodeps",
+        "androidx.test.rules-nodeps",
+        "androidx.test.runner-nodeps",
+        "bedstead",
+        "com.android.window.flags.window-aconfig-java",
+        "compatibility-device-util-axt",
+        "cts-mediaprojection-common",
+        "cts-wm-app-base",
+        "cts-wm-overlayapp-base",
+        "cts-wm-components-lib",
+        "cts-wm-resources",
+        "cts-wm-util",
+        "desktop-test-lib",
+        "hamcrest",
+        "hamcrest-library",
+        "junit",
+        "kotlin-stdlib",
+        "truth",
+        "ui-trace-collector",
+    ],
+
+    test_suites: [
+        "cts",
+        "general-tests",
+        "sts",
+        "automotive-general-tests",
+    ],
+
+    sdk_version: "test_current",
+    data: [
+        ":CtsDragAndDropSourceApp",
+        ":CtsDragAndDropTargetApp",
+        ":CtsDeviceAlertWindowTestApp",
+        ":CtsAlertWindowService",
+        ":CtsDeviceServicesTestApp",
+        ":CtsDeviceServicesTestApp27",
+        ":CtsDeviceDeprecatedAbiApp",
+        ":CtsDeviceDeprecatedSdkApp",
+        ":CtsMockInputMethod",
+        ":CtsMockInputMethod2",
+        ":CtsDragAndDropTargetAppSdk23",
+        ":CtsDeviceAlertWindowTestAppSdk25",
+        ":CtsWindowManagerExternalApp",
+    ],
+    per_testcase_directory: true,
+
+    manifest: ":CtsWindowManagerDeviceManifest",
+
+    srcs: [
+        "*.java",
+        ":CtsAlertWindowService-src",
+        ":CtsVerifierMockVrListenerServiceFiles",
+    ],
+}
+
+test_module_config {
+    name: "CtsWindowManagerDeviceWindow_window_toastwindowtest",
+    base: "CtsWindowManagerDeviceWindow",
+    test_suites: ["general-tests"],
+    include_filters: ["android.server.wm.window.ToastWindowTest"],
+}
+
+test_module_config {
+    name: "CtsWindowManagerDeviceWindow_wm_cts",
+    base: "CtsWindowManagerDeviceWindow",
+    test_suites: ["general-tests"],
+    include_filters: ["android.content.wm.cts"],
+}
+
+test_module_config {
+    name: "CtsWindowManagerDeviceWindow_window_crossappdraganddroptests",
+    base: "CtsWindowManagerDeviceWindow",
+    test_suites: ["general-tests"],
+    include_filters: ["android.server.wm.window.CrossAppDragAndDropTests"],
+}
+
+test_module_config {
+    name: "CtsWindowManagerDeviceWindow_window_windowinputtests",
+    base: "CtsWindowManagerDeviceWindow",
+    test_suites: ["general-tests"],
+    include_filters: ["android.server.wm.window.WindowInputTests"],
+}
+
+filegroup {
+    name: "cts-wm-window-policy-test-base",
+    srcs: ["WindowPolicyTestBase.java"],
+}

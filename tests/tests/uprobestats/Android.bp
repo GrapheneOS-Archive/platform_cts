@@ -33,11 +33,15 @@ android_test {
         "bedstead",
         "junit",
         "truth",
+        "art-aconfig-rw-flags-java-lib",
     ],
     srcs: ["src/**/*.java"],
     test_suites: [
         "cts",
         "device-tests",
     ],
-    jni_libs: ["libdynamic_instrumentation_manager_test_jni"],
+    jni_libs: [
+        "libcts_jni",
+        "libdynamic_instrumentation_manager_test_jni",
+    ],
 }

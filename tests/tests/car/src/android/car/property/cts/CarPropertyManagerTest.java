@@ -20,50 +20,6 @@ import static android.Manifest.permission.ACCESS_FINE_LOCATION;
 import static android.car.VehicleAreaSeat.SEAT_ROW_1_LEFT;
 import static android.car.VehicleAreaSeat.SEAT_ROW_1_RIGHT;
 import static android.car.cts.utils.ShellPermissionUtils.runWithShellPermissionIdentity;
-import static android.car.cts.utils.VehiclePropertyVerifiers.PORT_LOCATION_TYPES;
-import static android.car.cts.utils.VehiclePropertyVerifiers.assertFuelPropertyNotImplementedOnEv;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getCurrentGearVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getEngineRpmVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getEvBatteryLevelVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getFuelDoorOpenVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getFuelLevelVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getGearSelectionVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getHvacAcOnVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getHvacActualFanSpeedRpmVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getHvacAutoOnVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getHvacAutoRecircOnVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getHvacDualOnVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getHvacFanDirectionAvailableVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getHvacFanDirectionVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getHvacFanSpeedVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getHvacMaxAcOnVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getHvacMaxDefrostOnVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getHvacPowerOnVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getHvacRecircOnVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getHvacSeatTemperatureVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getHvacSeatVentilationVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getHvacSideMirrorHeatVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getHvacSteeringWheelHeatVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getHvacTemperatureCurrentVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getHvacTemperatureDisplayUnitsVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getHvacTemperatureSetVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getHvacTemperatureValueSuggestionVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getIgnitionStateVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getInfoDriverSeatVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getInfoEvBatteryCapacityVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getInfoEvConnectorTypeVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getInfoEvPortLocationVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getLocationCharacterizationVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getNightModeVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getParkingBrakeOnVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getPerfOdometerVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getPerfSteeringAngleVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getRangeRemainingVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getSeatOccupancyVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getTirePressureVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getVehicleCurbWeightVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getVehicleDrivingAutomationCurrentLevelVerifierBuilder;
-import static android.car.cts.utils.VehiclePropertyVerifiers.getWindshieldWipersStateVerifierBuilder;
 import static android.car.hardware.property.CarPropertyManager.GetPropertyResult;
 import static android.car.hardware.property.CarPropertyManager.SetPropertyResult;
 
@@ -75,67 +31,29 @@ import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.car.Car;
-import android.car.FuelType;
-import android.car.GsrComplianceType;
 import android.car.VehicleAreaType;
-import android.car.VehicleAreaWheel;
 import android.car.VehiclePropertyIds;
-import android.car.VehicleUnit;
 import android.car.cts.AbstractCarTestCase;
 import android.car.cts.utils.CarSvcPropsParser;
+import android.car.cts.utils.ShellPermissionUtils;
 import android.car.cts.utils.VehiclePropertyVerifier;
 import android.car.cts.utils.VehiclePropertyVerifiers;
 import android.car.feature.Flags;
 import android.car.hardware.CarPropertyConfig;
 import android.car.hardware.CarPropertyValue;
 import android.car.hardware.property.AreaIdConfig;
-import android.car.hardware.property.AutomaticEmergencyBrakingState;
-import android.car.hardware.property.BlindSpotWarningState;
 import android.car.hardware.property.CarInternalErrorException;
 import android.car.hardware.property.CarPropertyManager;
 import android.car.hardware.property.CarPropertyManager.CarPropertyEventCallback;
-import android.car.hardware.property.CrossTrafficMonitoringWarningState;
-import android.car.hardware.property.CruiseControlCommand;
-import android.car.hardware.property.CruiseControlState;
 import android.car.hardware.property.CruiseControlType;
-import android.car.hardware.property.DriverDistractionState;
-import android.car.hardware.property.DriverDistractionWarning;
-import android.car.hardware.property.DriverDrowsinessAttentionState;
-import android.car.hardware.property.DriverDrowsinessAttentionWarning;
-import android.car.hardware.property.ElectronicStabilityControlState;
-import android.car.hardware.property.EmergencyLaneKeepAssistState;
-import android.car.hardware.property.ErrorState;
-import android.car.hardware.property.EvChargeState;
-import android.car.hardware.property.EvRegenerativeBrakingState;
-import android.car.hardware.property.EvStoppingMode;
-import android.car.hardware.property.ForwardCollisionWarningState;
-import android.car.hardware.property.HandsOnDetectionDriverState;
-import android.car.hardware.property.HandsOnDetectionWarning;
-import android.car.hardware.property.ImpactSensorLocation;
-import android.car.hardware.property.LaneCenteringAssistCommand;
-import android.car.hardware.property.LaneCenteringAssistState;
-import android.car.hardware.property.LaneDepartureWarningState;
-import android.car.hardware.property.LaneKeepAssistState;
-import android.car.hardware.property.LowSpeedAutomaticEmergencyBrakingState;
-import android.car.hardware.property.LowSpeedCollisionWarningState;
+import android.car.hardware.property.PropertyAccessDeniedSecurityException;
 import android.car.hardware.property.PropertyNotAvailableAndRetryException;
 import android.car.hardware.property.PropertyNotAvailableException;
 import android.car.hardware.property.Subscription;
-import android.car.hardware.property.TrailerState;
-import android.car.hardware.property.VehicleAirbagLocation;
-import android.car.hardware.property.VehicleAutonomousState;
-import android.car.hardware.property.VehicleElectronicTollCollectionCardStatus;
-import android.car.hardware.property.VehicleElectronicTollCollectionCardType;
-import android.car.hardware.property.VehicleLightState;
-import android.car.hardware.property.VehicleLightSwitch;
-import android.car.hardware.property.VehicleOilLevel;
-import android.car.hardware.property.VehicleTurnSignal;
 import android.car.hardware.property.VehicleVendorPermission;
-import android.car.hardware.property.WindshieldWipersSwitch;
 import android.os.Build;
 import android.os.SystemClock;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresDevice;
 import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.util.ArraySet;
@@ -151,6 +69,7 @@ import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.permissions.PermissionContext;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CddTest;
+import com.android.compatibility.common.util.ThrowingRunnable;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
@@ -164,12 +83,8 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
-import java.time.Year;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -184,7 +99,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 @LargeTest
-@RequiresDevice
 @RunWith(TestParameterInjector.class)
 @AppModeFull(reason = "Instant apps cannot get car related permissions.")
 public final class CarPropertyManagerTest extends AbstractCarTestCase {
@@ -201,6 +115,8 @@ public final class CarPropertyManagerTest extends AbstractCarTestCase {
     private static final int VEHICLE_PROPERTY_GROUP_SYSTEM = 0x10000000;
     private static final int VEHICLE_PROPERTY_GROUP_VENDOR = 0x20000000;
 
+    private static final int VENDOR_ERROR_CODE_MINIMUM_VALUE = 0x0;
+    private static final int VENDOR_ERROR_CODE_MAXIMUM_VALUE = 0xffff;
     private static final long WAIT_CALLBACK = 1500L;
     private static final int NO_EVENTS = 0;
     private static final int ONCHANGE_RATE_EVENT_COUNTER = 1;
@@ -208,341 +124,10 @@ public final class CarPropertyManagerTest extends AbstractCarTestCase {
     private static final int FAST_OR_FASTEST_EVENT_COUNTER = 10;
     private static final int SECONDS_TO_MILLIS = 1_000;
     private static final long ASYNC_WAIT_TIMEOUT_IN_SEC = 15;
-    private static final int REASONABLE_FUTURE_MODEL_YEAR_OFFSET = 5;
-    private static final int REASONABLE_PAST_MODEL_YEAR_OFFSET = -10;
     private static final ImmutableSet<Integer> NO_READ_ACCESS_SET =
             ImmutableSet.of(
                     CarPropertyConfig.VEHICLE_PROPERTY_ACCESS_NONE,
                     CarPropertyConfig.VEHICLE_PROPERTY_ACCESS_WRITE);
-    private static final ImmutableSet<Integer> TRAILER_STATES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            TrailerState.STATE_UNKNOWN,
-                            TrailerState.STATE_NOT_PRESENT,
-                            TrailerState.STATE_PRESENT,
-                            TrailerState.STATE_ERROR)
-                    .build();
-    private static final ImmutableSet<Integer> DISTANCE_DISPLAY_UNITS =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            VehicleUnit.MILLIMETER,
-                            VehicleUnit.METER,
-                            VehicleUnit.KILOMETER,
-                            VehicleUnit.MILE)
-                    .build();
-    private static final ImmutableSet<Integer> VOLUME_DISPLAY_UNITS =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            VehicleUnit.MILLILITER,
-                            VehicleUnit.LITER,
-                            VehicleUnit.US_GALLON,
-                            VehicleUnit.IMPERIAL_GALLON)
-                    .build();
-    private static final ImmutableSet<Integer> PRESSURE_DISPLAY_UNITS =
-            ImmutableSet.<Integer>builder()
-                    .add(VehicleUnit.KILOPASCAL, VehicleUnit.PSI, VehicleUnit.BAR)
-                    .build();
-    private static final ImmutableSet<Integer> BATTERY_DISPLAY_UNITS =
-            ImmutableSet.<Integer>builder()
-                    .add(VehicleUnit.WATT_HOUR, VehicleUnit.AMPERE_HOURS, VehicleUnit.KILOWATT_HOUR)
-                    .build();
-    private static final ImmutableSet<Integer> SPEED_DISPLAY_UNITS =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            VehicleUnit.METER_PER_SEC,
-                            VehicleUnit.MILES_PER_HOUR,
-                            VehicleUnit.KILOMETERS_PER_HOUR)
-                    .build();
-    private static final ImmutableSet<Integer> TURN_SIGNAL_STATES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            VehicleTurnSignal.STATE_NONE,
-                            VehicleTurnSignal.STATE_RIGHT,
-                            VehicleTurnSignal.STATE_LEFT)
-                    .build();
-    private static final ImmutableSet<Integer> VEHICLE_LIGHT_STATES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            VehicleLightState.STATE_OFF,
-                            VehicleLightState.STATE_ON,
-                            VehicleLightState.STATE_DAYTIME_RUNNING)
-                    .build();
-    private static final ImmutableSet<Integer> VEHICLE_LIGHT_SWITCHES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            VehicleLightSwitch.STATE_OFF,
-                            VehicleLightSwitch.STATE_ON,
-                            VehicleLightSwitch.STATE_DAYTIME_RUNNING,
-                            VehicleLightSwitch.STATE_AUTOMATIC)
-                    .build();
-    private static final ImmutableSet<Integer> VEHICLE_OIL_LEVELS =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            VehicleOilLevel.LEVEL_CRITICALLY_LOW,
-                            VehicleOilLevel.LEVEL_LOW,
-                            VehicleOilLevel.LEVEL_NORMAL,
-                            VehicleOilLevel.LEVEL_HIGH,
-                            VehicleOilLevel.LEVEL_ERROR)
-                    .build();
-    private static final ImmutableSet<Integer> WINDSHIELD_WIPERS_SWITCHES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            WindshieldWipersSwitch.OTHER,
-                            WindshieldWipersSwitch.OFF,
-                            WindshieldWipersSwitch.MIST,
-                            WindshieldWipersSwitch.INTERMITTENT_LEVEL_1,
-                            WindshieldWipersSwitch.INTERMITTENT_LEVEL_2,
-                            WindshieldWipersSwitch.INTERMITTENT_LEVEL_3,
-                            WindshieldWipersSwitch.INTERMITTENT_LEVEL_4,
-                            WindshieldWipersSwitch.INTERMITTENT_LEVEL_5,
-                            WindshieldWipersSwitch.CONTINUOUS_LEVEL_1,
-                            WindshieldWipersSwitch.CONTINUOUS_LEVEL_2,
-                            WindshieldWipersSwitch.CONTINUOUS_LEVEL_3,
-                            WindshieldWipersSwitch.CONTINUOUS_LEVEL_4,
-                            WindshieldWipersSwitch.CONTINUOUS_LEVEL_5,
-                            WindshieldWipersSwitch.AUTO,
-                            WindshieldWipersSwitch.SERVICE)
-                    .build();
-    private static final ImmutableSet<Integer> EV_STOPPING_MODES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            EvStoppingMode.STATE_OTHER,
-                            EvStoppingMode.STATE_CREEP,
-                            EvStoppingMode.STATE_ROLL,
-                            EvStoppingMode.STATE_HOLD)
-                    .build();
-
-    private static final ImmutableSet<Integer> VEHICLE_AUTONOMOUS_STATES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            VehicleAutonomousState.LEVEL_0,
-                            VehicleAutonomousState.LEVEL_1,
-                            VehicleAutonomousState.LEVEL_2,
-                            VehicleAutonomousState.LEVEL_3,
-                            VehicleAutonomousState.LEVEL_4,
-                            VehicleAutonomousState.LEVEL_5)
-                    .build();
-    private static final ImmutableSet<Integer> VEHICLE_AIRBAG_LOCATIONS =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            VehicleAirbagLocation.FRONT,
-                            VehicleAirbagLocation.KNEE,
-                            VehicleAirbagLocation.LEFT_SIDE,
-                            VehicleAirbagLocation.RIGHT_SIDE,
-                            VehicleAirbagLocation.CURTAIN)
-                    .build();
-    private static final ImmutableSet<Integer> IMPACT_SENSOR_LOCATIONS =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            ImpactSensorLocation.FRONT,
-                            ImpactSensorLocation.FRONT_LEFT_DOOR_SIDE,
-                            ImpactSensorLocation.FRONT_RIGHT_DOOR_SIDE,
-                            ImpactSensorLocation.REAR_LEFT_DOOR_SIDE,
-                            ImpactSensorLocation.REAR_RIGHT_DOOR_SIDE,
-                            ImpactSensorLocation.REAR)
-                    .build();
-    private static final ImmutableSet<Integer> EMERGENCY_LANE_KEEP_ASSIST_STATES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            EmergencyLaneKeepAssistState.OTHER,
-                            EmergencyLaneKeepAssistState.ENABLED,
-                            EmergencyLaneKeepAssistState.WARNING_LEFT,
-                            EmergencyLaneKeepAssistState.WARNING_RIGHT,
-                            EmergencyLaneKeepAssistState.ACTIVATED_STEER_LEFT,
-                            EmergencyLaneKeepAssistState.ACTIVATED_STEER_RIGHT,
-                            EmergencyLaneKeepAssistState.USER_OVERRIDE)
-                    .build();
-    private static final ImmutableSet<Integer> CRUISE_CONTROL_TYPES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            CruiseControlType.OTHER,
-                            CruiseControlType.STANDARD,
-                            CruiseControlType.ADAPTIVE,
-                            CruiseControlType.PREDICTIVE)
-                    .build();
-    private static final ImmutableSet<Integer> CRUISE_CONTROL_STATES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            CruiseControlState.OTHER,
-                            CruiseControlState.ENABLED,
-                            CruiseControlState.ACTIVATED,
-                            CruiseControlState.USER_OVERRIDE,
-                            CruiseControlState.SUSPENDED,
-                            CruiseControlState.FORCED_DEACTIVATION_WARNING)
-                    .build();
-    private static final ImmutableSet<Integer> CRUISE_CONTROL_COMMANDS =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            CruiseControlCommand.ACTIVATE,
-                            CruiseControlCommand.SUSPEND,
-                            CruiseControlCommand.INCREASE_TARGET_SPEED,
-                            CruiseControlCommand.DECREASE_TARGET_SPEED,
-                            CruiseControlCommand.INCREASE_TARGET_TIME_GAP,
-                            CruiseControlCommand.DECREASE_TARGET_TIME_GAP)
-                    .build();
-    private static final ImmutableSet<Integer>
-            CRUISE_CONTROL_COMMANDS_UNAVAILABLE_STATES_ON_STANDARD_CRUISE_CONTROL =
-                    ImmutableSet.<Integer>builder()
-                            .add(
-                                    CruiseControlCommand.INCREASE_TARGET_TIME_GAP,
-                                    CruiseControlCommand.DECREASE_TARGET_TIME_GAP)
-                            .build();
-    private static final ImmutableSet<Integer> HANDS_ON_DETECTION_DRIVER_STATES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            HandsOnDetectionDriverState.OTHER,
-                            HandsOnDetectionDriverState.HANDS_ON,
-                            HandsOnDetectionDriverState.HANDS_OFF)
-                    .build();
-    private static final ImmutableSet<Integer> HANDS_ON_DETECTION_WARNINGS =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            HandsOnDetectionWarning.OTHER,
-                            HandsOnDetectionWarning.NO_WARNING,
-                            HandsOnDetectionWarning.WARNING)
-                    .build();
-    private static final ImmutableSet<Integer> DRIVER_DROWSINESS_ATTENTION_STATES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            DriverDrowsinessAttentionState.OTHER,
-                            DriverDrowsinessAttentionState.KSS_RATING_1_EXTREMELY_ALERT,
-                            DriverDrowsinessAttentionState.KSS_RATING_2_VERY_ALERT,
-                            DriverDrowsinessAttentionState.KSS_RATING_3_ALERT,
-                            DriverDrowsinessAttentionState.KSS_RATING_4_RATHER_ALERT,
-                            DriverDrowsinessAttentionState.KSS_RATING_5_NEITHER_ALERT_NOR_SLEEPY,
-                            DriverDrowsinessAttentionState.KSS_RATING_6_SOME_SLEEPINESS,
-                            DriverDrowsinessAttentionState.KSS_RATING_7_SLEEPY_NO_EFFORT,
-                            DriverDrowsinessAttentionState.KSS_RATING_8_SLEEPY_SOME_EFFORT,
-                            DriverDrowsinessAttentionState.KSS_RATING_9_VERY_SLEEPY)
-                    .build();
-    private static final ImmutableSet<Integer> DRIVER_DROWSINESS_ATTENTION_WARNINGS =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            DriverDrowsinessAttentionWarning.OTHER,
-                            DriverDrowsinessAttentionWarning.NO_WARNING,
-                            DriverDrowsinessAttentionWarning.WARNING)
-                    .build();
-    private static final ImmutableSet<Integer> DRIVER_DISTRACTION_STATES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            DriverDistractionState.OTHER,
-                            DriverDistractionState.NOT_DISTRACTED,
-                            DriverDistractionState.DISTRACTED)
-                    .build();
-    private static final ImmutableSet<Integer> DRIVER_DISTRACTION_WARNINGS =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            DriverDistractionWarning.OTHER,
-                            DriverDistractionWarning.NO_WARNING,
-                            DriverDistractionWarning.WARNING)
-                    .build();
-
-    private static final ImmutableSet<Integer> ERROR_STATES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            ErrorState.OTHER_ERROR_STATE,
-                            ErrorState.NOT_AVAILABLE_DISABLED,
-                            ErrorState.NOT_AVAILABLE_SPEED_LOW,
-                            ErrorState.NOT_AVAILABLE_SPEED_HIGH,
-                            ErrorState.NOT_AVAILABLE_POOR_VISIBILITY,
-                            ErrorState.NOT_AVAILABLE_SAFETY)
-                    .build();
-    private static final ImmutableSet<Integer> AUTOMATIC_EMERGENCY_BRAKING_STATES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            AutomaticEmergencyBrakingState.OTHER,
-                            AutomaticEmergencyBrakingState.ENABLED,
-                            AutomaticEmergencyBrakingState.ACTIVATED,
-                            AutomaticEmergencyBrakingState.USER_OVERRIDE)
-                    .build();
-    private static final ImmutableSet<Integer> FORWARD_COLLISION_WARNING_STATES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            ForwardCollisionWarningState.OTHER,
-                            ForwardCollisionWarningState.NO_WARNING,
-                            ForwardCollisionWarningState.WARNING)
-                    .build();
-    private static final ImmutableSet<Integer> BLIND_SPOT_WARNING_STATES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            BlindSpotWarningState.OTHER,
-                            BlindSpotWarningState.NO_WARNING,
-                            BlindSpotWarningState.WARNING)
-                    .build();
-    private static final ImmutableSet<Integer> LANE_DEPARTURE_WARNING_STATES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            LaneDepartureWarningState.OTHER,
-                            LaneDepartureWarningState.NO_WARNING,
-                            LaneDepartureWarningState.WARNING_LEFT,
-                            LaneDepartureWarningState.WARNING_RIGHT)
-                    .build();
-    private static final ImmutableSet<Integer> LANE_KEEP_ASSIST_STATES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            LaneKeepAssistState.OTHER,
-                            LaneKeepAssistState.ENABLED,
-                            LaneKeepAssistState.ACTIVATED_STEER_LEFT,
-                            LaneKeepAssistState.ACTIVATED_STEER_RIGHT,
-                            LaneKeepAssistState.USER_OVERRIDE)
-                    .build();
-    private static final ImmutableSet<Integer> LANE_CENTERING_ASSIST_STATES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            LaneCenteringAssistState.OTHER,
-                            LaneCenteringAssistState.ENABLED,
-                            LaneCenteringAssistState.ACTIVATION_REQUESTED,
-                            LaneCenteringAssistState.ACTIVATED,
-                            LaneCenteringAssistState.USER_OVERRIDE,
-                            LaneCenteringAssistState.FORCED_DEACTIVATION_WARNING)
-                    .build();
-    private static final ImmutableSet<Integer> LANE_CENTERING_ASSIST_COMMANDS =
-            ImmutableSet.<Integer>builder()
-                    .add(LaneCenteringAssistCommand.ACTIVATE, LaneCenteringAssistCommand.DEACTIVATE)
-                    .build();
-    private static final ImmutableSet<Integer> LOW_SPEED_COLLISION_WARNING_STATES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            LowSpeedCollisionWarningState.OTHER,
-                            LowSpeedCollisionWarningState.NO_WARNING,
-                            LowSpeedCollisionWarningState.WARNING)
-                    .build();
-    private static final ImmutableSet<Integer> ELECTRONIC_STABILITY_CONTROL_STATES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            ElectronicStabilityControlState.OTHER,
-                            ElectronicStabilityControlState.ENABLED,
-                            ElectronicStabilityControlState.ACTIVATED)
-                    .build();
-    private static final ImmutableSet<Integer> CROSS_TRAFFIC_MONITORING_WARNING_STATES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            CrossTrafficMonitoringWarningState.OTHER,
-                            CrossTrafficMonitoringWarningState.NO_WARNING,
-                            CrossTrafficMonitoringWarningState.WARNING_FRONT_LEFT,
-                            CrossTrafficMonitoringWarningState.WARNING_FRONT_RIGHT,
-                            CrossTrafficMonitoringWarningState.WARNING_FRONT_BOTH,
-                            CrossTrafficMonitoringWarningState.WARNING_REAR_LEFT,
-                            CrossTrafficMonitoringWarningState.WARNING_REAR_RIGHT,
-                            CrossTrafficMonitoringWarningState.WARNING_REAR_BOTH)
-                    .build();
-    private static final ImmutableSet<Integer> LOW_SPEED_AUTOMATIC_EMERGENCY_BRAKING_STATES =
-            ImmutableSet.<Integer>builder()
-                    .add(
-                            LowSpeedAutomaticEmergencyBrakingState.OTHER,
-                            LowSpeedAutomaticEmergencyBrakingState.ENABLED,
-                            LowSpeedAutomaticEmergencyBrakingState.ACTIVATED,
-                            LowSpeedAutomaticEmergencyBrakingState.USER_OVERRIDE)
-                    .build();
-    private static final ImmutableSet<Integer> CRUISE_CONTROL_TYPE_UNWRITABLE_STATES =
-            ImmutableSet.<Integer>builder()
-                    .addAll(ERROR_STATES)
-                    .add(CruiseControlType.OTHER)
-                    .build();
-    private static final ImmutableSet<Integer> EV_STOPPING_MODE_UNWRITABLE_STATES =
-            ImmutableSet.<Integer>builder().add(EvStoppingMode.STATE_OTHER).build();
-    private static final ImmutableSet<Integer> WINDSHIELD_WIPERS_SWITCH_UNWRITABLE_STATES =
-            ImmutableSet.<Integer>builder().add(WindshieldWipersSwitch.OTHER).build();
 
     private static final ImmutableSet<Integer> PROPERTIES_NOT_EXPOSED_THROUGH_CPM =
             ImmutableSet.of(
@@ -1110,93 +695,6 @@ public final class CarPropertyManagerTest extends AbstractCarTestCase {
 
     private CarPropertyManager mCarPropertyManager;
 
-    private static void verifyWheelTickConfigArray(
-            int supportedWheels, int wheelToVerify, int configArrayIndex, int wheelTicksToUm) {
-        if ((supportedWheels & wheelToVerify) != 0) {
-            assertWithMessage(
-                            "WHEEL_TICK configArray["
-                                    + configArrayIndex
-                                    + "] must specify the ticks to micrometers for "
-                                    + wheelToString(wheelToVerify))
-                    .that(wheelTicksToUm)
-                    .isGreaterThan(0);
-        } else {
-            assertWithMessage(
-                            "WHEEL_TICK configArray["
-                                    + configArrayIndex
-                                    + "] should be zero since "
-                                    + wheelToString(wheelToVerify)
-                                    + "is not supported")
-                    .that(wheelTicksToUm)
-                    .isEqualTo(0);
-        }
-    }
-
-    private static void verifyWheelTickValue(
-            int supportedWheels, int wheelToVerify, int valueIndex, Long ticks) {
-        if ((supportedWheels & wheelToVerify) == 0) {
-            assertWithMessage(
-                            "WHEEL_TICK value["
-                                    + valueIndex
-                                    + "] should be zero since "
-                                    + wheelToString(wheelToVerify)
-                                    + "is not supported")
-                    .that(ticks)
-                    .isEqualTo(0);
-        }
-    }
-
-    private static String wheelToString(int wheel) {
-        switch (wheel) {
-            case VehicleAreaWheel.WHEEL_LEFT_FRONT:
-                return "WHEEL_LEFT_FRONT";
-            case VehicleAreaWheel.WHEEL_RIGHT_FRONT:
-                return "WHEEL_RIGHT_FRONT";
-            case VehicleAreaWheel.WHEEL_RIGHT_REAR:
-                return "WHEEL_RIGHT_REAR";
-            case VehicleAreaWheel.WHEEL_LEFT_REAR:
-                return "WHEEL_LEFT_REAR";
-            default:
-                return Integer.toString(wheel);
-        }
-    }
-
-    private static void verifyEnumValuesAreDistinct(
-            ImmutableSet<Integer>... possibleCarPropertyValues) {
-        ImmutableSet.Builder<Integer> combinedCarPropertyValues = ImmutableSet.<Integer>builder();
-        int numCarPropertyValues = 0;
-        for (ImmutableSet<Integer> values : possibleCarPropertyValues) {
-            combinedCarPropertyValues.addAll(values);
-            numCarPropertyValues += values.size();
-        }
-        int combinedCarPropertyValuesLength = combinedCarPropertyValues.build().size();
-        assertWithMessage("The number of distinct enum values")
-                .that(combinedCarPropertyValuesLength)
-                .isEqualTo(numCarPropertyValues);
-    }
-
-    private static void verifyWindshieldWipersSwitchLevelsAreConsecutive(
-            List<Integer> supportedEnumValues, ImmutableList<Integer> levels, int areaId) {
-        for (int i = 0; i < levels.size(); i++) {
-            Integer level = levels.get(i);
-            if (supportedEnumValues.contains(level)) {
-                for (int j = i + 1; j < levels.size(); j++) {
-                    assertWithMessage(
-                                    "For VehicleAreaWindow area ID "
-                                            + areaId
-                                            + ", "
-                                            + WindshieldWipersSwitch.toString(levels.get(j))
-                                            + " must be supported if "
-                                            + WindshieldWipersSwitch.toString(level)
-                                            + " is supported.")
-                            .that(levels.get(j))
-                            .isIn(supportedEnumValues);
-                }
-                break;
-            }
-        }
-    }
-
     private static long generateTimeoutMillis(float minSampleRate, long bufferMillis) {
         return ((long) ((1.0f / minSampleRate) * SECONDS_TO_MILLIS * UI_RATE_EVENT_COUNTER))
                 + bufferMillis;
@@ -1309,11 +807,32 @@ public final class CarPropertyManagerTest extends AbstractCarTestCase {
     }
 
     @Test
-    public void testInvalidMustNotBeImplemented() {
+    public void testPropertiesNotExposedThroughCpm() {
         runWithShellPermissionIdentity(
                 () -> {
-                    assertThat(mCarPropertyManager.getCarPropertyConfig(VehiclePropertyIds.INVALID))
-                            .isNull();
+                    List<CarPropertyConfig> allConfigs = mCarPropertyManager.getPropertyList();
+                    Set<Integer> allPropertyIds =
+                            allConfigs.stream()
+                                    .map(CarPropertyConfig::getPropertyId)
+                                    .collect(Collectors.toSet());
+
+                    for (Integer propertyId : PROPERTIES_NOT_EXPOSED_THROUGH_CPM) {
+                        String propertyName = VehiclePropertyIds.toString(propertyId);
+                        assertWithMessage(
+                                        "Property "
+                                                + propertyName
+                                                + " must be not be accessible via"
+                                                + " CarPropertyManager#getCarPropertyConfig(int)")
+                                .that(mCarPropertyManager.getCarPropertyConfig(propertyId))
+                                .isNull();
+                        assertWithMessage(
+                                        "Property "
+                                                + propertyName
+                                                + " must be not be accessible via"
+                                                + " CarPropertyManager#getPropertyList()")
+                                .that(allPropertyIds)
+                                .doesNotContain(propertyId);
+                    }
                 });
     }
 
@@ -1411,42 +930,6 @@ public final class CarPropertyManagerTest extends AbstractCarTestCase {
         }
     }
 
-    @Test
-    public void testAllPropertiesHaveAVehiclePropertyVerifier() {
-        Set<Integer> verifierPropertyIds = new ArraySet<>();
-        for (VehiclePropertyVerifier verifier : getAllVerifiers()) {
-            verifierPropertyIds.add(verifier.getPropertyId());
-        }
-
-        for (Field field : VehiclePropertyIds.class.getDeclaredFields()) {
-            boolean isIntConstant =
-                    field.getType() == int.class
-                            && field.getModifiers()
-                                    == (Modifier.STATIC | Modifier.FINAL | Modifier.PUBLIC);
-            if (!isIntConstant) {
-                continue;
-            }
-
-            Integer propertyId = null;
-            try {
-                propertyId = field.getInt(null);
-            } catch (Exception e) {
-                assertWithMessage("Failed trying to find value for " + field.getName() + ", " + e)
-                        .fail();
-            }
-            if (PROPERTIES_NOT_EXPOSED_THROUGH_CPM.contains(propertyId)) {
-                continue;
-            }
-            expectWithMessage(
-                            "Property: "
-                                    + VehiclePropertyIds.toString(propertyId)
-                                    + " does not have a VehiclePropertyVerifier included in"
-                                    + " getAllVerifiers()")
-                    .that(propertyId)
-                    .isIn(verifierPropertyIds);
-        }
-    }
-
     static final class AllStepsProvider extends TestParameterValuesProvider {
         @Override
         public List<?> provideValues(Context context) {
@@ -1530,12 +1013,12 @@ public final class CarPropertyManagerTest extends AbstractCarTestCase {
             }
         }
 
-        public VerifierInfo assumeStandardCC(boolean value) {
+        VerifierInfo assumeStandardCC(boolean value) {
             mAssumeStandardCC = value;
             return this;
         }
 
-        public VerifierInfo setExceptedExceptionClass(Class<?> exception) {
+        VerifierInfo setExceptedExceptionClass(Class<?> exception) {
             mExceptedExceptionClass = exception;
             return this;
         }
@@ -1544,177 +1027,191 @@ public final class CarPropertyManagerTest extends AbstractCarTestCase {
     private static VerifierInfo[] getAllVerifierInfo() {
         List<VehiclePropertyVerifier.Builder<?>> allCustomVerifierBuilders =
                 List.of(
-                        getGearSelectionVerifierBuilder(),
-                        getNightModeVerifierBuilder(),
-                        getPerfVehicleSpeedVerifierBuilder(),
-                        getParkingBrakeOnVerifierBuilder(),
-                        getEmergencyLaneKeepAssistStateVerifierBuilder(),
-                        getCruiseControlTypeVerifierBuilder(),
-                        getCruiseControlStateVerifierBuilder(),
-                        getCruiseControlCommandVerifierBuilder_OnAdaptiveCruiseControl(),
-                        getCruiseControlTargetSpeedVerifierBuilder(),
-                        getAdaptiveCruiseControlTargetTimeGapVerifierBuilder(),
-                        getAdaptiveCruiseControlLeadVehicleMeasuredDistanceVerifierBuilder(),
-                        getHandsOnDetectionDriverStateVerifierBuilder(),
-                        getHandsOnDetectionWarningVerifierBuilder(),
-                        getDriverDrowsinessAttentionStateVerifierBuilder(),
-                        getDriverDrowsinessAttentionWarningVerifierBuilder(),
-                        getDriverDistractionStateVerifierBuilder(),
-                        getDriverDistractionWarningVerifierBuilder(),
-                        getWheelTickVerifierBuilder(),
-                        getInfoVinVerifierBuilder(),
-                        getInfoMakeVerifierBuilder(),
-                        getInfoModelVerifierBuilder(),
-                        getInfoModelYearVerifierBuilder(),
-                        getInfoFuelCapacityVerifierBuilder(),
-                        getInfoFuelTypeVerifierBuilder(),
-                        getInfoEvBatteryCapacityVerifierBuilder(),
-                        getInfoEvConnectorTypeVerifierBuilder(),
-                        getInfoFuelDoorLocationVerifierBuilder(),
-                        getInfoEvPortLocationVerifierBuilder(),
-                        getInfoMultiEvPortLocationsVerifierBuilder(),
-                        getInfoDriverSeatVerifierBuilder(),
-                        getInfoExteriorDimensionsVerifierBuilder(),
-                        getLocationCharacterizationVerifierBuilder(),
-                        getUltrasonicsSensorPositionVerifierBuilder(),
-                        getUltrasonicsSensorOrientationVerifierBuilder(),
-                        getUltrasonicsSensorFieldOfViewVerifierBuilder(),
-                        getUltrasonicsSensorDetectionRangeVerifierBuilder(),
-                        getUltrasonicsSensorSupportedRangesVerifierBuilder(),
-                        getUltrasonicsSensorMeasuredDistanceVerifierBuilder(),
-                        getElectronicTollCollectionCardTypeVerifierBuilder(),
-                        getElectronicTollCollectionCardStatusVerifierBuilder(),
-                        getGeneralSafetyRegulationComplianceVerifierBuilder(),
-                        getCurrentGearVerifierBuilder(),
-                        getIgnitionStateVerifierBuilder(),
-                        getEvBrakeRegenerationLevelVerifierBuilder(),
-                        getEvStoppingModeVerifierBuilder(),
-                        getDoorPosVerifierBuilder(),
-                        getDoorMoveVerifierBuilder(),
-                        getVehicleDrivingAutomationCurrentLevelVerifierBuilder(),
-                        getMirrorZPosVerifierBuilder(),
-                        getMirrorZMoveVerifierBuilder(),
-                        getMirrorYPosVerifierBuilder(),
-                        getMirrorYMoveVerifierBuilder(),
-                        getWindowPosVerifierBuilder(),
-                        getWindowMoveVerifierBuilder(),
-                        getWindshieldWipersPeriodVerifierBuilder(),
-                        getWindshieldWipersStateVerifierBuilder(),
-                        getWindshieldWipersSwitchVerifierBuilder(),
-                        getSteeringWheelDepthPosVerifierBuilder(),
-                        getSteeringWheelDepthMoveVerifierBuilder(),
-                        getSteeringWheelHeightPosVerifierBuilder(),
-                        getSteeringWheelHeightMoveVerifierBuilder(),
-                        getGloveBoxDoorPosVerifierBuilder(),
-                        getDistanceDisplayUnitsVerifierBuilder(),
-                        getFuelVolumeDisplayUnitsVerifierBuilder(),
-                        getTirePressureVerifierBuilder(),
-                        getCriticallyLowTirePressureVerifierBuilder(),
-                        getTirePressureDisplayUnitsVerifierBuilder(),
-                        getEvBatteryDisplayUnitsVerifierBuilder(),
-                        getVehicleSpeedDisplayUnitsVerifierBuilder(),
-                        getFuelLevelVerifierBuilder(),
-                        getEvBatteryLevelVerifierBuilder(),
-                        getEvCurrentBatteryCapacityVerifierBuilder(),
-                        getRangeRemainingVerifierBuilder(),
-                        getFuelDoorOpenVerifierBuilder(),
-                        getEvChargeCurrentDrawLimitVerifierBuilder(),
-                        getEvChargePercentLimitVerifierBuilder(),
-                        getEvChargeStateVerifierBuilder(),
-                        getEvChargeTimeRemainingVerifierBuilder(),
-                        getEvRegenerativeBrakingStateVerifierBuilder(),
-                        getPerfSteeringAngleVerifierBuilder(),
-                        getEngineOilLevelVerifierBuilder(),
-                        getEngineRpmVerifierBuilder(),
-                        getImpactDetectedVerifierBuilder(),
-                        getPerfOdometerVerifierBuilder(),
-                        getTurnSignalStateVerifierBuilder(),
-                        getHeadlightsStateVerifierBuilder(),
-                        getHighBeamLightsStateVerifierBuilder(),
-                        getFogLightsStateVerifierBuilder(),
-                        getHazardLightsStateVerifierBuilder(),
-                        getFrontFogLightsStateVerifierBuilder(),
-                        getRearFogLightsStateVerifierBuilder(),
-                        getCabinLightsStateVerifierBuilder(),
-                        getReadingLightsStateVerifierBuilder(),
-                        getSteeringWheelLightsStateVerifierBuilder(),
-                        getVehicleCurbWeightVerifierBuilder(),
-                        getHeadlightsSwitchVerifierBuilder(),
-                        getTrailerPresentVerifierBuilder(),
-                        getHighBeamLightsSwitchVerifierBuilder(),
-                        getFogLightsSwitchVerifierBuilder(),
-                        getHazardLightsSwitchVerifierBuilder(),
-                        getFrontFogLightsSwitchVerifierBuilder(),
-                        getRearFogLightsSwitchVerifierBuilder(),
-                        getCabinLightsSwitchVerifierBuilder(),
-                        getReadingLightsSwitchVerifierBuilder(),
-                        getSteeringWheelLightsSwitchVerifierBuilder(),
-                        getSeatMemorySelectVerifierBuilder(),
-                        getSeatMemorySetVerifierBuilder(),
-                        getSeatBeltHeightPosVerifierBuilder(),
-                        getSeatBeltHeightMoveVerifierBuilder(),
-                        getSeatForeAftPosVerifierBuilder(),
-                        getSeatForeAftMoveVerifierBuilder(),
-                        getSeatBackrestAngle1PosVerifierBuilder(),
-                        getSeatBackrestAngle1MoveVerifierBuilder(),
-                        getSeatBackrestAngle2PosVerifierBuilder(),
-                        getSeatBackrestAngle2MoveVerifierBuilder(),
-                        getSeatHeightPosVerifierBuilder(),
-                        getSeatHeightMoveVerifierBuilder(),
-                        getSeatDepthPosVerifierBuilder(),
-                        getSeatDepthMoveVerifierBuilder(),
-                        getSeatTiltPosVerifierBuilder(),
-                        getSeatTiltMoveVerifierBuilder(),
-                        getSeatLumbarForeAftPosVerifierBuilder(),
-                        getSeatLumbarForeAftMoveVerifierBuilder(),
-                        getSeatLumbarSideSupportPosVerifierBuilder(),
-                        getSeatLumbarSideSupportMoveVerifierBuilder(),
-                        getSeatHeadrestHeightPosV2VerifierBuilder(),
-                        getSeatHeadrestHeightMoveVerifierBuilder(),
-                        getSeatHeadrestAnglePosVerifierBuilder(),
-                        getSeatHeadrestAngleMoveVerifierBuilder(),
-                        getSeatHeadrestForeAftPosVerifierBuilder(),
-                        getSeatHeadrestForeAftMoveVerifierBuilder(),
-                        getSeatFootwellLightsStateVerifierBuilder(),
-                        getSeatFootwellLightsSwitchVerifierBuilder(),
-                        getSeatCushionSideSupportPosVerifierBuilder(),
-                        getSeatCushionSideSupportMoveVerifierBuilder(),
-                        getSeatLumberVerticalPosVerifierBuilder(),
-                        getSeatLumberVerticalMoveVerifierBuilder(),
-                        getSeatWalkInPosVerifierBuilder(),
-                        getSeatAirbagsDeployedVerifierBuilder(),
-                        getSeatOccupancyVerifierBuilder(),
-                        getHvacSideMirrorHeatVerifierBuilder(),
-                        getHvacSteeringWheelHeatVerifierBuilder(),
-                        getHvacTemperatureDisplayUnitsVerifierBuilder(),
-                        getHvacTemperatureValueSuggestionVerifierBuilder(),
-                        getHvacPowerOnVerifierBuilder(),
-                        getHvacFanSpeedVerifierBuilder(),
-                        getHvacFanDirectionAvailableVerifierBuilder(),
-                        getHvacFanDirectionVerifierBuilder(),
-                        getHvacTemperatureCurrentVerifierBuilder(),
-                        getHvacTemperatureSetVerifierBuilder(),
-                        getHvacAcOnVerifierBuilder(),
-                        getHvacMaxAcOnVerifierBuilder(),
-                        getHvacMaxDefrostOnVerifierBuilder(),
-                        getHvacRecircOnVerifierBuilder(),
-                        getHvacAutoOnVerifierBuilder(),
-                        getHvacSeatTemperatureVerifierBuilder(),
-                        getHvacActualFanSpeedRpmVerifierBuilder(),
-                        getHvacAutoRecircOnVerifierBuilder(),
-                        getHvacSeatVentilationVerifierBuilder(),
-                        getHvacDualOnVerifierBuilder(),
-                        getAutomaticEmergencyBrakingStateVerifierBuilder(),
-                        getForwardCollisionWarningStateVerifierBuilder(),
-                        getBlindSpotWarningStateVerifierBuilder(),
-                        getLaneDepartureWarningStateVerifierBuilder(),
-                        getLaneKeepAssistStateVerifierBuilder(),
-                        getLaneCenteringAssistCommandVerifierBuilder(),
-                        getLaneCenteringAssistStateVerifierBuilder(),
-                        getLowSpeedCollisionWarningStateVerifierBuilder(),
-                        getElectronicStabilityControlStateVerifierBuilder(),
-                        getCrossTrafficMonitoringWarningStateVerifierBuilder(),
-                        getLowSpeedAutomaticEmergencyBrakingStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getGearSelectionVerifierBuilder(),
+                        VehiclePropertyVerifiers.getNightModeVerifierBuilder(),
+                        VehiclePropertyVerifiers.getPerfVehicleSpeedVerifierBuilder(),
+                        VehiclePropertyVerifiers.getParkingBrakeOnVerifierBuilder(),
+                        VehiclePropertyVerifiers.getEmergencyLaneKeepAssistStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getCruiseControlTypeVerifierBuilder(),
+                        VehiclePropertyVerifiers.getCruiseControlStateVerifierBuilder(),
+                        VehiclePropertyVerifiers
+                                .getCruiseControlCommandVerifierBuilder_OnAdaptiveCruiseControl(),
+                        VehiclePropertyVerifiers.getCruiseControlTargetSpeedVerifierBuilder(),
+                        VehiclePropertyVerifiers
+                                .getAdaptiveCruiseControlTargetTimeGapVerifierBuilder(),
+                        VehiclePropertyVerifiers
+                            .getAdaptiveCruiseControlLeadVehicleMeasuredDistanceVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHandsOnDetectionDriverStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHandsOnDetectionWarningVerifierBuilder(),
+                        VehiclePropertyVerifiers.getDriverDrowsinessAttentionStateVerifierBuilder(),
+                        VehiclePropertyVerifiers
+                                .getDriverDrowsinessAttentionWarningVerifierBuilder(),
+                        VehiclePropertyVerifiers.getDriverDistractionStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getDriverDistractionWarningVerifierBuilder(),
+                        VehiclePropertyVerifiers.getWheelTickVerifierBuilder(),
+                        VehiclePropertyVerifiers.getInfoVinVerifierBuilder(),
+                        VehiclePropertyVerifiers.getInfoMakeVerifierBuilder(),
+                        VehiclePropertyVerifiers.getInfoModelVerifierBuilder(),
+                        VehiclePropertyVerifiers.getInfoModelYearVerifierBuilder(),
+                        VehiclePropertyVerifiers.getInfoFuelCapacityVerifierBuilder(),
+                        VehiclePropertyVerifiers.getInfoFuelTypeVerifierBuilder(),
+                        VehiclePropertyVerifiers.getInfoEvBatteryCapacityVerifierBuilder(),
+                        VehiclePropertyVerifiers.getInfoEvConnectorTypeVerifierBuilder(),
+                        VehiclePropertyVerifiers.getInfoFuelDoorLocationVerifierBuilder(),
+                        VehiclePropertyVerifiers.getInfoEvPortLocationVerifierBuilder(),
+                        VehiclePropertyVerifiers.getInfoMultiEvPortLocationsVerifierBuilder(),
+                        VehiclePropertyVerifiers.getInfoDriverSeatVerifierBuilder(),
+                        VehiclePropertyVerifiers.getInfoExteriorDimensionsVerifierBuilder(),
+                        VehiclePropertyVerifiers.getLocationCharacterizationVerifierBuilder(),
+                        VehiclePropertyVerifiers.getUltrasonicsSensorPositionVerifierBuilder(),
+                        VehiclePropertyVerifiers.getUltrasonicsSensorOrientationVerifierBuilder(),
+                        VehiclePropertyVerifiers.getUltrasonicsSensorFieldOfViewVerifierBuilder(),
+                        VehiclePropertyVerifiers
+                                .getUltrasonicsSensorDetectionRangeVerifierBuilder(),
+                        VehiclePropertyVerifiers
+                                .getUltrasonicsSensorSupportedRangesVerifierBuilder(),
+                        VehiclePropertyVerifiers
+                                .getUltrasonicsSensorMeasuredDistanceVerifierBuilder(),
+                        VehiclePropertyVerifiers
+                                .getElectronicTollCollectionCardTypeVerifierBuilder(),
+                        VehiclePropertyVerifiers
+                                .getElectronicTollCollectionCardStatusVerifierBuilder(),
+                        VehiclePropertyVerifiers
+                                .getGeneralSafetyRegulationComplianceVerifierBuilder(),
+                        VehiclePropertyVerifiers.getCurrentGearVerifierBuilder(),
+                        VehiclePropertyVerifiers.getIgnitionStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getEvBrakeRegenerationLevelVerifierBuilder(),
+                        VehiclePropertyVerifiers.getEvStoppingModeVerifierBuilder(),
+                        VehiclePropertyVerifiers.getDoorPosVerifierBuilder(),
+                        VehiclePropertyVerifiers.getDoorMoveVerifierBuilder(),
+                        VehiclePropertyVerifiers
+                                .getVehicleDrivingAutomationCurrentLevelVerifierBuilder(),
+                        VehiclePropertyVerifiers.getMirrorZPosVerifierBuilder(),
+                        VehiclePropertyVerifiers.getMirrorZMoveVerifierBuilder(),
+                        VehiclePropertyVerifiers.getMirrorYPosVerifierBuilder(),
+                        VehiclePropertyVerifiers.getMirrorYMoveVerifierBuilder(),
+                        VehiclePropertyVerifiers.getWindowPosVerifierBuilder(),
+                        VehiclePropertyVerifiers.getWindowMoveVerifierBuilder(),
+                        VehiclePropertyVerifiers.getWindshieldWipersPeriodVerifierBuilder(),
+                        VehiclePropertyVerifiers.getWindshieldWipersStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getWindshieldWipersSwitchVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSteeringWheelDepthPosVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSteeringWheelDepthMoveVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSteeringWheelHeightPosVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSteeringWheelHeightMoveVerifierBuilder(),
+                        VehiclePropertyVerifiers.getGloveBoxDoorPosVerifierBuilder(),
+                        VehiclePropertyVerifiers.getDistanceDisplayUnitsVerifierBuilder(),
+                        VehiclePropertyVerifiers.getFuelVolumeDisplayUnitsVerifierBuilder(),
+                        VehiclePropertyVerifiers.getTirePressureVerifierBuilder(),
+                        VehiclePropertyVerifiers.getCriticallyLowTirePressureVerifierBuilder(),
+                        VehiclePropertyVerifiers.getTirePressureDisplayUnitsVerifierBuilder(),
+                        VehiclePropertyVerifiers.getEvBatteryDisplayUnitsVerifierBuilder(),
+                        VehiclePropertyVerifiers.getVehicleSpeedDisplayUnitsVerifierBuilder(),
+                        VehiclePropertyVerifiers.getFuelLevelVerifierBuilder(),
+                        VehiclePropertyVerifiers.getEvBatteryLevelVerifierBuilder(),
+                        VehiclePropertyVerifiers.getEvCurrentBatteryCapacityVerifierBuilder(),
+                        VehiclePropertyVerifiers.getRangeRemainingVerifierBuilder(),
+                        VehiclePropertyVerifiers.getFuelDoorOpenVerifierBuilder(),
+                        VehiclePropertyVerifiers.getEvChargeCurrentDrawLimitVerifierBuilder(),
+                        VehiclePropertyVerifiers.getEvChargePercentLimitVerifierBuilder(),
+                        VehiclePropertyVerifiers.getEvChargeStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getEvChargeTimeRemainingVerifierBuilder(),
+                        VehiclePropertyVerifiers.getEvRegenerativeBrakingStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getPerfSteeringAngleVerifierBuilder(),
+                        VehiclePropertyVerifiers.getEngineOilLevelVerifierBuilder(),
+                        VehiclePropertyVerifiers.getEngineRpmVerifierBuilder(),
+                        VehiclePropertyVerifiers.getImpactDetectedVerifierBuilder(),
+                        VehiclePropertyVerifiers.getPerfOdometerVerifierBuilder(),
+                        VehiclePropertyVerifiers.getTurnSignalStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHeadlightsStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHighBeamLightsStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getFogLightsStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHazardLightsStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getFrontFogLightsStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getRearFogLightsStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getCabinLightsStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getReadingLightsStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSteeringWheelLightsStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getVehicleCurbWeightVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHeadlightsSwitchVerifierBuilder(),
+                        VehiclePropertyVerifiers.getTrailerPresentVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHighBeamLightsSwitchVerifierBuilder(),
+                        VehiclePropertyVerifiers.getFogLightsSwitchVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHazardLightsSwitchVerifierBuilder(),
+                        VehiclePropertyVerifiers.getFrontFogLightsSwitchVerifierBuilder(),
+                        VehiclePropertyVerifiers.getRearFogLightsSwitchVerifierBuilder(),
+                        VehiclePropertyVerifiers.getCabinLightsSwitchVerifierBuilder(),
+                        VehiclePropertyVerifiers.getReadingLightsSwitchVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSteeringWheelLightsSwitchVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatMemorySelectVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatMemorySetVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatBeltHeightPosVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatBeltHeightMoveVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatForeAftPosVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatForeAftMoveVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatBackrestAngle1PosVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatBackrestAngle1MoveVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatBackrestAngle2PosVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatBackrestAngle2MoveVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatHeightPosVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatHeightMoveVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatDepthPosVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatDepthMoveVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatTiltPosVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatTiltMoveVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatLumbarForeAftPosVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatLumbarForeAftMoveVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatLumbarSideSupportPosVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatLumbarSideSupportMoveVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatHeadrestHeightPosV2VerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatHeadrestHeightMoveVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatHeadrestAnglePosVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatHeadrestAngleMoveVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatHeadrestForeAftPosVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatHeadrestForeAftMoveVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatFootwellLightsStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatFootwellLightsSwitchVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatCushionSideSupportPosVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatCushionSideSupportMoveVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatLumbarVerticalPosVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatLumbarVerticalMoveVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatWalkInPosVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatAirbagsDeployedVerifierBuilder(),
+                        VehiclePropertyVerifiers.getSeatOccupancyVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHvacSideMirrorHeatVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHvacSteeringWheelHeatVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHvacTemperatureDisplayUnitsVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHvacTemperatureValueSuggestionVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHvacPowerOnVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHvacFanSpeedVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHvacFanDirectionAvailableVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHvacFanDirectionVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHvacTemperatureCurrentVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHvacTemperatureSetVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHvacAcOnVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHvacMaxAcOnVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHvacMaxDefrostOnVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHvacRecircOnVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHvacAutoOnVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHvacSeatTemperatureVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHvacActualFanSpeedRpmVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHvacAutoRecircOnVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHvacSeatVentilationVerifierBuilder(),
+                        VehiclePropertyVerifiers.getHvacDualOnVerifierBuilder(),
+                        VehiclePropertyVerifiers.getAutomaticEmergencyBrakingStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getForwardCollisionWarningStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getBlindSpotWarningStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getLaneDepartureWarningStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getLaneKeepAssistStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getLaneCenteringAssistCommandVerifierBuilder(),
+                        VehiclePropertyVerifiers.getLaneCenteringAssistStateVerifierBuilder(),
+                        VehiclePropertyVerifiers.getLowSpeedCollisionWarningStateVerifierBuilder(),
+                        VehiclePropertyVerifiers
+                                .getElectronicStabilityControlStateVerifierBuilder(),
+                        VehiclePropertyVerifiers
+                                .getCrossTrafficMonitoringWarningStateVerifierBuilder(),
+                        VehiclePropertyVerifiers
+                                .getLowSpeedAutomaticEmergencyBrakingStateVerifierBuilder(),
                         VehiclePropertyVerifiers.getInfoVehicleSizeClassVerifierBuilder(),
                         VehiclePropertyVerifiers.getTurnSignalLightStateVerifierBuilder(),
                         VehiclePropertyVerifiers.getTurnSignalSwitchVerifierBuilder(),
@@ -1739,9 +1236,9 @@ public final class CarPropertyManagerTest extends AbstractCarTestCase {
             switch (propertyId) {
                 case VehiclePropertyIds.CRUISE_CONTROL_COMMAND:
                     verifierList.add(new VerifierInfo(verifierBuilder).assumeStandardCC(false));
-                    var standardCcVerfier =
-                            getCruiseControlCommandVerifierBuilder_OnStandardCruiseControl();
-                    verifierList.add(new VerifierInfo(standardCcVerfier).assumeStandardCC(true));
+                    var standardCcVerifier = VehiclePropertyVerifiers
+                            .getCruiseControlCommandVerifierBuilder_OnStandardCruiseControl();
+                    verifierList.add(new VerifierInfo(standardCcVerifier).assumeStandardCC(true));
                     break;
                 case VehiclePropertyIds.ADAPTIVE_CRUISE_CONTROL_TARGET_TIME_GAP:
                 case VehiclePropertyIds.ADAPTIVE_CRUISE_CONTROL_LEAD_VEHICLE_MEASURED_DISTANCE:
@@ -1800,86 +1297,9 @@ public final class CarPropertyManagerTest extends AbstractCarTestCase {
         verifier.verify(step, verifierInfo.mExceptedExceptionClass);
     }
 
-    private static VehiclePropertyVerifier.Builder<Float> getPerfVehicleSpeedVerifierBuilder() {
-        return VehiclePropertyVerifier.<Float>newDefaultBuilder(
-                        VehiclePropertyIds.PERF_VEHICLE_SPEED)
-                .requireProperty();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getEmergencyLaneKeepAssistStateVerifierBuilder() {
-        ImmutableSet<Integer> possibleEnumValues =
-                ImmutableSet.<Integer>builder()
-                        .addAll(EMERGENCY_LANE_KEEP_ASSIST_STATES)
-                        .addAll(ERROR_STATES)
-                        .build();
-
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.EMERGENCY_LANE_KEEP_ASSIST_STATE)
-                .setAllPossibleEnumValues(possibleEnumValues)
-                .setDependentOnProperty(
-                        VehiclePropertyIds.EMERGENCY_LANE_KEEP_ASSIST_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_ADAS_SETTINGS,
-                                Car.PERMISSION_CONTROL_ADAS_SETTINGS))
-                .verifyErrorStates();
-    }
-
-    @Test
-    public void testEmergencyLaneKeepAssistStateAndErrorStateDontIntersect() {
-        verifyEnumValuesAreDistinct(EMERGENCY_LANE_KEEP_ASSIST_STATES, ERROR_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getCruiseControlTypeVerifierBuilder() {
-        ImmutableSet<Integer> possibleEnumValues =
-                ImmutableSet.<Integer>builder()
-                        .addAll(CRUISE_CONTROL_TYPES)
-                        .addAll(ERROR_STATES)
-                        .build();
-
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.CRUISE_CONTROL_TYPE)
-                .setAllPossibleEnumValues(possibleEnumValues)
-                .setAllPossibleUnwritableValues(CRUISE_CONTROL_TYPE_UNWRITABLE_STATES)
-                .setDependentOnProperty(
-                        VehiclePropertyIds.CRUISE_CONTROL_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_ADAS_SETTINGS,
-                                Car.PERMISSION_CONTROL_ADAS_SETTINGS))
-                .verifyErrorStates();
-    }
-
-    @Test
-    public void testCruiseControlTypeAndErrorStateDontIntersect() {
-        verifyEnumValuesAreDistinct(CRUISE_CONTROL_TYPES, ERROR_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getCruiseControlStateVerifierBuilder() {
-        ImmutableSet<Integer> possibleEnumValues =
-                ImmutableSet.<Integer>builder()
-                        .addAll(CRUISE_CONTROL_STATES)
-                        .addAll(ERROR_STATES)
-                        .build();
-
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.CRUISE_CONTROL_STATE)
-                .setAllPossibleEnumValues(possibleEnumValues)
-                .setDependentOnProperty(
-                        VehiclePropertyIds.CRUISE_CONTROL_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_ADAS_SETTINGS,
-                                Car.PERMISSION_CONTROL_ADAS_SETTINGS))
-                .verifyErrorStates();
-    }
-
-    @Test
-    public void testCruiseControlStateAndErrorStateDontIntersect() {
-        verifyEnumValuesAreDistinct(CRUISE_CONTROL_STATES, ERROR_STATES);
-    }
-
     private boolean standardCruiseControlChecker(boolean requireStandard) {
         VehiclePropertyVerifier<Integer> verifier =
-                getCruiseControlTypeVerifierBuilder()
+                VehiclePropertyVerifiers.getCruiseControlTypeVerifierBuilder()
                         .setCarPropertyManager(mCarPropertyManager)
                         .build();
         try {
@@ -1953,2137 +1373,6 @@ public final class CarPropertyManagerTest extends AbstractCarTestCase {
         }
     }
 
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getCruiseControlCommandVerifierBuilder_OnAdaptiveCruiseControl() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.CRUISE_CONTROL_COMMAND)
-                .setAllPossibleEnumValues(CRUISE_CONTROL_COMMANDS)
-                .setDependentOnProperty(
-                        VehiclePropertyIds.CRUISE_CONTROL_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_ADAS_SETTINGS,
-                                Car.PERMISSION_CONTROL_ADAS_SETTINGS));
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getCruiseControlCommandVerifierBuilder_OnStandardCruiseControl() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.CRUISE_CONTROL_COMMAND)
-                .setAllPossibleEnumValues(CRUISE_CONTROL_COMMANDS)
-                .setAllPossibleUnavailableValues(
-                        CRUISE_CONTROL_COMMANDS_UNAVAILABLE_STATES_ON_STANDARD_CRUISE_CONTROL)
-                .setDependentOnProperty(
-                        VehiclePropertyIds.CRUISE_CONTROL_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_ADAS_SETTINGS,
-                                Car.PERMISSION_CONTROL_ADAS_SETTINGS));
-    }
-
-    private static VehiclePropertyVerifier.Builder<Float>
-            getCruiseControlTargetSpeedVerifierBuilder() {
-        return VehiclePropertyVerifier.<Float>newDefaultBuilder(
-                        VehiclePropertyIds.CRUISE_CONTROL_TARGET_SPEED)
-                .requireMinMaxValues()
-                .setCarPropertyConfigVerifier(
-                        (verifierContext, carPropertyConfig) -> {
-                            List<? extends AreaIdConfig<?>> areaIdConfigs =
-                                    carPropertyConfig.getAreaIdConfigs();
-                            for (AreaIdConfig<?> areaIdConfig : areaIdConfigs) {
-                                assertWithMessage("Min/Max values must be non-negative")
-                                        .that((Float) areaIdConfig.getMinValue())
-                                        .isAtLeast(0F);
-                            }
-                        })
-                .setDependentOnProperty(
-                        VehiclePropertyIds.CRUISE_CONTROL_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_ADAS_SETTINGS,
-                                Car.PERMISSION_CONTROL_ADAS_SETTINGS));
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getAdaptiveCruiseControlTargetTimeGapVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.ADAPTIVE_CRUISE_CONTROL_TARGET_TIME_GAP)
-                .setCarPropertyConfigVerifier(
-                        (verifierContext, carPropertyConfig) -> {
-                            List<Integer> configArray = carPropertyConfig.getConfigArray();
-
-                            for (Integer configArrayValue : configArray) {
-                                assertWithMessage(
-                                                "configArray values of"
-                                                        + " ADAPTIVE_CRUISE_CONTROL_TARGET_TIME_GAP"
-                                                        + " must be positive. Detected value "
-                                                        + configArrayValue
-                                                        + " in configArray "
-                                                        + configArray)
-                                        .that(configArrayValue)
-                                        .isGreaterThan(0);
-                            }
-
-                            for (int i = 0; i < configArray.size() - 1; i++) {
-                                assertWithMessage(
-                                                "configArray values of"
-                                                    + " ADAPTIVE_CRUISE_CONTROL_TARGET_TIME_GAP"
-                                                    + " must be in ascending order. Detected value "
-                                                        + configArray.get(i)
-                                                        + " is greater than or equal to "
-                                                        + configArray.get(i + 1)
-                                                        + " in configArray "
-                                                        + configArray)
-                                        .that(configArray.get(i))
-                                        .isLessThan(configArray.get(i + 1));
-                            }
-                        })
-                .verifySetterWithConfigArrayValues()
-                .setDependentOnProperty(
-                        VehiclePropertyIds.CRUISE_CONTROL_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_ADAS_SETTINGS,
-                                Car.PERMISSION_CONTROL_ADAS_SETTINGS));
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getAdaptiveCruiseControlLeadVehicleMeasuredDistanceVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.ADAPTIVE_CRUISE_CONTROL_LEAD_VEHICLE_MEASURED_DISTANCE)
-                .requireMinMaxValues()
-                .requireMinValuesToBeZero()
-                .setDependentOnProperty(
-                        VehiclePropertyIds.CRUISE_CONTROL_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_ADAS_SETTINGS,
-                                Car.PERMISSION_CONTROL_ADAS_SETTINGS));
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getHandsOnDetectionDriverStateVerifierBuilder() {
-        ImmutableSet<Integer> possibleEnumValues =
-                ImmutableSet.<Integer>builder()
-                        .addAll(HANDS_ON_DETECTION_DRIVER_STATES)
-                        .addAll(ERROR_STATES)
-                        .build();
-
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.HANDS_ON_DETECTION_DRIVER_STATE)
-                .setAllPossibleEnumValues(possibleEnumValues)
-                .setDependentOnProperty(
-                        VehiclePropertyIds.HANDS_ON_DETECTION_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_DRIVER_MONITORING_SETTINGS,
-                                Car.PERMISSION_CONTROL_DRIVER_MONITORING_SETTINGS))
-                .verifyErrorStates();
-    }
-
-    @Test
-    public void testHandsOnDetectionDriverStateAndErrorStateDontIntersect() {
-        verifyEnumValuesAreDistinct(HANDS_ON_DETECTION_DRIVER_STATES, ERROR_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getHandsOnDetectionWarningVerifierBuilder() {
-        ImmutableSet<Integer> possibleEnumValues =
-                ImmutableSet.<Integer>builder()
-                        .addAll(HANDS_ON_DETECTION_WARNINGS)
-                        .addAll(ERROR_STATES)
-                        .build();
-
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.HANDS_ON_DETECTION_WARNING)
-                .setAllPossibleEnumValues(possibleEnumValues)
-                .setDependentOnProperty(
-                        VehiclePropertyIds.HANDS_ON_DETECTION_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_DRIVER_MONITORING_SETTINGS,
-                                Car.PERMISSION_CONTROL_DRIVER_MONITORING_SETTINGS))
-                .verifyErrorStates();
-    }
-
-    @Test
-    public void testHandsOnDetectionWarningAndErrorStateDontIntersect() {
-        verifyEnumValuesAreDistinct(HANDS_ON_DETECTION_WARNINGS, ERROR_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getDriverDrowsinessAttentionStateVerifierBuilder() {
-        ImmutableSet<Integer> possibleEnumValues =
-                ImmutableSet.<Integer>builder()
-                        .addAll(DRIVER_DROWSINESS_ATTENTION_STATES)
-                        .addAll(ERROR_STATES)
-                        .build();
-
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.DRIVER_DROWSINESS_ATTENTION_STATE)
-                .setAllPossibleEnumValues(possibleEnumValues)
-                .setDependentOnProperty(
-                        VehiclePropertyIds.DRIVER_DROWSINESS_ATTENTION_SYSTEM_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_DRIVER_MONITORING_SETTINGS,
-                                Car.PERMISSION_CONTROL_DRIVER_MONITORING_SETTINGS))
-                .verifyErrorStates();
-    }
-
-    @Test
-    public void testDriverDrowsinessAttentionStateAndErrorStateDontIntersect() {
-        verifyEnumValuesAreDistinct(HANDS_ON_DETECTION_DRIVER_STATES, ERROR_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getDriverDrowsinessAttentionWarningVerifierBuilder() {
-        ImmutableSet<Integer> possibleEnumValues =
-                ImmutableSet.<Integer>builder()
-                        .addAll(DRIVER_DROWSINESS_ATTENTION_WARNINGS)
-                        .addAll(ERROR_STATES)
-                        .build();
-
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.DRIVER_DROWSINESS_ATTENTION_WARNING)
-                .setAllPossibleEnumValues(possibleEnumValues)
-                .setDependentOnProperty(
-                        VehiclePropertyIds.DRIVER_DROWSINESS_ATTENTION_WARNING_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_DRIVER_MONITORING_SETTINGS,
-                                Car.PERMISSION_CONTROL_DRIVER_MONITORING_SETTINGS))
-                .verifyErrorStates();
-    }
-
-    @Test
-    public void testDriverDrowsinessAttentionWarningAndErrorStateDontIntersect() {
-        verifyEnumValuesAreDistinct(DRIVER_DROWSINESS_ATTENTION_WARNINGS, ERROR_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getDriverDistractionStateVerifierBuilder() {
-        ImmutableSet<Integer> possibleEnumValues =
-                ImmutableSet.<Integer>builder()
-                        .addAll(DRIVER_DISTRACTION_STATES)
-                        .addAll(ERROR_STATES)
-                        .build();
-
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.DRIVER_DISTRACTION_STATE)
-                .setAllPossibleEnumValues(possibleEnumValues)
-                .setDependentOnProperty(
-                        VehiclePropertyIds.DRIVER_DISTRACTION_SYSTEM_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_DRIVER_MONITORING_SETTINGS,
-                                Car.PERMISSION_CONTROL_DRIVER_MONITORING_SETTINGS))
-                .verifyErrorStates();
-    }
-
-    @Test
-    public void testDriverDistractionStateAndErrorStateDontIntersect() {
-        verifyEnumValuesAreDistinct(DRIVER_DISTRACTION_STATES, ERROR_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getDriverDistractionWarningVerifierBuilder() {
-        ImmutableSet<Integer> possibleEnumValues =
-                ImmutableSet.<Integer>builder()
-                        .addAll(DRIVER_DISTRACTION_WARNINGS)
-                        .addAll(ERROR_STATES)
-                        .build();
-
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.DRIVER_DISTRACTION_WARNING)
-                .setAllPossibleEnumValues(possibleEnumValues)
-                .setDependentOnProperty(
-                        VehiclePropertyIds.DRIVER_DISTRACTION_WARNING_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_DRIVER_MONITORING_SETTINGS,
-                                Car.PERMISSION_CONTROL_DRIVER_MONITORING_SETTINGS))
-                .verifyErrorStates();
-    }
-
-    @Test
-    public void testDriverDistractionWarningAndErrorStateDontIntersect() {
-        verifyEnumValuesAreDistinct(DRIVER_DISTRACTION_WARNINGS, ERROR_STATES);
-    }
-
-    public static VehiclePropertyVerifier.Builder<Long[]> getWheelTickVerifierBuilder() {
-        return VehiclePropertyVerifier.<Long[]>newDefaultBuilder(VehiclePropertyIds.WHEEL_TICK)
-                .setConfigArrayVerifier(
-                        (verifierContext, configArray) -> {
-                            assertWithMessage("WHEEL_TICK config array must be size 5")
-                                    .that(configArray.size())
-                                    .isEqualTo(5);
-
-                            int supportedWheels = configArray.get(0);
-                            assertWithMessage(
-                                            "WHEEL_TICK config array first element specifies which"
-                                                    + " wheels are supported")
-                                    .that(supportedWheels)
-                                    .isGreaterThan(VehicleAreaWheel.WHEEL_UNKNOWN);
-                            assertWithMessage(
-                                            "WHEEL_TICK config array first element specifies which"
-                                                    + " wheels are supported")
-                                    .that(supportedWheels)
-                                    .isAtMost(
-                                            VehicleAreaWheel.WHEEL_LEFT_FRONT
-                                                    | VehicleAreaWheel.WHEEL_RIGHT_FRONT
-                                                    | VehicleAreaWheel.WHEEL_LEFT_REAR
-                                                    | VehicleAreaWheel.WHEEL_RIGHT_REAR);
-
-                            verifyWheelTickConfigArray(
-                                    supportedWheels,
-                                    VehicleAreaWheel.WHEEL_LEFT_FRONT,
-                                    1,
-                                    configArray.get(1));
-                            verifyWheelTickConfigArray(
-                                    supportedWheels,
-                                    VehicleAreaWheel.WHEEL_RIGHT_FRONT,
-                                    2,
-                                    configArray.get(2));
-                            verifyWheelTickConfigArray(
-                                    supportedWheels,
-                                    VehicleAreaWheel.WHEEL_RIGHT_REAR,
-                                    3,
-                                    configArray.get(3));
-                            verifyWheelTickConfigArray(
-                                    supportedWheels,
-                                    VehicleAreaWheel.WHEEL_LEFT_REAR,
-                                    4,
-                                    configArray.get(4));
-                        })
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                wheelTicks) -> {
-                            List<Integer> wheelTickConfigArray = carPropertyConfig.getConfigArray();
-                            int supportedWheels = wheelTickConfigArray.get(0);
-
-                            assertWithMessage("WHEEL_TICK Long[] value must be size 5")
-                                    .that(wheelTicks.length)
-                                    .isEqualTo(5);
-
-                            verifyWheelTickValue(
-                                    supportedWheels,
-                                    VehicleAreaWheel.WHEEL_LEFT_FRONT,
-                                    1,
-                                    wheelTicks[1]);
-                            verifyWheelTickValue(
-                                    supportedWheels,
-                                    VehicleAreaWheel.WHEEL_RIGHT_FRONT,
-                                    2,
-                                    wheelTicks[2]);
-                            verifyWheelTickValue(
-                                    supportedWheels,
-                                    VehicleAreaWheel.WHEEL_RIGHT_REAR,
-                                    3,
-                                    wheelTicks[3]);
-                            verifyWheelTickValue(
-                                    supportedWheels,
-                                    VehicleAreaWheel.WHEEL_LEFT_REAR,
-                                    4,
-                                    wheelTicks[4]);
-                        });
-    }
-
-    private static VehiclePropertyVerifier.Builder<String> getInfoVinVerifierBuilder() {
-        return VehiclePropertyVerifier.<String>newDefaultBuilder(VehiclePropertyIds.INFO_VIN)
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                vin) ->
-                                assertWithMessage("INFO_VIN must be 17 characters")
-                                        .that(vin)
-                                        .hasLength(17));
-    }
-
-    private static VehiclePropertyVerifier.Builder<String> getInfoMakeVerifierBuilder() {
-        return VehiclePropertyVerifier.<String>newDefaultBuilder(VehiclePropertyIds.INFO_MAKE)
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                make) ->
-                                assertWithMessage("INFO_MAKE must not be empty")
-                                        .that(make)
-                                        .isNotEmpty());
-    }
-
-    private static VehiclePropertyVerifier.Builder<String> getInfoModelVerifierBuilder() {
-        return VehiclePropertyVerifier.<String>newDefaultBuilder(VehiclePropertyIds.INFO_MODEL)
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                model) ->
-                                assertWithMessage("INFO_MODEL must not be empty")
-                                        .that(model)
-                                        .isNotEmpty());
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getInfoModelYearVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.INFO_MODEL_YEAR)
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                modelYear) -> {
-                            int currentYear = Year.now().getValue();
-                            assertWithMessage(
-                                            "INFO_MODEL_YEAR Integer value must be greater"
-                                                    + " than or equal "
-                                                    + (currentYear
-                                                            + REASONABLE_PAST_MODEL_YEAR_OFFSET))
-                                    .that(modelYear)
-                                    .isAtLeast(currentYear + REASONABLE_PAST_MODEL_YEAR_OFFSET);
-                            assertWithMessage(
-                                            "INFO_MODEL_YEAR Integer value must be less"
-                                                    + " than or equal "
-                                                    + (currentYear
-                                                            + REASONABLE_FUTURE_MODEL_YEAR_OFFSET))
-                                    .that(modelYear)
-                                    .isAtMost(currentYear + REASONABLE_FUTURE_MODEL_YEAR_OFFSET);
-                        });
-    }
-
-    private static VehiclePropertyVerifier.Builder<Float> getInfoFuelCapacityVerifierBuilder() {
-        return VehiclePropertyVerifier.<Float>newDefaultBuilder(
-                        VehiclePropertyIds.INFO_FUEL_CAPACITY)
-                .setCarPropertyConfigVerifier(
-                        (verifierContext, config) -> {
-                            assertFuelPropertyNotImplementedOnEv(
-                                    verifierContext.getCarPropertyManager(),
-                                    VehiclePropertyIds.INFO_FUEL_CAPACITY);
-                        })
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                fuelCapacity) ->
-                                assertWithMessage(
-                                                "INFO_FUEL_CAPACITY Float value must be greater"
-                                                        + " than or equal 0")
-                                        .that(fuelCapacity)
-                                        .isAtLeast(0));
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer[]> getInfoFuelTypeVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer[]>newDefaultBuilder(
-                        VehiclePropertyIds.INFO_FUEL_TYPE)
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                fuelTypes) -> {
-                            assertWithMessage("INFO_FUEL_TYPE must specify at least 1 fuel type")
-                                    .that(fuelTypes.length)
-                                    .isGreaterThan(0);
-                            for (Integer fuelType : fuelTypes) {
-                                assertWithMessage(
-                                                "INFO_FUEL_TYPE must be a defined fuel type: "
-                                                        + fuelType)
-                                        .that(fuelType)
-                                        .isIn(
-                                                ImmutableSet.builder()
-                                                        .add(
-                                                                FuelType.UNKNOWN,
-                                                                FuelType.UNLEADED,
-                                                                FuelType.LEADED,
-                                                                FuelType.DIESEL_1,
-                                                                FuelType.DIESEL_2,
-                                                                FuelType.BIODIESEL,
-                                                                FuelType.E85,
-                                                                FuelType.LPG,
-                                                                FuelType.CNG,
-                                                                FuelType.LNG,
-                                                                FuelType.ELECTRIC,
-                                                                FuelType.HYDROGEN,
-                                                                FuelType.OTHER)
-                                                        .build());
-                            }
-                        });
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getInfoFuelDoorLocationVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.INFO_FUEL_DOOR_LOCATION)
-                .setCarPropertyConfigVerifier(
-                        (verifierContext, config) -> {
-                            assertFuelPropertyNotImplementedOnEv(
-                                    verifierContext.getCarPropertyManager(),
-                                    VehiclePropertyIds.INFO_FUEL_DOOR_LOCATION);
-                        })
-                .setAllPossibleEnumValues(PORT_LOCATION_TYPES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer[]>
-            getInfoMultiEvPortLocationsVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer[]>newDefaultBuilder(
-                        VehiclePropertyIds.INFO_MULTI_EV_PORT_LOCATIONS)
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                evPortLocations) -> {
-                            assertWithMessage(
-                                            "INFO_MULTI_EV_PORT_LOCATIONS must specify at least 1"
-                                                    + " port location")
-                                    .that(evPortLocations.length)
-                                    .isGreaterThan(0);
-                            for (Integer evPortLocation : evPortLocations) {
-                                assertWithMessage(
-                                                "INFO_MULTI_EV_PORT_LOCATIONS must be a defined"
-                                                        + " port location: "
-                                                        + evPortLocation)
-                                        .that(evPortLocation)
-                                        .isIn(PORT_LOCATION_TYPES);
-                            }
-                        });
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer[]>
-            getInfoExteriorDimensionsVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer[]>newDefaultBuilder(
-                        VehiclePropertyIds.INFO_EXTERIOR_DIMENSIONS)
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                exteriorDimensions) -> {
-                            assertWithMessage(
-                                            "INFO_EXTERIOR_DIMENSIONS must specify all 8 dimension"
-                                                    + " measurements")
-                                    .that(exteriorDimensions.length)
-                                    .isEqualTo(8);
-                            for (Integer exteriorDimension : exteriorDimensions) {
-                                assertWithMessage(
-                                                "INFO_EXTERIOR_DIMENSIONS measurement must be"
-                                                        + " greater than 0")
-                                        .that(exteriorDimension)
-                                        .isGreaterThan(0);
-                            }
-                        });
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer[]>
-            getUltrasonicsSensorPositionVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer[]>newDefaultBuilder(
-                        VehiclePropertyIds.ULTRASONICS_SENSOR_POSITION)
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                positions) -> {
-                            assertWithMessage(
-                                            "ULTRASONICS_SENSOR_POSITION must specify 3 values, "
-                                                    + "areaId: "
-                                                    + areaId)
-                                    .that(positions.length)
-                                    .isEqualTo(3);
-                        });
-    }
-
-    private static VehiclePropertyVerifier.Builder<Float[]>
-            getUltrasonicsSensorOrientationVerifierBuilder() {
-        return VehiclePropertyVerifier.<Float[]>newDefaultBuilder(
-                        VehiclePropertyIds.ULTRASONICS_SENSOR_ORIENTATION)
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                orientations) -> {
-                            assertWithMessage(
-                                            "ULTRASONICS_SENSOR_ORIENTATION must specify 4 "
-                                                    + "values, areaId: "
-                                                    + areaId)
-                                    .that(orientations.length)
-                                    .isEqualTo(4);
-                        });
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer[]>
-            getUltrasonicsSensorFieldOfViewVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer[]>newDefaultBuilder(
-                        VehiclePropertyIds.ULTRASONICS_SENSOR_FIELD_OF_VIEW)
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                fieldOfViews) -> {
-                            assertWithMessage(
-                                            "ULTRASONICS_SENSOR_FIELD_OF_VIEW must specify 2 "
-                                                    + "values, areaId: "
-                                                    + areaId)
-                                    .that(fieldOfViews.length)
-                                    .isEqualTo(2);
-                            assertWithMessage(
-                                            "ULTRASONICS_SENSOR_FIELD_OF_VIEW horizontal fov "
-                                                    + "must be greater than zero, areaId: "
-                                                    + areaId)
-                                    .that(fieldOfViews[0])
-                                    .isGreaterThan(0);
-                            assertWithMessage(
-                                            "ULTRASONICS_SENSOR_FIELD_OF_VIEW vertical fov "
-                                                    + "must be greater than zero, areaId: "
-                                                    + areaId)
-                                    .that(fieldOfViews[1])
-                                    .isGreaterThan(0);
-                        });
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer[]>
-            getUltrasonicsSensorDetectionRangeVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer[]>newDefaultBuilder(
-                        VehiclePropertyIds.ULTRASONICS_SENSOR_DETECTION_RANGE)
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                detectionRanges) -> {
-                            assertWithMessage(
-                                            "ULTRASONICS_SENSOR_DETECTION_RANGE must "
-                                                    + "specify 2 values, areaId: "
-                                                    + areaId)
-                                    .that(detectionRanges.length)
-                                    .isEqualTo(2);
-                            assertWithMessage(
-                                            "ULTRASONICS_SENSOR_DETECTION_RANGE min value must "
-                                                    + "be at least zero, areaId: "
-                                                    + areaId)
-                                    .that(detectionRanges[0])
-                                    .isAtLeast(0);
-                            assertWithMessage(
-                                            "ULTRASONICS_SENSOR_DETECTION_RANGE max value must "
-                                                    + "be greater than min, areaId: "
-                                                    + areaId)
-                                    .that(detectionRanges[1])
-                                    .isGreaterThan(detectionRanges[0]);
-                        });
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer[]>
-            getUltrasonicsSensorSupportedRangesVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer[]>newDefaultBuilder(
-                        VehiclePropertyIds.ULTRASONICS_SENSOR_SUPPORTED_RANGES)
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                supportedRanges) -> {
-                            assertWithMessage(
-                                            "ULTRASONICS_SENSOR_SUPPORTED_RANGES must "
-                                                    + "must have at least 1 range, areaId: "
-                                                    + areaId)
-                                    .that(supportedRanges.length)
-                                    .isAtLeast(2);
-                            assertWithMessage(
-                                            "ULTRASONICS_SENSOR_SUPPORTED_RANGES must "
-                                                    + "specify an even number of values, areaId: "
-                                                    + areaId)
-                                    .that(supportedRanges.length % 2)
-                                    .isEqualTo(0);
-                            assertWithMessage(
-                                            "ULTRASONICS_SENSOR_SUPPORTED_RANGES values "
-                                                    + "must be greater than zero, areaId: "
-                                                    + areaId)
-                                    .that(supportedRanges[0])
-                                    .isAtLeast(0);
-                            for (int i = 1; i < supportedRanges.length; i++) {
-                                assertWithMessage(
-                                                "ULTRASONICS_SENSOR_SUPPORTED_RANGES values "
-                                                        + "must be in ascending order, areaId: "
-                                                        + areaId)
-                                        .that(supportedRanges[i])
-                                        .isGreaterThan(supportedRanges[i - 1]);
-                            }
-                            verifyUltrasonicsSupportedRangesWithinDetectionRange(
-                                    verifierContext.getCarPropertyManager(),
-                                    areaId,
-                                    supportedRanges);
-                        });
-    }
-
-    private static void verifyUltrasonicsSupportedRangesWithinDetectionRange(
-            CarPropertyManager carPropertyManager, int areaId, Integer[] supportedRanges) {
-        if (carPropertyManager.getCarPropertyConfig(
-                        VehiclePropertyIds.ULTRASONICS_SENSOR_DETECTION_RANGE)
-                == null) {
-            return;
-        }
-
-        Integer[] detectionRange =
-                (Integer[])
-                        carPropertyManager
-                                .getProperty(
-                                        VehiclePropertyIds.ULTRASONICS_SENSOR_DETECTION_RANGE,
-                                        areaId)
-                                .getValue();
-
-        for (int i = 0; i < supportedRanges.length; i++) {
-            assertWithMessage(
-                            "ULTRASONICS_SENSOR_SUPPORTED_RANGES values must "
-                                    + "be within the ULTRASONICS_SENSOR_DETECTION_RANGE, areaId: "
-                                    + areaId)
-                    .that(supportedRanges[i])
-                    .isIn(Range.closed(detectionRange[0], detectionRange[1]));
-        }
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer[]>
-            getUltrasonicsSensorMeasuredDistanceVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer[]>newDefaultBuilder(
-                        VehiclePropertyIds.ULTRASONICS_SENSOR_MEASURED_DISTANCE)
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                distance) -> {
-                            assertWithMessage(
-                                            "ULTRASONICS_SENSOR_MEASURED_DISTANCE must "
-                                                    + "have at most 2 values, areaId: "
-                                                    + areaId)
-                                    .that(distance.length)
-                                    .isAtMost(2);
-                            if (distance.length == 2) {
-                                assertWithMessage(
-                                                "ULTRASONICS_SENSOR_MEASURED_DISTANCE distance"
-                                                    + " error must be greater than zero, areaId: "
-                                                        + areaId)
-                                        .that(distance[1])
-                                        .isAtLeast(0);
-                            }
-                            verifyUltrasonicsMeasuredDistanceInSupportedRanges(
-                                    verifierContext.getCarPropertyManager(), areaId, distance);
-                            verifyUltrasonicsMeasuredDistanceWithinDetectionRange(
-                                    verifierContext.getCarPropertyManager(), areaId, distance);
-                        });
-    }
-
-    private static void verifyUltrasonicsMeasuredDistanceInSupportedRanges(
-            CarPropertyManager carPropertyManager, int areaId, Integer[] distance) {
-        // Distance with length of 0 is valid. return because there are no values to verify.
-        if (distance.length == 0) {
-            return;
-        }
-
-        if (carPropertyManager.getCarPropertyConfig(
-                        VehiclePropertyIds.ULTRASONICS_SENSOR_SUPPORTED_RANGES)
-                == null) {
-            return;
-        }
-
-        Integer[] supportedRanges =
-                (Integer[])
-                        carPropertyManager
-                                .getProperty(
-                                        VehiclePropertyIds.ULTRASONICS_SENSOR_SUPPORTED_RANGES,
-                                        areaId)
-                                .getValue();
-        ImmutableSet.Builder<Integer> minimumSupportedRangeValues = ImmutableSet.builder();
-        for (int i = 0; i < supportedRanges.length; i += 2) {
-            minimumSupportedRangeValues.add(supportedRanges[i]);
-        }
-
-        assertWithMessage(
-                        "ULTRASONICS_SENSOR_MEASURED_DISTANCE distance must be one of the "
-                                + "minimum values in ULTRASONICS_SENSOR_SUPPORTED_RANGES, areaId: "
-                                + areaId)
-                .that(distance[0])
-                .isIn(minimumSupportedRangeValues.build());
-    }
-
-    private static void verifyUltrasonicsMeasuredDistanceWithinDetectionRange(
-            CarPropertyManager carPropertyManager, int areaId, Integer[] distance) {
-        // Distance with length of 0 is valid. return because there are no values to verify.
-        if (distance.length == 0) {
-            return;
-        }
-
-        if (carPropertyManager.getCarPropertyConfig(
-                        VehiclePropertyIds.ULTRASONICS_SENSOR_DETECTION_RANGE)
-                == null) {
-            return;
-        }
-
-        Integer[] detectionRange =
-                (Integer[])
-                        carPropertyManager
-                                .getProperty(
-                                        VehiclePropertyIds.ULTRASONICS_SENSOR_DETECTION_RANGE,
-                                        areaId)
-                                .getValue();
-        assertWithMessage(
-                        "ULTRASONICS_SENSOR_MEASURED_DISTANCE distance must "
-                                + "be within the ULTRASONICS_SENSOR_DETECTION_RANGE, areaId: "
-                                + areaId)
-                .that(distance[0])
-                .isIn(Range.closed(detectionRange[0], detectionRange[1]));
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getElectronicTollCollectionCardTypeVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.ELECTRONIC_TOLL_COLLECTION_CARD_TYPE)
-                .setAllPossibleEnumValues(
-                        ImmutableSet.of(
-                                VehicleElectronicTollCollectionCardType.UNKNOWN,
-                                VehicleElectronicTollCollectionCardType
-                                        .JP_ELECTRONIC_TOLL_COLLECTION_CARD,
-                                VehicleElectronicTollCollectionCardType
-                                        .JP_ELECTRONIC_TOLL_COLLECTION_CARD_V2));
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getElectronicTollCollectionCardStatusVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.ELECTRONIC_TOLL_COLLECTION_CARD_STATUS)
-                .setAllPossibleEnumValues(
-                        ImmutableSet.of(
-                                VehicleElectronicTollCollectionCardStatus.UNKNOWN,
-                                VehicleElectronicTollCollectionCardStatus
-                                        .ELECTRONIC_TOLL_COLLECTION_CARD_VALID,
-                                VehicleElectronicTollCollectionCardStatus
-                                        .ELECTRONIC_TOLL_COLLECTION_CARD_INVALID,
-                                VehicleElectronicTollCollectionCardStatus
-                                        .ELECTRONIC_TOLL_COLLECTION_CARD_NOT_INSERTED));
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getGeneralSafetyRegulationComplianceVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.GENERAL_SAFETY_REGULATION_COMPLIANCE)
-                .setAllPossibleEnumValues(
-                        ImmutableSet.of(
-                                GsrComplianceType.GSR_COMPLIANCE_TYPE_NOT_REQUIRED,
-                                GsrComplianceType.GSR_COMPLIANCE_TYPE_REQUIRED_V1));
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getEvBrakeRegenerationLevelVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.EV_BRAKE_REGENERATION_LEVEL)
-                .requireMinMaxValues()
-                .requireMinValuesToBeZero();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getEvStoppingModeVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.EV_STOPPING_MODE)
-                .setAllPossibleEnumValues(EV_STOPPING_MODES)
-                .setAllPossibleUnwritableValues(EV_STOPPING_MODE_UNWRITABLE_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getDoorPosVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(VehiclePropertyIds.DOOR_POS)
-                .requireMinMaxValues()
-                .requireMinValuesToBeZero();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getDoorMoveVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(VehiclePropertyIds.DOOR_MOVE)
-                .requireMinMaxValues()
-                .requireZeroToBeContainedInMinMaxRanges();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getMirrorZPosVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(VehiclePropertyIds.MIRROR_Z_POS)
-                .requireMinMaxValues()
-                .requireZeroToBeContainedInMinMaxRanges();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getMirrorZMoveVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(VehiclePropertyIds.MIRROR_Z_MOVE)
-                .requireMinMaxValues()
-                .requireZeroToBeContainedInMinMaxRanges();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getMirrorYPosVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(VehiclePropertyIds.MIRROR_Y_POS)
-                .requireMinMaxValues()
-                .requireZeroToBeContainedInMinMaxRanges();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getMirrorYMoveVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(VehiclePropertyIds.MIRROR_Y_MOVE)
-                .requireMinMaxValues()
-                .requireZeroToBeContainedInMinMaxRanges();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getWindowPosVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(VehiclePropertyIds.WINDOW_POS)
-                .requireMinMaxValues()
-                .requireZeroToBeContainedInMinMaxRanges();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getWindowMoveVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(VehiclePropertyIds.WINDOW_MOVE)
-                .requireMinMaxValues()
-                .requireZeroToBeContainedInMinMaxRanges();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getWindshieldWipersPeriodVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.WINDSHIELD_WIPERS_PERIOD)
-                .requireMinMaxValues()
-                .requireMinValuesToBeZero();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getWindshieldWipersSwitchVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.WINDSHIELD_WIPERS_SWITCH)
-                .setAllPossibleEnumValues(WINDSHIELD_WIPERS_SWITCHES)
-                .setAllPossibleUnwritableValues(WINDSHIELD_WIPERS_SWITCH_UNWRITABLE_STATES)
-                .setCarPropertyConfigVerifier(
-                        (verifierContext, carPropertyConfig) -> {
-                            // Test to ensure that for both INTERMITTENT_LEVEL_* and
-                            // CONTINUOUS_LEVEL_* the supportedEnumValues are consecutive.
-                            // E.g. levels 1,2,3 is a valid config, but 1,3,4 is not valid because
-                            // level 2 must be supported if level 3 or greater is supported.
-                            ImmutableList<Integer> intermittentLevels =
-                                    ImmutableList.<Integer>builder()
-                                            .add(
-                                                    WindshieldWipersSwitch.INTERMITTENT_LEVEL_5,
-                                                    WindshieldWipersSwitch.INTERMITTENT_LEVEL_4,
-                                                    WindshieldWipersSwitch.INTERMITTENT_LEVEL_3,
-                                                    WindshieldWipersSwitch.INTERMITTENT_LEVEL_2,
-                                                    WindshieldWipersSwitch.INTERMITTENT_LEVEL_1)
-                                            .build();
-
-                            ImmutableList<Integer> continuousLevels =
-                                    ImmutableList.<Integer>builder()
-                                            .add(
-                                                    WindshieldWipersSwitch.CONTINUOUS_LEVEL_5,
-                                                    WindshieldWipersSwitch.CONTINUOUS_LEVEL_4,
-                                                    WindshieldWipersSwitch.CONTINUOUS_LEVEL_3,
-                                                    WindshieldWipersSwitch.CONTINUOUS_LEVEL_2,
-                                                    WindshieldWipersSwitch.CONTINUOUS_LEVEL_1)
-                                            .build();
-
-                            for (int areaId : carPropertyConfig.getAreaIds()) {
-                                AreaIdConfig<Integer> areaIdConfig =
-                                        (AreaIdConfig<Integer>)
-                                                carPropertyConfig.getAreaIdConfig(areaId);
-                                List<Integer> supportedEnumValues =
-                                        areaIdConfig.getSupportedEnumValues();
-
-                                verifyWindshieldWipersSwitchLevelsAreConsecutive(
-                                        supportedEnumValues, intermittentLevels, areaId);
-                                verifyWindshieldWipersSwitchLevelsAreConsecutive(
-                                        supportedEnumValues, continuousLevels, areaId);
-                            }
-                        });
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSteeringWheelDepthPosVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.STEERING_WHEEL_DEPTH_POS)
-                .requireMinMaxValues();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSteeringWheelDepthMoveVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.STEERING_WHEEL_DEPTH_MOVE)
-                .requireMinMaxValues()
-                .requireZeroToBeContainedInMinMaxRanges();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSteeringWheelHeightPosVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.STEERING_WHEEL_HEIGHT_POS)
-                .requireMinMaxValues();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSteeringWheelHeightMoveVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.STEERING_WHEEL_HEIGHT_MOVE)
-                .requireMinMaxValues()
-                .requireZeroToBeContainedInMinMaxRanges();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getGloveBoxDoorPosVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.GLOVE_BOX_DOOR_POS)
-                .requireMinMaxValues()
-                .requireMinValuesToBeZero();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getDistanceDisplayUnitsVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.DISTANCE_DISPLAY_UNITS)
-                .setAllPossibleEnumValues(DISTANCE_DISPLAY_UNITS)
-                .setPossibleConfigArrayValues(DISTANCE_DISPLAY_UNITS)
-                .requirePropertyValueTobeInConfigArray()
-                .verifySetterWithConfigArrayValues();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getFuelVolumeDisplayUnitsVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.FUEL_VOLUME_DISPLAY_UNITS)
-                .setAllPossibleEnumValues(VOLUME_DISPLAY_UNITS)
-                .setPossibleConfigArrayValues(VOLUME_DISPLAY_UNITS)
-                .requirePropertyValueTobeInConfigArray()
-                .verifySetterWithConfigArrayValues();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Float>
-            getCriticallyLowTirePressureVerifierBuilder() {
-        return VehiclePropertyVerifier.<Float>newDefaultBuilder(
-                        VehiclePropertyIds.CRITICALLY_LOW_TIRE_PRESSURE)
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                criticallyLowTirePressure) -> {
-                            assertWithMessage(
-                                            "CRITICALLY_LOW_TIRE_PRESSURE Float value"
-                                                    + "at Area ID equals to"
-                                                    + areaId
-                                                    + " must be greater than or equal 0")
-                                    .that(criticallyLowTirePressure)
-                                    .isAtLeast(0);
-
-                            CarPropertyConfig<?> tirePressureConfig =
-                                    verifierContext
-                                            .getCarPropertyManager()
-                                            .getCarPropertyConfig(VehiclePropertyIds.TIRE_PRESSURE);
-
-                            if (tirePressureConfig == null
-                                    || tirePressureConfig.getMinValue(areaId) == null) {
-                                return;
-                            }
-
-                            assertWithMessage(
-                                            "CRITICALLY_LOW_TIRE_PRESSURE Float value"
-                                                    + "at Area ID equals to"
-                                                    + areaId
-                                                    + " must not exceed"
-                                                    + " minFloatValue in TIRE_PRESSURE")
-                                    .that(criticallyLowTirePressure)
-                                    .isAtMost((Float) tirePressureConfig.getMinValue(areaId));
-                        });
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getTirePressureDisplayUnitsVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.TIRE_PRESSURE_DISPLAY_UNITS)
-                .setAllPossibleEnumValues(PRESSURE_DISPLAY_UNITS)
-                .setPossibleConfigArrayValues(PRESSURE_DISPLAY_UNITS)
-                .requirePropertyValueTobeInConfigArray()
-                .verifySetterWithConfigArrayValues();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getEvBatteryDisplayUnitsVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.EV_BATTERY_DISPLAY_UNITS)
-                .setAllPossibleEnumValues(BATTERY_DISPLAY_UNITS)
-                .setPossibleConfigArrayValues(BATTERY_DISPLAY_UNITS)
-                .requirePropertyValueTobeInConfigArray()
-                .verifySetterWithConfigArrayValues();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getVehicleSpeedDisplayUnitsVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.VEHICLE_SPEED_DISPLAY_UNITS)
-                .setAllPossibleEnumValues(SPEED_DISPLAY_UNITS)
-                .setPossibleConfigArrayValues(SPEED_DISPLAY_UNITS)
-                .requirePropertyValueTobeInConfigArray()
-                .verifySetterWithConfigArrayValues();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Float>
-            getEvCurrentBatteryCapacityVerifierBuilder() {
-        return VehiclePropertyVerifier.<Float>newDefaultBuilder(
-                        VehiclePropertyIds.EV_CURRENT_BATTERY_CAPACITY)
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                evCurrentBatteryCapacity) -> {
-                            assertWithMessage(
-                                            "EV_CURRENT_BATTERY_CAPACITY Float value must be"
-                                                    + "greater than or equal 0")
-                                    .that(evCurrentBatteryCapacity)
-                                    .isAtLeast(0);
-
-                            if (verifierContext
-                                            .getCarPropertyManager()
-                                            .getCarPropertyConfig(
-                                                    VehiclePropertyIds.INFO_EV_BATTERY_CAPACITY)
-                                    == null) {
-                                return;
-                            }
-
-                            CarPropertyValue<?> infoEvBatteryCapacityValue =
-                                    verifierContext
-                                            .getCarPropertyManager()
-                                            .getProperty(
-                                                    VehiclePropertyIds.INFO_EV_BATTERY_CAPACITY,
-                                                    /* areaId= */ 0);
-
-                            assertWithMessage(
-                                            "EV_CURRENT_BATTERY_CAPACITY Float value must not"
-                                                    + "exceed INFO_EV_BATTERY_CAPACITY Float "
-                                                    + "value")
-                                    .that(evCurrentBatteryCapacity)
-                                    .isAtMost((Float) infoEvBatteryCapacityValue.getValue());
-                        });
-    }
-
-    private static VehiclePropertyVerifier.Builder<Float>
-            getEvChargeCurrentDrawLimitVerifierBuilder() {
-        return VehiclePropertyVerifier.<Float>newDefaultBuilder(
-                        VehiclePropertyIds.EV_CHARGE_CURRENT_DRAW_LIMIT)
-                .setConfigArrayVerifier(
-                        (verifierContext, configArray) -> {
-                            assertWithMessage(
-                                            "EV_CHARGE_CURRENT_DRAW_LIMIT config array must be size"
-                                                    + " 1")
-                                    .that(configArray.size())
-                                    .isEqualTo(1);
-
-                            int maxCurrentDrawThresholdAmps = configArray.get(0);
-                            assertWithMessage(
-                                            "EV_CHARGE_CURRENT_DRAW_LIMIT config array first"
-                                                + " element specifies max current draw allowed by"
-                                                + " vehicle in amperes.")
-                                    .that(maxCurrentDrawThresholdAmps)
-                                    .isGreaterThan(0);
-                        })
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                evChargeCurrentDrawLimit) -> {
-                            List<Integer> evChargeCurrentDrawLimitConfigArray =
-                                    carPropertyConfig.getConfigArray();
-                            int maxCurrentDrawThresholdAmps =
-                                    evChargeCurrentDrawLimitConfigArray.get(0);
-
-                            assertWithMessage(
-                                            "EV_CHARGE_CURRENT_DRAW_LIMIT value must be greater"
-                                                    + " than 0")
-                                    .that(evChargeCurrentDrawLimit)
-                                    .isGreaterThan(0);
-                            assertWithMessage(
-                                            "EV_CHARGE_CURRENT_DRAW_LIMIT value must be less than"
-                                                + " or equal to max current draw by the vehicle")
-                                    .that(evChargeCurrentDrawLimit)
-                                    .isAtMost(maxCurrentDrawThresholdAmps);
-                        });
-    }
-
-    private static VehiclePropertyVerifier.Builder<Float> getEvChargePercentLimitVerifierBuilder() {
-        return VehiclePropertyVerifier.<Float>newDefaultBuilder(
-                        VehiclePropertyIds.EV_CHARGE_PERCENT_LIMIT)
-                .setConfigArrayVerifier(
-                        (verifierContext, configArray) -> {
-                            for (int i = 0; i < configArray.size(); i++) {
-                                assertWithMessage(
-                                                "EV_CHARGE_PERCENT_LIMIT configArray["
-                                                        + i
-                                                        + "] valid charge percent limit must be"
-                                                        + " greater than 0")
-                                        .that(configArray.get(i))
-                                        .isGreaterThan(0);
-                                assertWithMessage(
-                                                "EV_CHARGE_PERCENT_LIMIT configArray["
-                                                        + i
-                                                        + "] valid charge percent limit must be at"
-                                                        + " most 100")
-                                        .that(configArray.get(i))
-                                        .isAtMost(100);
-                            }
-                        })
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                evChargePercentLimit) -> {
-                            List<Integer> evChargePercentLimitConfigArray =
-                                    carPropertyConfig.getConfigArray();
-
-                            if (evChargePercentLimitConfigArray.isEmpty()) {
-                                assertWithMessage(
-                                                "EV_CHARGE_PERCENT_LIMIT value must be greater than"
-                                                        + " 0")
-                                        .that(evChargePercentLimit)
-                                        .isGreaterThan(0);
-                                assertWithMessage(
-                                                "EV_CHARGE_PERCENT_LIMIT value must be at most 100")
-                                        .that(evChargePercentLimit)
-                                        .isAtMost(100);
-                            } else {
-                                assertWithMessage(
-                                                "EV_CHARGE_PERCENT_LIMIT value must be in the"
-                                                        + " configArray valid charge percent limit"
-                                                        + " list")
-                                        .that(evChargePercentLimit.intValue())
-                                        .isIn(evChargePercentLimitConfigArray);
-                            }
-                        });
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getEvChargeStateVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.EV_CHARGE_STATE)
-                .setAllPossibleEnumValues(
-                        ImmutableSet.of(
-                                EvChargeState.STATE_UNKNOWN,
-                                EvChargeState.STATE_CHARGING,
-                                EvChargeState.STATE_FULLY_CHARGED,
-                                EvChargeState.STATE_NOT_CHARGING,
-                                EvChargeState.STATE_ERROR));
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getEvChargeTimeRemainingVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.EV_CHARGE_TIME_REMAINING)
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                evChargeTimeRemaining) ->
-                                assertWithMessage(
-                                                "EV_CHARGE_TIME_REMAINING Integer value"
-                                                        + " must be greater than or equal 0")
-                                        .that(evChargeTimeRemaining)
-                                        .isAtLeast(0));
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getEvRegenerativeBrakingStateVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.EV_REGENERATIVE_BRAKING_STATE)
-                .setAllPossibleEnumValues(
-                        ImmutableSet.of(
-                                EvRegenerativeBrakingState.STATE_UNKNOWN,
-                                EvRegenerativeBrakingState.STATE_DISABLED,
-                                EvRegenerativeBrakingState.STATE_PARTIALLY_ENABLED,
-                                EvRegenerativeBrakingState.STATE_FULLY_ENABLED));
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getEngineOilLevelVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.ENGINE_OIL_LEVEL)
-                .setAllPossibleEnumValues(VEHICLE_OIL_LEVELS);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getImpactDetectedVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.IMPACT_DETECTED)
-                .setAllPossibleEnumValues(IMPACT_SENSOR_LOCATIONS)
-                .setBitMapEnumEnabled(true);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getTurnSignalStateVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.TURN_SIGNAL_STATE)
-                .setAllPossibleEnumValues(TURN_SIGNAL_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getHeadlightsStateVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.HEADLIGHTS_STATE)
-                .setAllPossibleEnumValues(VEHICLE_LIGHT_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getHighBeamLightsStateVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.HIGH_BEAM_LIGHTS_STATE)
-                .setAllPossibleEnumValues(VEHICLE_LIGHT_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getFogLightsStateVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.FOG_LIGHTS_STATE)
-                .setAllPossibleEnumValues(VEHICLE_LIGHT_STATES)
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                fogLightsState) -> {
-                            assertWithMessage(
-                                            "FRONT_FOG_LIGHTS_STATE must not be implemented"
-                                                    + "when FOG_LIGHTS_STATE is implemented")
-                                    .that(
-                                            verifierContext
-                                                    .getCarPropertyManager()
-                                                    .getCarPropertyConfig(
-                                                            VehiclePropertyIds
-                                                                    .FRONT_FOG_LIGHTS_STATE))
-                                    .isNull();
-
-                            assertWithMessage(
-                                            "REAR_FOG_LIGHTS_STATE must not be implemented"
-                                                    + "when FOG_LIGHTS_STATE is implemented")
-                                    .that(
-                                            verifierContext
-                                                    .getCarPropertyManager()
-                                                    .getCarPropertyConfig(
-                                                            VehiclePropertyIds
-                                                                    .REAR_FOG_LIGHTS_STATE))
-                                    .isNull();
-                        });
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getHazardLightsStateVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.HAZARD_LIGHTS_STATE)
-                .setAllPossibleEnumValues(VEHICLE_LIGHT_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getFrontFogLightsStateVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.FRONT_FOG_LIGHTS_STATE)
-                .setAllPossibleEnumValues(VEHICLE_LIGHT_STATES)
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                frontFogLightsState) -> {
-                            assertWithMessage(
-                                            "FOG_LIGHTS_STATE must not be implemented"
-                                                    + "when FRONT_FOG_LIGHTS_STATE is implemented")
-                                    .that(
-                                            verifierContext
-                                                    .getCarPropertyManager()
-                                                    .getCarPropertyConfig(
-                                                            VehiclePropertyIds.FOG_LIGHTS_STATE))
-                                    .isNull();
-                        });
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getRearFogLightsStateVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.REAR_FOG_LIGHTS_STATE)
-                .setAllPossibleEnumValues(VEHICLE_LIGHT_STATES)
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                rearFogLightsState) -> {
-                            assertWithMessage(
-                                            "FOG_LIGHTS_STATE must not be implemented"
-                                                    + "when REAR_FOG_LIGHTS_STATE is implemented")
-                                    .that(
-                                            verifierContext
-                                                    .getCarPropertyManager()
-                                                    .getCarPropertyConfig(
-                                                            VehiclePropertyIds.FOG_LIGHTS_STATE))
-                                    .isNull();
-                        });
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getCabinLightsStateVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.CABIN_LIGHTS_STATE)
-                .setAllPossibleEnumValues(VEHICLE_LIGHT_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getReadingLightsStateVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.READING_LIGHTS_STATE)
-                .setAllPossibleEnumValues(VEHICLE_LIGHT_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSteeringWheelLightsStateVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.STEERING_WHEEL_LIGHTS_STATE)
-                .setAllPossibleEnumValues(VEHICLE_LIGHT_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getHeadlightsSwitchVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.HEADLIGHTS_SWITCH)
-                .setAllPossibleEnumValues(VEHICLE_LIGHT_SWITCHES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getTrailerPresentVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.TRAILER_PRESENT)
-                .setAllPossibleEnumValues(TRAILER_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getHighBeamLightsSwitchVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.HIGH_BEAM_LIGHTS_SWITCH)
-                .setAllPossibleEnumValues(VEHICLE_LIGHT_SWITCHES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getFogLightsSwitchVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.FOG_LIGHTS_SWITCH)
-                .setAllPossibleEnumValues(VEHICLE_LIGHT_SWITCHES)
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                fogLightsSwitch) -> {
-                            assertWithMessage(
-                                            "FRONT_FOG_LIGHTS_SWITCH must not be implemented"
-                                                    + "when FOG_LIGHTS_SWITCH is implemented")
-                                    .that(
-                                            verifierContext
-                                                    .getCarPropertyManager()
-                                                    .getCarPropertyConfig(
-                                                            VehiclePropertyIds
-                                                                    .FRONT_FOG_LIGHTS_SWITCH))
-                                    .isNull();
-
-                            assertWithMessage(
-                                            "REAR_FOG_LIGHTS_SWITCH must not be implemented"
-                                                    + "when FOG_LIGHTS_SWITCH is implemented")
-                                    .that(
-                                            verifierContext
-                                                    .getCarPropertyManager()
-                                                    .getCarPropertyConfig(
-                                                            VehiclePropertyIds
-                                                                    .REAR_FOG_LIGHTS_SWITCH))
-                                    .isNull();
-                        });
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getHazardLightsSwitchVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.HAZARD_LIGHTS_SWITCH)
-                .setAllPossibleEnumValues(VEHICLE_LIGHT_SWITCHES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getFrontFogLightsSwitchVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.FRONT_FOG_LIGHTS_SWITCH)
-                .setAllPossibleEnumValues(VEHICLE_LIGHT_SWITCHES)
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                frontFogLightsSwitch) -> {
-                            assertWithMessage(
-                                            "FOG_LIGHTS_SWITCH must not be implemented"
-                                                    + "when FRONT_FOG_LIGHTS_SWITCH is implemented")
-                                    .that(
-                                            verifierContext
-                                                    .getCarPropertyManager()
-                                                    .getCarPropertyConfig(
-                                                            VehiclePropertyIds.FOG_LIGHTS_SWITCH))
-                                    .isNull();
-                        });
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getRearFogLightsSwitchVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.REAR_FOG_LIGHTS_SWITCH)
-                .setAllPossibleEnumValues(VEHICLE_LIGHT_SWITCHES)
-                .setCarPropertyValueVerifier(
-                        (verifierContext,
-                                carPropertyConfig,
-                                propertyId,
-                                areaId,
-                                timestampNanos,
-                                rearFogLightsSwitch) -> {
-                            assertWithMessage(
-                                            "FOG_LIGHTS_SWITCH must not be implemented"
-                                                    + "when REAR_FOG_LIGHTS_SWITCH is implemented")
-                                    .that(
-                                            verifierContext
-                                                    .getCarPropertyManager()
-                                                    .getCarPropertyConfig(
-                                                            VehiclePropertyIds.FOG_LIGHTS_SWITCH))
-                                    .isNull();
-                        });
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getCabinLightsSwitchVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.CABIN_LIGHTS_SWITCH)
-                .setAllPossibleEnumValues(VEHICLE_LIGHT_SWITCHES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getReadingLightsSwitchVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.READING_LIGHTS_SWITCH)
-                .setAllPossibleEnumValues(VEHICLE_LIGHT_SWITCHES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSteeringWheelLightsSwitchVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.STEERING_WHEEL_LIGHTS_SWITCH)
-                .setAllPossibleEnumValues(VEHICLE_LIGHT_SWITCHES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getSeatMemorySelectVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_MEMORY_SELECT)
-                .requireMinMaxValues()
-                .requireMinValuesToBeZero()
-                .setCarPropertyConfigVerifier(
-                        (verifierContext, carPropertyConfig) -> {
-                            int[] areaIds = carPropertyConfig.getAreaIds();
-                            CarPropertyConfig<?> seatMemorySetCarPropertyConfig =
-                                    verifierContext
-                                            .getCarPropertyManager()
-                                            .getCarPropertyConfig(
-                                                    VehiclePropertyIds.SEAT_MEMORY_SET);
-
-                            assertWithMessage(
-                                            "SEAT_MEMORY_SET must be implemented if "
-                                                    + "SEAT_MEMORY_SELECT is implemented")
-                                    .that(seatMemorySetCarPropertyConfig)
-                                    .isNotNull();
-
-                            assertWithMessage(
-                                            "SEAT_MEMORY_SELECT area IDs must match the area IDs of"
-                                                    + " SEAT_MEMORY_SET")
-                                    .that(
-                                            Arrays.stream(areaIds)
-                                                    .boxed()
-                                                    .collect(Collectors.toList()))
-                                    .containsExactlyElementsIn(
-                                            Arrays.stream(
-                                                            seatMemorySetCarPropertyConfig
-                                                                    .getAreaIds())
-                                                    .boxed()
-                                                    .collect(Collectors.toList()));
-
-                            for (int areaId : areaIds) {
-                                Integer seatMemorySetAreaIdMaxValue =
-                                        (Integer)
-                                                seatMemorySetCarPropertyConfig.getMaxValue(areaId);
-                                assertWithMessage(
-                                                "SEAT_MEMORY_SET - area ID: "
-                                                        + areaId
-                                                        + " must have max value defined")
-                                        .that(seatMemorySetAreaIdMaxValue)
-                                        .isNotNull();
-                                assertWithMessage(
-                                                "SEAT_MEMORY_SELECT - area ID: "
-                                                        + areaId
-                                                        + "'s max value must be equal to"
-                                                        + " SEAT_MEMORY_SET's max value under the"
-                                                        + " same area ID")
-                                        .that(seatMemorySetAreaIdMaxValue)
-                                        .isEqualTo(carPropertyConfig.getMaxValue(areaId));
-                            }
-                        });
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getSeatMemorySetVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_MEMORY_SET)
-                .requireMinMaxValues()
-                .requireMinValuesToBeZero()
-                .setCarPropertyConfigVerifier(
-                        (verifierContext, carPropertyConfig) -> {
-                            int[] areaIds = carPropertyConfig.getAreaIds();
-                            CarPropertyConfig<?> seatMemorySelectCarPropertyConfig =
-                                    verifierContext
-                                            .getCarPropertyManager()
-                                            .getCarPropertyConfig(
-                                                    VehiclePropertyIds.SEAT_MEMORY_SELECT);
-
-                            assertWithMessage(
-                                            "SEAT_MEMORY_SELECT must be implemented if "
-                                                    + "SEAT_MEMORY_SET is implemented")
-                                    .that(seatMemorySelectCarPropertyConfig)
-                                    .isNotNull();
-
-                            assertWithMessage(
-                                            "SEAT_MEMORY_SET area IDs must match the area IDs of "
-                                                    + "SEAT_MEMORY_SELECT")
-                                    .that(
-                                            Arrays.stream(areaIds)
-                                                    .boxed()
-                                                    .collect(Collectors.toList()))
-                                    .containsExactlyElementsIn(
-                                            Arrays.stream(
-                                                            seatMemorySelectCarPropertyConfig
-                                                                    .getAreaIds())
-                                                    .boxed()
-                                                    .collect(Collectors.toList()));
-
-                            for (int areaId : areaIds) {
-                                Integer seatMemorySelectAreaIdMaxValue =
-                                        (Integer)
-                                                seatMemorySelectCarPropertyConfig.getMaxValue(
-                                                        areaId);
-                                assertWithMessage(
-                                                "SEAT_MEMORY_SELECT - area ID: "
-                                                        + areaId
-                                                        + " must have max value defined")
-                                        .that(seatMemorySelectAreaIdMaxValue)
-                                        .isNotNull();
-                                assertWithMessage(
-                                                "SEAT_MEMORY_SET - area ID: "
-                                                        + areaId
-                                                        + "'s max value must be equal to"
-                                                        + " SEAT_MEMORY_SELECT's max value under"
-                                                        + " the same area ID")
-                                        .that(seatMemorySelectAreaIdMaxValue)
-                                        .isEqualTo(carPropertyConfig.getMaxValue(areaId));
-                            }
-                        });
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getSeatBeltHeightPosVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_BELT_HEIGHT_POS)
-                .requireMinMaxValues();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getSeatBeltHeightMoveVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_BELT_HEIGHT_MOVE)
-                .requireMinMaxValues()
-                .requireZeroToBeContainedInMinMaxRanges();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getSeatForeAftPosVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_FORE_AFT_POS)
-                .requireMinMaxValues();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSeatBackrestAngle1PosVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_BACKREST_ANGLE_1_POS)
-                .requireMinMaxValues();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getSeatForeAftMoveVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_FORE_AFT_MOVE)
-                .requireMinMaxValues()
-                .requireZeroToBeContainedInMinMaxRanges();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSeatBackrestAngle1MoveVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_BACKREST_ANGLE_1_MOVE)
-                .requireMinMaxValues()
-                .requireZeroToBeContainedInMinMaxRanges();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSeatBackrestAngle2PosVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_BACKREST_ANGLE_2_POS)
-                .requireMinMaxValues();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSeatBackrestAngle2MoveVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_BACKREST_ANGLE_2_MOVE)
-                .requireMinMaxValues()
-                .requireZeroToBeContainedInMinMaxRanges();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getSeatHeightPosVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_HEIGHT_POS)
-                .requireMinMaxValues();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getSeatHeightMoveVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_HEIGHT_MOVE)
-                .requireMinMaxValues()
-                .requireZeroToBeContainedInMinMaxRanges();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getSeatDepthPosVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(VehiclePropertyIds.SEAT_DEPTH_POS)
-                .requireMinMaxValues();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getSeatDepthMoveVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_DEPTH_MOVE)
-                .requireMinMaxValues()
-                .requireZeroToBeContainedInMinMaxRanges();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getSeatTiltPosVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(VehiclePropertyIds.SEAT_TILT_POS)
-                .requireMinMaxValues();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getSeatTiltMoveVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(VehiclePropertyIds.SEAT_TILT_MOVE)
-                .requireMinMaxValues()
-                .requireZeroToBeContainedInMinMaxRanges();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSeatLumbarForeAftPosVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_LUMBAR_FORE_AFT_POS)
-                .requireMinMaxValues();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSeatLumbarForeAftMoveVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_LUMBAR_FORE_AFT_MOVE)
-                .requireMinMaxValues()
-                .requireZeroToBeContainedInMinMaxRanges();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSeatLumbarSideSupportPosVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_LUMBAR_SIDE_SUPPORT_POS)
-                .requireMinMaxValues();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSeatLumbarSideSupportMoveVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_LUMBAR_SIDE_SUPPORT_MOVE)
-                .requireMinMaxValues()
-                .requireZeroToBeContainedInMinMaxRanges();
-    }
-
-    @Test
-    public void testSeatHeadrestHeightPosMustNotBeImplemented() {
-        runWithShellPermissionIdentity(
-                () -> {
-                    assertWithMessage(
-                                    "SEAT_HEADREST_HEIGHT_POS has been deprecated and should not be"
-                                        + " implemented. Use SEAT_HEADREST_HEIGHT_POS_V2 instead.")
-                            .that(
-                                    mCarPropertyManager.getCarPropertyConfig(
-                                            VehiclePropertyIds.SEAT_HEADREST_HEIGHT_POS))
-                            .isNull();
-                },
-                Car.PERMISSION_CONTROL_CAR_SEATS);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSeatHeadrestHeightPosV2VerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_HEADREST_HEIGHT_POS_V2)
-                .requireMinMaxValues();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSeatHeadrestHeightMoveVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_HEADREST_HEIGHT_MOVE)
-                .requireMinMaxValues()
-                .requireZeroToBeContainedInMinMaxRanges();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSeatHeadrestAnglePosVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_HEADREST_ANGLE_POS)
-                .requireMinMaxValues();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSeatHeadrestAngleMoveVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_HEADREST_ANGLE_MOVE)
-                .requireMinMaxValues()
-                .requireZeroToBeContainedInMinMaxRanges();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSeatHeadrestForeAftPosVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_HEADREST_FORE_AFT_POS)
-                .requireMinMaxValues();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSeatHeadrestForeAftMoveVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_HEADREST_FORE_AFT_MOVE)
-                .requireMinMaxValues()
-                .requireZeroToBeContainedInMinMaxRanges();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSeatFootwellLightsStateVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_FOOTWELL_LIGHTS_STATE)
-                .setAllPossibleEnumValues(VEHICLE_LIGHT_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSeatFootwellLightsSwitchVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_FOOTWELL_LIGHTS_SWITCH)
-                .setAllPossibleEnumValues(VEHICLE_LIGHT_SWITCHES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSeatCushionSideSupportPosVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_CUSHION_SIDE_SUPPORT_POS)
-                .requireMinMaxValues();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSeatCushionSideSupportMoveVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_CUSHION_SIDE_SUPPORT_MOVE)
-                .requireMinMaxValues()
-                .requireZeroToBeContainedInMinMaxRanges();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSeatLumberVerticalPosVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_LUMBAR_VERTICAL_POS)
-                .requireMinMaxValues();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSeatLumberVerticalMoveVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_LUMBAR_VERTICAL_MOVE)
-                .requireMinMaxValues()
-                .requireZeroToBeContainedInMinMaxRanges();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer> getSeatWalkInPosVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_WALK_IN_POS)
-                .requireMinMaxValues()
-                .requireMinValuesToBeZero();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getSeatAirbagsDeployedVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.SEAT_AIRBAGS_DEPLOYED)
-                .setAllPossibleEnumValues(VEHICLE_AIRBAG_LOCATIONS)
-                .setBitMapEnumEnabled(true);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getAutomaticEmergencyBrakingStateVerifierBuilder() {
-        ImmutableSet<Integer> combinedCarPropertyValues =
-                ImmutableSet.<Integer>builder()
-                        .addAll(AUTOMATIC_EMERGENCY_BRAKING_STATES)
-                        .addAll(ERROR_STATES)
-                        .build();
-
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.AUTOMATIC_EMERGENCY_BRAKING_STATE)
-                .setAllPossibleEnumValues(combinedCarPropertyValues)
-                .setDependentOnProperty(
-                        VehiclePropertyIds.AUTOMATIC_EMERGENCY_BRAKING_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_ADAS_SETTINGS,
-                                Car.PERMISSION_CONTROL_ADAS_SETTINGS))
-                .verifyErrorStates();
-    }
-
-    @Test
-    public void testAutomaticEmergencyBrakingStateWithErrorState() {
-        verifyEnumValuesAreDistinct(AUTOMATIC_EMERGENCY_BRAKING_STATES, ERROR_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getForwardCollisionWarningStateVerifierBuilder() {
-        ImmutableSet<Integer> combinedCarPropertyValues =
-                ImmutableSet.<Integer>builder()
-                        .addAll(FORWARD_COLLISION_WARNING_STATES)
-                        .addAll(ERROR_STATES)
-                        .build();
-
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.FORWARD_COLLISION_WARNING_STATE)
-                .setAllPossibleEnumValues(combinedCarPropertyValues)
-                .setDependentOnProperty(
-                        VehiclePropertyIds.FORWARD_COLLISION_WARNING_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_ADAS_SETTINGS,
-                                Car.PERMISSION_CONTROL_ADAS_SETTINGS))
-                .verifyErrorStates();
-    }
-
-    @Test
-    public void testForwardCollisionWarningStateWithErrorState() {
-        verifyEnumValuesAreDistinct(FORWARD_COLLISION_WARNING_STATES, ERROR_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getBlindSpotWarningStateVerifierBuilder() {
-        ImmutableSet<Integer> combinedCarPropertyValues =
-                ImmutableSet.<Integer>builder()
-                        .addAll(BLIND_SPOT_WARNING_STATES)
-                        .addAll(ERROR_STATES)
-                        .build();
-
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.BLIND_SPOT_WARNING_STATE)
-                .setAllPossibleEnumValues(combinedCarPropertyValues)
-                .setDependentOnProperty(
-                        VehiclePropertyIds.BLIND_SPOT_WARNING_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_ADAS_SETTINGS,
-                                Car.PERMISSION_CONTROL_ADAS_SETTINGS))
-                .verifyErrorStates();
-    }
-
-    @Test
-    public void testBlindSpotWarningStateWithErrorState() {
-        verifyEnumValuesAreDistinct(BLIND_SPOT_WARNING_STATES, ERROR_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getLaneDepartureWarningStateVerifierBuilder() {
-        ImmutableSet<Integer> combinedCarPropertyValues =
-                ImmutableSet.<Integer>builder()
-                        .addAll(LANE_DEPARTURE_WARNING_STATES)
-                        .addAll(ERROR_STATES)
-                        .build();
-
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.LANE_DEPARTURE_WARNING_STATE)
-                .setAllPossibleEnumValues(combinedCarPropertyValues)
-                .setDependentOnProperty(
-                        VehiclePropertyIds.LANE_DEPARTURE_WARNING_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_ADAS_SETTINGS,
-                                Car.PERMISSION_CONTROL_ADAS_SETTINGS))
-                .verifyErrorStates();
-    }
-
-    @Test
-    public void testLaneDepartureWarningStateWithErrorState() {
-        verifyEnumValuesAreDistinct(LANE_DEPARTURE_WARNING_STATES, ERROR_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getLaneKeepAssistStateVerifierBuilder() {
-        ImmutableSet<Integer> combinedCarPropertyValues =
-                ImmutableSet.<Integer>builder()
-                        .addAll(LANE_KEEP_ASSIST_STATES)
-                        .addAll(ERROR_STATES)
-                        .build();
-
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.LANE_KEEP_ASSIST_STATE)
-                .setAllPossibleEnumValues(combinedCarPropertyValues)
-                .setDependentOnProperty(
-                        VehiclePropertyIds.LANE_KEEP_ASSIST_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_ADAS_SETTINGS,
-                                Car.PERMISSION_CONTROL_ADAS_SETTINGS))
-                .verifyErrorStates();
-    }
-
-    @Test
-    public void testLaneKeepAssistStateWithErrorState() {
-        verifyEnumValuesAreDistinct(LANE_KEEP_ASSIST_STATES, ERROR_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getLaneCenteringAssistCommandVerifierBuilder() {
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.LANE_CENTERING_ASSIST_COMMAND)
-                .setAllPossibleEnumValues(LANE_CENTERING_ASSIST_COMMANDS)
-                .setDependentOnProperty(
-                        VehiclePropertyIds.LANE_CENTERING_ASSIST_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_ADAS_SETTINGS,
-                                Car.PERMISSION_CONTROL_ADAS_SETTINGS));
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getLaneCenteringAssistStateVerifierBuilder() {
-        ImmutableSet<Integer> combinedCarPropertyValues =
-                ImmutableSet.<Integer>builder()
-                        .addAll(LANE_CENTERING_ASSIST_STATES)
-                        .addAll(ERROR_STATES)
-                        .build();
-
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.LANE_CENTERING_ASSIST_STATE)
-                .setAllPossibleEnumValues(combinedCarPropertyValues)
-                .setDependentOnProperty(
-                        VehiclePropertyIds.LANE_CENTERING_ASSIST_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_ADAS_SETTINGS,
-                                Car.PERMISSION_CONTROL_ADAS_SETTINGS))
-                .verifyErrorStates();
-    }
-
-    @Test
-    public void testLaneCenteringAssistStateWithErrorState() {
-        verifyEnumValuesAreDistinct(LANE_CENTERING_ASSIST_STATES, ERROR_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getLowSpeedCollisionWarningStateVerifierBuilder() {
-        ImmutableSet<Integer> combinedCarPropertyValues =
-                ImmutableSet.<Integer>builder()
-                        .addAll(LOW_SPEED_COLLISION_WARNING_STATES)
-                        .add(
-                                ErrorState.OTHER_ERROR_STATE,
-                                ErrorState.NOT_AVAILABLE_DISABLED,
-                                ErrorState.NOT_AVAILABLE_SPEED_HIGH,
-                                ErrorState.NOT_AVAILABLE_POOR_VISIBILITY,
-                                ErrorState.NOT_AVAILABLE_SAFETY)
-                        .build();
-
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.LOW_SPEED_COLLISION_WARNING_STATE)
-                .setAllPossibleEnumValues(combinedCarPropertyValues)
-                .setDependentOnProperty(
-                        VehiclePropertyIds.LOW_SPEED_COLLISION_WARNING_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_ADAS_SETTINGS,
-                                Car.PERMISSION_CONTROL_ADAS_SETTINGS))
-                .verifyErrorStates();
-    }
-
-    @Test
-    public void testLowSpeedCollisionWarningStateWithErrorState() {
-        verifyEnumValuesAreDistinct(LOW_SPEED_COLLISION_WARNING_STATES, ERROR_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getElectronicStabilityControlStateVerifierBuilder() {
-        ImmutableSet<Integer> combinedCarPropertyValues =
-                ImmutableSet.<Integer>builder()
-                        .addAll(ELECTRONIC_STABILITY_CONTROL_STATES)
-                        .addAll(ERROR_STATES)
-                        .build();
-
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.ELECTRONIC_STABILITY_CONTROL_STATE)
-                .setAllPossibleEnumValues(combinedCarPropertyValues)
-                .setDependentOnProperty(
-                        VehiclePropertyIds.ELECTRONIC_STABILITY_CONTROL_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_CAR_DYNAMICS_STATE,
-                                Car.PERMISSION_CONTROL_CAR_DYNAMICS_STATE))
-                .verifyErrorStates();
-    }
-
-    @Test
-    public void testElectronicStabilityControlStateWithErrorState() {
-        verifyEnumValuesAreDistinct(ELECTRONIC_STABILITY_CONTROL_STATES, ERROR_STATES);
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getCrossTrafficMonitoringWarningStateVerifierBuilder() {
-        ImmutableSet<Integer> combinedCarPropertyValues =
-                ImmutableSet.<Integer>builder()
-                        .addAll(CROSS_TRAFFIC_MONITORING_WARNING_STATES)
-                        .addAll(ERROR_STATES)
-                        .build();
-
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.CROSS_TRAFFIC_MONITORING_WARNING_STATE)
-                .setAllPossibleEnumValues(combinedCarPropertyValues)
-                .setDependentOnProperty(
-                        VehiclePropertyIds.CROSS_TRAFFIC_MONITORING_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_ADAS_SETTINGS,
-                                Car.PERMISSION_CONTROL_ADAS_SETTINGS))
-                .verifyErrorStates();
-    }
-
-    private static VehiclePropertyVerifier.Builder<Integer>
-            getLowSpeedAutomaticEmergencyBrakingStateVerifierBuilder() {
-        ImmutableSet<Integer> combinedCarPropertyValues =
-                ImmutableSet.<Integer>builder()
-                        .addAll(LOW_SPEED_AUTOMATIC_EMERGENCY_BRAKING_STATES)
-                        .addAll(ERROR_STATES)
-                        .build();
-
-        return VehiclePropertyVerifier.<Integer>newDefaultBuilder(
-                        VehiclePropertyIds.LOW_SPEED_AUTOMATIC_EMERGENCY_BRAKING_STATE)
-                .setAllPossibleEnumValues(combinedCarPropertyValues)
-                .setDependentOnProperty(
-                        VehiclePropertyIds.LOW_SPEED_AUTOMATIC_EMERGENCY_BRAKING_ENABLED,
-                        ImmutableSet.of(
-                                Car.PERMISSION_READ_ADAS_SETTINGS,
-                                Car.PERMISSION_CONTROL_ADAS_SETTINGS))
-                .verifyErrorStates();
-    }
-
-    @Test
-    public void testLowSpeedAutomaticEmergencyBrakingStateWithErrorState() {
-        verifyEnumValuesAreDistinct(LOW_SPEED_AUTOMATIC_EMERGENCY_BRAKING_STATES, ERROR_STATES);
-    }
-
     @SuppressWarnings("unchecked")
     @Test
     @ApiTest(
@@ -4133,7 +1422,8 @@ public final class CarPropertyManagerTest extends AbstractCarTestCase {
                                 continue;
                             } catch (PropertyNotAvailableAndRetryException
                                     | PropertyNotAvailableException
-                                    | CarInternalErrorException e) {
+                                    | CarInternalErrorException
+                                    | PropertyAccessDeniedSecurityException e) {
                                 Log.w(
                                         TAG,
                                         "Failed to get property:"
@@ -4269,6 +1559,10 @@ public final class CarPropertyManagerTest extends AbstractCarTestCase {
         private final Object mLock = new Object();
 
         @GuardedBy("mLock")
+        private final List<CarPropertyManager.PropertyAsyncError> mAsyncErrorList =
+                new ArrayList<>();
+
+        @GuardedBy("mLock")
         private final List<String> mErrorList = new ArrayList<>();
 
         @GuardedBy("mLock")
@@ -4368,6 +1662,7 @@ public final class CarPropertyManagerTest extends AbstractCarTestCase {
                     mPendingRequests.remove(requestId);
                     mReceivedPropIdAreaIds.add(new PropIdAreaId(propId, areaId));
                 }
+                mAsyncErrorList.add(error);
             }
             mCountDownLatch.countDown();
         }
@@ -4387,6 +1682,14 @@ public final class CarPropertyManagerTest extends AbstractCarTestCase {
                                     + gotRequestsCount);
                 }
             }
+        }
+
+        List<CarPropertyManager.PropertyAsyncError> getAsyncErrorList() {
+            List<CarPropertyManager.PropertyAsyncError> asyncErrorList;
+            synchronized (mLock) {
+                asyncErrorList = new ArrayList<>(mAsyncErrorList);
+            }
+            return asyncErrorList;
         }
 
         public List<String> getErrorList() {
@@ -4445,7 +1748,8 @@ public final class CarPropertyManagerTest extends AbstractCarTestCase {
                                 continue;
                             } catch (PropertyNotAvailableAndRetryException
                                     | PropertyNotAvailableException
-                                    | CarInternalErrorException e) {
+                                    | CarInternalErrorException
+                                    | PropertyAccessDeniedSecurityException e) {
                                 Log.w(
                                         TAG,
                                         "Failed getIntArrayProperty for property:"
@@ -5047,11 +2351,6 @@ public final class CarPropertyManagerTest extends AbstractCarTestCase {
     })
     public void testSubscribePropertyEventsForOnchangeProperty_alwaysReceiveInitEvent()
             throws Exception {
-        assumeTrue(
-                "Skipped for target SDK version <= Android V",
-                mContext.getApplicationInfo().targetSdkVersion
-                        > Build.VERSION_CODES.VANILLA_ICE_CREAM);
-
         runWithShellPermissionIdentity(
                 () -> {
                     // Test for on_change properties
@@ -5086,6 +2385,137 @@ public final class CarPropertyManagerTest extends AbstractCarTestCase {
                     }
 
                     mCarPropertyManager.unsubscribePropertyEvents(listener);
+                });
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.car.hardware.property.CarPropertyManager#subscribePropertyEvents",
+                "android.car.hardware.CarPropertyValue#getPropertyStatus"
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_CAR_PROPERTY_STATUS_DETAILED_NOT_AVAILABLE)
+    public void testSubscribePropertyEvents_mapStatusCodeToDetailedPropertyStatusForInitialEvent()
+            throws Exception {
+        // The initial property event is retrieved via getProperty. This test verifies that if
+        // getProperty returns a detailed not available StatusCode that it is then correctly mapped
+        // to a detailed not available property status.
+        runWithShellPermissionIdentity(
+                () -> {
+                    VehiclePropertyVerifier<Boolean> verifier =
+                            VehiclePropertyVerifier.<Boolean>newDefaultBuilder(
+                                            VehiclePropertyIds.CRUISE_CONTROL_ENABLED)
+                                    .setCarPropertyManager(mCarPropertyManager)
+                                    .build();
+                    CarPropertyConfig<?> carPropertyConfig =
+                            mCarPropertyManager.getCarPropertyConfig(
+                                    VehiclePropertyIds.CRUISE_CONTROL_ENABLED);
+
+                    assumeTrue(
+                            "CRUISE_CONTROL_ENABLED property is not supported",
+                            carPropertyConfig != null);
+
+                    // These properties must return StatusCode.NOT_AVAILABLE_DISABLED when
+                    // cruise control is disabled.
+                    CarPropertyConfig<?> dependentConfig =
+                            mCarPropertyManager.getCarPropertyConfig(
+                                    VehiclePropertyIds.CRUISE_CONTROL_TARGET_SPEED);
+                    if (dependentConfig == null) {
+                        dependentConfig =
+                                mCarPropertyManager.getCarPropertyConfig(
+                                        VehiclePropertyIds.ADAPTIVE_CRUISE_CONTROL_TARGET_TIME_GAP);
+                    }
+                    if (dependentConfig == null) {
+                        dependentConfig =
+                                mCarPropertyManager.getCarPropertyConfig(
+                                        VehiclePropertyIds
+                                                .ADAPTIVE_CRUISE_CONTROL_LEAD_VEHICLE_MEASURED_DISTANCE);
+                    }
+
+                    assumeTrue(
+                            "CRUISE_CONTROL_TARGET_SPEED, ADAPTIVE_CRUISE_CONTROL_TARGET_TIME_GAP,"
+                                    + " ADAPTIVE_CRUISE_CONTROL_LEAD_VEHICLE_MEASURED_DISTANCE"
+                                    + " properties are not supported",
+                            dependentConfig != null);
+
+                    CarPropertyValue<Boolean> cruiseControlEnabled = null;
+                    try {
+                        cruiseControlEnabled =
+                                mCarPropertyManager.getProperty(
+                                        VehiclePropertyIds.CRUISE_CONTROL_ENABLED, 0);
+                    } catch (Exception e) {
+                        assumeTrue(
+                                "CRUISE_CONTROL_ENABLED property could not be read, error: " + e,
+                                cruiseControlEnabled != null);
+                    }
+
+                    // Disable cruise control if enabled
+                    if (cruiseControlEnabled.getValue()) {
+                        assumeTrue(
+                                "CRUISE_CONTROL_ENABLED property is true and not writable",
+                                carPropertyConfig.getAreaIdConfigs().get(0).getAccess()
+                                        == CarPropertyConfig.VEHICLE_PROPERTY_ACCESS_READ_WRITE);
+
+                        verifier.storeCurrentValues();
+                        CarPropertyManager.SetPropertyRequest<?> spr =
+                                mCarPropertyManager.generateSetPropertyRequest(
+                                        VehiclePropertyIds.CRUISE_CONTROL_ENABLED,
+                                        /* areaId= */ 0,
+                                        /* value= */ false);
+                        ArraySet<Integer> requests = new ArraySet<>();
+                        requests.add(spr.getRequestId());
+                        TestPropertyAsyncCallback callback =
+                                new TestPropertyAsyncCallback(requests);
+                        try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
+                            mCarPropertyManager.setPropertiesAsync(
+                                    List.of(spr),
+                                    ASYNC_WAIT_TIMEOUT_IN_SEC * 1000,
+                                    /* cancellationSignal= */ null,
+                                    executor,
+                                    callback);
+                            callback.waitAndFinish();
+                        }
+
+                        assumeTrue(
+                                "Unable to set CRUISE_CONTROL_ENABLED to false, errors: "
+                                        + callback.getErrorList(),
+                                callback.getResultList().size() == 1);
+                    }
+
+                    int dependentPropertyId = dependentConfig.getPropertyId();
+                    String dependentPropertyName = VehiclePropertyIds.toString(dependentPropertyId);
+                    CarPropertyEventCounter listener = new CarPropertyEventCounter();
+                    listener.resetCountDownLatch(ONCHANGE_RATE_EVENT_COUNTER);
+
+                    try {
+                        assertWithMessage(
+                                        "Failed to subscribe to property " + dependentPropertyName)
+                                .that(
+                                        mCarPropertyManager.subscribePropertyEvents(
+                                                dependentConfig.getPropertyId(), listener))
+                                .isTrue();
+                        try {
+                            listener.assertOnChangeEventCalled();
+                        } finally {
+                            mCarPropertyManager.unsubscribePropertyEvents(listener);
+                        }
+
+                        for (CarPropertyValue<?> carPropertyValue :
+                                listener.getReceivedCarPropertyValues()) {
+                            assertThat(carPropertyValue.getPropertyId())
+                                    .isEqualTo(dependentPropertyId);
+                            assertThat(carPropertyValue.getAreaId()).isEqualTo(0);
+                            assertWithMessage(
+                                            "When CRUISE_CONTROL_ENABLED is false, "
+                                                    + dependentPropertyName
+                                                    + " must return"
+                                                    + " StatusCode.NOT_AVAILABLE_DISABLED")
+                                    .that(carPropertyValue.getPropertyStatus())
+                                    .isEqualTo(CarPropertyValue.STATUS_NOT_AVAILABLE_DISABLED);
+                        }
+                    } finally {
+                        verifier.restoreInitialValues();
+                    }
                 });
     }
 
@@ -5345,6 +2775,320 @@ public final class CarPropertyManagerTest extends AbstractCarTestCase {
                     assertThat(nightModeListener.receivedEvent(nightMode)).isEqualTo(1);
                     mCarPropertyManager.unregisterCallback(nightModeListener);
                 });
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_CAR_PROPERTY_STATUS_DETAILED_NOT_AVAILABLE)
+    @ApiTest(apis = {"android.car.hardware.CarPropertyValue#getPropertyVendorStatus"})
+    @Test
+    public void testGetPropertyVendorStatus_withPermission() throws Exception {
+        runWithShellPermissionIdentity(
+                () -> {
+                    var carPropertyValues = getVehicleSpeedValuesWithSubscription();
+
+                    for (CarPropertyValue carPropertyValue : carPropertyValues) {
+                        assertThat(carPropertyValue.getPropertyVendorStatus()).isAtLeast(0);
+                    }
+                },
+                ShellPermissionUtils.CHECK_MODE_ASSERT,
+                Car.PERMISSION_SPEED,
+                Car.PERMISSION_READ_PROPERTY_VENDOR_STATUS);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_CAR_PROPERTY_STATUS_DETAILED_NOT_AVAILABLE)
+    @ApiTest(apis = {"android.car.hardware.CarPropertyValue#getPropertyVendorStatus"})
+    @Test
+    public void testGetPropertyVendorStatus_withoutPermission_throwsException() throws Exception {
+        runWithShellPermissionIdentity(
+                () -> {
+                    var carPropertyValues = getVehicleSpeedValuesWithSubscription();
+
+                    for (CarPropertyValue carPropertyValue : carPropertyValues) {
+                        assertThrows(
+                                SecurityException.class,
+                                () -> carPropertyValue.getPropertyVendorStatus());
+                    }
+                },
+                ShellPermissionUtils.CHECK_MODE_ASSERT,
+                // No PERMISSION_READ_PROPERTY_VENDOR_STATUS
+                Car.PERMISSION_SPEED);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_CAR_PROPERTY_STATUS_DETAILED_NOT_AVAILABLE)
+    @ApiTest(apis = {"android.car.hardware.CarPropertyValue#getPropertyVendorStatus"})
+    @Test
+    public void testGetPropertyVendorStatus_withoutPermission_statusFiltered() throws Exception {
+        runWithShellPermissionIdentity(
+                () -> {
+                    var carPropertyValues = getVehicleSpeedValuesWithSubscription();
+
+                    for (CarPropertyValue carPropertyValue : carPropertyValues) {
+                        var carPropertyValueWithPermission =
+                                carPropertyValue.cloneWithPermissionToReadPropertyVendorStatus();
+                        assertThat(carPropertyValueWithPermission.getPropertyVendorStatus())
+                                .isEqualTo(0);
+                    }
+                },
+                ShellPermissionUtils.CHECK_MODE_ASSERT,
+                // No PERMISSION_READ_PROPERTY_VENDOR_STATUS
+                Car.PERMISSION_SPEED);
+    }
+
+    private Set<CarPropertyValue<?>> getVehicleSpeedValuesWithSubscription() throws Exception {
+        // Permissions are checked at the first subscription, so we must get a new
+        // CarPropertyManager here.
+        Car car = Car.createCar(mContext);
+        CarPropertyManager carPropertyManager = car.getCarManager(CarPropertyManager.class);
+
+        int vehicleSpeed = VehiclePropertyIds.PERF_VEHICLE_SPEED;
+        CarPropertyEventCounter speedListener = new CarPropertyEventCounter();
+
+        // Disable VUR so that we can receive multiple events.
+        Subscription subscription =
+                new Subscription.Builder(vehicleSpeed)
+                        .setUpdateRateFastest()
+                        .setVariableUpdateRateEnabled(false)
+                        .build();
+
+        try {
+            carPropertyManager.subscribePropertyEvents(
+                    List.of(subscription), /* callbackExecutor= */ null, speedListener);
+
+            speedListener.assertOnChangeEventCalled();
+
+            return speedListener.getReceivedCarPropertyValues();
+        } finally {
+            carPropertyManager.unsubscribePropertyEvents(vehicleSpeed, speedListener);
+            car.disconnect();
+        }
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_CAR_PROPERTY_VENDOR_ERROR_CODE_PERMISSION)
+    @ApiTest(
+            apis = {
+                "android.car.hardware.property.CarInternalErrorException#getVendorErrorCode",
+                "android.car.hardware.property.PropertyNotAvailableException#getVendorErrorCode",
+            })
+    @Test
+    public void testGetVendorErrorCode_withPermission() throws Exception {
+        runWithShellPermissionIdentity(
+                () -> {
+                    for (int propertyId : mPropertyIds) {
+                        try {
+                            mCarPropertyManager.getProperty(propertyId, 0);
+                        } catch (CarInternalErrorException | PropertyNotAvailableException e) {
+                            int errorCode =
+                                    (e instanceof CarInternalErrorException)
+                                            ? ((CarInternalErrorException) e).getVendorErrorCode()
+                                            : ((PropertyNotAvailableException) e)
+                                                    .getVendorErrorCode();
+
+                            expectWithMessage(
+                                            "Vendor StatusCode %s is out of expected range [%s,"
+                                                    + " %s]",
+                                            errorCode,
+                                            VENDOR_ERROR_CODE_MINIMUM_VALUE,
+                                            VENDOR_ERROR_CODE_MAXIMUM_VALUE)
+                                    .that(errorCode)
+                                    .isIn(
+                                            Range.closed(
+                                                    VENDOR_ERROR_CODE_MINIMUM_VALUE,
+                                                    VENDOR_ERROR_CODE_MAXIMUM_VALUE));
+                        }
+                    }
+                },
+                ShellPermissionUtils.CHECK_MODE_ASSERT,
+                Car.PERMISSION_READ_PROPERTY_VENDOR_ERROR_CODE,
+                Car.PERMISSION_EXTERIOR_ENVIRONMENT,
+                Car.PERMISSION_POWERTRAIN,
+                Car.PERMISSION_SPEED);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_CAR_PROPERTY_VENDOR_ERROR_CODE_PERMISSION)
+    @ApiTest(
+            apis = {
+                "android.car.hardware.property.CarPropertyManager.PropertyAsyncError#"
+                        + "getVendorErrorCode"
+            })
+    @Test
+    public void testGetVendorErrorCodeAsync_withPermission() throws Exception {
+        runWithShellPermissionIdentity(
+                () -> {
+                    List<CarPropertyManager.PropertyAsyncError> propertyAsyncErrors =
+                            getPropertyAsyncErrors(mPropertyIds);
+                    for (CarPropertyManager.PropertyAsyncError asyncError : propertyAsyncErrors) {
+                        int errorCode = asyncError.getVendorErrorCode();
+
+                        expectWithMessage(
+                                        "Vendor StatusCode %s is out of expected range [%s, %s]",
+                                        errorCode,
+                                        VENDOR_ERROR_CODE_MINIMUM_VALUE,
+                                        VENDOR_ERROR_CODE_MAXIMUM_VALUE)
+                                .that(errorCode)
+                                .isIn(
+                                        Range.closed(
+                                                VENDOR_ERROR_CODE_MINIMUM_VALUE,
+                                                VENDOR_ERROR_CODE_MAXIMUM_VALUE));
+                    }
+                },
+                ShellPermissionUtils.CHECK_MODE_ASSERT,
+                Car.PERMISSION_READ_PROPERTY_VENDOR_ERROR_CODE,
+                Car.PERMISSION_EXTERIOR_ENVIRONMENT,
+                Car.PERMISSION_POWERTRAIN,
+                Car.PERMISSION_SPEED);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_CAR_PROPERTY_VENDOR_ERROR_CODE_PERMISSION)
+    @ApiTest(
+            apis = {
+                "android.car.hardware.property.CarInternalErrorException#getVendorErrorCode",
+                "android.car.hardware.property.PropertyNotAvailableException#getVendorErrorCode",
+            })
+    @Test
+    public void testGetVendorErrorCode_withoutPermission_throwsException() throws Exception {
+        runWithShellPermissionIdentity(
+                () -> {
+                    for (int propertyId : mPropertyIds) {
+                        try {
+                            mCarPropertyManager.getProperty(propertyId, 0);
+                        } catch (CarInternalErrorException e) {
+                            assertThrows(SecurityException.class, e::getVendorErrorCode);
+                        } catch (PropertyNotAvailableException e) {
+                            assertThrows(SecurityException.class, e::getVendorErrorCode);
+                        }
+                    }
+                },
+                ShellPermissionUtils.CHECK_MODE_ASSERT,
+                // No PERMISSION_READ_PROPERTY_VENDOR_ERROR_CODE
+                Car.PERMISSION_EXTERIOR_ENVIRONMENT,
+                Car.PERMISSION_POWERTRAIN,
+                Car.PERMISSION_SPEED);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_CAR_PROPERTY_VENDOR_ERROR_CODE_PERMISSION)
+    @ApiTest(
+            apis = {
+                "android.car.hardware.property.CarPropertyManager.PropertyAsyncError#"
+                        + "getVendorErrorCode"
+            })
+    @Test
+    public void testGetVendorErrorCodeAsync_withoutPermission_throwsException() throws Exception {
+        runWithShellPermissionIdentity(
+                () -> {
+                    List<CarPropertyManager.PropertyAsyncError> propertyAsyncErrors =
+                            getPropertyAsyncErrors(mPropertyIds);
+                    for (CarPropertyManager.PropertyAsyncError asyncError : propertyAsyncErrors) {
+                        assertThrows(SecurityException.class, asyncError::getVendorErrorCode);
+                    }
+                },
+                ShellPermissionUtils.CHECK_MODE_ASSERT,
+                // No PERMISSION_READ_PROPERTY_VENDOR_ERROR_CODE
+                Car.PERMISSION_EXTERIOR_ENVIRONMENT,
+                Car.PERMISSION_POWERTRAIN,
+                Car.PERMISSION_SPEED);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_CAR_PROPERTY_VENDOR_ERROR_CODE_PERMISSION)
+    @ApiTest(
+            apis = {
+                "android.car.hardware.property.CarInternalErrorException#getVendorErrorCode",
+                "android.car.hardware.property.PropertyNotAvailableException#getVendorErrorCode",
+            })
+    @Test
+    public void testGetVendorErrorCode_withoutPermission_errorCodeFiltered() throws Exception {
+        runWithShellPermissionIdentity(
+                () -> {
+                    // On targetSdkVersion < CINNAMON_BUN, getVendorErrorCode will not throw a
+                    // SecurityException and will return the filtered error code.
+                    runWithTargetSdkVersion(
+                            Build.VERSION_CODES.BAKLAVA,
+                            () -> {
+                                for (int propertyId : mPropertyIds) {
+                                    try {
+                                        mCarPropertyManager.getProperty(propertyId, 0);
+                                    } catch (CarInternalErrorException
+                                            | PropertyNotAvailableException e) {
+                                        int errorCode =
+                                                (e instanceof CarInternalErrorException)
+                                                        ? ((CarInternalErrorException) e)
+                                                                .getVendorErrorCode()
+                                                        : ((PropertyNotAvailableException) e)
+                                                                .getVendorErrorCode();
+
+                                        expectWithMessage(
+                                                        "Vendor StatusCode %s must be %s",
+                                                        errorCode, VENDOR_ERROR_CODE_MINIMUM_VALUE)
+                                                .that(errorCode)
+                                                .isEqualTo(VENDOR_ERROR_CODE_MINIMUM_VALUE);
+                                    }
+                                }
+                            });
+                },
+                ShellPermissionUtils.CHECK_MODE_ASSERT,
+                // No PERMISSION_READ_PROPERTY_VENDOR_ERROR_CODE
+                Car.PERMISSION_EXTERIOR_ENVIRONMENT,
+                Car.PERMISSION_POWERTRAIN,
+                Car.PERMISSION_SPEED);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_CAR_PROPERTY_VENDOR_ERROR_CODE_PERMISSION)
+    @ApiTest(
+            apis = {
+                "android.car.hardware.property.CarPropertyManager.PropertyAsyncError#"
+                        + "getVendorErrorCode"
+            })
+    @Test
+    public void testGetVendorErrorCodeAsync_withoutPermission_errorCodeFiltered() throws Exception {
+        runWithShellPermissionIdentity(
+                () -> {
+                    // On targetSdkVersion < CINNAMON_BUN, getVendorErrorCode will not throw a
+                    // SecurityException and will return the filtered error code.
+                    runWithTargetSdkVersion(
+                            Build.VERSION_CODES.BAKLAVA,
+                            () -> {
+                                List<CarPropertyManager.PropertyAsyncError> propertyAsyncErrors =
+                                        getPropertyAsyncErrors(mPropertyIds);
+                                for (CarPropertyManager.PropertyAsyncError asyncError :
+                                        propertyAsyncErrors) {
+                                    int errorCode = asyncError.getVendorErrorCode();
+
+                                    expectWithMessage(
+                                                    "Vendor StatusCode %s must be %s",
+                                                    errorCode, VENDOR_ERROR_CODE_MINIMUM_VALUE)
+                                            .that(errorCode)
+                                            .isEqualTo(VENDOR_ERROR_CODE_MINIMUM_VALUE);
+                                }
+                            });
+                },
+                ShellPermissionUtils.CHECK_MODE_ASSERT,
+                // No PERMISSION_READ_PROPERTY_VENDOR_ERROR_CODE
+                Car.PERMISSION_EXTERIOR_ENVIRONMENT,
+                Car.PERMISSION_POWERTRAIN,
+                Car.PERMISSION_SPEED);
+    }
+
+    private List<CarPropertyManager.PropertyAsyncError> getPropertyAsyncErrors(
+            Set<Integer> propertyIds) throws Exception {
+        Set<Integer> pendingRequests = new ArraySet<>();
+        List<CarPropertyManager.GetPropertyRequest> getPropertyRequests = new ArrayList<>();
+        for (int propertyId : propertyIds) {
+            CarPropertyManager.GetPropertyRequest gpr =
+                    mCarPropertyManager.generateGetPropertyRequest(propertyId, 0);
+            getPropertyRequests.add(gpr);
+            pendingRequests.add(gpr.getRequestId());
+        }
+
+        TestPropertyAsyncCallback testGetPropertyAsyncCallback =
+                new TestPropertyAsyncCallback(pendingRequests);
+        try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
+            mCarPropertyManager.getPropertiesAsync(
+                    getPropertyRequests,
+                    /* cancellationSignal= */ null,
+                    executor,
+                    testGetPropertyAsyncCallback);
+            testGetPropertyAsyncCallback.waitAndFinish();
+        }
+
+        return testGetPropertyAsyncCallback.getAsyncErrorList();
     }
 
     @ApiTest(
@@ -6080,8 +3824,8 @@ public final class CarPropertyManagerTest extends AbstractCarTestCase {
             int areaId,
             VehiclePropertyVerifier<?> verifier,
             Class<T> propertyType) {
-        Collection<T> possibleValues = (Collection<T>) verifier.getPossibleValues(areaId);
-        if (possibleValues == null || possibleValues.isEmpty()) {
+        List<T> possibleValues = (List<T>) verifier.getPossibleValues(areaId);
+        if (possibleValues.isEmpty()) {
             Log.w(
                     TAG,
                     "we can't find possible values to set for property: "
@@ -6513,5 +4257,22 @@ public final class CarPropertyManagerTest extends AbstractCarTestCase {
 
     private static boolean isSystemProperty(int propertyId) {
         return (propertyId & VEHICLE_PROPERTY_GROUP_MASK) == VEHICLE_PROPERTY_GROUP_SYSTEM;
+    }
+
+    private void runWithTargetSdkVersion(int targetSdkVersion, ThrowingRunnable runnable) {
+        int currTargetSdkVersion = mContext.getApplicationInfo().targetSdkVersion;
+        mContext.getApplicationInfo().targetSdkVersion = targetSdkVersion;
+        // The targetSdkVersion is passed in the constructor, so we must get a new
+        // CarPropertyManager here.
+        Car car = Car.createCar(mContext);
+        mCarPropertyManager = car.getCarManager(CarPropertyManager.class);
+        try {
+            runnable.run();
+        } catch (Exception e) {
+            throw new RuntimeException("Caught exception", e);
+        } finally {
+            car.disconnect();
+            mContext.getApplicationInfo().targetSdkVersion = currTargetSdkVersion;
+        }
     }
 }

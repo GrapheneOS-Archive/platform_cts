@@ -46,12 +46,9 @@ public final class ShellCommandUtils {
         return "ime reset --user all";
     }
 
-
     /** Command to install an existing package for another user. */
-    public static String installExistingPackageAsUser(String packageName, int userId,
-            boolean instant) {
-        return "pm install-existing --wait --user " + userId + (instant ? " --instant "
-                : " --full ") + packageName;
+    public static String installExistingPackageAsUser(String packageName, int userId) {
+        return "pm install-existing --wait --user " + userId + " --full " + packageName;
     }
 
     /** Command to turn on the display (if it's sleeping). */
@@ -80,12 +77,9 @@ public final class ShellCommandUtils {
     }
 
     /** Command to install existing app to another user. */
-    public static String installExisting(String packageName, int userId, boolean instant) {
+    public static String installExisting(String packageName, int userId) {
         final StringBuilder sb = new StringBuilder("cmd package install-existing");
         sb.append(" --user ").append(userId);
-        if (instant) {
-            sb.append(" --instant");
-        }
         sb.append(" ").append(packageName);
         return sb.toString();
     }

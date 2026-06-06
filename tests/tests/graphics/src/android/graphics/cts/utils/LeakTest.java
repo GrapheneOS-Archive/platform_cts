@@ -20,13 +20,23 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.fail;
 
 import android.os.Debug;
+import android.system.ErrnoException;
+import android.system.Os;
 import android.system.SystemCleaner;
+import android.util.Log;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.time.Instant;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 public class LeakTest {
+    private static final String TAG = "LeakTest";
+
     private static File sProcSelfFd = new File("/proc/self/fd");
 
     private static void runGcAndFinalizersSync() {
@@ -58,6 +68,34 @@ public class LeakTest {
         return sProcSelfFd.listFiles().length;
     }
 
+    private static void dumpFdsCreatedSince(Instant testStartTime) {
+        for (File file : sProcSelfFd.listFiles()) {
+            Path path = file.toPath();
+            BasicFileAttributes attributes;
+            try {
+                attributes = Files.readAttributes(path, BasicFileAttributes.class);
+            } catch (IOException e) {
+                continue;
+            }
+
+            if (attributes.creationTime().toInstant().isBefore(testStartTime)) {
+                continue;
+            }
+
+            try {
+                String name = Os.readlink(path.toString());
+                Log.w(TAG, String.format("New FD after test. fd=%s name=%s", file.getName(), name));
+            } catch (ErrnoException e) {
+                Log.w(
+                        TAG,
+                        String.format(
+                                "New FD after test. fd=%s name=<unknown/missing>. Error when "
+                                        + "reading: %s",
+                                file.getName(), e.getMessage()));
+            }
+        }
+    }
+
     private static boolean isMaybeLeaking(int byteLimit,
             Debug.MemoryInfo start, Debug.MemoryInfo end) {
         Debug.getMemoryInfo(end);
@@ -87,6 +125,7 @@ public class LeakTest {
             test.run();
         }
 
+        Instant testStartTime = Instant.now();
         int runAttempt = 1;
 
         // Now run the test
@@ -118,6 +157,7 @@ public class LeakTest {
                 }
                 final int curFdCount = getFdCount();
                 if (curFdCount - fdCount > 10) {
+                    dumpFdsCreatedSince(testStartTime);
                     fail(String.format("FDs leaked. Expected=%d, current=%d, iteration=%d",
                             fdCount, curFdCount, i));
                 }
@@ -126,6 +166,7 @@ public class LeakTest {
         runGcAndFinalizersSync();
         final int curFdCount = getFdCount();
         if (curFdCount - fdCount > 10) {
+            dumpFdsCreatedSince(testStartTime);
             fail(String.format("FDs leaked. Expected=%d, current=%d", fdCount, curFdCount));
         }
     }

@@ -34,9 +34,12 @@ import android.net.Uri;
 import android.os.Build;
 import android.telephony.AccessNetworkConstants;
 import android.telephony.NetworkRegistrationInfo;
+import android.telephony.PreciseDataConnectionState;
 import android.telephony.ServiceState;
 import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
+import android.telephony.TelephonyCallback;
+import android.telephony.TelephonyManager;
 import android.util.Log;
 
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -52,6 +55,7 @@ import org.junit.Test;
 
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 
 /** Test MockModemService interfaces. */
@@ -147,6 +151,22 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
         public void onLinkPropertiesChanged(Network network, LinkProperties linkProperties) {}
     }
 
+    private PreciseDataConnectionStateListener mPreciseDataConnectionStateCallback;
+    private PreciseDataConnectionState mPreciseDataConnectionState;
+    private final Object mLock = new Object();
+    private final Executor mSimpleExecutor = Runnable::run;
+
+    private class PreciseDataConnectionStateListener extends TelephonyCallback
+            implements TelephonyCallback.PreciseDataConnectionStateListener {
+        @Override
+        public void onPreciseDataConnectionStateChanged(PreciseDataConnectionState state) {
+            synchronized (mLock) {
+                mPreciseDataConnectionState = state;
+                mLock.notify();
+            }
+        }
+    }
+
     @BeforeClass
     @SuppressWarnings("StaticAssignmentOfThrowable")
     public static void beforeAllTests() throws Exception {
@@ -197,18 +217,22 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
 
     @AfterClass
     public static void afterAllTests() throws Exception {
+        if (sInitError != null) {
+            return;
+        }
         MockModemTestBase.afterAllTestsBase();
     }
 
     @Before
-    public void beforeTest() {
+    public void beforeTest() throws Exception {
         super.beforeTest();
         if (sInitError != null) throw sInitError;
+        assumeTrue("MockModemManager is null", sMockModemManager != null);
         registerNetworkCallback();
     }
 
     @After
-    public void afterTest() {
+    public void afterTest() throws Exception {
         super.afterTest();
         // unregister the network call back
         unregisterNetworkCallback();
@@ -278,11 +302,11 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
                 .adoptShellPermissionIdentity("android.permission.READ_PHONE_STATE");
 
         ServiceState ss = sTelephonyManager.getServiceState();
-        assertNotNull(ss);
+        assertNotNull("ServiceState should not be null", ss);
 
         NetworkRegistrationInfo nri =
                 ss.getNetworkRegistrationInfo(domain, AccessNetworkConstants.TRANSPORT_TYPE_WWAN);
-        assertNotNull(nri);
+        assertNotNull("NetworkRegistrationInfo should not be null", nri);
 
         reg = nri.getRegistrationState();
         Log.d(TAG, "SS: " + nri.registrationStateToString(reg));
@@ -341,8 +365,8 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
             })
     public void testNetworkValidated() throws Throwable {
         Log.d(TAG, "ConnectivityManagerTestOnMockModem#testNetworkValidated");
-        assumeTrue(hasApns(MCC_MNC_TWN_CHT));
-        assumeTrue(isSimHotSwapCapable());
+        assumeTrue("Device does not have APNs for CHT", hasApns(MCC_MNC_TWN_CHT));
+        assumeTrue("Device does not support SIM hot-swap", isSimHotSwapCapable());
 
         int slotId = 0;
 
@@ -373,12 +397,12 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
 
         // make sure the network is available
         sNetworkCallback.awaitNetwork();
-        assertTrue(getNetworkOnAvailable());
+        assertTrue("Network should be available", getNetworkOnAvailable());
 
         // make sure the network is validated
         sConnectivityManager.reportNetworkConnectivity(getDefaultNetwork(), false);
         waitForExpectedValidationState(true, TIMEOUT_NETWORK_VALIDATION);
-        assertTrue(getNetworkValidated());
+        assertTrue("Network should be validated", getNetworkValidated());
 
         // Leave Service
         Log.d(TAG, "testNetworkValidated: Leave Service");
@@ -413,9 +437,9 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
     @Test
     public void testDDSChange() throws Throwable {
         Log.d(TAG, "ConnectivityManagerTestOnMockModem#testDDSChange");
-        assumeTrue("Skip test: Not test on single SIM device", sIsMultiSimDevice);
-        assumeTrue(hasApns(MCC_MNC_TWN_CHT));
-        assumeTrue(hasApns(MCC_MNC_TWN_FET));
+        assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
+        assumeTrue("Device does not have APNs for CHT", hasApns(MCC_MNC_TWN_CHT));
+        assumeTrue("Device does not have APNs for FET", hasApns(MCC_MNC_TWN_FET));
 
         int slotId_0 = 0;
         int slotId_1 = 1;
@@ -457,7 +481,7 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
             // make sure the network is available
             sNetworkCallback.awaitNetwork();
             Log.d(TAG, "Check Data : " + getNetworkOnAvailable());
-            assertTrue(getNetworkOnAvailable());
+            assertTrue("Network should be available", getNetworkOnAvailable());
         }
 
         // Leave Service
@@ -471,6 +495,136 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
 
         waitForNullActiveNetwork(TIMEOUT_ACTIVATE_NETWORK);
         assertNull(sConnectivityManager.getActiveNetwork());
+    }
+
+    @Test
+    public void testExplicitDisconnect() throws Throwable {
+        int slotId_0 = 0;
+        assumeTrue("Device does not have APNs for CHT", hasApns(MCC_MNC_TWN_CHT));
+        try {
+            mPreciseDataConnectionStateCallback = new PreciseDataConnectionStateListener();
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    sTelephonyManager,
+                    (tm) ->
+                            tm.registerTelephonyCallback(
+                                    mSimpleExecutor, mPreciseDataConnectionStateCallback));
+            // Insert a SIM
+            sMockModemManager.insertSimCard(slotId_0, MOCK_SIM_PROFILE_ID_TWN_CHT);
+            // Enter Service
+            Log.d(TAG, "testExplicitDisconnectBehavior: Enter Service");
+            sMockModemManager.changeNetworkService(slotId_0, MOCK_SIM_PROFILE_ID_TWN_CHT, true);
+
+            // Get the list of available subscriptions
+            List<SubscriptionInfo> subscriptionInfoList =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            sSubscriptionManager, (sm) -> sm.getActiveSubscriptionInfoList());
+
+            Log.d(TAG, "subscriptionInfoList: " + subscriptionInfoList);
+
+            // Loop through the subscriptions to get the phone id
+            // Set the data enable by phone id
+            for (SubscriptionInfo subscriptionInfo : subscriptionInfoList) {
+                InstrumentationRegistry.getInstrumentation()
+                        .getUiAutomation()
+                        .adoptShellPermissionIdentity("android.permission.MODIFY_PHONE_STATE");
+                int slotId = subscriptionInfo.getSimSlotIndex();
+                if (slotId == slotId_0) {
+                    sSubscriptionManager.setDefaultDataSubId(subscriptionInfo.getSubscriptionId());
+                    sTelephonyManager.setDataEnabled(subscriptionInfo.getSubscriptionId(), true);
+                    Log.d(TAG, "Set Data on slot: " + slotId);
+                }
+            }
+
+            sNetworkCallback.awaitNetwork();
+            assertTrue("Network should be available", getNetworkOnAvailable());
+            assertTrue(
+                    "Network should be connected",
+                    mPreciseDataConnectionState.getState() == TelephonyManager.DATA_CONNECTED);
+            Log.d(TAG, "testExplicitDisconnectBehavior: Leave Service");
+            sMockModemManager.changeNetworkService(slotId_0, MOCK_SIM_PROFILE_ID_TWN_CHT, false);
+
+            sMockModemManager.removeSimCard(slotId_0);
+
+            waitForNullActiveNetwork(TIMEOUT_ACTIVATE_NETWORK);
+            assertNull("Active network should be null", sConnectivityManager.getActiveNetwork());
+            assertTrue(
+                    "Network should be connected",
+                    mPreciseDataConnectionState.getState() == TelephonyManager.DATA_DISCONNECTED);
+        } finally {
+            if (sMockModemManager != null && sMockModemManager.isSimCardPresent(slotId_0)) {
+                sMockModemManager.removeSimCard(slotId_0);
+            }
+            if (mPreciseDataConnectionStateCallback != null) {
+                sTelephonyManager.unregisterTelephonyCallback(mPreciseDataConnectionStateCallback);
+            }
+        }
+    }
+
+    @Test
+    public void testExplicitDisconnectWithOldHAL() throws Throwable {
+        int slotId_0 = 0;
+        assumeTrue("Device does not have APNs for CHT", hasApns(MCC_MNC_TWN_CHT));
+        try {
+            mPreciseDataConnectionStateCallback = new PreciseDataConnectionStateListener();
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    sTelephonyManager,
+                    (tm) ->
+                            tm.registerTelephonyCallback(
+                                    mSimpleExecutor, mPreciseDataConnectionStateCallback));
+            sMockModemManager.setUseNewHalDataCallListChanged(slotId_0, false);
+            // Insert a SIM
+            sMockModemManager.insertSimCard(slotId_0, MOCK_SIM_PROFILE_ID_TWN_CHT);
+            // Enter Service
+            Log.d(TAG, "testExplicitDisconnectWithOldHAL: Enter Service");
+            sMockModemManager.changeNetworkService(slotId_0, MOCK_SIM_PROFILE_ID_TWN_CHT, true);
+
+            // Get the list of available subscriptions
+            List<SubscriptionInfo> subscriptionInfoList =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            sSubscriptionManager, (sm) -> sm.getActiveSubscriptionInfoList());
+
+            Log.d(TAG, "testExplicitDisconnectWithOldHAL: " + subscriptionInfoList);
+
+            // Loop through the subscriptions to get the phone id
+            // Set the data enable by phone id
+            for (SubscriptionInfo subscriptionInfo : subscriptionInfoList) {
+                InstrumentationRegistry.getInstrumentation()
+                        .getUiAutomation()
+                        .adoptShellPermissionIdentity("android.permission.MODIFY_PHONE_STATE");
+                int slotId = subscriptionInfo.getSimSlotIndex();
+                if (slotId == slotId_0) {
+                    sSubscriptionManager.setDefaultDataSubId(subscriptionInfo.getSubscriptionId());
+                    sTelephonyManager.setDataEnabled(subscriptionInfo.getSubscriptionId(), true);
+                    Log.d(TAG, "Set Data on slot: " + slotId);
+                }
+            }
+
+            sNetworkCallback.awaitNetwork();
+            assertTrue("Network should be available", getNetworkOnAvailable());
+            assertTrue(
+                    "Network should be connected",
+                    mPreciseDataConnectionState.getState() == TelephonyManager.DATA_CONNECTED);
+            Log.d(TAG, "testExplicitDisconnectBehavior: Leave Service");
+            sMockModemManager.changeNetworkService(slotId_0, MOCK_SIM_PROFILE_ID_TWN_CHT, false);
+
+            sMockModemManager.removeSimCard(slotId_0);
+
+            waitForNullActiveNetwork(TIMEOUT_ACTIVATE_NETWORK);
+            assertNull("Active network should be null", sConnectivityManager.getActiveNetwork());
+            assertTrue(
+                    "Network should not be connected",
+                    mPreciseDataConnectionState.getState() == TelephonyManager.DATA_DISCONNECTED);
+        } finally {
+            if (sMockModemManager != null) {
+                sMockModemManager.setUseNewHalDataCallListChanged(slotId_0, true);
+                if (sMockModemManager.isSimCardPresent(slotId_0)) {
+                    sMockModemManager.removeSimCard(slotId_0);
+                }
+            }
+            if (mPreciseDataConnectionStateCallback != null) {
+                sTelephonyManager.unregisterTelephonyCallback(mPreciseDataConnectionStateCallback);
+            }
+        }
     }
 
     private static void waitForNullActiveNetwork(long timeout)
@@ -489,4 +643,3 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
         }
     }
 }
-

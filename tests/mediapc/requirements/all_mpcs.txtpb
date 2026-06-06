@@ -12,6 +12,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: RequirementList
-all_mpcs: [30, 31, 33, 34, 35, 37]
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
+all_mpcs: [
+  1,
+  10,
+  20,
+  30,
+  31,
+  33,
+  34,
+  35,
+  37
+]

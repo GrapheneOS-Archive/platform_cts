@@ -54,10 +54,12 @@ import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
 import android.telecom.cts.apps.AvailableEndpointsTransaction;
 import android.telecom.cts.apps.BooleanTransaction;
+import android.telecom.cts.apps.CallControlExtras;
 import android.telecom.cts.apps.CallEndpointTransaction;
 import android.telecom.cts.apps.CallExceptionTransaction;
 import android.telecom.cts.apps.IAppControl;
 import android.telecom.cts.apps.IRemoteOperationConsumer;
+import android.telecom.cts.apps.IntegerTransaction;
 import android.telecom.cts.apps.LatchedEndpointOutcomeReceiver;
 import android.telecom.cts.apps.ManagedConnection;
 import android.telecom.cts.apps.NoDataTransaction;
@@ -69,15 +71,16 @@ import android.util.Log;
 
 import androidx.annotation.Nullable;
 
-import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 
 public class ManagedAppControl extends Service {
     private static final String TAG = ManagedAppControl.class.getSimpleName();
     private static final String CLASS_NAME = ManagedAppControl.class.getCanonicalName();
     private static final String PACKAGE_NAME = ManagedAppControl.class.getPackageName();
-    private final HashMap<String, ManagedConnection> mIdToConnection = new HashMap<>();
+    private final Map<String, ManagedConnection> mIdToConnection = new ConcurrentHashMap<>();
     private boolean mIsBound = false;
     private TelecomManager mTelecomManager = null;
 
@@ -127,9 +130,18 @@ public class ManagedAppControl extends Service {
                 }
 
                 @Override
-                public NoDataTransaction addFailedCall(CallAttributes callAttributes) {
+                public NoDataTransaction addFailedCall(
+                        CallAttributes callAttributes, Bundle extras) {
                     Log.i(TAG, "addFailedCall: enter");
                     try {
+                        // Sets the disconnect cause of the connection to force disconnect.
+                        if (extras != null
+                                && extras.containsKey(
+                                        ManagedConnectionService.FORCE_DISCONNECT_CAUSE_KEY)) {
+                            ManagedConnectionService.setForceConnectionFailureCause(
+                                    extras.getInt(
+                                            ManagedConnectionService.FORCE_DISCONNECT_CAUSE_KEY));
+                        }
                         List<String> stackTrace =
                                 createStackTraceList(
                                         CLASS_NAME + ".addCall(" + callAttributes + ")");
@@ -278,10 +290,12 @@ public class ManagedAppControl extends Service {
                                 });
                     }
                     mIdToConnection.put(id, connection);
+                    Log.i(TAG, "trackConnection: successfully mapped id " + id);
                     // Reset the connection fields/latches so that they can properly be
                     // tested when referenced
                     resetConnectionFields();
                 }
+
                 @Override
                 public CallExceptionTransaction transitionCallStateTo(
                         String id, int state, boolean expectSuccess, Bundle extras) {
@@ -303,6 +317,12 @@ public class ManagedAppControl extends Service {
                                 Log.i(TAG, "transitionCallStateTo: setRinging");
                             }
                             case STATE_ACTIVE -> {
+                                for (ManagedConnection c : mIdToConnection.values()) {
+                                    if (c != connection
+                                            && c.getState() == Connection.STATE_ACTIVE) {
+                                        c.setCallToInactive();
+                                    }
+                                }
                                 connection.setCallToActive();
                                 Log.i(TAG, "transitionCallStateTo: setActive");
                             }
@@ -311,18 +331,24 @@ public class ManagedAppControl extends Service {
                                 Log.i(TAG, "transitionCallStateTo: setOnHold");
                             }
                             case STATE_DISCONNECTED -> {
-                                connection.setCallToDisconnected(getApplicationContext());
+                                if (CallControlExtras.hasDisconnectCauseExtra(extras)) {
+                                    connection.setCallToDisconnected(
+                                            getApplicationContext(),
+                                            CallControlExtras.getDisconnectCauseFromExtras(extras));
+                                } else {
+                                    connection.setCallToDisconnected(getApplicationContext());
+                                }
                                 Log.i(TAG, "transitionCallStateTo: setDisconnected");
                                 mIdToConnection.remove(id);
                             }
                             case STATE_AUDIO_PROCESSING -> {
-                              connection.setCallToAudioProcessing(
-                                  extras.getInt(EXTRA_TELECOM_AUDIO_PROCESSING_USE_CASE));
-                              Log.i(TAG, "transitionCallStateTo: setAudioProcessing");
+                                connection.setCallToAudioProcessing(
+                                        extras.getInt(EXTRA_TELECOM_AUDIO_PROCESSING_USE_CASE));
+                                Log.i(TAG, "transitionCallStateTo: setAudioProcessing");
                             }
                             case STATE_SIMULATED_RINGING -> {
-                              connection.setCallToSimulatedRinging();
-                              Log.i(TAG, "transitionCallStateTo: setSimulatedRinging");
+                                connection.setCallToSimulatedRinging();
+                                Log.i(TAG, "transitionCallStateTo: setSimulatedRinging");
                             }
                         }
                         Log.i(TAG, "transitionCallStateTo: done");
@@ -372,18 +398,27 @@ public class ManagedAppControl extends Service {
 
                 @Override
                 public NoDataTransaction setConnectionProperties(String callId, int properties) {
-                  Log.i(TAG, "setConnectionProperties: callId=" + callId + ", properties="
-                      + Connection.propertiesToString(properties));
-                  try {
-                    List<String> stackTrace = createStackTraceList(
-                        CLASS_NAME + ".setConnectionProperties(" + callId + ", " + properties
-                            + ")");
-                    ManagedConnection connection = getConnectionOrThrow(callId, stackTrace);
-                    connection.updateConnectionProperties(properties);
-                    return new NoDataTransaction(TestAppTransaction.Success);
-                  } catch (TestAppException e) {
-                    return new NoDataTransaction(TestAppTransaction.Failure, e);
-                  }
+                    Log.i(
+                            TAG,
+                            "setConnectionProperties: callId="
+                                    + callId
+                                    + ", properties="
+                                    + Connection.propertiesToString(properties));
+                    try {
+                        List<String> stackTrace =
+                                createStackTraceList(
+                                        CLASS_NAME
+                                                + ".setConnectionProperties("
+                                                + callId
+                                                + ", "
+                                                + properties
+                                                + ")");
+                        ManagedConnection connection = getConnectionOrThrow(callId, stackTrace);
+                        connection.updateConnectionProperties(properties);
+                        return new NoDataTransaction(TestAppTransaction.Success);
+                    } catch (TestAppException e) {
+                        return new NoDataTransaction(TestAppTransaction.Failure, e);
+                    }
                 }
 
                 @Override
@@ -600,6 +635,21 @@ public class ManagedAppControl extends Service {
                 }
 
                 @Override
+                public IntegerTransaction getAudioProcessingUseCase(String callId) {
+                    List<String> stackTrace =
+                            createStackTraceList(
+                                    CLASS_NAME + ".getAudioProcessingUseCase(" + (callId) + ")");
+                    try {
+                        ManagedConnection connection = getConnectionOrThrow(callId, stackTrace);
+                        int audioProcessingUseCase = connection.getAudioProcessingUseCase();
+                        return new IntegerTransaction(
+                                TestAppTransaction.Success, audioProcessingUseCase);
+                    } catch (TestAppException e) {
+                        return new IntegerTransaction(TestAppTransaction.Failure, e);
+                    }
+                }
+
+                @Override
                 public void cleanup() {
                     cleanupImplementation();
                 }
@@ -652,5 +702,6 @@ public class ManagedAppControl extends Service {
         ManagedConnectionService.sCreateIncomingConnectionLatch = new CountDownLatch(1);
         ManagedConnectionService.sLastFailedRequest = null;
         ManagedConnectionService.sLastConnection = null;
+        ManagedConnectionService.resetForceConnectionFailureCause();
     }
 }

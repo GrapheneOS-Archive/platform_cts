@@ -52,11 +52,11 @@ public class SetFrameRateTest {
 
     @Rule
     public final AdoptShellPermissionsRule mShellPermissionsRule =
-            new AdoptShellPermissionsRule(getInstrumentation().getUiAutomation(),
+            new AdoptShellPermissionsRule(
+                    getInstrumentation().getUiAutomation(),
                     Manifest.permission.HDMI_CEC,
                     Manifest.permission.OVERRIDE_DISPLAY_MODE_REQUESTS,
-                    Manifest.permission.MODIFY_REFRESH_RATE_SWITCHING_TYPE,
-                    Manifest.permission.START_ACTIVITIES_FROM_SDK_SANDBOX);
+                    Manifest.permission.MODIFY_REFRESH_RATE_SWITCHING_TYPE);
 
     private DisplayManager mDisplayManager;
     private int mInitialRefreshRateSwitchingType;
@@ -123,9 +123,6 @@ public class SetFrameRateTest {
 
     @Test
     public void testAtLeast_Seamless() throws InterruptedException {
-        // Could not get CheckFlagsRule to work with AdoptShellPermissionsRule, so assumeTrue on the
-        // flag instead.
-        assumeTrue(com.android.graphics.surfaceflinger.flags.Flags.arrSetframerateGteEnum());
         FrameRateCtsActivity activity = mActivityRule.getActivity();
         activity.testFrameRateMatch(
                 Surface.FRAME_RATE_COMPATIBILITY_AT_LEAST,
@@ -135,9 +132,6 @@ public class SetFrameRateTest {
 
     @Test
     public void testAtLeast_NonSeamless() throws InterruptedException {
-        // Could not get CheckFlagsRule to work with AdoptShellPermissionsRule, so assumeTrue on the
-        // flag instead.
-        assumeTrue(com.android.graphics.surfaceflinger.flags.Flags.arrSetframerateGteEnum());
         FrameRateCtsActivity activity = mActivityRule.getActivity();
         activity.testFrameRateMatch(
                 Surface.FRAME_RATE_COMPATIBILITY_AT_LEAST, Surface.CHANGE_FRAME_RATE_ALWAYS, false);

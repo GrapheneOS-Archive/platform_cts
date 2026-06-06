@@ -25,10 +25,6 @@ cc_test_library {
         "android_virtualdevice_cts_sensor_util_NativeSensorTestActivity.cpp",
     ],
     include_dirs: [""],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     shared_libs: [
         "libandroid",
         "libbinder_ndk",

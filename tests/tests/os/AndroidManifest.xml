@@ -64,6 +64,7 @@
     <uses-permission android:name="android.os.cts.permission.TEST_GRANTED"/>
 
     <application android:usesCleartextTraffic="true"
+                 android:networkSecurityConfig="@xml/network_security_config"
                  android:requestLegacyExternalStorage="true"
                  android:manageSpaceActivity="android.os.cts.SimpleTestActivity">
         <activity android:name="android.os.cts.LaunchpadActivity"
@@ -74,15 +75,6 @@
         <activity android:name="android.os.cts.AliasActivityStub">
             <meta-data android:name="android.os.alias"
                  android:resource="@xml/alias"/>
-        </activity>
-
-        <activity android:name="android.os.cts.CountDownTimerTestStub"
-             android:label="CountDownTimerTestStub"
-             android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.FRAMEWORK_INSTRUMENTATION_TEST"/>
-            </intent-filter>
         </activity>
 
         <activity android:name="android.os.cts.SimpleTestActivity"

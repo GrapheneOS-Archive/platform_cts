@@ -16,110 +16,46 @@
 
 package com.android.bedstead.harrier;
 
-import com.android.bedstead.enterprise.annotations.RequireRunOnWorkProfile;
-import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser;
-import com.android.bedstead.multiuser.annotations.RequireRunOnAdditionalUser;
-import com.android.bedstead.multiuser.annotations.RequireRunOnVisibleBackgroundNonProfileUser;
-import com.android.bedstead.multiuser.annotations.meta.RequireRunOnProfileAnnotation;
-import com.android.bedstead.multiuser.annotations.meta.RequireRunOnUserAnnotation;
-import com.android.bedstead.nene.types.OptionalBoolean;
-
 import com.google.common.base.Equivalence;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 
 import org.junit.runners.model.FrameworkMethod;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 /** {@link FrameworkMethod} subclass which allows modifying the test name and annotations. */
 public final class BedsteadFrameworkMethod extends FrameworkMethod {
 
-    private final BedsteadJUnit4 mBedsteadJUnit4;
-    private final List<Annotation> mParameterizedAnnotations;
-    private final Map<Class<? extends Annotation>, Annotation> mAnnotationsMap =
-            new HashMap<>();
+    private final ImmutableList<Annotation> mParameterizedAnnotations;
+    private final Annotation[] mAnnotations;
+    private final ImmutableMap<Class<? extends Annotation>, Annotation> mAnnotationsMap;
     private final Equivalence<Iterable<Annotation>> equivalence =
             Equivalence.equals().pairwise(); // For element-wise comparison
 
-    private Annotation[] mAnnotations;
-
-    public BedsteadFrameworkMethod(BedsteadJUnit4 bedsteadJUnit4, Method method) {
-        this(bedsteadJUnit4, method, /* parameterizedAnnotations= */ new ArrayList<>());
+    private static ImmutableMap<Class<? extends Annotation>, Annotation> createAnnotationMap(
+            ImmutableList<Annotation> annotations) {
+        ImmutableMap.Builder<Class<? extends Annotation>, Annotation> mapBuilder =
+                ImmutableMap.builder();
+        annotations.stream()
+                .filter(it -> !(it instanceof DynamicParameterizedAnnotation))
+                .forEach(it -> mapBuilder.put(it.annotationType(), it));
+        return mapBuilder.buildKeepingLast();
     }
 
     public BedsteadFrameworkMethod(
-            BedsteadJUnit4 bedsteadJUnit4,
             Method method,
-            List<Annotation> parameterizedAnnotations) {
+            ImmutableList<Annotation> annotations,
+            ImmutableList<Annotation> parameterizedAnnotations) {
         super(method);
-        mBedsteadJUnit4 = bedsteadJUnit4;
         mParameterizedAnnotations = parameterizedAnnotations;
-
-        calculateAnnotations();
-    }
-
-    public List<Annotation> getParameterizedAnnotations() {
-        return mParameterizedAnnotations;
-    }
-
-    private void calculateAnnotations() {
-        List<Annotation> annotations =
-                getAnnotationWithReplacements(getDeclaringClass().getAnnotations());
-        annotations.addAll(getAnnotationWithReplacements(getMethod().getAnnotations()));
-
-        mBedsteadJUnit4.resolveRecursiveAnnotations(annotations, mParameterizedAnnotations);
-
-        boolean hasRequireRunOnAnnotation = false;
-
-        for (Annotation annotation : annotations) {
-            if (annotation instanceof RequireRunOnUserAnnotation
-                    || annotation instanceof RequireRunOnProfileAnnotation
-                    || annotation instanceof RequireRunOnInitialUser
-                    || annotation instanceof RequireRunOnAdditionalUser
-                    || annotation instanceof RequireRunOnVisibleBackgroundNonProfileUser
-                    || annotation instanceof RequireRunOnWorkProfile
-            ) {
-                hasRequireRunOnAnnotation = true;
-                break;
-            }
-        }
-
-        // If there is no RequireRunOn annotation, we'll add and resolve RequireRunOnInitialUser
-        if (!hasRequireRunOnAnnotation) {
-            annotations.addAll(
-                    BedsteadJUnit4.getReplacementAnnotations(
-                            mBedsteadJUnit4.getHarrierRule(),
-                            BedsteadJUnit4.requireRunOnInitialUser(
-                                    /* switchToUser= */ OptionalBoolean.ANY),
-                            /* parameterizedAnnotations= */ List.of()));
-        }
-
         mAnnotations = annotations.toArray(new Annotation[0]);
-
-        for (Annotation annotation : annotations) {
-            if (annotation instanceof DynamicParameterizedAnnotation) {
-                continue; // don't return this
-            }
-            mAnnotationsMap.put(annotation.annotationType(), annotation);
-        }
+        mAnnotationsMap = createAnnotationMap(annotations);
     }
 
-    private static List<Annotation> getAnnotationWithReplacements(Annotation[] sourceAnnotations) {
-        var annotations = new ArrayList<Annotation>();
-        for (Annotation annotation : sourceAnnotations) {
-            var replacements = BedsteadJUnit4.generateReplacementAnnotations(annotation);
-            if (replacements == null) {
-                annotations.add(annotation);
-            } else {
-                annotations.addAll(replacements);
-            }
-        }
-        annotations.sort(BedsteadJUnit4::annotationSorter);
-        return annotations;
+    public ImmutableList<Annotation> getParameterizedAnnotations() {
+        return mParameterizedAnnotations;
     }
 
     @Override
@@ -129,12 +65,16 @@ public final class BedsteadFrameworkMethod extends FrameworkMethod {
         }
         StringBuilder newMethodName = new StringBuilder(super.getName());
         for (Annotation annotation : mParameterizedAnnotations) {
-            newMethodName
-                    .append("[")
-                    .append(BedsteadJUnit4.getParameterName(annotation))
-                    .append("]");
+            newMethodName.append("[").append(getParameterName(annotation)).append("]");
         }
         return newMethodName.toString();
+    }
+
+    private String getParameterName(Annotation annotation) {
+        if (annotation instanceof DynamicParameterizedAnnotation) {
+            return ((DynamicParameterizedAnnotation) annotation).name();
+        }
+        return annotation.annotationType().getSimpleName();
     }
 
     @Override

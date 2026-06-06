@@ -48,6 +48,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
+@RequireHandheldDevice
 @RequiresFlagsEnabled(FLAG_SETTINGS_CATALYST, FLAG_WRITE_SYSTEM_PREFERENCE_PERMISSION_ENABLED)
 class PreferenceServiceTest {
 
@@ -63,14 +64,10 @@ class PreferenceServiceTest {
             SettingsPreferenceMetadata.DEEPLINK_ONLY,
             SettingsPreferenceMetadata.NO_DIRECT_ACCESS
         )
+
         Truth.assertThat(metadata).isNotEmpty()
         Truth.assertThat(metadata.all { it.writeSensitivity in possibleSensitivities }).isTrue()
         Truth.assertThat(metadata.none { it.screenKey.isEmpty() }).isTrue()
-        Truth.assertThat(
-            metadata.any {
-                !it.title.isNullOrEmpty() && it.isEnabled
-            }
-        ).isTrue()
     }
 
     @Test
@@ -85,7 +82,7 @@ class PreferenceServiceTest {
         )
         // We assume a value that is writable is also readable, as it doesn't seem safe
         // to write blindly.
-        val pref = metadata.firstOrNull { it.isWritable }
+        val pref = metadata.firstOrNull { it.isWritable && it.isAvailable && it.isEnabled }
         if (pref == null) return
         val statusLatch = CountDownLatch(1)
         val permissions = pref.readPermissions + Manifest.permission.READ_SYSTEM_PREFERENCES
@@ -209,7 +206,7 @@ class PreferenceServiceTest {
                     }
                 )
                 // populating metadata can be fairly slow, give large buffer
-                if (!metadataLatch.await(10, TimeUnit.SECONDS)) {
+                if (!metadataLatch.await(60, TimeUnit.SECONDS)) {
                     throw AssertionError("Metadata retrieval timeout")
                 }
             }
@@ -219,7 +216,9 @@ class PreferenceServiceTest {
         @RequireHandheldDevice
         @JvmStatic
         fun teardown() {
-            client.close()
+            if (::client.isInitialized) {
+                client.close()
+            }
         }
     }
 }

@@ -16,23 +16,42 @@
 
 package android.app.cts;
 
-import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
+import static android.app.cts.AppExitInfoConstants.EXIT_CODE;
+import static android.app.cts.AppExitInfoConstants.STUB_PACKAGE_NAME;
 
+import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
+import static com.android.cts.launcherapps.simpleapp.AnrWarningListenerService.CMD_ANR_WARNING_LISTENER;
+import static com.android.cts.launcherapps.simpleapp.AnrWarningListenerService.CMD_WINDOW_FOCUSED;
+import static com.android.cts.launcherapps.simpleapp.AnrWarningListenerService.KEY_ANR_DESCRIPTION;
+import static com.android.cts.launcherapps.simpleapp.AnrWarningListenerService.KEY_ANR_ID;
+import static com.android.cts.launcherapps.simpleapp.AnrWarningListenerService.KEY_ANR_TIMESTAMP;
+import static com.android.cts.launcherapps.simpleapp.AnrWarningListenerService.KEY_ANR_TYPE;
+import static com.android.cts.launcherapps.simpleapp.AnrWarningListenerService.KEY_ELAPSED_TIME_MS;
+import static com.android.cts.launcherapps.simpleapp.AnrWarningListenerService.KEY_TIMEOUT_MS;
+
+import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.Manifest;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.ActivityManager.RunningAppProcessInfo;
+import android.app.ActivityOptions;
+import android.app.AnrTypes;
 import android.app.ApplicationExitInfo;
+import android.app.ApplicationExitInfo.AnrInfo;
+import android.app.Flags;
 import android.app.Instrumentation;
+import android.app.WindowConfiguration;
 import android.app.stubs.shared.IHeartbeat;
 import android.app.tools.WatchUidRunner;
 import android.content.BroadcastReceiver;
@@ -44,15 +63,16 @@ import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.externalservice.common.RunningServiceInfo;
 import android.externalservice.common.ServiceMessages;
+import android.nativeservice.simple.ISimpleNativeService;
 import android.os.AsyncTask;
 import android.os.Binder;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.DropBoxManager;
-import android.os.Flags;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
+import android.os.InputConstants;
 import android.os.Looper;
 import android.os.Message;
 import android.os.Messenger;
@@ -67,6 +87,7 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings;
+import android.server.wm.ActivityManagerTestBase.DisableImmersiveModeConfirmationRule;
 import android.server.wm.settings.SettingsSession;
 import android.system.OsConstants;
 import android.text.TextUtils;
@@ -74,6 +95,7 @@ import android.util.DebugUtils;
 import android.util.KeyValueListParser;
 import android.util.Log;
 import android.util.Pair;
+import android.view.KeyEvent;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -81,6 +103,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.android.compatibility.common.util.AmMonitor;
 import com.android.compatibility.common.util.ApiLevelUtil;
 import com.android.compatibility.common.util.CddTest;
+import com.android.compatibility.common.util.CpuFeatures;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.compatibility.common.util.SystemUtil;
@@ -89,9 +112,11 @@ import com.android.internal.util.MemInfoReader;
 import com.android.server.os.TombstoneProtos.Tombstone;
 
 import com.google.common.io.ByteStreams;
+import com.google.common.truth.Expect;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -101,11 +126,18 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/**
+ * CTS test for {@link android.app.ApplicationExitInfo}.
+ *
+ * <p>Note: Some methods in this class are also used as triggers for host-side statsd atom
+ * verification tests (see {@code android.cts.statsdatom.appexit.AppExitHostTest}).
+ */
 @RunWith(AndroidJUnit4.class)
 public final class ActivityManagerAppExitInfoTest {
     private static final String TAG = ActivityManagerAppExitInfoTest.class.getSimpleName();
@@ -113,14 +145,12 @@ public final class ActivityManagerAppExitInfoTest {
     public static final boolean FIRST_SDK_IS_AT_LEAST_U =
             ApiLevelUtil.isFirstApiAfter(Build.VERSION_CODES.TIRAMISU);
 
-    private static final String STUB_PACKAGE_NAME =
-            "com.android.cts.launcherapps.simpleapp";
     private static final String STUB_SERVICE_NAME =
             "com.android.cts.launcherapps.simpleapp.SimpleService4";
     private static final String STUB_SERVICE_REMOTE_NAME =
             "com.android.cts.launcherapps.simpleapp.SimpleService5";
-    private static final String STUB_SERVICE_ISOLATED_NAME =
-            "com.android.cts.launcherapps.simpleapp.SimpleService6";
+    private static final String STUB_ANR_WARNING_SERVICE_NAME =
+            "com.android.cts.launcherapps.simpleapp.AnrWarningListenerService";
     private static final String STUB_RECEIVER_NAME =
             "com.android.cts.launcherapps.simpleapp.SimpleReceiver";
     private static final String STUB_PROCESS_NAME = STUB_PACKAGE_NAME;
@@ -157,17 +187,21 @@ public final class ActivityManagerAppExitInfoTest {
     private static final int ACTION_KILL = 5;
     private static final int ACTION_ACQUIRE_STABLE_PROVIDER = 6;
     private static final int ACTION_KILL_PROVIDER = 7;
-    private static final int EXIT_CODE = 123;
+    private static final int ACTION_UNREGISTER_ANR_LISTENER = 8;
     private static final int CRASH_SIGNAL = OsConstants.SIGSEGV;
 
     private static final long TOMBSTONE_FETCH_TIMEOUT_MS = 10_000;
 
     private static final long WAITFOR_MSEC = 20_000;
     private static final long WAITFOR_SETTLE_DOWN = 2_000;
+    private static final long WAITFOR_WINDOW_FOCUS_MILLIS = 5_000;
 
     private static final int CMD_PID = 1;
 
     private static final String KEY_TIMEOUT = "bcast_timeout";
+
+    private static final long INPUT_DISPATCH_ANR_TIMEOUT =
+            InputConstants.DEFAULT_DISPATCHING_TIMEOUT_MILLIS;
 
     private Context mContext;
     private Instrumentation mInstrumentation;
@@ -200,9 +234,17 @@ public final class ActivityManagerAppExitInfoTest {
     private String mFreezerTimeout;
     private boolean mIsProfilingPss;
     private boolean mHeartbeatDead;
+    private Bundle mAnrWarningListenerBundle;
+
+    @ClassRule
+    public static DisableImmersiveModeConfirmationRule mDisableImmersiveModeConfirmationRule =
+            new DisableImmersiveModeConfirmationRule();
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
+    @Rule
+    public final Expect expect = Expect.create();
 
     @Before
     public void setUp() throws Exception {
@@ -233,9 +275,12 @@ public final class ActivityManagerAppExitInfoTest {
         mHiddenApiSettings.set("*");
         mFreezerTimeout = executeShellCmd(
                 "device_config get activity_manager_native_boot freeze_debounce_timeout");
-        mIsProfilingPss = !Flags.removeAppProfilerPssCollection()
-                || (Settings.Global.getInt(mContext.getContentResolver(),
-                        Settings.Global.FORCE_ENABLE_PSS_PROFILING, 0) == 1);
+        mIsProfilingPss =
+                (Settings.Global.getInt(
+                                mContext.getContentResolver(),
+                                Settings.Global.FORCE_ENABLE_PSS_PROFILING,
+                                0)
+                        == 1);
 
         mInstrumentation.getUiAutomation().adoptShellPermissionIdentity(
                 android.Manifest.permission.CHANGE_COMPONENT_ENABLED_STATE);
@@ -247,8 +292,15 @@ public final class ActivityManagerAppExitInfoTest {
         clearHistoricalExitInfo();
     }
 
+    private void handleMessageAnrWarning(Message msg) {
+        mAnrWarningListenerBundle = (Bundle) msg.obj;
+    }
+
+    private void receivedWindowGainedFocusMessage() {
+        mLatch.countDown();
+    }
+
     private void handleMessagePid(Message msg) {
-        boolean didSomething = false;
         Bundle b = (Bundle) msg.obj;
         String processName = b.getString(EXTRA_PROCESS_NAME);
 
@@ -299,6 +351,12 @@ public final class ActivityManagerAppExitInfoTest {
             switch (msg.what) {
                 case CMD_PID:
                     handleMessagePid(msg);
+                    break;
+                case CMD_ANR_WARNING_LISTENER:
+                    handleMessageAnrWarning(msg);
+                    break;
+                case CMD_WINDOW_FOCUSED:
+                    receivedWindowGainedFocusMessage();
                     break;
                 default:
                     break;
@@ -850,9 +908,621 @@ public final class ActivityManagerAppExitInfoTest {
         }
     }
 
+    /**
+     * Validates the ANR warning listener is correctly invoked when an ANR occurs.
+     *
+     * <p>This test verifies the callback flow by performing the following steps:
+     *
+     * <ol>
+     *   <li>It starts a service which in turn registers the ANR warning listener.
+     *   <li>It causes an ANR by sending an ordered broadcast to the unresponsive service process.
+     *   <li>It then confirms that the ANR warning listener callback was received with the correct
+     *       data.
+     * </ol>
+     */
+    @Test
+    @RequiresFlagsEnabled({
+        android.app.Flags.FLAG_ENABLE_ANR_WARNING_CALLBACK,
+        android.app.Flags.FLAG_INCLUDE_ANR_INFO
+    })
+    public void testRegisterAnrWarningListener() {
+        long anrTimeoutMs = getBroadcastAnrTimeout();
+        // Using 3 times the broadcast anr timeout as the test timeout.
+        long broadcastAnrTimeoutMs = anrTimeoutMs * 3;
+
+        long now = System.currentTimeMillis();
+
+        // Start a process and block its main thread
+        startService(ACTION_ANR, STUB_ANR_WARNING_SERVICE_NAME, false, false);
+
+        AmMonitor monitor =
+                new AmMonitor(mInstrumentation, new String[] {AmMonitor.WAIT_FOR_CRASHED});
+
+        try {
+            Intent intent =
+                    new Intent()
+                            .setClassName(STUB_PACKAGE_NAME, STUB_RECEIVER_NAME)
+                            .addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+
+            // This will result an ANR
+            mContext.sendOrderedBroadcast(intent, null);
+
+            // Wait for the early ANR
+            monitor.waitFor(AmMonitor.WAIT_FOR_EARLY_ANR, broadcastAnrTimeoutMs);
+            // Continue, so we could collect ANR traces
+            monitor.sendCommand(AmMonitor.CMD_CONTINUE);
+            // Wait for the ANR
+            monitor.waitFor(AmMonitor.WAIT_FOR_ANR, broadcastAnrTimeoutMs);
+            // Kill it
+            monitor.sendCommand(AmMonitor.CMD_KILL);
+            // Wait the process gone
+            waitForGone(mWatcher);
+            long now2 = System.currentTimeMillis();
+
+            // verify ANR warning listener
+            verifyAnrListener(
+                    mAnrWarningListenerBundle,
+                    AnrTypes.ANR_TYPE_BROADCAST_OF_INTENT,
+                    anrTimeoutMs,
+                    "Broadcast",
+                    now2);
+
+            // Grab ApplicationExitInfo for this ANR to compare with the listener.
+            List<ApplicationExitInfo> list =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            STUB_PACKAGE_NAME,
+                            mStubPackagePid,
+                            1,
+                            mActivityManager::getHistoricalProcessExitReasons,
+                            android.Manifest.permission.DUMP);
+
+            assertWithMessage("ApplicationExitInfo list").that(list).isNotNull();
+            assertWithMessage("ApplicationExitInfo list").that(list).hasSize(1);
+
+            ApplicationExitInfo info = list.getFirst();
+            verify(
+                    info,
+                    mStubPackagePid,
+                    mStubPackageUid,
+                    STUB_PACKAGE_NAME,
+                    ApplicationExitInfo.REASON_ANR,
+                    null,
+                    null,
+                    now,
+                    now2);
+
+            expect.withMessage("Package Uid").that(info.getPackageUid()).isEqualTo(mStubPackageUid);
+            expect.withMessage("Defining Uid")
+                    .that(info.getDefiningUid())
+                    .isEqualTo(mStubPackageUid);
+
+            // Verify the subreason
+            expect.withMessage("ANR subreason")
+                    .that(info.getSubReason())
+                    .isEqualTo(ApplicationExitInfo.SUBREASON_ANR_TYPE_BROADCAST_OF_INTENT);
+
+            // Verify ANR Info
+            verify(
+                    info.getAnrInfo(),
+                    AnrTypes.ANR_TYPE_BROADCAST_OF_INTENT,
+                    /* isUserPerceptible= */ false,
+                    anrTimeoutMs);
+
+            // verify anrInfo.getAnrId() matches with ANR listener id
+            expect.withMessage("ANR Id")
+                    .that(info.getAnrInfo().getAnrId())
+                    .isEqualTo(mAnrWarningListenerBundle.getInt(KEY_ANR_ID));
+        } finally {
+            monitor.finish();
+        }
+    }
+
+    /**
+     * Validates the ANR warning listener is unregistered correctly.
+     *
+     * <p>This test verifies the flow by performing the following steps:
+     *
+     * <ol>
+     *   <li>It starts a service which in turn registers the ANR warning listener.
+     *   <li>Before the service is unresponsive, it unregisters the ANR warning listener.
+     *   <li>It triggers an ANR by sending an ordered broadcast to the unresponsive service process.
+     *   <li>It then confirms no message is received from the ANR warning listener.
+     * </ol>
+     */
+    @Test
+    @RequiresFlagsEnabled(android.app.Flags.FLAG_INCLUDE_ANR_INFO)
+    public void testUnregisterAnrWarningCallback() {
+        long anrTimeoutMs = getBroadcastAnrTimeout();
+        // Using 3 times the broadcast anr timeout as the test timeout.
+        long broadcastAnrTimeoutMs = anrTimeoutMs * 3;
+
+        // Start a process and block its main thread, unregisters the ANR warning listener before
+        // blocking.
+        startService(ACTION_UNREGISTER_ANR_LISTENER, STUB_ANR_WARNING_SERVICE_NAME, false, false);
+
+        AmMonitor monitor =
+                new AmMonitor(mInstrumentation, new String[] {AmMonitor.WAIT_FOR_CRASHED});
+
+        try {
+            Intent intent =
+                    new Intent()
+                            .setClassName(STUB_PACKAGE_NAME, STUB_RECEIVER_NAME)
+                            .addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+
+            // This will result an ANR
+            mContext.sendOrderedBroadcast(intent, null);
+
+            // Wait for the early ANR
+            monitor.waitFor(AmMonitor.WAIT_FOR_EARLY_ANR, broadcastAnrTimeoutMs);
+            // Continue, so we could collect ANR traces
+            monitor.sendCommand(AmMonitor.CMD_CONTINUE);
+            // Wait for the ANR
+            monitor.waitFor(AmMonitor.WAIT_FOR_ANR, broadcastAnrTimeoutMs);
+            // Kill it
+            monitor.sendCommand(AmMonitor.CMD_KILL);
+            // Wait the process gone
+            waitForGone(mWatcher);
+
+            // If unregistration was successful, no message was sent from the listener resulting in
+            // the bundle being null still.
+            assertNull(mAnrWarningListenerBundle);
+        } finally {
+            monitor.finish();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.app.Flags.FLAG_INCLUDE_ANR_INFO)
+    public void testAnrInfo() {
+        final DropBoxManager dbox = mContext.getSystemService(DropBoxManager.class);
+        final CountDownLatch dboxLatch = new CountDownLatch(1);
+
+        /*
+         * Create a BroadcastReceiver that will listen for Dropbox broadcasts. The dropbox entry
+         * that is added during an ANR will be used to verify the service that was started has
+         * blocked main thread and ANR'd when processing the broadcast then the remainder of the
+         * test can proceed.
+         */
+        final BroadcastReceiver receiver = getBroadcastReceiverWithLatch(dbox, dboxLatch);
+        mContext.registerReceiver(
+                receiver, new IntentFilter(DropBoxManager.ACTION_DROPBOX_ENTRY_ADDED));
+
+        long anrTimeout = getBroadcastAnrTimeout();
+        // Using 3 times the broadcast anr timeout as the test timeout.
+        long broadcastAnrTimeout = getBroadcastAnrTimeout() * 3;
+
+        long now = System.currentTimeMillis();
+
+        // Start a process and block its main thread
+        startService(ACTION_ANR, STUB_SERVICE_NAME, false, false);
+
+        // Sleep for a while to make sure it's already blocking its main thread.
+        sleep(WAITFOR_MSEC);
+
+        AmMonitor monitor =
+                new AmMonitor(mInstrumentation, new String[]{AmMonitor.WAIT_FOR_CRASHED});
+
+        try {
+            Intent intent = new Intent();
+
+            intent.setComponent(new ComponentName(STUB_PACKAGE_NAME, STUB_RECEIVER_NAME));
+            intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+            // This will result an ANR
+            mContext.sendOrderedBroadcast(intent, null);
+
+            // Wait for the early ANR
+            monitor.waitFor(AmMonitor.WAIT_FOR_EARLY_ANR, broadcastAnrTimeout);
+            // Continue, so we could collect ANR traces
+            monitor.sendCommand(AmMonitor.CMD_CONTINUE);
+            // Wait for the ANR
+            monitor.waitFor(AmMonitor.WAIT_FOR_ANR, broadcastAnrTimeout);
+            // Kill it
+            monitor.sendCommand(AmMonitor.CMD_KILL);
+            // Wait the process gone
+            waitForGone(mWatcher);
+            long now2 = System.currentTimeMillis();
+
+            awaitForLatch(
+                    dboxLatch,
+                    "broadcast for %s be received",
+                    DropBoxManager.ACTION_DROPBOX_ENTRY_ADDED);
+            assertNotNull(mAnrEntry);
+
+            List<ApplicationExitInfo> list =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            STUB_PACKAGE_NAME,
+                            mStubPackagePid,
+                            1,
+                            mActivityManager::getHistoricalProcessExitReasons,
+                            android.Manifest.permission.DUMP);
+
+            assertNotNull(list);
+            assertEquals(1, list.size());
+
+            ApplicationExitInfo info = list.getFirst();
+            verify(
+                    info,
+                    mStubPackagePid,
+                    mStubPackageUid,
+                    STUB_PACKAGE_NAME,
+                    ApplicationExitInfo.REASON_ANR,
+                    null,
+                    null,
+                    now,
+                    now2);
+            assertEquals(mStubPackageUid, info.getPackageUid());
+            assertEquals(mStubPackageUid, info.getDefiningUid());
+
+            // Verify the subreason
+            assertEquals(
+                    ApplicationExitInfo.SUBREASON_ANR_TYPE_BROADCAST_OF_INTENT,
+                    info.getSubReason());
+
+            // Verify ANR Info
+            verify(
+                    info.getAnrInfo(),
+                    AnrTypes.ANR_TYPE_BROADCAST_OF_INTENT,
+                    /* isUserPerceptible= */ false,
+                    anrTimeout);
+
+            // Verify the traces
+
+            // Read from dropbox
+            final String dboxTrace = mAnrEntry.getText(0x100000 /* 1M */);
+            assertFalse(TextUtils.isEmpty(dboxTrace));
+
+            // Read the input stream from the ApplicationExitInfo
+
+            String trace =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            info,
+                            (i) -> {
+                                try {
+                                    return new String(
+                                            ByteStreams.toByteArray(
+                                                    Objects.requireNonNull(
+                                                            i.getTraceInputStream())));
+                                } catch (IOException e) {
+                                    return null;
+                                }
+                            },
+                            android.Manifest.permission.DUMP);
+
+            assertFalse(TextUtils.isEmpty(trace));
+            assertTrue(trace.contains(Integer.toString(info.getPid())));
+            assertTrue(trace.contains("Cmd line: " + STUB_PACKAGE_NAME));
+            assertTrue(dboxTrace.contains(trace));
+        } finally {
+            monitor.finish();
+            mContext.unregisterReceiver(receiver);
+        }
+    }
+
+    @Test
+    @RequiresFlagsDisabled(android.app.Flags.FLAG_INCLUDE_ANR_INFO)
+    public void testAnrInfo_flagDisabled() {
+        final DropBoxManager dbox = mContext.getSystemService(DropBoxManager.class);
+        final CountDownLatch dboxLatch = new CountDownLatch(1);
+
+        /*
+         * Create a BroadcastReceiver that will listen for Dropbox broadcasts. The dropbox entry
+         * that is added during an ANR will be used to verify the service that was started has
+         * blocked main thread and ANR'd when processing the broadcast then the remainder of the
+         * test can proceed.
+         */
+        final BroadcastReceiver receiver = getBroadcastReceiverWithLatch(dbox, dboxLatch);
+        mContext.registerReceiver(
+                receiver, new IntentFilter(DropBoxManager.ACTION_DROPBOX_ENTRY_ADDED));
+
+        // Using 3 times the broadcast anr timeout as the test timeout.
+        long broadcastAnrTimeout = getBroadcastAnrTimeout() * 3;
+
+        long now = System.currentTimeMillis();
+
+        // Start a process and block its main thread
+        startService(ACTION_ANR, STUB_SERVICE_NAME, false, false);
+
+        // Sleep for a while to make sure it's already blocking its main thread.
+        sleep(WAITFOR_MSEC);
+
+        AmMonitor monitor =
+                new AmMonitor(mInstrumentation, new String[]{AmMonitor.WAIT_FOR_CRASHED});
+
+        try {
+            Intent intent = new Intent();
+
+            intent.setComponent(new ComponentName(STUB_PACKAGE_NAME, STUB_RECEIVER_NAME));
+            intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+            // This will result an ANR
+            mContext.sendOrderedBroadcast(intent, null);
+
+            // Wait for the early ANR
+            monitor.waitFor(AmMonitor.WAIT_FOR_EARLY_ANR, broadcastAnrTimeout);
+            // Continue, so we could collect ANR traces
+            monitor.sendCommand(AmMonitor.CMD_CONTINUE);
+            // Wait for the ANR
+            monitor.waitFor(AmMonitor.WAIT_FOR_ANR, broadcastAnrTimeout);
+            // Kill it
+            monitor.sendCommand(AmMonitor.CMD_KILL);
+            // Wait the process gone
+            waitForGone(mWatcher);
+            long now2 = System.currentTimeMillis();
+
+            awaitForLatch(
+                    dboxLatch,
+                    "broadcast for %s be received",
+                    DropBoxManager.ACTION_DROPBOX_ENTRY_ADDED);
+            assertNotNull(mAnrEntry);
+
+            List<ApplicationExitInfo> list =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            STUB_PACKAGE_NAME,
+                            mStubPackagePid,
+                            1,
+                            mActivityManager::getHistoricalProcessExitReasons,
+                            android.Manifest.permission.DUMP);
+
+            assertNotNull(list);
+            assertEquals(1, list.size());
+
+            ApplicationExitInfo info = list.getFirst();
+            verify(
+                    info,
+                    mStubPackagePid,
+                    mStubPackageUid,
+                    STUB_PACKAGE_NAME,
+                    ApplicationExitInfo.REASON_ANR,
+                    null,
+                    null,
+                    now,
+                    now2);
+            assertEquals(mStubPackageUid, info.getPackageUid());
+            assertEquals(mStubPackageUid, info.getDefiningUid());
+
+            // Verify the subreason
+            assertEquals(
+                    ApplicationExitInfo.SUBREASON_ANR_TYPE_BROADCAST_OF_INTENT,
+                    info.getSubReason());
+
+            // Verify ANR Info
+            assertNull(null, info.getAnrInfo());
+
+            // Verify the traces
+            // Read from dropbox
+            final String dboxTrace = mAnrEntry.getText(0x100000 /* 1M */);
+            assertFalse(TextUtils.isEmpty(dboxTrace));
+
+            // Read the input stream from the ApplicationExitInfo
+            String trace =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            info,
+                            (i) -> {
+                                try {
+                                    return new String(
+                                            ByteStreams.toByteArray(
+                                                    Objects.requireNonNull(
+                                                            i.getTraceInputStream())));
+                                } catch (IOException e) {
+                                    return null;
+                                }
+                            },
+                            android.Manifest.permission.DUMP);
+
+            assertFalse(TextUtils.isEmpty(trace));
+            assertTrue(trace.contains(Integer.toString(info.getPid())));
+            assertTrue(trace.contains("Cmd line: " + STUB_PACKAGE_NAME));
+            assertTrue(dboxTrace.contains(trace));
+        } finally {
+            monitor.finish();
+            mContext.unregisterReceiver(receiver);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.app.Flags.FLAG_INCLUDE_ANR_INFO)
+    public void testInputDispatchAnr_focusedWindow() throws Exception {
+        mLatch = new CountDownLatch(1);
+
+        final DropBoxManager dbox = mContext.getSystemService(DropBoxManager.class);
+        final CountDownLatch dboxLatch = new CountDownLatch(1);
+        final BroadcastReceiver receiver = getBroadcastReceiverWithLatch(dbox, dboxLatch);
+        mContext.registerReceiver(receiver,
+                new IntentFilter(DropBoxManager.ACTION_DROPBOX_ENTRY_ADDED));
+
+        // Launch the activity and wait for it to become visible and focused.
+        Intent activityIntent = new Intent();
+        activityIntent.setClassName(STUB_PACKAGE_NAME, STUB_PACKAGE_NAME + SIMPLE_ACTIVITY);
+        activityIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        activityIntent.putExtra(EXTRA_MESSENGER, new Messenger(mHandler));
+        mContext.startActivity(activityIntent);
+
+        // mlatch will be decremented by one when the SimpleActivity window gains focus.
+        awaitForLatch(mLatch, WAITFOR_WINDOW_FOCUS_MILLIS, "App window to gain focus");
+
+        // NOW, block the app's main thread by starting a service in the same process.
+        mLatch = new CountDownLatch(1);
+        Intent anrIntent = new Intent(EXIT_ACTION);
+        anrIntent.setClassName(STUB_PACKAGE_NAME, STUB_SERVICE_NAME);
+        anrIntent.putExtra(EXTRA_ACTION, ACTION_ANR);
+        anrIntent.putExtra(EXTRA_MESSENGER, new Messenger(mHandler));
+        mContext.startServiceAsUser(anrIntent, mCurrentUserHandle);
+
+        // When the process starts it sends the pid and uid back to the test via a message
+        // the latch will be decremented when the message is processed.
+        awaitForLatch(mLatch, WAITFOR_WINDOW_FOCUS_MILLIS, "Process to send pid back");
+
+        // The service has a 2-second delay before blocking the main thread. Wait 2 seconds before
+        // moving on to ensure the main thread is blocked and won't process the key event.
+        sleep(WAITFOR_SETTLE_DOWN);
+
+        // Send the simple activity back to the top, crashing apps or transition popups will
+        // steal focus allowing the dispatch to be handled preventing the anr.  We want the anr
+        // to be triggered in this test, moving the hung activity back to the top ensures key event
+        // won't be processed by another window.
+        activityIntent.addFlags(
+                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        mContext.startActivity(activityIntent);
+
+        long now = System.currentTimeMillis();
+        AmMonitor monitor = new AmMonitor(mInstrumentation,
+                new String[]{AmMonitor.WAIT_FOR_CRASHED});
+        try {
+            // Inject an input event
+            mInstrumentation.sendKeySync(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_P));
+
+            final long testTimeout = INPUT_DISPATCH_ANR_TIMEOUT * 3;
+
+            monitor.waitFor(AmMonitor.WAIT_FOR_EARLY_ANR, testTimeout);
+            monitor.sendCommand(AmMonitor.CMD_CONTINUE);
+            monitor.waitFor(AmMonitor.WAIT_FOR_ANR, testTimeout);
+            monitor.sendCommand(AmMonitor.CMD_KILL);
+            waitForGone(mWatcher);
+
+            long now2 = System.currentTimeMillis();
+
+            awaitForLatch(dboxLatch, "dropbox entry for focused window ANR");
+            assertNotNull(mAnrEntry);
+
+            // Retrieve and verify the exit information.
+            List<ApplicationExitInfo> list =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            STUB_PACKAGE_NAME,
+                            mStubPackagePid,
+                            1,
+                            mActivityManager::getHistoricalProcessExitReasons,
+                            android.Manifest.permission.DUMP);
+
+            assertNotNull(list);
+            assertEquals(1, list.size());
+
+            ApplicationExitInfo info = list.getFirst();
+            verify(
+                    info,
+                    mStubPackagePid,
+                    mStubPackageUid,
+                    STUB_PROCESS_NAME,
+                    ApplicationExitInfo.REASON_ANR,
+                    null,
+                    null,
+                    now,
+                    now2);
+
+            assertEquals(
+                    ApplicationExitInfo.SUBREASON_ANR_TYPE_INPUT_DISPATCHING_TIMEOUT,
+                    info.getSubReason());
+
+            verify(
+                    info.getAnrInfo(),
+                    AnrTypes.ANR_TYPE_INPUT_DISPATCH,
+                    /* isUserPerceptible= */ true,
+                    INPUT_DISPATCH_ANR_TIMEOUT);
+
+        } finally {
+            monitor.finish();
+            mContext.unregisterReceiver(receiver);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_INCLUDE_ANR_INFO)
+    public void testInputDispatchAnr_noFocusedWindow() throws Exception {
+        final DropBoxManager dbox = mContext.getSystemService(DropBoxManager.class);
+        final CountDownLatch dboxLatch = new CountDownLatch(1);
+
+        /*
+         * Create a BroadcastReceiver that will listen for Dropbox broadcasts. The dropbox entry
+         * that is added during an ANR will be used to verify the service that was started has
+         * blocked main thread and ANR'd when processing the broadcast then the remainder of the
+         * test can proceed.
+         */
+        final BroadcastReceiver receiver = getBroadcastReceiverWithLatch(dbox, dboxLatch);
+        mContext.registerReceiver(
+                receiver, new IntentFilter(DropBoxManager.ACTION_DROPBOX_ENTRY_ADDED));
+
+        // Start a service in the same package to get the process PID.
+        startService(ACTION_NONE, STUB_SERVICE_NAME, false, false);
+        sleep(WAITFOR_MSEC);
+
+        AmMonitor monitor =
+                new AmMonitor(mInstrumentation, new String[]{AmMonitor.WAIT_FOR_CRASHED});
+
+        // Launch an activity and block its main thread in the onCreate() method to block activity
+        // launch
+        Intent activityIntent = new Intent();
+        activityIntent.setClassName(STUB_PACKAGE_NAME, STUB_PACKAGE_NAME + SIMPLE_ACTIVITY);
+        activityIntent.putExtra(EXTRA_ACTION, ACTION_ANR); // ACTION_ANR tells the app to block.
+        activityIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        mContext.startActivity(activityIntent);
+
+        // Wait a moment for the activity to launch and enter the ANR state.
+        sleep(WAITFOR_SETTLE_DOWN);
+
+        long now = System.currentTimeMillis();
+
+        try {
+            // Inject a key event. The Input Dispatcher will time out waiting for a window
+            // from the unresponsive app, triggering a "no focused window" ANR.
+            mInstrumentation.sendKeySync(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_P));
+
+            // Use AmMonitor to wait for the ANR, collect traces, and kill the process.
+            // Use 3 times the anrTimeout as test timeout
+            final long testTimeout =
+                    INPUT_DISPATCH_ANR_TIMEOUT * 3; // Allow time for input timeout.
+            monitor.waitFor(AmMonitor.WAIT_FOR_EARLY_ANR, testTimeout);
+            monitor.sendCommand(AmMonitor.CMD_CONTINUE);
+            monitor.waitFor(AmMonitor.WAIT_FOR_ANR, testTimeout);
+            monitor.sendCommand(AmMonitor.CMD_KILL);
+            waitForGone(mWatcher);
+            long now2 = System.currentTimeMillis();
+
+            awaitForLatch(dboxLatch, "dropbox entry for input ANR");
+            assertNotNull(mAnrEntry);
+
+            // Retrieve the exit info for the process.
+            List<ApplicationExitInfo> list =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            STUB_PACKAGE_NAME,
+                            mStubPackagePid,
+                            1,
+                            mActivityManager::getHistoricalProcessExitReasons,
+                            android.Manifest.permission.DUMP);
+
+            assertNotNull(list);
+            assertEquals(1, list.size());
+
+            // Verify that the reason is ANR and the sub-reason is for input dispatching.
+            ApplicationExitInfo info = list.getFirst();
+            verify(
+                    info,
+                    mStubPackagePid,
+                    mStubPackageUid,
+                    STUB_PROCESS_NAME,
+                    ApplicationExitInfo.REASON_ANR,
+                    null,
+                    null,
+                    now,
+                    now2);
+
+            assertEquals(
+                    ApplicationExitInfo.SUBREASON_ANR_TYPE_INPUT_DISPATCHING_TIMEOUT_NO_FOCUSED_WINDOW,
+                    info.getSubReason());
+
+            // Verify ANR Info
+            verify(
+                    info.getAnrInfo(),
+                    AnrTypes.ANR_TYPE_INPUT_DISPATCH_NO_FOCUSED_WINDOW,
+                    /* isUserPerceptible= */ true,
+                    INPUT_DISPATCH_ANR_TIMEOUT);
+
+        } finally {
+            monitor.finish();
+            mContext.unregisterReceiver(receiver);
+        }
+    }
+
     @Test
     public void testOther() throws Exception {
-        final String servicePackage = "android.externalservice.service";
+        final String servicePackage = AppExitInfoConstants.HELPER_PKG1;
         final String keyIBinder = "ibinder";
         final CountDownLatch latch = new CountDownLatch(1);
         final Bundle holder = new Bundle();
@@ -1080,22 +1750,25 @@ public final class ActivityManagerAppExitInfoTest {
         // Start a process and crash it
         startService(ACTION_NATIVE_CRASH, STUB_SERVICE_NAME, true, false);
 
-        // Native crashes are handled asynchronously from the actual crash, so
-        // it's possible for us to notice that the process crashed before an
-        // actual tombstone exists.
-        Thread.sleep(1000);
-
         long now2 = System.currentTimeMillis();
-        List<ApplicationExitInfo> list = ShellIdentityUtils.invokeMethodWithShellPermissions(
-                STUB_PACKAGE_NAME, mStubPackagePid, 1,
-                mActivityManager::getHistoricalProcessExitReasons,
-                android.Manifest.permission.DUMP);
-
-        assertTrue(list != null && list.size() == 1);
-        verify(list.get(0), mStubPackagePid, mStubPackageUid, STUB_PACKAGE_NAME,
+        final AtomicReference<ApplicationExitInfo> exitInfoRef = new AtomicReference<>();
+        PollingCheck.check("Target exit info not found", TOMBSTONE_FETCH_TIMEOUT_MS, () -> {
+            List<ApplicationExitInfo> result = ShellIdentityUtils.invokeMethodWithShellPermissions(
+                    STUB_PACKAGE_NAME, mStubPackagePid, 1,
+                    mActivityManager::getHistoricalProcessExitReasons,
+                    android.Manifest.permission.DUMP);
+            if (result != null && !result.isEmpty()
+                    && result.get(0).getReason() == ApplicationExitInfo.REASON_CRASH_NATIVE) {
+                exitInfoRef.set(result.get(0));
+                return true;
+            }
+            return false;
+        });
+        verify(exitInfoRef.get(), mStubPackagePid, mStubPackageUid, STUB_PACKAGE_NAME,
                 ApplicationExitInfo.REASON_CRASH_NATIVE, null, null, now, now2);
 
-        TombstoneFetcher tombstoneFetcher = new TombstoneFetcher(list.get(0));
+        TombstoneFetcher tombstoneFetcher = new TombstoneFetcher(mActivityManager,
+                STUB_PACKAGE_NAME, mStubPackagePid);
         PollingCheck.check("not able to get tombstone", TOMBSTONE_FETCH_TIMEOUT_MS,
                 () -> tombstoneFetcher.fetchTrace());
 
@@ -1508,6 +2181,160 @@ public final class ActivityManagerAppExitInfoTest {
                 ApplicationExitInfo.REASON_EXIT_SELF, EXIT_CODE, null, now, now2, cookie1);
     }
 
+    private NativeServiceTestConnection bindNativeService(String pkg, String serviceName)
+            throws Exception {
+        final Intent intent = new Intent();
+        intent.setClassName(pkg, serviceName);
+
+        final CountDownLatch latch = new CountDownLatch(1);
+        final NativeServiceTestConnection conn = new NativeServiceTestConnection(latch);
+
+        // Start the service
+        assertTrue(
+                mContext.bindService(
+                        intent, conn, Context.BIND_AUTO_CREATE | Context.BIND_EXTERNAL_SERVICE));
+        Log.i(TAG, "Waiting for latch...");
+        assertTrue(latch.await(WAITFOR_MSEC, TimeUnit.MILLISECONDS));
+        assertTrue(conn.mService != null);
+        return conn;
+    }
+
+    private static final class NativeServiceState {
+        final int mPid;
+        final int mUid;
+
+        NativeServiceState(int pid, int uid) {
+            this.mPid = pid;
+            this.mUid = uid;
+        }
+    }
+
+    private NativeServiceState getNativeServiceState(NativeServiceTestConnection conn)
+            throws RemoteException {
+        int pid = conn.mService.getPid();
+        int uid = conn.mService.getUid();
+        assertTrue("Native service process not found", pid > 0);
+        assertTrue("Native service process uid not found", uid > 0);
+        return new NativeServiceState(pid, uid);
+    }
+
+    private List<ApplicationExitInfo> getApplicationExitInfoOfProcess(int pid) throws Exception {
+        List<ApplicationExitInfo> list = new ArrayList<>();
+        PollingCheck.check(
+                "Failed to get ApplicationExitInfo for pid " + pid + " from AMS",
+                WAITFOR_MSEC,
+                () -> {
+                    final List<ApplicationExitInfo> result =
+                            mActivityManager.getHistoricalProcessExitReasons(null, pid, 1);
+                    if (result != null && !result.isEmpty()) {
+                        list.addAll(result);
+                        return true;
+                    }
+                    return false;
+                });
+        return list;
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.os.Flags.FLAG_NATIVE_FRAMEWORK_PROTOTYPE)
+    public void testNativeServiceExit() throws Exception {
+        assumeFalse(CpuFeatures.isNativeBridgedCpu());
+
+        final String servicePackage = AppExitInfoConstants.HELPER_PKG1;
+        final String serviceName = servicePackage + ".ExternalNativeService";
+        NativeServiceTestConnection conn = bindNativeService(servicePackage, serviceName);
+
+        NativeServiceState state = getNativeServiceState(conn);
+        int pid = state.mPid;
+        int uid = state.mUid;
+
+        final WatchUidRunner watcher = new WatchUidRunner(mInstrumentation, uid, WAITFOR_MSEC);
+
+        long now = System.currentTimeMillis();
+
+        // Unbind the service, it should exit since it's an isolated process
+        mContext.unbindService(conn);
+
+        try {
+            // Isolated process should have been killed as long as its service is done.
+            waitForGone(watcher);
+        } finally {
+            watcher.finish();
+        }
+
+        long now2 = System.currentTimeMillis();
+
+        // Verify exit info
+        final List<ApplicationExitInfo> list = getApplicationExitInfoOfProcess(pid);
+        assertNotNull(list);
+        assertEquals(1, list.size());
+
+        ApplicationExitInfo info = list.get(0);
+        verify(
+                info,
+                pid,
+                uid,
+                /* processName= */ null,
+                ApplicationExitInfo.REASON_OTHER,
+                /* status= */ null,
+                "isolated not needed",
+                now,
+                now2);
+        assertEquals(Process.myUid(), info.getPackageUid());
+        assertEquals(
+                mContext.getPackageManager().getPackageUid(servicePackage, 0),
+                info.getDefiningUid());
+        assertEquals(
+                ActivityManager.RunningAppProcessInfo.IMPORTANCE_SERVICE, info.getImportance());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.os.Flags.FLAG_NATIVE_FRAMEWORK_PROTOTYPE)
+    public void testNativeServiceCrash() throws Exception {
+        assumeFalse(CpuFeatures.isNativeBridgedCpu());
+
+        final String servicePackage = AppExitInfoConstants.HELPER_PKG1;
+        final String serviceName = servicePackage + ".ExternalNativeService";
+        NativeServiceTestConnection conn = bindNativeService(servicePackage, serviceName);
+
+        NativeServiceState state = getNativeServiceState(conn);
+        int pid = state.mPid;
+        int uid = state.mUid;
+        final WatchUidRunner watcher = new WatchUidRunner(mInstrumentation, uid, WAITFOR_MSEC);
+
+        long now = System.currentTimeMillis();
+
+        // Crash the native service
+        conn.mService.crash();
+        try {
+            waitForGone(watcher);
+        } finally {
+            watcher.finish();
+        }
+        long now2 = System.currentTimeMillis();
+
+        // Verify exit info
+        final List<ApplicationExitInfo> list = getApplicationExitInfoOfProcess(pid);
+        assertNotNull(list);
+        assertEquals(1, list.size());
+
+        ApplicationExitInfo exitInfo = list.get(0);
+        verify(
+                exitInfo,
+                pid,
+                uid,
+                /* processName= */ null,
+                ApplicationExitInfo.REASON_CRASH_NATIVE,
+                /* status= */ null,
+                /* description= */ null,
+                now,
+                now2);
+
+        // Skip tombstone file check because it's created but not associated to AppExitInfo (native
+        // services are isolated and NativeTombstoneManager ignores tombstone files for isolated
+        // processes).
+    }
+
     /**
      * By design, an app's process in cached state is subject to being killed due
      * to system memory pressure. Any work in this state, e.g. an {@link Activity}
@@ -1597,7 +2424,9 @@ public final class ActivityManagerAppExitInfoTest {
         clientIntent.putExtra(HEARTBEAT_COUNTDOWN_NAME, HEARTBEAT_COUNTDOWN);
         clientIntent.putExtra(HEARTBEAT_INTERVAL_NAME, HEARTBEAT_INTERVAL);
         clientIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        mContext.startActivity(clientIntent);
+        ActivityOptions options = ActivityOptions.makeBasic();
+        options.setLaunchWindowingMode(WindowConfiguration.WINDOWING_MODE_FULLSCREEN);
+        mContext.startActivity(clientIntent, options.toBundle());
         sleep(1000);
 
         // Launch another app to bring the HeartbeatActivity to background
@@ -1667,6 +2496,39 @@ public final class ActivityManagerAppExitInfoTest {
                 cookie == null ? 0 : cookie.length));
     }
 
+    private void verify(AnrInfo anrInfo, int anrType, boolean isUserPerceptible, long anrTimeout) {
+        assertThat(anrInfo).isNotNull();
+        expect.withMessage("The anr type").that(anrInfo.getAnrType())
+                .isEqualTo(anrType);
+        expect.withMessage("User perceptible")
+                .that(anrInfo.isUserPerceptible())
+                .isEqualTo(isUserPerceptible);
+        expect.withMessage("timeout").that(anrInfo.getTimeoutMillis())
+                .isWithin(500).of(anrTimeout);
+    }
+
+    private void verifyAnrListener(
+            Bundle actual, int anrType, long timeout, String description, long after) {
+        expect.that(actual).isNotNull();
+
+        expect.withMessage("ANR Type").that(actual.getInt(KEY_ANR_TYPE)).isEqualTo(anrType);
+
+        // Added 'isWithin' range as timeout can be off by couple of milliseconds.
+        expect.withMessage("Timeout").that(actual.getLong(KEY_TIMEOUT_MS)).isWithin(50).of(timeout);
+        expect.withMessage("Elapsed Time")
+                .that(actual.getLong(KEY_ELAPSED_TIME_MS))
+                .isGreaterThan(0);
+        expect.withMessage("Elapsed Time")
+                .that(actual.getLong(KEY_ELAPSED_TIME_MS))
+                .isLessThan(timeout);
+        expect.withMessage("Description")
+                .that(actual.getString(KEY_ANR_DESCRIPTION))
+                .contains(description);
+        expect.withMessage("ANR warning occurs before ANR")
+                .that(actual.getLong(KEY_ANR_TIMESTAMP))
+                .isLessThan(after);
+    }
+
     private BroadcastReceiver getBroadcastReceiverWithLatch(
             DropBoxManager dropBoxManager, CountDownLatch dropBoxLatch) {
         return new BroadcastReceiver() {
@@ -1707,10 +2569,14 @@ public final class ActivityManagerAppExitInfoTest {
 
     private static class TombstoneFetcher {
         private InputStream mTrace = null;
-        private final ApplicationExitInfo mExitInfo;
+        private final ActivityManager mActivityManager;
+        private final String mPackageName;
+        private final int mPid;
 
-        TombstoneFetcher(ApplicationExitInfo exitInfo) {
-            mExitInfo = exitInfo;
+        TombstoneFetcher(ActivityManager activityManager, String packageName, int pid) {
+            mActivityManager = activityManager;
+            mPackageName = packageName;
+            mPid = pid;
         }
 
         public InputStream getTrace() {
@@ -1718,17 +2584,47 @@ public final class ActivityManagerAppExitInfoTest {
         }
 
         public boolean fetchTrace() throws Exception {
+            List<ApplicationExitInfo> list = ShellIdentityUtils.invokeMethodWithShellPermissions(
+                    mPackageName, mPid, /* maxNum= */ 1,
+                    mActivityManager::getHistoricalProcessExitReasons,
+                    android.Manifest.permission.DUMP);
+            if (list == null || list.isEmpty()) {
+                return false;
+            }
+            ApplicationExitInfo info = list.get(0);
+            if (info.getReason() != ApplicationExitInfo.REASON_CRASH_NATIVE) {
+                return false;
+            }
             mTrace = ShellIdentityUtils.invokeMethodWithShellPermissions(
-                    mExitInfo,
+                    info,
                     (i) -> {
                         try {
                             return i.getTraceInputStream();
                         } catch (IOException ex) {
+                            Log.e(TAG, "Failed to get trace input stream for pid " + mPid, ex);
                             return null;
                         }
                     },
                     android.Manifest.permission.DUMP);
             return (mTrace != null);
         }
+    }
+
+    private static final class NativeServiceTestConnection implements ServiceConnection {
+        ISimpleNativeService mService;
+        CountDownLatch mLatch;
+
+        NativeServiceTestConnection(CountDownLatch latch) {
+            mLatch = latch;
+        }
+
+        @Override
+        public void onServiceConnected(ComponentName name, IBinder service) {
+            mService = ISimpleNativeService.Stub.asInterface(service);
+            mLatch.countDown();
+        }
+
+        @Override
+        public void onServiceDisconnected(ComponentName name) {}
     }
 }

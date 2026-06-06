@@ -35,12 +35,14 @@ android_test_helper_app {
     min_sdk_version: "23",
     // tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
         "mts-permission",
     ],
     manifest: "testapp1/AndroidManifest.xml",
     sdk_version: "test_current",
+    lint: {
+        baseline_filename: "lint-baseline.xml",
+    },
 }
 
 android_test_helper_app {
@@ -62,12 +64,14 @@ android_test_helper_app {
     min_sdk_version: "23",
     // tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
         "mts-permission",
     ],
     manifest: "testapp2/AndroidManifest.xml",
     sdk_version: "test_current",
+    lint: {
+        baseline_filename: "lint-baseline2.xml",
+    },
 }
 
 android_test_helper_app {
@@ -89,12 +93,14 @@ android_test_helper_app {
     min_sdk_version: "23",
     // tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
         "mts-permission",
     ],
     manifest: "testapp3/AndroidManifest.xml",
     sdk_version: "test_current",
+    lint: {
+        baseline_filename: "lint-baseline3.xml",
+    },
 }
 
 android_test_helper_app {
@@ -116,12 +122,14 @@ android_test_helper_app {
     min_sdk_version: "23",
     // tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
         "mts-permission",
     ],
     manifest: "testapp4/AndroidManifest.xml",
     sdk_version: "test_current",
+    lint: {
+        baseline_filename: "lint-baseline4.xml",
+    },
 }
 
 android_test_helper_app {
@@ -129,7 +137,6 @@ android_test_helper_app {
     defaults: ["cts_defaults"],
     //srcs: ["share/src/**/*.java"],
     test_suites: [
-        "cts",
         "general-tests",
         "mts-permission",
     ],
@@ -142,7 +149,6 @@ android_test_helper_app {
     defaults: ["cts_defaults"],
     //srcs: ["share/src/**/*.java"],
     test_suites: [
-        "cts",
         "general-tests",
         "mts-permission",
     ],

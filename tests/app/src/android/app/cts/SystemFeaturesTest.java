@@ -20,6 +20,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeFalse;
 
 import android.app.ActivityManager;
 import android.app.Instrumentation;
@@ -51,8 +52,9 @@ import androidx.test.filters.FlakyTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.CddTest;
-import com.android.compatibility.common.util.FeatureUtil;
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.SystemUtil;
+import com.android.compatibility.common.util.UserHelper;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -61,6 +63,7 @@ import org.junit.runners.JUnit4;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -80,6 +83,7 @@ public class SystemFeaturesTest {
     private TelephonyManager mTelephonyManager;
     private WifiManager mWifiManager;
     private CameraManager mCameraManager;
+    private UserHelper mUserHelper;
 
     @Before
     public void setUp() {
@@ -98,6 +102,7 @@ public class SystemFeaturesTest {
         mTelephonyManager = (TelephonyManager) mContext.getSystemService(Context.TELEPHONY_SERVICE);
         mWifiManager = (WifiManager) mContext.getSystemService(Context.WIFI_SERVICE);
         mCameraManager = (CameraManager) mContext.getSystemService(Context.CAMERA_SERVICE);
+        mUserHelper = new UserHelper(mContext);
     }
 
     /**
@@ -136,7 +141,22 @@ public class SystemFeaturesTest {
 
     @Test
     public void testCameraFeatures() throws Exception {
+        // Camera is not support for visible background users. Skip the test.
+        assumeFalse(mUserHelper.isVisibleBackgroundUser());
+
         int numCameras = Camera.getNumberOfCameras();
+        String[] camera2Ids = mCameraManager.getCameraIdList();
+        // Camera1 and Camera2 ids must be both 0, or both non-0.
+        // This assumes that there must be at least a BACKWARD_COMPATIBLE
+        // camera if there is a DEPTH_ONLY or NIR camera. Those cameras won't
+        // show up in Camera1.
+        assertEquals(
+                "Camera1 numberOfCameras is "
+                        + numCameras
+                        + ", but Camera2 CameraIdList is "
+                        + Arrays.toString(camera2Ids),
+                numCameras == 0,
+                camera2Ids.length == 0);
         if (numCameras == 0) {
             assertNotAvailable(PackageManager.FEATURE_CAMERA);
             assertNotAvailable(PackageManager.FEATURE_CAMERA_AUTOFOCUS);
@@ -154,6 +174,14 @@ public class SystemFeaturesTest {
                     mPackageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_EXTERNAL));
         } else {
             assertAvailable(PackageManager.FEATURE_CAMERA_ANY);
+            assertTrue(
+                    "Missing system feature: FEATURE_CAMERA, "
+                            + "FEATURE_CAMERA_FRONT or FEATURE_CAMERA_EXTERNAL",
+                    mPackageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA)
+                            || mPackageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FRONT)
+                            || mPackageManager.hasSystemFeature(
+                                    PackageManager.FEATURE_CAMERA_EXTERNAL));
+
             checkFrontCamera();
             checkRearCamera();
             checkCamera2Features();
@@ -564,25 +592,6 @@ public class SystemFeaturesTest {
     }
 
     @Test
-    public void testUsbAccessory() {
-        if (!mPackageManager.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE) &&
-                !mPackageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) &&
-                !mPackageManager.hasSystemFeature(PackageManager.FEATURE_WATCH) &&
-                !mPackageManager.hasSystemFeature(PackageManager.FEATURE_EMBEDDED) &&
-                !Build.IS_EMULATOR &&
-                !mPackageManager.hasSystemFeature(PackageManager.FEATURE_PC) &&
-                mPackageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE) &&
-                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN) &&
-                !FeatureUtil.isXrHeadset()) {
-            // USB accessory mode is only a requirement for devices with USB ports supporting
-            // peripheral mode. As there is no public API to distinguish a device with only host
-            // mode support from having both peripheral and host support, the test may have
-            // false negatives.
-            assertAvailable(PackageManager.FEATURE_USB_ACCESSORY);
-        }
-    }
-
-    @Test
     public void testWifiFeature() throws Exception {
         if (!mPackageManager.hasSystemFeature(PackageManager.FEATURE_WIFI)) {
             // no WiFi, skip the test
@@ -590,13 +599,23 @@ public class SystemFeaturesTest {
         }
         boolean enabled = mWifiManager.isWifiEnabled();
         try {
-            // assert wifimanager can toggle wifi from current sate
+            // assert wifimanager can toggle wifi from current state
             SystemUtil.runShellCommand("svc wifi " + (!enabled ? "enable" : "disable"));
-            Thread.sleep(5_000); // wait for the toggle to take effect.
-            assertEquals(!enabled, mWifiManager.isWifiEnabled());
+            int expectedState =
+                    !enabled ? WifiManager.WIFI_STATE_ENABLED : WifiManager.WIFI_STATE_DISABLED;
+            PollingCheck.check(
+                    "Wifi state didn't toggle",
+                    5000,
+                    () -> mWifiManager.getWifiState() == expectedState);
 
         } finally {
             SystemUtil.runShellCommand("svc wifi " + (enabled ? "enable" : "disable"));
+            int restoredState =
+                    enabled ? WifiManager.WIFI_STATE_ENABLED : WifiManager.WIFI_STATE_DISABLED;
+            PollingCheck.check(
+                    "Wifi state didn't restore",
+                    5000,
+                    () -> mWifiManager.getWifiState() == restoredState);
         }
     }
 

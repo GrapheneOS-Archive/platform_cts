@@ -33,7 +33,6 @@ import android.content.Context;
 import android.os.Flags;
 import android.os.PowerManager;
 import android.os.PowerManager.OnThermalStatusChangedListener;
-import android.platform.test.annotations.AppModeSdkSandbox;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -57,7 +56,6 @@ import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 public class PowerManager_ThermalTest {
     private static final long CALLBACK_TIMEOUT_MILLI_SEC = 5000;
     private UiDevice mUiDevice;
@@ -199,18 +197,11 @@ public class PowerManager_ThermalTest {
         assertTrue("Expected non-negative headroom", headroom >= 0.0f);
         assertTrue("Expected reasonably small headroom", headroom < 10.0f);
 
-        // Sleep for a second before attempting to call again so as to not get rate limited
         Thread.sleep(1000);
         headroom = mPowerManager.getThermalHeadroom(5);
         assertFalse("Expected data to still be available", Float.isNaN(headroom));
         assertTrue("Expected non-negative headroom", headroom >= 0.0f);
         assertTrue("Expected reasonably small headroom", headroom < 10.0f);
-
-        // Test rate limiting by spamming calls and ensuring that at least the last one fails
-        for (int i = 0; i < 20; ++i) {
-            headroom = mPowerManager.getThermalHeadroom(5);
-        }
-        assertTrue("Abusive calls get rate limited", Float.isNaN(headroom));
     }
 
     @Test

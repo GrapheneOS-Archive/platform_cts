@@ -24,13 +24,21 @@ import static android.ondeviceintelligence.cts.OnDeviceIntelligenceManagerTest.T
 import static android.ondeviceintelligence.cts.OnDeviceIntelligenceManagerTest.TOKEN_INFO_COUNT_KEY;
 import static android.ondeviceintelligence.cts.OnDeviceIntelligenceManagerTest.TOKEN_INFO_PARAMS_KEY;
 
+import android.app.ondeviceintelligence.Content;
 import android.app.ondeviceintelligence.Feature;
 import android.app.ondeviceintelligence.InferenceInfo;
 import android.app.ondeviceintelligence.OnDeviceIntelligenceException;
+import android.app.ondeviceintelligence.Part;
 import android.app.ondeviceintelligence.ProcessingCallback;
 import android.app.ondeviceintelligence.ProcessingSignal;
 import android.app.ondeviceintelligence.StreamingProcessingCallback;
 import android.app.ondeviceintelligence.TokenInfo;
+import android.app.ondeviceintelligence.embedding.EmbeddingRequest;
+import android.app.ondeviceintelligence.embedding.EmbeddingResponse;
+import android.app.ondeviceintelligence.embedding.EmbeddingVector;
+import android.app.ondeviceintelligence.imagedescription.ImageDescriptionRequest;
+import android.app.ondeviceintelligence.imagedescription.ImageDescriptionResponse;
+import android.app.ondeviceintelligence.imagedescription.ImageDescriptionCallback;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.CancellationSignal;
@@ -53,6 +61,9 @@ import java.io.BufferedReader;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
@@ -71,8 +82,8 @@ public class CtsIsolatedInferenceService extends OnDeviceSandboxedInferenceServi
 
     private final Executor mAsyncRequestExecutor = Executors.newCachedThreadPool();
 
-    private PersistableBundle mReceivedDeviceConfig;
-    private final CountDownLatch mConfigUpdateLatch = new CountDownLatch(1);
+    private final Object mConfigLock = new Object();
+    private final PersistableBundle mReceivedDeviceConfig = new PersistableBundle();
     private LifecycleListener mLifecycleListener;
 
     public static TokenInfo constructTokenInfo(int status, PersistableBundle persistableBundle) {
@@ -81,6 +92,29 @@ public class CtsIsolatedInferenceService extends OnDeviceSandboxedInferenceServi
         } else {
             return new TokenInfo(status, persistableBundle);
         }
+    }
+
+    public static EmbeddingResponse getSampleEmbeddingResponse() {
+        return new EmbeddingResponse(List.of(new EmbeddingVector(new float[]{0.1f, 0.2f, 0.3f},
+                new int[]{3})));
+    }
+
+    public static EmbeddingResponse getLargeEmbeddingResponse() {
+        int numVectors = 100;
+        int dim = 5000;
+        List<EmbeddingVector> vectors = new ArrayList<>();
+        float[] v = new float[dim];
+        int[] shape = new int[]{dim};
+        Arrays.fill(v, 0.1f);
+        for (int i = 0; i < numVectors; i++) {
+            vectors.add(new EmbeddingVector(v, shape));
+        }
+        return new EmbeddingResponse(vectors);
+    }
+
+    public static ImageDescriptionResponse getSampleImageDescriptionResponse() {
+        return new ImageDescriptionResponse(List.of(
+                new ImageDescriptionResponse.ImageDescription("test-description", 0.9f)));
     }
 
     @NonNull
@@ -95,6 +129,15 @@ public class CtsIsolatedInferenceService extends OnDeviceSandboxedInferenceServi
             @NonNull OutcomeReceiver<TokenInfo, OnDeviceIntelligenceException> callback) {
         callback.onResult(constructTokenInfo(request.getInt(TOKEN_INFO_COUNT_KEY),
                 request.getParcelable(TOKEN_INFO_PARAMS_KEY, PersistableBundle.class)));
+    }
+
+    @Override
+    public void onTokenInfoRequest(
+            int callerUid, @NonNull Feature feature,
+            @NonNull Content request,
+            @Nullable CancellationSignal cancellationSignal,
+            @NonNull OutcomeReceiver<TokenInfo, OnDeviceIntelligenceException> callback) {
+        callback.onResult(new TokenInfo(request.getParts().size()));
     }
 
     @Override
@@ -274,18 +317,22 @@ public class CtsIsolatedInferenceService extends OnDeviceSandboxedInferenceServi
 
         if (requestType
                 == OnDeviceIntelligenceManagerTest.REQUEST_TYPE_GET_UPDATED_DEVICE_CONFIG) {
-            // This needs to happen async because updateProcessingState doesn't get a chance
-            // to run while we're blocking the binder thread with this method.
-            try {
-                Log.e(TAG, "Waiting for DeviceConfig Update latch.");
-                mConfigUpdateLatch.await(10, TimeUnit.SECONDS);
-            } catch (InterruptedException e) {
-                callback.onError(new OnDeviceIntelligenceException(-1, e.getMessage()));
-                return;
+            synchronized (mConfigLock) {
+                long startTime = System.currentTimeMillis();
+                while (!mReceivedDeviceConfig.containsKey("key1")
+                        && (System.currentTimeMillis() - startTime < 10000)) {
+                    try {
+                        mConfigLock.wait(10000 - (System.currentTimeMillis() - startTime));
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
+                Bundle bundle = new Bundle();
+                bundle.putParcelable(TEST_KEY, new PersistableBundle(mReceivedDeviceConfig));
+                mReceivedDeviceConfig.clear();
+                callback.onResult(bundle);
             }
-            Bundle bundle = new Bundle();
-            bundle.putParcelable(TEST_KEY, mReceivedDeviceConfig);
-            callback.onResult(bundle);
             Log.e(TAG, "Sent DeviceConfig Update to caller.");
             return;
         }
@@ -364,13 +411,21 @@ public class CtsIsolatedInferenceService extends OnDeviceSandboxedInferenceServi
         if (processingState.containsKey(
                 OnDeviceSandboxedInferenceService.KEY_DEVICE_CONFIG_UPDATE)) {
             Log.e(TAG, "DeviceConfig Update callback received.");
-            mReceivedDeviceConfig = processingState.getParcelable(
+            PersistableBundle update = processingState.getParcelable(
                     OnDeviceSandboxedInferenceService.KEY_DEVICE_CONFIG_UPDATE,
                     PersistableBundle.class);
+
+            if (update != null) {
+                synchronized (mConfigLock) {
+                    mReceivedDeviceConfig.putAll(update);
+                    // Wake up the waiting thread whenever there is a config update.
+                    mConfigLock.notifyAll();
+                }
+            }
+
             PersistableBundle resultBundle = new PersistableBundle();
             resultBundle.putBoolean("deviceConfig", true);
             callback.onResult(resultBundle);
-            mConfigUpdateLatch.countDown();
             return;
         }
 
@@ -381,6 +436,37 @@ public class CtsIsolatedInferenceService extends OnDeviceSandboxedInferenceServi
     public void onRegisterInferenceServiceLifecycleListener(@NonNull LifecycleListener listener) {
         Log.i(TAG, "Lifecycle listener registered.");
         mLifecycleListener = listener;
+    }
+
+    @Override
+    public void onGenerateEmbeddings(
+            int callerUid,
+            @NonNull Feature feature,
+            @NonNull EmbeddingRequest request,
+            @Nullable CancellationSignal cancellationSignal,
+            @NonNull OutcomeReceiver<EmbeddingResponse, OnDeviceIntelligenceException> callback) {
+        Log.i(TAG, "onGenerateEmbeddings called");
+        if (request.getContent() != null && !request.getContent().isEmpty()) {
+            Content content = request.getContent().get(0);
+            if (content.getParts() != null && !content.getParts().isEmpty()) {
+                Part part = content.getParts().get(0);
+                if (part.getText() != null && part.getText().startsWith("GenerateLargeResponse")) {
+                    callback.onResult(getLargeEmbeddingResponse());
+                    return;
+                }
+            }
+        }
+        callback.onResult(getSampleEmbeddingResponse());
+    }
+
+    @Override
+    public void onGenerateImageDescription(
+            int callerUid,
+            @NonNull Feature feature,
+            @NonNull ImageDescriptionRequest request,
+            @Nullable CancellationSignal cancellationSignal,
+            @NonNull ImageDescriptionCallback callback) {
+        callback.onResult(getSampleImageDescriptionResponse());
     }
 
     private Future<String> getFileContentFromFdMap(@NonNull Feature feature) {

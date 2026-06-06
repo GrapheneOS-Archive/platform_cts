@@ -16,9 +16,11 @@
 
 package android.telecom.cts.screeningtestapp;
 
+import android.annotation.SuppressLint;
 import android.app.Service;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.os.Build;
 import android.os.IBinder;
 import android.telecom.CallScreeningService;
 import android.util.Log;
@@ -27,6 +29,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
+@SuppressLint("NewApi")
 public class CallScreeningServiceControl extends Service {
     private static final int ASYNC_TIMEOUT = 10000;
     private static final String TAG = CallScreeningServiceControl.class.getSimpleName();
@@ -67,14 +70,14 @@ public class CallScreeningServiceControl extends Service {
                         boolean shouldSkipCallLog,
                         boolean shouldSkipNotification) {
 
-                    mCallResponse.set(
+                    CallScreeningService.CallResponse.Builder builder =
                             new CallScreeningService.CallResponse.Builder()
                                     .setSkipNotification(shouldSkipNotification)
                                     .setSkipCallLog(shouldSkipCallLog)
                                     .setDisallowCall(shouldDisallowCall)
                                     .setRejectCall(shouldRejectCall)
-                                    .setSilenceCall(shouldSilenceCall)
-                                    .build());
+                                    .setSilenceCall(shouldSilenceCall);
+                    mCallResponse.set(builder.build());
 
                     Log.i(
                             TAG,
@@ -88,6 +91,42 @@ public class CallScreeningServiceControl extends Service {
                                     shouldSilenceCall,
                                     shouldSkipCallLog,
                                     shouldSkipNotification,
+                                    mCallResponse.hashCode()));
+                }
+
+                @Override
+                public void setCallResponseExtended(
+                        boolean shouldDisallowCall,
+                        boolean shouldRejectCall,
+                        boolean shouldSilenceCall,
+                        boolean shouldSkipCallLog,
+                        boolean shouldSkipNotification,
+                        boolean shouldRejectAsMissed) {
+
+                    CallScreeningService.CallResponse.Builder builder =
+                            new CallScreeningService.CallResponse.Builder()
+                                    .setSkipNotification(shouldSkipNotification)
+                                    .setSkipCallLog(shouldSkipCallLog)
+                                    .setDisallowCall(shouldDisallowCall)
+                                    .setRejectCall(shouldRejectCall)
+                                    .setRejectedAsMissed(shouldRejectAsMissed)
+                                    .setSilenceCall(shouldSilenceCall);
+                    mCallResponse.set(builder.build());
+
+                    Log.i(
+                            TAG,
+                            String.format(
+                                    "setCallResponseExtended: shouldDisallowCall=[%b],"
+                                        + " shouldRejectCall=[%b], shouldSilenceCall=[%b],"
+                                        + " shouldSkipCallLog=[%b], shouldSkipNotification=[%b] ,"
+                                        + " shouldRejectAsMissed=[%b], mCallResponse.hash=[%d]"
+                                        + " (AR)",
+                                    shouldDisallowCall,
+                                    shouldRejectCall,
+                                    shouldSilenceCall,
+                                    shouldSkipCallLog,
+                                    shouldSkipNotification,
+                                    shouldRejectAsMissed,
                                     mCallResponse.hashCode()));
                 }
 
@@ -121,15 +160,19 @@ public class CallScreeningServiceControl extends Service {
                 }
             };
 
+    private static CallScreeningService.CallResponse createDefaultCallResponse() {
+        CallScreeningService.CallResponse.Builder builder =
+                new CallScreeningService.CallResponse.Builder()
+                        .setDisallowCall(false)
+                        .setRejectCall(false)
+                        .setSkipCallLog(false)
+                        .setSkipNotification(false)
+                        .setSilenceCall(false);
+        return builder.build();
+    }
+
     private AtomicReference<CallScreeningService.CallResponse> mCallResponse =
-            new AtomicReference<>(
-                    new CallScreeningService.CallResponse.Builder()
-                            .setDisallowCall(false)
-                            .setRejectCall(false)
-                            .setSilenceCall(false)
-                            .setSkipCallLog(false)
-                            .setSkipNotification(false)
-                            .build());
+            new AtomicReference<>(createDefaultCallResponse());
 
     public static CallScreeningServiceControl getInstance() {
         return sCallScreeningServiceControl;

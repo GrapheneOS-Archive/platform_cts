@@ -27,10 +27,10 @@ import static org.junit.Assume.assumeTrue;
 
 import android.media.MediaCodec;
 import android.media.MediaFormat;
+import android.media.cts.OutputSurface;
 import android.mediav2.common.cts.CodecDecoderTestBase;
 import android.mediav2.common.cts.CodecTestBase;
 import android.mediav2.common.cts.OutputManager;
-import android.mediav2.common.cts.OutputSurface;
 import android.opengl.GLES20;
 import android.opengl.GLES30;
 import android.util.Log;
@@ -309,7 +309,17 @@ public class DecodeGlAccuracyTest extends CodecDecoderTestBase {
         }
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}_{3}_{4}_{5}_{6}_{7}")
+    /**
+     * Parameter Map:
+     * 0: decoder
+     * 1: mediaType
+     * 3: range
+     * 4: standard
+     * 5: transfer
+     * 6: useHighBitDepth
+     * 7: useYuvSampling
+     */
+    @Parameterized.Parameters(name = "{0}_{1}_{3}_{4}_{5}_{6}_{7}")
     public static Collection<Object[]> input() {
         final boolean isEncoder = false;
         final boolean needAudio = false;
@@ -581,8 +591,8 @@ public class DecodeGlAccuracyTest extends CodecDecoderTestBase {
         ArrayList<MediaFormat> formatList = new ArrayList<>();
         formatList.add(format);
         checkFormatSupport(mCodecName, mMediaType, false, formatList, null, supportRequirements);
-        mEGLWindowOutSurface =
-                new OutputSurface(mWidth, mHeight, mUseHighBitDepth, mUseYuvSampling);
+        mEGLWindowOutSurface = new OutputSurface(
+                mWidth, mHeight, mUseHighBitDepth, false /* secure */, mUseYuvSampling);
 
         // If device supports HDR editing, then GL_EXT_YUV_target extension support is mandatory
         if (mUseYuvSampling) {

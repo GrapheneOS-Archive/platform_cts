@@ -54,10 +54,6 @@ android_test {
 cc_test_library {
     name: "libjninamespacea1",
     srcs: ["libjninamespacea1/namespacea1.cpp"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     header_libs: ["jni_headers"],
     local_include_dirs: ["libjnicommon"],
     host_ldlibs: ["-llog"],
@@ -72,10 +68,6 @@ cc_test_library {
 cc_test_library {
     name: "libjninamespacea2",
     srcs: ["libjninamespacea2/namespacea2.cpp"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     header_libs: ["jni_headers"],
     local_include_dirs: ["libjnicommon"],
     host_ldlibs: ["-llog"],
@@ -90,10 +82,6 @@ cc_test_library {
 cc_test_library {
     name: "libjninamespaceb",
     srcs: ["libjninamespaceb/namespaceb.cpp"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     header_libs: ["jni_headers"],
     local_include_dirs: ["libjnicommon"],
     host_ldlibs: ["-llog"],

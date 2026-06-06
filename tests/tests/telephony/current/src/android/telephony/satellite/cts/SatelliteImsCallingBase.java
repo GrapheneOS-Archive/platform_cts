@@ -22,9 +22,9 @@ import static android.telephony.satellite.SatelliteManager.EMERGENCY_CALL_TO_SAT
 import static android.telephony.satellite.SatelliteManager.EMERGENCY_CALL_TO_SATELLITE_HANDOVER_TYPE_T911;
 
 import static junit.framework.Assert.assertNotNull;
-import static junit.framework.Assert.assertTrue;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Instrumentation;
 import android.app.PendingIntent;
@@ -69,12 +69,13 @@ import java.util.concurrent.TimeUnit;
 public class SatelliteImsCallingBase extends CarrierRoamingSatelliteTestBase {
     private static final String LOG_TAG = "SatelliteImsCallingBase";
 
-    protected static final String PACKAGE = "android.telephony.satellite.cts";
-    protected static final String PACKAGE_CTS_DIALER = "android.telephony.cts";
     protected static final String COMMAND_SET_DEFAULT_DIALER = "telecom set-default-dialer ";
     protected static final String COMMAND_GET_DEFAULT_DIALER = "telecom get-default-dialer";
-    protected static final String INCALL_COMPONENT =
-            "android.telephony.cts/.InCallServiceStateValidator";
+
+    protected static String getIncallComponent() {
+        return InstrumentationRegistry.getInstrumentation().getContext().getPackageName()
+                + "/android.telephony.cts.InCallServiceStateValidator";
+    }
 
     // The timeout to wait in current state in milliseconds
     protected static final int WAIT_IN_CURRENT_STATE = 100;
@@ -188,7 +189,8 @@ public class SatelliteImsCallingBase extends CarrierRoamingSatelliteTestBase {
             // Get the default dialer and save it to restore after test ends.
             sPreviousDefaultDialer = getDefaultDialer(InstrumentationRegistry.getInstrumentation());
             // Set dialer as "android.telephony.cts"
-            setDefaultDialer(InstrumentationRegistry.getInstrumentation(), PACKAGE_CTS_DIALER);
+            setDefaultDialer(InstrumentationRegistry.getInstrumentation(),
+                    InstrumentationRegistry.getInstrumentation().getContext().getPackageName());
 
             // Get the default Subscription values and save it to restore after test ends.
             sPreviousOptInStatus =
@@ -229,15 +231,19 @@ public class SatelliteImsCallingBase extends CarrierRoamingSatelliteTestBase {
         UiAutomation ui = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         try {
             ui.adoptShellPermissionIdentity();
-            // Set the default Subscription values.
-            sSubscriptionManager.setSubscriptionProperty(
-                    subId,
-                    SubscriptionManager.VOIMS_OPT_IN_STATUS,
-                    String.valueOf(sPreviousOptInStatus));
-            sSubscriptionManager.setSubscriptionProperty(
-                    subId,
-                    SubscriptionManager.ENHANCED_4G_MODE_ENABLED,
-                    String.valueOf(sPreviousEn4GMode));
+            if (subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                // Set the default Subscription values.
+                sSubscriptionManager.setSubscriptionProperty(
+                        subId,
+                        SubscriptionManager.VOIMS_OPT_IN_STATUS,
+                        String.valueOf(sPreviousOptInStatus));
+                sSubscriptionManager.setSubscriptionProperty(
+                        subId,
+                        SubscriptionManager.ENHANCED_4G_MODE_ENABLED,
+                        String.valueOf(sPreviousEn4GMode));
+            } else {
+                logd(LOG_TAG, "cleanUpImsCallingTestEnvironment: Skip restoring subscription properties. subId is invalid.");
+            }
             // Set default dialer
             setDefaultDialer(InstrumentationRegistry.getInstrumentation(), sPreviousDefaultDialer);
 
@@ -249,7 +255,12 @@ public class SatelliteImsCallingBase extends CarrierRoamingSatelliteTestBase {
                 sServiceConnector.disconnectServices();
                 sIsBound = false;
             }
-            overrideCarrierConfig(subId, null);
+
+            if (subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                overrideCarrierConfig(subId, null);
+            } else {
+                logd(LOG_TAG, "cleanUpImsCallingTestEnvironment: Skip overriding CarrierConfig. subId is invalid.");
+            }
         } finally {
             ui.dropShellPermissionIdentity();
         }
@@ -272,7 +283,7 @@ public class SatelliteImsCallingBase extends CarrierRoamingSatelliteTestBase {
             + ", radioTech=" + radioTech + ", capabilities=" + capabilities);
         int subId = SubscriptionManager.getSubscriptionId(slotId);
         // Connect to the ImsService with the MmTel feature.
-        assertTrue(
+        assertTrue("Failed to connect to carrier ImsService",
                 sServiceConnector.connectCarrierImsService(
                         new ImsFeatureConfiguration.Builder()
                                 .addFeature(slotId, ImsFeature.FEATURE_MMTEL)
@@ -330,7 +341,8 @@ public class SatelliteImsCallingBase extends CarrierRoamingSatelliteTestBase {
 
     public void isCallActive(Call call, TestImsCallSessionImpl callsession) {
         if (call.getDetails().getState() != Call.STATE_ACTIVE) {
-            assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_ACTIVE, WAIT_FOR_CALL_STATE));
+            assertTrue("Timed out waiting for call state to be Active",
+                    callingTestLatchCountdown(LATCH_IS_CALL_ACTIVE, WAIT_FOR_CALL_STATE));
         }
         assertNotNull("Unable to get callSession, its null", callsession);
 
@@ -354,7 +366,8 @@ public class SatelliteImsCallingBase extends CarrierRoamingSatelliteTestBase {
     }
 
     public void isCallDisconnected(Call call, TestImsCallSessionImpl callsession) {
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTED, WAIT_FOR_CALL_STATE));
+        assertTrue("Timed out waiting for call state to be Disconnected",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTED, WAIT_FOR_CALL_STATE));
         assertNotNull("Unable to get callSession, its null", callsession);
 
         waitUntilConditionIsTrueOrTimeout(
@@ -377,7 +390,8 @@ public class SatelliteImsCallingBase extends CarrierRoamingSatelliteTestBase {
     }
 
     public void isCallHolding(Call call, TestImsCallSessionImpl callsession) {
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_HOLDING, WAIT_FOR_CALL_STATE));
+        assertTrue("Timed out waiting for call state to be Holding",
+                callingTestLatchCountdown(LATCH_IS_CALL_HOLDING, WAIT_FOR_CALL_STATE));
         assertNotNull("Unable to get callSession, its null", callsession);
         waitUntilConditionIsTrueOrTimeout(
                 new Condition() {
@@ -538,12 +552,16 @@ public class SatelliteImsCallingBase extends CarrierRoamingSatelliteTestBase {
         return str;
     }
 
-    protected void setupForEmergencyCalling(int slotId, String testNumber) throws Exception {
+    protected void setupForEmergencyCalling(
+        int slotId, String testNumber, boolean addTestEmergencyNumber) throws Exception {
         logd(LOG_TAG, "setupForEmergencyCalling: slotId=" + slotId + ", testNumber=" + testNumber);
         enableCarrierUseImsFirstForEmergency(slotId);
         TestUtils.setSystemDialerOverride(
-                InstrumentationRegistry.getInstrumentation(), INCALL_COMPONENT);
-        TestUtils.addTestEmergencyNumber(InstrumentationRegistry.getInstrumentation(), testNumber);
+                InstrumentationRegistry.getInstrumentation(), getIncallComponent());
+        if (addTestEmergencyNumber) {
+            TestUtils.addTestEmergencyNumber(
+                InstrumentationRegistry.getInstrumentation(), testNumber);
+        }
         mIsEmergencyCallingSetup = true;
     }
 

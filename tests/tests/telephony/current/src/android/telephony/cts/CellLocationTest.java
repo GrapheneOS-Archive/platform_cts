@@ -25,7 +25,6 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
 import android.os.Looper;
-import android.platform.test.annotations.AppModeNonSdkSandbox;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.telephony.CellLocation;
@@ -42,7 +41,6 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 
-@AppModeNonSdkSandbox(reason = "SDK sandboxes do not have location permission")
 public class CellLocationTest {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule =
@@ -95,7 +93,7 @@ public class CellLocationTest {
         CellLocation cl = CellLocation.getEmpty();
         if (cl instanceof GsmCellLocation) {
             GsmCellLocation gcl = (GsmCellLocation) cl;
-            assertNotNull(gcl);
+            assertNotNull("GsmCellLocation should not be null", gcl);
             assertEquals(-1, gcl.getCid());
             assertEquals(-1, gcl.getLac());
         }
@@ -127,7 +125,7 @@ public class CellLocationTest {
             }
         }
         Thread.sleep(1000);
-        assertTrue(mOnCellLocationChangedCalled);
+        assertTrue("onCellLocationChanged should be called", mOnCellLocationChangedCalled);
         t.checkException();
     }
 }

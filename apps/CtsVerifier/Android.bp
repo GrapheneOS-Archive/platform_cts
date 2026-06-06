@@ -21,6 +21,7 @@ package {
         "Android-Apache-2.0",
         "cts_apps_CtsVerifier_fatcow_license",
     ],
+    default_team: "trendy_team_partner_eng",
 }
 
 license {
@@ -61,6 +62,7 @@ android_library {
     ],
     exclude_srcs: [
         "src/com/android/cts/verifier/camera/its/*",
+        "src/com/android/cts/verifier/audio/rts/**/*",
     ],
 
     aidl: {
@@ -84,6 +86,7 @@ android_library {
         "androidx.fragment_fragment",
         "androidx.media3.media3-common",
         "androidx.media3.media3-exoplayer",
+        "androidx.media3.media3-exoplayer-dash",
         "androidx.media3.media3-ui",
         "androidx.preference_preference",
         "mockito-target-minus-junit4",
@@ -102,6 +105,10 @@ android_library {
         "mediapc-requirements",
         "com_android_wm_shell_flags_lib",
         "its-service",
+        "cts-verifier-usb-common",
+        "audio_rts_api_proto_java",
+        "schema_test_metrics_all_test_metrics_java_proto",
+        "gson",
     ],
 
     libs: [
@@ -123,13 +130,52 @@ android_library {
     dex_preopt: {
         enabled: false,
     },
+    lint: {
+        baseline_filename: "lint-baseline.xml",
+    },
+}
+
+android_test {
+    name: "CtsVerifierAudioLibTest",
+    srcs: [
+        "test/src/com/android/cts/verifier/audio/**/*.java",
+        "test/src/org/hyphonate/megaaudio/**/*.java",
+    ],
+    static_libs: [
+        "CtsVerifierLibT",
+        "androidx.test.core",
+        "androidx.test.rules",
+        "androidx.test.ext.junit",
+    ],
+    jni_libs: [
+        "libmegaaudio_jni",
+    ],
+    manifest: "test/AndroidManifest.xml",
+    test_config: "test/AndroidTest.xml",
+    platform_apis: true,
+    test_suites: [
+        "general-tests",
+    ],
+}
+
+android_library {
+    name: "CtsVerifierAudioRtsLib",
+    srcs: ["src/com/android/cts/verifier/audio/rts/**/*.java"],
+    manifest: "audio_rts/AndroidManifest.xml",
+    resource_dirs: ["audio_rts/res"],
+    static_libs: [
+        "CtsVerifierLibT",
+    ],
 }
 
 android_test {
     name: "CtsVerifier",
     static_libs: [
         "CtsVerifierLibT",
-    ],
+    ] + select(release_flag("RELEASE_AUDIO_RTS_ENABLED"), {
+        true: ["CtsVerifierAudioRtsLib"],
+        default: [],
+    }),
 
     compile_multilib: "both",
 
@@ -140,7 +186,14 @@ android_test {
         "libctsnativemidi_jni",
         "libaudioloopback_jni",
         "libmegaaudio_jni",
+        "libaudio_workload_jni",
     ],
+
+    // Disable coverage since it pushes us over the dex limit and we
+    // don't actually need to measure the tests themselves.
+    jacoco: {
+        exclude_filter: ["**"],
+    },
 }
 
 // opencv library
@@ -165,6 +218,9 @@ android_library {
         "compatibility-common-util-devicesidelib",
         "compatibility-device-util-axt",
     ],
+    lint: {
+        baseline_filename: "lint-baseline2.xml",
+    },
 }
 
 // Build ItsService as a library
@@ -176,10 +232,13 @@ android_library {
     srcs: [
         "src/com/android/cts/verifier/camera/its/*.java",
         "src/com/android/cts/verifier/camera/performance/*.java",
+        ":its_service_build_config",
     ],
 
     static_libs: [
         "android-ex-camera2",
+        "camera_platform_flags_java_lib",
+        "cts_backported_fixes_verifier",
         "cts-camera-performance-tests",
         "cts-verifier-framework",
         "ctstestrunner-axt",
@@ -206,14 +265,6 @@ filegroup {
     ],
 }
 
-// Apps to be installed as Instant App using adb install --instant
-filegroup {
-    name: "pre_installed_instant_app",
-    device_first_srcs: [
-        ":CtsVerifierInstantApp",
-    ],
-}
-
 filegroup {
     name: "other_required_apps",
     device_first_srcs: [
@@ -232,7 +283,6 @@ filegroup {
     name: "cts_apps_to_include",
     srcs: [
         ":pre_installed_apps",
-        ":pre_installed_instant_app",
         ":other_required_apps",
     ],
 }
@@ -252,6 +302,7 @@ genrule {
         ":cts_apps_to_include",
         ":camera-its",
         ":camera-webcam-test",
+        ":secure-playback-test-app",
     ],
     device_common_srcs: [
         ":android-cts-verifier-notice",
@@ -264,7 +315,8 @@ genrule {
     out: ["android-cts-verifier.zip"],
     cmd: "echo $(locations :cts_apps_to_include) $(location :CtsVerifier) $(location :android-cts-verifier-notice) > $(genDir)/list &&" +
         " $(location soong_zip) -o $(genDir)/cts-verifier.zip -j -P android-cts-verifier -l $(genDir)/list &&" +
-        " $(location merge_zips) $(out) $(genDir)/cts-verifier.zip $(location :camera-its) $(location :camera-webcam-test)",
+        " $(location merge_zips) $(out) $(genDir)/cts-verifier.zip $(location :camera-its) $(location :camera-webcam-test)" +
+        " $(location :secure-playback-test-app)",
 }
 
 // The "cts-verifier" contains: "android-cts-verifier" and "cts-v-host".
@@ -302,6 +354,18 @@ genrule {
     ],
     out: ["android-cts-verifier-app-list.txt"],
     cmd: "echo $(locations :cts_apps_to_include) $(location :CtsVerifier) > $(out)",
+}
+
+genrule {
+    name: "its_service_build_config",
+    out: ["com/android/cts/verifier/camera/its/BuildConfig.java"],
+    cmd: "BUILD_NUM=$${BUILD_NUMBER:-local} && " + // Use default "local" if BUILD_NUMBER is not set
+        "mkdir -p $(genDir)/com/android/cts/verifier/camera/its && " +
+        "echo 'package com.android.cts.verifier.camera.its;' > $(out) && " +
+        "echo 'public final class BuildConfig {' >> $(out) && " +
+        "echo '    public static final String BUILD_NUMBER = \"'$$BUILD_NUM'\";' >> $(out) && " +
+        "echo '    private BuildConfig() {}' >> $(out) && " +
+        "echo '}' >> $(out)",
 }
 
 filegroup {

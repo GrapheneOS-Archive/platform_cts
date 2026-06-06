@@ -1,0 +1,5 @@
+per-file HdrCapabilitiesTests.java,MediaCapabilitiesTests.java=blindahl@google.com
+
+# Ideally, this would be a lead group, but it seems that is difficult to set up.
+per-file MediaDrmAtomTests.java=lajos@google.com
+per-file MediaProjectionAtomsTests.java = file:platform/frameworks/base:/services/core/java/com/android/server/media/projection/OWNERS

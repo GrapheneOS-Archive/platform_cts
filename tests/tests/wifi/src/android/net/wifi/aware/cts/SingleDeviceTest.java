@@ -49,9 +49,11 @@ import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.net.wifi.OuiKeyedData;
 import android.net.wifi.ScanResult;
+import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiManager;
 import android.net.wifi.WifiScanner;
 import android.net.wifi.aware.AttachCallback;
+import android.net.wifi.aware.AwareDataPathRequest;
 import android.net.wifi.aware.AwarePairingConfig;
 import android.net.wifi.aware.AwareParams;
 import android.net.wifi.aware.AwareResources;
@@ -69,6 +71,7 @@ import android.net.wifi.aware.SubscribeConfig;
 import android.net.wifi.aware.SubscribeDiscoverySession;
 import android.net.wifi.aware.WifiAwareDataPathSecurityConfig;
 import android.net.wifi.aware.WifiAwareManager;
+import android.net.wifi.aware.WifiAwareNetworkInfo;
 import android.net.wifi.aware.WifiAwareNetworkSpecifier;
 import android.net.wifi.aware.WifiAwareSession;
 import android.net.wifi.cts.WifiBuildCompat;
@@ -82,29 +85,36 @@ import android.os.Parcel;
 import android.os.PersistableBundle;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.filters.SdkSuppress;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-
 import com.android.compatibility.common.util.ApiLevelUtil;
 import com.android.compatibility.common.util.ApiTest;
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.modules.utils.build.SdkLevel;
 import com.android.wifi.flags.Flags;
 
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -123,6 +133,9 @@ import java.util.function.Consumer;
 @SmallTest
 @RunWith(AndroidJUnit4.class)
 public class SingleDeviceTest extends WifiJUnit4TestBase {
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     private static final String TAG = "WifiAwareCtsTests";
 
     // wait for Wi-Fi Aware state changes & network requests callbacks
@@ -137,6 +150,12 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
     private static final int AVAILABLE_PUBLISH_SESSION_COUNT = 8;
     private static final int AVAILABLE_SUBSCRIBE_SESSION_COUNT = 8;
     private static final int MIN_RTT_BURST_SIZE = 2;
+
+    private static final int TEST_PORT = 1234;
+
+    private static final int TEST_TRANSPORT_PROTOCOL = 6; // TCP
+
+    private static final String TEST_PASSPHRASE = "somePassword";
 
     private final Object mLock = new Object();
     private final HandlerThread mHandlerThread = new HandlerThread("SingleDeviceTest");
@@ -157,6 +176,12 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
     // used to store any WifiAwareSession allocated during tests - will clean-up after tests
     private final List<WifiAwareSession> mSessions = new ArrayList<>();
 
+    private interface Sleeper {
+        void sleep(long millis) throws InterruptedException;
+    }
+
+    private final Sleeper mSleeper = Thread::sleep;
+
     private static class WifiAwareStateBroadcastReceiver extends BroadcastReceiver {
         private final Object mLock = new Object();
         private CountDownLatch mBlocker = new CountDownLatch(1);
@@ -165,7 +190,7 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
         @Override
         public void onReceive(Context context, Intent intent) {
             if (WifiAwareManager.ACTION_WIFI_AWARE_STATE_CHANGED.equals(intent.getAction())) {
-                synchronized(mLock) {
+                synchronized (mLock) {
                     mCountNumber += 1;
                     mBlocker.countDown();
                     mBlocker = new CountDownLatch(1);
@@ -375,6 +400,10 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
         static final int ON_BOOTSTRAPPING_SUCCEEDED = 19;
         static final int ON_BOOTSTRAPPING_FAILED = 20;
         static final int ON_RANGING_RESULTS_RECEIVED = 21;
+        static final int ON_DATA_PATH_CONNECTED = 22;
+        static final int ON_DATA_PATH_REQUEST_FAILED = 23;
+        static final int ON_DATA_PATH_DISCONNECTED = 24;
+        static final int ON_DATA_PATH_REQUEST_RECEIVED = 25;
 
         private final Object mLocalLock = new Object();
         private final ArrayDeque<Integer> mCallbackQueue = new ArrayDeque<>();
@@ -542,6 +571,32 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
             processCallback(ON_RANGING_RESULTS_RECEIVED);
         }
 
+        @Override
+        public void onDataPathConnected(@android.annotation.NonNull PeerHandle peerHandle,
+                @android.annotation.NonNull WifiAwareNetworkInfo info) {
+            super.onDataPathConnected(peerHandle, info);
+            processCallback(ON_DATA_PATH_CONNECTED);
+        }
+
+        @Override
+        public void onDataPathRequestFailed(@android.annotation.NonNull PeerHandle peerHandle,
+                int reason) {
+            super.onDataPathRequestFailed(peerHandle, reason);
+            processCallback(ON_DATA_PATH_REQUEST_FAILED);
+        }
+
+        @Override
+        public void onDataPathDisconnected(@android.annotation.NonNull PeerHandle peerHandle) {
+            super.onDataPathDisconnected(peerHandle);
+            processCallback(ON_DATA_PATH_DISCONNECTED);
+        }
+
+        @Override
+        public void onDataPathRequestReceived(@android.annotation.NonNull PeerHandle peerHandle) {
+            super.onDataPathRequestReceived(peerHandle);
+            processCallback(ON_DATA_PATH_REQUEST_RECEIVED);
+        }
+
         /**
          * Wait for the specified callback - any of the ON_* constants. Returns a true
          * on success (specified callback triggered) or false on failure (timed-out or
@@ -658,9 +713,7 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
         ShellIdentityUtils.invokeWithShellPermissions(
                 () -> mWifiManager.setVerboseLoggingEnabled(true));
 
-        // Disable autojoin to reduce the flakiness
-        ShellIdentityUtils.invokeWithShellPermissions(
-                () -> mWifiManager.allowAutojoinGlobal(false));
+        disableAllSavedNetworks(mWifiManager);
 
         // Turn on Wi-Fi
         mWifiLock = mWifiManager.createWifiLock(TAG);
@@ -699,10 +752,27 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
 
         ShellIdentityUtils.invokeWithShellPermissions(
                 () -> mWifiManager.setVerboseLoggingEnabled(mWasVerboseLoggingEnabled));
-        ShellIdentityUtils.invokeWithShellPermissions(
-                () -> mWifiManager.allowAutojoinGlobal(true));
+        enableAllSavedNetworks(mWifiManager);
 
         Thread.sleep(INTERVAL_BETWEEN_TESTS_SECS * 1000);
+    }
+
+    private static void enableAllSavedNetworks(@NonNull WifiManager wifiManager) {
+        ShellIdentityUtils.invokeWithShellPermissions(
+                () -> {
+                    for (WifiConfiguration savedNetwork : wifiManager.getConfiguredNetworks()) {
+                        wifiManager.enableNetwork(savedNetwork.networkId, false);
+                    }
+                });
+    }
+
+    private static void disableAllSavedNetworks(@NonNull WifiManager wifiManager) {
+        ShellIdentityUtils.invokeWithShellPermissions(
+                () -> {
+                    for (WifiConfiguration savedNetwork : wifiManager.getConfiguredNetworks()) {
+                        wifiManager.disableNetwork(savedNetwork.networkId);
+                    }
+                });
     }
 
     /**
@@ -767,6 +837,7 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
             params.setNdpSessionLimit(0);
             ShellIdentityUtils.invokeWithShellPermissions(
                     () -> mWifiAwareManager.setAwareParams(params));
+            Thread.sleep(1000);
             assertEquals(
                     deviceNdpNum,
                     mWifiAwareManager.getCharacteristics().getNumberOfSupportedDataPaths());
@@ -815,32 +886,227 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
             return;
         }
 
+        boolean originalWifiEnabled = mWifiManager.isWifiEnabled();
+        boolean isD2dSupportedWhenInfraStaDisabled = false;
+        boolean originalAllowedValue = false;
+        if (SdkLevel.isAtLeastV() && Flags.androidVWifiApi()) {
+            isD2dSupportedWhenInfraStaDisabled = mWifiManager.isD2dSupportedWhenInfraStaDisabled();
+            if (isD2dSupportedWhenInfraStaDisabled) {
+                CompletableFuture<Boolean> future = new CompletableFuture<>();
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () ->
+                                mWifiManager.queryD2dAllowedWhenInfraStaDisabled(
+                                        mContext.getMainExecutor(), future::complete));
+                originalAllowedValue = future.get(10, TimeUnit.SECONDS);
+            }
+        }
+
+        // Ensure Wi-Fi is enabled at the start of the test to establish a consistent starting state
+        if (!originalWifiEnabled) {
+            ShellIdentityUtils.invokeWithShellPermissions(() -> mWifiManager.setWifiEnabled(true));
+            PollingCheck.check(
+                    "Timeout waiting for Wi-Fi to be enabled at start of test",
+                    10000,
+                    mWifiManager::isWifiEnabled);
+            PollingCheck.check(
+                    "Timeout waiting for Wi-Fi Aware to become available at start of test",
+                    10000,
+                    mWifiAwareManager::isAvailable);
+        }
+
         IntentFilter intentFilter = new IntentFilter();
         intentFilter.addAction(WifiAwareManager.ACTION_WIFI_AWARE_STATE_CHANGED);
 
-        // 1. Disable Wi-Fi
-        WifiAwareStateBroadcastReceiver receiver1 = new WifiAwareStateBroadcastReceiver();
-        mContext.registerReceiver(receiver1, intentFilter);
-        ShellIdentityUtils.invokeWithShellPermissions(() -> mWifiManager.setWifiEnabled(false));
+        try {
+            if (isD2dSupportedWhenInfraStaDisabled) {
+                // Test Case 1: D2D allowed = false
+                // Aware should become unavailable when WiFi is disabled
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () -> mWifiManager.setD2dAllowedWhenInfraStaDisabled(false));
 
-        assertTrue("Timeout waiting for Wi-Fi Aware to change status",
-                receiver1.waitForStateChange());
-        // Interface down event may happen before Wifi State change. In that case, Aware available
-        // state will keep true for a short time.
-        if (mWifiAwareManager.isAvailable()) {
-            assertTrue("Timeout waiting for Wi-Fi Aware to change status",
-                    receiver1.waitForStateChange());
+                WifiAwareStateBroadcastReceiver receiver1 = new WifiAwareStateBroadcastReceiver();
+                mContext.registerReceiver(receiver1, intentFilter);
+                try {
+                    ShellIdentityUtils.invokeWithShellPermissions(
+                            () -> mWifiManager.setWifiEnabled(false));
+                    PollingCheck.check(
+                            "Timeout waiting for Wi-Fi to be disabled",
+                            10000,
+                            () -> !mWifiManager.isWifiEnabled());
+                    assertTrue(
+                            "Timeout waiting for Wi-Fi Aware to become unavailable",
+                            receiver1.waitForStateChange());
+                    assertFalse(
+                            "Wi-Fi Aware should be unavailable", mWifiAwareManager.isAvailable());
+                } finally {
+                    mContext.unregisterReceiver(receiver1);
+                }
+
+                // Enable WiFi back
+                WifiAwareStateBroadcastReceiver receiver2 = new WifiAwareStateBroadcastReceiver();
+                mContext.registerReceiver(receiver2, intentFilter);
+                try {
+                    ShellIdentityUtils.invokeWithShellPermissions(
+                            () -> mWifiManager.setWifiEnabled(true));
+                    PollingCheck.check(
+                            "Timeout waiting for Wi-Fi to be enabled",
+                            10000,
+                            mWifiManager::isWifiEnabled);
+                    assertTrue(
+                            "Timeout waiting for Wi-Fi Aware to become available",
+                            receiver2.waitForStateChange());
+                    assertTrue("Wi-Fi Aware should be available", mWifiAwareManager.isAvailable());
+                } finally {
+                    mContext.unregisterReceiver(receiver2);
+                }
+
+                // Test Case 2: D2D allowed = true
+                // Aware should REMAIN available when WiFi is disabled
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () -> mWifiManager.setD2dAllowedWhenInfraStaDisabled(true));
+
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () -> mWifiManager.setWifiEnabled(false));
+                PollingCheck.check(
+                        "Timeout waiting for Wi-Fi to be disabled",
+                        10000,
+                        () -> !mWifiManager.isWifiEnabled());
+
+                // Sleep a short time to ensure no state change happens,
+                // and check it remains available
+                mSleeper.sleep(2000);
+                assertTrue(
+                        "Wi-Fi Aware should remain available when D2D is allowed",
+                        mWifiAwareManager.isAvailable());
+
+                // Enable WiFi back
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () -> mWifiManager.setWifiEnabled(true));
+                PollingCheck.check(
+                        "Timeout waiting for Wi-Fi to be enabled",
+                        10000,
+                        mWifiManager::isWifiEnabled);
+                PollingCheck.check(
+                        "Timeout waiting for Wi-Fi Aware to become available",
+                        10000,
+                        mWifiAwareManager::isAvailable);
+
+                // Test Case 3: D2D allowed toggle while WiFi is disabled
+                // Aware availability should dynamically follow D2D allowed state
+                // Disable WiFi first (D2D allowed is currently true, so Aware is available)
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () -> mWifiManager.setWifiEnabled(false));
+                PollingCheck.check(
+                        "Timeout waiting for Wi-Fi to be disabled",
+                        10000,
+                        () -> !mWifiManager.isWifiEnabled());
+                mSleeper.sleep(2000);
+                assertTrue(
+                        "Wi-Fi Aware should remain available when D2D is allowed",
+                        mWifiAwareManager.isAvailable());
+
+                // Now toggle D2D allowed to false. Aware should become unavailable.
+                WifiAwareStateBroadcastReceiver receiver5 = new WifiAwareStateBroadcastReceiver();
+                mContext.registerReceiver(receiver5, intentFilter);
+                try {
+                    ShellIdentityUtils.invokeWithShellPermissions(
+                            () -> mWifiManager.setD2dAllowedWhenInfraStaDisabled(false));
+                    assertTrue(
+                            "Timeout waiting for Wi-Fi Aware to become unavailable on D2D disable",
+                            receiver5.waitForStateChange());
+                    assertFalse(
+                            "Wi-Fi Aware should be unavailable", mWifiAwareManager.isAvailable());
+                } finally {
+                    mContext.unregisterReceiver(receiver5);
+                }
+
+                // Toggle D2D allowed back to true. Aware should become available.
+                WifiAwareStateBroadcastReceiver receiver6 = new WifiAwareStateBroadcastReceiver();
+                mContext.registerReceiver(receiver6, intentFilter);
+                try {
+                    ShellIdentityUtils.invokeWithShellPermissions(
+                            () -> mWifiManager.setD2dAllowedWhenInfraStaDisabled(true));
+                    assertTrue(
+                            "Timeout waiting for Wi-Fi Aware to become available on D2D enable",
+                            receiver6.waitForStateChange());
+                    assertTrue("Wi-Fi Aware should be available", mWifiAwareManager.isAvailable());
+                } finally {
+                    mContext.unregisterReceiver(receiver6);
+                }
+
+                // Restore WiFi enabled for cleanup path
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () -> mWifiManager.setWifiEnabled(true));
+                PollingCheck.check(
+                        "Timeout waiting for Wi-Fi to be enabled",
+                        10000,
+                        mWifiManager::isWifiEnabled);
+                PollingCheck.check(
+                        "Timeout waiting for Wi-Fi Aware to become available",
+                        10000,
+                        mWifiAwareManager::isAvailable);
+            } else {
+                // Legacy behavior (D2D when Infra STA disabled not supported):
+                // Aware should become unavailable when WiFi is disabled
+                WifiAwareStateBroadcastReceiver receiver3 = new WifiAwareStateBroadcastReceiver();
+                mContext.registerReceiver(receiver3, intentFilter);
+                try {
+                    ShellIdentityUtils.invokeWithShellPermissions(
+                            () -> mWifiManager.setWifiEnabled(false));
+                    PollingCheck.check(
+                            "Timeout waiting for Wi-Fi to be disabled",
+                            10000,
+                            () -> !mWifiManager.isWifiEnabled());
+                    assertTrue(
+                            "Timeout waiting for Wi-Fi Aware to become unavailable",
+                            receiver3.waitForStateChange());
+                    assertFalse(
+                            "Wi-Fi Aware should be unavailable", mWifiAwareManager.isAvailable());
+                } finally {
+                    mContext.unregisterReceiver(receiver3);
+                }
+
+                // Enable WiFi back
+                WifiAwareStateBroadcastReceiver receiver4 = new WifiAwareStateBroadcastReceiver();
+                mContext.registerReceiver(receiver4, intentFilter);
+                try {
+                    ShellIdentityUtils.invokeWithShellPermissions(
+                            () -> mWifiManager.setWifiEnabled(true));
+                    PollingCheck.check(
+                            "Timeout waiting for Wi-Fi to be enabled",
+                            10000,
+                            mWifiManager::isWifiEnabled);
+                    assertTrue(
+                            "Timeout waiting for Wi-Fi Aware to become available",
+                            receiver4.waitForStateChange());
+                    assertTrue("Wi-Fi Aware should be available", mWifiAwareManager.isAvailable());
+                } finally {
+                    mContext.unregisterReceiver(receiver4);
+                }
+            }
+        } finally {
+            if (isD2dSupportedWhenInfraStaDisabled) {
+                boolean finalOriginalAllowedValue = originalAllowedValue;
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () ->
+                                mWifiManager.setD2dAllowedWhenInfraStaDisabled(
+                                        finalOriginalAllowedValue));
+            }
+            if (mWifiManager.isWifiEnabled() != originalWifiEnabled) {
+                ShellIdentityUtils.invokeWithShellPermissions(
+                        () -> mWifiManager.setWifiEnabled(originalWifiEnabled));
+                PollingCheck.check(
+                        "Timeout waiting for Wi-Fi to reach original state in cleanup",
+                        10000,
+                        () -> mWifiManager.isWifiEnabled() == originalWifiEnabled);
+                if (originalWifiEnabled) {
+                    PollingCheck.check(
+                            "Timeout waiting for Wi-Fi Aware to become available in cleanup",
+                            10000,
+                            mWifiAwareManager::isAvailable);
+                }
+            }
         }
-        assertFalse("Wi-Fi Aware is available (should not be)", mWifiAwareManager.isAvailable());
-
-        // 2. Enable Wi-Fi
-        WifiAwareStateBroadcastReceiver receiver2 = new WifiAwareStateBroadcastReceiver();
-        mContext.registerReceiver(receiver2, intentFilter);
-        ShellIdentityUtils.invokeWithShellPermissions(() -> mWifiManager.setWifiEnabled(true));
-
-        assertTrue("Timeout waiting for Wi-Fi Aware to change status",
-                receiver2.waitForStateChange());
-        assertTrue("Wi-Fi Aware is not available (should be)", mWifiAwareManager.isAvailable());
     }
 
     /**
@@ -1328,7 +1594,9 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
             return;
         }
         Characteristics characteristics = mWifiAwareManager.getCharacteristics();
-        if (!characteristics.isPeriodicRangingSupported()) {
+        if (!characteristics.isPeriodicRangingSupported()
+                || !mContext.getPackageManager()
+                        .hasSystemFeature(PackageManager.FEATURE_WIFI_RTT)) {
             return;
         }
         final String serviceName = "PublishName";
@@ -1446,8 +1714,126 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
                 DiscoverySessionCallbackTest.ON_SESSION_CONFIG_UPDATED));
 
         // 3. destroy
-        assertFalse("Subscribe not terminated", discoveryCb.hasCallbackAlreadyHappened(
-                DiscoverySessionCallbackTest.ON_SESSION_TERMINATED));
+        assertFalse(
+                "Subscribe not terminated",
+                discoveryCb.hasCallbackAlreadyHappened(
+                        DiscoverySessionCallbackTest.ON_SESSION_TERMINATED));
+        discoverySession.close();
+
+        // 4. try update post-destroy: should time-out waiting for cb
+        discoverySession.updateSubscribe(subscribeConfig);
+        assertFalse(
+                "Subscribe update post destroy",
+                discoveryCb.waitForCallback(
+                        DiscoverySessionCallbackTest.ON_SESSION_CONFIG_UPDATED));
+        assertEquals(
+                numOfAllSubscribeSessions,
+                mWifiAwareManager
+                        .getAvailableAwareResources()
+                        .getAvailableSubscribeSessionsCount());
+        if (ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU)) {
+            assertTrue("Time out waiting for resource change", receiver.waitForStateChange());
+            assertEquals(
+                    numOfAllSubscribeSessions,
+                    receiver.getResources().getAvailableSubscribeSessionsCount());
+        }
+
+        session.close();
+    }
+
+    /**
+     * Validate a successful subscribe discovery session lifetime with geofence: subscribe, update
+     * subscribe, destroy.
+     */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_AWARE_INGRESS_EGRESS_DISTANCE)
+    @ApiTest(
+            apis = {
+                "android.net.wifi.aware.SubscribeConfig.Builder#setEgressDistanceMm",
+                "android.net.wifi.aware.SubscribeConfig.Builder#setIngressDistanceMm",
+                "android.net.wifi.aware.SubscribeConfig#getEgressDistanceMm",
+                "android.net.wifi.aware.SubscribeConfig#getIngressDistanceMm"
+            })
+    public void subscribeDiscoverySuccessWithGeofence() throws Exception {
+        if (!TestUtils.shouldTestWifiAware(mContext)) {
+            return;
+        }
+        IntentFilter intentFilter = new IntentFilter();
+        intentFilter.addAction(WifiAwareManager.ACTION_WIFI_AWARE_RESOURCE_CHANGED);
+        WifiAwareResourcesBroadcastReceiver receiver = new WifiAwareResourcesBroadcastReceiver();
+        mContext.registerReceiver(receiver, intentFilter);
+        final String serviceName = "SubscribeName";
+
+        WifiAwareSession session = attachAndGetSession();
+
+        SubscribeConfig subscribeConfig =
+                new SubscribeConfig.Builder().setServiceName(serviceName).build();
+        DiscoverySessionCallbackTest discoveryCb = new DiscoverySessionCallbackTest();
+        int numOfAllSubscribeSessions =
+                mWifiAwareManager.getAvailableAwareResources().getAvailableSubscribeSessionsCount();
+        // 1. subscribe
+        session.subscribe(subscribeConfig, discoveryCb, mHandler);
+        assertTrue(
+                "Subscribe started",
+                discoveryCb.waitForCallback(DiscoverySessionCallbackTest.ON_SUBSCRIBE_STARTED));
+        SubscribeDiscoverySession discoverySession = discoveryCb.getSubscribeDiscoverySession();
+        assertNotNull("Subscribe session", discoverySession);
+        assertFalse(
+                discoveryCb.waitForCallback(DiscoverySessionCallbackTest.ON_SERVICE_DISCOVERED));
+        assertFalse(
+                discoveryCb.waitForCallback(
+                        DiscoverySessionCallbackTest.ON_SESSION_DISCOVERED_LOST));
+        assertEquals(
+                numOfAllSubscribeSessions - 1,
+                mWifiAwareManager
+                        .getAvailableAwareResources()
+                        .getAvailableSubscribeSessionsCount());
+        if (ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU)) {
+            assertTrue("Time out waiting for resource change", receiver.waitForStateChange());
+            assertEquals(
+                    numOfAllSubscribeSessions - 1,
+                    receiver.getResources().getAvailableSubscribeSessionsCount());
+        }
+
+        // 2. update-subscribe
+        boolean rttSupported =
+                mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI_RTT);
+        SubscribeConfig.Builder builder =
+                new SubscribeConfig.Builder()
+                        .setServiceName(serviceName)
+                        .setServiceSpecificInfo("extras".getBytes());
+
+        if (rttSupported) {
+            builder.setEgressDistanceMm(MIN_DISTANCE_MM);
+            builder.setIngressDistanceMm(MAX_DISTANCE_MM);
+        }
+
+        List<OuiKeyedData> vendorData = generateOuiKeyedDataList(5);
+        if (isVendorDataSupported()) {
+            builder.setVendorData(vendorData);
+        }
+
+        subscribeConfig = builder.build();
+        if (isVendorDataSupported()) {
+            assertEquals(vendorData, subscribeConfig.getVendorData());
+        }
+
+        if (rttSupported) {
+            assertEquals(MIN_DISTANCE_MM, subscribeConfig.getEgressDistanceMm());
+            assertEquals(MAX_DISTANCE_MM, subscribeConfig.getIngressDistanceMm());
+        }
+
+        discoverySession.updateSubscribe(subscribeConfig);
+        assertTrue(
+                "Subscribe update",
+                discoveryCb.waitForCallback(
+                        DiscoverySessionCallbackTest.ON_SESSION_CONFIG_UPDATED));
+
+        // 3. destroy
+        assertFalse(
+                "Subscribe not terminated",
+                discoveryCb.hasCallbackAlreadyHappened(
+                        DiscoverySessionCallbackTest.ON_SESSION_TERMINATED));
         discoverySession.close();
 
         // 4. try update post-destroy: should time-out waiting for cb
@@ -1661,7 +2047,9 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
             return;
         }
         Characteristics characteristics = mWifiAwareManager.getCharacteristics();
-        if (!characteristics.isPeriodicRangingSupported()) {
+        if (!characteristics.isPeriodicRangingSupported()
+                || !mContext.getPackageManager()
+                        .hasSystemFeature(PackageManager.FEATURE_WIFI_RTT)) {
             return;
         }
         final String serviceName = "SubscribeName";
@@ -1684,6 +2072,78 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
         assertEquals(
                 SubscribeConfig.PERIODIC_RANGING_INTERVAL_128TU,
                 subscribeConfig.getPeriodicRangingInterval());
+        assertEquals(MIN_RTT_BURST_SIZE, subscribeConfig.getRttBurstSize());
+        assertEquals(2437, subscribeConfig.getFrequencyMhz());
+        assertEquals(0, subscribeConfig.getCenterFreq0Mhz());
+        assertEquals(0, subscribeConfig.getCenterFreq1Mhz());
+        assertEquals(ScanResult.PREAMBLE_LEGACY, subscribeConfig.getPreamble());
+        assertEquals(ScanResult.CHANNEL_WIDTH_20MHZ, subscribeConfig.getChannelWidth());
+
+        DiscoverySessionCallbackTest discoveryCb = new DiscoverySessionCallbackTest();
+
+        // 1. subscribe
+        session.subscribe(subscribeConfig, discoveryCb, mHandler);
+        assertTrue(
+                "Subscribe started",
+                discoveryCb.waitForCallback(DiscoverySessionCallbackTest.ON_SUBSCRIBE_STARTED));
+        SubscribeDiscoverySession discoverySession = discoveryCb.getSubscribeDiscoverySession();
+        assertNotNull("Subscribe session", discoverySession);
+        assertFalse(
+                discoveryCb.waitForCallback(DiscoverySessionCallbackTest.ON_SERVICE_DISCOVERED));
+        assertFalse(
+                discoveryCb.waitForCallback(
+                        DiscoverySessionCallbackTest.ON_RANGING_RESULTS_RECEIVED));
+        assertFalse(
+                discoveryCb.waitForCallback(
+                        DiscoverySessionCallbackTest.ON_SESSION_DISCOVERED_LOST));
+
+        // 2. destroy
+        assertFalse(
+                "Subscribe not terminated",
+                discoveryCb.hasCallbackAlreadyHappened(
+                        DiscoverySessionCallbackTest.ON_SESSION_TERMINATED));
+        discoverySession.close();
+        session.close();
+    }
+
+    /** Validate success subscribe with supported periodic ranging. */
+    @Test
+    @RequiresFlagsEnabled(com.android.wifi.flags.Flags.FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
+    @ApiTest(apis = {"android.net.wifi.aware.Characteristics#getSupportedPeriodicRangingIntervals"})
+    public void subscribeWithSupportedPeriodicRanging() {
+        if (!TestUtils.shouldTestWifiAware(mContext)) {
+            return;
+        }
+        Characteristics characteristics = mWifiAwareManager.getCharacteristics();
+
+        if (!characteristics.isPeriodicRangingSupported()
+                || !mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI_RTT)
+                || characteristics.getSupportedPeriodicRangingIntervals()
+                        == Characteristics.SUPPORTED_PERIODIC_RANGING_INTERVAL_NONE) {
+            return;
+        }
+        final String serviceName = "SubscribeName";
+        WifiAwareSession session = attachAndGetSession();
+        // Get the first supported periodic ranging interval
+        int periodicRangingInterval =
+                Integer.lowestOneBit(characteristics.getSupportedPeriodicRangingIntervals());
+
+        SubscribeConfig subscribeConfig =
+                new SubscribeConfig.Builder()
+                        .setServiceName(serviceName)
+                        .setPeriodicRangingEnabled(true)
+                        .setPeriodicRangingInterval(periodicRangingInterval)
+                        .setRttBurstSize(MIN_RTT_BURST_SIZE)
+                        .setFrequencyMhz(2437)
+                        .setCenterFreq0Mhz(0)
+                        .setCenterFreq1Mhz(0)
+                        .setPreamble(ScanResult.PREAMBLE_LEGACY)
+                        .setChannelWidth(ScanResult.CHANNEL_WIDTH_20MHZ)
+                        .build();
+
+        // validate periodic ranging config
+        assertTrue(subscribeConfig.isPeriodicRangingEnabled());
+        assertEquals(periodicRangingInterval, subscribeConfig.getPeriodicRangingInterval());
         assertEquals(MIN_RTT_BURST_SIZE, subscribeConfig.getRttBurstSize());
         assertEquals(2437, subscribeConfig.getFrequencyMhz());
         assertEquals(0, subscribeConfig.getCenterFreq0Mhz());
@@ -2186,24 +2646,20 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
      */
     @Test
     public void awareParamsInvalid() {
-        if (!TestUtils.shouldTestWifiAware(mContext)) {
-            return;
-        }
         AwareParams params = new AwareParams();
-        params.setDiscoveryWindowWakeInterval24Ghz(-1);
-        assertThrows(IllegalArgumentException.class, () -> mWifiAwareManager.setAwareParams(params));
-        params.setDiscoveryWindowWakeInterval24Ghz(5);
-        params.setDiscoveryWindowWakeInterval5Ghz(-1);
-        assertThrows(IllegalArgumentException.class, () -> mWifiAwareManager.setAwareParams(params));
-        params.setDiscoveryWindowWakeInterval5Ghz(5);
-        params.setDiscoveryBeaconIntervalMillis(-1);
-        assertThrows(IllegalArgumentException.class, () -> mWifiAwareManager.setAwareParams(params));
-        params.setDiscoveryBeaconIntervalMillis(50);
-        params.setMacRandomizationIntervalSeconds(-1);
-        assertThrows(IllegalArgumentException.class, () -> mWifiAwareManager.setAwareParams(params));
-        params.setMacRandomizationIntervalSeconds(1000);
-        params.setNumSpatialStreamsInDiscovery(-1);
-        assertThrows(IllegalArgumentException.class, () -> mWifiAwareManager.setAwareParams(params));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> params.setDiscoveryWindowWakeInterval24Ghz(-1));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> params.setDiscoveryWindowWakeInterval5Ghz(-1));
+        assertThrows(
+                IllegalArgumentException.class, () -> params.setDiscoveryBeaconIntervalMillis(-1));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> params.setMacRandomizationIntervalSeconds(-1));
+        assertThrows(
+                IllegalArgumentException.class, () -> params.setNumSpatialStreamsInDiscovery(-1));
     }
 
     @Test
@@ -2336,4 +2792,178 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
         assertEquals("Wi-Fi Aware attach", AttachCallbackTest.ATTACHED, cbCalled);
         return attachCb;
     }
+
+    @ApiTest(apis = {"android.net.wifi.aware.WifiAwareManager#getTxtRecordTlvBuffer",
+            "android.net.wifi.aware.WifiAwareManager#getTxtRecordMap"})
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SEND_SERVICE_SPECIFIC_INFO_IN_BOOTSTRAPPING_REQUEST)
+    public void testTxtRecordTlvBuffer() {
+        Map<String, String> txtRecord = new HashMap<>();
+        txtRecord.put("key1", "value1");
+        txtRecord.put("key2", "value2");
+        byte[] txtRecordTlvBuffer = WifiAwareManager.createTxtRecordTlvBuffer(txtRecord);
+        Map<String, String> rereadTxtRecord = WifiAwareManager
+                .createTxtRecordMap(txtRecordTlvBuffer);
+        assertEquals(txtRecord.size(), rereadTxtRecord.size());
+        assertEquals(txtRecord, rereadTxtRecord);
+    }
+
+    @Test
+    public void testAwareDataPathRequestBuilder() {
+        WifiAwareDataPathSecurityConfig securityConfig =
+                new WifiAwareDataPathSecurityConfig.Builder(
+                        Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_SK_128)
+                        .setPskPassphrase(TEST_PASSPHRASE)
+                        .build();
+
+        AwareDataPathRequest request = new AwareDataPathRequest.Builder()
+                .setPort(TEST_PORT)
+                .setTransportProtocol(TEST_TRANSPORT_PROTOCOL)
+                .setDataPathSecurityConfig(securityConfig)
+                .build();
+
+        assertEquals(TEST_PORT, request.getPort());
+        assertEquals(TEST_TRANSPORT_PROTOCOL, request.getTransportProtocol());
+        assertEquals(securityConfig, request.getDataPathSecurityConfig());
+    }
+
+    @Test
+    public void testAwareDataPathRequestBuilderDefaults() {
+        AwareDataPathRequest request = new AwareDataPathRequest.Builder().build();
+
+        assertEquals(0, request.getPort());
+        assertEquals(-1, request.getTransportProtocol());
+        assertEquals(null, request.getDataPathSecurityConfig());
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @RequiresFlagsEnabled(Flags.FLAG_AWARE_AUTO_PAIRING)
+    public void testAwareAutoPairingPublishConfig() {
+        if (!TestUtils.shouldTestWifiAware(mContext)) {
+            return;
+        }
+        PublishConfig publishConfig = new PublishConfig.Builder()
+                .setServiceName("testService")
+                .setFrameworkOffloadedPairingEnabled(true)
+                .build();
+        assertTrue(publishConfig.isFrameworkOffloadedPairingEnabled());
+
+        Parcel parcelW = Parcel.obtain();
+        publishConfig.writeToParcel(parcelW, 0);
+        byte[] bytes = parcelW.marshall();
+        parcelW.recycle();
+
+        Parcel parcelR = Parcel.obtain();
+        parcelR.unmarshall(bytes, 0, bytes.length);
+        parcelR.setDataPosition(0);
+        PublishConfig rereadPublishConfig = PublishConfig.CREATOR.createFromParcel(parcelR);
+        parcelR.recycle();
+
+        assertTrue(rereadPublishConfig.isFrameworkOffloadedPairingEnabled());
+        assertEquals(publishConfig, rereadPublishConfig);
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @RequiresFlagsEnabled(Flags.FLAG_AWARE_AUTO_PAIRING)
+    public void testAwareAutoPairingSubscribeConfig() {
+        if (!TestUtils.shouldTestWifiAware(mContext)) {
+            return;
+        }
+        SubscribeConfig subscribeConfig = new SubscribeConfig.Builder()
+                .setServiceName("testService")
+                .setFrameworkOffloadedPairingEnabled(true)
+                .build();
+        assertTrue(subscribeConfig.isFrameworkOffloadedPairingEnabled());
+
+        Parcel parcelW = Parcel.obtain();
+        subscribeConfig.writeToParcel(parcelW, 0);
+        byte[] bytes = parcelW.marshall();
+        parcelW.recycle();
+
+        Parcel parcelR = Parcel.obtain();
+        parcelR.unmarshall(bytes, 0, bytes.length);
+        parcelR.setDataPosition(0);
+        SubscribeConfig rereadSubscribeConfig = SubscribeConfig.CREATOR.createFromParcel(parcelR);
+        parcelR.recycle();
+
+        assertTrue(rereadSubscribeConfig.isFrameworkOffloadedPairingEnabled());
+        assertEquals(subscribeConfig, rereadSubscribeConfig);
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @RequiresFlagsEnabled(Flags.FLAG_AWARE_AUTO_PAIRING)
+    public void testAwareAutoPairingCharacteristics() {
+        if (!TestUtils.shouldTestWifiAware(mContext)) {
+            return;
+        }
+        Characteristics characteristics = mWifiAwareManager.getCharacteristics();
+        assertNotNull(characteristics);
+        int offloadMethods = characteristics.getSupportedOffloadBootstrappingMethods();
+        assertTrue(offloadMethods >= 0);
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @RequiresFlagsEnabled(Flags.FLAG_AWARE_AUTO_PAIRING)
+    public void testGetPairedDevicesPrivilegedSecurityException() {
+        if (!TestUtils.shouldTestWifiAware(mContext)) {
+            return;
+        }
+        assertThrows(SecurityException.class, () -> {
+            mWifiAwareManager.getPairedDevicesPrivileged(
+                    Executors.newSingleThreadExecutor(),
+                    (map) -> {}
+            );
+        });
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @RequiresFlagsEnabled(Flags.FLAG_AWARE_AUTO_PAIRING)
+    public void testRemovePairedDevicePrivilegedSecurityException() {
+        if (!TestUtils.shouldTestWifiAware(mContext)) {
+            return;
+        }
+        assertThrows(SecurityException.class, () -> {
+            mWifiAwareManager.removePairedDevicePrivileged("packageName", "alias");
+        });
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @RequiresFlagsEnabled(Flags.FLAG_AWARE_AUTO_PAIRING)
+    public void testGetPairedDevicesPrivilegedWithPermission() throws Exception {
+        if (!TestUtils.shouldTestWifiAware(mContext)) {
+            return;
+        }
+        CountDownLatch latch = new CountDownLatch(1);
+        ShellIdentityUtils.invokeWithShellPermissions(() -> {
+            mWifiAwareManager.getPairedDevicesPrivileged(
+                    Executors.newSingleThreadExecutor(),
+                    (map) -> {
+                        assertNotNull(map);
+                        latch.countDown();
+                    }
+            );
+        });
+        assertTrue("Timeout waiting for getPairedDevicesPrivileged callback",
+                latch.await(10, TimeUnit.SECONDS));
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @RequiresFlagsEnabled(Flags.FLAG_AWARE_AUTO_PAIRING)
+    public void testRemovePairedDevicePrivilegedWithPermission() {
+        if (!TestUtils.shouldTestWifiAware(mContext)) {
+            return;
+        }
+        ShellIdentityUtils.invokeWithShellPermissions(() -> {
+            mWifiAwareManager.removePairedDevicePrivileged("android.net.wifi.aware.cts", null);
+        });
+    }
+
 }
+

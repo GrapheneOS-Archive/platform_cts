@@ -3035,6 +3035,13 @@ public class StaticMetadata {
     }
 
     /**
+     * Check if logical multi camera additional results are supported.
+     */
+    public boolean isLogicalMultiCameraAdditionalResultsSupported() {
+        return areKeysAvailable(CaptureResult.LOGICAL_MULTI_CAMERA_ADDITIONAL_RESULTS);
+    }
+
+    /**
      * Check if camera characteristic for shared session configuration is present.
      */
     public boolean sharedSessionConfigurationPresent() {
@@ -3047,6 +3054,14 @@ public class StaticMetadata {
         SharedSessionConfiguration sharedSessionConfiguration =
                 mCharacteristics.get(CameraCharacteristics.SHARED_SESSION_CONFIGURATION);
         return sharedSessionConfiguration;
+    }
+
+    public boolean isLensFacingExternal() {
+        Integer lensFacing = mCharacteristics.get(CameraCharacteristics.LENS_FACING);
+        if (lensFacing != null) {
+            return lensFacing == CameraCharacteristics.LENS_FACING_EXTERNAL;
+        }
+        return false;
     }
 
     /**

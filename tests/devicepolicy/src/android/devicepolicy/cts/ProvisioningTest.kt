@@ -17,7 +17,13 @@ package android.devicepolicy.cts
 
 import android.Manifest
 import android.accounts.Account
-import android.app.admin.*
+import android.app.admin.DeviceAdminReceiver
+import android.app.admin.DevicePolicyManager
+import android.app.admin.FullyManagedDeviceProvisioningParams
+import android.app.admin.ManagedProfileProvisioningParams
+import android.app.admin.MultiuserManagedDeviceProvisioningParams
+import android.app.admin.MultiuserManagedUserProvisioningParams
+import android.app.admin.ProvisioningException
 import android.app.admin.flags.Flags
 import android.content.ComponentName
 import android.content.Intent
@@ -25,11 +31,16 @@ import android.content.IntentFilter
 import android.nfc.NdefMessage
 import android.nfc.NdefRecord
 import android.nfc.NfcAdapter
-import android.os.*
+import android.os.BaseBundle
+import android.os.Bundle
+import android.os.Parcelable
+import android.os.PersistableBundle
+import android.os.UserHandle
 import android.provider.Settings
 import com.android.bedstead.accounts.account
 import com.android.bedstead.accounts.accounts
 import com.android.bedstead.accounts.annotations.EnsureHasAccount
+import com.android.bedstead.accounts.annotations.EnsureHasNoAccounts
 import com.android.bedstead.deviceadminapp.DeviceAdminApp
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner
 import com.android.bedstead.enterprise.annotations.EnsureHasDevicePolicyManagerRoleHolder
@@ -37,36 +48,47 @@ import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDpc
 import com.android.bedstead.enterprise.annotations.EnsureHasNoProfileOwner
 import com.android.bedstead.enterprise.annotations.EnsureHasNoWorkProfile
+import com.android.bedstead.enterprise.annotations.EnsureHasDeviceController
 import com.android.bedstead.enterprise.annotations.EnsureHasProfileOwner
 import com.android.bedstead.enterprise.annotations.EnsureHasUserRestriction
 import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile
 import com.android.bedstead.enterprise.annotations.RequireRunOnWorkProfile
 import com.android.bedstead.enterprise.dpc
+import com.android.bedstead.enterprise.deviceController
 import com.android.bedstead.enterprise.dpmRoleHolder
 import com.android.bedstead.enterprise.profileOwner
 import com.android.bedstead.enterprise.workProfile
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
+import com.android.bedstead.harrier.UserType.SYSTEM_USER
 import com.android.bedstead.harrier.annotations.EnsureIsNotDemoDevice
 import com.android.bedstead.harrier.annotations.Postsubmit
 import com.android.bedstead.harrier.annotations.RequireDoesNotHaveFeature
 import com.android.bedstead.harrier.annotations.RequireFeature
 import com.android.bedstead.harrier.annotations.RequireNotWatch
+import com.android.bedstead.harrier.annotations.RequireResourcesBooleanValue
 import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser
 import com.android.bedstead.multiuser.additionalUser
+import com.android.bedstead.remotedpc.RemoteDeviceControllerRoleHolder
+import com.android.bedstead.remotedpc.RemoteDevicePolicyManagerRoleHolder
 import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
+import com.android.bedstead.multiuser.annotations.EnsureHasNoAdditionalUser
+import com.android.bedstead.multiuser.annotations.EnsureHasPrivateProfile
 import com.android.bedstead.multiuser.annotations.EnsureHasSecondaryUser
 import com.android.bedstead.multiuser.annotations.RequireHeadlessSystemUserMode
 import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode
 import com.android.bedstead.multiuser.annotations.RequireRunOnAdditionalUser
 import com.android.bedstead.multiuser.annotations.RequireRunOnSecondaryUser
 import com.android.bedstead.multiuser.annotations.RequireRunOnSingleUser
+import com.android.bedstead.multiuser.annotations.RequireRunOnSystemUser
 import com.android.bedstead.multiuser.secondaryUser
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.nene.appops.AppOpsMode
 import com.android.bedstead.nene.devicepolicy.DeviceAdmin
 import com.android.bedstead.nene.packages.CommonPackages
+import com.android.bedstead.nene.types.OptionalBoolean.FALSE
+import com.android.bedstead.nene.types.OptionalBoolean.TRUE
 import com.android.bedstead.nene.userrestrictions.CommonUserRestrictions
 import com.android.bedstead.nene.users.UserReference
 import com.android.bedstead.nene.users.UserType
@@ -75,6 +97,7 @@ import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission
 import com.android.bedstead.permissions.annotations.EnsureHasPermission
 import com.android.bedstead.permissions.annotations.PermissionTest
 import com.android.bedstead.remotedpc.RemoteDpc
+import com.android.bedstead.testapp.TestApp
 import com.android.bedstead.testapps.testApps
 import com.android.compatibility.common.util.ApiTest
 import com.android.eventlib.truth.EventLogsSubject.assertThat
@@ -82,10 +105,17 @@ import com.google.common.truth.Truth
 import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.util.*
+import java.lang.AutoCloseable
+import java.util.HashMap
+import java.util.Properties
 import java.util.stream.Collectors
-import org.junit.*
+
 import org.junit.Assert.assertThrows
+import org.junit.Before
+import org.junit.ClassRule
+import org.junit.Ignore
+import org.junit.Rule
+import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
@@ -361,17 +391,15 @@ class ProvisioningTest {
     @Test
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionFullyManagedDevice"])
     fun provisionFullyManagedDevice_setsDeviceOwner() {
-        val setupComplete = TestApis.users().system().setupComplete
-        TestApis.users().system().setupComplete = false
-        try {
-            val params = createDefaultManagedDeviceProvisioningParamsBuilder().build()
-            localDevicePolicyManager.provisionFullyManagedDevice(params)
-            assertThat(TestApis.devicePolicy().getDeviceOwner()!!.pkg().packageName())
-                .isEqualTo(context.packageName)
-        } finally {
-            val deviceOwner = TestApis.devicePolicy().getDeviceOwner()
-            deviceOwner?.remove()
-            TestApis.users().system().setupComplete = setupComplete
+        SetupCompleteResource(setupComplete = false, user = TestApis.users().system()).use {
+            DeviceOwnerResource().use {
+                val params = createDefaultManagedDeviceProvisioningParamsBuilder().build()
+
+                localDevicePolicyManager.provisionFullyManagedDevice(params)
+
+                assertThat(TestApis.devicePolicy().getDeviceOwner()!!.pkg().packageName())
+                    .isEqualTo(context.packageName)
+            }
         }
     }
 
@@ -382,18 +410,16 @@ class ProvisioningTest {
     @RequireHeadlessSystemUserMode(reason = "Testing headless-specific functionality")
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionFullyManagedDevice"])
     fun provisionFullyManagedDevice_headless_setsProfileOwnerOnInitialUser() {
-        val systemSetupComplete = TestApis.users().system().setupComplete
-        TestApis.users().system().setupComplete = false
-        try {
-            val params = createDefaultManagedDeviceProvisioningParamsBuilder().build()
-            localDevicePolicyManager.provisionFullyManagedDevice(params)
-            assertThat(TestApis.devicePolicy().getProfileOwner()).isNotNull()
-        } finally {
-            val deviceOwner = TestApis.devicePolicy().getDeviceOwner()
-            deviceOwner?.remove()
-            val profileOwner = TestApis.devicePolicy().getProfileOwner()
-            profileOwner?.remove()
-            TestApis.users().system().setupComplete = systemSetupComplete
+        SetupCompleteResource(setupComplete = false, user = TestApis.users().system()).use {
+            DeviceOwnerResource().use {
+                ProfileOwnerResource().use {
+                    val params = createDefaultManagedDeviceProvisioningParamsBuilder().build()
+
+                    localDevicePolicyManager.provisionFullyManagedDevice(params)
+
+                    assertThat(TestApis.devicePolicy().getProfileOwner()).isNotNull()
+                }
+            }
         }
     }
 
@@ -404,7 +430,8 @@ class ProvisioningTest {
     @Test
     @RequireHeadlessSystemUserMode(reason = "Testing headless-specific functionality")
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionFullyManagedDevice"])
-    fun provisionFullyManagedDevice_headless_dpcDoesNotDeclareHeadlessCompatibility_throwsException() {
+    fun provisionFullyManagedDevice_headless_dpcDoesNotDeclareHeadlessCompatibility_throwsException(
+    ) {
         sNoHeadlessSupportTestApp.install().use { testApp ->
             val params = FullyManagedDeviceProvisioningParams.Builder(
                 ComponentName(
@@ -431,24 +458,20 @@ class ProvisioningTest {
     @RequireRunOnSingleUser
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionFullyManagedDevice"])
     fun provisionFullyManagedDevice_headlessSingleUser_setsDeviceOwner() {
-        val mainUserSetupComplete = TestApis.users().main()?.setupComplete ?: false
-        TestApis.users().main()?.setupComplete = false
-        SINGLE_USER_DO_DEVICE_ADMIN.install().use {
-            try {
-                val params = FullyManagedDeviceProvisioningParams.Builder(
-                        SINGLE_USER_DO_DEVICE_ADMIN_COMPONENT_NAME,
-                        DEVICE_OWNER_NAME
-                ).setLeaveAllSystemAppsEnabled(true).build()
+        SetupCompleteResource(setupComplete = false, user = TestApis.users().main()).use {
+            SINGLE_USER_DO_DEVICE_ADMIN.install().use {
+                DeviceOwnerResource().use {
+                    val params = FullyManagedDeviceProvisioningParams.Builder(
+                            SINGLE_USER_DO_DEVICE_ADMIN_COMPONENT_NAME,
+                            DEVICE_OWNER_NAME
+                    ).setLeaveAllSystemAppsEnabled(true).build()
 
-                localDevicePolicyManager.provisionFullyManagedDevice(params)
+                    localDevicePolicyManager.provisionFullyManagedDevice(params)
 
-                assertThat(TestApis.devicePolicy().getDeviceOwner()).isNotNull()
-                assertThat(TestApis.devicePolicy().getDeviceOwner()!!.componentName())
+                    assertThat(TestApis.devicePolicy().getDeviceOwner()).isNotNull()
+                    assertThat(TestApis.devicePolicy().getDeviceOwner()!!.componentName())
                         .isEqualTo(SINGLE_USER_DO_DEVICE_ADMIN_COMPONENT_NAME)
-            } finally {
-                val deviceOwner = TestApis.devicePolicy().getDeviceOwner()
-                deviceOwner?.remove()
-                TestApis.users().main()?.setupComplete = mainUserSetupComplete
+                }
             }
         }
     }
@@ -462,24 +485,20 @@ class ProvisioningTest {
     @RequireRunOnSingleUser
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionFullyManagedDevice"])
     fun provisionFullyManagedDevice_headlessSingleUser_setsDoInMainUser() {
-        val mainUserSetupComplete = TestApis.users().main()?.setupComplete ?: false
-        TestApis.users().main()?.setupComplete = false
-        SINGLE_USER_DO_DEVICE_ADMIN.install().use {
-            try {
-                val params = FullyManagedDeviceProvisioningParams.Builder(
-                        SINGLE_USER_DO_DEVICE_ADMIN_COMPONENT_NAME,
-                        DEVICE_OWNER_NAME
-                ).setLeaveAllSystemAppsEnabled(true).build()
+        SetupCompleteResource(setupComplete = false, user = TestApis.users().main()).use {
+            SINGLE_USER_DO_DEVICE_ADMIN.install().use {
+                DeviceOwnerResource().use {
+                    val params = FullyManagedDeviceProvisioningParams.Builder(
+                            SINGLE_USER_DO_DEVICE_ADMIN_COMPONENT_NAME,
+                            DEVICE_OWNER_NAME
+                    ).setLeaveAllSystemAppsEnabled(true).build()
 
-                localDevicePolicyManager.provisionFullyManagedDevice(params)
+                    localDevicePolicyManager.provisionFullyManagedDevice(params)
 
-                assertThat(TestApis.devicePolicy().getDeviceOwner()).isNotNull()
-                assertThat(TestApis.devicePolicy().getDeviceOwner()!!.user())
+                    assertThat(TestApis.devicePolicy().getDeviceOwner()).isNotNull()
+                    assertThat(TestApis.devicePolicy().getDeviceOwner()!!.user())
                         .isEqualTo(TestApis.users().main())
-            } finally {
-                val deviceOwner = TestApis.devicePolicy().getDeviceOwner()
-                deviceOwner?.remove()
-                TestApis.users().main()?.setupComplete = mainUserSetupComplete
+                }
             }
         }
     }
@@ -490,22 +509,26 @@ class ProvisioningTest {
     @Test
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionFullyManagedDevice"])
     fun provisionFullyManagedDevice_disallowAddUserIsSet() {
-        val systemSetupComplete = TestApis.users().system().setupComplete
-        TestApis.users().system().setupComplete = false
-        try {
-            val params = createDefaultManagedDeviceProvisioningParamsBuilder().build()
-            localDevicePolicyManager.provisionFullyManagedDevice(params)
-            assertThat(
-                TestApis.devicePolicy().userRestrictions()
-                    .isSet(CommonUserRestrictions.DISALLOW_ADD_USER)
-            )
-                .isTrue()
-        } finally {
-            val deviceOwner = TestApis.devicePolicy().getDeviceOwner()
-            deviceOwner?.remove()
-            val profileOwner = TestApis.devicePolicy().getProfileOwner()
-            profileOwner?.remove()
-            TestApis.users().system().setupComplete = systemSetupComplete
+        SetupCompleteResource(setupComplete = false, user = TestApis.users().system()).use {
+            DeviceOwnerResource().use {
+                ProfileOwnerResource().use {
+                    val params = createDefaultManagedDeviceProvisioningParamsBuilder().build()
+
+                    localDevicePolicyManager.provisionFullyManagedDevice(params)
+
+                    // AAOS in HSUM still enables adding users due to the communal nature
+                    // of those devices. See b/241553133
+                    val expectSet = !(TestApis.packages().features().contains(
+                        CommonPackages.FEATURE_AUTOMOTIVE) &&
+                            TestApis.users().isHeadlessSystemUserMode())
+
+                    assertThat(
+                        TestApis.devicePolicy().userRestrictions()
+                            .isSet(CommonUserRestrictions.DISALLOW_ADD_USER)
+                    )
+                        .isEqualTo(expectSet)
+                }
+            }
         }
     }
 
@@ -515,21 +538,19 @@ class ProvisioningTest {
     @Test
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionFullyManagedDevice"])
     fun provisionFullyManagedDevice_disallowAddManagedProfileIsSet() {
-        val systemSetupComplete = TestApis.users().system().setupComplete
-        TestApis.users().system().setupComplete = false
-        try {
-            val params = createDefaultManagedDeviceProvisioningParamsBuilder().build()
-            localDevicePolicyManager.provisionFullyManagedDevice(params)
-            assertThat(
-                TestApis.devicePolicy().userRestrictions()
-                    .isSet(CommonUserRestrictions.DISALLOW_ADD_MANAGED_PROFILE)
-            ).isTrue()
-        } finally {
-            val deviceOwner = TestApis.devicePolicy().getDeviceOwner()
-            deviceOwner?.remove()
-            val profileOwner = TestApis.devicePolicy().getProfileOwner()
-            profileOwner?.remove()
-            TestApis.users().system().setupComplete = systemSetupComplete
+        SetupCompleteResource(setupComplete = false, user = TestApis.users().system()).use {
+            DeviceOwnerResource().use {
+                ProfileOwnerResource().use {
+                    val params = createDefaultManagedDeviceProvisioningParamsBuilder().build()
+
+                    localDevicePolicyManager.provisionFullyManagedDevice(params)
+
+                    assertThat(
+                        TestApis.devicePolicy().userRestrictions()
+                            .isSet(CommonUserRestrictions.DISALLOW_ADD_MANAGED_PROFILE)
+                    ).isTrue()
+                }
+            }
         }
     }
 
@@ -539,16 +560,14 @@ class ProvisioningTest {
     @Test
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionFullyManagedDevice"])
     fun provisionFullyManagedDevice_canControlSensorPermissionGrantsByDefault() {
-        val setupComplete = TestApis.users().system().setupComplete
-        TestApis.users().system().setupComplete = false
-        try {
-            val params = createDefaultManagedDeviceProvisioningParamsBuilder().build()
-            localDevicePolicyManager.provisionFullyManagedDevice(params)
-            assertThat(TestApis.devicePolicy().canAdminGrantSensorsPermissions()).isTrue()
-        } finally {
-            val deviceOwner = TestApis.devicePolicy().getDeviceOwner()
-            deviceOwner?.remove()
-            TestApis.users().system().setupComplete = setupComplete
+        SetupCompleteResource(setupComplete = false, user = TestApis.users().system()).use {
+            DeviceOwnerResource().use {
+                val params = createDefaultManagedDeviceProvisioningParamsBuilder().build()
+
+                localDevicePolicyManager.provisionFullyManagedDevice(params)
+
+                assertThat(TestApis.devicePolicy().canAdminGrantSensorsPermissions()).isTrue()
+            }
         }
     }
 
@@ -559,18 +578,16 @@ class ProvisioningTest {
     @Test
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionFullyManagedDevice"])
     fun provisionFullyManagedDevice_canOptOutOfControllingSensorPermissionGrants() {
-        val setupComplete = TestApis.users().system().setupComplete
-        TestApis.users().system().setupComplete = false
-        try {
-            val params = createDefaultManagedDeviceProvisioningParamsBuilder()
-                .setCanDeviceOwnerGrantSensorsPermissions(false)
-                .build()
-            localDevicePolicyManager.provisionFullyManagedDevice(params)
-            assertThat(TestApis.devicePolicy().canAdminGrantSensorsPermissions()).isFalse()
-        } finally {
-            val deviceOwner = TestApis.devicePolicy().getDeviceOwner()
-            deviceOwner?.remove()
-            TestApis.users().system().setupComplete = setupComplete
+        SetupCompleteResource(setupComplete = false, user = TestApis.users().system()).use {
+            DeviceOwnerResource().use {
+                val params = createDefaultManagedDeviceProvisioningParamsBuilder()
+                    .setCanDeviceOwnerGrantSensorsPermissions(false)
+                    .build()
+
+                localDevicePolicyManager.provisionFullyManagedDevice(params)
+
+                assertThat(TestApis.devicePolicy().canAdminGrantSensorsPermissions()).isFalse()
+            }
         }
     }
 
@@ -580,20 +597,18 @@ class ProvisioningTest {
     @Test
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionFullyManagedDevice"])
     fun provisionFullyManagedDevice_leavesAllSystemAppsEnabledWhenRequested() {
-        val setupComplete = TestApis.users().system().setupComplete
-        TestApis.users().system().setupComplete = false
-        try {
-            val systemAppsBeforeProvisioning = TestApis.packages().systemApps()
-            val params = createDefaultManagedDeviceProvisioningParamsBuilder()
-                .setLeaveAllSystemAppsEnabled(true)
-                .build()
-            localDevicePolicyManager.provisionFullyManagedDevice(params)
-            val systemAppsAfterProvisioning = TestApis.packages().systemApps()
-            assertThat(systemAppsAfterProvisioning).isEqualTo(systemAppsBeforeProvisioning)
-        } finally {
-            val deviceOwner = TestApis.devicePolicy().getDeviceOwner()
-            deviceOwner?.remove()
-            TestApis.users().system().setupComplete = setupComplete
+        SetupCompleteResource(setupComplete = false, user = TestApis.users().system()).use {
+            DeviceOwnerResource().use {
+                val systemAppsBeforeProvisioning = TestApis.packages().systemApps()
+                val params = createDefaultManagedDeviceProvisioningParamsBuilder()
+                    .setLeaveAllSystemAppsEnabled(true)
+                    .build()
+
+                localDevicePolicyManager.provisionFullyManagedDevice(params)
+
+                val systemAppsAfterProvisioning = TestApis.packages().systemApps()
+                assertThat(systemAppsAfterProvisioning).isEqualTo(systemAppsBeforeProvisioning)
+            }
         }
     }
 
@@ -605,21 +620,22 @@ class ProvisioningTest {
     @Test
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionFullyManagedDevice"])
     fun provisionFullyManagedDevice_setsDeviceAsDemoDeviceWhenRequested() {
-        val setupComplete = TestApis.users().system().setupComplete
-        TestApis.users().system().setupComplete = false
-        try {
-            val params = createDefaultManagedDeviceProvisioningParamsBuilder()
-                .setDemoDevice(true)
-                .build()
-            localDevicePolicyManager.provisionFullyManagedDevice(params)
-            assertThat(
-                TestApis.settings().global().getInt(Settings.Global.DEVICE_DEMO_MODE, 0)
-            ).isEqualTo(1)
-        } finally {
-            val deviceOwner = TestApis.devicePolicy().getDeviceOwner()
-            deviceOwner?.remove()
-            TestApis.users().system().setupComplete = setupComplete
-            TestApis.settings().global().putInt(Settings.Global.DEVICE_DEMO_MODE, 0)
+        SetupCompleteResource(setupComplete = false, user = TestApis.users().system()).use {
+            DeviceOwnerResource().use {
+                try {
+                    val params = createDefaultManagedDeviceProvisioningParamsBuilder()
+                        .setDemoDevice(true)
+                        .build()
+
+                    localDevicePolicyManager.provisionFullyManagedDevice(params)
+
+                    assertThat(
+                        TestApis.settings().global().getInt(Settings.Global.DEVICE_DEMO_MODE, 0)
+                    ).isEqualTo(1)
+                } finally {
+                    TestApis.settings().global().putInt(Settings.Global.DEVICE_DEMO_MODE, 0)
+                }
+            }
         }
     }
 
@@ -658,22 +674,24 @@ class ProvisioningTest {
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @Test
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionFullyManagedDevice"])
+    @Ignore("b/430674175 - Causes order-dependent failures in DreamManagerServiceTests")
     fun provisionFullyManagedDevice_setsProvisioningStateWhenDemoDeviceIsRequested() {
-        val setupComplete = TestApis.users().system().setupComplete
-        TestApis.users().system().setupComplete = false
-        try {
-            val params = createDefaultManagedDeviceProvisioningParamsBuilder()
-                .setDemoDevice(true)
-                .build()
-            localDevicePolicyManager.provisionFullyManagedDevice(params)
-            assertThat(
-                TestApis.devicePolicy().getUserProvisioningState(TestApis.users().system())
-            ).isEqualTo(DevicePolicyManager.STATE_USER_SETUP_FINALIZED)
-        } finally {
-            val deviceOwner = TestApis.devicePolicy().getDeviceOwner()
-            deviceOwner?.remove()
-            TestApis.users().system().setupComplete = setupComplete
-            TestApis.settings().global().putInt(Settings.Global.DEVICE_DEMO_MODE, 0)
+        SetupCompleteResource(setupComplete = false, user = TestApis.users().system()).use {
+            DeviceOwnerResource().use {
+                try {
+                    val params = createDefaultManagedDeviceProvisioningParamsBuilder()
+                        .setDemoDevice(true)
+                        .build()
+
+                    localDevicePolicyManager.provisionFullyManagedDevice(params)
+
+                    assertThat(
+                        TestApis.devicePolicy().getUserProvisioningState(TestApis.users().system())
+                    ).isEqualTo(DevicePolicyManager.STATE_USER_SETUP_FINALIZED)
+                } finally {
+                    TestApis.settings().global().putInt(Settings.Global.DEVICE_DEMO_MODE, 0)
+                }
+            }
         }
     }
 
@@ -705,19 +723,21 @@ class ProvisioningTest {
     @EnsureDoesNotHavePermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @Test
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionFullyManagedDevice"])
-    fun provisionFullyManagedDevice_withProvisionDemoDevicePermissionForDemoDevice_doesNotThrowException() {
-        val setupComplete = TestApis.users().system().setupComplete
-        TestApis.users().system().setupComplete = false
-        try {
-            val params = createDefaultManagedDeviceProvisioningParamsBuilder()
-                .setDemoDevice(true)
-                .build()
-            localDevicePolicyManager.provisionFullyManagedDevice(params)
-        } finally {
-            val deviceOwner = TestApis.devicePolicy().getDeviceOwner()
-            deviceOwner?.remove()
-            TestApis.users().system().setupComplete = setupComplete
-            TestApis.settings().global().putInt(Settings.Global.DEVICE_DEMO_MODE, 0)
+    @Ignore("b/430674175 - Causes order-dependent failures in DreamManagerServiceTests")
+    fun provisionFullyManagedDevice_withDemoDevicePermission_doesNotThrowException(
+    ) {
+        SetupCompleteResource(setupComplete = false, user = TestApis.users().system()).use {
+            DeviceOwnerResource().use {
+                try {
+                    val params = createDefaultManagedDeviceProvisioningParamsBuilder()
+                        .setDemoDevice(true)
+                        .build()
+
+                    localDevicePolicyManager.provisionFullyManagedDevice(params)
+                } finally {
+                    TestApis.settings().global().putInt(Settings.Global.DEVICE_DEMO_MODE, 0)
+                }
+            }
         }
     }
 
@@ -730,13 +750,652 @@ class ProvisioningTest {
     )
     @Test
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionFullyManagedDevice"])
-    fun provisionFullyManagedDevice_withoutRequiredPermissionsForDemoDevice_throwsSecurityException() {
+    fun provisionFullyManagedDevice_withoutRequiredPermissionsForDemoDevice_throwsSecurityException(
+    ) {
         val params = createDefaultManagedDeviceProvisioningParamsBuilder()
             .setDemoDevice(true)
             .build()
         assertThrows(SecurityException::class.java) {
             localDevicePolicyManager.provisionFullyManagedDevice(
                 params
+            )
+        }
+    }
+
+    @Postsubmit(reason = "New test")
+    @EnsureHasNoDpc
+    @EnsureHasDevicePolicyManagerRoleHolder(onUser = SYSTEM_USER)
+    @EnsureHasPermission(
+        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+        Manifest.permission.MANAGE_MULTIUSER_DEVICE_PROVISIONING_STATE
+    )
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING)
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user device provisioning requires interactive HSUM",
+        interactive = TRUE,
+    )
+    @RequireRunOnSystemUser(switchedToUser = TRUE)
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
+    )
+    @Test
+    @ApiTest(
+        apis = ["android.app.admin.DevicePolicyManager#provisionMultiuserManagedDevice",
+        "android.app.admin.DevicePolicyManager#isDeviceManaged",
+        "android.app.admin.DevicePolicyManager#MultiuserManagedDeviceProvisioningParams"]
+    )
+    fun provisionMultiuserManagedDevice_marksDeviceManaged() {
+        val dmrhPackageName = deviceState.dpmRoleHolder().packageName()
+        try {
+            withIncompleteSetupOnAllUsers {
+                val params =
+                    MultiuserManagedDeviceProvisioningParams.Builder(dmrhPackageName).build()
+                localDevicePolicyManager.provisionMultiuserManagedDevice(params)
+                assertThat(localDevicePolicyManager.isDeviceManaged()).isTrue()
+            }
+        } finally {
+            TestApis.devicePolicy()
+                .clearMultiuserDeviceManagement(dmrhPackageName)
+        }
+    }
+
+    @Postsubmit(reason = "New test")
+    @EnsureHasNoDpc
+    @EnsureHasDevicePolicyManagerRoleHolder(onUser = SYSTEM_USER)
+    @EnsureHasPermission(
+        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+        Manifest.permission.MANAGE_MULTIUSER_DEVICE_PROVISIONING_STATE
+    )
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING)
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user device provisioning requires interactive HSUM",
+        interactive = TRUE,
+    )
+    @RequireRunOnSystemUser(switchedToUser = TRUE)
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = true
+    )
+    @Test
+    @ApiTest(
+        apis = ["android.app.admin.DevicePolicyManager#provisionMultiuserManagedDevice",
+        "android.app.admin.DevicePolicyManager#provisionMultiuserManagedUser",
+        "android.app.admin.DevicePolicyManager#checkProvisioningPrecondition"]
+    )
+    fun provisionMultiuserManagedDevice_isMainUserPermanentAdmin_throwsException() {
+        val dmrh = deviceState.dpmRoleHolder()
+        val dmrhComponent = getAdminReceiverComponent(dmrh.testApp())
+        val dmrhPackageName = dmrh.packageName()
+        try {
+            withIncompleteSetupOnAllUsers {
+                val deviceParams =
+                    MultiuserManagedDeviceProvisioningParams.Builder(dmrhPackageName).build()
+                val deviceException = assertThrows(ProvisioningException::class.java) {
+                    localDevicePolicyManager.provisionMultiuserManagedDevice(deviceParams)
+                }
+                assertThat(deviceException.provisioningError)
+                    .isEqualTo(ProvisioningException.ERROR_PRE_CONDITION_FAILED)
+
+                val userParams = MultiuserManagedUserProvisioningParams.Builder(dmrhComponent)
+                    .setLeaveAllSystemAppsEnabled(true)
+                    .build()
+                val userException = assertThrows(ProvisioningException::class.java) {
+                    localDevicePolicyManager.provisionMultiuserManagedUser(userParams)
+                }
+                assertThat(userException.provisioningError)
+                    .isEqualTo(ProvisioningException.ERROR_PRE_CONDITION_FAILED)
+
+                assertThat(
+                    localDevicePolicyManager.checkProvisioningPrecondition(
+                        DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_DEVICE,
+                        dmrhPackageName
+                    )
+                ).isEqualTo(DevicePolicyManager.STATUS_INCOMPATIBLE_OS_BUILD)
+
+                assertThat(
+                    localDevicePolicyManager.checkProvisioningPrecondition(
+                        DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_USER,
+                        dmrhPackageName
+                    )
+                ).isEqualTo(DevicePolicyManager.STATUS_INCOMPATIBLE_OS_BUILD)
+            }
+        } finally {
+            try {
+                TestApis.devicePolicy().clearMultiuserDeviceManagement(dmrhPackageName)
+            } catch (e: Exception) {}
+        }
+    }
+
+    @Postsubmit(reason = "New test")
+    @EnsureHasNoDpc
+    @EnsureHasDevicePolicyManagerRoleHolder(onUser = SYSTEM_USER)
+    @EnsureHasPermission(
+        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+        Manifest.permission.MANAGE_MULTIUSER_DEVICE_PROVISIONING_STATE
+    )
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING)
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user device provisioning requires HSUM",
+        interactive = FALSE,
+    )
+    @RequireRunOnSystemUser(switchedToUser = TRUE)
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
+    )
+    @Test
+    @ApiTest(
+        apis = ["android.app.admin.DevicePolicyManager#provisionMultiuserManagedDevice",
+        "android.app.admin.DevicePolicyManager#provisionMultiuserManagedUser",
+        "android.app.admin.DevicePolicyManager#checkProvisioningPrecondition"]
+    )
+    fun provisionMultiuserManagedDevice_nonInteractiveHsum_throwsException() {
+        val dmrh = deviceState.dpmRoleHolder()
+        val dmrhComponent = getAdminReceiverComponent(dmrh.testApp())
+        val dmrhPackageName = dmrh.packageName()
+        try {
+            withIncompleteSetupOnAllUsers {
+                val deviceParams =
+                    MultiuserManagedDeviceProvisioningParams.Builder(dmrhPackageName).build()
+                val deviceException = assertThrows(ProvisioningException::class.java) {
+                    localDevicePolicyManager.provisionMultiuserManagedDevice(deviceParams)
+                }
+                assertThat(deviceException.provisioningError)
+                    .isEqualTo(ProvisioningException.ERROR_PRE_CONDITION_FAILED)
+
+                val userParams = MultiuserManagedUserProvisioningParams.Builder(dmrhComponent)
+                    .setLeaveAllSystemAppsEnabled(true)
+                    .build()
+                val userException = assertThrows(ProvisioningException::class.java) {
+                    localDevicePolicyManager.provisionMultiuserManagedUser(userParams)
+                }
+                assertThat(userException.provisioningError)
+                    .isEqualTo(ProvisioningException.ERROR_PRE_CONDITION_FAILED)
+
+                assertThat(
+                    localDevicePolicyManager.checkProvisioningPrecondition(
+                        DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_DEVICE,
+                        dmrhPackageName
+                    )
+                ).isEqualTo(DevicePolicyManager.STATUS_INCOMPATIBLE_OS_BUILD)
+                assertThat(
+                    localDevicePolicyManager.checkProvisioningPrecondition(
+                        DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_USER,
+                        dmrhPackageName
+                    )
+                ).isEqualTo(DevicePolicyManager.STATUS_INCOMPATIBLE_OS_BUILD)
+            }
+        } finally {
+            try {
+                TestApis.devicePolicy().clearMultiuserDeviceManagement(dmrhPackageName)
+            } catch (e: Exception) {}
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @EnsureDoesNotHavePermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING)
+    @Test
+    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionMultiuserManagedUser"])
+    fun provisionMultiuserManagedUser_noManageProfileAndDeviceOwnersPermission_throwsException(
+    ) {
+        assertThrows(SecurityException::class.java) {
+            val params = createDefaultMultiuserManagedUserProvisioningParamsBuilder().build()
+
+            localDevicePolicyManager.provisionMultiuserManagedUser(params)
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING)
+    @RequireHeadlessSystemUserMode(
+        reason = "Device must be in headless system user mode",
+        interactive = TRUE
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
+    )
+    @RequireRunOnSystemUser
+    @Test
+    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionMultiuserManagedUser"])
+    fun provisionMultiuserManagedUser_userIsSystemUser_throwsException() {
+        SetupCompleteResource(setupComplete = false).use {
+            val params = createDefaultMultiuserManagedUserProvisioningParamsBuilder().build()
+
+            val exception = assertThrows(ProvisioningException::class.java) {
+                localDevicePolicyManager.provisionMultiuserManagedUser(params)
+            }
+
+            assertThat(
+                localDevicePolicyManager.checkProvisioningPrecondition(
+                    DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_USER,
+                    params.profileAdminComponentName.packageName
+                )
+            ).isEqualTo(DevicePolicyManager.STATUS_SYSTEM_USER)
+            assertThat(
+                exception.provisioningError
+            ).isEqualTo(ProvisioningException.ERROR_PRE_CONDITION_FAILED)
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING)
+    @RequireNotHeadlessSystemUserMode(reason = "Testing non-HSUM functionality")
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true
+    )
+    @Test
+    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionMultiuserManagedUser"])
+    fun provisionMultiuserManagedUser_nonHsum_throwsException() {
+        SetupCompleteResource(setupComplete = false).use {
+            val params = createDefaultMultiuserManagedUserProvisioningParamsBuilder().build()
+
+            val exception = assertThrows(ProvisioningException::class.java) {
+                localDevicePolicyManager.provisionMultiuserManagedUser(params)
+            }
+
+            assertThat(
+                localDevicePolicyManager.checkProvisioningPrecondition(
+                    DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_USER,
+                    params.profileAdminComponentName.packageName
+                )
+            ).isEqualTo(DevicePolicyManager.STATUS_INCOMPATIBLE_OS_BUILD)
+            assertThat(
+                exception.provisioningError
+            ).isEqualTo(ProvisioningException.ERROR_PRE_CONDITION_FAILED)
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
+    @EnsureHasNoDeviceOwner
+    @EnsureHasProfileOwner
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING)
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user user provisioning requires HSUM",
+        interactive = TRUE
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
+    )
+    @RequireRunOnInitialUser
+    @Test
+    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionMultiuserManagedUser"])
+    fun provisionMultiuserManagedUser_userHasProfileOwner_throwsException() {
+        SetupCompleteResource(setupComplete = false).use {
+            val params = createDefaultMultiuserManagedUserProvisioningParamsBuilder().build()
+
+            val exception = assertThrows(ProvisioningException::class.java) {
+                localDevicePolicyManager.provisionMultiuserManagedUser(params)
+            }
+
+            assertThat(
+                localDevicePolicyManager.checkProvisioningPrecondition(
+                    DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_USER,
+                    params.profileAdminComponentName.packageName
+                )
+            ).isEqualTo(DevicePolicyManager.STATUS_USER_HAS_PROFILE_OWNER)
+            assertThat(
+                exception.provisioningError
+            ).isEqualTo(ProvisioningException.ERROR_PRE_CONDITION_FAILED)
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @EnsureHasDeviceOwner
+    @EnsureHasNoProfileOwner
+    @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING)
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user user provisioning requires HSUM",
+        interactive = TRUE
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
+    )
+    @RequireRunOnInitialUser
+    @Test
+    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionMultiuserManagedUser"])
+    fun provisionMultiuserManagedUser_hasDeviceOwner_throwsException() {
+        SetupCompleteResource(setupComplete = false).use {
+            val params = createDefaultMultiuserManagedUserProvisioningParamsBuilder().build()
+
+            val exception = assertThrows(ProvisioningException::class.java) {
+                localDevicePolicyManager.provisionMultiuserManagedUser(params)
+            }
+
+            assertThat(
+                localDevicePolicyManager.checkProvisioningPrecondition(
+                    DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_USER,
+                    params.profileAdminComponentName.packageName
+                )
+            ).isEqualTo(DevicePolicyManager.STATUS_HAS_DEVICE_OWNER)
+            assertThat(
+                exception.provisioningError
+            ).isEqualTo(ProvisioningException.ERROR_PRE_CONDITION_FAILED)
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @EnsureHasPermission(
+        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+    )
+    @EnsureHasNoProfileOwner
+    @EnsureHasWorkProfile
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING)
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user user provisioning requires HSUM",
+        interactive = TRUE
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
+    )
+    @RequireRunOnInitialUser
+    @Test
+    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionMultiuserManagedUser"])
+    fun provisionMultiuserManagedUser_hasWorkProfile_throwsException() {
+        SetupCompleteResource(setupComplete = false).use {
+            val params = createDefaultMultiuserManagedUserProvisioningParamsBuilder().build()
+
+            val exception = assertThrows(ProvisioningException::class.java) {
+                localDevicePolicyManager.provisionMultiuserManagedUser(params)
+            }
+
+            assertThat(
+                localDevicePolicyManager.checkProvisioningPrecondition(
+                    DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_USER,
+                    params.profileAdminComponentName.packageName,
+                )
+            ).isEqualTo(DevicePolicyManager.STATUS_USER_HAS_PROFILE)
+            assertThat(
+                exception.provisioningError
+            ).isEqualTo(ProvisioningException.ERROR_PRE_CONDITION_FAILED)
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @EnsureHasPermission(
+        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+    )
+    @EnsureHasNoDeviceOwner
+    @EnsureHasNoProfileOwner
+    @EnsureHasNoWorkProfile
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING)
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user user provisioning requires HSUM",
+        interactive = TRUE
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
+    )
+    @RequireRunOnInitialUser
+    @Test
+    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionMultiuserManagedUser"])
+    fun provisionMultiuserManagedUser_setupIsComplete_throwsException() {
+        SetupCompleteResource(setupComplete = true).use {
+            val params = createDefaultMultiuserManagedUserProvisioningParamsBuilder().build()
+
+            val exception = assertThrows(ProvisioningException::class.java) {
+                localDevicePolicyManager.provisionMultiuserManagedUser(params)
+            }
+
+            assertThat(
+                localDevicePolicyManager.checkProvisioningPrecondition(
+                    DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_USER,
+                    params.profileAdminComponentName.packageName,
+                )
+            ).isEqualTo(DevicePolicyManager.STATUS_USER_SETUP_COMPLETED)
+            assertThat(
+                exception.provisioningError
+            ).isEqualTo(ProvisioningException.ERROR_PRE_CONDITION_FAILED)
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @EnsureHasPermission(
+        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+    )
+    @EnsureHasPrivateProfile
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING)
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user user provisioning requires HSUM",
+        interactive = TRUE
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
+    )
+    @RequireRunOnInitialUser
+    @Test
+    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionMultiuserManagedUser"])
+    fun provisionMultiuserManagedUser_userHasPrivateProfile_throwsException() {
+        val params = createDefaultMultiuserManagedUserProvisioningParamsBuilder().build()
+
+        val exception = assertThrows(ProvisioningException::class.java) {
+            localDevicePolicyManager.provisionMultiuserManagedUser(params)
+        }
+
+        assertThat(
+            localDevicePolicyManager.checkProvisioningPrecondition(
+                DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_USER,
+                params.profileAdminComponentName.packageName,
+            )
+        ).isEqualTo(DevicePolicyManager.STATUS_NOT_FULL_USER)
+        assertThat(
+            exception.provisioningError
+        ).isEqualTo(ProvisioningException.ERROR_PRE_CONDITION_FAILED)
+    }
+
+    @Postsubmit(reason = "new test")
+    @EnsureHasNoDeviceOwner
+    @EnsureHasNoProfileOwner
+    @EnsureHasNoWorkProfile
+    @EnsureHasNoAdditionalUser
+    @EnsureHasPermission(
+        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+    )
+    @RequireFlagsEnabled(
+        Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING,
+        Flags.FLAG_SECURE_ADB_ROLE_BYPASSING
+    )
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user user provisioning requires HSUM",
+        interactive = TRUE
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
+    )
+    @EnsureHasDevicePolicyManagerRoleHolder
+    @RequireRunOnInitialUser
+    @Test
+    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionMultiuserManagedUser"])
+    fun provisionMultiuserManagedUser_testOnlyDmrh_nonDefaultDmrhExists_success() {
+        SetupCompleteResource(setupComplete = false).use {
+            val params = createDefaultMultiuserManagedUserProvisioningParamsBuilder().build()
+
+            localDevicePolicyManager.provisionMultiuserManagedUser(params)
+
+            assertThat(TestApis.devicePolicy().getActiveAdmins()).containsExactly(
+                DeviceAdmin.of(
+                    DEVICE_ADMIN_COMPONENT_NAME
+                )
+            )
+            assertThat(TestApis.devicePolicy().getProfileOwner()!!.pkg().packageName()).isEqualTo(
+                context.packageName
+            )
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @EnsureHasNoDeviceOwner
+    @EnsureHasNoProfileOwner
+    @EnsureHasNoWorkProfile
+    @EnsureHasNoAdditionalUser
+    @EnsureHasPermission(
+        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+    )
+    @RequireFlagsEnabled(
+        Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING,
+        Flags.FLAG_SECURE_ADB_ROLE_BYPASSING
+    )
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user user provisioning requires HSUM",
+        interactive = TRUE
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
+    )
+    @EnsureHasDevicePolicyManagerRoleHolder
+    @RequireRunOnInitialUser
+    @Test
+    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionMultiuserManagedUser"])
+    fun provisionMultiuserManagedUser_nonTestOnlyDmrh_nonDefaultDmrhExists_throwsException() {
+        val dmrh = deviceState.testApps().query().whereTestOnly().isTrue.get()
+        val dmrhComponent = getAdminReceiverComponent(dmrh)
+        SetupCompleteResource(setupComplete = false).use {
+            val params = MultiuserManagedUserProvisioningParams.Builder(dmrhComponent)
+                .setLeaveAllSystemAppsEnabled(true)
+                .build()
+
+            val exception = assertThrows(ProvisioningException::class.java) {
+                localDevicePolicyManager.provisionMultiuserManagedUser(params)
+            }
+            assertThat(
+                exception.provisioningError
+            ).isEqualTo(ProvisioningException.ERROR_PRE_CONDITION_FAILED)
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @EnsureHasNoDeviceOwner
+    @EnsureHasNoProfileOwner
+    @EnsureHasNoWorkProfile
+    @EnsureHasNoAdditionalUser
+    @EnsureHasPermission(
+        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+    )
+    @RequireFlagsEnabled(
+        Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING,
+        Flags.FLAG_SECURE_ADB_ROLE_BYPASSING
+    )
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user user provisioning requires HSUM",
+        interactive = TRUE
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
+    )
+    @EnsureHasDevicePolicyManagerRoleHolder
+    @RequireRunOnInitialUser
+    @Test
+    fun checkProvisioningPrecondition_nonTestOnlyDmrh_nonDefaultExists_returnsNonDefaultExists(
+    ) {
+        val dmrh = deviceState.testApps().query().whereTestOnly().isTrue.get()
+        SetupCompleteResource(setupComplete = false).use {
+            assertThat(
+                localDevicePolicyManager.checkProvisioningPrecondition(
+                    DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_USER,
+                    dmrh.packageName()
+                )
+            ).isEqualTo(
+                DevicePolicyManager
+                .STATUS_NON_DEFAULT_DEVICE_POLICY_MANAGEMENT_ROLE_HOLDER_EXISTS
+            )
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @EnsureHasNoDeviceOwner
+    @EnsureHasNoProfileOwner
+    @EnsureHasNoWorkProfile
+    @EnsureHasPermission(
+        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+    )
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_USER_PROVISIONING)
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user user provisioning requires HSUM",
+        interactive = TRUE
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
+    )
+    @RequireRunOnInitialUser
+    @Test
+    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#provisionMultiuserManagedUser"])
+    fun provisionMultiuserManagedUser_setsActiveAdminAndProfileOwner_onCurrentUser() {
+        SetupCompleteResource(setupComplete = false).use {
+            val params = createDefaultMultiuserManagedUserProvisioningParamsBuilder().build()
+
+            localDevicePolicyManager.provisionMultiuserManagedUser(params)
+
+            assertThat(TestApis.devicePolicy().getActiveAdmins()).containsExactly(
+                DeviceAdmin.of(
+                    DEVICE_ADMIN_COMPONENT_NAME
+                )
+            )
+            assertThat(TestApis.devicePolicy().getProfileOwner()!!.pkg().packageName()).isEqualTo(
+                context.packageName
             )
         }
     }
@@ -878,7 +1537,8 @@ class ProvisioningTest {
     @RequireDoesNotHaveFeature(CommonPackages.FEATURE_MANAGED_USERS)
     @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#checkProvisioningPrecondition"])
-    fun checkProvisioningPreCondition_actionPO_withoutManagedUserFeature_returnsManagedUsersNotSupported() {
+    fun checkProvisioningPreCondition_actionPO_noManagedUserFeature_returnsNotSupported(
+    ) {
         assertThat(
             localDevicePolicyManager.checkProvisioningPrecondition(
                 DevicePolicyManager.ACTION_PROVISION_MANAGED_PROFILE,
@@ -942,9 +1602,7 @@ class ProvisioningTest {
     @EnsureHasNoDpc
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#checkProvisioningPrecondition"])
     fun checkProvisioningPreCondition_actionDO_afterSetupComplete_returnsUserSetupComplete() {
-        val setupComplete = TestApis.users().system().setupComplete
-        TestApis.users().system().setupComplete = true
-        try {
+        SetupCompleteResource(setupComplete = true, user = TestApis.users().system()).use {
             assertThat(
                 localDevicePolicyManager.checkProvisioningPrecondition(
                     DevicePolicyManager.ACTION_PROVISION_MANAGED_DEVICE,
@@ -952,8 +1610,6 @@ class ProvisioningTest {
                 )
             )
                 .isEqualTo(DevicePolicyManager.STATUS_USER_SETUP_COMPLETED)
-        } finally {
-            TestApis.users().system().setupComplete = setupComplete
         }
     }
 
@@ -963,9 +1619,7 @@ class ProvisioningTest {
     @EnsureHasNoDpc
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#checkProvisioningPrecondition"])
     fun checkProvisioningPreCondition_actionDO_returnsOk() {
-        val setupComplete = TestApis.users().system().setupComplete
-        TestApis.users().system().setupComplete = false
-        try {
+        SetupCompleteResource(setupComplete = false, user = TestApis.users().system()).use {
             assertThat(
                 localDevicePolicyManager.checkProvisioningPrecondition(
                     DevicePolicyManager.ACTION_PROVISION_MANAGED_DEVICE,
@@ -973,8 +1627,6 @@ class ProvisioningTest {
                 )
             )
                 .isEqualTo(DevicePolicyManager.STATUS_OK)
-        } finally {
-            TestApis.users().system().setupComplete = setupComplete
         }
     }
 
@@ -984,9 +1636,7 @@ class ProvisioningTest {
     @EnsureHasNoDpc
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#checkProvisioningPrecondition"])
     fun checkProvisioningPreCondition_actionDO_setupComplete_returnsUserSetupCompleted() {
-        val setupComplete = TestApis.users().current().setupComplete
-        TestApis.users().current().setupComplete = true
-        try {
+        SetupCompleteResource(setupComplete = true, user = TestApis.users().current()).use {
             assertThat(
                 localDevicePolicyManager.checkProvisioningPrecondition(
                     DevicePolicyManager.ACTION_PROVISION_MANAGED_DEVICE,
@@ -994,8 +1644,6 @@ class ProvisioningTest {
                 )
             )
                 .isEqualTo(DevicePolicyManager.STATUS_USER_SETUP_COMPLETED)
-        } finally {
-            TestApis.users().current().setupComplete = setupComplete
         }
     }
 
@@ -1006,9 +1654,7 @@ class ProvisioningTest {
     @RequireNotWatch(reason = "Watches will fail because they're already paired")
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#checkProvisioningPrecondition"])
     fun checkProvisioningPreCondition_actionDO_onManagedDevice_returnsHasDeviceOwner() {
-        val setupComplete = TestApis.users().current().setupComplete
-        TestApis.users().current().setupComplete = false
-        try {
+        SetupCompleteResource(setupComplete = false, user = TestApis.users().current()).use {
             assertThat(
                 localDevicePolicyManager.checkProvisioningPrecondition(
                     DevicePolicyManager.ACTION_PROVISION_MANAGED_DEVICE,
@@ -1016,8 +1662,6 @@ class ProvisioningTest {
                 )
             )
                 .isEqualTo(DevicePolicyManager.STATUS_HAS_DEVICE_OWNER)
-        } finally {
-            TestApis.users().current().setupComplete = setupComplete
         }
     }
 
@@ -1030,9 +1674,7 @@ class ProvisioningTest {
     @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#checkProvisioningPrecondition"])
     fun checkProvisioningPreCondition_actionDO_onNonSystemUser_returnsNotSystemUser() {
-        val setupComplete = TestApis.users().current().setupComplete
-        TestApis.users().current().setupComplete = false
-        try {
+        SetupCompleteResource(setupComplete = false, user = TestApis.users().current()).use {
             assertThat(
                 localDevicePolicyManager.checkProvisioningPrecondition(
                     DevicePolicyManager.ACTION_PROVISION_MANAGED_DEVICE,
@@ -1040,10 +1682,196 @@ class ProvisioningTest {
                 )
             )
                 .isEqualTo(DevicePolicyManager.STATUS_NOT_SYSTEM_USER)
-        } finally {
-            TestApis.users().current().setupComplete = setupComplete
         }
     }
+
+    @Postsubmit(reason = "New test")
+    @EnsureHasNoDpc
+    @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING)
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user device provisioning requires interactive HSUM",
+        interactive = TRUE,
+    )
+    @RequireRunOnSystemUser(switchedToUser = TRUE)
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
+    )
+    @Test
+    @ApiTest(
+        apis = ["android.app.admin.DevicePolicyManager#checkProvisioningPreCondition",
+        "android.app.admin.DevicePolicyManager#ACTION_PROVISION_MULTIUSER_MANAGED_DEVICE"]
+    )
+    fun checkProvisioningPreCondition_multiUserDC_returnsOk() =
+        withIncompleteSetupOnAllUsers {
+            assertThat(
+                localDevicePolicyManager.checkProvisioningPrecondition(
+                    DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_DEVICE,
+                    DEVICE_ADMIN_COMPONENT_NAME.packageName
+                )
+            ).isEqualTo(DevicePolicyManager.STATUS_OK)
+        }
+
+    @Postsubmit(reason = "New test")
+    @EnsureHasDeviceController(isPrimary = true)
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING)
+    @RequireHeadlessSystemUserMode(reason = "Device Controller requires HSUM")
+    @RequireRunOnSystemUser()
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true
+    )
+    @Test
+    fun ensureHasDeviceController_provisionsSuccessfully() {
+        val dc = deviceState.deviceController()
+        assertThat(dc).isNotNull()
+        assertThat(dc.user().isSystem).isTrue()
+        // Assert that the Test DPC holds the correct role.
+        assertThat(
+            TestApis.roles().getRoleHolders(android.app.role.RoleManager.ROLE_DEVICE_CONTROLLER)
+        ).contains(dc.testApp().packageName())
+    }
+
+    @Postsubmit(reason = "New test")
+    @EnsureHasDeviceController(isPrimary = false)
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING)
+    @RequireHeadlessSystemUserMode(reason = "Device Controller requires HSUM")
+    @RequireRunOnSystemUser()
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true
+    )
+    @Test
+    fun ensureHasDeviceController_isPrimaryFalse_provisionsSuccessfully() {
+        val dc = deviceState.deviceController()
+        assertThat(dc).isNotNull()
+        // When isPrimary is false, deviceState.dpc() should throw an exception
+        // because we haven't set a primary DPC. We can verify that the role
+        // holder is present even if it's not the primary DPC.
+        assertThat(
+            TestApis.roles().getRoleHolders(android.app.role.RoleManager.ROLE_DEVICE_CONTROLLER)
+        ).contains(dc.testApp().packageName())
+    }
+
+    @Postsubmit(reason = "New test")
+    @EnsureHasNoDpc
+    @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING)
+    @RequireNotHeadlessSystemUserMode(reason = "Device must not be in headless system user mode")
+    @RequireRunOnSystemUser()
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true
+    )
+    @Test
+    @ApiTest(
+        apis = ["android.app.admin.DevicePolicyManager#checkProvisioningPreCondition",
+        "android.app.admin.DevicePolicyManager#ACTION_PROVISION_MULTIUSER_MANAGED_DEVICE"]
+    )
+    fun checkProvisioningPreCondition_multiUserDC_nonHsum_returnsHsumRequired() =
+        withIncompleteSetupOnAllUsers {
+            assertThat(
+                localDevicePolicyManager.checkProvisioningPrecondition(
+                    DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_DEVICE,
+                    DEVICE_ADMIN_COMPONENT_NAME.packageName
+                )
+            ).isEqualTo(DevicePolicyManager.STATUS_INCOMPATIBLE_OS_BUILD)
+        }
+
+    @Postsubmit(reason = "New test")
+    @EnsureHasNoDpc
+    @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING)
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user device provisioning requires interactive HSUM",
+        interactive = TRUE,
+    )
+    @RequireRunOnSystemUser(switchedToUser = TRUE)
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
+    )
+    @Test
+    @ApiTest(
+        apis = ["android.app.admin.DevicePolicyManager#checkProvisioningPreCondition",
+        "android.app.admin.DevicePolicyManager#ACTION_PROVISION_MULTIUSER_MANAGED_DEVICE"]
+    )
+    fun checkProvisioningPreCondition_multiUserDC_systemUserSetup_returnsUserSetupCompleted() =
+        withIncompleteSetupOnAllUsers {
+            TestApis.users().system().setupComplete = true
+            assertThat(
+                localDevicePolicyManager.checkProvisioningPrecondition(
+                    DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_DEVICE,
+                    DEVICE_ADMIN_COMPONENT_NAME.packageName
+                )
+            ).isEqualTo(DevicePolicyManager.STATUS_USER_SETUP_COMPLETED)
+        }
+
+    @Postsubmit(reason = "New test")
+    @EnsureHasNoDpc
+    @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING)
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user device provisioning requires interactive HSUM",
+        interactive = TRUE,
+    )
+    @RequireRunOnSystemUser(switchedToUser = TRUE)
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true
+    )
+    @RequireResourcesBooleanValue(
+        configName = "config_isMainUserPermanentAdmin",
+        requiredValue = false
+    )
+    @Test
+    @ApiTest(
+        apis = ["android.app.admin.DevicePolicyManager#checkProvisioningPreCondition",
+        "android.app.admin.DevicePolicyManager#ACTION_PROVISION_MULTIUSER_MANAGED_DEVICE"]
+    )
+    fun checkProvisioningPreCondition_multiUserDC_initialUserSetup_returnsUserSetupCompleted() =
+        withIncompleteSetupOnAllUsers {
+            TestApis.users().initial().setupComplete = true
+            assertThat(
+                localDevicePolicyManager.checkProvisioningPrecondition(
+                    DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_DEVICE,
+                    DEVICE_ADMIN_COMPONENT_NAME.packageName
+                )
+            ).isEqualTo(DevicePolicyManager.STATUS_USER_SETUP_COMPLETED)
+        }
+
+    @Postsubmit(reason = "New test")
+    @EnsureHasNoDpc
+    @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING)
+    @RequireHeadlessSystemUserMode(reason = "Device must be in headless system user mode")
+    @RequireRunOnSystemUser()
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = false
+    )
+    @ApiTest(
+        apis = ["android.app.admin.DevicePolicyManager#checkProvisioningPreCondition",
+            "android.app.admin.DevicePolicyManager#ACTION_PROVISION_MULTIUSER_MANAGED_DEVICE"]
+    )
+    fun checkProvisioningPreCondition_multiUserDC_configNotEnabled_returnsDeviceDoesntSupport() =
+        withIncompleteSetupOnAllUsers {
+            assertThat(
+                localDevicePolicyManager.checkProvisioningPrecondition(
+                    DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_DEVICE,
+                    DEVICE_ADMIN_COMPONENT_NAME.packageName
+                )
+            ).isEqualTo(DevicePolicyManager.STATUS_MULTIUSER_MANAGEMENT_NOT_SUPPORTED)
+        }
 
     // TODO(b/208843126): add more CTS coverage for setUserProvisioningState
     @Postsubmit(reason = "New test")
@@ -1081,7 +1909,8 @@ class ProvisioningTest {
     @EnsureHasNoDpc
     @RequireFeature(CommonPackages.FEATURE_MANAGED_USERS)
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setUserProvisioningState"])
-    fun setUserProvisioningState_unmanagedDevice_stateUserSetupIncomplete_throwsIllegalStateException() {
+    fun setUserProvisioningState_unmanaged_setupIncomplete_throwsIllegalStateException(
+    ) {
         assertThrows(IllegalStateException::class.java) {
             localDevicePolicyManager.setUserProvisioningState(
                 DevicePolicyManager.STATE_USER_SETUP_INCOMPLETE,
@@ -1095,7 +1924,8 @@ class ProvisioningTest {
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @EnsureHasNoDpc
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setUserProvisioningState"])
-    fun setUserProvisioningState_unmanagedDevice_stateUserSetupComplete_throwsIllegalStateException() {
+    fun setUserProvisioningState_unmanaged_stateUserSetupComplete_throwsIllegalStateException(
+    ) {
         assertThrows(IllegalStateException::class.java) {
             localDevicePolicyManager.setUserProvisioningState(
                 DevicePolicyManager.STATE_USER_SETUP_COMPLETE,
@@ -1109,7 +1939,8 @@ class ProvisioningTest {
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @EnsureHasNoDpc
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setUserProvisioningState"])
-    fun setUserProvisioningState_unmanagedDevice_stateUserSetupFinalized_throwsIllegalStateException() {
+    fun setUserProvisioningState_unmanaged_setupFinalized_throwsIllegalStateException(
+    ) {
         assertThrows(IllegalStateException::class.java) {
             localDevicePolicyManager.setUserProvisioningState(
                 DevicePolicyManager.STATE_USER_SETUP_FINALIZED,
@@ -1123,7 +1954,8 @@ class ProvisioningTest {
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @EnsureHasNoDpc
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setUserProvisioningState"])
-    fun setUserProvisioningState_unmanagedDevice_stateUserProfileComplete_throwsIllegalStateException() {
+    fun setUserProvisioningState_unmanaged_profileComplete_throwsIllegalStateException(
+    ) {
         assertThrows(IllegalStateException::class.java) {
             localDevicePolicyManager.setUserProvisioningState(
                 DevicePolicyManager.STATE_USER_PROFILE_COMPLETE,
@@ -1137,7 +1969,8 @@ class ProvisioningTest {
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @EnsureHasNoDpc
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setUserProvisioningState"])
-    fun setUserProvisioningState_unmanagedDevice_stateUserProfileFinalized_throwsIllegalStateException() {
+    fun setUserProvisioningState_unmanaged_profileFinalized_throwsIllegalStateException(
+    ) {
         assertThrows(IllegalStateException::class.java) {
             localDevicePolicyManager.setUserProvisioningState(
                 DevicePolicyManager.STATE_USER_PROFILE_FINALIZED,
@@ -1316,7 +2149,7 @@ class ProvisioningTest {
     fun finalizeWorkProfileProvisioning_withoutPermission_throwsException() {
         assertThrows(SecurityException::class.java) {
             localDevicePolicyManager.finalizeWorkProfileProvisioning(
-                deviceState.workProfile().userHandle(), /* migratedAccount= */
+                deviceState.workProfile().userHandle(), // migratedAccount=
                 null
             )
         }
@@ -1327,8 +2160,8 @@ class ProvisioningTest {
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
     fun finalizeWorkProfileProvisioning_nonExistingManagedProfileUser_throwsException() {
         assertThrows(IllegalStateException::class.java) {
-            localDevicePolicyManager.finalizeWorkProfileProvisioning( /* managedProfileUser= */
-                TestApis.users().nonExisting().userHandle(), /* migratedAccount= */
+            localDevicePolicyManager.finalizeWorkProfileProvisioning( // managedProfileUser=
+                TestApis.users().nonExisting().userHandle(), // migratedAccount=
                 null
             )
         }
@@ -1338,6 +2171,7 @@ class ProvisioningTest {
     @Test
     @EnsureHasSecondaryUser
     @EnsureHasNoDpc
+    @EnsureHasNoAccounts(onUser = com.android.bedstead.harrier.UserType.ANY)
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#finalizeWorkProfileProvisioning"])
@@ -1345,8 +2179,8 @@ class ProvisioningTest {
         val dpc = RemoteDpc.setAsProfileOwner(deviceState.secondaryUser())
         try {
             assertThrows(IllegalStateException::class.java) {
-                localDevicePolicyManager.finalizeWorkProfileProvisioning( /* managedProfileUser= */
-                    deviceState.secondaryUser().userHandle(), /* migratedAccount= */
+                localDevicePolicyManager.finalizeWorkProfileProvisioning( // managedProfileUser=
+                    deviceState.secondaryUser().userHandle(), // migratedAccount=
                     null
                 )
             }
@@ -1364,8 +2198,8 @@ class ProvisioningTest {
         try {
             dpc.remove()
             assertThrows(IllegalStateException::class.java) {
-                localDevicePolicyManager.finalizeWorkProfileProvisioning( /* managedProfileUser= */
-                    deviceState.workProfile().userHandle(), /* migratedAccount= */
+                localDevicePolicyManager.finalizeWorkProfileProvisioning( // managedProfileUser=
+                    deviceState.workProfile().userHandle(), // migratedAccount=
                     null
                 )
             }
@@ -1391,8 +2225,8 @@ class ProvisioningTest {
             personalInstance.registerReceiver(
                 IntentFilter(DevicePolicyManager.ACTION_MANAGED_PROFILE_PROVISIONED)
             )
-            localDevicePolicyManager.finalizeWorkProfileProvisioning( /* managedProfileUser= */
-                deviceState.workProfile().userHandle(), /* migratedAccount= */
+            localDevicePolicyManager.finalizeWorkProfileProvisioning( // managedProfileUser=
+                deviceState.workProfile().userHandle(), // migratedAccount=
                 null
             )
             val event = personalInstance.events().broadcastReceived()
@@ -1423,8 +2257,8 @@ class ProvisioningTest {
             personalInstance.registerReceiver(
                 IntentFilter(DevicePolicyManager.ACTION_MANAGED_PROFILE_PROVISIONED)
             )
-            localDevicePolicyManager.finalizeWorkProfileProvisioning( /* managedProfileUser= */
-                deviceState.workProfile().userHandle(), /* migratedAccount= */
+            localDevicePolicyManager.finalizeWorkProfileProvisioning( // managedProfileUser=
+                deviceState.workProfile().userHandle(), // migratedAccount=
                 ACCOUNT_WITH_EXISTING_TYPE
             )
             val event = personalInstance.events().broadcastReceived()
@@ -1554,11 +2388,30 @@ class ProvisioningTest {
         return NdefMessage(arrayOf(record))
     }
 
-    private fun createDefaultManagedDeviceProvisioningParamsBuilder(): FullyManagedDeviceProvisioningParams.Builder {
+    private fun createDefaultManagedDeviceProvisioningParamsBuilder():
+        FullyManagedDeviceProvisioningParams.Builder {
         return FullyManagedDeviceProvisioningParams.Builder(
             DEVICE_ADMIN_COMPONENT_NAME,
             DEVICE_OWNER_NAME
         ) // Don't remove system apps during provisioning until the testing
+            // infrastructure supports restoring uninstalled apps.
+            .setLeaveAllSystemAppsEnabled(true)
+    }
+
+    private fun withIncompleteSetupOnAllUsers(block: () -> Unit) {
+        val setupCompleteMap = TestApis.users().all().associateWith { it.setupComplete }
+        try {
+            setupCompleteMap.keys.forEach { it.setupComplete = false }
+            block()
+        } finally {
+            setupCompleteMap.forEach { (user, setupComplete) -> user.setupComplete = setupComplete }
+        }
+    }
+
+    private fun createDefaultMultiuserManagedUserProvisioningParamsBuilder():
+        MultiuserManagedUserProvisioningParams.Builder {
+        return MultiuserManagedUserProvisioningParams.Builder(DEVICE_ADMIN_COMPONENT_NAME)
+            // TODO(b/456080404): Don't remove system apps during provisioning until the testing
             // infrastructure supports restoring uninstalled apps.
             .setLeaveAllSystemAppsEnabled(true)
     }
@@ -1623,10 +2476,12 @@ class ProvisioningTest {
             "com.android.bedstead.testapp.AccountManagementApp.account.type"
         private val ACCOUNT_WITH_EXISTING_TYPE = Account("user0", EXISTING_ACCOUNT_TYPE)
         private val sNoHeadlessSupportTestApp = deviceState.testApps().query()
-            .wherePackageName().isEqualTo("com.android.bedstead.testapp.DeviceAdminTestApp")
+            .wherePackageName()
+            .isEqualTo("com.android.bedstead.testapp.NotEmptyTestApp")
             .get()
 
-        private fun createManagedProfileProvisioningParamsBuilder(): ManagedProfileProvisioningParams.Builder {
+        private fun createManagedProfileProvisioningParamsBuilder():
+            ManagedProfileProvisioningParams.Builder {
             return ManagedProfileProvisioningParams.Builder(
                 DEVICE_ADMIN_COMPONENT_NAME,
                 PROFILE_OWNER_NAME
@@ -1772,6 +2627,41 @@ class ProvisioningTest {
                 }
             } else {
                 Truth.assertWithMessage("Intent bundles are not equal").that(bundle2).isNull()
+            }
+        }
+
+        private fun getAdminReceiverComponent(testApp: TestApp) = ComponentName(
+            testApp.packageName(),
+            testApp.packageName() + ".DeviceAdminReceiver"
+        )
+
+        private class SetupCompleteResource(
+            private val setupComplete: Boolean,
+            private val user: UserReference? = TestApis.users().instrumented(),
+        ) : AutoCloseable {
+
+            private val originalSetupComplete: Boolean = user?.setupComplete ?: false
+
+            init {
+                user?.setupComplete = setupComplete
+            }
+
+            override fun close() {
+                user?.setupComplete = originalSetupComplete
+            }
+        }
+
+        private class DeviceOwnerResource : AutoCloseable {
+            override fun close() {
+                val deviceOwner = TestApis.devicePolicy().getDeviceOwner()
+                deviceOwner?.remove()
+            }
+        }
+
+        private class ProfileOwnerResource : AutoCloseable {
+            override fun close() {
+                val profileOwner = TestApis.devicePolicy().getProfileOwner()
+                profileOwner?.remove()
             }
         }
     }

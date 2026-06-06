@@ -20,17 +20,29 @@ import static android.app.AppOpsManager.MODE_ALLOWED;
 import static android.app.AppOpsManager.MODE_IGNORED;
 import static android.app.AppOpsManager.OPSTR_READ_PHONE_STATE;
 import static android.telephony.CarrierConfigManager.KEY_ALLOW_HOLD_IN_RTT_CALL_BOOL;
+import static android.telephony.CarrierConfigManager.KEY_CALL_BARRING_REQUIRES_PASSWORD_BOOL;
 import static android.telephony.CarrierConfigManager.KEY_CARRIER_NAME_OVERRIDE_BOOL;
 import static android.telephony.CarrierConfigManager.KEY_CARRIER_NAME_STRING;
 import static android.telephony.CarrierConfigManager.KEY_CARRIER_ROAMING_NTN_CONNECT_TYPE_INT;
 import static android.telephony.CarrierConfigManager.KEY_CARRIER_ROAMING_NTN_EMERGENCY_CALL_TO_SATELLITE_HANDOVER_TYPE_INT;
+import static android.telephony.CarrierConfigManager.KEY_CARRIER_ROAMING_SATELLITE_T911_TO_ESOS_HANDOVER_SUPPORTED_BOOL;
 import static android.telephony.CarrierConfigManager.KEY_CARRIER_SUPPORTED_SATELLITE_NOTIFICATION_HYSTERESIS_SEC_INT;
 import static android.telephony.CarrierConfigManager.KEY_CARRIER_VOLTE_PROVISIONED_BOOL;
 import static android.telephony.CarrierConfigManager.KEY_CELLULAR_SERVICE_CAPABILITIES_INT_ARRAY;
 import static android.telephony.CarrierConfigManager.KEY_EMERGENCY_CALL_TO_SATELLITE_T911_HANDOVER_TIMEOUT_MILLIS_INT;
 import static android.telephony.CarrierConfigManager.KEY_EMERGENCY_MESSAGING_SUPPORTED_BOOL;
 import static android.telephony.CarrierConfigManager.KEY_FORCE_HOME_NETWORK_BOOL;
+import static android.telephony.CarrierConfigManager.KEY_IS_PRIVATE_NETWORK_BOOL;
 import static android.telephony.CarrierConfigManager.KEY_LOG_CALLS_ANSWERED_ELSEWHERE_BOOL;
+import static android.telephony.CarrierConfigManager.KEY_LOW_BATTERY_ALERT_THRESHOLD_INT;
+import static android.telephony.CarrierConfigManager.KEY_NTN_NGRAN_SSRSRP_HYSTERESIS_DB_INT;
+import static android.telephony.CarrierConfigManager.KEY_NTN_NGRAN_SSRSRQ_HYSTERESIS_DB_INT;
+import static android.telephony.CarrierConfigManager.KEY_NTN_NGRAN_SSSINR_HYSTERESIS_DB_INT;
+import static android.telephony.CarrierConfigManager.KEY_NTN_NGRAN_SIGNAL_REPORTING_HYSTERESIS_MS_INT;
+import static android.telephony.CarrierConfigManager.KEY_NTN_EUTRAN_RSRP_HYSTERESIS_DB_INT;
+import static android.telephony.CarrierConfigManager.KEY_NTN_EUTRAN_RSRQ_HYSTERESIS_DB_INT;
+import static android.telephony.CarrierConfigManager.KEY_NTN_EUTRAN_RSSNR_HYSTERESIS_DB_INT;
+import static android.telephony.CarrierConfigManager.KEY_NTN_EUTRAN_SIGNAL_REPORTING_HYSTERESIS_MS_INT;
 import static android.telephony.CarrierConfigManager.KEY_OVERRIDE_WFC_ROAMING_MODE_WHILE_USING_NTN_BOOL;
 import static android.telephony.CarrierConfigManager.KEY_SATELLITE_CONNECTED_NOTIFICATION_THROTTLE_MILLIS_INT;
 import static android.telephony.CarrierConfigManager.KEY_SATELLITE_CONNECTION_HYSTERESIS_SEC_INT;
@@ -42,10 +54,10 @@ import static android.telephony.CarrierConfigManager.KEY_SATELLITE_ROAMING_P2P_S
 import static android.telephony.CarrierConfigManager.KEY_SATELLITE_ROAMING_P2P_SMS_SUPPORTED_BOOL;
 import static android.telephony.CarrierConfigManager.KEY_SATELLITE_ROAMING_SCREEN_OFF_INACTIVITY_TIMEOUT_SEC_INT;
 import static android.telephony.CarrierConfigManager.KEY_SATELLITE_SOS_MAX_DATAGRAM_SIZE_BYTES_INT;
+import static android.telephony.CarrierConfigManager.KEY_SUPPORT_PHONE_NUMBER_SOURCE_TS43_BOOL;
 import static android.telephony.ServiceState.STATE_IN_SERVICE;
 
-import static androidx.test.InstrumentationRegistry.getContext;
-import static androidx.test.InstrumentationRegistry.getInstrumentation;
+import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
 import static com.android.compatibility.common.util.AppOpsUtils.setOpMode;
 
@@ -66,22 +78,31 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
+import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.os.Looper;
 import android.os.PersistableBundle;
-import android.platform.test.annotations.AppModeNonSdkSandbox;
 import android.platform.test.annotations.AsbSecurityTest;
+import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.telephony.CarrierConfigManager;
+import android.telephony.ServiceState;
 import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
 import android.telephony.SubscriptionManager.OnSubscriptionsChangedListener;
 import android.telephony.TelephonyManager;
 import android.telephony.TelephonyRegistryManager;
+import android.telephony.cts.util.TelephonyUtils;
 import android.telephony.satellite.SatelliteManager;
+import android.util.Log;
 
+import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.nene.utils.UndoableContext;
+import com.android.bedstead.permissions.PermissionContext;
+import com.android.bedstead.permissions.Permissions;
 import com.android.compatibility.common.util.ApiTest;
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.compatibility.common.util.TestThread;
 import com.android.internal.telephony.flags.Flags;
@@ -91,7 +112,13 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.PrintWriter;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.SocketException;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -104,11 +131,13 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 // TODO(b/221323753): replace remain junit asserts with Truth assert
 public class CarrierConfigManagerTest {
 
+    private static final String TAG = "CarrierConfigManagerTest";
     private static final long TIMEOUT_MILLIS = 5000;
 
     private static final int TEST_SLOT_INDEX = 0;
@@ -124,6 +153,7 @@ public class CarrierConfigManagerTest {
     private CarrierConfigManager mConfigManager;
     private TelephonyManager mTelephonyManager;
     private SubscriptionManager mSubscriptionManager;
+    private Context mContext;
 
     // Use a long timeout to accommodate devices with lower amounts of memory, as it will take
     // longer for these devices to receive the broadcast (b/161963269). It is expected that all
@@ -135,15 +165,18 @@ public class CarrierConfigManagerTest {
 
     @Before
     public void setUp() throws Exception {
-        assumeTrue(getContext().getPackageManager().hasSystemFeature(
-                PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        mContext = getInstrumentation().getContext();
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                mContext.getPackageManager().hasSystemFeature(
+                        PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
         mTelephonyManager = (TelephonyManager)
-                getContext().getSystemService(Context.TELEPHONY_SERVICE);
+                mContext.getSystemService(Context.TELEPHONY_SERVICE);
         mConfigManager = (CarrierConfigManager)
-                getContext().getSystemService(Context.CARRIER_CONFIG_SERVICE);
+                mContext.getSystemService(Context.CARRIER_CONFIG_SERVICE);
         mSubscriptionManager =
                 (SubscriptionManager)
-                        getContext().getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
+                        mContext.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
         mUiAutomation = getInstrumentation().getUiAutomation();
     }
 
@@ -252,34 +285,148 @@ public class CarrierConfigManagerTest {
             assertTrue(
                     "KEY_SATELLITE_CONFIGS_PER_PLMN_BUNDLE" + " doesn't match static default.",
                     satelliteConfigsPerPlmnBundle.isEmpty());
+            assertFalse(
+                    "KEY_SATELLITE_SUPPORTED_FREQUENCIES_INT_ARRAY shouldn't be at the root",
+                    config.containsKey(
+                            CarrierConfigManager.KEY_SATELLITE_SUPPORTED_FREQUENCIES_INT_ARRAY));
             assertEquals("KEY_SATELLITE_CONNECTION_HYSTERESIS_SEC_INT "
                             + "doesn't match static default.",
                     config.getInt(
                             KEY_SATELLITE_CONNECTION_HYSTERESIS_SEC_INT),
                     180);
-            assertEquals("KEY_SATELLITE_IGNORE_DATA_ROAMING_SETTING_BOOL "
+            assertEquals("KEY_NTN_NGRAN_SSRSRP_HYSTERESIS_DB_INT "
+                            + "doesn't match static default.",
+                    config.getInt(
+                            KEY_NTN_NGRAN_SSRSRP_HYSTERESIS_DB_INT),
+                    2);
+            assertEquals("KEY_NTN_NGRAN_SSRSRQ_HYSTERESIS_DB_INT "
+                            + "doesn't match static default.",
+                    config.getInt(
+                            KEY_NTN_NGRAN_SSRSRQ_HYSTERESIS_DB_INT),
+                    2);
+            assertEquals("KEY_NTN_NGRAN_SSSINR_HYSTERESIS_DB_INT "
+                            + "doesn't match static default.",
+                    config.getInt(
+                            KEY_NTN_NGRAN_SSSINR_HYSTERESIS_DB_INT),
+                    2);
+            assertEquals("KEY_NTN_EUTRAN_RSRP_HYSTERESIS_DB_INT "
+                            + "doesn't match static default.",
+                    config.getInt(
+                            KEY_NTN_EUTRAN_RSRP_HYSTERESIS_DB_INT),
+                    2);
+            assertEquals("KEY_NTN_EUTRAN_RSRQ_HYSTERESIS_DB_INT "
+                            + "doesn't match static default.",
+                    config.getInt(
+                            KEY_NTN_EUTRAN_RSRQ_HYSTERESIS_DB_INT),
+                    2);
+            assertEquals("KEY_NTN_EUTRAN_RSSNR_HYSTERESIS_DB_INT "
+                            + "doesn't match static default.",
+                    config.getInt(
+                            KEY_NTN_EUTRAN_RSSNR_HYSTERESIS_DB_INT),
+                    2);
+            assertEquals("KEY_NTN_NGRAN_SIGNAL_REPORTING_HYSTERESIS_MS_INT "
+                            + "doesn't match static default.",
+                    config.getInt(
+                            KEY_NTN_NGRAN_SIGNAL_REPORTING_HYSTERESIS_MS_INT),
+                    5000);
+            assertEquals("KEY_NTN_EUTRAN_SIGNAL_REPORTING_HYSTERESIS_MS_INT "
+                            + "doesn't match static default.",
+                    config.getInt(
+                            KEY_NTN_EUTRAN_SIGNAL_REPORTING_HYSTERESIS_MS_INT),
+                    5000);
+            assertEquals(
+                    "KEY_SATELLITE_IGNORE_DATA_ROAMING_SETTING_BOOL "
                             + "doesn't match static default.",
                     config.getBoolean(
                             CarrierConfigManager.KEY_SATELLITE_IGNORE_DATA_ROAMING_SETTING_BOOL),
-                    false);
+                    true);
             assertTrue("KEY_OVERRIDE_WFC_ROAMING_MODE_WHILE_USING_NTN_BOOL "
                             + "doesn't match static default.",
                     config.getBoolean(KEY_OVERRIDE_WFC_ROAMING_MODE_WHILE_USING_NTN_BOOL));
-            assertEquals("KEY_SATELLITE_ENTITLEMENT_STATUS_REFRESH_DAYS_INT "
-                    + "doesn't match static default.",
-                    config.getInt(KEY_SATELLITE_ENTITLEMENT_STATUS_REFRESH_DAYS_INT), 7);
+            assertEquals(
+                    "KEY_SATELLITE_ENTITLEMENT_STATUS_REFRESH_DAYS_INT "
+                            + "doesn't match static default.",
+                    config.getInt(KEY_SATELLITE_ENTITLEMENT_STATUS_REFRESH_DAYS_INT),
+                    1);
             assertFalse("KEY_EMERGENCY_MESSAGING_SUPPORTED_BOOL "
                             + "doesn't match static default.",
                     config.getBoolean(KEY_EMERGENCY_MESSAGING_SUPPORTED_BOOL));
+            if (Flags.emergencyMessagingRoutingForInternationalRoaming()) {
+                PersistableBundle emergencyMessagingProviderBundle =
+                        config.getPersistableBundle(
+                                CarrierConfigManager
+                                        .KEY_CARRIER_ROAMING_SATELLITE_EMERGENCY_MESSAGING_PROVIDER_PER_COUNTRY_BUNDLE);
+                assertTrue(
+                        "KEY_CARRIER_ROAMING_SATELLITE_EMERGENCY_MESSAGING_PROVIDER_PER_COUNTRY_BUNDLE"
+                            + " doesn't match static default.",
+                        emergencyMessagingProviderBundle.isEmpty());
+
+                assertEquals(
+                        "KEY_CARRIER_ROAMING_SATELLITE_EMERGENCY_MESSAGING_REDIRECTION_DESTINATION_STRINGdoesn't"
+                            + " match static default.",
+                        config.getString(
+                                CarrierConfigManager
+                                        .KEY_CARRIER_ROAMING_SATELLITE_EMERGENCY_MESSAGING_REDIRECTION_DESTINATION_STRING),
+                        "");
+            }
             assertEquals("KEY_EMERGENCY_CALL_TO_SATELLITE_T911_HANDOVER_TIMEOUT_MILLIS_INT "
                             + "doesn't match static default.",
                     config.getInt(KEY_EMERGENCY_CALL_TO_SATELLITE_T911_HANDOVER_TIMEOUT_MILLIS_INT),
                     TimeUnit.SECONDS.toMillis(30));
+            if (Flags.satellite26q2Apis()) {
+                assertFalse(
+                        "KEY_CARRIER_ROAMING_SATELLITE_T911_TO_ESOS_HANDOVER_SUPPORTED_BOOL"
+                                + "doesn't match static default.",
+                        config.getBoolean(
+                                KEY_CARRIER_ROAMING_SATELLITE_T911_TO_ESOS_HANDOVER_SUPPORTED_BOOL)
+                );
+            }
             assertFalse("KEY_SATELLITE_ESOS_SUPPORTED_BOOL doesn't match static default.",
                     config.getBoolean(KEY_SATELLITE_ESOS_SUPPORTED_BOOL));
             assertFalse("KEY_SATELLITE_P2P_SMS_SUPPORTED_BOOL "
                             + "doesn't match static default.",
                     config.getBoolean(KEY_SATELLITE_ROAMING_P2P_SMS_SUPPORTED_BOOL));
+            assertFalse(
+                    "KEY_CARRIER_ROAMING_SATELLITE_UPSELL_SUPPORTED_BOOL "
+                            + "doesn't match static default.",
+                    config.getBoolean(
+                            CarrierConfigManager
+                                    .KEY_CARRIER_ROAMING_SATELLITE_UPSELL_SUPPORTED_BOOL));
+            assertEquals(
+                    "KEY_CARRIER_RAOMING_SATELLITE_UPSELL_NOTIFICATION_HYSTERESIS_SEC_INT "
+                            + "doesn't match static default.",
+                    config.getInt(
+                            CarrierConfigManager
+                                    .KEY_CARRIER_ROAMING_SATELLITE_UPSELL_NOTIFICATION_HYSTERESIS_SEC_INT),
+                    900);
+            assertEquals(
+                    "KEY_CARRIER_ROAMING_SATELLITE_UPSELL_NOTIFICATION_THROTTLE_HOURS_INT "
+                            + "doesn't match static default.",
+                    config.getInt(
+                            CarrierConfigManager
+                                    .KEY_CARRIER_ROAMING_SATELLITE_UPSELL_NOTIFICATION_THROTTLE_HOURS_INT),
+                    24);
+            assertEquals(
+                    "KEY_CARRIER_ROAMING_SATELLITE_UPSELL_NOTIFICATION_MAXIMUM_DAILY_COUNT_INT "
+                            + "doesn't match static default.",
+                    config.getInt(
+                            CarrierConfigManager
+                                    .KEY_CARRIER_ROAMING_SATELLITE_UPSELL_NOTIFICATION_MAXIMUM_DAILY_COUNT_INT),
+                    5);
+            assertEquals(
+                    "KEY_CARRIER_ROAMING_SATELLITE_UPSELL_NOTIFICATION_MAXIMUM_MONTHLY_COUNT_INT "
+                            + "doesn't match static default.",
+                    config.getInt(
+                            CarrierConfigManager
+                                    .KEY_CARRIER_ROAMING_SATELLITE_UPSELL_NOTIFICATION_MAXIMUM_MONTHLY_COUNT_INT),
+                    20);
+            assertEquals(
+                    "KEY_CARRIER_ROAMING_SATELLITE_PURCHASE_MODE_TIMEOUT_SEC_INT "
+                            + "doesn't match static default.",
+                    config.getInt(
+                            CarrierConfigManager
+                                    .KEY_CARRIER_ROAMING_SATELLITE_PURCHASE_MODE_TIMEOUT_SEC_INT),
+                    300);
             assertEquals("KEY_CARRIER_ROAMING_NTN_CONNECT_TYPE_INT doesn't match static default.",
                     config.getInt(KEY_CARRIER_ROAMING_NTN_CONNECT_TYPE_INT),
                     CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_AUTOMATIC);
@@ -293,6 +440,11 @@ public class CarrierConfigManagerTest {
                     config.getInt(
                             KEY_CARRIER_ROAMING_NTN_EMERGENCY_CALL_TO_SATELLITE_HANDOVER_TYPE_INT),
                     SatelliteManager.EMERGENCY_CALL_TO_SATELLITE_HANDOVER_TYPE_T911);
+            if (Flags.satellite26q2Apis()) {
+                assertEquals("KEY_SATELLITE_TECHNOLOGY_INT_ARRAY doesn't match static default.",
+                        config.getIntArray(CarrierConfigManager.KEY_SATELLITE_TECHNOLOGY_INT_ARRAY)
+                        .length, 0);
+            }
             assertEquals("KEY_CARRIER_SUPPORTED_SATELLITE_NOTIFICATION_HYSTERESIS_SEC_INT "
                             + "doesn't match static default.",
                     config.getInt(KEY_CARRIER_SUPPORTED_SATELLITE_NOTIFICATION_HYSTERESIS_SEC_INT),
@@ -320,18 +472,24 @@ public class CarrierConfigManagerTest {
                                     CarrierConfigManager
                                             .KEY_SATELLITE_SUPPORTED_MSG_APPS_STRING_ARRAY),
                     new String[]{"com.google.android.apps.messaging"});
+            assertTrue("KEY_SATELLITE_SUPPORTED_EMERGENCY_PLMN_STRING_ARRAY "
+                    + "doesn't match static default.", config.getStringArray(
+                    CarrierConfigManager.KEY_SATELLITE_SUPPORTED_EMERGENCY_PLMN_STRING_ARRAY)
+                    .length == 0);
+            assertTrue("KEY_SATELLITE_SUPPORTED_DISASTER_PLMN_STRING_ARRAY "
+                    + "doesn't match static default.", config.getStringArray(
+                    CarrierConfigManager.KEY_SATELLITE_SUPPORTED_DISASTER_PLMN_STRING_ARRAY)
+                    .length == 0);
 
             assertArrayEquals("KEY_CAPABILITIES_EXEMPT_FROM_SINGLE_DC_CHECK_INT_ARRAY"
                             + " doesn't match static default.",
                     config.getIntArray(CarrierConfigManager
                             .KEY_CAPABILITIES_EXEMPT_FROM_SINGLE_DC_CHECK_INT_ARRAY),
                     new int[] {NetworkCapabilities.NET_CAPABILITY_IMS});
-            if (Flags.starlinkDataBugfix()) {
-                assertEquals("KEY_SATELLITE_CONNECTED_NOTIFICATION_THROTTLE_IN_MILLIS "
-                                + "doesn't match static default.",
-                        config.getLong(KEY_SATELLITE_CONNECTED_NOTIFICATION_THROTTLE_MILLIS_INT),
-                        TimeUnit.DAYS.toMillis(7));
-            }
+            assertEquals("KEY_SATELLITE_CONNECTED_NOTIFICATION_THROTTLE_IN_MILLIS "
+                            + "doesn't match static default.",
+                    config.getLong(KEY_SATELLITE_CONNECTED_NOTIFICATION_THROTTLE_MILLIS_INT),
+                    TimeUnit.DAYS.toMillis(7));
             if (Flags.enableRttHoldCarrierConfig()) {
                 assertTrue("KEY_ALLOW_HOLD_IN_RTT_CALL_BOOL doesn't match static default.",
                         config.getBoolean(KEY_ALLOW_HOLD_IN_RTT_CALL_BOOL));
@@ -340,6 +498,24 @@ public class CarrierConfigManagerTest {
                 assertTrue(
                         "KEY_LOG_CALLS_ANSWERED_ELSEWHERE_BOOL doesn't match static default.",
                         config.getBoolean(KEY_LOG_CALLS_ANSWERED_ELSEWHERE_BOOL));
+            }
+            if (Flags.supportLowBatteryAlert()) {
+                assertEquals(
+                        "KEY_LOW_BATTERY_ALERT_THRESHOLD_INT doesn't match static default.",
+                        config.getInt(KEY_LOW_BATTERY_ALERT_THRESHOLD_INT),
+                        -1);
+                assertEquals(
+                        "KEY_LOW_BATTERY_ALERT_THRESHOLD_INT doesn't match static default.",
+                        config.getInt(KEY_LOW_BATTERY_ALERT_THRESHOLD_INT),
+                        -1);
+            }
+            if (Flags.getPhoneNumberTs43Api()) {
+                assertFalse(
+                        "KEY_SUPPORT_PHONE_NUMBER_SOURCE_TS43_BOOL doesn't match static default.",
+                        config.getBoolean(KEY_SUPPORT_PHONE_NUMBER_SOURCE_TS43_BOOL));
+            }
+            if (Flags.allowSkipPasswordValidationForCallBarring()) {
+                assertTrue("", config.getBoolean(KEY_CALL_BARRING_REQUIRES_PASSWORD_BOOL));
             }
         }
 
@@ -354,6 +530,12 @@ public class CarrierConfigManagerTest {
                 CarrierConfigManager.KEY_LTE_RSRQ_THRESHOLDS_INT_ARRAY));
         assertNotNull(config.getIntArray(
                 CarrierConfigManager.KEY_LTE_RSSNR_THRESHOLDS_INT_ARRAY));
+        assertNotNull(
+                config.getIntArray(CarrierConfigManager.KEY_NTN_5G_NR_SSRSRP_THRESHOLDS_INT_ARRAY));
+        assertNotNull(
+                config.getIntArray(CarrierConfigManager.KEY_NTN_5G_NR_SSRSRQ_THRESHOLDS_INT_ARRAY));
+        assertNotNull(
+                config.getIntArray(CarrierConfigManager.KEY_NTN_5G_NR_SSSINR_THRESHOLDS_INT_ARRAY));
 
         // Check the GPS key prefix
         assertTrue("Gps.KEY_PREFIX doesn't match the prefix of the name of "
@@ -451,7 +633,6 @@ public class CarrierConfigManagerTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
     public void testGetConfig() {
         PersistableBundle config = mConfigManager.getConfig();
         checkConfig(config);
@@ -474,20 +655,17 @@ public class CarrierConfigManagerTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
     public void testGetConfig_withValidKeys() {
-        PersistableBundle allConfigs = mConfigManager.getConfig();
-        Set<String> allKeys = allConfigs.keySet();
+        Set<String> allKeys =  mConfigManager.getConfig().keySet();
         assertThat(allKeys).isNotNull();
 
         for (String key : allKeys) {
             PersistableBundle configSubset = mConfigManager.getConfig(key);
-            checkConfigSubset(configSubset, allConfigs, key);
+            checkConfigSubset(configSubset, mConfigManager.getConfig(), key);
         }
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
     public void testGetConfig_keyWithoutDefaultValue() {
         String keyWithDefaultValue = CarrierConfigManager.KEY_CARRIER_SUPPORTS_TETHERING_BOOL;
         String keyWithoutDefaultValue = "random_key_for_testing";
@@ -504,7 +682,6 @@ public class CarrierConfigManagerTest {
 
     @Test
     @AsbSecurityTest(cveBugId = 73136824)
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
     public void testRevokePermission() {
         PersistableBundle config;
 
@@ -528,7 +705,6 @@ public class CarrierConfigManagerTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
     public void testGetConfigForSubId() {
         PersistableBundle config =
                 mConfigManager.getConfigForSubId(SubscriptionManager.getDefaultSubscriptionId());
@@ -553,7 +729,6 @@ public class CarrierConfigManagerTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
     public void testGetConfigForSubId_withValidSingleKey() {
         final int defaultSubId = SubscriptionManager.getDefaultSubscriptionId();
         PersistableBundle allConfigs = mConfigManager.getConfigForSubId(defaultSubId);
@@ -567,7 +742,6 @@ public class CarrierConfigManagerTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
     public void testGetConfigForSubId_withValidMultipleKeys() {
         final int defaultSubId = SubscriptionManager.getDefaultSubscriptionId();
         PersistableBundle allConfigs = mConfigManager.getConfigForSubId(defaultSubId);
@@ -628,7 +802,6 @@ public class CarrierConfigManagerTest {
      * correctly overrides the Carrier Name (SPN) string.
      */
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
     public void testCarrierConfigNameOverride() throws Exception {
         if (!isSimCardPresent()
                 || mTelephonyManager.getServiceState().getState() != STATE_IN_SERVICE) {
@@ -708,7 +881,7 @@ public class CarrierConfigManagerTest {
         try {
             final IntentFilter filter =
                     new IntentFilter(CarrierConfigManager.ACTION_CARRIER_CONFIG_CHANGED);
-            getContext().registerReceiver(receiver, filter);
+            mContext.registerReceiver(receiver, filter);
 
             // verify that carrier config is received
             int subId = SubscriptionManager.getDefaultSubscriptionId();
@@ -720,13 +893,12 @@ public class CarrierConfigManagerTest {
             assertTrue(broadcastReceived);
         } finally {
             // unregister receiver
-            getContext().unregisterReceiver(receiver);
+            mContext.unregisterReceiver(receiver);
             receiver = null;
         }
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
     public void testGetConfigByComponentForSubId() {
         PersistableBundle config =
                 mConfigManager.getConfigByComponentForSubId(
@@ -781,7 +953,7 @@ public class CarrierConfigManagerTest {
 
     @Test
     public void testCarrierConfigChangeListener() throws Exception {
-        LinkedBlockingQueue<CarrierConfigChangeParams> queue = new LinkedBlockingQueue<>(1);
+        LinkedBlockingQueue<CarrierConfigChangeParams> queue = new LinkedBlockingQueue<>(10);
 
         CarrierConfigManager.CarrierConfigChangeListener listener =
                 (slotIndex, subId, carrierId, preciseCarrierId) -> queue.offer(
@@ -791,13 +963,27 @@ public class CarrierConfigManagerTest {
         try {
             mConfigManager.registerCarrierConfigChangeListener(Runnable::run, listener);
 
-            TelephonyRegistryManager telephonyRegistryManager = getContext().getSystemService(
+            TelephonyRegistryManager telephonyRegistryManager = mContext.getSystemService(
                     TelephonyRegistryManager.class);
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(telephonyRegistryManager,
                     (trm) -> trm.notifyCarrierConfigChanged(TEST_SLOT_INDEX, TEST_SUB_ID,
                             TEST_CARRIER_ID, TEST_PRECISE_CARRIER_ID));
-            CarrierConfigChangeParams result = queue.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
 
+            CarrierConfigChangeParams result = null;
+            long timeoutTime = System.currentTimeMillis() + TIMEOUT_MILLIS;
+            while (System.currentTimeMillis() < timeoutTime) {
+                CarrierConfigChangeParams p = queue.poll(
+                        timeoutTime - System.currentTimeMillis(), TimeUnit.MILLISECONDS);
+                if (p != null && p.mSlotIndex == TEST_SLOT_INDEX
+                        && p.mSubId == TEST_SUB_ID
+                        && p.mCarrierId == TEST_CARRIER_ID
+                        && p.mPreciseCarrierId == TEST_PRECISE_CARRIER_ID) {
+                    result = p;
+                    break;
+                }
+            }
+
+            assertNotNull("Did not receive expected carrier config change notification", result);
             assertEquals(TEST_SLOT_INDEX, result.mSlotIndex);
             assertEquals(TEST_SUB_ID, result.mSubId);
             assertEquals(TEST_CARRIER_ID, result.mCarrierId);
@@ -811,7 +997,6 @@ public class CarrierConfigManagerTest {
     @ApiTest(apis = {"android.telephony"
             + ".CarrierConfigManager#KEY_CELLULAR_SERVICE_CAPABILITIES_INT_ARRAY",
             "android.telephony.SubscriptionInfo#getServiceCapabilities"})
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
     public void testCellularServiceCapabilitiesOverride() throws Exception {
         if (!isSimCardPresent()
                 || mTelephonyManager.getServiceState().getState() != STATE_IN_SERVICE) {
@@ -877,6 +1062,311 @@ public class CarrierConfigManagerTest {
         PersistableBundle overrideBundle = new PersistableBundle(1);
         overrideBundle.putIntArray(KEY_CELLULAR_SERVICE_CAPABILITIES_INT_ARRAY, newCapabilities);
         mConfigManager.overrideConfig(subId, overrideBundle);
+    }
+
+    @Test
+    public void testCarrierKeyDownloadTriggered() throws Exception {
+        if (!mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
+            return;
+        }
+        ServiceState serviceState = mTelephonyManager.getServiceState();
+        assumeTrue("Test requires a SIM card in service", isSimCardPresent()
+                && serviceState != null && serviceState.getState() == STATE_IN_SERVICE);
+
+        final int subId = SubscriptionManager.getDefaultDataSubscriptionId();
+        if (subId == SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+            return;
+        }
+
+        // 1. Setup ServerSocket on an ephemeral port
+        final ServerSocket serverSocket = new ServerSocket(0);
+        serverSocket.setSoTimeout(15000); // 15s timeout for accept()
+        final int port = serverSocket.getLocalPort();
+        final String uniquePath = "/test_path_" + System.currentTimeMillis();
+        final AtomicReference<String> receivedPath = new AtomicReference<>();
+        final CountDownLatch latch = new CountDownLatch(1);
+
+        // 2. Start a simple background server thread
+        Thread serverThread = new Thread(() -> {
+            try (Socket socket = serverSocket.accept();
+                    BufferedReader in = new BufferedReader(new InputStreamReader(
+                            socket.getInputStream()));
+                    PrintWriter out = new PrintWriter(socket.getOutputStream())) {
+
+                String requestLine = in.readLine();
+                if (requestLine != null) {
+                    // Extract path from "GET /path HTTP/1.1"
+                    String[] parts = requestLine.split(" ");
+                    if (parts.length > 1) {
+                        receivedPath.set(parts[1]);
+                    }
+                    // Consume all remaining headers until an empty line is reached (\r\n\r\n)
+                    String headerLine;
+                    while ((headerLine = in.readLine()) != null && !headerLine.isEmpty()) {
+                        // Ignore the header
+                    }
+                }
+
+                // Minimal HTTP 200 OK response
+                out.print("HTTP/1.1 200 OK\r\n");
+                out.print("Content-Type: application/json\r\n");
+                out.print("Content-Length: 2\r\n");
+                out.print("Connection: close\r\n");
+                out.print("\r\n");
+                out.print("{}");
+                out.flush();
+                latch.countDown();
+            } catch (SocketException e) {
+                // Expected exception when the server socket is intentionally closed during
+                // teardown.
+                Log.d(TAG, "Server socket closed: " + e.getMessage());
+            } catch (Exception e) {
+                Log.e(TAG, "Server error: " + e.getMessage());
+            } finally {
+                try {
+                    serverSocket.close();
+                } catch (Exception ignored) { /* ignored */ }
+            }
+        });
+        serverThread.start();
+
+        try {
+            // 3. Configure URL with 127.0.0.1 and unique path
+            String url = "http://127.0.0.1:" + port + uniquePath;
+
+            PersistableBundle config = new PersistableBundle();
+            // Enable WLAN key type
+            config.putInt(
+                    CarrierConfigManager.IMSI_KEY_AVAILABILITY_INT,
+                    1 << (TelephonyManager.KEY_TYPE_WLAN - 1));
+            config.putString(CarrierConfigManager.IMSI_KEY_DOWNLOAD_URL_STRING, url);
+            // Allow download over metered network to not depend on WiFi being present.
+            config.putBoolean(
+                    CarrierConfigManager.KEY_ALLOW_METERED_NETWORK_FOR_CERT_DOWNLOAD_BOOL, true);
+
+            try (UndoableContext p = Permissions.ignoringPermissions()) {
+                ConnectivityManager connectivityManager =
+                        mContext.getSystemService(ConnectivityManager.class);
+                try {
+                    PollingCheck.waitFor(500, () ->
+                            connectivityManager.getActiveNetwork() != null);
+                } catch (AssertionError e) {
+                    assumeTrue("Skipping test: No active default network connection available"
+                            + " within 500 ms. CarrierKeyDownloadManager requires an active network"
+                            + " to initiate download.", false);
+                }
+
+                mConfigManager.overrideConfig(subId, config);
+
+                try {
+                    // 4. Trigger download via public API
+                    TelephonyUtils.forceDeleteImsiEncryptionKey(getInstrumentation());
+
+                    // 5. Wait for the server thread to process the request
+                    assertTrue("Request not received within 10s",
+                            latch.await(10, TimeUnit.SECONDS));
+                    assertEquals(uniquePath, receivedPath.get());
+                } finally {
+                    // Restore config (must be done while permissions are still ignored)
+                    mConfigManager.overrideConfig(subId, null);
+                }
+            }
+        } finally {
+            if (!serverSocket.isClosed()) serverSocket.close();
+            serverThread.join(1000);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_IS_PRIVATE_NETWORK_API)
+    @ApiTest(
+            apis = {
+                "android.telephony"
+                        + ".CarrierConfigManager#KEY_IS_PRIVATE_NETWORK_BOOL",
+                "android.telephony.SubscriptionInfo#isPrivateNetwork"
+            })
+    public void testIsPrivateNetworkOverride() throws Exception {
+        if (!isSimCardPresent()
+                || mTelephonyManager.getServiceState().getState() != STATE_IN_SERVICE) {
+            return;
+        }
+
+        final int subId = SubscriptionManager.getDefaultSubscriptionId();
+        final boolean wasPrivateNetwork = isPrivateNetwork(subId);
+        final OnSubscriptionsChangedListener listener =
+                new OnSubscriptionsChangedListener() {
+                    @Override
+                    public void onSubscriptionsChanged() {
+                        boolean isPrivateNetwork = isPrivateNetwork(subId);
+                        if (wasPrivateNetwork != isPrivateNetwork) {
+                            COUNT_DOWN_LATCH.countDown();
+                        }
+                    }
+                };
+
+        try {
+            // Adopt shell permission to require android.permission.MODIFY_PHONE_STATE
+            mUiAutomation.adoptShellPermissionIdentity();
+            mSubscriptionManager.addOnSubscriptionsChangedListener(Runnable::run, listener);
+
+            boolean newPrivateNetworkConfig = !wasPrivateNetwork;
+            overrideIsPrivateNetwork(subId, newPrivateNetworkConfig);
+
+            boolean awaitResult =
+                    COUNT_DOWN_LATCH.await(BROADCAST_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+            if (!awaitResult) {
+                fail(
+                        "Private network field was not updated in "
+                                + BROADCAST_TIMEOUT_MILLIS
+                                + " ms");
+            }
+        } finally {
+            mConfigManager.overrideConfig(subId, null);
+            mSubscriptionManager.removeOnSubscriptionsChangedListener(listener);
+            mUiAutomation.dropShellPermissionIdentity();
+        }
+    }
+
+    private boolean isPrivateNetwork(int subId) {
+        final SubscriptionInfo subInfo = mSubscriptionManager.getActiveSubscriptionInfo(subId);
+        return subInfo.isPrivateNetwork();
+    }
+
+    private void overrideIsPrivateNetwork(int subId, boolean isPrivateNetwork) {
+        PersistableBundle overrideBundle = new PersistableBundle(1);
+        overrideBundle.putBoolean(KEY_IS_PRIVATE_NETWORK_BOOL, isPrivateNetwork);
+        mConfigManager.overrideConfig(subId, overrideBundle);
+    }
+
+    /**
+     * This checks that {@link CarrierConfigManager#overrideConfig(int, PersistableBundle)}
+     * is additive for subsequent calls.
+     */
+    @ApiTest(apis = "android.telephony.CarrierConfigManager#overrideConfig")
+    @Test
+    public void testOverrideConfigAdditive() throws Exception {
+        if (!hasTelephony()) {
+            return;
+        }
+
+        try (PermissionContext p = TestApis.permissions().withPermission(
+                android.Manifest.permission.MODIFY_PHONE_STATE)) {
+            int subId = getTestSubId();
+
+            final String uniqueNameA = "carrier_a_" + System.currentTimeMillis();
+
+            try {
+                // Step 1: Apply override {KEY_CARRIER_NAME_STRING = uniqueNameA}
+                PersistableBundle overrideA = new PersistableBundle();
+                overrideA.putString(CarrierConfigManager.KEY_CARRIER_NAME_STRING, uniqueNameA);
+                mConfigManager.overrideConfig(subId, overrideA);
+
+                // Step 2: Apply override {KEY_CARRIER_NAME_OVERRIDE_BOOL = true}
+                PersistableBundle overrideB = new PersistableBundle();
+                overrideB.putBoolean(CarrierConfigManager.KEY_CARRIER_NAME_OVERRIDE_BOOL, true);
+                mConfigManager.overrideConfig(subId, overrideB);
+
+                // Expected Result: The active configuration must hold both overrides.
+                PollingCheck.waitFor(TIMEOUT_MILLIS, () -> {
+                    PersistableBundle config = mConfigManager.getConfigForSubId(subId);
+                    return config != null && uniqueNameA.equals(config.getString(
+                            CarrierConfigManager.KEY_CARRIER_NAME_STRING))
+                            && config.getBoolean(
+                                    CarrierConfigManager.KEY_CARRIER_NAME_OVERRIDE_BOOL);
+                });
+            } finally {
+                mConfigManager.overrideConfig(subId, null);
+                // Ensure override is cleared before proceeding to other tests
+                PollingCheck.waitFor(TIMEOUT_MILLIS, () -> {
+                    PersistableBundle config = mConfigManager.getConfigForSubId(subId);
+                    return config != null && !uniqueNameA.equals(config.getString(
+                            CarrierConfigManager.KEY_CARRIER_NAME_STRING));
+                });
+            }
+        }
+    }
+
+    /**
+     * This checks that {@link CarrierConfigManager#overrideConfig(int, PersistableBundle)}
+     * is additive and correctly handles overlapping keys and different data types.
+     */
+    @ApiTest(apis = "android.telephony.CarrierConfigManager#overrideConfig")
+    @Test
+    public void testOverrideConfigAdditive_Complex() throws Exception {
+        if (!hasTelephony()) {
+            return;
+        }
+
+        try (PermissionContext p = TestApis.permissions().withPermission(
+                android.Manifest.permission.MODIFY_PHONE_STATE)) {
+            int subId = getTestSubId();
+            final String uniqueNameComplex = "carrier_complex_" + System.currentTimeMillis();
+
+            try {
+                // Step 1: Apply initial override with various types
+                PersistableBundle overrideA = new PersistableBundle();
+                overrideA.putString(CarrierConfigManager.KEY_CARRIER_NAME_STRING,
+                        uniqueNameComplex);
+                overrideA.putBoolean(CarrierConfigManager.KEY_CARRIER_NAME_OVERRIDE_BOOL, false);
+                overrideA.putInt(CarrierConfigManager.KEY_CALL_BARRING_DEFAULT_SERVICE_CLASS_INT,
+                        1);
+                overrideA.putIntArray(
+                        CarrierConfigManager.KEY_RADIO_RESTART_FAILURE_CAUSES_INT_ARRAY,
+                        new int[]{1, 2});
+                overrideA.putStringArray(CarrierConfigManager.KEY_UNLOGGABLE_NUMBERS_STRING_ARRAY,
+                        new String[]{"123"});
+                mConfigManager.overrideConfig(subId, overrideA);
+
+                // Step 2: Apply second override that overlaps and adds new keys
+                PersistableBundle overrideB = new PersistableBundle();
+                // Overlap: Update KEY_CARRIER_NAME_OVERRIDE_BOOL to true
+                overrideB.putBoolean(CarrierConfigManager.KEY_CARRIER_NAME_OVERRIDE_BOOL, true);
+                // New: Add KEY_FORCE_HOME_NETWORK_BOOL
+                overrideB.putBoolean(CarrierConfigManager.KEY_FORCE_HOME_NETWORK_BOOL, true);
+                mConfigManager.overrideConfig(subId, overrideB);
+
+                // Expected Result:
+                // 1. KEY_CARRIER_NAME_STRING = uniqueNameComplex (preserved from A)
+                // 2. KEY_CARRIER_NAME_OVERRIDE_BOOL = true (updated by B)
+                // 3. KEY_CALL_BARRING_DEFAULT_SERVICE_CLASS_INT = 1 (preserved from A)
+                // 4. KEY_RADIO_RESTART_FAILURE_CAUSES_INT_ARRAY = [1, 2] (preserved from A)
+                // 5. KEY_UNLOGGABLE_NUMBERS_STRING_ARRAY = ["123"] (preserved from A)
+                // 6. KEY_FORCE_HOME_NETWORK_BOOL = true (added by B)
+                PollingCheck.waitFor(TIMEOUT_MILLIS, () -> {
+                    PersistableBundle config = mConfigManager.getConfigForSubId(subId);
+                    return config != null && uniqueNameComplex.equals(config.getString(
+                            CarrierConfigManager.KEY_CARRIER_NAME_STRING))
+                            && config.getBoolean(
+                                    CarrierConfigManager.KEY_CARRIER_NAME_OVERRIDE_BOOL)
+                            && config.getInt(
+                            CarrierConfigManager.KEY_CALL_BARRING_DEFAULT_SERVICE_CLASS_INT) == 1
+                            && Arrays.equals(config.getIntArray(
+                            CarrierConfigManager.KEY_RADIO_RESTART_FAILURE_CAUSES_INT_ARRAY),
+                                new int[]{1, 2})
+                            && Arrays.equals(config.getStringArray(
+                            CarrierConfigManager.KEY_UNLOGGABLE_NUMBERS_STRING_ARRAY),
+                                new String[]{"123"})
+                            && config.getBoolean(CarrierConfigManager.KEY_FORCE_HOME_NETWORK_BOOL);
+                });
+            } finally {
+                mConfigManager.overrideConfig(subId, null);
+                // Ensure override is cleared before proceeding to other tests
+                PollingCheck.waitFor(TIMEOUT_MILLIS, () -> {
+                    PersistableBundle config = mConfigManager.getConfigForSubId(subId);
+                    return config != null && !uniqueNameComplex.equals(config.getString(
+                            CarrierConfigManager.KEY_CARRIER_NAME_STRING));
+                });
+            }
+        }
+    }
+
+    private int getTestSubId() {
+        int subId = SubscriptionManager.getDefaultSubscriptionId();
+        if (!SubscriptionManager.isValidSubscriptionId(subId)) {
+            fail("requires a Valid SubId to run test");
+        }
+
+        return subId;
     }
 
     // A data value class to wrap the parameters of carrier config change

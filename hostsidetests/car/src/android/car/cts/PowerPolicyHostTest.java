@@ -33,12 +33,14 @@ import android.car.cts.powerpolicy.SilentModeInfo;
 import android.car.cts.powerpolicy.SystemInfoParser;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.host.HostFlagsValueProvider;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import com.android.car.power.CarPowerDumpProto;
 import com.android.compatibility.common.util.CommonTestUtils;
 import com.android.compatibility.common.util.ProtoUtils;
 import com.android.tradefed.log.LogUtil.CLog;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
+import com.android.tradefed.util.CommandResult;
 
 import org.junit.After;
 import org.junit.Before;
@@ -47,6 +49,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.lang.reflect.Method;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @RunWith(DeviceJUnit4ClassRunner.class)
 public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
@@ -56,12 +60,8 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
     private static final String ANDROID_CLIENT_ACTIVITY = ANDROID_CLIENT_PKG
             + "/.PowerPolicyTestActivity";
     private static final String TEST_COMMAND_HEADER =
-            "am start -n " + ANDROID_CLIENT_ACTIVITY + " --es powerpolicy ";
-    private static final String LEAVE_FORCED_SILENT_MODE_CMD =
-            "cmd car_service silent-mode forced-non-silent";
+            "am start -W -n " + ANDROID_CLIENT_ACTIVITY + " --es powerpolicy ";
 
-    private static final String ENTER_NON_FORCED_SILENT_MODE_CMD =
-            "cmd car_service silent-mode non-forced-silent-mode";
     private static final int[] DEFAULT_STATE_MACHINE_AT_ON_VHAL_REQS = {
             PowerPolicyConstants.VhalPowerStateReq.ON,
             PowerPolicyConstants.VhalPowerStateReq.CANCEL_SHUTDOWN,
@@ -73,14 +73,22 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
             "trigger VHAL FINISHED"
     };
 
+    private static final Pattern HEALTH_REPORT_OK_PATTERN =
+            Pattern.compile("HEALTH_REPORT ## status=OK, testcase=([^, \n]+)");
+
     private final PowerPolicyTestAnalyzer mTestAnalyzer = new PowerPolicyTestAnalyzer(this);
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule =
-            HostFlagsValueProvider.createCheckFlagsRule(this::getDevice);
+            HostFlagsValueProvider.createCheckFlagsRule(this::getDevice, this.getClass());
 
     @Before
     public void checkPrecondition() throws Exception {
+        // Run the sanity check first to ensure the batched-log regex parser is working
+        assertWithMessage("PowerPolicyTestAnalyzer sanity check failed")
+                .that(mTestAnalyzer.sanityCheck())
+                .isTrue();
+
         PowerPolicyTestHelper testHelper = new PowerPolicyTestHelper(
                 /* testcase= */ "pre-condition", /* step= */ "testStep1",
                 /* frameCpms= */ getCpmsFrameworkLayerStateInfo(),
@@ -221,14 +229,19 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
     }
 
     private void waitForOnState() throws Exception {
+        // In addition to waiting for ON state, we must also wait for system_power_policy_all_on to
+        // be applied. Otherwise, we might return just right after system_power_policy_initial_on is
+        // applied, which may impact tests that expect otherwise.
         CommonTestUtils.waitUntil("timed out (" + BOOT_TIMEOUT_SEC
                         + "s) waiting for ON state", BOOT_TIMEOUT_SEC,
                 () -> {
                     CpmsFrameworkLayerStateInfo frameworkLayerStateInfo =
                             getCpmsFrameworkLayerStateInfo();
                     return frameworkLayerStateInfo != null
-                            && frameworkLayerStateInfo.getCurrentState()
-                            == PowerPolicyConstants.CarPowerState.ON;
+                            && frameworkLayerStateInfo.getCurrentState() ==
+                                    PowerPolicyConstants.CarPowerState.ON
+                            && PowerPolicyDef.IdSet.DEFAULT_ALL_ON.equals(
+                                    frameworkLayerStateInfo.getCurrentPolicyId());
                 });
     }
 
@@ -242,7 +255,7 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
     }
 
     private void triggerVhalPowerStateReq(int reqNo, int param) throws Exception {
-        executeCommand("cmd car_service inject-vhal-event %d %d,%d",
+        cmdHelper("car_service inject-vhal-event %d %d,%d",
                 PowerPolicyConstants.VHAL_POWER_STATE_REQ_PROPERTY_ID, reqNo, param);
     }
 
@@ -252,23 +265,35 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
     }
 
     private void checkSilentModeSupported() throws Exception {
-        CarPowerDumpProto proto =
-                ProtoUtils.getProto(
-                        getDevice(),
-                        CarPowerDumpProto.parser(),
-                        CpmsFrameworkLayerStateInfo.COMMAND_PROTO);
-        CpmsFrameworkLayerStateInfo info = CpmsFrameworkLayerStateInfo.parseProto(proto);
+        CpmsFrameworkLayerStateInfo info = getCpmsFrameworkLayerStateInfo();
         assumeTrue("HW does not support silent mode. Skip the test", info.isSilentModeSupported());
     }
 
-    private CpmsFrameworkLayerStateInfo getCpmsFrameworkLayerStateInfo()
-            throws Exception {
-        CarPowerDumpProto proto =
-                ProtoUtils.getProto(
-                        getDevice(),
-                        CarPowerDumpProto.parser(),
-                        CpmsFrameworkLayerStateInfo.COMMAND_PROTO);
-        return CpmsFrameworkLayerStateInfo.parseProto(proto);
+
+    private CpmsFrameworkLayerStateInfo getCpmsFrameworkLayerStateInfo() throws Exception {
+        CpmsFrameworkLayerStateInfo[] infoWrapper = new CpmsFrameworkLayerStateInfo[1];
+        CommonTestUtils.waitUntil(
+                "timed out (" + DEFAULT_TIMEOUT_SEC + "s) fetching CPMS proto",
+                DEFAULT_TIMEOUT_SEC,
+                () -> {
+                    try {
+                        CarPowerDumpProto proto =
+                                ProtoUtils.getProto(
+                                        getDevice(),
+                                        CarPowerDumpProto.parser(),
+                                        CpmsFrameworkLayerStateInfo.COMMAND_PROTO);
+                        infoWrapper[0] = CpmsFrameworkLayerStateInfo.parseProto(proto);
+                        return true; // Success, break the polling loop
+                    } catch (com.google.protobuf.InvalidProtocolBufferException e) {
+                        // Proto stream was truncated by adb/tradefed due to heavy load.
+                        // Return false to let CommonTestUtils sleep and retry gracefully.
+                        CLog.w("Failed to parse CPMS proto (likely truncated): " + e.getMessage()
+                                + ". Retrying...");
+                        return false;
+                    }
+                });
+
+        return infoWrapper[0];
     }
 
     private CpmsSystemLayerStateInfo getCpmsSystemLayerStateInfo() throws Exception {
@@ -277,12 +302,13 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
     }
 
     private void rebootDevice() throws Exception {
-        executeCommand("svc power reboot");
-        waitForDeviceAvailable();
+        // Use Tradefed's native reboot instead of a raw shell command.
+        // This safely manages the ADB connection state without causing desyncs.
+        getDevice().reboot();
     }
 
     private void enterForcedSilentMode() throws Exception {
-        executeCommand("cmd car_service silent-mode forced-silent");
+        cmdHelper("car_service silent-mode forced-silent");
         waitUntilForcedSilentModeChangeTo(true);
     }
 
@@ -295,8 +321,8 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
     }
 
     private void leaveForcedSilentMode() throws Exception {
-        executeCommand(LEAVE_FORCED_SILENT_MODE_CMD);
-        executeCommand(ENTER_NON_FORCED_SILENT_MODE_CMD);
+        cmdHelper("car_service silent-mode forced-non-silent");
+        cmdHelper("car_service silent-mode non-forced-silent-mode");
         waitUntilForcedSilentModeChangeTo(false);
     }
 
@@ -310,19 +336,27 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
 
     private void definePowerPolicy(String policyStr) throws Exception {
         CLog.d("definePowerPolicy: %s", policyStr);
-        executeCommand("cmd car_service define-power-policy %s", policyStr);
+        cmdHelper("car_service define-power-policy %s", policyStr);
     }
 
     private void applyPowerPolicy(String policyId) throws Exception {
-        executeCommand("cmd car_service apply-power-policy %s", policyId);
+        cmdHelper("car_service apply-power-policy %s", policyId);
+        // Wait for CPMS to finish asynchronous application of the policy
+        CommonTestUtils.waitUntil("timed out (" + DEFAULT_TIMEOUT_SEC
+                + "s) waiting for policy " + policyId + " to be applied",
+                DEFAULT_TIMEOUT_SEC,
+                () -> {
+                    CpmsFrameworkLayerStateInfo info = getCpmsFrameworkLayerStateInfo();
+                    return info != null && policyId.equals(info.getCurrentPolicyId());
+                });
     }
 
     private void definePowerPolicyGroup(String policyGroupStr) throws Exception {
-        executeCommand("cmd car_service define-power-policy-group %s", policyGroupStr);
+        cmdHelper("car_service define-power-policy-group %s", policyGroupStr);
     }
 
     private void setPowerPolicyGroup(String policyGroupId) throws Exception {
-        executeCommand("cmd car_service set-power-policy-group %s", policyGroupId);
+        cmdHelper("car_service set-power-policy-group %s", policyGroupId);
     }
 
     private void setClientTestcase(String testcase, int userId) throws Exception {
@@ -383,18 +417,25 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
         return getCpmsFrameworkLayerStateInfo().getNumberPolicyListeners();
     }
 
-    private void waitUntilNumberPolicyListenersEquals(int numListeners) throws Exception {
+    private void waitUntilNumberPolicyListenersAtLeast(int numListeners) throws Exception {
         CommonTestUtils.waitUntil("timed out (" + DEFAULT_TIMEOUT_SEC
                         + "s) getting number policy listeners", DEFAULT_TIMEOUT_SEC,
-                () -> (getNumberPolicyListeners() == numListeners));
+                () -> (getNumberPolicyListeners() >= numListeners));
     }
 
     private void testPowerPolicyListeners(String clientTestcase, String component,
             PowerPolicyTestResult testResult, String clientAction) throws Exception {
         setClientTestcase(clientTestcase, getTestRunningUserId());
+
+        // Verify client app successfully started up and has our exact active testcase configured.
+        CommonTestUtils.waitUntil(
+                "timed out waiting for client app to report a HEALTH_REPORT status=OK",
+                DEFAULT_TIMEOUT_SEC,
+                () -> verifyActiveTestcase(this.fetchActivityDumpsys(), clientTestcase));
+
         int currentNumberListeners = getNumberPolicyListeners();
         registerPowerPolicyListener(component, getTestRunningUserId());
-        waitUntilNumberPolicyListenersEquals(++currentNumberListeners);
+        waitUntilNumberPolicyListenersAtLeast(++currentNumberListeners);
 
         resetPowerPolicyListeners(getTestRunningUserId());
         waitResetPowerPolicyListenersComplete(testResult, clientTestcase,
@@ -420,6 +461,21 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
         clearClientTestcase(getTestRunningUserId());
     }
 
+    private boolean verifyActiveTestcase(String dumpsys, String expectedTestcase) {
+        if (!dumpsys.contains("HEALTH_REPORT ##")) {
+            return false;
+        }
+
+        // Extract and verify active testcase using regex pattern matching.
+        Matcher matcher = HEALTH_REPORT_OK_PATTERN.matcher(dumpsys);
+        if (matcher.find()) {
+            String activeTestcase = matcher.group(1).trim();
+            return activeTestcase.equals(expectedTestcase);
+        } else {
+            return false;
+        }
+    }
+
     private void waitUntilForcedSilentModeChangeTo(boolean expected) throws Exception {
         String timeoutMsg = String.format("timed out (%ds) waiting for forced silent mode "
                 + "to be %b", DEFAULT_TIMEOUT_SEC, expected);
@@ -441,6 +497,19 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
         }
     }
 
+    private void cmdHelper(String command, Object... args) throws Exception {
+        // Execute cmd with -w to wait for a service to be available.
+        // Execute through timeout to ensure sufficient TTL before considering an error.
+        // Collect and check the return code.
+
+        String fullCommand = String.format("timeout 60s cmd -w " + command, args);
+        CommandResult result = getDevice().executeShellV2Command(fullCommand);
+
+        assertWithMessage("Command execution failed. Stderr: " + result.getStderr())
+                .that(result.getExitCode())
+                .isEqualTo(0);
+    }
+
     private void checkDefaultPowerPolicySet(PowerPolicyTestHelper testHelper) throws Exception {
         testHelper.checkRegisteredPolicy(PowerPolicyDef.PolicySet.INITIAL_ALL_ON);
         testHelper.checkRegisteredPolicy(PowerPolicyDef.PolicySet.DEFAULT_ALL_ON);
@@ -456,6 +525,14 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
             return;
         }
         definePowerPolicy(policyDef.toString());
+        // Poll CPMS until it registers the policy, respecting the asynchronous nature of the OS
+        CommonTestUtils.waitUntil("timed out (" + DEFAULT_TIMEOUT_SEC
+                + "s) waiting for policy " + policyDef.getPolicyId() + " to be defined in CPMS",
+                DEFAULT_TIMEOUT_SEC,
+                () -> {
+                    PowerPolicyTestHelper helper = getTestHelper(testcase, stepNo, teststep);
+                    return helper.isPowerPolicyIdDefined(policyDef);
+                });
         testHelper = getTestHelper(testcase, stepNo, teststep);
         testHelper.checkRegisteredPolicy(policyDef);
         testHelper.checkTotalRegisteredPolicies(expectedTotalPolicies);

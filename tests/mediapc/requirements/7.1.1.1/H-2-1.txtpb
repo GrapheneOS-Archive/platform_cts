@@ -12,21 +12,168 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "7.1.1.1/H-2-1"
+group: GROUP_HARDWARE
 name: "Screen Resolution"
+specification:
+  "MUST have screen resolution of at least {{if eq .short_resolution_pixels "
+  "240}}QVGA ({{.long_resolution_pixels}} x "
+  "{{.short_resolution_pixels}}){{else}}{{.short_resolution_pixels}}p{{end}}."
+abbreviated_spec:
+  "≥{{if eq .short_resolution_pixels 240}}QVGA({{.long_resolution_pixels}} X "
+  "{{.short_resolution_pixels}}){{else}}{{.short_resolution_pixels}}p{{end}}"
 description: "- Screen resolution"
-test_configs: {
-  key: ""
-  value: {
-    description: "Default test config"
-    proto_field_number: 70
+specs {
+  key: 1
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_1
+    required_values {
+      key: "long_resolution_pixels"
+      value {
+        int_value: 320
+      }
+    }
+    required_values {
+      key: "short_resolution_pixels"
+      value {
+        int_value: 240
+      }
+    }
+  }
+}
+specs {
+  key: 10
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_10
+    required_values {
+      key: "long_resolution_pixels"
+      value {
+        int_value: 1280
+      }
+    }
+    required_values {
+      key: "short_resolution_pixels"
+      value {
+        int_value: 720
+      }
+    }
+  }
+}
+specs {
+  key: 20
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_20
+    required_values {
+      key: "long_resolution_pixels"
+      value {
+        int_value: 1920
+      }
+    }
+    required_values {
+      key: "short_resolution_pixels"
+      value {
+        int_value: 1080
+      }
+    }
+  }
+}
+specs {
+  key: 31
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_31
+    required_values {
+      key: "long_resolution_pixels"
+      value {
+        int_value: 1920
+      }
+    }
+    required_values {
+      key: "short_resolution_pixels"
+      value {
+        int_value: 1080
+      }
+    }
+  }
+}
+specs {
+  key: 33
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_33
+    required_values {
+      key: "long_resolution_pixels"
+      value {
+        int_value: 1920
+      }
+    }
+    required_values {
+      key: "short_resolution_pixels"
+      value {
+        int_value: 1080
+      }
+    }
+  }
+}
+specs {
+  key: 34
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_34
+    required_values {
+      key: "long_resolution_pixels"
+      value {
+        int_value: 1920
+      }
+    }
+    required_values {
+      key: "short_resolution_pixels"
+      value {
+        int_value: 1080
+      }
+    }
+  }
+}
+specs {
+  key: 35
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_35
+    required_values {
+      key: "long_resolution_pixels"
+      value {
+        int_value: 1920
+      }
+    }
+    required_values {
+      key: "short_resolution_pixels"
+      value {
+        int_value: 1080
+      }
+    }
+  }
+}
+specs {
+  key: 37
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_37
+    required_values {
+      key: "long_resolution_pixels"
+      value {
+        int_value: 1920
+      }
+    }
+    required_values {
+      key: "short_resolution_pixels"
+      value {
+        int_value: 1080
+      }
+    }
   }
 }
 measurements {
   key: "long_resolution_pixels"
-  value: {
+  value {
     id: "long_resolution_pixels"
     description: "The screen resolution width in pixels (longer of the two dimensions)."
     measurement_type: MEASUREMENT_TYPE_INT
@@ -36,7 +183,7 @@ measurements {
 }
 measurements {
   key: "short_resolution_pixels"
-  value: {
+  value {
     id: "short_resolution_pixels"
     description: "The screen resolution height in pixels (shorter of the two dimensions)."
     measurement_type: MEASUREMENT_TYPE_INT
@@ -44,98 +191,10 @@ measurements {
     proto_field_number: 4
   }
 }
-specs {
-  key: 31
+test_configs {
+  key: ""
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_12
-    specification: "MUST have screen resolution of at least 1080p."
-    required_values: {
-      key: "long_resolution_pixels"
-      value: {
-        int_value: 1920
-      }
-    }
-    required_values: {
-      key: "short_resolution_pixels"
-      value: {
-        int_value: 1080
-      }
-    }
-  }
-}
-specs {
-  key: 33
-  value {
-    mpc: MEDIA_PERFORMANCE_CLASS_13
-    specification: "same"
-    required_values: {
-      key: "long_resolution_pixels"
-      value: {
-        int_value: 1920
-      }
-    }
-    required_values: {
-      key: "short_resolution_pixels"
-      value: {
-        int_value: 1080
-      }
-    }
-  }
-}
-specs {
-  key: 34
-  value {
-    mpc: MEDIA_PERFORMANCE_CLASS_14
-    specification: "same"
-    required_values: {
-      key: "long_resolution_pixels"
-      value: {
-        int_value: 1920
-      }
-    }
-    required_values: {
-      key: "short_resolution_pixels"
-      value: {
-        int_value: 1080
-      }
-    }
-  }
-}
-specs {
-  key: 35
-  value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification: "same"
-    required_values: {
-      key: "long_resolution_pixels"
-      value: {
-        int_value: 1920
-      }
-    }
-    required_values: {
-      key: "short_resolution_pixels"
-      value: {
-        int_value: 1080
-      }
-    }
-  }
-}
-specs {
-  key: 37
-  value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification: "same"
-    required_values: {
-      key: "long_resolution_pixels"
-      value: {
-        int_value: 1920
-      }
-    }
-    required_values: {
-      key: "short_resolution_pixels"
-      value: {
-        int_value: 1080
-      }
-    }
+    description: "Default test config"
+    proto_field_number: 70
   }
 }

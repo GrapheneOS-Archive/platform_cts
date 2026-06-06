@@ -16,6 +16,10 @@
 
 package android.telecom.cts;
 
+import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
+
+import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
+
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -28,6 +32,7 @@ import android.telecom.Call;
 import android.telecom.Connection;
 import android.telecom.DisconnectCause;
 import android.telecom.PhoneAccount;
+import android.telecom.TelecomManager;
 import android.util.Log;
 
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -43,7 +48,7 @@ public class EmergencyCallTests extends BaseTelecomTestWithMockServices {
     public static final int MAX_LINES_TO_VERIFY_IN_DUMPSYS_OUTPUT = 20;
     private static final String DROPBOX_TAG = "ecall_diagnostic_data";
     private static final String DUMPSYS_COMMAND = "dumpsys telecom";
-    private static final int MIN_LINES_PER_DROPBOX_ENTRY = 1;
+    private static final int MIN_LINES_PER_DROPBOX_ENTRY = 15;
     private static final int MAX_READ_BYTES_PER_DROP_BOX_ENTRY = 5000;
     private static final long DAYS_BACK_TO_SEARCH_EMERGENCY_DROP_BOX_ENTRIES_IN_MS =
             30L * 24L * 60L * 60L * 1000L;
@@ -71,10 +76,23 @@ public class EmergencyCallTests extends BaseTelecomTestWithMockServices {
         mLatchForDropBox = new CountDownLatch(3); //expect 3 entries
         dropBoxIntentFilter = new IntentFilter();
         dropBoxIntentFilter.addAction(DropBoxManager.ACTION_DROPBOX_ENTRY_ADDED);
+        runWithShellPermissionIdentity(() -> {
+            // Make sure there is a sim account registered.
+            mTelecomManager.registerPhoneAccount(TestUtils.TEST_SIM_PHONE_ACCOUNT);
+        });
+        TestUtils.enablePhoneAccount(getInstrumentation(), TestUtils.TEST_SIM_PHONE_ACCOUNT_HANDLE);
     }
 
     @Override
     protected void tearDown() throws Exception {
+        if (mShouldTestTelecom && TestUtils.hasTelephonyFeature(mContext)) {
+            runWithShellPermissionIdentity(
+                    () -> {
+                        // Make sure it is unregistered as well.
+                        mTelecomManager.unregisterPhoneAccount(
+                                TestUtils.TEST_SIM_PHONE_ACCOUNT.getAccountHandle());
+                    });
+        }
         super.tearDown();
     }
 
@@ -286,6 +304,11 @@ public class EmergencyCallTests extends BaseTelecomTestWithMockServices {
         Uri normalOutgoingCallNumber = createRandomTestNumber();
         Bundle extras = new Bundle();
         extras.putParcelable(TestUtils.EXTRA_PHONE_NUMBER, normalOutgoingCallNumber);
+        // The normal call needs to use a sim phone account handle in order for it to be held
+        // during the ECC since non-sim phone accounts will by default not supporting holding for
+        // ECC.
+        extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,
+                TestUtils.TEST_SIM_PHONE_ACCOUNT_HANDLE);
         placeAndVerifyCall(extras);
         Connection outgoingConnection = verifyConnectionForOutgoingCall();
         Call outgoingCall = getInCallService().getLastCall();

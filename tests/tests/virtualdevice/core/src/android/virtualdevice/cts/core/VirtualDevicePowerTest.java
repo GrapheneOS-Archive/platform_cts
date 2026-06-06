@@ -29,7 +29,6 @@ import static org.mockito.Mockito.verify;
 import android.app.Activity;
 import android.companion.virtual.VirtualDeviceManager.VirtualDevice;
 import android.companion.virtual.VirtualDeviceParams;
-import android.companion.virtualdevice.flags.Flags;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.pm.PackageManager;
@@ -40,7 +39,6 @@ import android.hardware.display.VirtualDisplayConfig;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.provider.Settings;
 import android.server.wm.UiDeviceUtils;
 import android.util.Log;
@@ -233,13 +231,11 @@ public class VirtualDevicePowerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DEVICE_AWARE_DISPLAY_POWER)
     public void goToSleepAndWakeUp_turnsOffAndOnVirtualDisplay() {
         createVirtualDeviceAndDisplay();
 
         mVirtualDeviceRule.startActivityOnDisplaySync(mDisplay.getDisplayId(), Activity.class);
-        int resumed = Flags.correctVirtualDisplayPowerState() ? 1 : 0;
-        verify(mVirtualDisplayCallback, timeout(CALLBACK_TIMEOUT_MS).times(resumed)).onResumed();
+        verify(mVirtualDisplayCallback, timeout(CALLBACK_TIMEOUT_MS).times(1)).onResumed();
         assertThat(mDisplay.getState()).isEqualTo(Display.STATE_ON);
 
         mVirtualDevice.goToSleep();
@@ -250,7 +246,7 @@ public class VirtualDevicePowerTest {
         assertThat(mVirtualDisplayPowerManager.isInteractive()).isFalse();
 
         mVirtualDevice.wakeUp();
-        verify(mVirtualDisplayCallback, timeout(CALLBACK_TIMEOUT_MS).times(++resumed)).onResumed();
+        verify(mVirtualDisplayCallback, timeout(CALLBACK_TIMEOUT_MS).times(2)).onResumed();
 
         assertThat(mDisplay.getState()).isEqualTo(Display.STATE_ON);
         assertThat(mVirtualDisplayPowerManager.isInteractive()).isTrue();
@@ -289,13 +285,11 @@ public class VirtualDevicePowerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DEVICE_AWARE_DISPLAY_POWER)
     public void turnScreenOn_turnsOnVirtualDisplay() {
         createVirtualDeviceAndDisplay();
 
         mVirtualDeviceRule.startActivityOnDisplaySync(mDisplay.getDisplayId(), Activity.class);
-        int resumed = Flags.correctVirtualDisplayPowerState() ? 1 : 0;
-        verify(mVirtualDisplayCallback, timeout(CALLBACK_TIMEOUT_MS).times(resumed)).onResumed();
+        verify(mVirtualDisplayCallback, timeout(CALLBACK_TIMEOUT_MS).times(1)).onResumed();
         assertThat(mDisplay.getState()).isEqualTo(Display.STATE_ON);
 
         mVirtualDevice.goToSleep();
@@ -308,22 +302,20 @@ public class VirtualDevicePowerTest {
 
         mVirtualDeviceRule.startActivityOnDisplaySync(
                 mDisplay.getDisplayId(), TurnScreenOnShowWhenLockedActivity.class);
-        verify(mVirtualDisplayCallback, timeout(CALLBACK_TIMEOUT_MS).times(++resumed)).onResumed();
+        verify(mVirtualDisplayCallback, timeout(CALLBACK_TIMEOUT_MS).times(2)).onResumed();
         assertThat(mDisplay.getState()).isEqualTo(Display.STATE_ON);
 
         assertThat(mVirtualDisplayPowerManager.isInteractive()).isTrue();
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DEVICE_AWARE_DISPLAY_POWER)
     public void turnScreenOnWithoutShowWhenLocked_turnsOnAlwaysUnlockedVirtualDisplay() {
         createVirtualDeviceAndDisplay(new VirtualDeviceParams.Builder()
                 .setLockState(VirtualDeviceParams.LOCK_STATE_ALWAYS_UNLOCKED)
                 .build());
 
         mVirtualDeviceRule.startActivityOnDisplaySync(mDisplay.getDisplayId(), Activity.class);
-        int resumed = Flags.correctVirtualDisplayPowerState() ? 1 : 0;
-        verify(mVirtualDisplayCallback, timeout(CALLBACK_TIMEOUT_MS).times(resumed)).onResumed();
+        verify(mVirtualDisplayCallback, timeout(CALLBACK_TIMEOUT_MS).times(1)).onResumed();
         assertThat(mDisplay.getState()).isEqualTo(Display.STATE_ON);
 
         mVirtualDevice.goToSleep();
@@ -335,14 +327,13 @@ public class VirtualDevicePowerTest {
 
         mVirtualDeviceRule.startActivityOnDisplaySync(
                 mDisplay.getDisplayId(), TurnScreenOnActivity.class);
-        verify(mVirtualDisplayCallback, timeout(CALLBACK_TIMEOUT_MS).times(++resumed)).onResumed();
+        verify(mVirtualDisplayCallback, timeout(CALLBACK_TIMEOUT_MS).times(2)).onResumed();
         assertThat(mDisplay.getState()).isEqualTo(Display.STATE_ON);
 
         assertThat(mVirtualDisplayPowerManager.isInteractive()).isTrue();
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DEVICE_AWARE_DISPLAY_POWER)
     public void customSleepTimeout_goesToSleep() {
         assumeScreenOffSupported();
 
@@ -360,7 +351,6 @@ public class VirtualDevicePowerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DEVICE_AWARE_DISPLAY_POWER)
     public void customBrightness_dimTimeoutTriggersCallback() {
         assumeScreenOffSupported();
 
@@ -387,7 +377,6 @@ public class VirtualDevicePowerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DEVICE_AWARE_DISPLAY_POWER)
     public void customDefaultBrightness_windowManagerOverrideRequestTriggersCallback() {
         createVirtualDeviceAndDisplay(VirtualDeviceRule.createTrustedVirtualDisplayConfigBuilder()
                 .setBrightnessListener(mContext.getMainExecutor(), mBrightnessListener)

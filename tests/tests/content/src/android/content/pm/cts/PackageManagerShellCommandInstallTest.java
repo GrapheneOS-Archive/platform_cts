@@ -20,7 +20,7 @@ import static android.app.role.RoleManager.ROLE_SYSTEM_DEPENDENCY_INSTALLER;
 import static android.content.Context.RECEIVER_EXPORTED;
 import static android.content.pm.Checksum.TYPE_PARTIAL_MERKLE_ROOT_1M_SHA256;
 import static android.content.pm.Checksum.TYPE_WHOLE_MERKLE_ROOT_4K_SHA256;
-import static android.content.pm.Flags.FLAG_SDK_DEPENDENCY_INSTALLER;
+import static android.content.pm.Flags.FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION;
 import static android.content.pm.Flags.FLAG_SDK_LIB_INDEPENDENCE;
 import static android.content.pm.PackageInstaller.DATA_LOADER_TYPE_INCREMENTAL;
 import static android.content.pm.PackageInstaller.DATA_LOADER_TYPE_NONE;
@@ -83,9 +83,9 @@ import android.os.ParcelFileDescriptor;
 import android.os.Process;
 import android.os.RemoteException;
 import android.os.UserHandle;
+import android.os.UserManager;
 import android.os.storage.StorageManager;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.AppModeNonSdkSandbox;
 import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -100,7 +100,7 @@ import androidx.test.filters.LargeTest;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.AfterClass;
 import com.android.bedstead.harrier.annotations.BeforeClass;
-import com.android.bedstead.multiuser.annotations.EnsureCanAddUser;
+import com.android.bedstead.multiuser.annotations.EnsureCanAddSecondaryUser;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.users.UserReference;
 import com.android.compatibility.common.util.SystemUtil;
@@ -144,7 +144,6 @@ import java.util.stream.Collectors;
 
 @RunWith(Parameterized.class)
 @AppModeFull
-@AppModeNonSdkSandbox
 public class PackageManagerShellCommandInstallTest {
     static final String TEST_APP_PACKAGE = "com.example.helloworld";
     static final String TEST_VERIFIER_PACKAGE = "com.example.helloverifier";
@@ -247,6 +246,7 @@ public class PackageManagerShellCommandInstallTest {
     private RoleManager mRoleManager;
     private String mPreviousDependencyInstallerRoleHolder;
     private UserHelper mUserHelper;
+    private UserManager mUserManager;
 
     private static long sStreamingVerificationTimeoutMs = DEFAULT_STREAMING_VERIFICATION_TIMEOUT_MS;
 
@@ -350,7 +350,7 @@ public class PackageManagerShellCommandInstallTest {
                 mDataLoaderType == DATA_LOADER_TYPE_STREAMING ? " install-streaming " :
                         " install-incremental ";
 
-        if (Flags.sdkDependencyInstaller()) {
+        if (!Flags.sdkDependencyInstallerDeprecation()) {
             mDisableDependencyInstall += "--disable-auto-install-dependencies ";
         }
 
@@ -359,6 +359,7 @@ public class PackageManagerShellCommandInstallTest {
         uninstallPackageSilently(TEST_APP_PACKAGE);
 
         mRoleManager = (RoleManager) getContext().getSystemService(Context.ROLE_SERVICE);
+        mUserManager = (UserManager) getContext().getSystemService(Context.USER_SERVICE);
 
         executeShellCommand("settings put global verifier_verify_adb_installs 0");
     }
@@ -1421,10 +1422,8 @@ public class PackageManagerShellCommandInstallTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SDK_LIB_INDEPENDENCE)
-    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER)
-    public void testAppUsingSdkOptionalInstallInstall_allowAppInstallWithoutSDK()
-            throws Exception {
+    @RequiresFlagsEnabled({FLAG_SDK_LIB_INDEPENDENCE, FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION})
+    public void testAppUsingSdkOptionalInstallInstall_allowAppInstallWithoutSDK() throws Exception {
         onBeforeSdkTests();
 
         // Try to install without required SDK1.
@@ -1470,7 +1469,7 @@ public class PackageManagerShellCommandInstallTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SDK_DEPENDENCY_INSTALLER)
+    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
     public void testAppWithMissingDependency_dependencyInstallerDisabledShellCommand()
             throws Exception {
         onBeforeSdkTests();
@@ -1482,8 +1481,8 @@ public class PackageManagerShellCommandInstallTest {
     }
 
     @Test
-    @EnsureCanAddUser
-    @RequiresFlagsEnabled(FLAG_SDK_DEPENDENCY_INSTALLER)
+    @EnsureCanAddSecondaryUser
+    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
     public void testAppWithMissingDependency_dependencyInstallerRoleHolderMissing()
             throws Exception {
         onBeforeSdkTests();
@@ -1508,7 +1507,7 @@ public class PackageManagerShellCommandInstallTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SDK_DEPENDENCY_INSTALLER)
+    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
     public void testAppWithMissingDependency_failDependencyResolution() throws Exception {
         onBeforeSdkTests();
 
@@ -1526,7 +1525,7 @@ public class PackageManagerShellCommandInstallTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SDK_DEPENDENCY_INSTALLER)
+    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
     public void testAppWithMissingDependency_resolveSdk1_sync() throws Exception {
         onBeforeSdkTests();
 
@@ -1546,7 +1545,7 @@ public class PackageManagerShellCommandInstallTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SDK_DEPENDENCY_INSTALLER)
+    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
     public void testAppWithMissingDependency_resolveSdk1_wrongCertDigest() throws Exception {
         onBeforeSdkTests();
 
@@ -1565,9 +1564,8 @@ public class PackageManagerShellCommandInstallTest {
         }
     }
 
-
     @Test
-    @RequiresFlagsEnabled(FLAG_SDK_DEPENDENCY_INSTALLER)
+    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
     public void testAppWithMissingDependency_resolveSdk2_async() throws Exception {
         onBeforeSdkTests();
 
@@ -1586,7 +1584,7 @@ public class PackageManagerShellCommandInstallTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SDK_DEPENDENCY_INSTALLER)
+    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
     public void testDependencyInstallerService_sendsInvalidSessionId() throws Exception {
         onBeforeSdkTests();
 
@@ -1607,7 +1605,7 @@ public class PackageManagerShellCommandInstallTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SDK_DEPENDENCY_INSTALLER)
+    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
     public void testDependencyInstallerService_sendsAbandonedSessionId() throws Exception {
         onBeforeSdkTests();
 
@@ -1628,7 +1626,7 @@ public class PackageManagerShellCommandInstallTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SDK_DEPENDENCY_INSTALLER)
+    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
     public void testDependencyInstallerService_abandonSession_resumeOnFailure() throws Exception {
         onBeforeSdkTests();
 
@@ -1648,7 +1646,7 @@ public class PackageManagerShellCommandInstallTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SDK_DEPENDENCY_INSTALLER)
+    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
     public void testDependencyInstallerService_resumeOnFailure_failsInstall() throws Exception {
         onBeforeSdkTests();
 
@@ -1669,8 +1667,8 @@ public class PackageManagerShellCommandInstallTest {
     }
 
     @Test
-    @EnsureCanAddUser
-    @RequiresFlagsEnabled(FLAG_SDK_DEPENDENCY_INSTALLER)
+    @EnsureCanAddSecondaryUser
+    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
     public void testDependencyInstallerService_multiUser() throws Exception {
         onBeforeSdkTests();
 
@@ -1727,7 +1725,7 @@ public class PackageManagerShellCommandInstallTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SDK_DEPENDENCY_INSTALLER)
+    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
     public void testAppWithMissingDependency_multiSessionFailsLater() throws Exception {
         onBeforeSdkTests();
 
@@ -1755,7 +1753,7 @@ public class PackageManagerShellCommandInstallTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SDK_DEPENDENCY_INSTALLER)
+    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
     public void testInstallAppWithDependantSdk_dependencyInstallerDisabled_succeeds()
             throws Exception {
         onBeforeSdkTests();
@@ -1777,7 +1775,7 @@ public class PackageManagerShellCommandInstallTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SDK_DEPENDENCY_INSTALLER)
+    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
     public void testInstallAppWithoutDependantSdk_dependencyInstallerDisabled_failsLater()
             throws Exception {
         onBeforeSdkTests();
@@ -1796,7 +1794,7 @@ public class PackageManagerShellCommandInstallTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SDK_DEPENDENCY_INSTALLER)
+    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
     public void testInstallAppWithoutDependantSdk_dependencyInstallerEnabled_succeeds()
             throws Exception {
         onBeforeSdkTests();
@@ -2693,6 +2691,128 @@ public class PackageManagerShellCommandInstallTest {
 
     @Test
     @LargeTest
+    @RequiresFlagsEnabled(android.content.pm.Flags.FLAG_EXTEND_VERIFICATION_TIMEOUT_MULTIPLE_TIMES)
+    public void testLastTimeoutCallVerificationReject_appNotUpdated() throws Exception {
+        uninstallPackageSilently(TEST_VERIFIER_PACKAGE);
+
+        AtomicInteger dataLoaderType = new AtomicInteger(-1);
+
+        runPackageVerifierTest(
+                TEST_HW5,
+                TEST_HW7,
+                "Failure",
+                (context, intent) -> {
+                    int verificationId = intent.getIntExtra(EXTRA_VERIFICATION_ID, -1);
+                    assertNotEquals(-1, verificationId);
+
+                    dataLoaderType.set(intent.getIntExtra(EXTRA_DATA_LOADER_TYPE, -1));
+                    int sessionId = intent.getIntExtra(EXTRA_SESSION_ID, -1);
+                    assertNotEquals(-1, sessionId);
+
+                    // Since flag is enabled, 2nd API call will take effect. Update will not be
+                    // allowed.
+                    getPackageManager()
+                            .extendVerificationTimeout(verificationId, VERIFICATION_ALLOW, 1000);
+                    getPackageManager()
+                            .extendVerificationTimeout(verificationId, VERIFICATION_REJECT, 1000);
+                });
+
+        assertEquals(mDataLoaderType, dataLoaderType.get());
+    }
+
+    @Test
+    @LargeTest
+    @RequiresFlagsEnabled(android.content.pm.Flags.FLAG_EXTEND_VERIFICATION_TIMEOUT_MULTIPLE_TIMES)
+    public void testLastTimeoutCallVerificationAllow_appIsUpdated() throws Exception {
+        uninstallPackageSilently(TEST_VERIFIER_PACKAGE);
+
+        AtomicInteger dataLoaderType = new AtomicInteger(-1);
+
+        runPackageVerifierTest(
+                TEST_HW5,
+                TEST_HW7,
+                "Success",
+                (context, intent) -> {
+                    int verificationId = intent.getIntExtra(EXTRA_VERIFICATION_ID, -1);
+                    assertNotEquals(-1, verificationId);
+
+                    dataLoaderType.set(intent.getIntExtra(EXTRA_DATA_LOADER_TYPE, -1));
+                    int sessionId = intent.getIntExtra(EXTRA_SESSION_ID, -1);
+                    assertNotEquals(-1, sessionId);
+
+                    // Since flag is enabled, 2nd API call will take effect. Update will be allowed.
+                    getPackageManager()
+                            .extendVerificationTimeout(verificationId, VERIFICATION_REJECT, 1000);
+                    getPackageManager()
+                            .extendVerificationTimeout(verificationId, VERIFICATION_ALLOW, 1000);
+                });
+
+        assertEquals(mDataLoaderType, dataLoaderType.get());
+    }
+
+    @Test
+    @LargeTest
+    @RequiresFlagsDisabled(android.content.pm.Flags.FLAG_EXTEND_VERIFICATION_TIMEOUT_MULTIPLE_TIMES)
+    public void testFirstTimeoutCallVerificationAllow_appIsUpdated() throws Exception {
+        uninstallPackageSilently(TEST_VERIFIER_PACKAGE);
+
+        AtomicInteger dataLoaderType = new AtomicInteger(-1);
+
+        runPackageVerifierTest(
+                TEST_HW5,
+                TEST_HW7,
+                "Success",
+                (context, intent) -> {
+                    int verificationId = intent.getIntExtra(EXTRA_VERIFICATION_ID, -1);
+                    assertNotEquals(-1, verificationId);
+
+                    dataLoaderType.set(intent.getIntExtra(EXTRA_DATA_LOADER_TYPE, -1));
+                    int sessionId = intent.getIntExtra(EXTRA_SESSION_ID, -1);
+                    assertNotEquals(-1, sessionId);
+
+                    // Since flag is disabled, 2nd API call will be ignored. Update will be allowed.
+                    getPackageManager()
+                            .extendVerificationTimeout(verificationId, VERIFICATION_ALLOW, 1000);
+                    getPackageManager()
+                            .extendVerificationTimeout(verificationId, VERIFICATION_REJECT, 1000);
+                });
+
+        assertEquals(mDataLoaderType, dataLoaderType.get());
+    }
+
+    @Test
+    @LargeTest
+    @RequiresFlagsDisabled(android.content.pm.Flags.FLAG_EXTEND_VERIFICATION_TIMEOUT_MULTIPLE_TIMES)
+    public void testFirstTimeoutCallVerificationReject_appNotUpdated() throws Exception {
+        uninstallPackageSilently(TEST_VERIFIER_PACKAGE);
+
+        AtomicInteger dataLoaderType = new AtomicInteger(-1);
+
+        runPackageVerifierTest(
+                TEST_HW5,
+                TEST_HW7,
+                "Failure",
+                (context, intent) -> {
+                    int verificationId = intent.getIntExtra(EXTRA_VERIFICATION_ID, -1);
+                    assertNotEquals(-1, verificationId);
+
+                    dataLoaderType.set(intent.getIntExtra(EXTRA_DATA_LOADER_TYPE, -1));
+                    int sessionId = intent.getIntExtra(EXTRA_SESSION_ID, -1);
+                    assertNotEquals(-1, sessionId);
+
+                    // Since flag is disabled, 2nd API call will be ignored. Update will not be
+                    // allowed.
+                    getPackageManager()
+                            .extendVerificationTimeout(verificationId, VERIFICATION_REJECT, 1000);
+                    getPackageManager()
+                            .extendVerificationTimeout(verificationId, VERIFICATION_ALLOW, 1000);
+                });
+
+        assertEquals(mDataLoaderType, dataLoaderType.get());
+    }
+
+    @Test
+    @LargeTest
     public void testPackageVerifierWithExtensionAndTimeout() throws Exception {
         assumeTrue(mVerifierTimeoutTest);
         AtomicInteger dataLoaderType = new AtomicInteger(-1);
@@ -3085,7 +3205,7 @@ public class PackageManagerShellCommandInstallTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SDK_DEPENDENCY_INSTALLER)
+    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
     public void testInstallSdk_withoutInstallDependencyPackagePermission() throws Exception {
         onBeforeSdkTests();
 
@@ -3098,7 +3218,7 @@ public class PackageManagerShellCommandInstallTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SDK_DEPENDENCY_INSTALLER)
+    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
     public void testInstallSdk_withInstallDependencyPackagePermission() throws Exception {
         onBeforeSdkTests();
 
@@ -3117,7 +3237,7 @@ public class PackageManagerShellCommandInstallTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SDK_DEPENDENCY_INSTALLER)
+    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
     public void testInstallNonDependency_withInstallDependencyPackagePermission_fails()
             throws Exception {
         onBeforeSdkTests();
@@ -3134,6 +3254,37 @@ public class PackageManagerShellCommandInstallTest {
                     PackageInstaller.STATUS_PENDING_USER_ACTION,
                     /*expectedMsg=*/null);
         } finally {
+            getUiAutomation().dropShellPermissionIdentity();
+        }
+    }
+
+    @Test
+    public void testSessionCreationWithManagedUserOrProfileFlag_notFromManagedProfile()
+            throws Exception {
+        getUiAutomation().adoptShellPermissionIdentity();
+
+        Integer sessionId = null;
+        PackageInstaller installer = null;
+
+        try {
+            assumeFalse(mUserManager.isManagedProfile(mUserHelper.getUserId()));
+
+            installer = getPackageInstaller();
+            final SessionParams params = new SessionParams(SessionParams.MODE_FULL_INSTALL);
+            params.installFlags |= PackageManager.INSTALL_FROM_MANAGED_USER_OR_PROFILE;
+
+            sessionId = installer.createSession(params);
+            PackageInstaller.Session session = installer.openSession(sessionId);
+
+            // The flag should no longer be set.
+            assertEquals(
+                    0,
+                    (session.getInstallFlags()
+                            & PackageManager.INSTALL_FROM_MANAGED_USER_OR_PROFILE));
+        } finally {
+            if (sessionId != null) {
+                installer.abandonSession(sessionId);
+            }
             getUiAutomation().dropShellPermissionIdentity();
         }
     }
@@ -3689,12 +3840,14 @@ public class PackageManagerShellCommandInstallTest {
         private final int mTargetUserId;
         private CompletableFuture<Intent> mUserReceivedBroadcast = new CompletableFuture();
         private final String mAction;
+
         PackageBroadcastReceiver(String packageName, int targetUserId, String action) {
             mTargetPackage = packageName;
             mTargetUserId = targetUserId;
             mAction = action;
             reset();
         }
+
         @Override
         public void onReceive(Context context, Intent intent) {
             final String packageName = intent.getData() == null
@@ -3706,6 +3859,7 @@ public class PackageManagerShellCommandInstallTest {
                 mUserReceivedBroadcast.complete(intent);
             }
         }
+
         public void assertBroadcastReceived() throws Exception {
             // Make sure broadcast has been sent from PackageManager
             executeShellCommand("pm wait-for-handler --timeout 2000");
@@ -3713,8 +3867,20 @@ public class PackageManagerShellCommandInstallTest {
             executeShellCommand(String.format(
                     "am wait-for-broadcast-dispatch -a %s -d package:%s", mAction, mTargetPackage));
             // Checks that broadcast is delivered here
-            assertNotNull(mUserReceivedBroadcast.get(6000, TimeUnit.MILLISECONDS));
+            try {
+                assertNotNull(mUserReceivedBroadcast.get(6000, TimeUnit.MILLISECONDS));
+            } catch (Throwable t) {
+                Log.d(
+                        TAG,
+                        "Status of broadcast "
+                                + mAction
+                                + ":\n"
+                                + executeShellCommand(
+                                        "cmd activity dump broadcasts filter --action " + mAction));
+                throw t;
+            }
         }
+
         public void assertBroadcastNotReceived() throws Exception {
             // Make sure broadcast has been sent from PackageManager
             executeShellCommand("pm wait-for-handler --timeout 2000");

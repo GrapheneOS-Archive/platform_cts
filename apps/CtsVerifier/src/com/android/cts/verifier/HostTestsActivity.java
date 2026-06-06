@@ -22,6 +22,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.database.DataSetObserver;
 import android.os.Bundle;
 import android.util.Log;
@@ -29,6 +30,8 @@ import android.view.View;
 import android.widget.ListView;
 
 import com.android.cts.verifier.TestListAdapter.TestListItem;
+
+import com.google.common.collect.ImmutableList;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -57,20 +60,52 @@ public class HostTestsActivity extends PassFailButtons.TestListActivity {
 
     // Add module categories
     private static final HostTestCategory[] HOST_TEST_CATEGORIES = {
+        // Multi-device Modules
+        new HostTestCategory("Multidevice Tests"),
         new HostTestCategory("CompanionDeviceManager Tests")
                 .addTest(
                         "CtsCompanionDeviceManagerMultiDeviceTestCases",
                         "CtsCompanionDeviceManagerMultiDeviceTestCases"),
         new HostTestCategory("NFC Tests")
                 .addTest("CtsNfcHceMultiDeviceTestCases", "CtsNfcHceMultiDeviceTestCases"),
+        new HostTestCategory("Telecom Tests")
+                .addTest("CtsTelecomTest", "CtsTelecomTest"),
         new HostTestCategory("UWB Tests")
                 .addTest("CtsUwbMultiDeviceFiraRangingTests", "CtsUwbMultiDeviceFiraRangingTests")
                 .addTest("CtsMultiDeviceGenericRangingTests", "CtsMultiDeviceGenericRangingTests")
-                .addTest("CtsUwbMultiDeviceUwbManagerTests", "CtsUwbMultiDeviceUwbManagerTests"),
+                .addTest("CtsUwbMultiDeviceUwbManagerTests", "CtsUwbMultiDeviceUwbManagerTests")
+                .addTest(
+                        "CtsMultiDeviceGenericRangingAccuracyTests",
+                        "CtsMultiDeviceGenericRangingAccuracyTests"),
         new HostTestCategory("Wi-Fi Tests")
+                .addTest("CtsWifiConnectionTests", "CtsWifiConnectionTests")
                 .addTest("CtsWifiAwareTests", "CtsWifiAwareTests")
                 .addTest("CtsWifiSoftApTestCases", "CtsWifiSoftApTestCases")
+                .addTest("CtsWifiDirectTests", "CtsWifiDirectTests")
+                .addTest("CtsWifiUsdTests", "CtsWifiUsdTests")
+                .addTest("CtsWifiPermissionTests", "CtsWifiPermissionTests"),
+        // Interactive Modules
+        new HostTestCategory("Interactive Tests"),
+        new HostTestCategory("Notification Tests")
+                .addTest(
+                        "CtsNotificationSizeVerifierHostTest",
+                        "CtsNotificationSizeVerifierHostTest"),
+        new HostTestCategory("SystemUI Tests")
+                .addTest("CtsSysuiInteractiveTestCases", "CtsSysuiInteractiveTestCases"),
+        new HostTestCategory("USB Tests").addTest("CtsUsbTypecTestCases", "CtsUsbTypecTestCases"),
+        new HostTestCategory("Automotive Interactive Tests")
+                .addTest("CtsCarInteractiveTestCases", "CtsCarInteractiveTestCases"),
+        new HostTestCategory("Permission Tests")
+                .addTest("CtsPermissionInteractiveTestCases", "CtsPermissionInteractiveTestCases"),
     };
+
+    // List of test categories that will be excluded on Automotive.
+    private static final ImmutableList<String> EXCLUDED_CATEGORIES_ON_AUTOMOTIVE =
+            ImmutableList.of("NFC Tests", "UWB Tests");
+
+    // List of test categories that will be excluded on non-Automotive devices.
+    private static final ImmutableList<String> EXCLUDED_CATEGORIES_ON_SMARTPHONE =
+            ImmutableList.of("Automotive Interactive Tests");
 
     // The action to identify the broadcast Intent.
     private static final String ACTION_HOST_TEST_RESULT =
@@ -101,13 +136,7 @@ public class HostTestsActivity extends PassFailButtons.TestListActivity {
          * @param testId ID of the test to record its result in test report
          */
         public HostTestListItem(String testName, String testId) {
-            super(
-                    testName,
-                    testId,
-                    /* intent= */ null,
-                    /* requiredFeatures= */ null,
-                    /* excludedFeatures= */ null,
-                    /* applicableFeatures= */ null);
+            super(TestListItem.newBuilder(testName).setTestName(testId));
         }
 
         @Override
@@ -141,7 +170,7 @@ public class HostTestsActivity extends PassFailButtons.TestListActivity {
         /** Generates a list of {@link TestListItem}s to render this test category in the UI. */
         public List<TestListItem> generateTestListItems() {
             List<TestListItem> testListItems = new ArrayList<>();
-            testListItems.add(TestListItem.newCategory(mTitle));
+            testListItems.add(TestListItem.newBuilder(mTitle).build());
             for (Map.Entry<String, String> entry : mTests.entrySet()) {
                 testListItems.add(new HostTestListItem(entry.getKey(), entry.getValue()));
             }
@@ -300,8 +329,25 @@ public class HostTestsActivity extends PassFailButtons.TestListActivity {
         setPassFailButtonClickListeners();
         getPassButton().setEnabled(false);
 
+        boolean isAutomotive =
+                getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE);
+        boolean hasNfc =
+            getPackageManager().hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION);
         mTestListAdapter = new ArrayTestListAdapter(this);
         for (HostTestCategory testCategory : mHostTestCategories) {
+            if (isAutomotive) {
+                if (EXCLUDED_CATEGORIES_ON_AUTOMOTIVE.contains(testCategory.mTitle)) {
+                    continue;
+                }
+            } else {
+                // Exclude Automotive tests on smartphones.
+                if (EXCLUDED_CATEGORIES_ON_SMARTPHONE.contains(testCategory.mTitle)) {
+                    continue;
+                }
+            }
+            if (!hasNfc && "NFC Tests".equals(testCategory.mTitle)) {
+                continue;
+            }
             mTestListAdapter.addAll(testCategory.generateTestListItems());
         }
         mTestListAdapter.registerDataSetObserver(

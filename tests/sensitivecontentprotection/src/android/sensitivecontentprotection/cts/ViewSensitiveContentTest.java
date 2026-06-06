@@ -16,7 +16,6 @@
 
 package android.sensitivecontentprotection.cts;
 
-import static android.permission.flags.Flags.FLAG_SENSITIVE_CONTENT_IMPROVEMENTS;
 import static android.view.flags.Flags.FLAG_SENSITIVE_CONTENT_APP_PROTECTION;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -29,6 +28,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.media.cts.MediaProjectionRule;
 import android.media.projection.MediaProjection;
 import android.os.UserManager;
 import android.platform.test.annotations.AppModeFull;
@@ -55,8 +55,10 @@ import org.junit.runner.RunWith;
 @AppModeFull
 public class ViewSensitiveContentTest {
     private Context mContext;
-    private final SensitiveContentMediaProjectionHelper mMediaProjectionHelper =
-            new SensitiveContentMediaProjectionHelper();
+
+    @Rule
+    public MediaProjectionRule mMediaProjectionRule = new MediaProjectionRule();
+
     @Rule
     public TestName mName = new TestName();
 
@@ -70,7 +72,7 @@ public class ViewSensitiveContentTest {
     }
 
     @Before
-    public void setup() {
+    public void setup() throws Exception {
         mContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
         // TODO: b/331064496 - projection service isn't started on auto
         assumeFalse(isAutomotive());
@@ -78,7 +80,7 @@ public class ViewSensitiveContentTest {
                 + "which aren't supported in headless",
                 isHeadlessSystemUser(mContext));
 
-        startMediaProjection();
+        mMediaProjectionRule.startMediaProjection();
         // make sure no toast when a test starts
         SystemUtil.eventually(() -> {
             assertThat(ToastVerifier.Companion.waitForNoToast()).isTrue();
@@ -160,16 +162,6 @@ public class ViewSensitiveContentTest {
         }
     }
 
-    private void startMediaProjection() {
-        UiAutomation uiAutomation = androidx.test.platform.app.InstrumentationRegistry
-                .getInstrumentation().getUiAutomation();
-        uiAutomation.adoptShellPermissionIdentity();
-
-        mMediaProjectionHelper.authorizeMediaProjection();
-        MediaProjection mediaProjection = mMediaProjectionHelper.startMediaProjection();
-        assertThat(mediaProjection).isNotNull();
-    }
-
     private void verifyScreenCapture(ActivityScenario<? extends Activity> activityScenario) {
         activityScenario.onActivity(activity -> {
             BitmapPixelChecker pixelChecker = new BitmapPixelChecker(Color.BLACK);
@@ -179,8 +171,7 @@ public class ViewSensitiveContentTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_SENSITIVE_CONTENT_APP_PROTECTION,
-            FLAG_SENSITIVE_CONTENT_IMPROVEMENTS})
+    @RequiresFlagsEnabled(FLAG_SENSITIVE_CONTENT_APP_PROTECTION)
     public void testToastIsShown() {
         try (ActivityScenario<SensitiveContentActivity> ignored =
                      ActivityScenario.launch(SensitiveContentActivity.class)) {

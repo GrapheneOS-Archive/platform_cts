@@ -45,11 +45,12 @@ public class CujInCallService extends InCallService {
 
         public void setExpectedEvent(String expectedEvent) {
             mExpectedEvent = expectedEvent;
+            mExpectedEventLatch = new CountDownLatch(1);
         }
 
-        public boolean waitOnExpectedEvent() {
+        public boolean waitOnExpectedEvent(long timeout) {
             try {
-                return mExpectedEventLatch.await(5, TimeUnit.SECONDS);
+                return mExpectedEventLatch.await(timeout, TimeUnit.SECONDS);
             } catch (InterruptedException e) {
                 return false;
             }
@@ -57,10 +58,11 @@ public class CujInCallService extends InCallService {
     }
 
     private static final String TAG = CujInCallService.class.getSimpleName();
-    public static boolean sIsServiceBound = false;
-    public static final Map<String, Call> sCallIdToCall = new ConcurrentHashMap();
-    public static final Map<String, CujCallCallback> sCallIdToCallback = new ConcurrentHashMap();
-    public static Call sLastCall = null;
+    public static volatile boolean sIsServiceBound = false;
+    public static final Map<String, Call> sCallIdToCall = new ConcurrentHashMap<>();
+    public static final Map<String, CujCallCallback> sCallIdToCallback = new ConcurrentHashMap<>();
+    public static volatile Call sLastCall = null;
+    public static volatile Bundle sLastCallExtrasAtStart = null;
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -74,6 +76,7 @@ public class CujInCallService extends InCallService {
         Log.i(TAG, "onUnbind");
         sIsServiceBound = false;
         sLastCall = null;
+        sLastCallExtrasAtStart = null;
         sCallIdToCall.clear();
         return super.onUnbind(intent);
     }
@@ -81,11 +84,16 @@ public class CujInCallService extends InCallService {
     @Override
     public void onCallAdded(Call call) {
         Log.i(TAG, String.format("onCallAdded: call=[%s]", call));
+        sLastCall = call;
+        if (call.getDetails().getExtras() != null) {
+            sLastCallExtrasAtStart = call.getDetails().getExtras().deepCopy();
+        } else {
+            sLastCallExtrasAtStart = null;
+        }
         sCallIdToCall.put(call.getDetails().getId(), call);
         CujCallCallback cujCallCallback = new CujCallCallback();
         call.registerCallback(cujCallCallback);
         sCallIdToCallback.put(call.getDetails().getId(), cujCallCallback);
-        sLastCall = call;
     }
 
     @Override
@@ -108,6 +116,10 @@ public class CujInCallService extends InCallService {
 
     public static Call getLastAddedCall() {
         return sLastCall;
+    }
+
+    public static Bundle getLastAddedCallExtrasAtStart() {
+        return sLastCallExtrasAtStart;
     }
 
     public static CujCallCallback getCallbackForCall(String callId) {

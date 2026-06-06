@@ -50,6 +50,7 @@ import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
 import android.hardware.camera2.CameraMetadata;
+import android.hardware.camera2.CaptureFailure;
 import android.hardware.camera2.CaptureRequest;
 import android.hardware.camera2.CaptureResult;
 import android.hardware.camera2.cts.CameraTestUtils.ImageDropperListener;
@@ -76,8 +77,8 @@ import android.util.Size;
 import android.view.Surface;
 
 import com.android.compatibility.common.util.PropertyUtil;
-import com.android.internal.camera.flags.Flags;
 import com.android.ex.camera2.blocking.BlockingSessionCallback;
+import com.android.internal.camera.flags.Flags;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -87,8 +88,12 @@ import org.junit.runners.Parameterized;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -122,6 +127,8 @@ public class ImageReaderTest extends Camera2AndroidTestCase {
     // Legacy level devices needs even larger tolerance because jpeg and yuv are not captured
     // from the same frame in legacy mode.
     private static final double IMAGE_DIFFERENCE_TOLERANCE_LEGACY = 60;
+    // The timeout in ms to receive output image from the time onCaptureStarted is received.
+    private static final int CAPTURE_START_TO_IMAGE_TIMEOUT_MS = 100;
 
     private SimpleImageListener mListener;
 
@@ -252,6 +259,66 @@ public class ImageReaderTest extends Camera2AndroidTestCase {
                 openDevice(id);
                 BufferFormatTestParam params = new BufferFormatTestParam(
                         ImageFormat.RAW_PRIVATE, /*repeating*/false);
+                bufferFormatTestByCamera(params);
+            } finally {
+                closeDevice(id);
+            }
+        }
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_NEW_DYNAMIC_RANGE_PROFILES)
+    @Test
+    public void testYUV420_888_StandardAGTM() throws Exception {
+        for (String id : getCameraIdsUnderTest()) {
+            try {
+                Log.v(TAG, "Testing YUV Standard AGTM capture for Camera " + id);
+                openDevice(id);
+                if (!mStaticInfo.isCapabilitySupported(CameraCharacteristics.
+                        REQUEST_AVAILABLE_CAPABILITIES_DYNAMIC_RANGE_TEN_BIT)) {
+                    continue;
+                }
+
+                Set<Long> availableProfiles =
+                        mStaticInfo.getAvailableDynamicRangeProfilesChecked();
+                if (!availableProfiles.contains(DynamicRangeProfiles.STANDARD_SMPTE_2094_50)) {
+                    Log.v(TAG, "Standard AGTM dynamic range profile not supported skipping!");
+                    continue;
+                }
+
+                BufferFormatTestParam params = new BufferFormatTestParam(
+                        ImageFormat.YUV_420_888, /*repeating*/false);
+                params.mDynamicRangeProfile = DynamicRangeProfiles.STANDARD_SMPTE_2094_50;
+                params.mValidateImageData = true;
+                bufferFormatTestByCamera(params);
+            } finally {
+                closeDevice(id);
+            }
+        }
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_NEW_DYNAMIC_RANGE_PROFILES)
+    @Test
+    public void testHLG10_AGTM() throws Exception {
+        for (String id : getCameraIdsUnderTest()) {
+            try {
+                Log.v(TAG, "Testing HLG10 AGTM capture for Camera " + id);
+                openDevice(id);
+                if (!mStaticInfo.isCapabilitySupported(CameraCharacteristics.
+                        REQUEST_AVAILABLE_CAPABILITIES_DYNAMIC_RANGE_TEN_BIT)) {
+                    continue;
+                }
+
+                Set<Long> availableProfiles =
+                        mStaticInfo.getAvailableDynamicRangeProfilesChecked();
+                if (!availableProfiles.contains(DynamicRangeProfiles.HLG10_SMPTE_2094_50)) {
+                    Log.v(TAG, "HLG10 AGTM dynamic range profile not supported skipping!");
+                    continue;
+                }
+
+                BufferFormatTestParam params = new BufferFormatTestParam(
+                        ImageFormat.YCBCR_P010, /*repeating*/false);
+                params.mDynamicRangeProfile = DynamicRangeProfiles.HLG10_SMPTE_2094_50;
+                params.mValidateImageData = true;
                 bufferFormatTestByCamera(params);
             } finally {
                 closeDevice(id);
@@ -758,6 +825,48 @@ public class ImageReaderTest extends Camera2AndroidTestCase {
 
                 openDevice(id);
                 bufferFormatLongProcessingTimeTestByCamera(ImageFormat.YUV_420_888);
+            } finally {
+                closeDevice(id);
+            }
+        }
+    }
+
+    /**
+     * Test long processing ImageReader with USAGE_GPU_SAMPLED_IMAGE behaves properly.
+     *
+     * <p>For an ImageReader with USAGE_GPU_SAMPLED_IMAGE usage flag, if the consumer is slow,
+     * the Camera device should have one of below 4 behaviors:</p>
+     *
+     * - onCaptureStarted called, an image is generated,
+     * - onCaptureStarted called, an onCaptureBufferLost is called,
+     * - onCaptureStarted called, an onCaptureFailed is called with wasImageCaptured() as false, or
+     * - no onCaptureStarted.
+     *
+     * <p>The camera device shouldn't silently drop buffers without any error callbacks.</p>
+     */
+    @RequiresFlagsEnabled(com.android.graphics.libgui.flags.Flags.FLAG_REMOVE_CONTROLLED_BY_APP_IMAGEREADER_ONLY)
+    @Test
+    public void testLongProcessingImageReaderWithGpuFlag() throws Exception {
+        for (String id : getCameraIdsUnderTest()) {
+            try {
+                Log.v(
+                        TAG,
+                        "Testing long processing on ImageReader with Gpu usage flag for camera "
+                                + id);
+
+                if (!mAllStaticInfo
+                        .get(id)
+                        .isCapabilitySupported(
+                                CameraCharacteristics
+                                        .REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR)) {
+                    continue;
+                }
+                openDevice(id);
+
+                bufferFormatLongProcessingWithUsageFlagTestByCamera(
+                        ImageFormat.PRIVATE, HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE);
+
+                break;
             } finally {
                 closeDevice(id);
             }
@@ -1737,8 +1846,7 @@ public class ImageReaderTest extends Camera2AndroidTestCase {
         SimpleCaptureCallback listener = new SimpleCaptureCallback();
         startCapture(request, /* repeating */false, listener, mHandler);
 
-        mListener.waitForAnyImageAvailable(CAPTURE_WAIT_TIMEOUT_MS);
-        img = mReader.acquireNextImage();
+        img = mListener.getNextImage(CAPTURE_WAIT_TIMEOUT_MS);
         Plane firstPlane = img.getPlanes()[0];
         ByteBuffer buffer = firstPlane.getBuffer();
         img.close();
@@ -2042,6 +2150,166 @@ public class ImageReaderTest extends Camera2AndroidTestCase {
         }
     }
 
+    private void bufferFormatLongProcessingWithUsageFlagTestByCamera(int format, long usageFlag)
+            throws Exception {
+
+        final int sensitivityValue = mStaticInfo.getSensitivityClampToRange(204);
+        final long exposureTimeNs = mStaticInfo.getExposureClampToRange(28000000);
+
+        Size[] availableSizes =
+                mStaticInfo.getAvailableSizesForFormatChecked(
+                        format, StaticMetadata.StreamDirection.Output);
+
+        Size[] testSizes = getMinAndMaxSizes(availableSizes);
+
+        for (Size sz : testSizes) {
+            Log.v(TAG, "testing size " + sz.toString());
+            try {
+                if (VERBOSE) {
+                    Log.v(
+                            TAG,
+                            "Testing long processing time with usage flag: size "
+                                    + sz.toString()
+                                    + " format "
+                                    + format
+                                    + " usage "
+                                    + usageFlag
+                                    + " for camera "
+                                    + mCamera.getId());
+                }
+
+                // Create ImageReader with usage flag.
+                SimpleImageListener imageListener = new SimpleImageListener();
+                createDefaultImageReader(sz, format, MAX_NUM_IMAGES, usageFlag, imageListener);
+
+                // Setting manual controls
+                List<Surface> outputSurfaces = new ArrayList<Surface>();
+                outputSurfaces.add(mReader.getSurface());
+                CaptureRequest.Builder requestBuilder =
+                        prepareCaptureRequestForSurfaces(
+                                outputSurfaces, CameraDevice.TEMPLATE_PREVIEW);
+
+                mCameraSessionListener
+                        .getStateWaiter()
+                        .waitForState(
+                                BlockingSessionCallback.SESSION_READY, CAMERA_IDLE_TIMEOUT_MS);
+
+                requestBuilder.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_OFF);
+                requestBuilder.set(CaptureRequest.CONTROL_AE_LOCK, true);
+                requestBuilder.set(CaptureRequest.CONTROL_AWB_LOCK, true);
+                requestBuilder.set(
+                        CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF);
+                requestBuilder.set(
+                        CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_OFF);
+                requestBuilder.set(CaptureRequest.SENSOR_SENSITIVITY, sensitivityValue);
+                requestBuilder.set(CaptureRequest.SENSOR_EXPOSURE_TIME, exposureTimeNs);
+
+                SimpleCaptureCallback listener = new SimpleCaptureCallback();
+                startCapture(requestBuilder.build(), /*repeating*/ true, listener, mHandler);
+
+                // The buffer queue keeps at most 2 buffers to run in dropping mode. So verifying 2
+                // buffers is sufficient.
+                final int numFramesToVerify = 2;
+                Map<Long, Image> futureImages = new HashMap<>();
+                Set<Long> futureErrors = new HashSet<>();
+
+                for (int i = 0; i < numFramesToVerify; i++) {
+                    long frameNumber = listener.getNextCaptureStartFrameNumber();
+                    long timestamp = listener.getCaptureStartTimestamps(1).get(0);
+
+                    // Check if we already have the image
+                    if (futureImages.containsKey(timestamp)) {
+                        Image img = futureImages.remove(timestamp);
+                        new CountDownLatch(1).await(
+                                LONG_PROCESS_TIME_MS, TimeUnit.MILLISECONDS);
+                        img.close();
+                        continue;
+                    }
+                    // Check if we already have the error callback
+                    if (futureErrors.contains(frameNumber)) {
+                        futureErrors.remove(frameNumber);
+                        continue;
+                    }
+
+                    // Wait for new image
+                    Image img = null;
+                    if (imageListener.waitForImageAvailableNoThrow(
+                            CAPTURE_START_TO_IMAGE_TIMEOUT_MS)) {
+                        img = mReader.acquireNextImage();
+                    }
+                    if (img != null) {
+                        long imgTimestamp = img.getTimestamp();
+                        if (imgTimestamp == timestamp) {
+                            new CountDownLatch(1).await(
+                                    LONG_PROCESS_TIME_MS, TimeUnit.MILLISECONDS);
+                            img.close();
+                            continue;
+                        } else if (imgTimestamp > timestamp) {
+                            // Future image, save it
+                            futureImages.put(imgTimestamp, img);
+                        } else {
+                            // Old image. This shouldn't happen.
+                            img.close();
+                            fail(
+                                    "Frame "
+                                            + frameNumber
+                                            + ": Image with timestamp "
+                                            + imgTimestamp
+                                            + " is out of order. Expected timestamp: "
+                                            + timestamp);
+                        }
+                    }
+
+                    // Check for buffer lost for current frame
+                    ArrayList<Pair<Surface, Long>> lostBuffers = listener.getLostBuffers(1);
+                    if (lostBuffers.size() > 0) {
+                        Pair<Surface, Long> lostBuffer = lostBuffers.get(0);
+                        if (lostBuffer.second == frameNumber) {
+                            continue;
+                        } else if (lostBuffer.second > frameNumber) {
+                            futureErrors.add(lostBuffer.second);
+                        } else {
+                            fail(
+                                    "Frame "
+                                            + frameNumber
+                                            + ": onCaptureBufferLost for frame "
+                                            + lostBuffer.second
+                                            + " is out of order or received with a valid Image!");
+                        }
+                    }
+
+                    // Check for capture failure for current frame
+                    ArrayList<CaptureFailure> failures = listener.getCaptureFailures(1);
+                    if (failures.size() > 0) {
+                        CaptureFailure failure = failures.get(0);
+                        if (failure.getFrameNumber() == frameNumber
+                                && !failure.wasImageCaptured()) {
+                            // Capture failure with no image captured.
+                            continue;
+                        }
+                    }
+
+                    fail(
+                            "Frame "
+                                    + frameNumber
+                                    + ": no image received and no buffer lost or failure reported");
+                }
+
+                // Cleanup remaining future images
+                for (Image img : futureImages.values()) {
+                    img.close();
+                }
+
+                // Stop capture.
+                mReader.setOnImageAvailableListener(null, null);
+                imageListener.closePendingImages();
+                stopCapture(/*fast*/ true);
+            } finally {
+                closeDefaultImageReader();
+            }
+        }
+    }
+
     /**
      * Validate capture results.
      *
@@ -2090,7 +2358,16 @@ public class ImageReaderTest extends Camera2AndroidTestCase {
     }
 
     private final class SimpleImageListener implements ImageReader.OnImageAvailableListener {
+        // Signals when a new image is available.
         private final ConditionVariable imageAvailable = new ConditionVariable();
+
+        // Protects handoffImage and shouldHandoff. Waiters wait on this lock to be notified when
+        // the handoffImage is available.
+        private final Object handoffLock = new Object();
+        // true when a thread is waiting to receive the next image in handoffImage.
+        private boolean shouldHandoff = false;
+        private Image handoffImage = null;
+
         @Override
         public void onImageAvailable(ImageReader reader) {
             if (mReader != reader) {
@@ -2098,7 +2375,38 @@ public class ImageReaderTest extends Camera2AndroidTestCase {
             }
 
             if (VERBOSE) Log.v(TAG, "new image available");
-            imageAvailable.open();
+
+            synchronized (handoffLock) {
+                if (!shouldHandoff) {
+                    if (VERBOSE) { Log.v(TAG, "new image available: no waiter active, signaling"); }
+                    imageAvailable.open();
+                    return;
+                }
+
+                // If the waiter is active, we need to handoff the image to the waiter.
+                try {
+                    Image image = reader.acquireNextImage();
+                    if (VERBOSE) Log.v(TAG, "new image available: handoff");
+
+                    if (image == null) {
+                        if (VERBOSE) { Log.v(TAG, "handoff: no image available"); }
+                        return;
+                    }
+
+
+                    if (handoffImage != null) {
+                        if (VERBOSE) Log.v(TAG, "handoff: closing previous image " + handoffImage);
+                        handoffImage.close();
+                    }
+
+                    if (VERBOSE) Log.v(TAG, "handoff: handing off image " + image);
+                    handoffImage = image;
+                    handoffLock.notifyAll();
+                } catch (IllegalStateException e) {
+                    // Expected if reader is closed
+                    if (VERBOSE) Log.v(TAG, "Error acquiring next image", e);
+                }
+            }
         }
 
         public void waitForAnyImageAvailable(long timeout) {
@@ -2109,7 +2417,79 @@ public class ImageReaderTest extends Camera2AndroidTestCase {
             }
         }
 
+        boolean waitForImageAvailableNoThrow(long timeout) {
+            if (imageAvailable.block(timeout)) {
+                imageAvailable.close();
+                return true;
+            }
+            return false;
+        }
+
+        /**
+         * Get the next image from the ImageReader.
+         *
+         * @param timeoutMs The timeout in milliseconds to wait for the next image.
+         * @return The next image. or fails if the timeout is reached.
+         */
+        public Image getNextImage(long timeoutMs) {
+            synchronized (handoffLock) {
+                shouldHandoff = true;
+                try {
+                    // Close the condition variable to prevent mistriggering
+                    // waitForAnyImageAvailable.
+                    imageAvailable.close();
+                    // Quick check in case the onImageAvailable callback came in before this method
+                    // was called.
+                    Image image = mReader.acquireNextImage();
+                    if (image != null) {
+                        if (VERBOSE) {
+                            Log.v(TAG, "getNextImage: ImageReader returned an image immediately.");
+                        }
+                        return image;
+                    }
+
+                    long currentTime = SystemClock.uptimeMillis();
+                    long endTime = currentTime + timeoutMs;
+                    while (currentTime < endTime && handoffImage == null) {
+                        // Object.wait(0) waits indefinitely, so we defensively wait for at least
+                        // 1ms.
+                        handoffLock.wait(Math.max(1, endTime - currentTime));
+                        currentTime = SystemClock.uptimeMillis();
+                    }
+
+                    if (handoffImage == null) {
+                        fail("getNextImage: timed out after " + timeoutMs + "ms");
+                        return null;
+                    }
+
+                    if (VERBOSE) {
+                        Log.v(TAG, "getNextImage: fetched image " + handoffImage +
+                                " from handoff queue");
+                    }
+
+                    Image ret = this.handoffImage;
+                    handoffImage = null;
+                    return ret;
+                } catch (InterruptedException e) {
+                    fail("interrupted while waiting for image");
+                    return null;
+                } finally {
+                    if (handoffImage != null) {
+                        handoffImage.close();
+                        handoffImage = null;
+                    }
+                    shouldHandoff = false;
+                }
+            }
+        }
+
         public void closePendingImages() {
+            synchronized (handoffLock) {
+                if (handoffImage != null) {
+                    handoffImage.close();
+                }
+                handoffImage = null;
+            }
             Image image = mReader.acquireLatestImage();
             if (image != null) {
                 image.close();
@@ -2131,8 +2511,8 @@ public class ImageReaderTest extends Camera2AndroidTestCase {
         while (numImageVerified < captureCount) {
             assertNotNull("Image listener is null", mListener);
             if (VERBOSE) Log.v(TAG, "Waiting for an Image");
-            mListener.waitForAnyImageAvailable(CAPTURE_WAIT_TIMEOUT_MS);
             if (repeating) {
+                mListener.waitForAnyImageAvailable(CAPTURE_WAIT_TIMEOUT_MS);
                 /**
                  * Acquire the latest image in case the validation is slower than
                  * the image producing rate.
@@ -2148,7 +2528,7 @@ public class ImageReaderTest extends Camera2AndroidTestCase {
                     continue;
                 }
             } else {
-                img = mReader.acquireNextImage();
+                img = mListener.getNextImage(CAPTURE_WAIT_TIMEOUT_MS);
             }
             assertNotNull("Unable to acquire the latest image", img);
             if (VERBOSE) Log.v(TAG, "Got the latest image");
@@ -2182,15 +2562,15 @@ public class ImageReaderTest extends Camera2AndroidTestCase {
         assertNotNull("Image listener is null", mListener);
         while (numImageVerified < captureCount) {
             if (VERBOSE) Log.v(TAG, "Waiting for an Image");
-            mListener.waitForAnyImageAvailable(CAPTURE_WAIT_TIMEOUT_MS);
             if (repeating) {
+                mListener.waitForAnyImageAvailable(CAPTURE_WAIT_TIMEOUT_MS);
                 img = mReader.acquireNextImage();
                 if (img == null && retryCount < MAX_RETRY_COUNT) {
                     retryCount++;
                     continue;
                 }
             } else {
-                img = mReader.acquireNextImage();
+                img = mListener.getNextImage(CAPTURE_WAIT_TIMEOUT_MS);
             }
             assertNotNull("Unable to acquire the latest image", img);
             if (VERBOSE) {

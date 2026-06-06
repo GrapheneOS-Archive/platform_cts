@@ -65,6 +65,7 @@ public class DeviceAdminUninstallTestActivity extends PassFailButtons.Activity i
     private boolean mAdminActivated;
     private boolean mAdminRemoved;
     private ComponentName mAdmin;
+    private boolean mReceiverRegistered;
     private final BroadcastReceiver mPackageAddedListener = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
@@ -105,6 +106,7 @@ public class DeviceAdminUninstallTestActivity extends PassFailButtons.Activity i
             final IntentFilter packageAddedFilter = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
             packageAddedFilter.addDataScheme("package");
             registerReceiver(mPackageAddedListener, packageAddedFilter);
+            mReceiverRegistered = true;
         }
 
         mEnableStatus = findViewById(R.id.enable_admin_status);
@@ -116,11 +118,28 @@ public class DeviceAdminUninstallTestActivity extends PassFailButtons.Activity i
         mUninstallAdminButton.setOnClickListener(this);
     }
 
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        unregisterPackageAddedReceiver();
+    }
+
+    private void unregisterPackageAddedReceiver() {
+        if (mReceiverRegistered) {
+            try {
+                unregisterReceiver(mPackageAddedListener);
+            } catch (IllegalArgumentException e) {
+                Log.w(TAG, "Failed to unregister mPackageAddedListener", e);
+            }
+            mReceiverRegistered = false;
+        }
+    }
+
     private void onAdminPackageInstalled() {
         Log.d(TAG, "onAdminPackageInstalled()");
         mAdminInstalled = true;
         updateWidgets();
-        unregisterReceiver(mPackageAddedListener);
+        unregisterPackageAddedReceiver();
     }
 
     private boolean isPackageInstalled(String packageName) {

@@ -16,30 +16,33 @@
 
 package android.app.cts;
 
-import static android.content.Context.ACTIVITY_SERVICE;
-
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.fail;
 
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.ActivityManager.RecentTaskInfo;
 import android.app.ActivityManager.TaskDescription;
+import android.app.Flags;
 import android.app.stubs.MockActivity;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.drawable.Icon;
 import android.os.SystemClock;
 import android.platform.test.annotations.Presubmit;
 
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import androidx.test.rule.ActivityTestRule;
 import androidx.test.runner.AndroidJUnit4;
 
+import com.android.compatibility.common.util.ApiTest;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -55,6 +58,10 @@ public class TaskDescriptionTest {
     private static final int NULL_COLOR = 0;
     private static final int WAIT_TIMEOUT_MS = 1000;
     private static final int WAIT_RETRIES = 5;
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule =
+            DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Rule
     public ActivityTestRule<MockActivity> mTaskDescriptionActivity =
@@ -109,63 +116,175 @@ public class TaskDescriptionTest {
                 .setNavigationBarColor(TEST_COLOR)
                 .build();
         activity.setTaskDescription(td);
-        assertTaskDescription(activity, TEST_LABEL, TEST_RES_DATA, null, TEST_COLOR, TEST_COLOR,
-                TEST_COLOR, TEST_COLOR);
+        assertTaskDescription(
+                activity,
+                TEST_LABEL,
+                TEST_RES_DATA,
+                null,
+                TEST_NO_DATA,
+                TEST_COLOR,
+                TEST_COLOR,
+                TEST_COLOR,
+                TEST_COLOR);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DYNAMIC_ICONS_AND_BADGING)
+    @ApiTest(apis = {"android.app.ActivityManager.TaskDescription.Builder#setIcon"})
+    public void testIconBuilder() {
+        final Activity activity = mTaskDescriptionActivity.launchActivity(null);
+        final Icon icon = Icon.createWithResource(activity, TEST_RES_DATA);
+        final TaskDescription td = new TaskDescription.Builder()
+                .setLabel(TEST_LABEL)
+                .setIcon(icon)
+                .setPrimaryColor(TEST_COLOR)
+                .setBackgroundColor(TEST_COLOR)
+                .setStatusBarColor(TEST_COLOR)
+                .setNavigationBarColor(TEST_COLOR)
+                .build();
+        activity.setTaskDescription(td);
+        assertTaskDescription(
+                activity,
+                TEST_LABEL,
+                TEST_RES_DATA,
+                null,
+                TEST_NO_DATA,
+                TEST_COLOR,
+                TEST_COLOR,
+                TEST_COLOR,
+                TEST_COLOR);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DYNAMIC_ICONS_AND_BADGING)
+    @ApiTest(
+            apis = {
+                "android.app.ActivityManager.TaskDescription.Builder#setBadge",
+                "android.app.ActivityManager.TaskDescription#getBadge"
+            })
+    public void testBadgeBuilder() {
+        final Activity activity = mTaskDescriptionActivity.launchActivity(null);
+        final Icon icon = Icon.createWithResource(activity, TEST_RES_DATA);
+        final TaskDescription td = new TaskDescription.Builder()
+                .setLabel(TEST_LABEL)
+                .setBadge(icon)
+                .setPrimaryColor(TEST_COLOR)
+                .setBackgroundColor(TEST_COLOR)
+                .setStatusBarColor(TEST_COLOR)
+                .setNavigationBarColor(TEST_COLOR)
+                .build();
+        activity.setTaskDescription(td);
+        assertTaskDescription(
+                activity,
+                TEST_LABEL,
+                TEST_NO_DATA,
+                null,
+                TEST_RES_DATA,
+                TEST_COLOR,
+                TEST_COLOR,
+                TEST_COLOR,
+                TEST_COLOR);
     }
 
     private void assertTaskDescription(Activity activity, String label, int resId, Bitmap bitmap) {
-        assertTaskDescription(activity, label, resId, bitmap, NULL_COLOR, NULL_COLOR, NULL_COLOR,
+        assertTaskDescription(
+                activity,
+                label,
+                resId,
+                bitmap,
+                TEST_NO_DATA,
+                NULL_COLOR,
+                NULL_COLOR,
+                NULL_COLOR,
                 NULL_COLOR);
     }
 
-    private void assertTaskDescription(Activity activity, String label, int resId, Bitmap bitmap,
-            int primaryColor, int backgroundColor, int statusBarColor, int navigationBarColor) {
-        final ActivityManager am = (ActivityManager) activity.getSystemService(ACTIVITY_SERVICE);
-        List<RecentTaskInfo> recentsTasks = am.getRecentTasks(1 /* maxNum */, 0 /* flags */);
-        if (!recentsTasks.isEmpty()) {
-            final RecentTaskInfo info = recentsTasks.get(0);
-            if (activity.getTaskId() == info.id) {
-                final TaskDescription td = info.taskDescription;
-                assertNotNull(td);
-                if (bitmap != null) {
-                    // TaskPersister at the worst case scenario waits 3 secs (PRE_TASK_DELAY_MS) to
-                    // write the image to disk if its write time has ended
-                    waitFor("TaskDescription's icon is null", () -> td.getIcon() != null);
-                    waitFor("TaskDescription's icon filename is null",
-                            () -> td.getIconFilename() != null);
-                } else {
-                    waitFor("TaskDescription's icon is not null", () -> td.getIcon() == null);
-                    waitFor("TaskDescription's icon filename is not null",
-                            () -> td.getIconFilename() == null);
-                }
-
-                assertEquals(resId, td.getIconResource());
-                assertEquals(label, td.getLabel());
-                if (primaryColor != NULL_COLOR) {
-                    assertEquals(primaryColor, td.getPrimaryColor());
-                }
-                if (backgroundColor != NULL_COLOR) {
-                    assertEquals(backgroundColor, td.getBackgroundColor());
-                }
-                if (statusBarColor != NULL_COLOR) {
-                    assertEquals(statusBarColor, td.getStatusBarColor());
-                }
-                if (navigationBarColor != NULL_COLOR) {
-                    assertEquals(navigationBarColor, td.getNavigationBarColor());
-                }
-                return;
+    private void assertTaskDescription(
+            Activity activity,
+            String label,
+            int resId,
+            Bitmap bitmap,
+            int badgeResId,
+            int primaryColor,
+            int backgroundColor,
+            int statusBarColor,
+            int navigationBarColor) {
+        final String[] lastError = { null };
+        final ActivityManager am = activity.getSystemService(ActivityManager.class);
+        waitFor(() -> {
+            final List<RecentTaskInfo> recentsTasks =
+                    am.getRecentTasks(1 /* maxNum */, 0 /* flags */);
+            if (recentsTasks.isEmpty()) {
+                fail("Recent tasks list is empty");
             }
-        }
-        fail("Did not find activity (id=" + activity.getTaskId() + ") in recent tasks list");
+            final int taskId = activity.getTaskId();
+            final RecentTaskInfo info = recentsTasks.get(0);
+            if (taskId != info.taskId) {
+                fail(info.taskId + " does not match expected Activity taskId=" + taskId);
+            }
+            final TaskDescription td = info.taskDescription;
+            if (td == null) {
+                lastError[0] = "TaskDescription is null for task " + taskId;
+                return false;
+            }
+            lastError[0] = checkTaskDescription(td, label, resId, bitmap, badgeResId,
+                    primaryColor, backgroundColor, statusBarColor, navigationBarColor);
+            return lastError[0] == null;
+        }, lastError);
     }
 
-    private void waitFor(String message, BooleanSupplier waitCondition) {
+    /** Returns an error message if an unexpected attribute is found; otherwise, returns null. */
+    private String checkTaskDescription(TaskDescription td, String label, int resId, Bitmap bitmap,
+            int badgeResId, int primaryColor, int backgroundColor, int statusBarColor,
+            int navigationBarColor) {
+        if (bitmap != null) {
+            if (td.getIcon() == null) return "Icon is null";
+            if (td.getIconFilename() == null) return "Icon filename is null";
+        } else {
+            if (td.getIcon() != null) return "Icon should be null";
+            if (td.getIconFilename() != null) return "Icon filename should be null";
+        }
+        if (badgeResId != TEST_NO_DATA) {
+            final Icon badge = td.getBadge();
+            if (badge == null) return "Badge is null";
+            if (badgeResId != badge.getResId()) {
+                return "Badge resId mismatch: expected " + badgeResId
+                        + " but was " + badge.getResId();
+            }
+        }
+        if (!Objects.equals(label, td.getLabel())) {
+            return "Label mismatch: expected [" + label + "] but was [" + td.getLabel() + "]";
+        }
+        if (resId != td.getIconResource()) {
+            return "IconResource mismatch: expected " + resId + " but was " + td.getIconResource();
+        }
+        if (primaryColor != NULL_COLOR && primaryColor != td.getPrimaryColor()) {
+            return "PrimaryColor mismatch: expected " + Integer.toHexString(primaryColor)
+                    + " but was " + Integer.toHexString(td.getPrimaryColor());
+        }
+        if (backgroundColor != NULL_COLOR && backgroundColor != td.getBackgroundColor()) {
+            return "BackgroundColor mismatch: expected " + Integer.toHexString(backgroundColor)
+                    + " but was " + Integer.toHexString(td.getBackgroundColor());
+        }
+        if (statusBarColor != NULL_COLOR && statusBarColor != td.getStatusBarColor()) {
+            return "StatusBarColor mismatch: expected " + Integer.toHexString(statusBarColor)
+                    + " but was " + Integer.toHexString(td.getStatusBarColor());
+        }
+        if (navigationBarColor != NULL_COLOR && navigationBarColor != td.getNavigationBarColor()) {
+            return "NavigationBarColor mismatch: expected "
+                    + Integer.toHexString(navigationBarColor)
+                    + " but was " + Integer.toHexString(td.getNavigationBarColor());
+        }
+        return null;
+    }
+
+    private void waitFor(BooleanSupplier waitCondition, String[] error) {
         for (int retry = 0; retry < WAIT_RETRIES; retry++) {
             if (waitCondition.getAsBoolean()) {
                 return;
             }
             SystemClock.sleep(WAIT_TIMEOUT_MS);
         }
-        fail(message);
+        fail("TaskDescription verification failed: " + error[0]);
     }
 }

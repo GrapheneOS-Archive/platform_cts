@@ -16,11 +16,11 @@
 
 package android.mediapc.cts;
 
-import static android.mediapc.cts.CodecTestBase.codecFilter;
-import static android.mediapc.cts.CodecTestBase.codecPrefix;
-import static android.mediapc.cts.CodecTestBase.mediaTypePrefix;
-import static android.mediapc.cts.CodecTestBase.selectCodecs;
-import static android.mediapc.cts.CodecTestBase.selectHardwareCodecs;
+import static android.mediav2.common.cts.CodecTestBase.codecFilter;
+import static android.mediav2.common.cts.CodecTestBase.codecPrefix;
+import static android.mediav2.common.cts.CodecTestBase.mediaTypePrefix;
+import static android.mediav2.common.cts.CodecTestBase.selectCodecs;
+import static android.mediav2.common.cts.CodecTestBase.selectHardwareCodecs;
 
 import static org.junit.Assert.assertTrue;
 
@@ -131,7 +131,7 @@ public class FrameDropTestBase {
         if (listOfAacDecoders.isEmpty()) {
             return false;
         }
-        AAC_DECODER_NAME = listOfAacDecoders.getFirst();
+        AAC_DECODER_NAME = listOfAacDecoders.get(0);
         return true;
     }
 
@@ -140,7 +140,7 @@ public class FrameDropTestBase {
         if (listOfAvcHwEncoders.isEmpty()) {
             return false;
         }
-        AVC_ENCODER_NAME = listOfAvcHwEncoders.getFirst();
+        AVC_ENCODER_NAME = listOfAvcHwEncoders.get(0);
         return true;
     }
 
@@ -149,7 +149,7 @@ public class FrameDropTestBase {
         if (listOfAvcHwDecoders.isEmpty()) {
             return false;
         }
-        AVC_DECODER_NAME = listOfAvcHwDecoders.getFirst();
+        AVC_DECODER_NAME = listOfAvcHwDecoders.get(0);
         return true;
     }
 
@@ -165,9 +165,9 @@ public class FrameDropTestBase {
                             "Test requires h/w avc encoder",
                             FrameDropTestBase::initHwAvcDecoderName),
                     Precondition.create(
-                            "The device doesn't support running at least four 1920x1080 avc"
-                                    + " instances concurrently",
-                            Utils.MEETS_AVC_CODEC_PRECONDITIONS));
+                            "The device doesn't support running the required concurrent avc"
+                                    + " instances according to MPC",
+                            Utils.meetsAvcCodecPreconditions()));
 
     @Rule(order = 2)
     public ActivityTestRule<TestActivity> mActivityRule =

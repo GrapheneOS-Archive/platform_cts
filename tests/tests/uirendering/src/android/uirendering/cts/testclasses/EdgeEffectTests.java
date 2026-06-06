@@ -684,7 +684,8 @@ public class EdgeEffectTests extends ActivityTestBase {
      */
     private void sleepAnimationTime(long durationMillis) {
         AnimationUtils.lockAnimationClock(
-                AnimationUtils.currentAnimationTimeMillis() + durationMillis);
+                (AnimationUtils.currentAnimationTimeMillis() + durationMillis) * 1000000,
+                /*120Hz*/8333333);
     }
 
     private interface StretchVerifier {

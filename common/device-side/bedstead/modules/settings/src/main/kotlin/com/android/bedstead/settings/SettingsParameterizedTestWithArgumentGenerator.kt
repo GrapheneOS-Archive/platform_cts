@@ -20,15 +20,20 @@ import android.service.settings.preferences.SettingsPreferenceMetadata
 import com.android.bedstead.harrier.BedsteadServiceLocator
 import com.android.bedstead.harrier.FrameworkMethodWithParameter
 import com.android.bedstead.harrier.ParameterizedTestWithArgumentGenerator
+import com.android.bedstead.nene.types.OptionalBoolean
 import com.android.bedstead.settings.SettingsPreferenceMetadataParameter.Companion.PREFERENCE_FILTER_LAUNCH_INTENT_NOT_NULL
 import com.android.bedstead.settings.SettingsPreferenceMetadataParameter.Companion.PREFERENCE_FILTER_READ_PERMISSIONS_NOT_EMPTY
 import com.android.bedstead.settings.SettingsPreferenceMetadataParameter.Companion.PREFERENCE_FILTER_WRITE_PERMISSIONS_NOT_EMPTY
+import com.android.bedstead.settings.appfunctions.AppFunctionsComponent
+import com.android.bedstead.settings.appfunctions.DeviceStateItemMetadataParameter
+import com.android.bedstead.settings.appfunctions.DeviceStateItemsParameter
+import com.android.bedstead.settings.appfunctions.DeviceStateMetadataParameter
+import com.android.bedstead.settings.appfunctions.PerScreenDeviceStatesParameter
 import org.junit.runners.model.FrameworkMethod
 
 /**
  * [ParameterizedTestWithArgumentGenerator] for bedstead-settings
  */
-@Suppress("unused")
 class SettingsParameterizedTestWithArgumentGenerator(
     locator: BedsteadServiceLocator
 ) : ParameterizedTestWithArgumentGenerator {
@@ -39,22 +44,51 @@ class SettingsParameterizedTestWithArgumentGenerator(
         frameworkMethod: FrameworkMethod,
         annotation: Annotation
     ): List<FrameworkMethod> {
-        return if (annotation is SettingsPreferenceMetadataParameter) {
-            annotation.logic(frameworkMethod)
-        } else {
-            super.handleFrameworkMethod(frameworkMethod, annotation)
+        return when (annotation) {
+            is SettingsPreferenceMetadataParameter -> annotation.logic(frameworkMethod)
+            is PerScreenDeviceStatesParameter -> AppFunctionsComponent
+                .handlePerScreenDeviceStatesParameter(
+                    annotation,
+                    frameworkMethod
+                )
+            is DeviceStateItemsParameter -> AppFunctionsComponent
+                .handleDeviceStateItemsParameter(
+                    annotation,
+                    frameworkMethod
+                )
+            is DeviceStateItemMetadataParameter -> AppFunctionsComponent
+                .handleDeviceStateItemMetadataParameter(
+                    annotation,
+                    frameworkMethod
+                )
+            is DeviceStateMetadataParameter -> AppFunctionsComponent
+                .handleDeviceStateMetadataParameter(
+                    annotation,
+                    frameworkMethod
+                )
+            else -> super.handleFrameworkMethod(frameworkMethod, annotation)
         }
     }
 
     private fun SettingsPreferenceMetadataParameter.logic(
         frameworkMethod: FrameworkMethod
     ): List<FrameworkMethod> = clientComponent.allMetadata(packageName)
+        .applyKeysFilter(keys)
         .applyWriteSensitivityFilter(writeSensitivity)
+        .applyIsWritableFilter(isWritable)
         .applyOtherFilters(otherFilters)
         .applySkipUnsupportedPreferences(skipUnsupportedPreferences)
         .map { metadata ->
             FrameworkMethodWithParameter(frameworkMethod, metadata, metadata.nameWithKeys())
         }
+
+    private fun List<SettingsPreferenceMetadata>.applyKeysFilter(
+        keys: Array<String>
+    ): List<SettingsPreferenceMetadata> = if (keys.isEmpty()) {
+        this
+    } else {
+        filter { keys.contains(it.toString()) }
+    }
 
     private fun List<SettingsPreferenceMetadata>.applyWriteSensitivityFilter(
         writeSensitivity: IntArray
@@ -65,6 +99,18 @@ class SettingsParameterizedTestWithArgumentGenerator(
             }
         }
         return this
+    }
+
+    private fun List<SettingsPreferenceMetadata>.applyIsWritableFilter(
+        isWritable: OptionalBoolean
+    ): List<SettingsPreferenceMetadata> {
+        return if (isWritable == OptionalBoolean.ANY) {
+            this
+        } else {
+            filter {
+                it.isWritable == isWritable.toBoolean()
+            }
+        }
     }
 
     private fun List<SettingsPreferenceMetadata>.applyOtherFilters(

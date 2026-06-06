@@ -15,21 +15,30 @@
  */
 package android.hardware.input.cts.tests.virtualdevices
 
+import android.annotation.SuppressLint
 import android.graphics.Point
+import android.hardware.input.InputManager
 import android.hardware.input.VirtualTouchEvent
 import android.hardware.input.VirtualTouchscreen
 import android.hardware.input.cts.virtualcreators.VirtualInputDeviceCreator
 import android.hardware.input.cts.virtualcreators.VirtualInputEventCreator
+import android.platform.test.annotations.RequiresFlagsEnabled
+import android.view.Choreographer
 import android.view.InputDevice
 import android.view.InputEvent
 import android.view.MotionEvent
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import junitparams.JUnitParamsRunner
+import junitparams.Parameters
 import org.junit.Test
 import org.junit.runner.RunWith
 
+@SuppressLint("MissingCheckFlagsRule") // TODO: b/463342925 - remove once fixed
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(JUnitParamsRunner::class)
 class VirtualTouchscreenTest : VirtualDeviceTestCase() {
     private lateinit var mVirtualTouchscreen: VirtualTouchscreen
 
@@ -40,7 +49,8 @@ class VirtualTouchscreenTest : VirtualDeviceTestCase() {
     }
 
     @Test
-    fun sendTouchEvent() {
+    @Parameters(method = "allFinalActions")
+    fun sendTouchEvents_withFinalAction(finalAction: Int) {
         val inputSize = 1f
         // Convert the input axis size to its equivalent fraction of the total screen.
         val computedSize = (inputSize /
@@ -58,7 +68,7 @@ class VirtualTouchscreenTest : VirtualDeviceTestCase() {
             .setToolType(VirtualTouchEvent.TOOL_TYPE_FINGER)
 
         // Down event
-        mVirtualTouchscreen.sendTouchEvent(
+        sendTouchEventOnNextFrame(
             builder
                 .setAction(VirtualTouchEvent.ACTION_DOWN)
                 .setX(point.x.toFloat())
@@ -90,7 +100,7 @@ class VirtualTouchscreenTest : VirtualDeviceTestCase() {
             builder.setX((point.x + i).toFloat())
                 .setY((point.y + i).toFloat())
                 .setPressure(255f)
-            mVirtualTouchscreen.sendTouchEvent(builder.build())
+            sendTouchEventOnNextFrame(builder.build())
             expectedEvents.add(
                 VirtualInputEventCreator.createTouchscreenEvent(
                     MotionEvent.ACTION_MOVE,
@@ -103,16 +113,23 @@ class VirtualTouchscreenTest : VirtualDeviceTestCase() {
             )
         }
 
-        mVirtualTouchscreen.sendTouchEvent(
+        sendTouchEventOnNextFrame(
             builder
-                .setAction(VirtualTouchEvent.ACTION_UP)
+                .setAction(finalAction)
+                .setToolType(
+                    if (finalAction == MotionEvent.ACTION_UP) {
+                        VirtualTouchEvent.TOOL_TYPE_FINGER
+                    } else {
+                        VirtualTouchEvent.TOOL_TYPE_PALM
+                    }
+                )
                 .setX((point.x + moveEventCount).toFloat())
                 .setY((point.y + moveEventCount).toFloat())
                 .build()
         )
         expectedEvents.add(
             VirtualInputEventCreator.createTouchscreenEvent(
-                MotionEvent.ACTION_UP,
+                finalAction,
                 (point.x + moveEventCount).toFloat(),
                 (point.y + moveEventCount).toFloat(),
                 pressure = 1f,
@@ -122,6 +139,12 @@ class VirtualTouchscreenTest : VirtualDeviceTestCase() {
         )
 
         verifyEvents(expectedEvents)
+    }
+
+    @Test
+    fun sendTouchEvents_afterCancelledMotion() {
+        sendTouchEvents_withFinalAction(MotionEvent.ACTION_CANCEL)
+        sendTouchEvents_withFinalAction(MotionEvent.ACTION_UP)
     }
 
     @Test
@@ -165,8 +188,21 @@ class VirtualTouchscreenTest : VirtualDeviceTestCase() {
         )
     }
 
+    @Test
+    @RequiresFlagsEnabled(com.android.hardware.input.Flags.FLAG_CREATE_VIRTUAL_KEYBOARD_API)
+    fun hasAssociatedDisplayId() {
+        val inputManager: InputManager =
+            mInstrumentation.context.getSystemService(InputManager::class.java)
+        val touchScreenId: Int = mVirtualTouchscreen.inputDeviceId
+        assertThat(inputManager.inputDeviceIds.asList()).contains(touchScreenId)
+
+        val inputDevice: InputDevice = inputManager.getInputDevice(touchScreenId)!!
+        assertThat(inputDevice.name).isEqualTo(DEVICE_NAME)
+        assertThat(inputDevice.associatedDisplayId).isEqualTo(mVirtualDisplay.display.displayId)
+    }
+
     private fun sendHoverEvent(action: Int, x: Float, y: Float) {
-        mVirtualTouchscreen.sendTouchEvent(
+        sendTouchEventOnNextFrame(
             VirtualTouchEvent.Builder()
                 .setAction(action)
                 .setPointerId(1)
@@ -187,6 +223,34 @@ class VirtualTouchscreenTest : VirtualDeviceTestCase() {
             size = 0f,
             axisSize = 0f
         )
+    }
+
+    private fun allFinalActions(): Array<Int> = arrayOf(
+        MotionEvent.ACTION_UP,
+        MotionEvent.ACTION_CANCEL,
+    )
+
+    /**
+     * Send a VirtualTouchEvent and block until it is dispatched on the next display frame.
+     *
+     * To prevent the batching of input events, we ensure that events are sent only once per frame.
+     * This is done by using Choreographer.postFrameCallback, which hooks into the display's vsync
+     * cycle. The Choreographer inherently guarantees that all callbacks posted from outside a frame
+     * (or during a frame callback but for the next frame phase) will not execute until the *next*
+     * VSync. Thus, blocking on this callback guarantees exactly one event per frame.
+     *
+     * Even though we are sending 1 event per frame, device slowness may still cause events to be
+     * batched (and maybe even resampled) when they are delivered to the app.
+     */
+    private fun sendTouchEventOnNextFrame(event: VirtualTouchEvent) {
+        val latch = CountDownLatch(1)
+        mInstrumentation.runOnMainSync {
+            Choreographer.getInstance().postFrameCallback {
+                mVirtualTouchscreen.sendTouchEvent(event)
+                latch.countDown()
+            }
+        }
+        assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue()
     }
 
     companion object {

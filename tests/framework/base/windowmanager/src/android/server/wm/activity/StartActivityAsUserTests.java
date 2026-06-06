@@ -22,7 +22,9 @@ import static com.android.compatibility.common.util.ShellUtils.runShellCommand;
 import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.app.ActivityOptions;
@@ -60,6 +62,7 @@ public class StartActivityAsUserTests extends ActivityManagerTestBase {
     private static final boolean SUPPORTS_MULTIPLE_USERS = UserManager.supportsMultipleUsers();
 
     private static int sSecondUserId;
+    private static String sCreateUserOptions;
 
     private static final String TAG = StartActivityAsUserTests.class.getSimpleName();
 
@@ -70,20 +73,41 @@ public class StartActivityAsUserTests extends ActivityManagerTestBase {
         }
 
         final Context context = InstrumentationRegistry.getInstrumentation().getContext();
-        // Create a CLONE profile to start a new activity as. On Automotive devices, CLONE profiles
-        // are not supported, thus create a FULL secondary user instead.
-        final String createUserOptions =
-                FeatureUtil.isAutomotive()
+        final UserManager userManager = context.getSystemService(UserManager.class);
+
+        if (FeatureUtil.isAutomotive()) {
+            if (userManager.isVisibleBackgroundUsersSupported()) {
+                return;
+            }
+        }
+
+        // Check if CLONE profile is supported.
+        // Since isUserTypeSupported requires MANAGE_USERS or CREATE_USERS, we run it with shell
+        // identity.
+        final boolean supportsClone =
+                runWithShellPermissionIdentity(
+                        () -> userManager.isUserTypeSupported(UserManager.USER_TYPE_PROFILE_CLONE));
+
+        // Create a CLONE profile if supported and not automotive. Otherwise create a SECONDARY
+        // user.
+        sCreateUserOptions =
+                (FeatureUtil.isAutomotive() || !supportsClone)
                         ? "--user-type android.os.usertype.full.SECONDARY"
                         : "--user-type android.os.usertype.profile.CLONE --profileOf "
                                 + context.getUserId();
 
-        final String output = runShellCommand("pm create-user " + createUserOptions + " user2");
+        final String output = runShellCommand("pm create-user " + sCreateUserOptions + " user2");
 
         try {
             sSecondUserId = Integer.parseInt(output.substring(output.lastIndexOf(" ")).trim());
         } catch (StringIndexOutOfBoundsException |  NumberFormatException e) {
-            Log.e(TAG, "Failed to create user of type android.os.usertype.profile.CLONE");
+            Log.e(
+                    TAG,
+                    "Failed to create user with options: "
+                            + sCreateUserOptions
+                            + ", output: "
+                            + output,
+                    e);
         }
 
         if (sSecondUserId == 0) {
@@ -108,7 +132,18 @@ public class StartActivityAsUserTests extends ActivityManagerTestBase {
     @Before
     public void checkMultipleUsersNotSupportedOrSecondUserCreated() {
         assumeTrue(SUPPORTS_MULTIPLE_USERS);
-        assertThat(sSecondUserId).isNotEqualTo(0);
+        if (FeatureUtil.isAutomotive()) {
+            UserManager userManager = mContext.getSystemService(UserManager.class);
+            // These tests that involve a secondary user that is neither the current user
+            // nor a visible background user are not applicable in Automotive Multi User
+            // on Multi Display configuration.
+            assumeFalse(
+                    "Test not supported on Automotive with visible background users",
+                    userManager.isVisibleBackgroundUsersSupported());
+        }
+        assertWithMessage("ID of user created with options: %s", sCreateUserOptions)
+                .that(sSecondUserId)
+                .isNotEqualTo(0);
     }
 
     @Test

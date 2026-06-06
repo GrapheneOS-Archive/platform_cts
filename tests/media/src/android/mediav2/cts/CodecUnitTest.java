@@ -17,10 +17,7 @@
 package android.mediav2.cts;
 
 import static android.media.MediaCodecInfo.CodecCapabilities.FEATURE_MultipleFrames;
-import static android.media.codec.Flags.FLAG_LARGE_AUDIO_FRAME_FINISH;
 import static android.media.codec.Flags.FLAG_NUM_INPUT_SLOTS;
-
-import static com.android.media.codec.flags.Flags.FLAG_LARGE_AUDIO_FRAME;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -39,6 +36,8 @@ import android.mediav2.common.cts.CodecTestBase;
 import android.os.Build;
 import android.os.Bundle;
 import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 import android.util.Pair;
 
@@ -71,7 +70,7 @@ public class CodecUnitTest {
     @SmallTest
     // Following tests were added in Android R and are not limited to c2.android.* codecs.
     // Hence limit the tests to Android R and above and also annotate as FrameworkSpecificTest
-    @SdkSuppress(minSdkVersion = 30)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.R)
     @FrameworkSpecificTest
     public static class TestApi extends CodecTestBase {
         private final CodecDecoderBlockModelTestBase.LinearBlockWrapper
@@ -81,6 +80,10 @@ public class CodecUnitTest {
 
         @Rule
         public Timeout timeout = new Timeout(PER_TEST_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+
+        @Rule
+        public final CheckFlagsRule mCheckFlagsRule =
+                DeviceFlagsValueProvider.createCheckFlagsRule();
 
         @After
         public void hasSeenError() {
@@ -2048,9 +2051,7 @@ public class CodecUnitTest {
             mCodec.release();
         }
 
-        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-                codeName = "VanillaIceCream")
-        @RequiresFlagsEnabled({FLAG_LARGE_AUDIO_FRAME, FLAG_LARGE_AUDIO_FRAME_FINISH})
+        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @ApiTest(apis = {"android.media.MediaCodec#queueInputBuffers"})
         @Test
         public void testQueueInputBuffersInUnInitState() throws IOException {
@@ -2069,9 +2070,7 @@ public class CodecUnitTest {
             mCodec.release();
         }
 
-        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-                codeName = "VanillaIceCream")
-        @RequiresFlagsEnabled({FLAG_LARGE_AUDIO_FRAME, FLAG_LARGE_AUDIO_FRAME_FINISH})
+        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @ApiTest(apis = {"android.media.MediaCodec#queueInputBuffers"})
         @Test
         public void testQueueInputBuffersInInitState() throws IOException {
@@ -2089,9 +2088,7 @@ public class CodecUnitTest {
             mCodec.release();
         }
 
-        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-                codeName = "VanillaIceCream")
-        @RequiresFlagsEnabled({FLAG_LARGE_AUDIO_FRAME, FLAG_LARGE_AUDIO_FRAME_FINISH})
+        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @ApiTest(apis = {"android.media.MediaCodec#queueInputBuffers"})
         @Test
         public void testQueueInputBuffersWithBadIndex() throws IOException {
@@ -2118,9 +2115,7 @@ public class CodecUnitTest {
             mCodec.release();
         }
 
-        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-                codeName = "VanillaIceCream")
-        @RequiresFlagsEnabled({FLAG_LARGE_AUDIO_FRAME, FLAG_LARGE_AUDIO_FRAME_FINISH})
+        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @ApiTest(apis = {"android.media.MediaCodec#queueInputBuffers"})
         @Test
         public void testQueueInputBuffersWithNullInfos() throws IOException, InterruptedException {
@@ -2146,9 +2141,7 @@ public class CodecUnitTest {
             mCodec.release();
         }
 
-        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-                codeName = "VanillaIceCream")
-        @RequiresFlagsEnabled({FLAG_LARGE_AUDIO_FRAME, FLAG_LARGE_AUDIO_FRAME_FINISH})
+        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @ApiTest(apis = {"android.media.MediaCodec#queueInputBuffers"})
         @Test
         public void testQueueInputBuffersWithNullInfo() throws IOException, InterruptedException {
@@ -2185,9 +2178,7 @@ public class CodecUnitTest {
             mCodec.release();
         }
 
-        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-                codeName = "VanillaIceCream")
-        @RequiresFlagsEnabled({FLAG_LARGE_AUDIO_FRAME, FLAG_LARGE_AUDIO_FRAME_FINISH})
+        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @ApiTest(apis = {"android.media.MediaCodec#queueInputBuffers"})
         @Test
         public void testQueueInputBuffersWithEmptyInfo() throws IOException, InterruptedException {
@@ -2213,9 +2204,7 @@ public class CodecUnitTest {
             mCodec.release();
         }
 
-        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-                codeName = "VanillaIceCream")
-        @RequiresFlagsEnabled({FLAG_LARGE_AUDIO_FRAME, FLAG_LARGE_AUDIO_FRAME_FINISH})
+        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @ApiTest(apis = {"android.media.MediaCodec#queueInputBuffers"})
         @Test
         public void testQueueInputBuffersWithBadSize() throws IOException, InterruptedException {
@@ -2255,9 +2244,7 @@ public class CodecUnitTest {
             mCodec.release();
         }
 
-        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-                codeName = "VanillaIceCream")
-        @RequiresFlagsEnabled({FLAG_LARGE_AUDIO_FRAME, FLAG_LARGE_AUDIO_FRAME_FINISH})
+        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @ApiTest(apis = {"android.media.MediaCodec#queueInputBuffers"})
         @Test
         public void testQueueInputBuffersWithBadBuffInfo() throws IOException,
@@ -2291,9 +2278,7 @@ public class CodecUnitTest {
             mCodec.release();
         }
 
-        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-                codeName = "VanillaIceCream")
-        @RequiresFlagsEnabled({FLAG_LARGE_AUDIO_FRAME, FLAG_LARGE_AUDIO_FRAME_FINISH})
+        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @ApiTest(apis = {"android.media.MediaCodec#queueInputBuffers"})
         @Test
         public void testQueueInputBuffersWithBadOffset() throws IOException, InterruptedException {
@@ -2323,9 +2308,7 @@ public class CodecUnitTest {
             mCodec.release();
         }
 
-        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-                codeName = "VanillaIceCream")
-        @RequiresFlagsEnabled({FLAG_LARGE_AUDIO_FRAME, FLAG_LARGE_AUDIO_FRAME_FINISH})
+        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @ApiTest(apis = {"android.media.MediaCodec#queueInputBuffers"})
         @Test
         public void testQueueInputBuffersInReleaseState() throws IOException {
@@ -2445,9 +2428,7 @@ public class CodecUnitTest {
             mCodec.release();
         }
 
-        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-                codeName = "VanillaIceCream")
-        @RequiresFlagsEnabled({FLAG_LARGE_AUDIO_FRAME, FLAG_LARGE_AUDIO_FRAME_FINISH})
+        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @ApiTest(apis = {"android.media.MediaCodec.QueueRequest#setMultiFrameLinearBlock"})
         @Test
         public void testSetMultiFrameLinearBlockWithNullBlock()
@@ -2479,9 +2460,7 @@ public class CodecUnitTest {
             mCodec.release();
         }
 
-        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-                codeName = "VanillaIceCream")
-        @RequiresFlagsEnabled({FLAG_LARGE_AUDIO_FRAME, FLAG_LARGE_AUDIO_FRAME_FINISH})
+        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @ApiTest(apis = {"android.media.MediaCodec.QueueRequest#setMultiFrameLinearBlock"})
         @Test
         public void testSetMultiFrameLinearBlockWithNullInfos()
@@ -2510,9 +2489,7 @@ public class CodecUnitTest {
             mCodec.release();
         }
 
-        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-                codeName = "VanillaIceCream")
-        @RequiresFlagsEnabled({FLAG_LARGE_AUDIO_FRAME, FLAG_LARGE_AUDIO_FRAME_FINISH})
+        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @ApiTest(apis = {"android.media.MediaCodec.QueueRequest#setMultiFrameLinearBlock"})
         @Test
         public void testSetMultiFrameLinearBlockWithNullInfo()
@@ -2553,9 +2530,7 @@ public class CodecUnitTest {
             mCodec.release();
         }
 
-        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-                codeName = "VanillaIceCream")
-        @RequiresFlagsEnabled({FLAG_LARGE_AUDIO_FRAME, FLAG_LARGE_AUDIO_FRAME_FINISH})
+        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @ApiTest(apis = {"android.media.MediaCodec.QueueRequest#setMultiFrameLinearBlock"})
         @Test
         public void testSetMultiFrameLinearBlockWithEmptyInfo()
@@ -2584,9 +2559,7 @@ public class CodecUnitTest {
             mCodec.release();
         }
 
-        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-                codeName = "VanillaIceCream")
-        @RequiresFlagsEnabled({FLAG_LARGE_AUDIO_FRAME, FLAG_LARGE_AUDIO_FRAME_FINISH})
+        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @ApiTest(apis = {"android.media.MediaCodec.QueueRequest#setMultiFrameLinearBlock"})
         @Test
         public void testSetMultiFrameLinearBlockWithBadOffset()
@@ -2620,9 +2593,7 @@ public class CodecUnitTest {
             mCodec.release();
         }
 
-        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-                codeName = "VanillaIceCream")
-        @RequiresFlagsEnabled({FLAG_LARGE_AUDIO_FRAME, FLAG_LARGE_AUDIO_FRAME_FINISH})
+        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @ApiTest(apis = {"android.media.MediaCodec.QueueRequest#setMultiFrameLinearBlock"})
         @Test
         public void testSetMultiFrameLinearBlockWithNegativeSize()
@@ -2656,9 +2627,7 @@ public class CodecUnitTest {
             mCodec.release();
         }
 
-        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-                codeName = "VanillaIceCream")
-        @RequiresFlagsEnabled({FLAG_LARGE_AUDIO_FRAME, FLAG_LARGE_AUDIO_FRAME_FINISH})
+        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @ApiTest(apis = {"android.media.MediaCodec.QueueRequest#setMultiFrameLinearBlock"})
         @Test
         public void testSetMultiFrameLinearBlockWithBadBuffInfo()
@@ -2696,9 +2665,7 @@ public class CodecUnitTest {
             mCodec.release();
         }
 
-        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-                codeName = "VanillaIceCream")
-        @RequiresFlagsEnabled({FLAG_LARGE_AUDIO_FRAME, FLAG_LARGE_AUDIO_FRAME_FINISH})
+        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @ApiTest(apis = {"android.media.MediaCodec.QueueRequest#setMultiFrameLinearBlock"})
         @Test
         public void testSetMultiFrameLinearBlockWithBadSize()
@@ -2742,9 +2709,7 @@ public class CodecUnitTest {
             mCodec.release();
         }
 
-        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-                codeName = "VanillaIceCream")
-        @RequiresFlagsEnabled({FLAG_LARGE_AUDIO_FRAME, FLAG_LARGE_AUDIO_FRAME_FINISH})
+        @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @ApiTest(apis = {"android.media.MediaCodec.QueueRequest#setMultiFrameLinearBlock"})
         @Test
         public void testSetMultiFrameLinearBlockWithOverlappingOffsets()
@@ -2822,7 +2787,7 @@ public class CodecUnitTest {
     @SmallTest
     // Following tests were added in Android R and are not limited to c2.android.* codecs.
     // Hence limit the tests to Android R and above and also annotate as FrameworkSpecificTest
-    @SdkSuppress(minSdkVersion = 30)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.R)
     @FrameworkSpecificTest
     public static class TestApiNative {
         @Rule

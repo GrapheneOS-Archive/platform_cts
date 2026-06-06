@@ -26,7 +26,6 @@ android_test {
         "androidx.test.ext.junit",
         "androidx.heifwriter_heifwriter",
         "androidx.test.core",
-        "compatibility-device-util-axt",
         "junit",
         "platform-test-annotations",
         "telephony-cts-utils",

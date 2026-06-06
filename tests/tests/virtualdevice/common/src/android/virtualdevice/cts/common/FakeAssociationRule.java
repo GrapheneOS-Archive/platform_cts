@@ -28,6 +28,7 @@ import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
+import android.app.KeyguardManager;
 import android.app.role.RoleManager;
 import android.companion.AssociationInfo;
 import android.companion.AssociationRequest;
@@ -36,6 +37,8 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Process;
+import android.server.wm.LockScreenSession;
+import android.server.wm.WindowManagerStateHelper;
 import android.util.Log;
 
 import androidx.annotation.ChecksSdkIntAtLeast;
@@ -86,7 +89,22 @@ class FakeAssociationRule extends ExternalResource {
     private final CompanionDeviceManager mCompanionDeviceManager =
             mContext.getSystemService(CompanionDeviceManager.class);
 
+    private void disableKeyguardIfNeeded() {
+        KeyguardManager keyguardManager = mContext.getSystemService(KeyguardManager.class);
+        if (keyguardManager != null && keyguardManager.isKeyguardLocked()) {
+            Log.w(
+                    TAG,
+                    "Keyguard is unexpectedly locked for the tests, disable keyguard to enable "
+                            + "the creation of a managed CDM association.");
+            try (LockScreenSession session =
+                    new LockScreenSession(getInstrumentation(), new WindowManagerStateHelper())) {
+                session.disableLockScreen();
+            }
+        }
+    }
+
     private AssociationInfo createManagedAssociationApi35() {
+        disableKeyguardIfNeeded();
         String deviceAddress = String.format(Locale.getDefault(Locale.Category.FORMAT),
                 FAKE_ASSOCIATION_ADDRESS_FORMAT, ++mNextDeviceId);
         if (mNextDeviceId > 99) {
@@ -97,12 +115,14 @@ class FakeAssociationRule extends ExternalResource {
                 + mCompanionDeviceManager.getMyAssociations().size());
         reset(mOnAssociationsChangedListener);
         mRoleManager.setBypassingRoleQualification(true);
-        SystemUtil.runShellCommandOrThrow(String.format(Locale.getDefault(Locale.Category.FORMAT),
-                "cmd companiondevice associate %d %s %s %s true",
-                getInstrumentation().getContext().getUserId(),
-                mContext.getPackageName(),
-                deviceAddress,
-                DEVICE_PROFILE));
+        SystemUtil.runShellCommandOrThrow(
+                String.format(
+                        Locale.getDefault(Locale.Category.FORMAT),
+                        "cmd companiondevice associate %d %s %s %s true",
+                        getInstrumentation().getContext().getUserId(),
+                        mContext.getPackageName(),
+                        deviceAddress,
+                        DEVICE_PROFILE));
         verifyAssociationsChanged();
         mRoleManager.setBypassingRoleQualification(false);
 
@@ -126,6 +146,7 @@ class FakeAssociationRule extends ExternalResource {
     }
 
     public AssociationInfo createManagedAssociation(String deviceProfile) {
+        disableKeyguardIfNeeded();
         final AssociationInfo[] managedAssociation = new AssociationInfo[1];
         AssociationRequest request = new AssociationRequest.Builder()
                 .setDeviceProfile(deviceProfile)

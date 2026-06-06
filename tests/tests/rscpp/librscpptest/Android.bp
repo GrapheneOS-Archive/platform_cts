@@ -31,19 +31,21 @@ cc_library_shared {
         "rs_jni_script.cpp",
         "rs_jni_type.cpp",
         "rs_jni_object.cpp",
-        "setelementat.rscript",
-        "primitives.rscript",
-        "instance.rscript",
-        "clear_object.rscript",
-        "foreach.rscript",
-        "fe_all.rscript",
-        "noroot.rscript",
-        "vector.rscript",
     ],
     include_dirs: [
         "frameworks/rs/cpp",
         "frameworks/rs",
     ],
+    multilib: {
+        lib64: {
+            srcs: ["generated_renderscript/64/*.cpp"],
+            local_include_dirs: ["generated_renderscript/64"],
+        },
+        lib32: {
+            srcs: ["generated_renderscript/32/*.cpp"],
+            local_include_dirs: ["generated_renderscript/32"],
+        },
+    },
     cflags: [
         "-Wno-unused-parameter",
     ],

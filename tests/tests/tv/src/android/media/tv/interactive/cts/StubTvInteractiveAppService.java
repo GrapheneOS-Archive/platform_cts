@@ -28,8 +28,10 @@ import android.media.tv.TvContentRating;
 import android.media.tv.TvRecordingInfo;
 import android.media.tv.TvTrackInfo;
 import android.media.tv.interactive.AppLinkInfo;
+import android.media.tv.interactive.TvInteractiveAppInfo;
 import android.media.tv.interactive.TvInteractiveAppManager;
 import android.media.tv.interactive.TvInteractiveAppService;
+import android.media.tv.interactive.WebServiceClientInfo;
 import android.net.Uri;
 import android.net.http.SslCertificate;
 import android.os.Bundle;
@@ -40,7 +42,10 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Stub implementation of (@link android.media.tv.interactive.TvInteractiveAppService}.
@@ -114,6 +119,7 @@ public class StubTvInteractiveAppService extends TvInteractiveAppService {
         public int mTrackSelectedCount;
         public int mSendCertificateCount;
         public int mVideoFreezeUpdatedCount;
+        public int mAppHandle;
 
         public Integer mKeyDownCode;
         public Integer mKeyUpCode;
@@ -149,6 +155,11 @@ public class StubTvInteractiveAppService extends TvInteractiveAppService {
         public String mHost;
         public Integer mPort;
         public Boolean mVideoFrozen;
+
+        public Map<Integer, WebServiceClientInfo> mWebserviceClientCache = new HashMap<>();
+        public int mUpdateWebserviceClientCount;
+        public int mRemoveWebserviceClientCount;
+        public int mRequestWebserviceClientsCount;
 
         StubSessionImpl(Context context) {
             super(context);
@@ -192,6 +203,10 @@ public class StubTvInteractiveAppService extends TvInteractiveAppService {
             mTrackSelectedCount = 0;
             mSendCertificateCount = 0;
             mVideoFreezeUpdatedCount = 0;
+            mAppHandle = -1;
+            mUpdateWebserviceClientCount = 0;
+            mRemoveWebserviceClientCount = 0;
+            mRequestWebserviceClientsCount = 0;
 
             mKeyDownCode = null;
             mKeyUpCode = null;
@@ -227,6 +242,7 @@ public class StubTvInteractiveAppService extends TvInteractiveAppService {
             mHost = null;
             mPort = null;
             mVideoFrozen = null;
+            mWebserviceClientCache = new HashMap<>();
         }
 
         @Override
@@ -237,6 +253,11 @@ public class StubTvInteractiveAppService extends TvInteractiveAppService {
         @Override
         public void notifySessionStateChanged(int state, int err) {
             super.notifySessionStateChanged(state, err);
+        }
+
+        @Override
+        public void notifyInteractiveAppInfoChanged(TvInteractiveAppInfo appInfo) {
+            super.notifyInteractiveAppInfoChanged(appInfo);
         }
 
         @Override
@@ -339,6 +360,23 @@ public class StubTvInteractiveAppService extends TvInteractiveAppService {
 
         @Override
         public void onRelease() {
+        }
+
+        @Override
+        public void onStartInteractiveApp(int handle) {
+            super.onStartInteractiveApp(handle);
+            mAppHandle = handle;
+            mStartInteractiveAppCount++;
+            notifySessionStateChanged(
+                    TvInteractiveAppManager.INTERACTIVE_APP_STATE_RUNNING,
+                    TvInteractiveAppManager.ERROR_NONE);
+        }
+
+        @Override
+        public void onStopInteractiveApp(int handle) {
+            super.onStopInteractiveApp(handle);
+            mAppHandle = handle;
+            mStopInteractiveAppCount++;
         }
 
         @Override
@@ -693,6 +731,59 @@ public class StubTvInteractiveAppService extends TvInteractiveAppService {
             super.onVideoFreezeUpdated(isFrozen);
             mVideoFreezeUpdatedCount++;
             mVideoFrozen = isFrozen;
+        }
+
+        @Override
+        public void requestWebServiceClients() {
+            super.requestWebServiceClients();
+        }
+
+        @Override
+        public void updateWebServiceClientState(int handle, int state) {
+            super.updateWebServiceClientState(handle, state);
+            mWebserviceClientCache.compute(
+                    handle,
+                    (key, existingInfo) -> {
+                        if (existingInfo != null) {
+                            return new WebServiceClientInfo(
+                                    handle,
+                                    state,
+                                    existingInfo.getUuid(),
+                                    existingInfo.getName(),
+                                    null);
+                        } else {
+                            return new WebServiceClientInfo(
+                                    handle,
+                                    state,
+                                    "default_uuid_" + handle,
+                                    "new_client_" + handle,
+                                    null);
+                        }
+                    });
+        }
+
+        @Override
+        public void removeWebServiceClient(int handle) {
+            super.removeWebServiceClient(handle);
+            mWebserviceClientCache.remove(handle);
+        }
+
+        @Override
+        public void onUpdateWebServiceClientState(int handle, int state) {
+            mUpdateWebserviceClientCount++;
+        }
+
+        @Override
+        public void onRemoveWebServiceClient(int handle) {
+            mRemoveWebserviceClientCount++;
+        }
+
+        @Override
+        public void onRequestWebServiceClients() {
+            mRequestWebserviceClientsCount++;
+            mWebserviceClientCache.put(
+                    0, new WebServiceClientInfo(0, 0, "default_uuid_0", "default_client", null));
+            sendWebServiceClientList(new ArrayList<>(mWebserviceClientCache.values()));
         }
     }
 }

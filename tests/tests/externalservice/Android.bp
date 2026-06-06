@@ -30,10 +30,17 @@ android_test {
         "CtsExternalServiceCommon",
         "compatibility-device-util-axt",
         "ctstestrunner-axt",
+        "cts_simple_native_service_aidl_interface-java",
         "flag-junit",
-        "android.content.flags-aconfig-java",
+        "android.content.flags-aconfig-java-export",
+        "android.os.flags-aconfig-java",
     ],
     libs: ["android.test.base.stubs.test"],
+    jni_libs: [
+        "libcts_jni",
+    ],
+    // Include both the 32 and 64 bit versions
+    compile_multilib: "both",
     srcs: ["src/**/*.java"],
     // Tag this module as a cts test artifact
     test_suites: [

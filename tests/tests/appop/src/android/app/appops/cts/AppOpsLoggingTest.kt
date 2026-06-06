@@ -38,6 +38,7 @@ import android.app.PendingIntent
 import android.app.SyncNotedAppOp
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanCallback
+import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.ContentValues
@@ -73,6 +74,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.Process
+import android.permission.flags.Flags
 import android.platform.test.annotations.AppModeFull
 import android.platform.test.annotations.RequiresFlagsDisabled
 import android.platform.test.annotations.RequiresFlagsEnabled
@@ -91,6 +93,7 @@ import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit.MILLISECONDS
 import java.util.concurrent.TimeoutException
@@ -103,9 +106,6 @@ import org.junit.ClassRule
 import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
-import android.bluetooth.cts.BTAdapterUtils.disableAdapter as disableBTAdapter
-import android.bluetooth.cts.BTAdapterUtils.enableAdapter as enableBTAdapter
-import android.permission.flags.Flags
 
 private const val TEST_SERVICE_PKG = "android.app.appops.cts.appthatusesappops"
 private const val TIMEOUT_MILLIS = 10000L
@@ -149,6 +149,7 @@ class AppOpsLoggingTest {
 
     private lateinit var testService: IAppOpsUserService
     private lateinit var serviceConnection: ServiceConnection
+    private lateinit var cameraExecutor: ExecutorService
 
     // Collected note-op calls inside of this process
     private val noted = mutableListOf<Pair<SyncNotedAppOp, Array<StackTraceElement>>>()
@@ -162,6 +163,7 @@ class AppOpsLoggingTest {
         connectToService()
         setNotedAppOpsCollector()
         clearCollectedNotedOps()
+        cameraExecutor = Executors.newSingleThreadExecutor()
     }
 
     @After
@@ -170,6 +172,11 @@ class AppOpsLoggingTest {
         runWithShellPermissionIdentity {
             locationManager.setLocationEnabledForUser(wasLocationEnabled, myUserHandle)
         }
+    }
+
+    @After
+    fun tearDown() {
+        cameraExecutor.shutdown()
     }
 
     @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
@@ -435,7 +442,7 @@ class AppOpsLoggingTest {
         val testContext = context.createAttributionContext(TEST_ATTRIBUTION_TAG)
         val btAdapter = testContext.getSystemService(BluetoothManager::class.java)!!.adapter
 
-        val wasEnabled = enableBTAdapter(btAdapter, testContext)
+        val wasEnabled = BlockingBluetoothAdapter.enable()
         assumeTrue("Need to be able enable BT", wasEnabled)
 
         clearCollectedNotedOps()
@@ -454,7 +461,7 @@ class AppOpsLoggingTest {
                 btAdapter.cancelDiscovery()
             }
         } finally {
-            disableBTAdapter(btAdapter, testContext)
+            BlockingBluetoothAdapter.disable(true)
         }
     }
 
@@ -469,7 +476,7 @@ class AppOpsLoggingTest {
         val testContext = context.createAttributionContext(TEST_ATTRIBUTION_TAG)
         val btAdapter = testContext.getSystemService(BluetoothManager::class.java)!!.adapter
 
-        val wasEnabled = enableBTAdapter(btAdapter, testContext)
+        val wasEnabled = BlockingBluetoothAdapter.enable()
         assumeTrue("Need to be able enable BT", wasEnabled)
 
         clearCollectedNotedOps()
@@ -478,11 +485,14 @@ class AppOpsLoggingTest {
             val btScanner = btAdapter.bluetoothLeScanner
             val scanCallback = object : ScanCallback() {}
 
-            btScanner.startScan(scanCallback)
+            btScanner!!.startScan(scanCallback)
             try {
                 eventually {
-                    assertThat(asyncNoted[0].op).isEqualTo(OPSTR_BLUETOOTH_SCAN)
-                    assertThat(asyncNoted[0].attributionTag).isEqualTo(TEST_ATTRIBUTION_TAG)
+                    var filteredAsync = asyncNoted.filter { it.op == OPSTR_FINE_LOCATION }
+                    assertThat(filteredAsync.isNotEmpty())
+                    assertThat(filteredAsync[0].attributionTag).isEqualTo(TEST_ATTRIBUTION_TAG)
+                    filteredAsync = asyncNoted.filter { it.op == OPSTR_BLUETOOTH_SCAN }
+                    assertThat(filteredAsync.isNotEmpty())
                     // startScan calls into the system server which then calls back into the app to
                     // start the scan. I.e. the backtrace points back to a callback from the system
                     // server
@@ -491,7 +501,7 @@ class AppOpsLoggingTest {
                 btScanner.stopScan(scanCallback)
             }
         } finally {
-            disableBTAdapter(btAdapter, testContext)
+            BlockingBluetoothAdapter.disable(true)
         }
     }
 
@@ -649,6 +659,9 @@ class AppOpsLoggingTest {
      * Realistic end-to-end test for getting cell info
      */
     @Test
+    @RequireRunNotOnVisibleBackgroundNonProfileUser(
+        reason = "telephony is not supported for visible background users"
+    )
     fun getCellInfo() {
         assumeTrue(context.packageManager.hasSystemFeature(FEATURE_TELEPHONY))
 
@@ -670,6 +683,8 @@ class AppOpsLoggingTest {
      */
     @Test
     fun recordAudio() {
+        assumeTrue(context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE))
+
         val ar = AudioRecord.Builder()
                 .setContext(context.createAttributionContext(TEST_ATTRIBUTION_TAG)).build()
         try {
@@ -690,6 +705,8 @@ class AppOpsLoggingTest {
      */
     @Test
     fun recordAudioLowLatency() {
+        assumeTrue(context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE))
+
         val ar = AudioRecord.Builder()
                 .setAudioAttributes(AudioAttributes.Builder()
                         .setFlags(AudioAttributes.FLAG_LOW_LATENCY)
@@ -713,6 +730,8 @@ class AppOpsLoggingTest {
      */
     @Test
     fun recordAudioNativeLowLatencyShared() {
+        assumeTrue(context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE))
+
         nativeStartStopAudioRecord(isShared = true, isLowLatency = true,
                 packageName = context.packageName, attributionTag = TEST_ATTRIBUTION_TAG)
 
@@ -728,6 +747,8 @@ class AppOpsLoggingTest {
      */
     @Test
     fun recordAudioNativeLowLatencyExclusive() {
+        assumeTrue(context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE))
+
         nativeStartStopAudioRecord(isShared = false, isLowLatency = true,
                 packageName = context.packageName, attributionTag = TEST_ATTRIBUTION_TAG)
 
@@ -743,6 +764,8 @@ class AppOpsLoggingTest {
      */
     @Test
     fun recordAudioNativeShared() {
+        assumeTrue(context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE))
+
         nativeStartStopAudioRecord(isShared = true, isLowLatency = false,
                 packageName = context.packageName, attributionTag = TEST_ATTRIBUTION_TAG)
 
@@ -805,7 +828,7 @@ class AppOpsLoggingTest {
             }
         }
 
-        cameraManager.openCamera(cameraId, context.mainExecutor, cameraDeviceCallback)
+        cameraManager.openCamera(cameraId, cameraExecutor, cameraDeviceCallback)
 
         openedCamera.get(TIMEOUT_MILLIS, MILLISECONDS).close()
 
@@ -820,6 +843,9 @@ class AppOpsLoggingTest {
      * Realistic end-to-end test for opening camera
      */
     @Test
+    @RequireRunNotOnVisibleBackgroundNonProfileUser(
+            reason = "camera is not supported for visible background users"
+    )
     @FlakyTest
     fun openCameraWithAttribution() {
         openCamera(context.createAttributionContext(TEST_ATTRIBUTION_TAG))
@@ -830,6 +856,9 @@ class AppOpsLoggingTest {
      * This is interesting as null attribution handling is more complex in native code.
      */
     @Test
+    @RequireRunNotOnVisibleBackgroundNonProfileUser(
+            reason = "camera is not supported for visible background users"
+    )
     fun openCameraWithDefaultAttribution() {
         openCamera(context)
     }

@@ -18,9 +18,13 @@ package android.devicepolicy.cts
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.pm.PackageManager
+import android.devicepolicy.cts.utils.DevicePolicyManagementRoleUtils
+import android.platform.test.annotations.RequiresFlagsEnabled
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import com.android.bedstead.accounts.annotations.EnsureHasAccount
 import com.android.bedstead.accounts.annotations.EnsureHasNoAccounts
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner
+import com.android.bedstead.enterprise.annotations.EnsureHasDevicePolicyManagerRoleHolder
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDpc
 import com.android.bedstead.enterprise.dpc
 import com.android.bedstead.harrier.BedsteadJUnit4
@@ -31,8 +35,9 @@ import com.android.bedstead.harrier.annotations.Postsubmit
 import com.android.bedstead.harrier.annotations.RequireFeature
 import com.android.bedstead.harrier.annotations.UserTest
 import com.android.bedstead.harrier.components.registerBroadcastReceiver
-import com.android.bedstead.multiuser.annotations.EnsureCanAddUser
+import com.android.bedstead.multiuser.annotations.EnsureCanAddSecondaryUser
 import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
+import com.android.bedstead.multiuser.annotations.EnsureHasNoAdditionalUser
 import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode
 import com.android.bedstead.multiuser.annotations.RequireRunOnAdditionalUser
 import com.android.bedstead.multiuser.annotations.RequireRunOnSystemUser
@@ -56,10 +61,15 @@ import org.junit.Assume.assumeFalse
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
 class DeviceOwnerTest {
+
+    @Rule
+    @JvmField
+    val mCheckFlagsRule: TestRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     @Test
     @Postsubmit(reason = "new test")
@@ -156,9 +166,12 @@ class DeviceOwnerTest {
             allowPreCreatedAccounts = false,
             failureMode = FailureMode.SKIP
     )
-    @RequireNotHeadlessSystemUserMode(reason = "No non-testonly dpc which supports headless")
+    @RequireNotHeadlessSystemUserMode(
+        reason = "HSUM requires different setup. Behavior tested in another test."
+    )
     @Test
     fun setDeviceOwnerViaAdb_noAccounts_notTestOnly_sets() {
+        DevicePolicyManagementRoleUtils.removeNonDefaultRoleHolders(context)
         NOT_TEST_ONLY_DPC.install(TestApis.users().system()).use {
             try {
                 ShellCommand
@@ -166,6 +179,34 @@ class DeviceOwnerTest {
                         .addOperand(NOT_TEST_ONLY_DPC_COMPONENT.flattenToString())
                         .validate { ShellCommandUtils.startsWithSuccess(it) }
                         .execute()
+                assertThat(TestApis.devicePolicy().getDeviceOwner()).isNotNull()
+            } finally {
+                val deviceOwner = TestApis.devicePolicy().getDeviceOwner()
+                deviceOwner?.remove()
+            }
+        }
+    }
+
+    @EnsureHasNoAdditionalUser
+    @EnsureHasNoDpc
+    // This explicitly requires no pre-created accounts so we must skip if there are any
+    @EnsureHasNoAccounts(
+        onUser = UserType.ANY,
+        allowPreCreatedAccounts = false,
+        failureMode = FailureMode.SKIP
+    )
+    @Test
+    fun setDeviceOwnerViaAdbOnHsum_noAccounts_notTestOnly_sets() {
+        DevicePolicyManagementRoleUtils.removeNonDefaultRoleHolders(context)
+        val user = TestApis.users().initial()
+        NOT_TEST_ONLY_DPC.install(user).use {
+            try {
+                ShellCommand
+                    .builder(SET_DEVICE_OWNER_COMMAND)
+                    .addOperand("--user ${user.id()}")
+                    .addOperand(NOT_TEST_ONLY_DPC_COMPONENT.flattenToString())
+                    .validate { ShellCommandUtils.startsWithSuccess(it) }
+                    .execute()
                 assertThat(TestApis.devicePolicy().getDeviceOwner()).isNotNull()
             } finally {
                 val deviceOwner = TestApis.devicePolicy().getDeviceOwner()
@@ -332,6 +373,7 @@ class DeviceOwnerTest {
     @EnsureHasAccount(features = [FEATURE_ALLOW], onUser = UserType.ADDITIONAL_USER)
     @Test
     fun setDeviceOwnerViaAdb_accountExistsWithAllowFeature_notTestOnly_doesNotSet() {
+        DevicePolicyManagementRoleUtils.removeNonDefaultRoleHolders(context)
         try {
             NOT_TEST_ONLY_DPC.install(TestApis.users().system()).use {
                 try {
@@ -380,6 +422,7 @@ class DeviceOwnerTest {
     // mode wants the DO in user 0. Only the user the DO is set in receives the broadcast.
     // Hence, we need to run the test in user 0 on HSUM and non-HSUM.
     @RequireRunOnSystemUser
+    @EnsureHasDeviceOwner
     @Postsubmit(reason = "new test")
     @Test
     fun setDeviceOwner_receivesOwnerChangedBroadcast() {
@@ -397,7 +440,7 @@ class DeviceOwnerTest {
     }
 
     @EnsureHasNoDpc
-    @EnsureCanAddUser
+    @EnsureCanAddSecondaryUser
     @Postsubmit(reason = "new test")
     @Test
     fun setDeviceOwner_hasSecondaryUser_throwsException() {
@@ -412,6 +455,94 @@ class DeviceOwnerTest {
             } finally {
                 val deviceOwner = TestApis.devicePolicy().getDeviceOwner()
                 deviceOwner?.remove()
+            }
+        }
+    }
+
+    @EnsureHasNoDpc
+    @EnsureHasNoAccounts(onUser = UserType.ANY)
+    @EnsureHasNoAdditionalUser
+    @Postsubmit(reason = "new test")
+    @RequiresFlagsEnabled(android.app.admin.flags.Flags.FLAG_SECURE_ADB_ROLE_BYPASSING)
+    @EnsureHasPermission(CommonPermissions.MANAGE_ROLE_HOLDERS)
+    @Test
+    fun setTestOnlyDeviceOwner_noNonDefaultDevicePolicyManagementRoleHolderExists_sets() {
+        DevicePolicyManagementRoleUtils.removeNonDefaultRoleHolders(context)
+        TEST_ONLY_DPC.install(TestApis.users().system()).use {
+            DeviceOwnerResource().use {
+                ShellCommand
+                    .builder(SET_DEVICE_OWNER_COMMAND)
+                    .addOperand(TEST_ONLY_DPC_COMPONENT.flattenToString())
+                    .execute()
+                assertThat(TestApis.devicePolicy().getDeviceOwner()?.componentName())
+                    .isEqualTo(TEST_ONLY_DPC_COMPONENT.componentName())
+            }
+        }
+    }
+
+    @EnsureHasNoDpc
+    @EnsureHasNoAccounts(onUser = UserType.ANY)
+    @EnsureHasNoAdditionalUser
+    @EnsureHasDevicePolicyManagerRoleHolder
+    @Postsubmit(reason = "new test")
+    @RequiresFlagsEnabled(android.app.admin.flags.Flags.FLAG_SECURE_ADB_ROLE_BYPASSING)
+    @EnsureHasPermission(CommonPermissions.MANAGE_ROLE_HOLDERS)
+    @Test
+    fun setTestOnlyDeviceOwner_nonDefaultDevicePolicyManagementRoleHolderExists_sets() {
+        TEST_ONLY_DPC.install(TestApis.users().system()).use {
+            DeviceOwnerResource().use {
+                ShellCommand
+                    .builder(SET_DEVICE_OWNER_COMMAND)
+                    .addOperand(TEST_ONLY_DPC_COMPONENT.flattenToString())
+                    .execute()
+                assertThat(TestApis.devicePolicy().getDeviceOwner()?.componentName())
+                    .isEqualTo(TEST_ONLY_DPC_COMPONENT.componentName())
+            }
+        }
+    }
+
+    @EnsureHasNoDpc
+    @EnsureHasNoAccounts(onUser = UserType.ANY)
+    @EnsureHasNoAdditionalUser
+    @Postsubmit(reason = "new test")
+    @RequiresFlagsEnabled(android.app.admin.flags.Flags.FLAG_SECURE_ADB_ROLE_BYPASSING)
+    @EnsureHasPermission(CommonPermissions.MANAGE_ROLE_HOLDERS)
+    @Test
+    fun setNonTestOnlyDeviceOwner_noNonDefaultDevicePolicyManagementRoleHolderExists_sets() {
+        DevicePolicyManagementRoleUtils.removeNonDefaultRoleHolders(context)
+        val user = TestApis.users().initial()
+        NOT_TEST_ONLY_DPC.install(user).use {
+            DeviceOwnerResource().use {
+                ShellCommand
+                    .builder(SET_DEVICE_OWNER_COMMAND)
+                    .addOperand("--user ${user.id()}")
+                    .addOperand(NOT_TEST_ONLY_DPC_COMPONENT.flattenToString())
+                    .execute()
+                assertThat(TestApis.devicePolicy().getDeviceOwner()?.componentName())
+                    .isEqualTo(NOT_TEST_ONLY_DPC_COMPONENT.componentName())
+            }
+        }
+    }
+
+    @EnsureHasNoDpc
+    @EnsureHasNoAccounts(onUser = UserType.ANY)
+    @EnsureHasNoAdditionalUser
+    @Postsubmit(reason = "new test")
+    @RequireRunOnSystemUser
+    @EnsureHasDevicePolicyManagerRoleHolder
+    @RequiresFlagsEnabled(android.app.admin.flags.Flags.FLAG_SECURE_ADB_ROLE_BYPASSING)
+    @EnsureHasPermission(CommonPermissions.MANAGE_ROLE_HOLDERS)
+    @Test
+    fun setNonTestOnlyDeviceOwner_nonDefaultDevicePolicyManagementRoleHolderExists_doesNotSet() {
+        NOT_TEST_ONLY_DPC.install().use {
+            DeviceOwnerResource().use {
+                Assert.assertThrows(AdbException::class.java) {
+                    ShellCommand
+                        .builder(SET_DEVICE_OWNER_COMMAND)
+                        .addOperand(NOT_TEST_ONLY_DPC_COMPONENT.flattenToString())
+                        .execute()
+                }
+                assertThat(TestApis.devicePolicy().getDeviceOwner()).isNull()
             }
         }
     }
@@ -533,5 +664,13 @@ class DeviceOwnerTest {
         )!!
         private const val FEATURE_ALLOW = "android.account.DEVICE_OR_PROFILE_OWNER_ALLOWED"
         private const val FEATURE_DISALLOW = "android.account.DEVICE_OR_PROFILE_OWNER_DISALLOWED"
+
+        private class DeviceOwnerResource() : AutoCloseable {
+            override fun close() {
+                val deviceOwner = TestApis.devicePolicy().getDeviceOwner()
+                deviceOwner?.remove()
+                assertThat(TestApis.devicePolicy().getDeviceOwner()).isNull()
+            }
+        }
     }
 }

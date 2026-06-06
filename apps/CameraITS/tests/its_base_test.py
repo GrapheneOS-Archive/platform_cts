@@ -23,13 +23,19 @@ import lighting_control_utils
 from mobly import base_test
 from mobly import utils
 from mobly.controllers import android_device
+from mobly.controllers.android_device_lib import adb
 from snippet_uiautomator import uiautomator
 
 
 ADAPTIVE_BRIGHTNESS_OFF = '0'
 CTS_VERIFIER_PKG = 'com.android.cts.verifier'
 FRONT_CAMERA_ID_PREFIX = '1'
-GEN2_RIG_SCENES = ['scene_ip', 'scene_gen2_chart']
+GEN2_RIG_SCENES = [
+    'scene_ip',
+    'scene_gen2_chart',
+    'feature_combination',
+    'scene_flash',
+]
 SCROLLER_TIMEOUT_MS = 3000
 TABLET_CMD_DELAY_SEC = 0.5  # found empirically
 TABLET_DIMMER_TIMEOUT_MS = 1800000  # this is max setting possible
@@ -88,6 +94,11 @@ class ItsBaseTest(base_test.BaseTestClass):
     self.parallel_execution = (
         self.user_params.get('parallel_execution') == 'True'
     )
+    self.resultstore_upload = (
+        self.user_params.get('resultstore_upload') == 'True'
+    )
+    self.config_rotator_port = self.user_params.get('rotator_port')
+    self.config_lights_port = self.user_params.get('lights_port')
     camera_id_combo = self.parse_hidden_camera_id()
     self.camera_id = camera_id_combo[0]
     if len(camera_id_combo) == 2:
@@ -160,6 +171,12 @@ class ItsBaseTest(base_test.BaseTestClass):
     cv2_version = cv2.__version__
     logging.debug('cv2_version: %s', cv2_version)
 
+    # Record build fingerprint for ResultStore upload.
+    dut_fingerprint = its_session_utils.get_build_fingerprint(self.dut.serial)
+    self.record_data(
+        {'properties': {'dut_build_fingerprint': dut_fingerprint}}
+    )
+
   def _setup_devices(self, num):
     """Sets up each device in parallel if more than one device."""
     if num not in VALID_NUM_DEVICES:
@@ -175,9 +192,18 @@ class ItsBaseTest(base_test.BaseTestClass):
           raise_on_exception=True)
 
   def setup_dut(self, device):
+    logging.debug('Setting up device: %s', device)
+    try:
+      output = self.dut.adb.shell('dumpsys window').decode('utf-8')
+      if ('mCurrentFocus' in output and
+          'com.android.cts.verifier/.CtsVerifierActivity' in output):
+        logging.debug('CtsVerifierActivity in focus. Skipping am start.')
+        return
+    except adb.AdbError as e:
+      logging.debug('Failed to check current focus: %s', e)
+
     self.dut.adb.shell(
         'am start -n com.android.cts.verifier/.CtsVerifierActivity')
-    logging.debug('Setting up device: %s', str(device))
     # Wait for the app screen to appear.
     time.sleep(WAIT_TIME_SEC)
 

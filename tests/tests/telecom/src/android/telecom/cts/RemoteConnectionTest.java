@@ -29,6 +29,8 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.Looper;
+import android.telecom.AudioState;
 import android.telecom.Call;
 import android.telecom.Conference;
 import android.telecom.Connection;
@@ -44,8 +46,6 @@ import android.telecom.VideoProfile;
 import android.telephony.NetworkRegistrationInfo;
 import android.telephony.ServiceState;
 import android.view.Surface;
-
-import com.android.server.telecom.flags.Flags;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -199,7 +199,7 @@ public class RemoteConnectionTest extends BaseRemoteTelecomTest {
                     ConnectionRequest remoteRequest = new ConnectionRequest(
                             TEST_REMOTE_PHONE_ACCOUNT_HANDLE,
                             request.getAddress(),
-                            request.getExtras());
+                            request.getExtras(), VideoProfile.STATE_AUDIO_ONLY);
                     RemoteConference remoteConference = CtsConnectionService
                             .createRemoteIncomingConferenceToTelecom(
                                     TEST_REMOTE_PHONE_ACCOUNT_HANDLE, remoteRequest);
@@ -275,6 +275,54 @@ public class RemoteConnectionTest extends BaseRemoteTelecomTest {
             CtsConnectionService.tearDown();
             CtsRemoteConnectionService.tearDown();
         }
+    }
+
+    public void testRemoteConnectionRingbackRequested() {
+        if (!mShouldTestTelecom || !TestUtils.hasTelephonyFeature(mContext)) {
+            return;
+        }
+        addRemoteConnectionOutgoingCall();
+        mRemoteConnection.setRingbackRequested(true);
+
+        assertTrue(
+                "Expected ringback requested on remote connection.",
+                waitForCondition(
+                        new Condition() {
+                            @Override
+                            public Object expected() {
+                                return true;
+                            }
+
+                            @Override
+                            public Object actual() {
+                                return mRemoteConnectionObject.isRingbackRequested();
+                            }
+                        },
+                        WAIT_FOR_STATE_CHANGE_TIMEOUT_MS));
+    }
+
+    public void testRemoteConnectionVoipMode() {
+        if (!mShouldTestTelecom || !TestUtils.hasTelephonyFeature(mContext)) {
+            return;
+        }
+        addRemoteConnectionOutgoingCall();
+        mRemoteConnection.setAudioModeIsVoip(true);
+
+        assertTrue(
+                "Expected to be informed of voip audio mode on remote connection.",
+                waitForCondition(
+                        new Condition() {
+                            @Override
+                            public Object expected() {
+                                return true;
+                            }
+
+                            @Override
+                            public Object actual() {
+                                return mRemoteConnectionObject.isVoipAudioMode();
+                            }
+                        },
+                        WAIT_FOR_STATE_CHANGE_TIMEOUT_MS));
     }
 
     public void testRemoteConnectionDTMFTone() {
@@ -353,6 +401,22 @@ public class RemoteConnectionTest extends BaseRemoteTelecomTest {
         assertEquals(mRemoteConnectionObject, callbackInvoker.getArgs(0)[0]);
         assertTrue((boolean) callbackInvoker.getArgs(0)[1]);
         mRemoteConnectionObject.unregisterCallback(callback);
+
+        // Call method with no handler; it does the same thing, but we need coverage.
+        Looper.prepare();
+        mRemoteConnectionObject.registerCallback(callback);
+        mRemoteConnectionObject.unregisterCallback(callback);
+    }
+
+    public void testRemoteConnectionSetAudioState() {
+        if (!mShouldTestTelecom || !TestUtils.hasTelephonyFeature(mContext)) {
+            return;
+        }
+        Handler handler = setupRemoteConnectionCallbacksTest();
+
+        mRemoteConnectionObject.setAudioState(
+                new AudioState(false, AudioState.ROUTE_EARPIECE, AudioState.ROUTE_EARPIECE));
+        mRemoteConnection.getOnCallAudioStateChangedCounter().waitForCount(1);
     }
 
     public void testRemoteConnectionCallbacks_ConnectionCapabilities() {
@@ -439,6 +503,12 @@ public class RemoteConnectionTest extends BaseRemoteTelecomTest {
         callbackInvoker.waitForCount(1, WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
         assertEquals(mRemoteConnectionObject, callbackInvoker.getArgs(0)[0]);
         assertEquals(postDialSequence, callbackInvoker.getArgs(0)[1]);
+
+        final InvokeCounter counter =
+                mRemoteConnection.getInvokeCounter(MockConnection.ON_POST_DIAL_WAIT);
+        mRemoteConnectionObject.postDialContinue(true);
+        counter.waitForCount(1, WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
+
         mRemoteConnectionObject.unregisterCallback(callback);
     }
 
@@ -1540,9 +1610,7 @@ public class RemoteConnectionTest extends BaseRemoteTelecomTest {
     }
 
     private void verifyRemoteConnectionRequestTelecomCallId() {
-        if (Flags.setRemoteConnectionCallId()) {
-            assertNotNull(CtsRemoteConnectionService.getConnectionRequest());
-            assertNotNull(CtsRemoteConnectionService.getConnectionRequest().getTelecomCallId());
-        }
+        assertNotNull(CtsRemoteConnectionService.getConnectionRequest());
+        assertNotNull(CtsRemoteConnectionService.getConnectionRequest().getTelecomCallId());
     }
 }

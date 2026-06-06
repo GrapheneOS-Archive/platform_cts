@@ -29,6 +29,10 @@ import android.os.Looper;
 import android.os.Message;
 import android.os.Messenger;
 import android.os.RemoteException;
+import android.platform.test.annotations.RequiresFlagsDisabled;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 
 import androidx.test.InstrumentationRegistry;
@@ -40,18 +44,25 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.junit.Assert;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Iterator;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Device-side tests for CtsSeccompHostTestCases
  */
 @RunWith(AndroidJUnit4.class)
 public class SeccompDeviceTest {
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     static {
         System.loadLibrary("ctsseccomp_jni");
     }
@@ -142,13 +153,13 @@ public class SeccompDeviceTest {
             mConnectedCondition.close();
         }
 
-        public boolean getTestResult() {
+        public boolean getTestResult(int cmd) {
             boolean connected = mConnectedCondition.block(SERVICE_START_TIMEOUT_MS);
             if (!connected) {
                Log.e(TAG, "Failed to wait for IsolatedService to bind.");
                return false;
             }
-            Message msg = Message.obtain(null, IsolatedService.MSG_GET_SECCOMP_RESULT);
+            Message msg = Message.obtain(null, cmd);
             msg.replyTo = mMessenger;
             try {
                 mService.send(msg);
@@ -174,6 +185,7 @@ public class SeccompDeviceTest {
     }
 
     @Test
+    @RequiresFlagsDisabled(com.android.server.am.Flags.FLAG_USE_SAFESETID_UID_POLICY2)
     public void testAppZygoteSyscalls() {
         // Isolated services that spawn from the application Zygote are allowed
         // to preload code in a security context that is allowed to use
@@ -186,8 +198,57 @@ public class SeccompDeviceTest {
         // same address space as the ZygotePreload class, which holds the test
         // result.
         IsolatedConnection conn = bindService(IsolatedService.class);
-        boolean testResult = conn.getTestResult();
+        boolean testResult = conn.getTestResult(IsolatedService.MSG_GET_SECCOMP_RESULT);
         Assert.assertTrue("seccomp tests in application zygote failed; see logs.", testResult);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(com.android.server.am.Flags.FLAG_USE_SAFESETID_UID_POLICY2)
+    public void testAppZygoteSyscallsSafesetid() {
+        // Isolated services that spawn from the application Zygote are allowed
+        // to preload code in a security context that is allowed to use
+        // setresuid() / setresgid() in a limited range; this test enforces
+        // we allow calls within the range, and reject those outside them.
+        // This is done from the ZygotePreload class (which runs in the app zygote
+        // context); here we just wait for the service to come up, and ask it
+        // whether the tests were executed successfully. We have to ask the service
+        // because that is the only process that we can talk to that shares the
+        // same address space as the ZygotePreload class, which holds the test
+        // result.
+        //
+        // When the safesetid UID policy is enabled, there is no longer an
+        // app-specific range, and only the global range is enforced.
+
+        // The safesetid policy file will only exist if the kernel was built with
+        // CONFIG_SECURITY_SAFESETID enabled. Currently only 6.18 kernels are
+        // guaranteed to have safesetid enabled.
+        // TODO(b:489238026) Remove this gate
+        if (!kernelIsAtLeast(6, 18)) {
+            Log.w(TAG, "Safesetid not enabled in the kernel. Skipping safesetid checks.");
+            return;
+        }
+
+        IsolatedConnection conn = bindService(IsolatedService.class);
+        boolean testResult = conn.getTestResult(IsolatedService.MSG_GET_SECCOMP_RESULT_SAFESETID);
+        Assert.assertTrue("seccomp tests in application zygote failed; see logs.", testResult);
+    }
+
+    private boolean kernelIsAtLeast(int major, int minor) {
+        String osVersion = System.getProperty("os.version");
+        if (osVersion == null) {
+            return false;
+        }
+        Matcher m = Pattern.compile("^(\\d+)\\.(\\d+)").matcher(osVersion);
+        if (m.find()) {
+            try {
+                int kMajor = Integer.parseInt(m.group(1));
+                int kMinor = Integer.parseInt(m.group(2));
+                return kMajor > major || (kMajor == major && kMinor >= minor);
+            } catch (NumberFormatException e) {
+                return false;
+            }
+        }
+        return false;
     }
 
     private static String getCurrentArch() {

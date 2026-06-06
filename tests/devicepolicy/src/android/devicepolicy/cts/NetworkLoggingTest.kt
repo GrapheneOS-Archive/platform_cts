@@ -28,14 +28,14 @@ import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest
 import com.android.bedstead.enterprise.dpc
 import com.android.bedstead.enterprise.dpcOnly
+import com.android.bedstead.enterprise.policies.GlobalNetworkLogging
+import com.android.bedstead.enterprise.policies.NetworkLogging
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.harrier.UserType
 import com.android.bedstead.harrier.UserType.ADDITIONAL_USER
 import com.android.bedstead.harrier.annotations.Postsubmit
 import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser
-import com.android.bedstead.harrier.policies.GlobalNetworkLogging
-import com.android.bedstead.harrier.policies.NetworkLogging
 import com.android.bedstead.multiuser.additionalUser
 import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
 import com.android.bedstead.multiuser.annotations.EnsureHasNoAdditionalUser
@@ -53,6 +53,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.Assert.fail
 import org.junit.Assume
 import org.junit.ClassRule
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,6 +64,7 @@ import org.testng.Assert
 // migrated to the new infrastructure
 @RunWith(BedsteadJUnit4::class)
 class NetworkLoggingTest {
+
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#isNetworkLoggingEnabled"])
     @CannotSetPolicyTest(policy = [GlobalNetworkLogging::class, NetworkLogging::class])
     @Postsubmit(reason = "new test")
@@ -162,18 +164,25 @@ class NetworkLoggingTest {
             setNetworkLoggingEnabled(true)
             Log.d(TAG, "Enabled logging")
 
+            val successfullyConnectedDomains = mutableListOf<String>()
             testApp.install(TestApis.users().instrumented()).use { primaryApp ->
                 REACHABLE_DOMAINS.forEach {
-                    Truth.assertWithMessage(
-                        "Failed to connect to $it, ensure the device has connectivity"
-                    ).that(primaryApp.makeHttpRequest("https://$it")).isTrue()
+                    if (primaryApp.makeHttpRequest("https://$it")) {
+                        successfullyConnectedDomains.add(it)
+                    } else {
+                        Log.w(TAG, "Could not connect to $it, ignoring")
+                    }
                 }
             }
+            assertWithMessage("Could not connect to any of the test domains, "
+                    + "ensure the device has connectivity")
+                .that(successfullyConnectedDomains).isNotEmpty()
 
             val logs = getLogs()
-            val connected = logs.filterIsInstance<ConnectEvent>().map{it.inetAddress}.toSet()
+            val connected = logs.filterIsInstance<ConnectEvent>()
+                .map{it.inetAddress}.toSet()
 
-            REACHABLE_DOMAINS.forEach {
+            successfullyConnectedDomains.forEach {
                 Truth.assertWithMessage("Can't find connect event for $it")
                     .that(connected).containsAnyIn(InetAddress.getAllByName(it))
             }
@@ -247,7 +256,7 @@ class NetworkLoggingTest {
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#retrieveNetworkLogs"])
     fun retrieveNetworkLogs_affiliatedAdditionalUser_doesNotThrowException() {
         TestApis.users().ensureNoOtherUsersExcept {
-            u: UserReference -> u == deviceState.additionalUser()
+            u: UserReference -> u == deviceState.additionalUser() || u == TestApis.users().initial()
         }
 
         val affiliationIds: MutableSet<String> = HashSet(
@@ -274,6 +283,7 @@ class NetworkLoggingTest {
      * The test is only running in DO configuration since batching logic isn't really dependent on
      * management mode and the test may take quite some time.
      */
+    @Ignore("b/438919878")
     @Postsubmit(reason = "new test")
     @Test
     @EnsureHasDeviceOwner

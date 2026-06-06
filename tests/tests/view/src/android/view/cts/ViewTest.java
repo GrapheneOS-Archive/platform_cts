@@ -16,9 +16,11 @@
 
 package android.view.cts;
 
-import static android.view.accessibility.Flags.FLAG_REQUEST_RECTANGLE_WITH_SOURCE;
+import static android.view.accessibility.AccessibilityNodeInfo.EXTRA_DATA_RENDERING_INFO_KEY;
 import static android.view.flags.Flags.FLAG_TOOLKIT_SET_FRAME_RATE_READ_ONLY;
 import static android.view.flags.Flags.FLAG_VIEW_VELOCITY_API;
+
+import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -30,6 +32,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeFalse;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.any;
@@ -44,7 +47,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-import android.Manifest;
 import android.app.Instrumentation;
 import android.content.ClipData;
 import android.content.Context;
@@ -71,12 +73,12 @@ import android.os.SystemClock;
 import android.os.VibrationAttributes;
 import android.os.Vibrator;
 import android.os.vibrator.HapticFeedbackRequest;
-import android.platform.test.annotations.AppModeSdkSandbox;
 import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.text.format.DateUtils;
+import android.util.AndroidRuntimeException;
 import android.util.AttributeSet;
 import android.util.Log;
 import android.util.Pair;
@@ -107,6 +109,8 @@ import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.WindowMetrics;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityNodeInfo.ExtraRenderingInfo;
 import android.view.animation.AlphaAnimation;
 import android.view.animation.Animation;
 import android.view.cts.util.EventUtils;
@@ -125,10 +129,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 import androidx.test.rule.ActivityTestRule;
 
-import com.android.compatibility.common.util.AdoptShellPermissionsRule;
+import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CtsMouseUtil;
 import com.android.compatibility.common.util.CtsTouchUtils;
 import com.android.compatibility.common.util.PollingCheck;
+import com.android.compatibility.common.util.UserHelper;
 import com.android.compatibility.common.util.WindowUtil;
 
 import org.junit.Before;
@@ -154,7 +159,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 @MediumTest
 @RunWith(AndroidJUnit4.class)
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 public class ViewTest {
     /** timeout delta when wait in case the system is sluggish */
     private static final long TIMEOUT_DELTA = 10000;
@@ -168,12 +172,6 @@ public class ViewTest {
     private Resources mResources;
     private MockViewParent mMockParent;
     private Context mContext;
-
-    @Rule(order = 0)
-    public AdoptShellPermissionsRule mAdoptShellPermissionsRule = new AdoptShellPermissionsRule(
-            androidx.test.platform.app.InstrumentationRegistry
-                    .getInstrumentation().getUiAutomation(),
-            Manifest.permission.START_ACTIVITIES_FROM_SDK_SANDBOX);
 
     @Rule(order = 1)
     public ActivityTestRule<ViewTestCtsActivity> mActivityRule =
@@ -1752,9 +1750,11 @@ public class ViewTest {
         assertFalse(view.isEnabled());
     }
 
-
     @Test
     public void testSetEnabled_receiveEvent() throws Throwable {
+        assumeFalse(
+                "Accessibility framework does not yet support visible background users",
+                new UserHelper().isVisibleBackgroundUser());
         final View mockView = mActivity.findViewById(R.id.mock_view);
         mInstrumentation.getUiAutomation().waitForIdle(2000, 4000);
         mInstrumentation.getUiAutomation().executeAndWaitForEvent(
@@ -2238,13 +2238,21 @@ public class ViewTest {
     }
 
     @Test
-    public void testGetDrawingTime() {
+    public void testGetDrawingTime() throws InterruptedException {
         View view = new View(mActivity);
         // mAttachInfo is null
         assertEquals(0, view.getDrawingTime());
 
-        // mAttachInfo is not null
-        view = mActivity.findViewById(R.id.fit_windows);
+        CountDownLatch latch = new CountDownLatch(1);
+        view.getViewTreeObserver().addOnDrawListener(latch::countDown);
+        mActivity.runOnUiThread(
+                () ->
+                        mActivity.addContentView(
+                                view,
+                                new ViewGroup.LayoutParams(
+                                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                                        ViewGroup.LayoutParams.WRAP_CONTENT)));
+        latch.await(1000, TimeUnit.MILLISECONDS);
         assertEquals(SystemClock.uptimeMillis(), view.getDrawingTime(), 1000);
     }
 
@@ -3506,20 +3514,6 @@ public class ViewTest {
 
     @UiThreadTest
     @Test
-    @RequiresFlagsDisabled(FLAG_REQUEST_RECTANGLE_WITH_SOURCE)
-    public void testOnFocusChanged_doesNotRequestRectangleOnScreen() throws Throwable {
-        MockView view = (MockView) mActivity.findViewById(R.id.mock_view);
-
-        mActivity.findViewById(R.id.fit_windows).setFocusable(true);
-        view.setFocusable(true);
-        view.requestFocus();
-        assertTrue(view.hasCalledOnFocusChanged());
-        assertFalse(view.hasCalledRequestRectangleOnScreen());
-    }
-
-    @UiThreadTest
-    @Test
-    @RequiresFlagsEnabled(FLAG_REQUEST_RECTANGLE_WITH_SOURCE)
     public void testOnFocusChanged_callsRequestRectangleOnScreen() throws Throwable {
         MockView view = (MockView) mActivity.findViewById(R.id.mock_view);
 
@@ -3532,6 +3526,44 @@ public class ViewTest {
         assertEquals(
                 View.RECTANGLE_ON_SCREEN_REQUEST_SOURCE_INPUT_FOCUS,
                 view.getLastRequestRectangleOnScreenSource());
+    }
+
+    @UiThreadTest
+    @Test
+    @RequiresFlagsEnabled("android.view.accessibility.fix_focus_scrolling_offsets")
+    public void testOnFocusChanged_withScrollOffsets_cancelsScrollOffsets() throws Throwable {
+        ViewGroup viewGroup = (ViewGroup) mActivity.findViewById(R.id.viewlayout_root);
+        MockView view = new MockView(mActivity);
+        MockViewGroupParent parent = new MockViewGroupParent(mActivity);
+        MockViewGroupParent grandparent = new MockViewGroupParent(mActivity);
+
+        parent.addView(view);
+        grandparent.addView(parent);
+        viewGroup.addView(grandparent);
+
+        view.setFocusable(true);
+        view.layout(10, 20, 110, 120); // child.mTop = 20, child.mLeft = 10
+        view.scrollTo(30, 40); // mScrollX = 30, mScrollY = 40
+
+        parent.reset();
+        grandparent.reset();
+        view.requestFocus();
+
+        assertTrue(view.hasCalledOnFocusChanged());
+        assertTrue(view.hasFocus());
+
+        // The direct parent receives the request in the child's local coordinate space,
+        // which corresponds to the child's drawing bounds: (mScrollX, mScrollY, mScrollX + width,
+        // mScrollY + height).
+        Rect parentRect = parent.getLastRequestedChildRectOnScreen();
+        assertEquals(new Rect(30, 40, 130, 140), parentRect);
+
+        // The grandparent receives the translated coordinates: child.mScrollY + (child.mTop -
+        // child.mScrollY) = child.mTop.
+        // Under getDrawingRect(r), this cancels out internal scroll offsets and maps to the child's
+        // physical bounds.
+        Rect grandparentRect = grandparent.getLastRequestedChildRectOnScreen();
+        assertEquals(new Rect(10, 20, 110, 120), grandparentRect);
     }
 
     @UiThreadTest
@@ -3764,7 +3796,6 @@ public class ViewTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_REQUEST_RECTANGLE_WITH_SOURCE)
     public void testRequestRectangleOnScreen_withUndefinedSource() {
         MockView view = new MockView(mActivity);
         Rect rectangle = new Rect();
@@ -3790,7 +3821,6 @@ public class ViewTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_REQUEST_RECTANGLE_WITH_SOURCE)
     public void testRequestRectangleOnScreen_withTextCursorSource() {
         MockView view = new MockView(mActivity);
         Rect rectangle = new Rect();
@@ -3818,7 +3848,6 @@ public class ViewTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_REQUEST_RECTANGLE_WITH_SOURCE)
     public void testRequestRectangleOnScreen_withInputFocusSource() {
         MockView view = new MockView(mActivity);
         Rect rectangle = new Rect();
@@ -3846,7 +3875,6 @@ public class ViewTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_REQUEST_RECTANGLE_WITH_SOURCE)
     public void testRequestRectangleOnScreen_withScrollOnlySource() {
         MockView view = new MockView(mActivity);
         Rect rectangle = new Rect();
@@ -5061,6 +5089,10 @@ public class ViewTest {
 
     @Test
     public void testUpdateDragShadow() {
+        assumeFalse(
+                "Drag and drop is not supported on visible background users",
+                new UserHelper().isVisibleBackgroundUser());
+
         View view = mActivity.findViewById(R.id.fit_windows);
         assertTrue(view.isAttachedToWindow());
 
@@ -5079,6 +5111,10 @@ public class ViewTest {
 
     @Test
     public void testUpdateDragShadow_detachedView() {
+        assumeFalse(
+                "Drag and drop is not supported on visible background users",
+                new UserHelper().isVisibleBackgroundUser());
+
         View view = new View(mActivity);
         assertFalse(view.isAttachedToWindow());
 
@@ -5098,6 +5134,10 @@ public class ViewTest {
 
     @Test
     public void testUpdateDragShadow_noActiveDrag() {
+        assumeFalse(
+                "Drag and drop is not supported on visible background users",
+                new UserHelper().isVisibleBackgroundUser());
+
         View view = mActivity.findViewById(R.id.fit_windows);
         assertTrue(view.isAttachedToWindow());
 
@@ -5670,6 +5710,7 @@ public class ViewTest {
         assertFalse(view.isShowingLayoutBounds());
     }
 
+    @UiThreadTest
     @Test
     public void testClipToOutline() {
         View clipToOutlineUnsetView = mActivity.findViewById(R.id.clip_to_outline_unset);
@@ -5692,6 +5733,81 @@ public class ViewTest {
         assertFalse(clipToOutlineTrueView.getClipToOutline());
         clipToOutlineTrueView.setClipToOutline(true);
         assertTrue(clipToOutlineTrueView.getClipToOutline());
+    }
+
+    @UiThreadTest
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.accessibility.AccessibilityNodeInfo#getExtraRenderingInfo",
+                "android.view.accessibility.AccessibilityNodeInfo#getAvailableExtraData",
+                "android.view.accessibility.AccessibilityNodeInfo.ExtraRenderingInfo#getLayoutSize",
+                "android.view.accessibility.AccessibilityNodeInfo.ExtraRenderingInfo#getBackgroundColor",
+                "android.view.accessibility.AccessibilityNodeInfo.ExtraRenderingInfo#getAlpha"
+            })
+    @RequiresFlagsEnabled(
+            android.view.accessibility.Flags.FLAG_A11Y_EXTRA_RENDERING_INFO_COLOR_ADDITIONS)
+    public void testAddExtraDataToAccessibilityNodeInfo_populatesExtraRenderingInfo() {
+        MockView view = (MockView) mActivity.findViewById(R.id.mock_view);
+        view.setBackgroundColor(Color.YELLOW);
+        view.setAlpha(0.5f);
+
+        // ExtraRenderingInfo is initially null but available.
+        final AccessibilityNodeInfo info = view.createAccessibilityNodeInfo();
+        assertThat(info.getAvailableExtraData()).contains(EXTRA_DATA_RENDERING_INFO_KEY);
+        assertThat(info.getExtraRenderingInfo()).isNull();
+
+        // Obtains expected values for ExtraRenderingInfo.
+        view.addExtraDataToAccessibilityNodeInfo(info, EXTRA_DATA_RENDERING_INFO_KEY, new Bundle());
+        final ExtraRenderingInfo extraRenderingInfo = info.getExtraRenderingInfo();
+        assertThat(extraRenderingInfo).isNotNull();
+        assertThat(extraRenderingInfo.getBackgroundColor()).isEqualTo(Color.YELLOW);
+        assertThat(extraRenderingInfo.getAlpha()).isEqualTo(0.5f);
+    }
+
+    @Test
+    public void testCalledFromWrongThreadListener() throws Throwable {
+        final MockView view = (MockView) mActivity.findViewById(R.id.mock_view);
+
+        final AtomicBoolean listenerCalled = new AtomicBoolean(false);
+        final View.CalledFromWrongThreadListener listener = () -> {
+            listenerCalled.set(true);
+        };
+
+        try {
+            // Unregistering a non-existent listener should be a no-op.
+            View.unregisterCalledFromWrongThreadListener(listener);
+
+            // Test that a registered listener is called.
+            View.registerCalledFromWrongThreadListener(listener);
+
+            try {
+                view.invalidate();
+            } catch (AndroidRuntimeException ignored) {
+                // The call may throw ViewRootImpl.CalledFromWrongThreadException, but this is
+                // expected. However this type is not in the SDK, so we catch its parent class
+                // AndroidRuntimeException.
+            }
+            assertTrue("Listener was not called", listenerCalled.get());
+
+            // Test that after unregistering, the listener is not called.
+            listenerCalled.set(false);
+            View.unregisterCalledFromWrongThreadListener(listener);
+
+            try {
+                view.invalidate();
+            } catch (AndroidRuntimeException ignored) {
+                // The call may throw ViewRootImpl.CalledFromWrongThreadException, but this is
+                // expected. However this type is not in the SDK, so we catch its parent class
+                // AndroidRuntimeException.
+            }
+
+            assertFalse("Listener should not have been called after unregistering",
+                    listenerCalled.get());
+
+        } finally {
+            View.unregisterCalledFromWrongThreadListener(listener);
+        }
     }
 
     private static class MockDrawable extends Drawable {

@@ -71,6 +71,9 @@ public class ErrorLoggingService extends Service {
      */
     public static final int MSG_LOG_REPORT = 2;
 
+    /** Clear a specific waiter associated with a replyTo Messenger and event set. */
+    public static final int MSG_CLEAR_WAITERS = 3;
+
     /**
      * A list of strings containing all error messages reported to this service.
      */
@@ -136,6 +139,12 @@ public class ErrorLoggingService extends Service {
         }
 
         private void sendMessages() {
+            Log.w(
+                    TAG,
+                    "sendMessages: current mErrorLog size: "
+                            + mErrorLog.size()
+                            + ", current mEventWaiters size: "
+                            + mEventWaiters.size());
             if (mErrorLog.size() > 0) {
                 ListIterator<EventWaiter> iter = mEventWaiters.listIterator();
                 boolean messagesHandled = false;
@@ -196,6 +205,7 @@ public class ErrorLoggingService extends Service {
                         eventSet.addAll(eventList);
                     }
 
+                    Log.d(TAG, "handleMessage: Received MSG_GET_LOG. Expected events: " + eventSet);
                     mEventWaiters.add(new EventWaiter(eventSet, msg.replyTo));
                     sendMessages();
 
@@ -204,10 +214,54 @@ public class ErrorLoggingService extends Service {
                     Bundle b = msg.getData();
                     b.setClassLoader(LogEvent.class.getClassLoader());
                     LogEvent error = b.getParcelable(LOG_EVENT);
+                    Log.d(TAG, "handleMessage: Received MSG_LOG_EVENT. Logging event: " + error);
                     mErrorLog.add(error);
 
                     sendMessages();
 
+                    break;
+                case MSG_CLEAR_WAITERS:
+                    if (msg.replyTo == null) {
+                        break;
+                    }
+
+                    Bundle cancelBundle = (Bundle) msg.obj;
+                    Set<Integer> cancelSet = null;
+                    if (cancelBundle != null) {
+                        ArrayList<Integer> cancelList =
+                                cancelBundle.getIntegerArrayList(BUNDLE_KEY_EVENT_LIST);
+                        cancelSet = new ArraySet<>();
+                        cancelSet.addAll(cancelList);
+                    }
+
+                    Log.d(
+                            TAG,
+                            "handleMessage: Received MSG_CLEAR_WAITERS for messenger: "
+                                    + msg.replyTo
+                                    + ", events: "
+                                    + cancelSet);
+
+                    ListIterator<EventWaiter> iter = mEventWaiters.listIterator();
+                    while (iter.hasNext()) {
+                        EventWaiter elem = iter.next();
+                        if (elem.getMessenger().getBinder().equals(msg.replyTo.getBinder())) {
+                            // Match both messenger AND event set for safety
+                            boolean match = false;
+                            if (cancelSet == null && elem.getEvents() == null) {
+                                match = true;
+                            } else if (cancelSet != null && cancelSet.equals(elem.getEvents())) {
+                                match = true;
+                            }
+
+                            if (match) {
+                                Log.d(
+                                        TAG,
+                                        "handleMessage: Removing leaked waiter for events: "
+                                                + elem.getEvents());
+                                iter.remove();
+                            }
+                        }
+                    }
                     break;
                 default:
                     Log.e(TAG, "Unknown message type: " + msg.what);
@@ -636,8 +690,7 @@ public class ErrorLoggingService extends Service {
 
         private List<LogEvent> retrieveLog(Set<Integer> events, long timeout)
                 throws TimeoutException {
-            Messenger service = blockingGetBoundService();
-
+            Messenger service = null;
             SettableFuture<List<LogEvent>> task = new SettableFuture<>();
 
             Bundle eventBundle = null;
@@ -654,9 +707,14 @@ public class ErrorLoggingService extends Service {
             synchronized(this) {
                 mReplyHandler.addFuture(task);
                 try {
+                    service = blockingGetBoundService();
                     service.send(m);
+                } catch (TimeoutException e) {
+                    mReplyHandler.cancel(task);
+                    throw e;
                 } catch (RemoteException e) {
                     Log.e(TAG, "Received exception while retrieving errors: " + e);
+                    mReplyHandler.cancel(task);
                     return null;
                 }
             }
@@ -666,6 +724,24 @@ public class ErrorLoggingService extends Service {
                 res = (timeout < 0) ? task.get() : task.get(timeout, TimeUnit.MILLISECONDS);
             } catch (InterruptedException|ExecutionException e) {
                 Log.e(TAG, "Received exception while retrieving errors: " + e);
+            } finally {
+                Log.w(
+                        TAG,
+                        "retrieveLog: Cleaning up waiter on client and server. Succeeded: "
+                                + (res != null));
+                // 1. Client side cleanup
+                mReplyHandler.cancel(task);
+
+                // 2. Server side cleanup
+                if (service != null) {
+                    Message cancelMsg = Message.obtain(null, MSG_CLEAR_WAITERS, eventBundle);
+                    cancelMsg.replyTo = mReplyMessenger;
+                    try {
+                        service.send(cancelMsg);
+                    } catch (RemoteException e) {
+                        Log.e(TAG, "Failed to send cancel message: " + e);
+                    }
+                }
             }
             return res;
         }

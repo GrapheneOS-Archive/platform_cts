@@ -52,6 +52,7 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
@@ -193,7 +194,8 @@ public class CtsContentCaptureService extends ContentCaptureService {
         }
     }
 
-    private static ServiceWatcher getServiceWatcher() {
+    /** Returns the current ServiceWatcher instance. */
+    public static ServiceWatcher getServiceWatcher() {
         synchronized (sLock) {
             return sServiceWatcher;
         }
@@ -644,9 +646,21 @@ public class CtsContentCaptureService extends ContentCaptureService {
         private final CountDownLatch mCreated = new CountDownLatch(1);
         private final CountDownLatch mDestroyed = new CountDownLatch(1);
         private boolean mReadyToClear = true;
+        private Map<String, Integer> mPackagesVersion;
+        private Map<ComponentName, Integer> mActivitiesVersion;
         private Pair<Set<String>, Set<ComponentName>> mWhitelist;
 
         private CtsContentCaptureService mService;
+
+        /** Returns the ContentCaptureService instance. */
+        public CtsContentCaptureService getCurrentServiceInstance() throws InterruptedException {
+            await(mCreated, "not created");
+
+            if (mService == null) {
+                throw new IllegalStateException("not created");
+            }
+            return mService;
+        }
 
         @NonNull
         public CtsContentCaptureService waitOnCreate() throws InterruptedException {
@@ -661,6 +675,11 @@ public class CtsContentCaptureService extends ContentCaptureService {
                 mService.setContentCaptureWhitelist(mWhitelist.first, mWhitelist.second);
                 ServiceWatcher sw = getServiceWatcher();
                 sw.mWhitelist = mWhitelist;
+            }
+
+            // only call the Flag guarded API when the test environment has it enabled
+            if (android.view.contentcapture.flags.Flags.ccapiNextEnabled()) {
+                mService.setContentCaptureVersions(mPackagesVersion, mActivitiesVersion);
             }
 
             return mService;
@@ -684,6 +703,14 @@ public class CtsContentCaptureService extends ContentCaptureService {
             final ArraySet<String> pkgs = new ArraySet<>(1);
             pkgs.add(MY_PACKAGE);
             whitelist(new Pair<>(pkgs, null));
+        }
+
+        /** Set which Content Capture Versions are enabled when the service connects. */
+        public void setContentCaptureVersions(
+                @Nullable Map<String, Integer> packages,
+                @Nullable Map<ComponentName, Integer> activities) {
+            mPackagesVersion = packages;
+            mActivitiesVersion = activities;
         }
 
         @Override

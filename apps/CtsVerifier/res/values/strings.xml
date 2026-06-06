@@ -32,6 +32,7 @@
     <string name="retry_button_text">Retry</string>
     <string name="finish_button_text">Finish</string>
     <string name="fail_and_next_button_text">Fail and Next</string>
+    <string name="skip_button_text">Skip</string>
     <string name="yes_string">Yes</string>
     <string name="no_string">No</string>
     <string name="search_label">TestListActivity</string>
@@ -63,10 +64,65 @@
 
     <!-- Strings for TestListActivity -->
     <string name="test_category_audio">Audio</string>
+    <string name="audio_communication_latency_test">Audio Communication Latency Test</string>
+    <string name="audio_communication_latency_test_info">
+        This test measures audio device switching latency
+        (e.g. speaker, earpiece, wired headset, USB).
+        Low latency is crucial for calls.
+        \n\nInstructions:
+        \n1. A list of supported audio communication devices will be shown.
+        \n2. Connect any listed devices that are not currently available, following on-screen prompts.
+        \n3. Press \"Run Test\" for each device to measure latency.
+        \n4. Review the results for each device.
+        \n5. The \"Pass\" button enables if all supported devices pass (or are marked not supported), or if fewer than two devices are supported.
+    </string>
+    <string name="audio_communication_no_support">Device does not support communication output. Test passed.</string>
+    <string name="audio_communication_latency_progress_format">Testing device: %1$s (Run %2$d of %3$d)</string>
+    <string name="audio_communication_latency_start_text">Starting audio communication latency test...</string>
+    <string name="audio_communication_latency_finished_text">Test finished.</string>
+    <string name="audio_communication_latency_skipping_device">Skipping current communication device: <xliff:g id="device_name">%1$s</xliff:g></string>
+    <string name="audio_communication_latency_testing_device">Testing device: <xliff:g id="device_name">%1$s</xliff:g></string>
+    <string name="audio_communication_latency_run_failed">Run <xliff:g id="run_count">%1$d</xliff:g>: setCommunicationDevice failed.</string>
+    <string name="audio_communication_latency_run_timeout">Run <xliff:g id="run_count">%1$d</xliff:g>: Callback timed out waiting for <xliff:g id="device_name">%2$s</xliff:g>.</string>
+    <string name="audio_communication_latency_run_mismatch">Run <xliff:g id="run_count">%1$d</xliff:g>: Callback device mismatch. Expected <xliff:g id="expected_device">%2$s</xliff:g> but got <xliff:g id="actual_device">%3$s</xliff:g>.</string>
+    <string name="audio_communication_latency_run_success">Run <xliff:g id="run_count">%1$d</xliff:g>: <xliff:g id="latency">%2$d</xliff:g> ms</string>
+    <string name="audio_communication_latency_run_exception">Run <xliff:g id="run_count">%1$d</xliff:g>: Exception: <xliff:g id="exception_message">%2$s</xliff:g></string>
+    <string name="audio_communication_latency_avg">-Average latency: <xliff:g id="average_latency">%.2f</xliff:g> ms</string>
+    <string name="audio_communication_latency_std_dev">-Standard deviation: <xliff:g id="std_dev">%.2f</xliff:g> ms</string>
+    <string name="audio_communication_latency_min">-Min latency: <xliff:g id="min_latency">%d</xliff:g> ms</string>
+    <string name="audio_communication_latency_max">-Max latency: <xliff:g id="max_latency">%d</xliff:g> ms</string>
+    <string name="audio_communication_latency_overall_failed">  FAILED: Average latency is too high.</string>
+<string name="audio_communication_latency_test_skipped">Test for this device was skipped as it could not be properly tested.</string>
+    <string name="audio_communication_latency_no_valid_runs">No valid test runs were completed for this device.</string>
+    <string name="audio_communication_latency_overall_passed">  PASSED</string>
+    <string name="waiting_for_tests_run">Run the test above to complete test.</string>
+    <string name="not_enought_devices_to_run">There are not enough supported devices to run test: Passed</string>
+
+    <!-- Audio Communication Latency Test -->
+    <string name="audio_communication_latency_device_speaker">Built-In Speaker</string>
+    <string name="audio_communication_latency_device_earpiece">Earpiece</string>
+    <string name="audio_communication_latency_device_wired_headset">Wired Headset</string>
+    <string name="audio_communication_latency_device_usb_headset">USB Headset</string>
+    <string name="audio_communication_latency_device_unknown">Unknown Device</string>
+    <string name="audio_communication_latency_device_instructions_speaker">Ensure nothing is plugged into the audio jack or USB port.</string>
+    <string name="audio_communication_latency_device_instructions_earpiece">Ensure nothing is plugged into the audio jack or USB port.</string>
+    <string name="audio_communication_latency_device_instructions_wired_headset">Plug in a wired headset.</string>
+    <string name="audio_communication_latency_device_instructions_usb_headset">Connect a USB headset.</string>
+    <string name="audio_communication_latency_already_comm_device">%s is already the communication device. Trying to switch to speaker to proceed with the test.</string>
+    <string name="audio_communication_latency_setting_speaker">Setting speaker as communication device.</string>
+    <string name="audio_communication_latency_setting_earpiece">Setting earpiece as communication device.</string>
+    <string name="audio_communication_latency_set_speaker_failed">Failed to set speaker as communication device.</string>
+    <string name="audio_communication_latency_running">Test is running...</string>
+    <string name="audio_communication_latency_pass">PASS: %s</string>
+    <string name="audio_communication_latency_fail">FAIL: %s</string>
+    <string name="audio_communication_latency_not_supported">Not supported</string>
+    <string name="audio_communication_latency_test_button">Run Test</string>
+    <string name="audio_communication_latency_device_not_available">Device not available.</string>
     <string name="test_category_camera">Camera</string>
     <string name="test_category_car">Car</string>
     <string name="test_category_device_admin">Device Administration</string>
     <string name="test_category_hardware">Hardware</string>
+    <string name="test_category_media">Media</string>
     <string name="test_category_networking">Networking</string>
     <string name="test_category_sensors">Sensors</string>
     <string name="test_category_location">Location</string>
@@ -75,7 +131,6 @@
     <string name="test_category_features">Features</string>
     <string name="test_category_deskclock">Clock</string>
     <string name="test_category_jobscheduler">Job Scheduler</string>
-    <string name="test_category_telecom">Telecom</string>
     <string name="test_category_telephony">Telephony</string>
     <string name="test_category_tunnel">Tunnel Mode</string>
     <string name="test_category_tv">TV</string>
@@ -409,6 +464,9 @@
     <string name="biometric_test_set_user_authentication_credential_key_agreement_label">4m: Key Agreement, Credential</string>
     <string name="biometric_test_set_user_authentication_biometric_key_agreement_label">4n: Key Agreement, Biometric</string>
     <string name="biometric_test_set_user_authentication_biometric_or_credential_key_agreement_label">4o: Key Agreement, Biometric or Credential</string>
+    <string name="biometric_test_set_user_authentication_credential_timed_key_label">4p: Credential Timed Key</string>
+    <string name="biometric_test_set_user_authentication_biometric_timed_key_label">4q: Biometric Timed Key</string>
+    <string name="biometric_test_set_user_authentication_biometric_credential_timed_key_label">4r: Biometric|Credential Timed Key</string>
     <string name="biometric_test_set_user_authentication_credential_instructions">This test checks the correctness of the KeyGenParameterSpec.Builder#setUserAuthenticationParameters(int, int) API for AUTH_DEVICE_CREDENTIAL.
         Buttons for completed tasks will become invisible. It\'s normal for buttons to be disabled for a few seconds during this test.</string>
     <string name="biometric_test_set_user_authentication_biometric_instructions">This test checks the correctness of the KeyGenParameterSpec.Builder#setUserAuthenticationParameters(int, int) API for AUTH_BIOMETRIC_STRONG.
@@ -1455,9 +1513,11 @@
     <!-- Event sanitization for idle UIDs -->
     <string name="snsr_event_sanitization_test">Event sanitization for idle UID test</string>
     <string name="snsr_event_sanitization_test_setup">Run the \'adb shell cmd sensorservice set-uid-state com.android.cts.verifier idle\' shell command
-        to emulate the CtsVerifier UID being idle.</string>
+        to emulate the CtsVerifier UID being idle. Add the \'--user USER_ID\' parameter to the end of the command if the test is run on a secondary user
+        or in headless system user mode (HSUM), for example \'--user 10\'.</string>
     <string name="snsr_event_sanitization_test_cleanup">Run the \'adb shell cmd sensorservice reset-uid-state com.android.cts.verifier\' shell command
-        to stop emulating the CtsVerifier UID being idle. Failing to do that would lead to other tests failing!</string>
+        to stop emulating the CtsVerifier UID being idle. Add the same \'--user USER_ID\' parameter used test setup, if any. Failing to do that would lead
+        to other tests failing!</string>
     <string name="snsr_significant_motion_test_uid_idle">Move around with the device to try triggering significant motion</string>
     <string name="snsr_significant_motion_test_uid_idle_expectation">No trigger events should be generated while idle</string>
     <string name="snsr_proximity_test_uid_idle">Touch the proximity sensor to try triggering it</string>
@@ -1709,6 +1769,7 @@
 
     <!-- Strings for USB accessory test activity -->
     <string name="usb_accessory_test">USB Accessory Test</string>
+    <string name="usb_accessory_test_input_text">Do not type or touch the screen during test</string>
     <string name="usb_accessory_test_info">
         1. Install the Cts Verifier USB Companion app on a separate helper device.
         \n\n2. Start the accessory test companion in the Cts Verifier USB Companion.
@@ -1778,6 +1839,7 @@
 
     <!-- Strings for the Camera ITS test activity -->
     <string name="camera_its_test">Camera ITS Test</string>
+    <string name="camera_its_sensor_fusion_test">Camera ITS Sensor Fusion Rig Test</string>
     <string name="camera_its_test_info">
         1. Connect your Android device to a computer with adb installed via a USB cable.
         \n\n2. Setup the CameraITS test environment by following the setup instructions in the
@@ -1864,6 +1926,25 @@
     <string name="camera_performance_spinner_text">Running CTS performance test case...</string>
     <string name="camera_performance_result_title">Test Result</string>
 
+    <!-- Strings for the Secure Playback test activity -->
+    <string name="secure_playback_test">Secure Playback Test</string>
+    <string name="secure_playback_test_info">
+        This test verifies that the secure playback feature works correctly. If the pass button is not enabled, please follow the instructions below.
+        \n\nInstructions for Test Run:
+        \n1. Connect your Android device to a computer with adb installed via a USB cable.
+        \n\n2. Make sure your device is connected to the internet.
+        \n\n3. Follow the instructions in the README file found in the SecurePlaybackTestApp
+        directory (cts/apps/SecurePlaybackTestApp/README.md).
+        \n\n4. Make sure that patctl is in PATH.
+        \n\n5. Run the test script.
+        (cts/apps/SecurePlaybackTestApp; source build/envsetup.sh; python3 secure_playback_test.py -c config.yml).
+        \n\n6. After the test is complete, the host-side script will print out the results and automatically complete the test if the results are a PASS.
+     </string>
+     <string name="secure_playback_test_info_no_connection">
+        This test requires a working internet connection. Please make sure your device is connected to a Wi-Fi network and try again.
+        \n\nRestart CTS Verifier to see the instructions again.
+     </string>
+
     <!-- Strings for StreamingVideoActivity -->
     <string name="streaming_video">Streaming Video Quality Verifier</string>
     <string name="streaming_video_info">This is a test for assessing the quality of streaming videos.  Play each stream and verify that the video is smooth and in sync with the audio, and that there are no quality problems.</string>
@@ -1906,254 +1987,6 @@
     <string name="camera_bokeh_no_support">
         None of the camera devices support bokeh modes. Please click the Test Passed button.
     </string>
-
-    <!-- Strings for TestListActivity -->
-    <string name="wifi_test">Wi-Fi Test</string>
-    <string name="wifi_test_info">
-        The Wi-Fi tests requires an open or PSK access point in the environment along with the DUT.
-        \nPlease perform a network settings reset between each test to reset platform\'s internal state which
-        might interfere with the test flow.\nNavigate to \"Settings -> System -> Reset Options -> Reset Bluetooth
-        &amp; Wi-Fi\" to perform a network settings reset.
-    </string>
-    <string name="wifi_location_not_enabled">Wi-Fi / Location Mode is not enabled</string>
-    <string name="wifi_location_not_enabled_message">These tests require Wi-Fi and Location Mode to be enabled.
-        Click the button below to go to system settings and enable Wi-Fi and Location Mode.</string>
-    <string name="wifi_settings">Wi-Fi Settings</string>
-    <string name="location_settings">Location Settings</string>
-    <string name="wifi_setup_error">Test failed with set up error.</string>
-    <string name="wifi_unexpected_error">Test failed with unexpected error. Check logcat.</string>
-
-    <string name="wifi_ssid_label">SSID for network</string>
-    <string name="wifi_psk_label">Passphrase for network (leave empty for open network)</string>
-    <string name="wifi_psk_label_required">Passphrase for network (required)</string>
-    <string name="wifi_start_test_label">Start test</string>
-
-    <string name="wifi_status_need_psk">Need a psk network for this test.</string>
-    <string name="wifi_status_initiating_scan">Initiating scan.</string>
-    <string name="wifi_status_scan_failure">Unable to initiate scan or find matching network in scan results.</string>
-    <string name="wifi_status_connected_to_other_network">Connected to some other network on the device. Please ensure that there is no saved networks on the device.</string>
-    <string name="wifi_status_initiating_network_request">Initiating network request.</string>
-    <string name="wifi_status_network_wait_for_available">Waiting for network connection. Please click the network in the dialog that pops up for approving the request.</string>
-    <string name="wifi_status_network_available">"Connected to network."</string>
-    <string name="wifi_status_network_available_error">Connected to network unexpectedly.</string>
-    <string name="wifi_status_network_wait_for_unavailable">"Ensuring device does not connect to any network. You should see an empty dialog that pops up for approving the request."</string>
-    <string name="wifi_status_network_wait_for_unavailable_invalid_credential">"Ensuring device does not connect to the network. Please click the network in the dialog that pops up for approving the request."</string>
-    <string name="wifi_status_network_unavailable">"Did not connect to any network."</string>
-    <string name="wifi_status_network_wait_for_lost">Ensuring device does not disconnect from the network until the request is released.</string>
-    <string name="wifi_status_network_lost">Disconnected from the network.</string>
-    <string name="wifi_status_network_cb_timeout">Network callback timed out.</string>
-
-    <string name="wifi_status_suggestion_add">Adding suggestions to the device.</string>
-    <string name="wifi_status_suggestion_add_failure">Failed to add suggestions.</string>
-    <string name="wifi_status_suggestion_get_failure">Failed to get suggestions.</string>
-    <string name="wifi_status_suggestion_remove">Removing suggestions from the device.</string>
-    <string name="wifi_status_suggestion_remove_failure">Failed to remove suggestions.</string>
-    <string name="wifi_status_suggestion_wait_for_connect">Waiting for network connection.</string>
-    <string name="wifi_status_suggestion_ensure_no_connect">Ensuring no network connection.</string>
-    <string name="wifi_status_suggestion_connect">Connected to the network.</string>
-    <string name="wifi_status_suggestion_not_connected">Did not connect to the network.</string>
-    <string name="wifi_status_suggestion_wait_for_post_connect_bcast">Waiting for post connection broadcast.</string>
-    <string name="wifi_status_suggestion_post_connect_bcast">Received post connection broadcast.</string>
-    <string name="wifi_status_suggestion_post_connect_bcast_failure">Failed to receive post connection broadcast.</string>
-    <string name="wifi_status_suggestion_wait_for_connection_status">Waiting for connection status.</string>
-    <string name="wifi_status_suggestion_connection_status">Received connection status.</string>
-    <string name="wifi_status_suggestion_connection_status_failure">Failed to receive connection status.</string>
-    <string name="wifi_status_suggestion_wait_for_disconnect">Ensuring device does disconnect from the network after removing suggestions.</string>
-    <string name="wifi_status_suggestion_metered_change">Marking the network metered.</string>
-    <string name="wifi_status_suggestion_metered_check_failed">Network meteredness check failed.</string>
-    <string name="wifi_status_suggestion_metered_changed">Network marked metered successfully.</string>
-    <string name="wifi_status_suggestion_capabilities_not_changed">Network capabilities did not change.</string>
-    <string name="wifi_status_suggestion_not_disconnected">Did not disconnect from the network.</string>
-    <string name="wifi_status_suggestion_disconnected">Disconnected from the network.</string>
-    <string name="wifi_status_suggestion_add_user_approval_status_listener_failure">Failed to add user approval status listener</string>
-    <string name="wifi_status_suggestion_wait_for_user_approval">Waiting for user approval. Please click \"Allow\" in the dialog that pops up for approving the app</string>
-    <string name="wifi_status_suggestion_user_approval_status_failure">Failed to receive user approval status change</string>
-    <string name="wifi_status_suggestion_user_approve_failure">Failed to get user approval</string>
-
-    <string name="wifi_status_test_success">Test completed successfully!</string>
-    <string name="wifi_status_test_failed">Test failed!</string>
-
-    <string name="wifi_test_network_request">Network Request tests</string>
-    <string name="wifi_test_network_request_specific">Network Request with a specific SSID and BSSID.</string>
-    <string name="wifi_test_network_request_specific_info">Tests whether the API can be used to a connect to network with a specific SSID and BSSID specified in the request.</string>
-    <string name="wifi_test_network_request_pattern">Network Request with a SSID and BSSID pattern.</string>
-    <string name="wifi_test_network_request_pattern_info">Tests whether the API can be used to a connect to network with a SSID and BSSID pattern specified in the request.</string>
-    <string name="wifi_test_network_request_unavailable">Network Request with a specific network that is unavailable.</string>
-    <string name="wifi_test_network_request_unavailable_info">Tests that the API fails to connect when an unavailable network is specified in the request.</string>
-    <string name="wifi_test_network_request_invalid_credential">Network Request with a specific network with wrong credential.</string>
-    <string name="wifi_test_network_request_invalid_credential_info">Tests that the API fails to connect when a network with wrong credential is specified in the request.</string>
-
-    <string name="wifi_test_network_suggestion">Network Suggestion tests</string>
-    <string name="wifi_test_network_suggestion_ssid">Network suggestion with SSID.</string>
-    <string name="wifi_test_network_suggestion_ssid_info">Tests whether the API can be used to suggest a network with SSID to the device and the device connects to it.</string>
-    <string name="wifi_test_network_suggestion_ssid_bssid">Network suggestion with SSID and BSSID.</string>
-    <string name="wifi_test_network_suggestion_ssid_bssid_info">Tests whether the API can be used to suggest a network with SSID and specific BSSID to the device and the device connects to it.</string>
-    <string name="wifi_test_network_suggestion_ssid_post_connect">Network suggestion with SSID and post connection broadcast.</string>
-    <string name="wifi_test_network_suggestion_ssid_post_connect_info">Tests whether the API can be used to suggest a network with SSID to the device and the device connects to it and sends the post connect broadcast back to the app.</string>
-    <string name="wifi_test_network_suggestion_connection_failure">Network suggestion connection failure.</string>
-    <string name="wifi_test_network_suggestion_connection_failure_info">Tests whether the SuggestionConnectionStatusListener API can be used to listen to connection failures for suggested networks.</string>
-    <string name="wifi_test_network_suggestion_modification_in_place">Network suggestion modification in place.</string>
-    <string name="wifi_test_network_suggestion_modification_in_place_info">Tests whether the suggested network params can be modified in place when connected to it.</string>
-
-    <!-- Strings for P2pTestActivity -->
-    <string name="p2p_test">Wi-Fi Direct Test</string>
-    <string name="p2p_test_info">
-        The Wi-Fi Direct tests require two devices with Wi-Fi Direct enabled to exchange
-        messages. One device must be the candidate device running the software build to
-        be tested, while the other device must be an implementation already known to be
-        compatible.\n\nOne device should start the requester test, and the other should
-        start the responder test. Your device must pass both requester and responder
-        tests.
-        </string>
-    <string name="p2p_group_formation">Group Formation</string>
-    <string name="p2p_join">Group Join</string>
-    <string name="p2p_service_discovery">Service Discovery</string>
-
-    <string name="p2p_go_neg_responder_test">GO Negotiation Responder Test</string>
-    <string name="p2p_go_neg_requester_test">GO Negotiation Requester Test</string>
-    <string name="p2p_group_owner_test">Group Owner Test</string>
-    <string name="p2p_join_with_config">Group Join with Config</string>
-    <string name="p2p_join_with_config_2g_band">Group Join with Config 2G Band</string>
-    <string name="p2p_join_with_config_fixed_frequency">
-        Group Join with Config Fixed Frequency</string>
-    <string name="p2p_group_owner_with_config_test">Group Owner With Config Test</string>
-    <string name="p2p_group_owner_with_config_2g_band_test">
-        Group Owner With Config 2G Band Test</string>
-    <string name="p2p_group_owner_with_config_fixed_frequency_test">
-        Group Owner With Config Fixed Frequency Test</string>
-    <string name="p2p_group_client_test">Group Client Test</string>
-    <string name="p2p_group_client_with_config_test">Group Client With Config Test</string>
-    <string name="p2p_group_client_with_config_2g_band_test">
-        Group Client With Config 2G Band Test</string>
-    <string name="p2p_group_client_with_config_fixed_frequency_test">
-        Group Client With Config Fixed Frequency Test</string>
-    <string name="p2p_service_discovery_responder_test">
-        Service Discovery Responder Test</string>
-    <string name="p2p_service_discovery_requester_test">
-        Service Discovery Requester Test</string>
-
-    <string name="p2p_go_neg_responder">GO Negotiation Responder</string>
-    <string name="p2p_go_neg_requester">GO Negotiation Requester</string>
-    <string name="p2p_accept_client">Group Owner</string>
-    <string name="p2p_join_go">Group Client</string>
-    <string name="p2p_service_discovery_responder">Service Discovery Responder</string>
-    <string name="p2p_service_discovery_requester">Service Discovery Requester</string>
-
-    <string name="p2p_go_neg_responder_info">
-        Go to the Security and Location settings and ensure that Location is enabled. Then go to the
-        Wi-Fi settings and forget all remembered networks.  Then start the \"GO Negotiation
-        Requester Test\" on the other device and follow
-        the instructions.</string>
-    <string name="p2p_accept_client_info">
-        Go to the Security and Location settings and ensure that Location is enabled. Then go to the
-        Wi-Fi settings and forget all remembered networks.  Then start the \"Group Client Test\" on
-        the other device and follow
-        the instructions.</string>
-    <string name="p2p_service_discovery_responder_info">
-        Start the \"Service Discovery Requester Test\" on the other device and follow
-        the instructions.</string>
-
-    <string name="p2p_go_neg_requester_info">
-        Go to the Security and Location settings and ensure that Location is enabled. Then go to the
-        Wi-Fi settings and forget all remembered networks.  Then start the \"GO Negotiation
-        Responder Test\" on the other device.
-        Then run each test individually by clicking on its name.</string>
-    <string name="p2p_join_go_info">
-        Go to the Security and Location settings and ensure that Location is enabled. Then go to the
-        Wi-Fi settings and forget all remembered networks.  Then start the \"Group Owner Test\" on
-        the other device.
-        Then run each test individually by clicking on its name.</string>
-    <string name="p2p_service_discovery_requester_info">
-        Go to the Security and Location settings and ensure that Location is enabled. Then go to the
-        Wi-Fi settings and forget all remembered networks.  Then start the \"Service Discovery
-        Responder Test\" on the other device.
-        Then run each test individually by clicking on its name.</string>
-
-    <string name="p2p_not_enabled">Wi-Fi is not enabled</string>
-    <string name="p2p_not_enabled_message">These tests require Wi-Fi to be enabled.
-        Click the button below to go to system settings and enable Wi-Fi.</string>
-    <string name="p2p_settings">Wi-Fi Direct Settings</string>
-
-    <string name="p2p_result_success">Test passed successfully.</string>
-
-    <string name="p2p_go_neg_responder_ready">
-        The go negotiation responder is now ready to start.
-        Go to the Security and Location settings and ensure that Location is enabled. Then go to the
-        Wi-Fi settings and forget all remembered networks.  Then start the \"GO Negotiation
-        Requester Test\" on the other device.
-        Keep the screen here until all tests on the other device are
-        finished.</string>
-    <string name="p2p_go_ready">
-        The group owner is now ready to start.
-        Go to the Security and Location settings and ensure that Location is enabled. Then go to the
-        Wi-Fi settings and forget all remembered networks.  Then start the \"Join Group Test\" on
-        the other device.
-        Keep the screen here until all tests on the other device are
-        finished.</string>
-    <string name="p2p_service_responder_ready">
-        The service responder is now ready to start.
-        Go to the Security and Location settings and ensure that Location is enabled. Then go to the
-        Wi-Fi settings and forget all remembered networks.  Then start the \"Service Discovery
-        Requester Test\" on the other device.
-        Keep the screen here until all tests on the other device are
-        finished.</string>
-
-    <string name="p2p_setup_error">
-        Test failed.\n\nSet up error. Check whether Wi-Fi can be enabled.</string>
-    <string name="p2p_unexpected_error">
-        Test failed.\n\nUnexpected error. Check logcat.</string>
-    <string name="p2p_add_local_service_error">
-        Test failed.\n\nFailed to add local service.</string>
-    <string name="p2p_add_service_request_error">
-        Test failed.\n\nFailed to add service request.</string>
-    <string name="p2p_remove_service_request_error">
-        Test failed.\n\nFailed to remove service request.</string>
-    <string name="p2p_clear_service_requests_error">
-        Test failed.\n\nFailed to clear service requests.</string>
-    <string name="p2p_connect_error">
-        Test failed.\n\nFailed to start a p2p connection to the target device.</string>
-    <string name="p2p_remove_group_error">
-        Test failed.\n\nFailed to remove a p2p group.</string>
-    <string name="p2p_discover_peers_error">
-        Test failed.\n\nFailed to discover peers.</string>
-    <string name="p2p_discover_services_error">
-        Test failed.\n\nFailed to discover services.</string>
-    <string name="p2p_ceate_group_error">
-        Test failed.\n\nFailed to start up group owner.</string>
-    <string name="p2p_no_service_requests_error">
-        Test failed.\n\n\"NO_SERVICE_REQUESTS\" error did not occur.</string>
-    <string name="p2p_receive_invalid_response_error">
-        Test failed.\n\nReceived an invalid message or could not receive
-         the expected message.\n\n</string>
-    <string name="p2p_target_not_found_error">Test failed.\n\n
-        The target responder device was NOT found. Start up the responder
-        test on the other device, then run the test again.</string>
-    <string name="p2p_target_invalid_role_error">Test failed.\n\n
-        The target responder must be p2p device. However, the target responder
-        device was group owner. Check the test case on the other device.</string>
-    <string name="p2p_target_invalid_role_error2">Test failed.\n\n
-        The target responder must be group owner. However, the target responder
-        device was p2p device. Check the test case on the other device.</string>
-    <string name="p2p_connection_error">
-        Test failed.\n\nFailed to establish a p2p connection.</string>
-    <string name="p2p_detect_disconnection_error">
-        Test failed.\n\nFailed to detect client disconnection.</string>
-    <string name="p2p_disconnect_error">
-        Test failed.\n\nFailed to disconnect a p2p connection.</string>
-
-    <string name="p2p_search_target">Search Target</string>
-    <string name="p2p_searching_target">Searching for target device ...</string>
-    <string name="p2p_checking_serv_capab">Checking the service discovery
-        capability ...</string>
-    <string name="p2p_connecting_with_pbc">Trying to connect the target device ...\n\n
-        Click the \"OK\" button on the other device to accept the connection
-        request from this device.</string>
-    <string name="p2p_connecting_with_pin">Trying to connect the target device ...\n\n
-        Enter the pin number on the other device.</string>
-    <string name="p2p_waiting_for_peer_to_connect">Waiting for peer to
-        connect ...</string>
-    <string name="p2p_waiting_for_peer_to_disconnect">Waiting for peer
-        to disconnect ...</string>
 
     <string name="camera_fov_calibration">Camera FOV Calibration</string>
     <string name="camera_fov_calibration_done">Done</string>
@@ -2360,38 +2193,39 @@
         Fail the test if it doesn\'t show or disappears within 60s.</string>
     <string name="progress_style_test">ProgressStyle Notification Test</string>
     <string name="progress_style_info">This test checks that ProgressStyle Notifications are rendered as expected.</string>
-    <string name="progress_style_indeterminate" formatted="false">A progress style notification with an indeterminate progress was posted. Expand it (if it\'s not already expanded), and verify that:
+    <string name="notification_progress_style_indeterminate" formatted="false">A progress style notification with an indeterminate progress was posted. Expand it (if it\'s not already expanded), and verify that:
          \n\u2022 The progress bar is animated.
          \n\u2022 The progress bar is obviously indeterminate, and would not be confused for 0% or 100% progress.
     </string>
-    <string name="progress_style_progress" formatted="false">A progress style notification with 40% progress was posted. Expand it (if it\'s not already expanded), and verify that:
+    <string name="notification_progress_style_progress" formatted="false">A progress style notification with 40% progress was posted. Expand it (if it\'s not already expanded), and verify that:
          \n\u2022 The left 40% of the progress bar looks filled.
          \n\u2022 The rest of the progress bar looks unfilled.
          \n\u2022 The progress bar color is orange.
     </string>
-    <string name="progress_style_multiple_segments" formatted="false">A progress style notification with multiple progress segments was posted. Expand it (if it\'s not already expanded), and verify that:
+    <string name="notification_progress_style_multiple_segments" formatted="false">A progress style notification with multiple progress segments was posted. Expand it (if it\'s not already expanded), and verify that:
          \n\u2022 The left 60% of the progress bar should be filled and the rest is unfilled.
          \nFrom left to right:
          \n\u2022 Segment 1 is 20% of the bar and is filled and its color is orange.
          \n\u2022 Segment 2 is 30% of the bar and is filled and its color is green.
          \n\u2022 Segment 3 is 10% of the bar and is filled and its color is red.
          \n\u2022 Segment 4 is 40% of the bar and is unfilled and segment’s appearance should indicate that it is not completed yet.
-         \nImportant: On slimmer devices, the color segments may be replaced with a theme color.
+         \n\u2022 or ALTERNATIVELY, a single theme-based color is used for all segments.
+         \nImportant: In narrower views, the color segments may be replaced with a theme color.
     </string>
-    <string name="progress_style_multiple_points" formatted="false">A progress style notification with multiple progress points was posted. Expand it (if it\'s not already expanded), and verify that:
+    <string name="notification_progress_style_multiple_points" formatted="false">A progress style notification with multiple progress points was posted. Expand it (if it\'s not already expanded), and verify that:
          \n\u2022 The left 60% of the progress bar should be filled and the rest is unfilled.
          \n\u2022 Point 1 should be positioned at 20% of the progress bar\'s length and its color should be orange.
          \n\u2022 Point 2 should be positioned at the middle of the bar and its color should be green.
          \n\u2022 Point 3 should be positioned at 80% of the progress bar\'s length and its color should be blue. The progress bar\’s appearance should indicate that it is not completed yet.
     </string>
-    <string name="progress_style_start_and_end_icons" formatted="false">A progress style notification with start and end progress icons was posted. Expand it (if it\'s not already expanded), and verify that:
+    <string name="notification_progress_style_start_and_end_icons" formatted="false">A progress style notification with start and end progress icons was posted. Expand it (if it\'s not already expanded), and verify that:
          \n\u2022 The left 60% of the progress bar should be filled and the rest is unfilled.
          \n\u2022 The start icon should have S.
          \n\u2022 The start icon should be displayed at the beginning of the progress bar, with a margin between the icon and the progress bar itself.
          \n\u2022 The end icon should have E.
          \n\u2022 The end icon should be displayed at the end of the progress bar, with a margin between the icon and the progress bar.
     </string>
-    <string name="progress_style_progress_tracker_icon" formatted="false">A progress style notification with progress tracker icon was posted. Expand it (if it\'s not already expanded), and verify that:
+    <string name="notification_progress_style_progress_tracker_icon" formatted="false">A progress style notification with progress tracker icon was posted. Expand it (if it\'s not already expanded), and verify that:
          \n\u2022 The left 60% of the progress bar should be filled and the rest is unfilled.
          \n\u2022 The progress bar color should be orange.
          \n\u2022 The progress tracker icon should be displayed.
@@ -2400,47 +2234,124 @@
          \n\u2022 The progress bar should be unfilled from the progress tracker icon to the end of the bar.
          \n\u2022 The progress tracker icon should be a white arrow in a blue filled circle.
     </string>
-    <string name="progress_style_large_icon" formatted="false">A progress style notification with large icon was posted. Expand it (if it\'s not already expanded), and verify that:
+    <string name="notification_progress_style_large_icon" formatted="false">A progress style notification with large icon was posted. Expand it (if it\'s not already expanded), and verify that:
          \n\u2022 The left 60% of the progress bar should be filled and the rest is unfilled.
          \n\u2022 The progress bar color should be orange.
          \n\u2022 The large icon should be displayed in both expanded and collapsed states.
     </string>
-    <string name="progress_style_not_styled_by_progress" formatted="false">A progress style notification which is not styled by its progress was posted. Expand it (if it\'s not already expanded), and verify that:
+    <string name="notification_progress_style_not_styled_by_progress" formatted="false">A progress style notification which is not styled by its progress was posted. Expand it (if it\'s not already expanded), and verify that:
          \n\u2022 The progress tracker icon should be displayed, and its position should be at 60% of the progress bar\'s length.
          \n\u2022 The progress tracker icon should be a white arrow in a blue filled circle.
-         \n\u2022 Segments 1, 2 and 3 should look filled with orange, green and red respectively.
+         \n\u2022 Segments 1, 2 and 3 should look filled with orange, green and red respectively (ALTERNATIVELY, a single theme-based color is used for all segments).
          \n\u2022 Points 1, 2, 3, and 4 should look filled with  orange, green, orange and red, respectively.
-         \nImportant: On slimmer devices, the color segments may be replaced with a theme color.
+         \nImportant: In narrower views, the color segments may be replaced with a theme color.
     </string>
-    <string name="progress_style_rtl_enabled" formatted="false">A progress style notification was posted.  Change device layout direction to RTL (Developer options > Drawing > Force RTL layout direction). Expand the notification (if it’s not already expanded), and verify that:
+    <string name="notification_progress_style_rtl_enabled" formatted="false">A progress style notification was posted.  Change device layout direction to RTL (Developer options > Drawing > Force RTL layout direction). Expand the notification (if it’s not already expanded), and verify that:
          \n\u2022 The progress tracker icon should be displayed, and its position should be at 60% of the progress bar\'s length.
          \n\u2022 The progress tracker icon should be a white arrow in a blue filled circle.
-         \n\u2022 Segments from left to right should look filled with red, green and orange colors respectively.
+         \n\u2022 Segments from left to right should look filled with red, green, and orange colors respectively (ALTERNATIVELY, a single theme-based color is used for all segments).
          \n\u2022 Points from left to right  should look filled with  red, orange, green and orange colors respectively.
          \n\u2022 The arrow on the bar should point away from the S and toward the E.
          \n\u2022 S icon should appear on the right and it is not mirrored.
          \n\u2022 E icon should appear on the left and it is not mirrored.
-         \nImportant: On slimmer devices, the color segments may be replaced with a theme color.
+         \nImportant: In narrower views, the color segments may be replaced with a theme color.
          \nImportant: Make sure to disable RTL mode at the end of the test.
     </string>
-    <string name="progress_style_many_segments_with_same_color" formatted="false">A progress style notification with 75% progress was posted. Expand it (if it’s not already expanded), and verify that:
+    <string name="notification_progress_style_many_segments_with_same_color" formatted="false">A progress style notification with 75% progress was posted. Expand it (if it’s not already expanded), and verify that:
          \n\u2022 75% of the bar should look filled and the rest of it should look unfilled.
          \n\u2022 The progress bar color should be orange.
+    </string>
+    <string name="notification_progress_style_semantic_color" formatted="false">A progress style notification was posted. Expand it (if it’s not already expanded), and verify that:
+         \n\u2022 The progress bar is segmented in three colors.
+         \n\u2022 The first segment is green, the second is yellow/orange, and the third is red.
+         \n\u2022 The points separating the segments are blue.
+         \n\u2022 (note that colors may vary slightly according to the current theme).
+    </string>
+    <string name="notification_metric_style_one_chronometer" formatted="false">A notification containing a chronometer was posted.
+         \n\u2022 The chronometer is ticking every second (regardless of whether the notification is collapsed or expanded).
+         \n\u2022 The text "Clock" is shown.
+         \n\u2022 The text "Stopwatch" is shown.
+         \n\u2022 No text including "SHOULD NOT APPEAR" is shown.
+    </string>
+    <string name="notification_metric_style_two_metrics" formatted="false">A notification containing two metric values (one of them a chronometer) was posted.
+         \n\u2022 The chronometer is ticking every second (regardless of whether the notification is collapsed or expanded).
+         \n\u2022 The text "Clock" is shown.
+         \n\u2022 The title of each metric ("Elapsed", "Laps") is shown adjacent to its value.
+         \n\u2022 No text including "SHOULD NOT APPEAR" is shown.
+    </string>
+    <string name="notification_metric_style_three_metrics" formatted="false">A notification containing three metric values was posted.
+         \n\u2022 The text "Fun" is shown.
+         \n\u2022 The title of each metric ("Level", "Score", "Weather") is shown adjacent to its value.
+         \n\u2022 No text including "SHOULD NOT APPEAR" is shown.
+    </string>
+    <string name="live_update_enable_step" formatted="false">Enable Live updates for \"CTS Verifier\".</string>
+    <string name="live_update_disable_step" formatted="false">Disable Live updates for \"CTS Verifier\".</string>
+    <string name="live_update_promoted_ongoing_set">Notification should have \"FLAG_PROMOTED_ONGOING\" set.</string>
+    <string name="live_update_open_settings">Open Settings</string>
+    <string name="live_update_notification_appearance_expanded" formatted="false"><b>Notification Appearance: Expanded</b>
+         \n A ProgressStyle Live Update Notification is posted.
+         \n View the Live Update notification in the shade and verify that it includes a <b>progress bar</b> and it does not have an <b>expander icon</b>.
+    </string>
+    <string name="live_update_notification_appearance_text_styling" formatted="false"><b>Notification Appearance: Text Styling</b>
+         \n A ProgressStyle Live Update Notification is posted.
+         \n View the Live Update notification in the shade and verify that it has correctly <b>styled text</b> (bold, underlined, and italic).
+    </string>
+    <string name="live_update_notification_appearance_semantic_text_styling" formatted="false"><b>Notification Appearance: Semantic Text Color</b>
+         \n A Live Update Notification is posted.
+         \n View the Live Update notification in the shade and verify that it has correctly <b>colored text</b>. The words INFO, SAFE, CAUTION, DANGER should appear respectively in BLUE, GREEN, YELLOW/ORANGE, AND RED (subject to slight adjustment according to the current theme).
+    </string>
+    <string name="live_update_notification_appearance_semantic_metric_styling" formatted="false"><b>Notification Appearance: Semantic Metric Color</b>
+         \n A Live Update Notification with a running timer is posted.
+         \n View the Live Update notification in the shade and verify that the timer is colored RED (subject to slight adjustment according to the current theme).
+    </string>
+    <string name="live_update_notification_demoted_appearance_semantic_text_styling" formatted="false"><b>Notification Appearance: No Semantic Color when demoted</b>
+         \n A demoted Live Update Notification is posted.
+         \n View the demoted Live Update notification in the shade and verify that its text doesn\'t have any special coloring.
+    </string>
+    <string name="live_update_notification_demoted_appearance_semantic_metric_styling" formatted="false"><b>Notification Appearance: No Semantic Metric Color when demoted</b>
+         \n A demoted Live Update Notification with a running timer is posted.
+         \n View the Live Update notification in the shade and verify that the timer doesn\'t have any special coloring.
+    </string>
+    <string name="live_update_notification_appearance_action" formatted="false"><b>Notification Appearance: Action</b>
+         \n A ProgressStyle Live Update Notification is posted.
+         \n View the Live Update notification in the shade and verify that it has an <b>Open</b> action.
+    </string>
+    <string name="live_update_notification_appearance_reply_action" formatted="false"><b>Notification Appearance: No Reply Actions</b>
+         \n A ProgressStyle Live Update Notification is posted.
+         \n View the Live Update notification in the shade and verify that it does not have a <b>Reply</b> action.
+    </string>
+    <string name="live_update_notification_appearance_reply_contextual_action" formatted="false"><b>Notification Appearance: No Contextual Actions</b>
+         \n A ProgressStyle Live Update Notification is posted.
+         \n View the Live Update notification in the shade and verify that it does not have a <b>Share</b> contextual action.
+    </string>
+    <string name="live_update_notification_demoted_appearance_expander" formatted="false"><b>Notification Appearance: Expander</b>
+         \n A demoted ProgressStyle Live Update Notification is posted.
+         \n View the demoted Live Update notification in the shade and verify that it has an <b>expander icon</b>.
+    </string>
+    <string name="live_update_notification_demoted_appearance_text_styling" formatted="false"><b>Notification Appearance: No Text Styling</b>
+         \n A demoted ProgressStyle Live Update Notification is posted.
+         \n View the demoted Live Update notification in the shade and verify that it does not have text styling.
+    </string>
+    <string name="live_update_notification_demoted_appearance_action" formatted="false"><b>Notification Appearance: Action Button</b>
+         \n A demoted ProgressStyle Live Update Notification is posted.
+         \n View the demoted Live Update notification in the shade and verify that it has an <b>Open</b> action.
+    </string>
+    <string name="live_update_notification_demoted_appearance_reply_action" formatted="false"><b>Notification Appearance: Render Reply Actions</b>
+         \n A demoted ProgressStyle Live Update Notification is posted.
+         \n View the demoted Live Update notification in the shade and verify that it has a <b>Reply</b> action.
+    </string>
+    <string name="live_update_notification_demoted_appearance_contextual_action" formatted="false"><b>Notification Appearance: Render Contextual Actions</b>
+         \n A demoted ProgressStyle Live Update Notification is posted.
+         \n View the demoted Live Update notification in the shade and verify that it has a <b>Share</b> contextual action.
+    </string>
+    <string name="live_update_demote_step" formatted="false"><b>Demote Live Update</b>
+        \n View the Live Update notification in the shade, open the notification\'s settings (e.g. long-press), and turn off Live Updates for this app.
     </string>
     <string name="live_update_notification_priority" formatted="false"> <b>Notification Priority</b>
          \n Two notifications are posted, including one Live Update notification.
          \n <b>Verification Instructions</b>:
-         \n\u2022 <b>Open the Notification Shade</b>, Confirm the <b>Live Update notification</b> is displayed at <b>top</b> of the shade.
-         \n\u2022 <b>Open the Lock Screen</b>, Confirm <b>the Live Update notification</b> is displayed at <b>top</b> of the lock screen.
-    </string>
-    <string name="live_update_notification_appearance" formatted="false"><b>Notification Appearance</b>
-         \n A ProgressStyle Live Update Notification is posted.
-         \n Text will be \"Styled text examples; <b>bold</b>, <u>underlined</u> and <i>italic</i>\".
-         \n <b>Verification Instructions</b>:
-         \n\u2022 <b>Open the Notification Shade</b>.
-         \n\u2022 Confirm the notification’s <b>progress bar</b> is visible.
-         \n\u2022 Confirm the notification does not have <b>an expander icon</b>.
-         \n\u2022 Confirm Styled text examples are <b>correctly styled</b>.
+         \n <b>Open the Notification Shade</b>, Confirm the <b>Live Update notification</b> is displayed at <b>top</b> of the shade.
+         \n <b>Open the Lock Screen</b>, Confirm <b>the Live Update notification</b> is displayed prominently. If the notification is displayed in the list of other notifications, it must be at the <b>top</b> of the list.
     </string>
     <string name="live_update_notification_styled_text">Styled text examples; <b>bold</b>, <u>underlined</u> and <i>italic</i></string>
     <string name="live_update_notification_status_bar_chip" formatted="false"><b>Status Bar Chip</b>
@@ -2452,36 +2363,27 @@
          \n\u2022 Confirm the text on the chip is \“test\”.
          \n\u2022 Tap <b>the chip</b> on the status bar and observe that either of the following behaviors happens:
          \n\t\u2022 Option 1: <b>the app opens</b>.
-         \n\t\u2022 Option 2: <b>the notification appears</b>. In this case, tap <b>the chip</b> again and confirm <b>the notification disappears</b>.
+         \n\t\u2022 Option 2: <b>the notification appears</b>.
     </string>
-    <string name="live_update_notification_demotion_off_and_on" formatted="false"><b>Turn Off/On Demotion</b>
+
+    <string name="live_update_notification_status_bar_chip_chronometer" formatted="false"><b>Status Bar Chip Chronometer</b>
          \n A Live Update Notification is posted.
          \n <b>Verification Instructions</b>:
-         \n\u2022 <b>Open the Notification Shade</b> and <b>long-press</b> the Live Update notification to open its <b>demotion menu</b>.
-         \n\u2022 Tap the <b>"Turn off" button</b>. Confirm the notification <b>no longer appears as a Live Update</b>.
-         \n\u2022 <b>Open the notification settings</b> for this notification. Verify that <b>Live Updates settings</b> are present.
-         \n\u2022 <b>Turn Live Updates back on</b>. Confirm the notification <b>reverts to its Live Update appearance</b>.
+         \n\u2022 <b>Exit the app</b>.
+         \n\u2022 Confirm that <b>the chip</b> appears on <b>the status bar</b>.
+         \n\u2022 Confirm that the icon of the chip is \“C\”.
+         \n\u2022 Confirm the text on the chip counts up like a Chronometer.
     </string>
-    <string name="live_update_notification_remote_input" formatted="false"><b>Remote Input</b>
+
+    <string name="live_update_notification_status_bar_chip_timer" formatted="false"><b>Status Bar Chip Chronometer</b>
          \n A Live Update Notification is posted.
          \n <b>Verification Instructions</b>:
-         \n\u2022 <b>Open the Notification Shade</b>.
-         \n\u2022 Confirm the Live Update notification <b>does not display the reply-capable action</b>.
-         \n\u2022 <b>Demote the Live Update notification.</b>.
-         \n\u2022 <b>Verify the reply action is now shown</b>.
-         \n <b>Post-test Action:</b>:
-         \n\u2022 Re-enable Live Updates for the tested notification.
+         \n\u2022 <b>Exit the app</b>.
+         \n\u2022 Confirm that <b>the chip</b> appears on <b>the status bar</b>.
+         \n\u2022 Confirm that the icon of the chip is \“C\”.
+         \n\u2022 Confirm that the chip displays text indicating the event is happening in about 2-3 minutes, e.g. \“2m\” or \“2m 45s\”.
     </string>
-    <string name="live_update_notification_contextual_action" formatted="false"><b>Contextual Action</b>
-         \n A Live Update Notification is posted.
-         \n <b>Verification Instructions</b>:
-         \n\u2022 <b>Open the Notification Shade</b>.
-         \n\u2022 Confirm the Live Update notification <b>does not display the contextual action</b>.
-         \n\u2022 <b>Demote the Live Update notification.</b>.
-         \n\u2022 <b>Verify the contextual action is now shown</b>.
-         \n <b>Post-test Action:</b>:
-         \n\u2022 Re-enable Live Updates for the tested notification.
-    </string>
+
     <string name="notification_style_test">Notification Styles Test</string>
     <string name="notification_style_test_info">This test checks that Notification Styles are rendered as expected.</string>
     <string name="live_update_notification_test">Live Update Notification Test</string>
@@ -2629,6 +2531,9 @@ You may also be able to edit the tile to make it large and show the name.
         under Apps > Gear Icon > Special Access > Notification Access and return here.</string>
     <string name="nls_block_app">Please block the linked application and return here.</string>
     <string name="nls_unblock_app">Please unblock the linked application and return here.</string>
+    <string name="helper_button">Helper Button</string>
+    <string name="nls_car_multitasking_instructions">On car multitasking systems, use the Helper Button to launch a helper activity before you modify permissions in Settings. You may need to manually dismiss the helper activity after you return.</string>
+    <string name="car_multitasking_helper_dismiss">Dismiss</string>
     <string name="nls_block_channel">Please block the linked notification channel and return here.</string>
     <string name="nls_block_group">Please block the linked notification channel group and return here.</string>
     <string name="nls_channel_settings_with_filter_instructions">In the following dialog, please take a note of which channel settings are visible. Then turn on vibration for the channel and press \"Done\".</string>
@@ -2708,7 +2613,7 @@ You may also be able to edit the tile to make it large and show the name.
     <string name="cacert_install_cert_title">Tap to install a CA certificate</string>
     <string name="cacert_install_cert">Press the button to open Security settings. Navigate to \"Install a certificate\" (normally under \"Encryptions &amp; credentials\") and select \"CA certificate\". Pick \"MyCA.cer\" from device storage and proceed with the installation. If this button does nothing, pass the test and move on.</string>
     <string name="cacert_check_cert_in_settings">Visit the user-installed trusted credentials page and confirm that the "Internet Widgits Pty Ltd" cert appears in the list.</string>
-    <string name="cacert_remove_screen_lock">You may have been prompted to set a screen lock when installing the certificate. If so, remove it. If not, you may skip this step.</string>
+    <string name="cacert_remove_screen_lock">Make sure that you remove the screen lock prior to installing the certificate.</string>
     <string name="cacert_check_notification">Look at the system notifications. Confirm that:\n
 1. There is a notification saying a certificate authority is installed.\n
 2. Tapping that notification brings up a more detailed explanation and a button to check trusted credentials.\n
@@ -3021,7 +2926,7 @@ You should be prompted to select credentials; choose the ones you just installed
 
         1. Open a work app.\n
         2. Verify that a screen asking you for your work credentials is shown.\n
-        3. Verify that the icon is a briefcase.\n
+        3. Verify that the icon is a badged work app.\n
         4. Verify that the header text says \"CtsVerifier\".\n
         5. Confirm your credentials and verify that the credentials you entered previously work.\n
         6. The work app should be launched.
@@ -3141,6 +3046,13 @@ You should be prompted to select credentials; choose the ones you just installed
 
     <!-- Strings for DeskClock -->
     <string name="deskclock_tests">Alarms and Timers Tests</string>
+
+    <!-- EyeDropper Test -->
+    <string name="eyedropper_test">EyeDropper Test</string>
+    <string name="eyedropper_test_instructions">Click the button to launch the EyeDropper API. Select a color on the screen and verify that the correct color is returned.</string>
+    <string name="launch_eyedropper_button_text">Launch EyeDropper</string>
+    <string name="selected_color_label">Selected Color:</string>
+    <string name="target_colors_label">Target Colors:</string>
     <string name="deskclock_tests_info">
         The Alarms and Timers tests verify that the Clock app implements the AlarmClock API properly.
     </string>
@@ -4499,60 +4411,7 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="disallow_outgoing_beam">Disallow outgoing beam</string>
     <string name="disallow_outgoing_beam_action">Switching on android beam</string>
     <string name="disallow_remove_user">Disallow remove user</string>
-    <string name="check_new_user_disclaimer">Check new user disclaimer</string>
-    <string name="check_new_user_disclaimer_info">
-        Please do the following: \n\n
-        0. Grant a permission to CtsVerifier by running \n
-        adb shell pm grant --user current com.android.cts.verifier android.permission.INTERACT_ACROSS_USERS\n\n
-        1. Check persistent notification for managed device \n\n
-        a). Open the notification UI, verify that there is a notification saying the device is managed.\n
-        b). Tap the notification\n
-        c). It should show a dialog explaining the device is managed and asking the user to accept \n
-        d). Don\'t accept initially and tap outside the dialog \n
-        e). Open the notification UI again, verify that the managed device notification is still shown \n
-        \n
-        f). Click \"Set Org\", and open the notification UI again, verify that the organization name
-        \"Foo, Inc\" is shown on the dialog \n
-        \n\n
-        2. Check adding account is restricted\n\n
-        a) Click \"Go\" to launch the \"Profiles &amp; accounts\" setting \n
-        b) navigate to \"Add account\" \n
-        \n
-        Expected: \n
-        - \"Add account\" is disabled \n
-        - Click the button will launch the new user disclaimer dialog\n
-        \n
-        c) Click accept button\n
-        \n
-        Expected: \n
-        - the screen will be dismissed \n
-        - \"Add account\" will be enabled\n
-        - Click the button will take user to the screen to add account \n
-    </string>
-    <string name="device_owner_disallow_remove_user_info">
-        Please press \'Create uninitialized user\' to create a user that is not set up. Then press the
-        \'Set restriction\' button to set the user restriction.
-        Then press \'Go\' to open \'Users\' setting. \n
-        Click the managed user to open settings.\n\n
 
-        Mark this test as passed if:\n\n
-        - \"Delete User\" is disabled.\n
-        - Tapping \"Delete user\" shows an \"Action not allowed\" dialog.\n
-        \n
-        Use the Back button to return to this page.
-    </string>
-    <string name="managed_user_disallow_remove_user_info">
-        Please press the \'Set restriction\' button to set the user restriction.
-        Then press \'Go\' to open \'Users\' setting. \n\n
-
-        Mark this test as passed if all of the following conditions are met:\n\n
-        - The \"Delete managed user from this device\" option in the overflow menu is disabled\n
-        - Clicking \"Delete managed user from this device\" in the overflow menu results in an \"Action not allowed\" dialog.\n
-        \n
-        Use the Back button to return to this page.
-    </string>
-    <string name="device_owner_disallow_remove_user_create_user">Create uninitialized user</string>
-    <string name="device_owner_remove_secondary_user">Remove uninitialized user</string>
     <string name="disallow_remove_managed_profile">Disallow remove managed profile</string>
     <string name="disallow_remove_managed_profile_action">Removing the work profile. It shouldn\'t be possible neither from the Accounts screen nor the Device Administrators screen (after selecting the Device Administrator that corresponds to the badged version of \"CTS Verifier\")</string>
     <string name="disallow_share_location">Disallow share location</string>
@@ -4971,97 +4830,7 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="set_high_required_password_complexity">Set high required password complexity</string>
     <string name="remove_required_password_complexity">Remove required password complexity</string>
 
-    <string name="managed_user_test">Managed User</string>
-    <string name="managed_user_positive_tests">Managed User positive tests</string>
-    <string name="managed_user_positive_tests_instructions">
-        The positive managed user tests verify policies on a managed user created by a device owner.
-        \n
-        Press Go button to create a managed user, and you will be switched to the managed user
-        automatically. Dismiss the keyguard and a \'Managed User Tests\' should launch.\n
-        Follow the test instructions and press \'pass\' or \'fail\' to return to this screen.\n
-    </string>
-    <string name="managed_user_positive_tests_instructions" product="automotive">
-        The positive managed user tests verify policies on a managed user created by a device owner.
-        \n
-        Press Go button to create a managed user, and you will be switched to the managed user
-        automatically; a \'Managed User Tests\' should launch.\n
-        Follow the test instructions and press \'pass\' or \'fail\' to return to this screen.\n
-    </string>
-    <string name="managed_user_positive_tests_info">
-        The positive managed user tests verify policies on a managed user created by a device owner.
-        Proceed to the test cases, then press \'pass\' or \'fail\' to finish this test.
-    </string>
-    <string name="managed_user_positive_category">Managed User Tests</string>
-    <string name="managed_user_check_managed_user_test">Check affiliated profile owner</string>
-    <string name="managed_user_incorrect_managed_user">Missing or incorrect affiliated profile owner: CTSVerifier is not affilaited PO!</string>
 
-    <string name="device_owner_disallow_user_switch">Disallow user switch</string>
-    <string name="device_owner_disallow_user_switch_info">
-        Press \'Create uninitialized user\' to create a user that is not setup.
-        Then press \'Set restriction\' button to set the user restriction.
-        Then press \'Go\' to open \'Users\' settings.
-        Confirm that:\n
-        \n
-        - Main switch is disabled and in off position\n
-        - Tapping main switch shows a \"Blocked by work policy\" dialog.\n
-        \n
-        In addition, if quick settings is available, confirm that user switcher is hidden or
-        disabled.\n
-        \n
-        The following steps apply only if the created user is visible on Users page. Confirm that:\n
-        \n
-        - Pressing on managed user opens user details page.\n
-        - \"Switch to managed user\" is disabled\n
-        - Tapping \"Switch to managed user\" shows a \"Blocked by work policy\" dialog.\n
-        \n
-        Use the Back button to return to this page.
-    </string>
-    <string name="device_owner_disallow_user_switch_info" product="automotive">
-        Press \'Create uninitialized user\' to create a user that is not setup.
-        Then press \'Set restriction\' button to set the user restriction.
-        Then press \'Go\' to open \'Users\' settings.
-        In Quick Settings, confirm that user switcher is hidden or disabled.\n
-        \n
-        The following steps apply only if the created user is visible on Users page. Confirm that:\n
-        \n
-        - Pressing on managed user opens user details page.\n
-        - \"Switch to managed user\" is disabled\n
-        - Tapping \"Switch to managed user\" shows a \"Blocked by work policy\" dialog.\n
-        \n
-        Use the Back button to return to this page.
-    </string>
-    <string name="device_owner_disallow_user_switch_create_user">Create uninitialized user</string>
-
-    <string name="device_owner_user_switcher_message">User switcher message</string>
-    <string name="device_owner_user_switcher_message_info">
-        1. Please press the \'With user switcher message\' button to set the user switcher message.
-        You will then be automatically switched to a secondary user. If a user switcher dialog shows
-        up, it should read \'Start user session\'. Wait until you are automatically switched back to
-        primary, if a user switcher dialog shows up, it should read \'End user session\'.
-
-        \n
-        2. Please press the \'Without user switcher message\' button to clear the user switcher
-        message. You will then be automatically switched to a secondary user. If a user switcher
-        dialog shows up, it should read \'Switching to managed user\'. Wait until you are
-        automatically switched back to primary, if a user switcher dialog shows up, it should read
-        \'Switching to (name of primary user)\'.
-    </string>
-    <string name="device_owner_with_user_switcher_message">With user switcher message</string>
-    <string name="device_owner_without_user_switcher_message">Without user switcher message</string>
-
-    <string name="device_owner_enable_logout">Logout</string>
-    <string name="device_owner_enable_logout_info">
-        Please press the Go button to enable logout. You will then be switched to a newly created
-        user.
-        Look for a way to logout the current user without unlocking the lock screen. The control is
-        usually named \'End session\'.\n
-        The location may vary depending on manufacturer, typical locations are:\n
-        - In power button menu by long pressing power button.\n
-        - On the lock screen.\n
-        \n
-        When successfully logout and switched back to primary user, confirm that the logout control
-        is not available in primary user.
-    </string>
 
     <!-- Strings for JobScheduler Tests -->
     <string name="js_test_description">This test is mostly automated, but requires some user interaction. You can pass this test once the list items below are checked.</string>
@@ -5596,6 +5365,13 @@ You should be prompted to select credentials; choose the ones you just installed
        \nTest the USB MIDI interface first. Then, press the PLAY to button test audio. Verify
        that a tone is correctly played.
     </string>
+
+    <string name="usb_midi_unvalidated_peripheral_title">Unvalidated USB Audio Interface</string>
+    <string name="usb_midi_unvalidated_peripheral_message">The connected USB Audio Interface has not been validated for use with this test.
+        The test may still pass using this interface. Please use one of the
+        <a href="https://source.android.com/docs/compatibility/cts/usb-audio#usb-audio-interface">recommended USB Audio Peripherals</a>.
+    </string>
+
     <string name="midiUSBAudioTestLbl">USB Audio Playback Test:</string>
 
     <string name="midiHasMIDILbl">Has MIDI Support</string>
@@ -5645,7 +5421,10 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="audio_general_info">Info</string>
     <string name="audio_general_ok">Ok</string>
     <string name="audio_general_start">Start</string>
+    <string name="audio_general_prev">Prev</string>
+    <string name="audio_general_next">Next</string>
     <string name="audio_general_stop">Stop</string>
+    <string name="audio_general_auto">Auto</string>
     <string name="audio_general_done">Done</string>
     <string name="audio_general_close">Close</string>
     <string name="audio_general_status">Status</string>
@@ -5700,9 +5479,11 @@ You should be prompted to select credentials; choose the ones you just installed
         This panel allows you to set levels for loopback signals
         The process is as follows:
         &#8226;Select the input and output devices on which the loopback is executing.
-        &#8226;Click "Left" to play a sine wave on the left channel of the selected output device.
+        &#8226;Select a channel from the Channel selection spinner.
+        &#8226;Click \"Start\" to play a sine wave on the selected channel of the selected output device.
         &#8226;Use the volume control on the DUT and/or external peripheral to set an appropriate signal level.
-        &#8226;Repeat the process for the right channel.
+        &#8226;Repeat the process for other channels. Note: You must stop the audio before selecting a different channel.
+        &#8226;Or, click "Auto" to auto-calibrate the DUT volume (peripheral volume may still need manual adjustment).
     </string>
 
     <!-- Audio Data Paths Test-->
@@ -5743,15 +5524,31 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="audio_datapaths_MMAP">MMAP:"</string>
     <string name="audio_datapaths_MMAP_exclusive">MMAP Exclusive:"</string>
 
+    <!-- MMAP PCM Offload Test -->
+    <string name="audio_mmap_offload_test">Audio MMAP PCM Offload Test</string>
+    <string name="audio_mmap_offload_info">This test verifies CDD requirement 5.5.4/C-1-1,C-1-2 regarding MMAP PCM offload support.
+        \nThe test validate MMAP PCM offload capabilities via AAudio API on speaker, USB and wired headset. Run the test one by one.
+        \nThe test will try to open the MMAP PCM offload stream in PCM 16bit, 44.1kHz and 48kHz for stereo and mono.
+        \nIf the test MMAP PCM offload stream is opened successfully, the test will validate the buffer capacity.
+        \nFollow the prompt to connect peripherals if necessary and click the \"Start\" button to run the test.
+        \nWhen the test is passed, the pass button will be enabled.
+    </string>
+    <string name="audio_mmap_offload_skip_not_supported">Device does not support mmap PCM offload, skip testing</string>
+    <string name="audio_mmap_offload_start_test">Press \"Start\" button to start the test</string>
+    <string name="audio_mmap_offload_running_test">Testing %1$s...</string>
+    <string name="audio_mmap_offload_connect_peripherals">Please plug in a %1$s for testing...</string>
+    <string name="audio_mmap_offload_fail_capacity">Stream is MMAP but buffer capacity (%1$d) is less than 5 seconds (%2$d). Fail.</string>
+
     <string name="audio_datapaths_speakermic_test">Audio Data Paths Speaker/Mic Test</string>
     <string name="audio_datapaths_speakermic_info">This test verifies basic functionality over the internal speakers and microphone.
         \n\nTest Setup:
         \n • It may be necessary to go to the \"Sound &amp; vibration\" settings panel to set the volume level for the output device.
         \n   With no audio peripherals connected, adjust the \"Media volume\" to max.
+        \n • Make sure speakers and microphones are not covered.
+        \n • Place the DUT in a quiet environment with minimal reflection and vibration. An acoustic anechoic box is ideal.
         \n\nTest Execution:
-        \n • Place the device on a flat surface in a quiet room.
         \n • Select the \"Native API\" button.
-        \n • Press the \"Start\" button. The test will step through the list of data paths playing a tone and noting its presence or absence.
+        \n • Press the \"Start\" button. The test will delay for 5 seconds and then step through the list of data paths playing a tone and noting its presence or absence.
         \n • Select the \"Java API\" button.
         \n • Press the \"Start\" button to repeat each data path test for the Java API.
         \n\nTest Completion:
@@ -5782,6 +5579,7 @@ You should be prompted to select credentials; choose the ones you just installed
         If an Analog Headset Jack is available, please insert an Analog Loopback Plug and run the test.</string>
     <string name="audio_datapaths_nonhandheld_autopass">Non-Handheld device. A PASS is automatically granted.</string>
     <string name="audio_datapaths_emulator_autopass">Emulator device. A PASS is automatically granted.</string>
+    <string name="audio_datapaths_media_class_autopass" formatted="false">Current media performance class is %d. This test requires %d or greater. A PASS is automatically granted.</string>
 
     <string name="audio_datapaths_usb_nosupport">This device does not have a host-mode USB port. A PASS is automatically granted.</string>
     <string name="audio_datapaths_usb_undetermined">Support for host-mode USB could not be determined.
@@ -5819,10 +5617,41 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="audio_datapaths_usb_interface_nodevices">There is no peripheral currently available for this test.
         Please connect a USB Interface peripheral configured for loopback.</string>
 
-    <string name="audio_datapaths_noio">"No valid datapaths. PASS."</string>
+    <string name="audio_datapaths_USB_multichannel_test">Audio Data Paths USB Multichannel Test</string>
+    <string name="audio_datapaths_USB_multichannel_info">This test verifies support for multi-channel output devices for USB audio devices.
+        \nThis includes Quad, 5.1, and 7.1 channel masks.
+        \nHandheld devices claiming Media Performance Class 37 (Android 17) MUST pass this test.
+    </string>
+    <string name="audio_datapaths_usb_multichannel_nodevices">There is no peripheral currently available for this test.
+        Please connect a USB audio device supporting at least 8 channels.</string>
+    <string name="audio_datapaths_usb_4channel_input_nodevices">There is no peripheral currently available for this test.
+        Please connect a USB audio device supporting at least 4 channels.</string>
+
+    <string name="audio_datapaths_usb_multichannel_input_test">Audio Data Paths USB 4-Channel Input Test</string>
+    <string name="audio_datapaths_usb_multichannel_input_info">This test verifies support for at least 4 input channels for USB audio devices.
+        \nThis verifies CDD 5.6/H-1-11.
+        \nFor more information see:
+        \n • https://source.android.com/docs/compatibility/cts/usb-audio
+        \n • https://source.android.com/docs/core/audio/usb#input-and-output-channels
+        \nTest Setup:
+        \n • Connect a USB audio interface with at least 4 channels.
+        \n • Ensure the physical LOOPBACK switch is set to ON so that playback loops back to the capture inputs.
+        \n • If the device doesn\'t have a loopback switch, manually connect output to input channels to loopback.
+        \nTest Execution:
+        \n • Press the \"Start\" button. The test will step through each of the 4 input channels.
+        \n • Note: Only the first 4 channels will be tested even if the device supports more channels.
+        \n\nTest Completion:
+        \n • The test will pass automatically if a signal is detected on all 4 required input channels.
+    </string>
+
+    <string name="audio_datapaths_noio">No valid datapaths. PASS.</string>
     <string name="audio_datapaths_results">%1$s\n%2$s -> %3$s</string>
 
     <string name="audio_loopback_calibrate_default">Default</string>
+    <string name="audio_loopback_calibrate_channel">Channel:</string>
+    <string name="audio_loopback_starting">Starting&#8230;</string>
+    <string name="audio_loopback_playing">Playing&#8230;</string>
+    <string name="audio_loopback_stopping">Stopping&#8230;</string>
     <string name="audio_loopback_running">Running&#8230;</string>
 
     <!-- USB Device Warning Dialog -->
@@ -5837,6 +5666,13 @@ You should be prompted to select credentials; choose the ones you just installed
         may cause the test to fail.</string>
     <string name="usbwarning_paragraph_2">If the test does not pass with this adapter,
         you should obtain a Google-supplied USB-C to 3.5mm Adapter and Loopback Adapter.</string>
+
+    <string name="usbwarning_message_caption_for_multiple_interfaces">USB Interface Warning</string>
+    <string name="usbwarning_message_heading_for_multiple_interfaces">Multiple USB Audio Adapter Detected</string>
+    <string name="usbwarning_paragraph_for_multiple_interfaces">
+        Multiple USB audio adapters are connected. The test will only
+        use one. Please connect only one USB audio adapter.
+    </string>
 
     <!-- Immersive Audio Test -->
     <string name="immersive_audio_test">Immersive Audio Test</string>
@@ -6274,16 +6110,38 @@ You should be prompted to select credentials; choose the ones you just installed
     <!-- Audio AEC Test -->
     <string name="audio_aec_test">Audio Acoustic Echo Cancellation (AEC) Test</string>
     <string name="audio_aec_info">
-        The recording source VOICE_COMMUNICATION will be tested with/without the Acoustic Echo Canceller effect engaged.
-        The Acoustic Coupling Factor (ACF) will be computed for each case. A successful test expects ACF less than 0.5 for AEC ON,
-        and ACF greater than 0.6 for AEC OFF.
-        This test requires a quiet environment, and no headphones or similar connected.
-        This test must pass in devices where AEC functionality is mandatory or any device which implements AEC.
+        AcousticEchoCanceler (AEC) is an audio effect that removes the audio output signal from the input stream.\n
+        We can test AEC is enabled by playing output and recording its input. If AEC is enabled, the input should not sound like the output.\n
+        Similarly, we can test AEC is disabled by playing output and recording input. If AEC is disabled, the input should sound like the output.\n\n
+        <b>Noise Suppression (NS) Button:</b> Use this to force Noise Suppression ON or OFF for the duration of the test. This allows isolating the impact of AEC from NS. Default is the system default state for VOICE_COMMUNICATION.\n\n
+        <b>Playback Buttons (Debug):</b> After the test completes, use "Play AEC ON" and "Play AEC OFF" to listen to what was recorded. This is for debugging if the test fails.\n\n
+        On devices that support AEC on the VOICE_COMMUNICATION path, we test AEC enabled and disabled. \n
+        On devices that don\'t support AEC on the VOICE_COMMUNICATION path, we test only AEC disabled to make sure there is no unreported AEC (as required by the CDD).\n
+        The Acoustic Coupling Factor (ACF) will be computed for each case. \n
+        A successful test expects ACF less than 0.5 for AEC ON, and ACF greater than 0.6 for AEC OFF. \n
+        This test requires a quiet environment, and no headphones or similar connected. \n
+        This test must pass in all devices. If the device doesn\'t support AEC, the test will ensure that the Acoustic Echo Canceller effect is not engaged.
     </string>
     <string name="audio_aec_instructions">Press [TEST] to play a voice recording twice with different parameters.</string>
-    <string name="audio_aec_mandatory_test">Is AEC mandatory in this device?</string>
-    <string name="audio_aec_no_aec_support">No AEC Support.</string>
-    <string name="audio_aec_no_aec_pass">AEC is not supported on this device. Test may pass.</string>
+    <string name="audio_aec_ns_default">NS: Default</string>
+    <string name="audio_aec_ns_on">NS: Force On</string>
+    <string name="audio_aec_ns_off">NS: Force Off</string>
+    <string name="audio_aec_button_play_aec_on">Play AEC ON</string>
+    <string name="audio_aec_button_play_aec_off">Play AEC OFF</string>
+
+    <!-- Audio Playback Parameters Test -->
+    <string name="audio_playback_params_test">Audio Playback Parameters Test</string>
+    <string name="audio_playback_params_info">
+        This test checks that audio playback parameters are working correctly.
+        Please ensure that the device has speaker and microphone available as it runs in loopback mode.
+        Please ensure that the device is at its max volume.
+
+        Press "Test Non-Offload" and "Test Offload" to start the respective tests. Both must pass. The test will:\n
+        1. Play a sound at 1.0x speed and record it via the loopback (control).\n
+        2. Play a sound at 2.0x speed and record it via the loopback.\n
+        3. Play the recording from step 2 back at 0.5x speed and record it again.\n
+        4. Analyze the recordings to ensure the final recording matches the control sound.
+    </string>
 
     <!-- Audio Connection Test -->
     <string name="audio_disconnect_test">Audio Stream Disconnect Test</string>
@@ -6622,154 +6480,26 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="proaudio_test">Pro Audio Test</string>
     <string name="proaudio_info">This tests that any device claiming \"Pro Audio\" meets the
         requirements specified in the
-        <a href="https://source.android.com/compatibility/12/android-12-cdd#510_professional_audio">
+        <a href="https://source.android.com/docs/compatibility/15/android-15-cdd#510_professional_audio">
             CDD section 5.10. Professional Audio</a>
-        \n\nTo execute the test:
-        \n1. Note that all required flags report \"true\"
-        \n2. If the DUT supports HDMI:
-        \n  a. Click the \"Has HDMI Support\" checkbox
-        \n  b. Connect an HDMI device to the DUT
-        \n  c. Verify that the reported HDMI attributes meet the specification.
+        \n\nTest Criteria:
+        \nThis device PASSES the test if it meets one of the following conditions:
+        \na. The device does not claim support for Pro Audio.
+        \nb. The device claims support for Professional Audio AND it also supports all of the following:
+        \n\t\t1. Low-Latency Audio
+        \n\t\t2. MIDI
+        \n\t\t3. USB Host Mode
+        \n\t\t4. USB Peripheral Mode
         \n\nNote that the latency measurement for Pro Audio has been moved to the
         Audio Loopback Latency Test
     </string>
+
     <string name="proaudio_hdmi_infotitle">HDMI Support</string>
     <string name="proaudio_hdmi_message">Please connect an HDMI peripheral to validate
         HDMI output attributes.
     </string>
 
     <!-- Telecom tests -->
-    <string name="telecom_enable_phone_account_test"> Telecom Enable Phone Account Test</string>
-    <string name="telecom_enable_phone_account_info">
-        This test verifies that a third party ConnectionService can be enabled by the user.
-    </string>
-    <string name="telecom_enable_phone_account_step_1">
-        Click the button below to register a test PhoneAccount and ConnectionService.
-    </string>
-    <string name="telecom_enable_phone_account_register_button">Register Phone Account</string>
-    <string name="telecom_enable_phone_account_step_2">
-        In the Calling accounts settings, choose "All calling accounts" and enable the "CTS Verifier Test" account.
-        On AOSP this is accessible from: Phone app > Settings > Calls > Calling Accounts.
-        Once you have completed this step, return here and click the Confirm button.
-    </string>
-    <string name="telecom_enable_phone_account_confirm_button">Confirm</string>
-
-    <string name="telecom_outgoing_call_test">Telecom Outgoing Call Test</string>
-    <string name="telecom_outgoing_call_test_info">This test verifies that the default
-        dialer on the system is able to make a call using a third-party ConnectionService.</string>
-    <string name="telecom_outgoing_call_step_1">
-        Click the button below to register a test PhoneAccount and ConnectionService. You will be
-        taken to the phone account selection screen. Please enable the "CTS Verifier Test"
-        account and select it as the default account for outgoing calls. Once you have completed
-        this step, return here and click the "Confirm Phone Account" button.
-    </string>
-    <string name="telecom_outgoing_call_register_enable_phone_account_button">
-        Register and Enable Phone Account
-    </string>
-    <string name="telecom_outgoing_call_confirm_register_button">Confirm Phone Account</string>
-    <string name="telecom_outgoing_call_step_2">
-        Click the button below to dial an outgoing call. This will populate the default dialer
-        app with a dummy phone number. Initiate the phone call from the dialer app, then return
-        to this screen while the call is still in progress.
-    </string>
-    <string name="telecom_outgoing_call_dial_button">Dial</string>
-    <string name="telecom_outgoing_call_step_3">
-        Click the button below to confirm that the ongoing outgoing call was correctly made.
-    </string>
-    <string name="telecom_outgoing_call_confirm_button">Confirm</string>
-
-    <string name="telecom_audio_call_test">Telecom Call Audio Test</string>
-    <string name="telecom_audio_call_test_info">This test verifies that there are no audio
-        issues when starting a sim call while in an active self-managed call. Note, this test
-        requires the device under test to have an active sim with service.
-    </string>
-    <string name="telecom_status_image_description"> The image represents the status of the step
-    in the test. The start state is indeterminate which is a question mark image. If the test step
-    passes a green check will be show. Otherwise, a red x will show which means the test failed at
-    the step.</string>
-    <string name="tel_as1_instructions">set default outgoing phone account to a SIM based account
-    </string>
-    <string name="tel_as2_instructions">
-        Click the button below to initiate a self-managed call. Once clicked, you should hear an
-        audio clip looping in whichever audio route is active (e.g. earpiece).
-    </string>
-    <string name="tel_as3_instructions">Click the button below to confirm the audio from the
-        self-managed call is audible. Hearing the audio means the self-managed call was created
-        successfully.
-    </string>
-    <string name="tel_as4_instructions">Now, enter a valid phone number and start an active sim
-        based call. Ensure call audio is working both ways and end the sim call.
-    </string>
-    <string name="tel_as5_instructions">verify there were no sim call audio issues
-    </string>
-    <string name="tel_as6_instructions"> The self-managed call should resume playing audio.
-        Hold your ear to the phone and verify the call audio is playing.
-    </string>
-    <string name="tel_verify_self_managed_audio_text">verify self-managed audio</string>
-    <string name="tel_verify_sim_audio_text">verify sim call audio</string>
-    <string name="tel_dial_sim_call_text">dial sim call</string>
-    <string name="tel_set_default_outgoing_account_text">set default (optional)</string>
-    <string name="tel_verify_start_state">verify start state</string>
-    <string name="tel_start_self_managed_call_text">start self-managed call</string>
-    <string name="tel_enter_phone_number_text">Enter number here</string>
-    <string name="tel_enter_phone_number_autofill_hints_text">phoneNumber</string>
-    <string name="tel_go_back_to_test_text">Go back to test</string>
-
-    <string name="telecom_incoming_call_test">Telecom Incoming Call Test</string>
-    <string name="telecom_incoming_call_test_info">This test verifies that the default
-        dialer on the system is able to receive a call from a third-party connection service.
-    </string>
-    <string name="telecom_incoming_call_step_1">
-        Click the button below to register a test PhoneAccount and ConnectionService. You will be
-        taken to the phone account selection screen. Please enable the "CTS Verifier Test"
-        account. Once you have completed this step, return here and click the
-        "Confirm Phone Account" button.
-    </string>
-    <string name="telecom_incoming_call_register_enable_phone_account_button">
-        Register and Enable Phone Account
-    </string>
-    <string name="telecom_incoming_call_confirm_register_button">Confirm Phone Account</string>
-    <string name="telecom_incoming_call_step_2">
-        Click the button below to initiate an incoming call. The phone should start ringing.
-        Answer the call, confirm that you can hear an audio clip with Eisenhower\'s voice, then
-        return to this screen while the call is still ongoing.
-    </string>
-    <string name="telecom_incoming_call_dial_button">Dial</string>
-    <string name="telecom_incoming_call_step_3">
-        Click the button below to confirm that the ongoing incoming call was properly answered and
-        that audio is audible.
-    </string>
-    <string name="telecom_incoming_call_confirm_button">Confirm</string>
-    <string name="telecom_incoming_self_mgd_test"> Incoming Self-Managed Connection Test</string>
-    <string name="telecom_incoming_self_mgd_info">
-        This test verifies the correct handling of an incoming call from a Self-Managed Connection
-        Service. Specifically, it checks that when there are already two ongoing SIM-based (managed)
-        calls and a new self-managed call arrives, the system displays a Telecom-managed incoming
-        call notification with "Answer" and "Decline" options. Answering the self-managed call
-        should result in the currently held SIM-based call being ended, the active SIM-based call
-        being put on hold, and the self-managed call becoming active.
-    </string>
-    <string name="telecom_incoming_self_mgd_step_1">
-        To begin, click the button below. This will register a test self-managed account
-        which is necessary for simulating the incoming self-managed call later in this test.
-    </string>
-    <string name="telecom_incoming_self_mgd_register_button">Register Self-Managed account</string>
-    <string name="telecom_incoming_self_mgd_step_2">
-        Next, using the device under test and system default dialer, initiate two separate SIM-based
-        (managed) phone calls. Ensure one call is active and the other is on hold. Once this state
-        is achieved (one active call, one call on hold), click the "Verify Call States" button
-        below. The system will then check in the background to confirm the correct call states are
-        present.
-    </string>
-    <string name="telecom_incoming_self_mgd_verify_call_button">Verify Call States (1 Active, 1 Held)</string>
-    <string name="telecom_incoming_self_mgd_step_3">
-        Now, click the button below to trigger a simulated incoming call from the test self-managed
-        ConnectionService. You do not need to use a third-party application to place this call;
-        Telecom will simulate it. When the incoming call notification appears, tap "Answer".
-        The test will automatically pass if the call is answered and the previous call states change
-        as expected (held call ends, active call is put on hold, self-managed call becomes active).
-    </string>
-    <string name="telecom_incoming_self_mgd_place_call_button">Start Self-Managed Call</string>
     <string name="telecom_default_dialer_test_title">Default Dialer Test</string>
     <string name="telecom_default_dialer_test_info">
         This test verifies that a third party dialer can show an incoming call screen when the
@@ -6926,7 +6656,10 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="bubbles_test_dismiss_title">Drag and dismiss bubble</string>
     <string name="bubbles_test_dismiss_verify">Click the button below and verify that the bubble
         is still on screen, and the notification is visible in the notification shade.\n\n
-        Drag the bubble, while dragging a UI affordance should show. Verify that: \n\n
+        If the bubble is hidden under the bar in the corner (bubble bar), slowly swipe up
+        from the center of the display to show the bubble, where you can dismiss it easily.\n\n
+        Drag the bubble (long press bubble to start drag), while dragging a UI affordance should
+        show. Verify that: \n\n
         1. Dragging and dropping the bubble on that UI affordance removes it from the screen.\n\n
         2. The notification should remain in the notification shade.</string>
     <string name="bubbles_test_dismiss_button">Update bubble to show notification</string>
@@ -6951,7 +6684,7 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="bubbles_test_bubbles_in_overflow_title">Bubble overflow (with bubbles)</string>
     <string name="bubbles_test_bubbles_in_overflow_verify">1. Press the button below to create
         several bubbles.\n\n
-        2. Expand the stack and drag down two of the bubbles to dismiss them.\n\n
+        2. Expand the stack and drag two of the bubbles to dismiss them.\n\n
         3. Tap on the bubble overflow, pass this test if the two bubbles you dismissed are in
         the overflow. </string>
     <string name="bubbles_test_bubbles_in_overflow_button">Send several bubbles</string>
@@ -6975,7 +6708,9 @@ You should be prompted to select credentials; choose the ones you just installed
     </string>
     <string name="bubbles_test_tap_notif_with_overflow_verify">1. Press the button to create a
         bubble.\n\n
-        2. Dismiss the bubble without opening it.\n\n
+        2. Dismiss the bubble without opening it.\n
+        \t\t a. If the bubble is hidden under the bar in the corner (bubble bar), slowly swipe up
+        from the center of the display to show the bubble, where you can dismiss it easily.\n\n
         3. Tap on the notification. Pass this test if the notification opened as a bubble.</string>
     <string name="bubbles_test_tap_notif_with_overflow_button">Send bubble</string>
     <!-- Portrait & landscape positioning -->
@@ -7057,57 +6792,7 @@ You should be prompted to select credentials; choose the ones you just installed
         lectus erat ac nibh. Nullam id enim metus.
     </string>
 
-    <!-- Strings for Instant Apps -->
-    <string name="ia_instruction_heading_label">Instructions:</string>
-    <string name="ia_instruction_text_photo_label">READ BEFORE STARTING TEST</string>
-    <string name="ia_start_test_button_caption">Start Test</string>
-    <string name="ia_install_dialog_title">Install Instant App</string>
-    <string name="ia_install_dialog_text">
-    For this test you need to install CtsVerifierInstantApp.apk by running \n
-    adb install -r --instant /path/to/CtsVerifierInstantApp.apk \n\n
-    CtsVerifierInstantApp.apk can be found in android-cts-verifier.zip that you have downloaded.
-    </string>
-    <string name="ia_notification">Instant Apps Notification Test</string>
-    <string name="ia_notification_info">
-    This test verifies that Instant Apps notification is shown when an Instant App is at foreground.\n\n
-    - Read the message above the \"Start Test\" button for
-    step-by-step instructions.
-    </string>
-    <string name="ia_notification_instruction_label">\n
-    1. Click Start Test. \n\n
-    2. An alert dialog with install instruction will be shown if the sample Instant App has not been installed, otherwise, the sample Instant App will be opened automatically. \n\n
-    3. Drag down the notification bar when the sample Instant App is at foreground. \n\n
-    4. Check if Instant App is shown in notification area with information about Instant Apps not requiring installation and an action that provides more information about the Instant App (Please expand the notification if it is collapsed) \n\n
-    5. Click Pass button if all checks in step 4 passed, otherwise click Fail button.
-    </string>
-    <string name="ia_recents">Instant Apps Recents Test</string>
-    <string name="ia_recents_info">
-    This test verifies that Instant App can be accessed in Recent Apps screen.\n\n
-    - Read the message above the \"Start Test\" button for
-    step-by-step instructions.
-    </string>
-    <string name="ia_recents_instruction_label">\n
-    1. Click Start Test. \n\n
-    2. An alert dialog with install instruction will be shown if the sample Instant App has not been installed, otherwise, the sample Instant App will be opened automatically. \n\n
-    3. Tap Recents button, verify the sample Instant App is shown in Recent Apps screen. \n\n
-    4. Tap the sample Instant App in Recent Apps screen, verify the Instant App is opened in the foreground. \n\n
-    5. Click Pass button if checks in step 3 and 4 passed, otherwise click Fail button.
-    </string>
-    <string name="ia_app_info">View/Delete Instant Apps Test</string>
-    <string name="ia_app_info_info">
-    This test verifies that Instant App can be viewed and deleted in Settings.\n\n
-    - Read the message above the \"Start Test\" button for
-    step-by-step instructions.
-    </string>
-    <string name="ia_app_info_instruction_label">\n
-    1. Click Start Test. \n\n
-    2. An alert dialog with install instruction will be shown if the sample Instant App has not been installed, otherwise, the sample Instant App will be opened automatically. \n\n
-    3. Open Settings App. \n\n
-    4. Tap Apps &amp; Notifications. \n\n
-    5. Verify the sample Instant App can be found and it is shown as \"Instant App\". \n\n
-    6. Verify there is an action allowing user to clear/delete app. \n\n
-    7. Click Pass button if checks in step 5 and 6 passed, otherwise click Fail button.
-    </string>
+
 
     <string name="uap_test_no">No</string>
     <string name="uap_test_yes">Yes</string>
@@ -7217,132 +6902,6 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="audio_descriptor_hdmi_message">
         Please connect an HDMI peripheral to validate AudioDescriptor.
     </string>
-
-    <string name="presence_test">Presence Test</string>
-    <string name="presence_test_info">
-        The Presence tests check whether or not a device is properly calibrated for BLE, NAN and UWB based on Presence requirements.
-        \nAll tests are required to pass on every device, if the radio technology is supported
-    </string>
-    <string name="presence_test_legacy_info">
-        The Presence tests check whether or not a device is properly calibrated for BLE, NAN and UWB based on Presence requirements.
-        \nAll tests are required to pass on all Android Q+ launched devices, if the radio technology is supported.
-        \nIf the device is launched on Android P or older, BLE Rssi and RxTxOffset tests will be disabled. Press Pass to pass this case.
-    </string>
-    <string name="presence_test_tv_info">
-        The Presence tests check whether or not a device is properly calibrated for BLE, NAN and UWB based on Presence requirements.
-        \nAll tests are required to pass on all Android T+ launched TV devices, if the radio technology is supported.
-        \nIf the TV device is launched on older Android letters, all tests will be disabled. Press Pass to pass this case.
-    </string>
-    <string name="is_reference_device_checkbox_text">Is Reference Device</string>
-    <string name="is_manual_pass_text">Manual exit after test completion</string>
-    <string name="use_extended_advertisement_text">Use extended advertisement</string>
-    <string name="uwb_precision">Uwb Precision Test</string>
-    <string name="uwb_short_range">Uwb Short Range Test</string>
-    <string name="uwb_precision_instruction">
-        1. Take 1000 measurements with DUT at 1m distance from the reference device in a non-reflective chamber.
-        \n2. Sort the 1000 measurements and compute the range as 975th measurement - 25th measurement
-        \n3. Report the range below - Must be within 30cm (distance) for tests to pass.
-    </string>
-    <string name="report_distance_range_cm">Report Range (cm)</string>
-    <string name="uwb_short_range_instruction">
-        1. Take 1000 measurements with DUT being 1m apart from the reference device, where ground truth distance is measured from the top edge of the DUT, held face up and tilted 45 degrees
-        \n2. Sort the values.
-        \n3. Report the median (500th value) (must be within 0.75m and 1.25m to pass).
-        \n4. Report the reference device used.
-    </string>
-    <string name="report_distance_median_meters">Report Median (meters)</string>
-    <string name="report_reference_device">Report Reference Device</string>
-    <string name="uwb_not_supported">Uwb is not supported on device. Finishing activity. </string>
-    <string name="ble">BLE</string>
-    <string name="start_test_presence">Start Test</string>
-    <string name="stop_test_presence">Stop Test</string>
-    <string name="start_advertising_presence">Start Advertising</string>
-    <string name="stop_advertising_presence">Stop Advertising</string>
-    <string name="device_id_info_presence">You are advertising with deviceId: %1$d</string>
-    <string name="device_found_presence">Reference device found. %1$d of %2$d samples collected</string>
-    <string name="result_pending_presence">Awaiting Rx RSSI median from reference device... </string>
-    <string name="dut_test_result_info_presence">Tx RSSI median: %1$d. Rx RSSI median received from reference device: %2$d</string>
-    <string name="ref_test_result_info_presence">Rx RSSI median computed: %1$d.</string>
-    <string name="reference_device_id_input_presence">Enter the device ID displayed on the advertising device</string>
-    <string name="tx_power_input_presence">Optional. Configure advertising TX power. Default is 1(TX_POWER_HIGH)</string>
-
-    <!-- Strings for BLE RSSI Precision Test -->
-    <string name="ble_rssi_precision_name">BLE RSSI Precision Test</string>
-    <string name="ble_rssi_precision_test_instructions">
-        Place the device under test (DUT) at 1m from the reference device (advertising device) in line of sight environment
-        \nDUT instructions
-        \n1. Ensure that the reference device is already advertising.
-        \n2. Input the device ID of the reference device (displayed on the reference device) into the provided field and click "Start Test"
-        \n3. The test is automatically stopped and passed (or failed )when all the required data is collected
-        \nReference device instructions
-        \n1. Ensure that the "Is reference device" checkbox is checked, then click, "Start Advertising"
-    </string>
-
-    <!-- Strings for BLE Rx/Tx Offset Precision Test -->
-    <string name="ble_rx_tx_offset_precision_name">BLE Rx/Tx Offset Precision Test</string>
-    <string name="ble_rx_tx_offset_precision_test_instructions">
-        Place the device under test (DUT) at 1m from the reference device (advertising device) in line of sight environment
-        \nDUT instructions
-        \n1. Ensure that the test is already started on the reference device.
-        \n2. Input the device ID of the reference device (displayed on the reference device) into the provided field and click "Start Test"
-        \n3. The test is automatically stopped and passed (or failed) when all the required data is collected
-        \n4. The test is passed if the median RSSI from both DUT and reference device is between -65dBm and -35dBm.
-        \nReference device instructions
-        \n1. Ensure that the "Is reference device" checkbox is checked, then click, "Start Advertising"
-    </string>
-    <!-- Strings for NAN Accuracy Test -->
-    <string name="nan_accuracy_test_instructions">
-        Place the device under test (DUT) at the test distance (either 10cm, 1m, 3m, or 5m) away from the reference device, in a line of sight environment. On the reference device, ensure that the "Is reference device" checkbox is checked, then click "Start Publishing"
-        \n\nDUT instructions
-        \n1. Ensure that the reference device is already publishing the NAN service. Enter the service ID displayed.
-        \n2. Make sure that the toggle for the right test distance is checked.
-        \n3. Click "Start Test". The display would be updated to show status "IN_PROGRESS" for the corresponding test distance.
-        \n4. When all the required data is collected at the test distance, the display would be updated to show the status of the test, either PASSED or FAILED.
-        \n5. The test is passed if more than 68% of the results are in the required range for the test distance (x). Where range is in [x-2,x+2]. E.g. for 5m, range is 3m to 7m.
-        \n6. Repeat for the other distances by selecting the corresponding radio button.
-    </string>
-    <string name="nan_accuracy_test_name">Nan Accuracy Test</string>
-    <string name="wifi_nan">WiFi NAN</string>
-    <string name="start_publishing_presence">Start Publishing</string>
-    <string name="stop_publishing_presence">Stop Publishing</string>
-    <string name="select_test_distance_presence">Select Test Distance</string>
-    <string name="distance_10cm_presence">10cm</string>
-    <string name="distance_1m_presence">1m</string>
-    <string name="distance_3m_presence">3m</string>
-    <string name="distance_5m_presence">5m</string>
-    <string name="service_id_info_presence">Your unique service ID is: %1$d</string>
-    <string name="service_id_input_presence">Enter the service ID displayed on the publishing device</string>
-
-    <!-- String for BLE channel sounding Accuracy test -->
-    <string name="ble_cs_accuracy_test_instructions">
-        Pair and bond the device under test(DUT) and the reference device from the bluetooth settings. Place the DUT at 1 meter away from the reference device, in a line of sight environment. On the reference device, ensure that the "Is reference device" checkbox is checked, then click "Start Advertising"
-        \n\nDUT instructions
-        \n1. Ensure that the reference device is already advertising.
-        \n2. Click "Start Test". The display would be updated to show status "IN_PROGRESS" for the corresponding test distance.
-        \n3. When all the required data is collected at the test distance, the display would be updated to show the status of the test, either PASSED or FAILED.
-        \n4. The test is passed if more than 90% of the results are in the required range in [0.5, 1.5].
-    </string>
-    <string name="cs_accuracy_test_name">BLE Channel Sounding Accuracy Test</string>
-    <string name="ble_cs">BLE Channel Sounding</string>
-
-    <!-- String for UWB sounding Accuracy test -->
-    <string name="uwb_accuracy_test_instructions">
-        Two devices with UWB hardware are required, one as the DUT and one as the reference device.
-        Two tripods to hold the devices are required.
-        The DUT and the reference device must be placed 1 meter apart in a line of sight environment in a nonreflective chamber. Both devices must be positioned in a portrait orientation with the screen facing away from each other.
-        \nDUT instructions
-        \n1. Ensure that the test is already started on the reference device, then click "Start Test".
-        \n2. The test is automatically stopped and passed (or failed) when all the required data is collected.
-        \n3. The test is passed if:
-        \n  3.a Sort the 1000 measurements in ascending order.
-        \n  3.b Compute the range as [range = 975th measurement - 25th measurement].
-        \n  3.c Report the range in the multi-device CTS test. To pass, the range must be less than 30 cm.
-        \n  3.d Report the median value (500th) in the CTS test. To pass, the value must be within [0.75 m, 1.25 m].
-        \nReference device instructions
-        \n1. Ensure that the "Is reference device" checkbox is checked, then click, "Start Test"
-    </string>
-    <string name="uwb_accuracy_test_name">UWB Accuracy Test</string>
-    <string name="uwb">UWB</string>
 
     <!-- Strings for AudioMicrophoneMuteToggleActivity -->
     <string name="audio_mic_toggle_test">Audio Microphone Hardware Toggle Mute Test</string>
@@ -7572,6 +7131,14 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="sharesheet_result_test_incorrect_result">Incorrect result received - test failed</string>
     <string name="sharesheet_result_test_no_button">Action not available - test passed</string>
 
+    <string name="sharesheet_interactive_chooser_test">Interactive Session Test</string>
+    <string name="sharesheet_interactive_chooser_start_instruction">Press the \"Share\" button below to launch the Chooser.</string>
+    <string name="sharesheet_interactive_chooser_test_instruction">The Chooser now should be launched and the \"Close\" button should be positioned above it.
+        \nIf the Chooser can be moved (e.g. by dragging up or down), move it as part of the test. Verify that the Close button\'s position changes accordingly, except for the case when there\'s not enough vertical space for both the button and the Chooser to be placed side-by-side.
+        \nPress the Close button.</string>
+    <string name="sharesheet_interactive_chooser_confirmation_instruction">Did the Close button track the Chooser\'s movement (if movable), and was the Chooser dismissed upon button press?</string>
+    <string name="sharesheet_close_button">Close</string>
+
     <!-- Strings for CaptureContentForNotes test -->
     <string name="ccfn_tests">Capture Content For Notes Tests</string>
     <string name="ccfn_tests_info">
@@ -7749,6 +7316,20 @@ You should be prompted to select credentials; choose the ones you just installed
         \n3. End local recording and verify the recording output does not redact any content".
         \n4. If local screen recording is has content, click \"Pass\", otherwise (if blank) click \"Fail\".
     </string>
+    <string name="notif_hiding_shade_local_screen_recorder_test_instructions_low_ram">
+        1. Start \"Screen record\", from Quick Settings then select \"Entire screen\" in the resulting recording dialog, then select \"Start\".
+        \n2. Press \"Send notification\". Verify the notification popup includes the text \"Sensitive Text\".
+        \n3. Open the notification shade, and verify there is a notification that includes the text \"Sensitive Text\".
+        \n4. If there is such a notification, click \"Pass\", otherwise click \"Fail\".
+        \n\nIf the device does not have a local screen recorder available in quick settings or on device, this test may be skipped.
+    </string>
+    <string name="notif_hiding_app_local_screen_recorder_test_instructions_low_ram">
+        1. Start \"Screen record\", from Quick Settings then select \"Entire screen\" in the resulting recording dialog, then select \"Start\".
+        \n2. Press \"Send notification\". Verify the notification popup includes the text \"Sensitive Text\".
+        \n3. End local recording and verify the recording output does not redact any content".
+        \n4. If local screen recording is has content, click \"Pass\", otherwise (if blank) click \"Fail\".
+        \n\nIf the device does not have a local screen recorder available in quick settings or on device, this test may be skipped.
+    </string>
     <string name="notif_hiding_shade_disable_protections_test_instructions">
         1. Go to the "Disable screen share protections" developer setting. It is often located under \"Developer options\".
         \nConfirm that:
@@ -7793,12 +7374,133 @@ You should be prompted to select credentials; choose the ones you just installed
     <!-- Register host-side modules. -->
     <!-- Also add test categories for these modules in .HostTestsActivity -->
     <string-array name="host_modules">
+        <!-- Multi-device modules -->
         <item>CtsCompanionDeviceManagerMultiDeviceTestCases</item>
         <item>CtsNfcHceMultiDeviceTestCases</item>
         <item>CtsUwbMultiDeviceFiraRangingTests</item>
         <item>CtsMultiDeviceGenericRangingTests</item>
+        <item>CtsMultiDeviceGenericRangingAccuracyTests</item>
         <item>CtsUwbMultiDeviceUwbManagerTests</item>
+        <item>CtsWifiConnectionTests</item>
         <item>CtsWifiAwareTests</item>
         <item>CtsWifiSoftApTestCases</item>
+        <item>CtsWifiDirectTests</item>
+        <item>CtsWifiUsdTests</item>
+        <item>CtsWifiPermissionTests</item>
+        <item>CtsTelecomTest</item>
+        <!-- Interactive modules -->
+        <item>CtsNotificationSizeVerifierHostTest</item>
+        <item>CtsSysuiInteractiveTestCases</item>
+        <item>CtsUsbTypecTestCases</item>
+        <item>CtsCarInteractiveTestCases</item>
+        <item>CtsPermissionInteractiveTestCases</item>
     </string-array>
+
+    <!-- Strings for Audio Workload Test. -->
+    <string name="audio_workload_title">Audio Workload Test</string>
+    <string name="audio_workload_mpc">Current Media Performance Class: </string>
+    <string name="audio_workload_info">
+        Tests the device\'s ability to handle switching from playing one sine wave to fifty sine
+        waves (simulating low to high audio workloads) without glitching (xRun count = 0).
+        \n\nTest Setup:
+        \nEnsure the device\'s volume is turned on and set to an audible level.
+        \n\nTest Process:
+        \n1. Tap the "Start" button to begin the test.
+        \n2. Wait for the test to find the max number of voices without glitching.
+        \n\nTest Criteria:
+        \nThe test fails and the "Pass" button
+        is disabled if Max Voices Reached is less than Min Voices Required.
+        \n\n(see <a href="https://source.android.com/compatibility/android-cdd#2271_media">Android CDD § 2.2.7.1 Media [5.6/H-3-1]</a>)
+    </string>
+    <string name="audio_workload_instructions">
+        \n1. Tap the \"Start\" button.
+        \n2. Wait for the test to find the max number of voices without glitching.
+        \n3. Test fails if the required value is not reached.
+    </string>
+    <string name="audio_workload_cpu_affinity">CPUs:</string>
+    <string name="audio_workload_start_audio">Start</string>
+    <string name="audio_workload_stop_audio">Stop</string>
+    <string name="audio_workload_max_voices_reached">Max Voices Reached: </string>
+    <string name="audio_workload_min_voices_required">Min Voices Required: </string>
+
+    <!-- Strings for the Drag and Drop Test test activity -->
+    <string name="test_category_window_manager_tests">Android XR</string>
+    <string name="drag_view_shadow_test_name">Window Manager Drag and Drop Test</string>
+    <string name="drag_view_shadow_instructions">Please drag the block to the target area to confirm that the drag shadow is visible and follows your movement.</string>
+    <string name="drag_view_shadow_dialog_title">Confirm Drag Shadow</string>
+    <string name="drag_view_shadow_dialog_content">Did you see the shadow of the block while dragging it?</string>
+    <string name="drag_view_shadow_dialog_positive">Yes, I saw it</string>
+    <string name="drag_view_shadow_dialog_negative">No, I did not see it</string>
+    <string name="drag_view_shadow_dialog_neutral">Not sure, let me try again</string>
+    <string name="drag_view_shadow_toast_pass">Test Passed!</string>
+    <string name="drag_view_shadow_toast_fail">Test Failed...</string>
+    <string name="drag_view_shadow_toast_remind">Almost there! Drag the block to sufficiently cover the target area.</string>
+
+    <!-- Strings for Self Movable Tasks Test. -->
+    <string name="sysui_smt_title">Self Movable Tasks Test</string>
+    <string name="sysui_smt_acknowledge_button_text">Acknowledge</string>
+    <string name="sysui_smt_proceed_button_text">Proceed</string>
+    <string name="sysui_smt_retry_button_text">Retry</string>
+    <string name="sysui_smt_permission_prompt_title">Permissions needed</string>
+    <string name="sysui_smt_permission_prompt_content">
+        Please set the CTS Verifier app as the default browser in Settings and click the "Retry"
+        button.
+        \nThis is needed to obtain relevant permissions.
+    </string>
+    <string name="sysui_smt_launch_movable_task_info_dialog_title">Test step info</string>
+    <string name="sysui_smt_launch_movable_task_info_dialog_content">
+        After this information is acknowledged either a new window will be launched or the testing
+        logic will determine that the test can be skipped on this device (e.g. if the device does
+        not support freeform windowing).
+        \nIf a new window is launched, please place it so that you can still see instructions
+        provided in this window.
+    </string>
+    <string name="sysui_smt_launch_movable_task_fail_info_dialog_title">Test step info</string>
+    <string name="sysui_smt_launch_movable_task_fail_info_dialog_content">
+        This device does not support the feature being tested so this test can be skipped.
+        \nAfter this information is acknowledged, the test will be marked as passed and will finish
+        automatically. This is fully expected for some devices, especially those not supporting
+        freeform windowing.
+    </string>
+    <string name="sysui_smt_decoration_visibility_info_dialog_title">Verification needed</string>
+    <string name="sysui_smt_decoration_visibility_info_dialog_content">
+        If the new window shows a caption bar without auto-hide (or any similar always-visible
+        window decoration UI that is clearly distinguishable from the app content area marked with
+        purple lattice), please click the Proceed button.
+        Otherwise, please click the Fail button.
+        \n\nThe app-controlled screen surface is marked with a purple lattice. The new window should
+        show a distinguishable, always-visible decoration (e.g., a horizontal bar anchored to the
+        top edge of the window) in addition to this purple lattice.
+    </string>
+    <string name="sysui_smt_close_task_info_dialog_title">Verification needed</string>
+    <string name="sysui_smt_close_task_info_dialog_content">
+        Please close the test window (not this one) WITHOUT using the close button from the caption
+        bar (if it exists) and WITHOUT using any other UI elements of the always-visible window
+        decoration.
+        If you succeed and the window closes, please click the Pass button.
+        If this is not possible, please click the Fail button.
+        \n\nTry exploring the task bar, usually located at the bottom of the screen, if it exists,
+        or using the Overview/Recents screen.
+    </string>
+
+    <!-- Strings for Pinned Windowing Layer Test -->
+    <string name="pinned_layer_test_title">Pinned Windowing Layer Test</string>
+    <string name="pinned_layer_test_info">This test verifies that the system provides mandatory user controls for tasks in the pinned windowing layer.</string>
+    <string name="pinned_layer_perm_fail_title">Install-time Permission Missing</string>
+    <string name="pinned_layer_perm_fail_desc">The assumption about this test has failed. This device or build did not grant the required pinned layer permission at install time. Make sure you have the latest CTSVerifier app version and reinstall it. Then come back to the test. If the issue persists, press \'Pass\' to finish the test.</string>
+    <string name="pinned_layer_pip_missing_title">Picture-in-Picture Permission Required</string>
+    <string name="pinned_layer_pip_missing_desc">Picture-in-Picture permission is required. Please go to the system app settings for CtsVerifier and find the Picture-in-Picture setting to enable it. Press \'Acknowledge\' when done to re-run the check.</string>
+    <string name="pinned_layer_close_affordance_title">Close Action Verification</string>
+    <string name="pinned_layer_close_affordance_desc">1. Tap <b>\'Launch Pinned Window\'</b>.\n2. Tap <b>\'Enter Pinned Mode\'</b>.\n3. If the request is rejected, try switching the window to a different windowing mode (e.g., Split screen, Desktop, Fullscreen, etc.) and repeat step 2.\n   <i>(Tip: On many devices, you can switch modes by opening the Recents screen and tapping the app icon above the window.)</i>\n4. If it fails to enter pinned mode in all available windowing modes, mark the test as \'Pass\' (feature unsupported).\n5. If it successfully enters pinned mode, confirm the following:\n   - The window floats on top of other windows.\n   - The window has a gear (settings) button.\n   - The window has an \'X\' button to close the window.\n6. Use the system-provided close button to dismiss the window.\n7. If successfully closed, return here and tap \'Acknowledge\'. If no close option exists, tap \'Fail\'.</string>
+    <string name="pinned_layer_disable_affordance_title">Disable Action Verification</string>
+    <string name="pinned_layer_disable_affordance_desc">1. Tap <b>\'Launch Pinned Window\'</b> (or reuse the existing window if it is already open).\n2. Tap <b>\'Enter Pinned Mode\'</b>.\n3. If the request is rejected, try switching the window to a different windowing mode (e.g., Split screen, Desktop, Fullscreen, etc.) and repeat step 2.\n   <i>(Tip: On many devices, you can switch modes by opening the Recents screen and tapping the app icon above the window.)</i>\n4. If it fails to enter pinned mode in all available windowing modes, mark the test as \'Pass\' (feature unsupported).\n5. If it successfully enters pinned mode, confirm the following:\n   - The window floats on top of other windows.\n   - The window has a gear (settings) button.\n   - The window has an \'X\' button to close the window.\n6. Use a settings button or action in the system UI that leads to Picture-in-Picture settings.\n7. Disable the feature and verify the window is dismissed. If successful, tap \'Pass\'. Otherwise, tap \'Fail\'.</string>
+    <string name="pinned_layer_launch_sample_button">Launch Pinned Test Window</string>
+    <string name="pinned_layer_acknowledge_button">Acknowledge</string>
+    <string name="pinned_layer_enter_pinned_button">Enter Pinned Mode</string>
+    <string name="pinned_layer_failed_enter_pinned">Request rejected. Try switching windowing modes (like Desktop Window or Split-Screen) and try again.</string>
+
+    <!-- Strings for skip reason dialog -->
+    <string name="skip_reason_dialog_title">Test Skippable</string>
+    <string name="skip_reason_below_required_mpc_level_template">The claimed MPC level %1$d on the device is below the required MPC level %2$d, so this test is skippable and a pass will be granted regardless of the result.</string>
+    <string name="skip_reason_non_mandatory_test">This is a non-mandatory test. A pass will be granted regardless of the result.\nNote that it is encouraged to run the test and meet the requirement, as it will be mandatory in future releases.</string>
 </resources>

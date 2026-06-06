@@ -1297,11 +1297,12 @@ public class StillCaptureTest extends Camera2SurfaceViewTestCase {
             multiBuilder.addTarget(jpegReader.getSurface());
 
             // Start preview.
-            mSession.setRepeatingRequest(previewBuilder.build(), null, mHandler);
+            mSession.setRepeatingRequest(previewBuilder.build(), resultListener, mHandler);
 
-            // Poor man's 3A, wait 2 seconds for AE/AF (if any) to settle.
-            // TODO: Do proper 3A trigger and lock (see testTakePictureTest).
-            Thread.sleep(3000);
+            // Wait for AE to settle deterministically before capture.
+            // Note: Programmatic wait for AF settling is intentionally omitted,
+            // as StillCaptureTest validations are implementation-independent of AF state.
+            waitForAeStable(resultListener, NUM_FRAMES_WAITED_FOR_UNKNOWN_LATENCY);
 
             multiBuilder.set(CaptureRequest.STATISTICS_LENS_SHADING_MAP_MODE,
                     CaptureRequest.STATISTICS_LENS_SHADING_MAP_MODE_ON);

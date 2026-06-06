@@ -13,7 +13,7 @@
 // limitations under the License.
 
 package {
-    default_team: "trendy_team_machine_learning",
+    default_team: "trendy_team_private_compute_core",
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
@@ -36,7 +36,6 @@ android_test_helper_app {
     ],
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
     sdk_version: "test_current",
@@ -51,7 +50,23 @@ android_test_helper_app {
     manifest: "noRecognitionVoiceInteractionService/AndroidManifest.xml",
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
+        "general-tests",
+    ],
+    sdk_version: "test_current",
+}
+
+// A test service that doesn't define READ_ASSIST_STRUCTURE_SCREEN_CONTENT permission
+android_test_helper_app {
+    name: "CtsNoPermissionVoiceInteractionService",
+    defaults: ["cts_support_defaults"],
+    static_libs: [
+        "CtsVoiceInteractionCommon",
+    ],
+    srcs: ["noPermissionVoiceInteractionService/**/*.java"],
+    resource_dirs: ["noPermissionVoiceInteractionService/res"],
+    manifest: "noPermissionVoiceInteractionService/AndroidManifest.xml",
+    // Tag this module as a cts test artifact
+    test_suites: [
         "general-tests",
     ],
     sdk_version: "test_current",

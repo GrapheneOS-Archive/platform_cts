@@ -22,9 +22,11 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
 import android.Manifest;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -34,9 +36,12 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.telephony.DisconnectCause;
 import android.telephony.SubscriptionManager;
+import android.telephony.TelephonyCallback;
 import android.telephony.TelephonyManager;
 import android.telephony.cts.util.TelephonyUtils;
 import android.telephony.mockmodem.MockModemManager;
+import android.util.Log;
+import android.util.Pair;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -47,9 +52,13 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 
 public class DataServiceTestOnMockModem {
+    private static final String LOG_TAG = "DataServiceTestOnMockModem";
+    public static final int RADIO_HAL_VERSION_2_4 = makeRadioVersion(2, 4);
     // the timeout to wait for latch countdonw in milliseconds
     private static final int WAIT_LATCH_TIMEOUT_MS = 10000;
     // the timeout to wait for result in milliseconds
@@ -61,18 +70,27 @@ public class DataServiceTestOnMockModem {
     private static final int LATCH_SET_USER_DATA_ROAMING_ENABLED = 1;
     private static final int LATCH_NOTIFY_IMS_DATA_NETWORK = 2;
 
+    private PackageManager mPackageManager;
     private MockModemManager mMockModemManager;
     private TelephonyManager mTelephonyManager;
+    private ConnectivityManager.NetworkCallback mNetworkCallback;
     private int mTestSub = 0;
 
     private boolean mInitialIsUserDataEnabled = false;
     private boolean mInitialIsUserDataRoamingEnabled = false;
+
+    private boolean mSupportTelephonyData = false;
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     public void beforeTest() throws Exception {
+        mPackageManager = getContext().getPackageManager();
+        mSupportTelephonyData =
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_DATA);
+        assumeTrue("Device does not support telephony data", mSupportTelephonyData);
+
         InstrumentationRegistry.getInstrumentation()
                 .getUiAutomation()
                 .adoptShellPermissionIdentity(
@@ -81,8 +99,12 @@ public class DataServiceTestOnMockModem {
 
         MockModemManager.enforceMockModemDeveloperSetting();
         mMockModemManager = new MockModemManager();
-        assertNotNull(mMockModemManager);
-        assertTrue(mMockModemManager.connectMockModemService(MOCK_SIM_PROFILE_ID_TWN_CHT));
+        assertNotNull("MockModemManager is null", mMockModemManager);
+        assertTrue(
+                "Failed to connect MockModemService", mMockModemManager.connectMockModemService());
+        assertTrue(
+                "Failed to insert mock SIM card",
+                mMockModemManager.insertSimCard(TEST_SLOT, MOCK_SIM_PROFILE_ID_TWN_CHT));
 
         int sub = SubscriptionManager.getSubscriptionId(TEST_SLOT);
         if (SubscriptionManager.isValidSubscriptionId(sub)) {
@@ -105,7 +127,9 @@ public class DataServiceTestOnMockModem {
         assertEquals(TelephonyManager.SIM_STATE_READY, simCardState);
 
         TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
-        assertTrue(mMockModemManager.changeNetworkService(TEST_SLOT, 310260, true));
+        assertTrue(
+                "Failed to change network service",
+                mMockModemManager.changeNetworkService(TEST_SLOT, 310260, true));
 
         mInitialIsUserDataEnabled =
                 mTelephonyManager.isDataEnabledForReason(TelephonyManager.DATA_ENABLED_REASON_USER);
@@ -122,25 +146,84 @@ public class DataServiceTestOnMockModem {
         }
     }
 
+    private void restoreUserDataEnabledWithCallback(boolean targetState) {
+        if (mTelephonyManager.isDataEnabledForReason(TelephonyManager.DATA_ENABLED_REASON_USER)
+                == targetState) {
+            return;
+        }
+
+        final CountDownLatch latch = new CountDownLatch(1);
+
+            class DataStateCallback extends TelephonyCallback
+                    implements TelephonyCallback.UserMobileDataStateListener {
+                @Override
+                public void onUserMobileDataStateChanged(boolean enabled) {
+                    if (enabled == targetState) {
+                        latch.countDown();
+                    }
+                }
+            }
+
+        DataStateCallback callback = new DataStateCallback();
+        Executor executor = getContext().getMainExecutor();
+
+        try {
+            mTelephonyManager.registerTelephonyCallback(executor, callback);
+            mTelephonyManager.setDataEnabledForReason(
+                    TelephonyManager.DATA_ENABLED_REASON_USER, targetState);
+
+            boolean success = latch.await(5, TimeUnit.SECONDS);
+            if (!success) {
+                Log.w(LOG_TAG, "Timeout waiting for User Data to restore to: " + targetState);
+            }
+        } catch (Exception e) {
+            Log.w(LOG_TAG, "Exception while restoring User Data state", e);
+        } finally {
+            mTelephonyManager.unregisterTelephonyCallback(callback);
+        }
+    }
+
     @After
     public void afterTest() throws Exception {
+        if (!mSupportTelephonyData) return;
+
+        if (mNetworkCallback != null) {
+            ConnectivityManager cm =
+                    (ConnectivityManager) getContext().getSystemService(ConnectivityManager.class);
+            try {
+                cm.unregisterNetworkCallback(mNetworkCallback);
+            } catch (IllegalArgumentException e) {
+                // ignore the case where the callback is already unregistered
+            }
+            mNetworkCallback = null;
+        }
+
         if (mMockModemManager != null) {
             mMockModemManager.clearAllCalls(TEST_SLOT, DisconnectCause.POWER_OFF);
         }
 
         TelephonyUtils.endBlockSuppression(InstrumentationRegistry.getInstrumentation());
+        if (mTelephonyManager != null) {
+            try {
+                restoreUserDataEnabledWithCallback(mInitialIsUserDataEnabled);
+                mTelephonyManager.setDataRoamingEnabled(mInitialIsUserDataRoamingEnabled);
+            } catch (Exception e) {
+                Log.w(LOG_TAG, "Failed to restore data state", e);
+            }
+        }
 
         // Rebind all interfaces which is binding to MockModemService to default.
         if (mMockModemManager != null) {
-            assertTrue(mMockModemManager.disconnectMockModemService());
+            assertTrue(
+                    "Failed to change network service",
+                    mMockModemManager.changeNetworkService(TEST_SLOT, 310260, false));
+            mMockModemManager.removeSimCard(TEST_SLOT);
+            assertTrue(
+                    "Failed to disconnect MockModemService",
+                    mMockModemManager.disconnectMockModemService());
             mMockModemManager = null;
-
             TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
         }
-
-        mTelephonyManager.setDataEnabledForReason(
-                TelephonyManager.DATA_ENABLED_REASON_USER, mInitialIsUserDataEnabled);
-        mTelephonyManager.setDataRoamingEnabled(mInitialIsUserDataRoamingEnabled);
 
         InstrumentationRegistry.getInstrumentation()
                 .getUiAutomation()
@@ -150,9 +233,11 @@ public class DataServiceTestOnMockModem {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_DATA_SERVICE_USER_DATA_TOGGLE_NOTIFY)
     public void testNotifyUserDataEnabled() {
+        assumeTrue("Device does not support RADIO HAL V2_4", canMakeRequest(RADIO_HAL_VERSION_2_4));
         mTelephonyManager.setDataEnabledForReason(TelephonyManager.DATA_ENABLED_REASON_USER, true);
         waitForDataLatchCountdown(LATCH_SET_USER_DATA_ENABLED);
-        assertTrue(mMockModemManager.getIsUserDataEnabled(TEST_SLOT));
+        assertTrue(
+                "User data should be enabled", mMockModemManager.getIsUserDataEnabled(TEST_SLOT));
 
         mMockModemManager.resetDataAllLatchCountdown(TEST_SLOT);
 
@@ -164,9 +249,12 @@ public class DataServiceTestOnMockModem {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_DATA_SERVICE_USER_DATA_TOGGLE_NOTIFY)
     public void testNotifyUserDataRoamingEnabled() {
+        assumeTrue("Device does not support RADIO HAL V2_4", canMakeRequest(RADIO_HAL_VERSION_2_4));
         mTelephonyManager.setDataRoamingEnabled(true);
         waitForDataLatchCountdown(LATCH_SET_USER_DATA_ROAMING_ENABLED);
-        assertTrue(mMockModemManager.getIsUserDataRoamingEnabled(TEST_SLOT));
+        assertTrue(
+                "User data roaming should be enabled",
+                mMockModemManager.getIsUserDataRoamingEnabled(TEST_SLOT));
 
         mMockModemManager.resetDataAllLatchCountdown(TEST_SLOT);
 
@@ -178,15 +266,22 @@ public class DataServiceTestOnMockModem {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_DATA_SERVICE_NOTIFY_IMS_DATA_NETWORK)
     public void testNotifyImsDataNetwork() {
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_IMS",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_IMS));
+        assumeTrue("Device does not support RADIO HAL V2_4", canMakeRequest(RADIO_HAL_VERSION_2_4));
         ConnectivityManager connectivityManager =
                 (ConnectivityManager) getContext().getSystemService(ConnectivityManager.class);
         NetworkRequest.Builder builder = new NetworkRequest.Builder();
         builder.addCapability(NetworkCapabilities.NET_CAPABILITY_IMS);
         builder.addCapability(NetworkCapabilities.NET_CAPABILITY_MMTEL);
-        connectivityManager.requestNetwork(builder.build(), createSimpleCallback());
+        mNetworkCallback = createSimpleCallback();
+        connectivityManager.requestNetwork(builder.build(), mNetworkCallback);
 
         waitForDataLatchCountdown(LATCH_NOTIFY_IMS_DATA_NETWORK);
-        assertTrue(mMockModemManager.getIsImsDataNetworkNotified(TEST_SLOT));
+        assertTrue(
+                "IMS data network should be notified",
+                mMockModemManager.getIsImsDataNetworkNotified(TEST_SLOT));
     }
 
     private static ConnectivityManager.NetworkCallback createSimpleCallback() {
@@ -197,6 +292,23 @@ public class DataServiceTestOnMockModem {
             @Override
             public void onLost(Network network) {}
         };
+    }
+
+    private static boolean canMakeRequest(int minHalVersion) {
+        TelephonyManager tm =
+                (TelephonyManager) getContext().getSystemService(Context.TELEPHONY_SERVICE);
+        Pair<Integer, Integer> halVersion = tm.getHalVersion(TelephonyManager.HAL_SERVICE_DATA);
+        int currentHalVersion = makeRadioVersion(halVersion.first, halVersion.second);
+        if (currentHalVersion < minHalVersion) {
+            Log.d(LOG_TAG, "canMakeRequest: the current HAL version = " + currentHalVersion);
+            return false;
+        }
+        return true;
+    }
+
+    private static int makeRadioVersion(int major, int minor) {
+        if (major < 0 || minor < 0) return 0;
+        return major * 100 + minor;
     }
 
     private boolean waitForDataLatchCountdown(int latchIndex) {

@@ -12,32 +12,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "7.5/H-1-9"
+group: GROUP_CAMERA
 name: "Camera Slow Motion"
+abbreviated_spec: "Rear primary 720p or 1080p @ 240fps"
 description: "Slow-mo recording"
-test_configs: {
-  key: ""
-  value: {
-    description: "Default test config"
-    proto_field_number: 57
-  }
-}
-measurements: {
-  key: "rear_camera_240fps_supported"
-  value: {
-    description: "Is the rear primary camera slow motion supported"
-    measurement_type: MEASUREMENT_TYPE_BOOL
-    comparison: COMPARISON_EQUAL
-    proto_field_number: 3
-  }
-}
+specification: "MUST have a rear-facing primary camera supporting 720p or 1080p @ 240fps."
 specs {
   key: 33
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_13
-    specification: "MUST have a rear-facing primary camera supporting 720p or 1080p @ 240fps."
+    mpc: MEDIA_PERFORMANCE_CLASS_33
     required_values {
       key: "rear_camera_240fps_supported"
       value {
@@ -49,8 +37,7 @@ specs {
 specs {
   key: 34
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_14
-    specification: "same"
+    mpc: MEDIA_PERFORMANCE_CLASS_34
     required_values {
       key: "rear_camera_240fps_supported"
       value {
@@ -62,8 +49,7 @@ specs {
 specs {
   key: 35
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification: "same"
+    mpc: MEDIA_PERFORMANCE_CLASS_35
     required_values {
       key: "rear_camera_240fps_supported"
       value {
@@ -75,13 +61,28 @@ specs {
 specs {
   key: 37
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification: "same"
+    mpc: MEDIA_PERFORMANCE_CLASS_37
     required_values {
       key: "rear_camera_240fps_supported"
       value {
         bool_value: true
       }
     }
+  }
+}
+measurements {
+  key: "rear_camera_240fps_supported"
+  value {
+    description: "Is the rear primary camera slow motion supported"
+    measurement_type: MEASUREMENT_TYPE_BOOL
+    comparison: COMPARISON_EQUAL
+    proto_field_number: 3
+  }
+}
+test_configs {
+  key: ""
+  value {
+    description: "Default test config"
+    proto_field_number: 57
   }
 }

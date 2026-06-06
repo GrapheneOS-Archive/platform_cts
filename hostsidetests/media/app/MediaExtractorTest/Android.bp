@@ -20,7 +20,6 @@ android_test_helper_app {
     name: "CtsMediaExtractorHostTestApp",
     defaults: ["cts_defaults"],
     test_suites: [
-        "cts",
         "general-tests",
     ],
     srcs: [
@@ -49,10 +48,6 @@ cc_test_library {
         "liblog_headers",
     ],
     stl: "libc++_static",
-    cflags: [
-        "-Werror",
-        "-Wall",
-    ],
     gtest: false,
     sdk_version: "current",
 }

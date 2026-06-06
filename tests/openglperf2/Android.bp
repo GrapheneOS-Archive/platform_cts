@@ -22,6 +22,7 @@ android_test {
     name: "CtsOpenGlPerf2TestCases",
     defaults: ["cts_defaults"],
     srcs: ["src/**/*.java"],
+    dxflags: ["--multi-dex"],
     // Include both the 32 and 64 bit versions
     compile_multilib: "both",
     static_libs: [
@@ -35,5 +36,5 @@ android_test {
         "general-tests",
     ],
     //LOCAL_MIN_SDK_VERSION := 16
-    sdk_version: "16",
+    sdk_version: "23",
 }

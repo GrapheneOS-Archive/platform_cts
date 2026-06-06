@@ -17,6 +17,7 @@
 package android.service.dreams.cts;
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import android.annotation.IntDef;
 import android.app.dream.cts.app.IControlledDream;
@@ -50,7 +51,7 @@ public class ControlledDreamSession {
 
     // Timeout that is used for waiting on various steps to complete, such as connecting to the
     // proxy service and starting the dream.
-    private static final int TIMEOUT_SECONDS = 5;
+    private static final int TIMEOUT_SECONDS = 10;
 
     // The test app's proxy service component.
     private static final String DREAM_CONTROL_COMPONENT =
@@ -232,8 +233,11 @@ public class ControlledDreamSession {
                         cleanup(true);
                     }
                 });
-        mContext.bindService(intent, mServiceConnection, Context.BIND_AUTO_CREATE);
-        assertThat(countDownLatch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+        final boolean bindResult = mContext.bindService(intent, mServiceConnection,
+                Context.BIND_AUTO_CREATE);
+        assertWithMessage("Failed to bind to dream proxy service").that(bindResult).isTrue();
+        assertWithMessage("Timeout waiting for dream proxy service connection")
+                .that(countDownLatch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
 
         final CountDownLatch dreamConnectLatch = new CountDownLatch(1);
         final IDreamListener dreamConnectListener = new IDreamListener.Stub() {
@@ -248,10 +252,21 @@ public class ControlledDreamSession {
 
         // Start Dream
         mDreamCoordinator.setActiveDream(mDreamComponent);
-        mDreamCoordinator.startDream();
+
+        boolean connected = false;
+        // The dream might not start immediately if the settings haven't propagated to
+        // PowerManagerService yet, so retry starting the dream.
+        for (int i = 0; i < TIMEOUT_SECONDS; i++) {
+            mDreamCoordinator.startDream();
+            if (dreamConnectLatch.await(1, TimeUnit.SECONDS)) {
+                connected = true;
+                break;
+            }
+        }
 
         // Wait for dream to connect to the DreamController
-        assertThat(dreamConnectLatch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+        assertWithMessage("Timeout waiting for dream to connect to proxy")
+                .that(connected).isTrue();
         mControlledDream.registerLifecycleListener(mLifecycleListener);
         mServiceConnection.getProxy().unregisterListener(dreamConnectListener);
 
@@ -311,7 +326,9 @@ public class ControlledDreamSession {
                 return;
             }
 
-            assertThat(latch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+            assertWithMessage("Timeout waiting for lifecycle state: "
+                    + lifecycleToString(targetLifecycle))
+                    .that(latch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
         } finally {
             mLifecycleConsumers.remove(consumer);
         }

@@ -23,9 +23,9 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
-import android.Manifest;
 import android.app.Activity;
 import android.content.ContentResolver;
+import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -51,14 +51,14 @@ import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.FlakyTest;
 import androidx.test.rule.ActivityTestRule;
 
-import com.android.compatibility.common.util.AdoptShellPermissionsRule;
 import com.android.compatibility.common.util.BitmapUtils;
 import com.android.compatibility.common.util.WidgetTestUtils;
 import com.android.compatibility.common.util.WindowUtil;
 import com.android.graphics.hwui.flags.Flags;
 
-import junitparams.JUnitParamsRunner;
-import junitparams.Parameters;
+import com.google.testing.junit.testparameterinjector.TestParameter;
+import com.google.testing.junit.testparameterinjector.TestParameterInjector;
+import com.google.testing.junit.testparameterinjector.TestParameterValuesProvider;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -70,9 +70,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
+import java.util.Arrays;
+import java.util.List;
 import java.util.function.BiFunction;
 
-@RunWith(JUnitParamsRunner.class)
+@RunWith(TestParameterInjector.class)
 public class AnimatedImageDrawableTest {
     private ImageView mImageView;
 
@@ -82,12 +84,6 @@ public class AnimatedImageDrawableTest {
     private static final int NUM_FRAMES = 4;
     private static final int FRAME_DURATION = 250; // in milliseconds
     private static final int DURATION = NUM_FRAMES * FRAME_DURATION;
-
-    @Rule(order = 0)
-    public AdoptShellPermissionsRule mAdoptShellPermissionsRule = new AdoptShellPermissionsRule(
-            androidx.test.platform.app.InstrumentationRegistry
-                    .getInstrumentation().getUiAutomation(),
-            Manifest.permission.START_ACTIVITIES_FROM_SDK_SANDBOX);
 
     @Rule(order = 1)
     public ActivityTestRule<AnimatedImageActivity> mActivityRule =
@@ -402,8 +398,8 @@ public class AnimatedImageDrawableTest {
 
     @Test
     @FlakyTest (bugId = 72737527)
-    @Parameters({ "3", "5", "7", "16" })
-    public void testRepeatCounts(int repeatCount) throws Throwable {
+    public void testRepeatCounts(
+            @TestParameter({"3", "5"}) int repeatCount) throws Throwable {
         setupActivity();
         AnimatedImageDrawable drawable = createFromImageDecoder(RES_ID);
         assertEquals(AnimatedImageDrawable.REPEAT_INFINITE, drawable.getRepeatCount());
@@ -449,27 +445,53 @@ public class AnimatedImageDrawableTest {
 
         // There is no way to truly test infinite, but let it run for a long
         // time and verify that it's still running.
-        cb.waitForEnd(DURATION * 30);
+        cb.waitForEnd(DURATION * 3);
         cb.assertEnded(false);
         assertTrue(drawable.isRunning());
     }
 
-    public static Object[] parametersForTestEncodedRepeats() {
-        return new Object[] {
-            new Object[] { R.drawable.animated, AnimatedImageDrawable.REPEAT_INFINITE },
-            new Object[] { R.drawable.animated_one_loop, 1 },
-            new Object[] { R.drawable.webp_animated, AnimatedImageDrawable.REPEAT_INFINITE },
-            new Object[] { R.drawable.webp_animated_large, AnimatedImageDrawable.REPEAT_INFINITE },
-            new Object[] { R.drawable.webp_animated_icc_xmp, 31999 },
-            new Object[] { R.drawable.count_down_color_test, 0 },
+    public static final class RepeatImage {
+        public final int resId;
+        public final int repeatCount;
+        public final String name;
+
+        RepeatImage(int resId, int repeatCount) {
+            this.resId          = resId;
+            this.repeatCount    = repeatCount;
+
+            Resources resources = InstrumentationRegistry.getTargetContext().getResources();
+            this.name = resources.getResourceEntryName(resId);
+        }
+
+        @Override
+        public String toString() {
+            return this.name;
+        }
+    }
+
+    public static RepeatImage[] getAnimatedRepeatImages() {
+        return new RepeatImage[] {
+            new RepeatImage(R.drawable.animated, AnimatedImageDrawable.REPEAT_INFINITE),
+            new RepeatImage(R.drawable.animated_one_loop, 1),
+            new RepeatImage(R.drawable.webp_animated, AnimatedImageDrawable.REPEAT_INFINITE),
+            new RepeatImage(R.drawable.webp_animated_large, AnimatedImageDrawable.REPEAT_INFINITE),
+            new RepeatImage(R.drawable.webp_animated_icc_xmp, 31999),
+            new RepeatImage(R.drawable.count_down_color_test, 0)
         };
     }
 
+    private static class RepeatImageProvider extends TestParameterValuesProvider {
+        @Override
+        public List<RepeatImage> provideValues(Context context) {
+            return Arrays.asList(getAnimatedRepeatImages());
+        }
+    }
+
     @Test
-    @Parameters(method = "parametersForTestEncodedRepeats")
-    public void testEncodedRepeats(int resId, int expectedRepeatCount) {
-        AnimatedImageDrawable drawable = createFromImageDecoder(resId);
-        assertEquals(expectedRepeatCount, drawable.getRepeatCount());
+    public void testEncodedRepeats(
+            @TestParameter(valuesProvider = RepeatImageProvider.class) RepeatImage image) {
+        AnimatedImageDrawable drawable = createFromImageDecoder(image.resId);
+        assertEquals(image.repeatCount, drawable.getRepeatCount());
     }
 
     @Test

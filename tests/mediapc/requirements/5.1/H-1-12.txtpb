@@ -12,48 +12,43 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "5.1/H-1-12"
+group: GROUP_MEDIA
 name: "Video Decoder Init Latency"
+abbreviated_spec:
+  "≤{{.codec_initialization_latency_ms}}ms @1080p"
+  "{{if ne .codec_initialization_latency_ms "
+  "(index .variant \"dolby\").codec_initialization_latency_ms}} "
+  "(Dolby Vision ≤{{(index .variant \"dolby\")"
+  ".codec_initialization_latency_ms}}ms){{end}}"
 description: "Video decoder initialization latency"
-test_configs: {
-  key: ""
-  value: {
-    description: "Default test config"
-    proto_field_number: 26
-  }
-}
-variants: {
-  key: "dolby"
-  value: {
-    description: "When the codec is Dolby Vision"
-  }
-}
-measurements: {
-  key: "codec_initialization_latency_ms"
-  value: {
-    description: "Codec initialization latency in milliseconds"
-    measurement_type: MEASUREMENT_TYPE_LONG
-    comparison: COMPARISON_LESS_THAN_OR_EQUAL
-    proto_field_number: 3
-  }
-}
+specification:
+  "MUST have a codec initialization latency of "
+  "{{.codec_initialization_latency_ms}} ms or less for a 1080p or smaller "
+  "video decoding session for all hardware video decoders when under load. "
+  "Load here is defined as a concurrent 1080p to 720p video-only transcoding "
+  "session using hardware video codecs together with the 1080p audio-video "
+  "playback initialization. For Dolby vision codec, the codec initialization "
+  "latency MUST be {{(index .variant "
+  "\"dolby\").codec_initialization_latency_ms}} ms or less."
 specs {
   key: 33
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_13
-    specification: "MUST have a codec initialization latency of 40 ms or less for a 1080p or smaller video decoding session for all hardware video decoders when under load. Load here is defined as a concurrent 1080p to 720p video-only transcoding session using hardware video codecs together with the 1080p audio-video playback initialization. For Dolby vision codec, the codec initialization latency MUST be 50 ms or less."
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_33
+    required_values {
       key: "codec_initialization_latency_ms"
       value {
         long_value: 40
       }
     }
-    variant_specs: {
+    variant_specs {
       key: "dolby"
-      value: {
-        required_values: {
+      value {
+        required_values {
           key: "codec_initialization_latency_ms"
           value {
             long_value: 50
@@ -66,18 +61,17 @@ specs {
 specs {
   key: 34
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_14
-    specification: "same"
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_34
+    required_values {
       key: "codec_initialization_latency_ms"
       value {
         long_value: 40
       }
     }
-    variant_specs: {
+    variant_specs {
       key: "dolby"
-      value: {
-        required_values: {
+      value {
+        required_values {
           key: "codec_initialization_latency_ms"
           value {
             long_value: 50
@@ -90,18 +84,17 @@ specs {
 specs {
   key: 35
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification: "same"
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_35
+    required_values {
       key: "codec_initialization_latency_ms"
       value {
         long_value: 40
       }
     }
-    variant_specs: {
+    variant_specs {
       key: "dolby"
-      value: {
-        required_values: {
+      value {
+        required_values {
           key: "codec_initialization_latency_ms"
           value {
             long_value: 50
@@ -114,18 +107,17 @@ specs {
 specs {
   key: 37
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification: "same"
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_37
+    required_values {
       key: "codec_initialization_latency_ms"
       value {
         long_value: 40
       }
     }
-    variant_specs: {
+    variant_specs {
       key: "dolby"
-      value: {
-        required_values: {
+      value {
+        required_values {
           key: "codec_initialization_latency_ms"
           value {
             long_value: 50
@@ -133,5 +125,27 @@ specs {
         }
       }
     }
+  }
+}
+measurements {
+  key: "codec_initialization_latency_ms"
+  value {
+    description: "Codec initialization latency in milliseconds"
+    measurement_type: MEASUREMENT_TYPE_LONG
+    comparison: COMPARISON_LESS_THAN_OR_EQUAL
+    proto_field_number: 3
+  }
+}
+test_configs {
+  key: ""
+  value {
+    description: "Default test config"
+    proto_field_number: 26
+  }
+}
+variants {
+  key: "dolby"
+  value {
+    description: "When the codec is Dolby Vision"
   }
 }

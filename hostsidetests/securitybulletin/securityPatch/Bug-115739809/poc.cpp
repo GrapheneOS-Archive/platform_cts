@@ -178,6 +178,8 @@ static void sanitizeMessage(const InputMessage& msg, InputMessage* outMsg) {
             outMsg->body.drag.isExiting = msg.body.drag.isExiting;
             outMsg->body.drag.x = msg.body.drag.x;
             outMsg->body.drag.y = msg.body.drag.y;
+            outMsg->body.drag.source = msg.body.drag.source;
+            outMsg->body.drag.metaState = msg.body.drag.metaState;
             break;
         }
         case InputMessage::Type::TIMELINE: {
@@ -221,12 +223,12 @@ static bool checkMessage(InputChannel& server, InputChannel& client, InputMessag
         return false;
     }
 
-    android::base::Result<InputMessage> clientMsgResult = client.receiveMessage();
-    if (!clientMsgResult.ok()) {
+    std::expected<InputMessage, status_t> clientMsgResult = client.receiveMessage();
+    if (!clientMsgResult.has_value()) {
         ALOGE("Could not receive message from the input channel");
         return false;
     }
-    const InputMessage& clientMsg = *clientMsgResult;
+    const InputMessage& clientMsg = clientMsgResult.value();
     if (serverMsg.header.type != clientMsg.header.type) {
         ALOGE("Types do not match");
         return false;

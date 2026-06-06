@@ -19,12 +19,10 @@ package android.telephony.cts;
 import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN_CHT;
 import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN_FET;
 
-import static com.android.internal.telephony.RILConstants.RIL_REQUEST_RADIO_POWER;
-
 import static junit.framework.Assert.assertNotNull;
-import static junit.framework.Assert.assertTrue;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
 
@@ -32,10 +30,6 @@ import android.app.UiAutomation;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
-import android.os.SystemProperties;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.telecom.PhoneAccount;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
@@ -56,7 +50,6 @@ import android.telephony.ims.cts.TestImsService;
 import android.telephony.ims.feature.ImsFeature;
 import android.telephony.ims.stub.ImsFeatureConfiguration;
 import android.telephony.ims.stub.ImsRegistrationImplBase;
-import android.telephony.mockmodem.MockModemManager;
 import android.util.Log;
 import android.util.Pair;
 
@@ -65,15 +58,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.ShellIdentityUtils;
-import com.android.internal.telephony.flags.Flags;
 
 import org.junit.After;
 import org.junit.AfterClass;
-import org.junit.Assert;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Ignore;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -85,28 +75,17 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @RunWith(AndroidJUnit4.class)
-@RequiresFlagsEnabled(Flags.FLAG_SIMULTANEOUS_CALLING_INDICATIONS)
-public class SimultaneousCallingRestrictionsTest {
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule =
-            DeviceFlagsValueProvider.createCheckFlagsRule();
+public class SimultaneousCallingRestrictionsTest extends MockModemTestBase {
     private static ImsServiceConnector sServiceConnectorSlot0;
     private static ImsServiceConnector sServiceConnectorSlot1;
-    private static TelephonyManager sTelephonyManager;
     private static TelecomManager sTelecomManager;
-    private static MockModemManager sMockModemManager;
     private static SimultaneousCallingListener sSimultaneousCallingListener;
     private static List<PhoneAccountHandle> sCallCapablePhoneAccounts;
     private static UiAutomation sUiAutomation;
-    private static boolean sIsMultiSimDevice;
-    private static boolean sIsMockModemAllowed;
     private static Throwable sCapturedSetupThrowable;
-    private static boolean sFeatureEnabled;
     private static boolean sHasCallingFeature;
     private static int sTestSubSlot0 = SubscriptionManager.INVALID_SUBSCRIPTION_ID;
     private static int sTestSubSlot1 = SubscriptionManager.INVALID_SUBSCRIPTION_ID;
-    private static final String ALLOW_MOCK_MODEM_PROPERTY = "persist.radio.allow_mock_modem";
-    private static final String BOOT_ALLOW_MOCK_MODEM_PROPERTY = "ro.boot.radio.allow_mock_modem";
     private static final boolean DEBUG = !"user".equals(Build.TYPE);
     public static final int TEST_TIMEOUT_MS = 5000;
     private static final int TEST_SLOT_0 = 0;
@@ -139,50 +118,34 @@ public class SimultaneousCallingRestrictionsTest {
     public static void beforeAllTests() {
         // @Rule doesn't support skipping @BeforeClass, so we need to do this manually so we
         // can skip setting up the mock modem if not needed.
-        sFeatureEnabled = Flags.simultaneousCallingIndications();
         if (!ImsUtils.shouldTestTelephony()) {
             Log.d(TAG, "beforeAllTests: Telephony Feature is not enabled on this device. ");
             return;
         }
-        sHasCallingFeature = hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING);
+        sHasCallingFeature = hasTelephonyFeature(PackageManager.FEATURE_TELEPHONY_CALLING);
         if (!sHasCallingFeature) {
             Log.d(TAG, "beforeAllTests: FEATURE_TELEPHONY_CALLING is not enabled on this device");
             return;
         }
-        if (!sFeatureEnabled) {
-            Log.d(TAG, "beforeAllTests: Simultaneous Calling is not enabled on this device ");
-            return;
-        }
         Log.d(TAG, "beforeAllTests: begin");
-        // Configure the MockModem:
-        sTelephonyManager = (TelephonyManager) getContext()
-                .getSystemService(Context.TELEPHONY_SERVICE);
-        sIsMultiSimDevice = isMultiSim(sTelephonyManager);
-        if (!sIsMultiSimDevice) {
-            Log.d(TAG, "beforeAllTests: Device is not multi-SIM, skipping all tests.");
-            return;
-        }
-        // We can not throw exceptions here - instead capture and throw in @Before
-        sIsMockModemAllowed = isMockModemAllowed();
-        if (!sIsMockModemAllowed) {
-            Log.w(TAG, "beforeAllTests: Mock modem is not allowed - skipping");
-            return;
-        }
-        sUiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
 
         // We can not actually throw anything from @BeforeClass, because it can cause undefined
         // behavior - instead, we should catch it here and rethrow in @Before and fail the
         // associated @Tests.
         try {
-            sMockModemManager = new MockModemManager();
-            assertNotNull(sMockModemManager);
-            assertTrue(sMockModemManager.connectMockModemService());
-            sMockModemManager.insertSimCard(TEST_SLOT_0, MOCK_SIM_PROFILE_ID_TWN_CHT);
-            waitForSimStateReadyOrTimeout(TEST_SLOT_0);
-            sMockModemManager.insertSimCard(TEST_SLOT_1, MOCK_SIM_PROFILE_ID_TWN_FET);
-            waitForSimStateReadyOrTimeout(TEST_SLOT_1);
-            sTestSubSlot0 = waitForActiveSubIdOrTimeout(TEST_SLOT_0);
-            sTestSubSlot1 = waitForActiveSubIdOrTimeout(TEST_SLOT_1);
+            if (!MockModemTestBase.beforeAllTestsCheck()) {
+                return;
+            }
+            if (!sIsMultiSimDevice) {
+                Log.d(TAG, "beforeAllTests: Device is not multi-SIM, skipping all tests.");
+                return;
+            }
+            sUiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+
+            MockModemTestBase.createMockModemAndConnectToService();
+
+            sTestSubSlot0 = insertSimCard(TEST_SLOT_0, MOCK_SIM_PROFILE_ID_TWN_CHT);
+            sTestSubSlot1 = insertSimCard(TEST_SLOT_1, MOCK_SIM_PROFILE_ID_TWN_FET);
 
             // Cache the list of call capable phone accounts after both SIMs have been added:
             sTelecomManager = (TelecomManager) getContext()
@@ -215,9 +178,8 @@ public class SimultaneousCallingRestrictionsTest {
     // NOTE: AfterClass can NOT throw Exceptions.
     @AfterClass
     public static void afterAllTests() {
-        if (!ImsUtils.shouldTestTelephony() || !sIsMultiSimDevice || !sFeatureEnabled
-                || !sIsMockModemAllowed || !sHasCallingFeature) {
-            Log.d(TAG, "afterAllTests: Skipping - previous assumption failures");
+        if (!ImsUtils.shouldTestTelephony() || !sIsMultiSimDevice || !sHasCallingFeature) {
+            Log.d(TAG, "afterAllTests: Skipping - previous feature checks failed");
             return;
         }
         Log.d(TAG, "afterAllTests");
@@ -243,46 +205,40 @@ public class SimultaneousCallingRestrictionsTest {
 
         sCallCapablePhoneAccounts = null;
 
-        // Rebind all interfaces which is binding to MockModemService to default:
-        if (sMockModemManager == null) {
-            Log.w(TAG, "afterAllTests: MockModemManager is null!");
-            return;
-        }
-        try {
-            // Remove the SIMs:
-            sMockModemManager.removeSimCard(TEST_SLOT_0);
-            sMockModemManager.removeSimCard(TEST_SLOT_1);
-        } catch (Exception e) {
-            Log.w(TAG, "afterAllTests, MockModem couldn't remove SIMs: " + e);
-        }
-        try {
-            // Reset the modified error response of RIL_REQUEST_RADIO_POWER to the original behavior
-            // and -1 means to disable the modified mechanism in MockModem:
-            sMockModemManager.forceErrorResponse(0, RIL_REQUEST_RADIO_POWER, -1);
-            if (!sMockModemManager.disconnectMockModemService()) {
-                Log.w(TAG, "afterAllTests: disconnectMockModemService did not return"
-                        + " successfully!");
+        if (sMockModemManager != null) {
+            try {
+                // Remove the SIMs:
+                removeSimCard(TEST_SLOT_0);
+                removeSimCard(TEST_SLOT_1);
+            } catch (Exception e) {
+                Log.w(TAG, "afterAllTests, MockModem couldn't remove SIMs: " + e);
             }
-        } catch (Exception e) {
-            Log.w(TAG, "afterAllTests, MockModem couldn't be torn down: " + e);
+
+            try {
+                MockModemTestBase.afterAllTestsBase();
+            } catch (Throwable th) {
+                Log.w(TAG, "afterAllTests, MockModem couldn't be torn down: " + th);
+            }
         }
-        sMockModemManager = null;
     }
 
     @Before
-    public void beforeTest() throws Throwable {
+    public void beforeTest() throws Exception {
         if (!ImsUtils.shouldTestImsService() || !sIsMultiSimDevice || !sHasCallingFeature) {
             return;
         }
+        super.beforeTest();
         Log.d(TAG, "beforeTest");
         if (sCapturedSetupThrowable != null) {
             // Throw the captured error from @BeforeClass, which will print the stack trace and
             // fail this test.
-            throw sCapturedSetupThrowable;
-        }
-        if (!sIsMockModemAllowed) {
-            fail("!! Enable Mock Modem before running this test !! "
-                    + "Developer options => Allow Mock Modem");
+            if (sCapturedSetupThrowable instanceof Exception) {
+                throw (Exception) sCapturedSetupThrowable;
+            } else if (sCapturedSetupThrowable instanceof Error) {
+                throw (Error) sCapturedSetupThrowable;
+            } else {
+                throw new RuntimeException(sCapturedSetupThrowable);
+            }
         }
         if (sTelephonyManager.getSimState(TEST_SLOT_0) != TelephonyManager.SIM_STATE_READY
                 || sTelephonyManager.getSimState(TEST_SLOT_1) != TelephonyManager.SIM_STATE_READY
@@ -302,6 +258,7 @@ public class SimultaneousCallingRestrictionsTest {
 
     @After
     public void afterTest() throws Exception {
+        super.afterTest();
         if (!ImsUtils.shouldTestImsService() || !sIsMultiSimDevice || !sHasCallingFeature) {
             return;
         }
@@ -325,7 +282,7 @@ public class SimultaneousCallingRestrictionsTest {
     @Test
     public void testCellularDSDASupported_IMSNotRegistered() throws Throwable {
         Log.d(TAG, "testCellularDSDASupported_SimultaneousCallingEnabled");
-        assumeTrue("Skip test: Not test on single SIM device", sIsMultiSimDevice);
+        assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
         assumeTrue("Skip test: FEATURE_TELEPHONY not setup",
                 ImsUtils.shouldTestTelephony());
         assumeTrue("Skip test: FEATURE_TELEPHONY_CALLING not setup", sHasCallingFeature);
@@ -349,7 +306,7 @@ public class SimultaneousCallingRestrictionsTest {
     @Test
     public void testCellularDSDANotSupported_IMSNotRegistered() throws Throwable {
         Log.d(TAG, "testCellularDSDASupported_SimultaneousCallingEnabled");
-        assumeTrue("Skip test: Not test on single SIM device", sIsMultiSimDevice);
+        assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
         assumeTrue("Skip test: FEATURE_TELEPHONY not setup",
                 ImsUtils.shouldTestTelephony());
         assumeTrue("Skip test: FEATURE_TELEPHONY_CALLING not setup", sHasCallingFeature);
@@ -368,7 +325,7 @@ public class SimultaneousCallingRestrictionsTest {
     @Test
     public void testCellularDSDASupported_ImsRegisteredWWAN() throws Exception {
         Log.d(TAG, "testImsRegisteredWWANCellularDSDASupported_SimultaneousCallingEnabled");
-        assumeTrue("Skip test: Not test on single SIM device", sIsMultiSimDevice);
+        assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
         assumeTrue("Skip test: ImsService and/or FEATURE_TELEPHONY are not setup",
                 ImsUtils.shouldTestImsService());
         assumeTrue("Skip test: FEATURE_TELEPHONY_CALLING not setup", sHasCallingFeature);
@@ -415,7 +372,7 @@ public class SimultaneousCallingRestrictionsTest {
     @Test
     public void testCellularDSDANotSupported_ImsRegisteredWWAN() throws Exception {
         Log.d(TAG, "testImsRegisteredWWAN_SimultaneousCallingDisabled");
-        assumeTrue("Skip test: Not test on single SIM device", sIsMultiSimDevice);
+        assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
         assumeTrue("Skip test: ImsService and/or FEATURE_TELEPHONY are not setup",
                 ImsUtils.shouldTestImsService());
         assumeTrue("Skip test: FEATURE_TELEPHONY_CALLING not setup", sHasCallingFeature);
@@ -455,7 +412,7 @@ public class SimultaneousCallingRestrictionsTest {
     @Ignore("b/404456701")
     public void testImsRegisteredWLAN() throws Exception {
         Log.d(TAG, "testImsRegisteredWLAN");
-        assumeTrue("Skip test: Not test on single SIM device", sIsMultiSimDevice);
+        assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
         assumeTrue("Skip test: ImsService and/or FEATURE_TELEPHONY are not setup",
                 ImsUtils.shouldTestImsService());
         assumeTrue("Skip test: FEATURE_TELEPHONY_CALLING not setup", sHasCallingFeature);
@@ -568,7 +525,7 @@ public class SimultaneousCallingRestrictionsTest {
 
     private static Integer getFeatureState(int testSub) throws Exception {
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
-        assertNotNull(imsManager);
+        assertNotNull("ImsManager should not be null", imsManager);
         ImsMmTelManager mmTelManager = imsManager.getImsMmTelManager(testSub);
         LinkedBlockingQueue<Integer> state = new LinkedBlockingQueue<>(1);
         ShellIdentityUtils.invokeThrowableMethodWithShellPermissionsNoReturn(mmTelManager,
@@ -608,7 +565,7 @@ public class SimultaneousCallingRestrictionsTest {
             LinkedBlockingQueue<ImsReasonInfo> deRegQueue) throws Exception {
         registerImsRegistrationCallback(subId, callback);
         ImsReasonInfo deregResult = waitForResult(deRegQueue);
-        assertNotNull(deregResult);
+        assertNotNull("Deregistration result should not be null", deregResult);
         assertEquals(ImsReasonInfo.CODE_LOCAL_NOT_REGISTERED, deregResult.getCode());
     }
 
@@ -620,7 +577,7 @@ public class SimultaneousCallingRestrictionsTest {
     private void registerImsRegistrationCallback(int subId,
             RegistrationManager.RegistrationCallback callback) throws Exception {
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
-        assertNotNull(imsManager);
+        assertNotNull("ImsManager should not be null", imsManager);
         ImsMmTelManager mmTelManager = imsManager.getImsMmTelManager(subId);
         try {
             sUiAutomation.adoptShellPermissionIdentity();
@@ -708,20 +665,44 @@ public class SimultaneousCallingRestrictionsTest {
         Pair<PhoneAccount, PhoneAccount> accts = getDsdaPhoneAccounts();
         if (simultaneousCallingEnabled) {
             // Check that the simultaneous calling restrictions were set for each phone account:
-            assertTrue(accts.first.hasSimultaneousCallingRestriction());
-            assertTrue(accts.second.hasSimultaneousCallingRestriction());
-            assertEquals(1, accts.first.getSimultaneousCallingRestriction().size());
-            assertEquals(1, accts.second.getSimultaneousCallingRestriction().size());
-            Assert.assertTrue(accts.first.getSimultaneousCallingRestriction().contains(
-                    accts.second.getAccountHandle()));
-            Assert.assertTrue(accts.second.getSimultaneousCallingRestriction().contains(
-                    accts.first.getAccountHandle()));
+            assertTrue("PhoneAccount 0 should have simultaneous calling restrictions configured",
+                    accts.first.hasSimultaneousCallingRestriction());
+            assertTrue("PhoneAccount 1 should have simultaneous calling restrictions configured",
+                    accts.second.hasSimultaneousCallingRestriction());
+            assertEquals("PhoneAccount 0 should have exactly 1 restriction defined",
+                    1, accts.first.getSimultaneousCallingRestriction().size());
+            assertEquals("PhoneAccount 1 should have exactly 1 restriction defined",
+                    1, accts.second.getSimultaneousCallingRestriction().size());
+            assertTrue(
+                    "PhoneAccount 0 restriction should contain PhoneAccount 1 handle",
+                    accts.first
+                            .getSimultaneousCallingRestriction()
+                            .contains(accts.second.getAccountHandle()));
+            assertTrue(
+                    "PhoneAccount 1 restriction should contain PhoneAccount 0 handle",
+                    accts.second
+                            .getSimultaneousCallingRestriction()
+                            .contains(accts.first.getAccountHandle()));
         } else {
             // Check that simultaneous calling is disabled for both phone accounts:
-            assertTrue(accts.first.hasSimultaneousCallingRestriction());
-            assertTrue(accts.second.hasSimultaneousCallingRestriction());
-            assertEquals(0, accts.first.getSimultaneousCallingRestriction().size());
-            assertEquals(0, accts.second.getSimultaneousCallingRestriction().size());
+            assertTrue(
+                    "PhoneAccount 0 should have simultaneous calling restrictions object (even if"
+                        + " disabled)",
+                    accts.first.hasSimultaneousCallingRestriction());
+            assertTrue(
+                    "PhoneAccount 1 should have simultaneous calling restrictions object (even if"
+                        + " disabled)",
+                    accts.second.hasSimultaneousCallingRestriction());
+            assertEquals(
+                    "PhoneAccount 0 should have 0 restrictions when simultaneous calling is"
+                        + " disabled",
+                    0,
+                    accts.first.getSimultaneousCallingRestriction().size());
+            assertEquals(
+                    "PhoneAccount 1 should have 0 restrictions when simultaneous calling is"
+                        + " disabled",
+                    0,
+                    accts.second.getSimultaneousCallingRestriction().size());
         }
     }
 
@@ -745,15 +726,7 @@ public class SimultaneousCallingRestrictionsTest {
         }
     }
 
-    private static boolean isMockModemAllowed() {
-        // Always allow for debug builds
-        if (DEBUG) return true;
-        boolean isAllowed = SystemProperties.getBoolean(ALLOW_MOCK_MODEM_PROPERTY, false);
-        boolean isAllowedForBoot =
-                SystemProperties.getBoolean(BOOT_ALLOW_MOCK_MODEM_PROPERTY, false);
-        // Check for developer settings for user build.
-        return isAllowed || isAllowedForBoot;
-    }
+
 
     private void unregisterImsCallback(RegistrationManager.RegistrationCallback callback,
             int testSub) {
@@ -768,32 +741,9 @@ public class SimultaneousCallingRestrictionsTest {
         }
     }
 
-    private static int getActiveSubId(int phoneId) {
-        int[] allSubs;
-        try {
-            sUiAutomation.adoptShellPermissionIdentity(
-                    "android.permission.READ_PRIVILEGED_PHONE_STATE");
-            allSubs = getContext().getSystemService(SubscriptionManager.class)
-                    .getActiveSubscriptionIdList();
-        } finally {
-            sUiAutomation.dropShellPermissionIdentity();
-        }
-        assertNotNull("Couldn't resolve subIds", allSubs);
-        int subsLength = allSubs.length;
-        return (phoneId < subsLength) ? allSubs[phoneId] : -1;
-    }
-
     private void setSimultaneousCallingEnabledLogicalSlots(int[] enabledLogicalSlots)
             throws Exception {
         sMockModemManager.setSimulCallingEnabledLogicalSlots(TEST_SLOT_0, enabledLogicalSlots);
-    }
-
-    private static Context getContext() {
-        return InstrumentationRegistry.getInstrumentation().getContext();
-    }
-
-    private static boolean isMultiSim(TelephonyManager tm) {
-        return tm != null && tm.getActiveModemCount() > 1;
     }
 
     private <T> T waitForResult(LinkedBlockingQueue<T> queue) throws Exception {
@@ -805,15 +755,18 @@ public class SimultaneousCallingRestrictionsTest {
         Log.i(TAG, "triggerFrameworkConnectToCarrierImsService: slotId = " + slotId);
 
         // Add the simultaneous calling capability to the ImsService.
-        assertTrue(serviceConnector.connectCarrierImsServiceLocally());
+        assertTrue("Failed to connect to carrier ImsService locally",
+                serviceConnector.connectCarrierImsServiceLocally());
+
         serviceConnector.getCarrierService().addCapabilities(
                 ImsService.CAPABILITY_SUPPORTS_SIMULTANEOUS_CALLING);
 
         // Connect to the ImsService with the MmTel feature.
-        assertTrue(serviceConnector.triggerFrameworkConnectionToCarrierImsService(
-                new ImsFeatureConfiguration.Builder()
-                        .addFeature(slotId, ImsFeature.FEATURE_MMTEL)
-                        .build()));
+        assertTrue("Failed to trigger framework connection to carrier ImsService",
+                serviceConnector.triggerFrameworkConnectionToCarrierImsService(
+                        new ImsFeatureConfiguration.Builder()
+                                .addFeature(slotId, ImsFeature.FEATURE_MMTEL)
+                                .build()));
         // The MmTelFeature is created when the ImsService is bound. If it wasn't created, then the
         // Framework did not call it.
         assertTrue("Did not receive createMmTelFeature", serviceConnector.getCarrierService()
@@ -833,14 +786,17 @@ public class SimultaneousCallingRestrictionsTest {
         Log.i(TAG, "triggerFrameworkConnectToDeviceImsService: slotId = " + slotId);
 
         // Connect to Device the ImsService with the MmTel feature and simultaneous call cap.
-        assertTrue(serviceConnector.connectDeviceImsService(
-                ImsService.CAPABILITY_SUPPORTS_SIMULTANEOUS_CALLING,
-                new ImsFeatureConfiguration.Builder()
-                .addFeature(slotId, ImsFeature.FEATURE_MMTEL)
-                .build()));
-        //First MMTEL feature is created on device ImsService.
-        assertTrue(serviceConnector.getExternalService().waitForLatchCountdown(
-                TestImsService.LATCH_CREATE_MMTEL));
+        assertTrue("Failed to connect to device ImsService with simultaneous calling capability",
+                serviceConnector.connectDeviceImsService(
+                        ImsService.CAPABILITY_SUPPORTS_SIMULTANEOUS_CALLING,
+                        new ImsFeatureConfiguration.Builder()
+                                .addFeature(slotId, ImsFeature.FEATURE_MMTEL)
+                                .build()));
+
+        // First MMTEL feature is created on device ImsService.
+        assertTrue("Timed out waiting for MmTel feature creation on device ImsService",
+                serviceConnector.getExternalService().waitForLatchCountdown(
+                        TestImsService.LATCH_CREATE_MMTEL));
         assertTrue("Device ImsService created, but TestDeviceImsService#createMmTelFeature was "
                 + "not called!", serviceConnector.getExternalService().isMmTelFeatureCreated());
     }
@@ -848,14 +804,10 @@ public class SimultaneousCallingRestrictionsTest {
     private void waitForAttributesAndVerify(int tech, LinkedBlockingQueue<ImsRegistrationAttributes>
             attrQueue, int expectedTransport, int expectedAttrFlags) throws Exception {
         ImsRegistrationAttributes attrResult = waitForResult(attrQueue);
-        assertNotNull(attrResult);
+        assertNotNull("ImsRegistrationAttributes result should not be null", attrResult);
         assertEquals(tech, attrResult.getRegistrationTechnology());
         assertEquals(expectedTransport, attrResult.getTransportType());
         assertEquals(expectedAttrFlags, attrResult.getAttributeFlags());
     }
 
-    private static boolean hasFeature(String feature) {
-        PackageManager pm = getContext().getPackageManager();
-        return (pm != null) && pm.hasSystemFeature(feature);
-    }
 }

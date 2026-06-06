@@ -243,6 +243,19 @@ class AppOpDefinitionTest {
             APP_OPS[AppOpsManager.OPSTR_SYSTEM_APPLICATION_OVERLAY] = 164
             APP_OPS[AppOpsManager.OPSTR_READ_CELL_IDENTITY] = 165
             APP_OPS[AppOpsManager.OPSTR_READ_CELL_INFO] = 166
+            APP_OPS[AppOpsManager.OPSTR_COMPUTER_CONTROL] = 167
+            APP_OPS[AppOpsManager.OPSTR_READ_OTP_SMS] = 168
+            APP_OPS[AppOpsManager.OPSTR_ACCESS_LOCAL_NETWORK] = 169
+            APP_OPS[AppOpsManager.OPSTR_READ_BLOOD_PRESSURE] = 170
+            APP_OPS[AppOpsManager.OPSTR_READ_HEART_RATE_VARIABILITY] = 171
+            APP_OPS[AppOpsManager.OPSTR_READ_RESPIRATORY_RATE] = 172
+            APP_OPS[AppOpsManager.OPSTR_READ_VO2_MAX] = 173
+            APP_OPS[AppOpsManager.OPSTR_CONTINUE_ACROSS_DEVICES] = 174
+            APP_OPS[AppOpsManager.OPSTR_READ_SCREEN_CONTEXT] = 175
+            APP_OPS[AppOpsManager.OPSTR_READ_RESTRICTED_MESSAGES] = 176
+            APP_OPS[AppOpsManager.OPSTR_WRITE_RESTRICTED_MESSAGES] = 177
+            APP_OPS[AppOpsManager.OPSTR_ACCESS_HID] = 178
+            APP_OPS[AppOpsManager.OPSTR_MANAGE_PERIPHERAL_CUSTOMIZATION] = 179
         }
     }
 }

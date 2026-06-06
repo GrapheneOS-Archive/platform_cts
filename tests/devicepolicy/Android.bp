@@ -22,6 +22,7 @@ android_test {
     defaults: ["cts_defaults"],
     min_sdk_version: "33",
     target_sdk_version: "33",
+    asset_dirs: ["assets"],
     static_libs: [
         "compatibility-device-util-axt",
         "ctstestrunner-axt",
@@ -45,6 +46,7 @@ android_test {
         "TestApisReflection",
         "bedstead-enterprise",
         "bedstead-contentsuggestions",
+        "cts-security-test-support-library",
         "bedstead-bluetooth",
     ],
     srcs: [
@@ -83,6 +85,7 @@ android_test {
         "bedstead-root",
         "bedstead-enterprise",
         "bedstead-contentsuggestions",
+        "cts-security-test-support-library",
         "bedstead-bluetooth",
     ],
     srcs: [

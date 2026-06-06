@@ -12,32 +12,24 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "7.5/H-1-19"
+group: GROUP_CAMERA
 name: "Camera Video Preview Stabilization"
+abbreviated_spec: "Preview stabilization for HLG10 on primary rear camera"
 description: "Support for video preview stabilization for primary cameras"
-test_configs: {
-  key: ""
-  value: {
-    description: "Default test config"
-    proto_field_number: 67
-  }
-}
-measurements: {
-  key: "primary_camera_hlg_combination_supported"
-  value: {
-    description: "Is the rear primary camera stabilization supported"
-    measurement_type: MEASUREMENT_TYPE_BOOL
-    comparison: COMPARISON_EQUAL
-    proto_field_number: 3
-  }
-}
+specification:
+  "MUST support CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION for "
+  "1080p HLG10 preview with maximum-size 16:9 aspect ratio JPEG, and for "
+  "720p HLG10 preview with maximum-size 16:9 aspect ratio JPEG stream "
+  "combinations for the primary rear camera."
 specs {
   key: 35
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification: "MUST support CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION for 1080p HLG10 preview with maximum-size 16:9 aspect ratio JPEG, and for 720p HLG10 preview with maximum-size 16:9 aspect ratio JPEG stream combinations for the primary rear camera."
+    mpc: MEDIA_PERFORMANCE_CLASS_35
     required_values {
       key: "primary_camera_hlg_combination_supported"
       value {
@@ -49,13 +41,28 @@ specs {
 specs {
   key: 37
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification: "MUST support CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION for 1080p HLG10 preview with maximum-size 16:9 aspect ratio JPEG, and for 720p HLG10 preview with maximum-size 16:9 aspect ratio JPEG stream combinations for the primary rear camera."
+    mpc: MEDIA_PERFORMANCE_CLASS_37
     required_values {
       key: "primary_camera_hlg_combination_supported"
       value {
         bool_value: true
       }
     }
+  }
+}
+measurements {
+  key: "primary_camera_hlg_combination_supported"
+  value {
+    description: "Is the rear primary camera stabilization supported"
+    measurement_type: MEASUREMENT_TYPE_BOOL
+    comparison: COMPARISON_EQUAL
+    proto_field_number: 3
+  }
+}
+test_configs {
+  key: ""
+  value {
+    description: "Default test config"
+    proto_field_number: 67
   }
 }

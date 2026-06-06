@@ -28,6 +28,8 @@ import android.app.WallpaperManager;
 import android.app.admin.DevicePolicyManager;
 import android.app.admin.RemoteDevicePolicyManager;
 import android.app.admin.RemoteDevicePolicyManagerWrapper;
+import android.app.supervision.RemoteSupervisionManager;
+import android.app.supervision.RemoteSupervisionManagerWrapper;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.RemoteBluetoothManager;
 import android.bluetooth.RemoteBluetoothManagerWrapper;
@@ -504,6 +506,15 @@ public class TestAppInstance implements AutoCloseable, ConnectionListener {
     }
 
     /**
+     * Access the {@link android.app.supervision.SupervisionManager} using this test app.
+     *
+     * <p>Almost all methods are available. Those that are not will be missing from the interface.
+     */
+    public RemoteSupervisionManager supervisionManager() {
+        return new RemoteSupervisionManagerWrapper(mConnector, mUser, mTestApp.pkg());
+    }
+
+    /**
      * Access permissions for this test app.
      */
     public TestAppInstancePermissions permissions() {
@@ -530,6 +541,23 @@ public class TestAppInstance implements AutoCloseable, ConnectionListener {
     public boolean makeHttpRequest(String url) {
         try (ProfileConnectionHolder ignored = mConnector.connect()) {
             return mTestAppController.other().makeHttpRequest(url);
+        } catch (UnavailableProfileException e) {
+            throw new IllegalStateException("Could not connect to test app", e);
+        }
+    }
+
+    /**
+     * Signs data using the private key associated with the given alias.
+     *
+     * @param alias the alias of the key pair to use.
+     * @param signatureAlgorithm the signature algorithm to use.
+     * @param data the data to sign.
+     * @return the signature bytes.
+     * @throws IllegalStateException when profile is not available.
+     */
+    public byte[] signData(String alias, String signatureAlgorithm, byte[] data) {
+        try (ProfileConnectionHolder ignored = mConnector.connect()) {
+            return mTestAppController.other().signData(alias, signatureAlgorithm, data);
         } catch (UnavailableProfileException e) {
             throw new IllegalStateException("Could not connect to test app", e);
         }

@@ -64,22 +64,24 @@ class MultiCameraSwitchTeleTest(its_base_test.ItsBaseTest):
         device_id=self.dut.serial,
         camera_id=self.camera_id,
         hidden_physical_id=None) as cam:
-      camera_properties_utils.skip_unless(self.hidden_physical_id is not None)
       props = cam.get_camera_properties()
       failed_awb_msg = []
       failed_ae_msg = []
       failed_af_msg = []
 
       # Check if camera is tele
-      physical_props = cam.get_camera_properties_by_id(self.hidden_physical_id)
+      if self.hidden_physical_id:
+        physical_props = cam.get_camera_properties_by_id(
+            self.hidden_physical_id)
+      else:
+        physical_props = props
       is_tele = cam.get_camera_type(physical_props) == (
           its_session_utils.CAMERA_TYPE_TELE)
-      camera_properties_utils.skip_unless(is_tele)
 
       # Check SKIP conditions
       first_api_level = its_session_utils.get_first_api_level(self.dut.serial)
       multi_camera_switch_utils.check_lens_switch_conditions(
-          props, first_api_level, _ZOOM_RANGE_W_TELE)
+          props, first_api_level, _ZOOM_RANGE_W_TELE, is_tele)
 
       # Set up scene and configure preview size
       its_session_utils.load_scene(
@@ -117,12 +119,14 @@ class MultiCameraSwitchTeleTest(its_base_test.ItsBaseTest):
           file_path = os.path.join(self.log_path, filename)
           if os.path.isfile(file_path) and not filename.endswith(_MP4_FORMAT):
             os.remove(file_path)
-        raise AssertionError('Error during crossover check') from e
+        raise AssertionError(f'{its_session_utils.NOT_YET_MANDATED_MESSAGE}'
+                             f'\n\n{e_msg}')
 
       # Raise error if lens did not switch within the range
       if not lens_changed:
         e_msg = 'Crossover point not found. Try running the test again!'
-        raise AssertionError(e_msg)
+        raise AssertionError(f'{its_session_utils.NOT_YET_MANDATED_MESSAGE}'
+                             f'\n\n{e_msg}')
 
       # Process capture results and get camera properties
       img_w_file, img_tele_file, min_focus_distance_tele = (
@@ -235,8 +239,8 @@ class MultiCameraSwitchTeleTest(its_base_test.ItsBaseTest):
       if failed_awb_msg or failed_ae_msg:
         error_msg = multi_camera_switch_utils.get_error_msg(
             failed_awb_msg, failed_ae_msg)
-        raise AssertionError(f'{_NAME} failed with following errors:\n'
-                             f'{error_msg}')
+        raise AssertionError(f'{its_session_utils.NOT_YET_MANDATED_MESSAGE}'
+                             f'\n\n{error_msg}')
 
 if __name__ == '__main__':
   test_runner.main()

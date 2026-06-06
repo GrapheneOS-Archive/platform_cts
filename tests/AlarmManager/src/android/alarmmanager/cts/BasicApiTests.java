@@ -29,6 +29,7 @@ import android.alarmmanager.util.AlarmManagerDeviceConfigHelper;
 import android.alarmmanager.util.Utils;
 import android.app.AlarmManager;
 import android.app.AlarmManager.AlarmClockInfo;
+import android.app.Flags;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -39,11 +40,15 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 import android.os.WorkSource;
 import android.platform.test.annotations.AppModeFull;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 
 import androidx.annotation.GuardedBy;
 import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.LargeTest;
+import androidx.test.filters.SdkSuppress;
 import androidx.test.runner.AndroidJUnit4;
 
 import com.android.compatibility.common.util.ApiLevelUtil;
@@ -95,6 +100,9 @@ public class BasicApiTests {
 
     @Rule
     public DumpLoggerRule mFailLoggerRule = new DumpLoggerRule(TAG);
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     public void setUp() throws Exception {
@@ -267,6 +275,42 @@ public class BasicApiTests {
         Thread.sleep(futurityMs);
         PollingCheck.waitFor(2000, mMockAlarmReceiver::isAlarmed,
                 "Exact alarm with work source did not fire as expected");
+    }
+
+    /**
+     * Throws a SecurityException when the caller does not hold the {@link
+     * android.Manifest.permission#UPDATE_DEVICE_STATS} permission.
+     */
+    @Test(expected = SecurityException.class)
+    public void testSetExactAllowWhileIdleWithWorkSource_noPermission() {
+        mAm.setExactAndAllowWhileIdle(
+                AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                SystemClock.elapsedRealtime(),
+                "test-tag",
+                Runnable::run,
+                new WorkSource(),
+                mMockAlarmReceiver);
+    }
+
+    /** Basic test to ensure permission requirements for setting exact allow while idle alarms. */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOW_LISTENERS_WHILE_IDLE)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
+    public void testSetExactAllowWhileIdle() throws Exception {
+        final long futurityMs = 1000;
+        mMockAlarmReceiver.reset();
+        mAm.setExactAndAllowWhileIdle(
+                AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                SystemClock.elapsedRealtime() + futurityMs,
+                "test-tag",
+                Runnable::run,
+                mMockAlarmReceiver);
+
+        SystemClock.sleep(futurityMs);
+        PollingCheck.waitFor(
+                2000,
+                mMockAlarmReceiver::isAlarmed,
+                "Exact allow while idle listener alarm did not fire as expected");
     }
 
     @Test

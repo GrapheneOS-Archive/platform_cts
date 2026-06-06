@@ -19,8 +19,8 @@ package android.server.wm.multidisplay;
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_STANDARD;
 import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
 import static android.app.WindowConfiguration.WINDOWING_MODE_MULTI_WINDOW;
+import static android.server.wm.ComponentNameUtils.getActivityName;
 import static android.server.wm.ComponentNameUtils.getWindowName;
-import static android.server.wm.ShellCommandHelper.executeShellCommand;
 import static android.server.wm.StateLogger.logE;
 import static android.server.wm.WindowManagerState.STATE_RESUMED;
 import static android.server.wm.WindowManagerState.STATE_STOPPED;
@@ -128,9 +128,7 @@ public class MultiDisplayPolicyTests extends MultiDisplayTestBase {
         assertActivityDestroyed(RESIZEABLE_ACTIVITY);
     }
 
-    /**
-     * Tests that newly launched activity will be landing on default display on display removal.
-     */
+    /** Tests that newly launched activity will be landing on default display on display removal. */
     @Test
     public void testActivityLaunchOnContentDestroyDisplayRemoved() {
         try (final VirtualDisplaySession virtualDisplaySession = new VirtualDisplaySession()) {
@@ -147,8 +145,9 @@ public class MultiDisplayPolicyTests extends MultiDisplayTestBase {
             // Destroy the display
         }
 
-        waitAndAssertResumedAndFocusedActivityOnDisplay(TEST_ACTIVITY, getMainDisplayId(),
-                "Newly launches activity should be landing on main display assigned to the user");
+        mWmState.waitAndAssert(
+                state -> state.hasActivityInDisplay(getMainDisplayId(), TEST_ACTIVITY),
+                "Newly launched activity should be landing on main display assigned to the user");
     }
 
     /**
@@ -256,6 +255,17 @@ public class MultiDisplayPolicyTests extends MultiDisplayTestBase {
      */
     @Test
     public void testExternalDisplayActivityTurnPrimaryOff() {
+        // TODO(452755655): Re-enable the test for visible background users.
+        // In the middle of the test, the primary display needs to be turned off.
+        // When the test is run with --user-type secondary_user_on_secondary_display, the test is
+        // running on a visible background user and it will attempt to turn off the display that is
+        // assigned to the visible background user which is not the DEFAULT_DISPLAY.
+        // However, currently it is a known limitation that sending KEYCODE_SLEEP to the secondary
+        // display assigned to the visible background user is not supported.
+        // Therefore skipping this test for now for visible background users.
+        assumeRunNotOnVisibleBackgroundNonProfileUser(
+                "KEYCODE_SLEEP is not supported on visible background users to turn off screen");
+
         // Launch something on the primary display so we know there is a resumed activity there
         launchActivity(RESIZEABLE_ACTIVITY);
         waitAndAssertResumedAndFocusedActivityOnDisplay(RESIZEABLE_ACTIVITY, getMainDisplayId(),
@@ -273,13 +283,18 @@ public class MultiDisplayPolicyTests extends MultiDisplayTestBase {
                 + "still be focused", RESIZEABLE_ACTIVITY, getMainDisplayId());
 
         separateTestJournal();
+        // TODO(452755655): Update the test to turn off the display assigned to the test running
+        // user instead of always assuming it is the DEFAULT_DISPLAY once KEYCODE_SLEEP is supported
+        // on the secondary display assigned to a visible background user.
         mObjectTracker.manage(new PrimaryDisplayStateSession()).turnScreenOff();
 
         // Wait for the fullscreen stack to start sleeping, and then make sure the
         // test activity is still resumed.
         final ActivityLifecycleCounts counts = new ActivityLifecycleCounts(RESIZEABLE_ACTIVITY);
-        if (!Condition.waitFor(counts.countWithRetry(RESIZEABLE_ACTIVITY + " to be stopped",
-                countSpec(ActivityCallback.ON_STOP, CountSpec.EQUALS, 1)))) {
+        if (!Condition.waitFor(
+                counts.countWithRetry(
+                        RESIZEABLE_ACTIVITY + " to be stopped",
+                        ActivityCallback.ON_STOP.hasCountEquals(1)))) {
             fail(RESIZEABLE_ACTIVITY + " has received "
                     + counts.getCount(ActivityCallback.ON_STOP)
                     + " onStop() calls, expecting 1");
@@ -384,6 +399,8 @@ public class MultiDisplayPolicyTests extends MultiDisplayTestBase {
      */
     @Test
     public void testMoveTaskBetweenDisplays() {
+        // TODO(b/464035997): enable the test on main branch once we fix CarLaunchParamsModifier.
+        assumeFalse(isAutomotiveScalableUI());
         // Create new virtual display.
         final DisplayContent newDisplay = createManagedVirtualDisplaySession().createDisplay();
         mWmState.assertVisibility(VIRTUAL_DISPLAY_ACTIVITY, true /* visible */);
@@ -502,7 +519,13 @@ public class MultiDisplayPolicyTests extends MultiDisplayTestBase {
         }
 
         mWmState.computeState();
-        assertActivityLifecycle(RESIZEABLE_ACTIVITY, false /* relaunched */);
+        // Fullscreen tasks will not necessarily reparent to the front; confirm the behavior first.
+        final boolean reparentedToFront =
+                getActivityName(RESIZEABLE_ACTIVITY)
+                        .equals(mWmState.getFocusedActivityOnDisplay(getMainDisplayId()));
+        if (reparentedToFront) {
+            assertActivityLifecycle(RESIZEABLE_ACTIVITY, false /* relaunched */);
+        }
         mWmState.waitForValidState(new WaitForValidActivityState.Builder(RESIZEABLE_ACTIVITY)
                 .setWindowingMode(windowingMode)
                 .setActivityType(ACTIVITY_TYPE_STANDARD)
@@ -510,13 +533,15 @@ public class MultiDisplayPolicyTests extends MultiDisplayTestBase {
         mWmState.assertValidity();
 
         // Check if the top activity is now back on primary display.
-        mWmState.assertVisibility(RESIZEABLE_ACTIVITY, true /* visible */);
+        mWmState.assertVisibility(RESIZEABLE_ACTIVITY, reparentedToFront /* visible */);
         mWmState.assertFocusedRootTask(
                 "Default stack on primary display must be focused after display removed",
                 windowingMode, ACTIVITY_TYPE_STANDARD);
-        mWmState.assertFocusedActivity(
-                "Focus must be switched back to activity on primary display",
-                RESIZEABLE_ACTIVITY);
+        if (reparentedToFront) {
+            mWmState.assertFocusedActivity(
+                    "Focus must be switched back to activity on primary display",
+                    RESIZEABLE_ACTIVITY);
+        }
     }
 
     /**
@@ -569,13 +594,7 @@ public class MultiDisplayPolicyTests extends MultiDisplayTestBase {
         mBroadcastActionTrigger.finishBroadcastReceiverActivity();
 
         if (lockScreenSession != null) {
-            final LockScreenSession wakenUpSession = lockScreenSession.wakeUpDevice();
-
-            // Show the bouncer before entering the credential.
-            executeShellCommand("wm dismiss-keyguard");
-
-            // Unlock and check if the focus is switched back to primary display.
-            wakenUpSession.enterAndConfirmLockCredential();
+            lockScreenSession.unlock();
         }
 
         waitAndAssertResumedAndFocusedActivityOnDisplay(
@@ -629,35 +648,37 @@ public class MultiDisplayPolicyTests extends MultiDisplayTestBase {
         assumeFalse(perDisplayFocusEnabled());
         assumeTrue(supportsLockScreen());
 
+        final int mainDisplayId = getMainDisplayId();
+
         // Launch something on the primary display so we know there is a resumed activity there
         launchActivity(RESIZEABLE_ACTIVITY);
-        waitAndAssertResumedAndFocusedActivityOnDisplay(RESIZEABLE_ACTIVITY, DEFAULT_DISPLAY,
+        waitAndAssertResumedAndFocusedActivityOnDisplay(RESIZEABLE_ACTIVITY, mainDisplayId,
                 "Activity launched on primary display must be resumed");
 
-        final LockScreenSession lockScreenSession = createManagedLockScreenSession();
-        lockScreenSession.sleepDevice();
+        final LockScreenSession lockScreenSession =
+                createManagedLockScreenSession().setLockCredential().gotoKeyguard().sleepDevice();
 
         // Make sure there is no resumed activity when the primary display is off
         waitAndAssertActivityState(RESIZEABLE_ACTIVITY, STATE_STOPPED,
                 "Activity launched on primary display must be stopped after turning off");
-        assertEquals("Unexpected resumed activity",
-                0, mWmState.getResumedActivitiesCount());
+        assertEquals(
+                "Unexpected resumed activity",
+                0,
+                mWmState.getResumedActivitiesCountOnDisplay(mainDisplayId));
 
         final DisplayContent newDisplay = createManagedExternalDisplaySession()
                 .setCanShowWithInsecureKeyguard(true).createVirtualDisplay();
 
         launchActivityOnDisplay(TEST_ACTIVITY, newDisplay.mId);
 
-        // Unlock the device and tap on the middle of the primary display
-        lockScreenSession.wakeUpDevice();
-        executeShellCommand("wm dismiss-keyguard");
-        mWmState.waitForKeyguardGone();
+        lockScreenSession.unlock();
+        mWmState.waitAndAssertKeyguardGone();
         mWmState.waitForValidState(RESIZEABLE_ACTIVITY, TEST_ACTIVITY);
 
         // Check that the test activity is resumed on the external display and is on top
         waitAndAssertActivityStateOnDisplay(TEST_ACTIVITY, STATE_RESUMED, newDisplay.mId,
                 "Activity on external display must be resumed");
-        assertBothDisplaysHaveResumedActivities(pair(DEFAULT_DISPLAY, RESIZEABLE_ACTIVITY),
+        assertBothDisplaysHaveResumedActivities(pair(mainDisplayId, RESIZEABLE_ACTIVITY),
                 pair(newDisplay.mId, TEST_ACTIVITY));
 
         // Tap on task center to switch focus between displays. Using task center instead of
@@ -665,9 +686,9 @@ public class MultiDisplayPolicyTests extends MultiDisplayTestBase {
         tapOnTaskCenter(mWmState.getTaskByActivity(RESIZEABLE_ACTIVITY));
 
         // Check that the activity on the primary display is the topmost resumed
-        waitAndAssertResumedAndFocusedActivityOnDisplay(RESIZEABLE_ACTIVITY, DEFAULT_DISPLAY,
+        waitAndAssertResumedAndFocusedActivityOnDisplay(RESIZEABLE_ACTIVITY, mainDisplayId,
                 "Activity on primary display must be resumed and on top");
-        assertBothDisplaysHaveResumedActivities(pair(DEFAULT_DISPLAY, RESIZEABLE_ACTIVITY),
+        assertBothDisplaysHaveResumedActivities(pair(mainDisplayId, RESIZEABLE_ACTIVITY),
                 pair(newDisplay.mId, TEST_ACTIVITY));
     }
 
@@ -783,11 +804,31 @@ public class MultiDisplayPolicyTests extends MultiDisplayTestBase {
             separateTestJournal();
             // Destroy the display.
         }
+        mWmState.waitForAppTransitionIdleOnDisplay(getMainDisplayId());
 
-        // Activity must be reparented to main display assigned to the user and relaunched.
-        assertActivityLifecycle(TEST_ACTIVITY, true /* relaunched */);
-        waitAndAssertResumedAndFocusedActivityOnDisplay(TEST_ACTIVITY, getMainDisplayId(),
-                "Top activity must be reparented to main display assigned to the user");
+        // Fullscreen tasks will not necessarily reparent to the front; confirm the behavior first.
+        final boolean reparentedToFront =
+                getActivityName(TEST_ACTIVITY)
+                        .equals(mWmState.getFocusedActivityOnDisplay(getMainDisplayId()));
+
+        if (reparentedToFront) {
+            // Activity must be reparented to main display assigned to the user and relaunched.
+            assertActivityLifecycle(TEST_ACTIVITY, true /* relaunched */);
+            waitAndAssertResumedAndFocusedActivityOnDisplay(
+                    TEST_ACTIVITY,
+                    getMainDisplayId(),
+                    "Top activity must be reparented to main display assigned to the user");
+        } else {
+            // Activity must be reparented to main display assigned to the user and stopped.
+            assertEquals(
+                    "Activity must be reparented to primary display.",
+                    /* expected= */ getMainDisplayId(),
+                    /* actual= */ mWmState.getDisplayByActivity(TEST_ACTIVITY));
+            waitAndAssertActivityState(
+                    TEST_ACTIVITY,
+                    STATE_STOPPED,
+                    "Activity reparented to primary display must be stopped");
+        }
 
         // Check the surface size after task was reparented to main display assigned to the user.
         assertTopTaskSameSurfaceSizeWithDisplay(getMainDisplayId());

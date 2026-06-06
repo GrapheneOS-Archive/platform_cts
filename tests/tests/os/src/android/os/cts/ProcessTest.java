@@ -24,7 +24,6 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 
 import android.content.ComponentName;
 import android.content.Context;
@@ -66,7 +65,7 @@ public class ProcessTest {
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     public static final int THREAD_PRIORITY_HIGHEST = -20;
-    private static final String NONE_EXISITENT_NAME = "abcdefcg";
+    private static final String NONEXISTENT_NAME = "abcdefcg";
     private static final String WRONG_CACHE_NAME = "cache_abcdefg";
     private static final String PROCESS_SHELL= "shell";
     private static final String PROCESS_CACHE= "cache";
@@ -77,6 +76,8 @@ public class ProcessTest {
     private static final int SANDBOX_SDK_UID = 20001;
     private static final int ISOLATED_PROCESS_UID = 99037;
     private static final int APP_ZYGOTE_ISOLATED_UID = 90123;
+    private static final int FIRST_PCC_UID = 30000;
+    private static final int LAST_PCC_UID = 39999;
     private static final String TAG = "ProcessTest";
     private ISecondary mSecondaryService = null;
     private Intent mIntent;
@@ -165,16 +166,16 @@ public class ProcessTest {
         Process.setThreadPriority(myTid, THREAD_PRIORITY_HIGHEST);
         assertEquals(THREAD_PRIORITY_HIGHEST, Process.getThreadPriority(myTid));
 
+        // Test that an IllegalArgumentException is thrown when the priority is out of range.
         int invalidPriority = THREAD_PRIORITY_HIGHEST - 1;
-        Process.setThreadPriority(myTid, invalidPriority);
-        assertEquals(THREAD_PRIORITY_HIGHEST, Process.getThreadPriority(myTid));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> Process.setThreadPriority(myTid, invalidPriority));
 
-        try {
-            Process.setThreadPriority(-1, Process.THREAD_PRIORITY_DEFAULT);
-            fail("Should throw IllegalArgumentException");
-        } catch (IllegalArgumentException e) {
-            // expect
-        } // Hard to address logic of throws SecurityException
+        // Same for invalid thread id.
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> Process.setThreadPriority(-1, Process.THREAD_PRIORITY_DEFAULT));
 
         /*
          * Returns the UID assigned to a particular user name, or -1 if there is
@@ -182,7 +183,7 @@ public class ProcessTest {
          * directly to a uid.
          */
         assertTrue(Process.getUidForName(PROCESS_SHELL) > 0);
-        assertEquals(-1, Process.getUidForName(NONE_EXISITENT_NAME));
+        assertEquals(-1, Process.getUidForName(NONEXISTENT_NAME));
         assertEquals(0, Process.getUidForName("0"));
 
         /*
@@ -360,6 +361,19 @@ public class ProcessTest {
         assertFalse(Process.isIsolatedUid(SANDBOX_SDK_UID));
         // App uid is not an isolated process uid
         assertFalse(Process.isIsolatedUid(APP_UID));
+    }
+
+    /** Tests for {@link Process#isPrivateComputeCoreUid() (boolean)} */
+    @Test
+    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
+    public void testPccUids() {
+        assertTrue(Process.isPrivateComputeCoreUid(FIRST_PCC_UID));
+        assertTrue(Process.isPrivateComputeCoreUid((FIRST_PCC_UID + LAST_PCC_UID) / 2));
+        assertTrue(Process.isPrivateComputeCoreUid(LAST_PCC_UID));
+        assertFalse(Process.isPrivateComputeCoreUid(Process.FIRST_APPLICATION_UID));
+        assertFalse(Process.isPrivateComputeCoreUid(Process.ROOT_UID));
+        assertFalse(Process.isPrivateComputeCoreUid(Process.PHONE_UID));
+        assertFalse(Process.isPrivateComputeCoreUid(Process.INVALID_UID));
     }
 
     @Test

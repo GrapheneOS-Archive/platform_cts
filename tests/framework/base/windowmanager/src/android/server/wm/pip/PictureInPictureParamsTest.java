@@ -18,8 +18,12 @@ package android.server.wm.pip;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Flags;
 import android.app.PendingIntent;
 import android.app.PictureInPictureParams;
 import android.app.RemoteAction;
@@ -27,13 +31,18 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.graphics.drawable.Icon;
+import android.os.Parcel;
 import android.platform.test.annotations.Presubmit;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.WindowManagerTestBase;
 import android.util.Rational;
 
 import androidx.test.filters.SmallTest;
 import androidx.test.runner.AndroidJUnit4;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -50,6 +59,9 @@ import java.util.List;
 @RunWith(AndroidJUnit4.class)
 public class PictureInPictureParamsTest extends WindowManagerTestBase {
 
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     /**
      * Tests that we get the same values back from the public PictureInPicture params getters that
      * were set via the PictureInPictureParams.Builder.
@@ -58,12 +70,14 @@ public class PictureInPictureParamsTest extends WindowManagerTestBase {
     public void testPictureInPictureParamsGetters() {
         ArrayList<RemoteAction> actions = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
-            actions.add(createRemoteAction(0));
+            actions.add(createRemoteAction(i));
         }
+        RemoteAction primaryAction = actions.get(0);
 
         assertPictureInPictureParamsGettersMatchValues(
                 actions,
-                createRemoteAction(1),
+                createRemoteAction(10),
+                primaryAction,
                 new Rational(1, 2),
                 new Rational(100, 1),
                 "Title",
@@ -76,7 +90,7 @@ public class PictureInPictureParamsTest extends WindowManagerTestBase {
     @Test
     public void testPictureInPictureParamsGettersNullValues() {
         assertPictureInPictureParamsGettersMatchValues(
-                null, null, null, null, null, null, null, false, false);
+                null, null, null, null, null, null, null, null, false, false);
     }
 
     @Test
@@ -165,9 +179,125 @@ public class PictureInPictureParamsTest extends WindowManagerTestBase {
         assertFalse(PictureInPictureParams.isSameAspectRatio(bounds, aspectRatio));
     }
 
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PIP_UMO_EXPERIENCE)
+    public void testSetActions_withPrimaryAction() {
+        RemoteAction action1 = createRemoteAction(1);
+        RemoteAction action2 = createRemoteAction(2);
+        List<RemoteAction> actions = new ArrayList<>();
+        actions.add(action1);
+        actions.add(action2);
+
+        PictureInPictureParams params =
+                new PictureInPictureParams.Builder().setActions(actions, action2).build();
+        assertEquals(action2, params.getPrimaryAction());
+        assertEquals(actions, params.getActions());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PIP_UMO_EXPERIENCE)
+    public void testSetActions_withPrimaryAction_notFound() {
+        RemoteAction action1 = createRemoteAction(1);
+        RemoteAction primary = createRemoteAction(3);
+        List<RemoteAction> actions = new ArrayList<>();
+        actions.add(action1);
+
+        PictureInPictureParams.Builder builder = new PictureInPictureParams.Builder();
+
+        assertThrows(IllegalArgumentException.class, () -> builder.setActions(actions, primary));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PIP_UMO_EXPERIENCE)
+    public void testSetActions_withNullPrimaryAction() {
+        RemoteAction action1 = createRemoteAction(1);
+        List<RemoteAction> actions = new ArrayList<>();
+        actions.add(action1);
+
+        PictureInPictureParams params =
+                new PictureInPictureParams.Builder().setActions(actions, null).build();
+        assertNull(params.getPrimaryAction());
+        assertEquals(actions, params.getActions());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PIP_UMO_EXPERIENCE)
+    public void testParcelingWithPrimaryAction() {
+        RemoteAction action1 = createRemoteAction(1);
+        List<RemoteAction> actions = new ArrayList<>();
+        actions.add(action1);
+
+        PictureInPictureParams params =
+                new PictureInPictureParams.Builder().setActions(actions, action1).build();
+        PictureInPictureParams unparceled = parcelAndUnparcel(params);
+        assertNotNull(unparceled.getPrimaryAction());
+        assertEquals(
+                params.getPrimaryAction().getTitle().toString(),
+                unparceled.getPrimaryAction().getTitle().toString());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PIP_UMO_EXPERIENCE)
+    public void testBuilderCopyConstructor_withPrimaryAction() {
+        RemoteAction action = createRemoteAction(1);
+        List<RemoteAction> actions = new ArrayList<>();
+        actions.add(action);
+        PictureInPictureParams params =
+                new PictureInPictureParams.Builder().setActions(actions, action).build();
+
+        PictureInPictureParams copy = new PictureInPictureParams.Builder(params).build();
+        assertEquals(action, copy.getPrimaryAction());
+        assertEquals(actions, copy.getActions());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PIP_UMO_EXPERIENCE)
+    public void testSetActions_clearsPrimaryAction() {
+        RemoteAction action = createRemoteAction(1);
+        List<RemoteAction> actions = new ArrayList<>();
+        actions.add(action);
+        PictureInPictureParams.Builder builder =
+                new PictureInPictureParams.Builder().setActions(actions, action);
+
+        // This should clear the primary action because setActions(List) calls setActions(List,
+        // null)
+        builder.setActions(actions);
+
+        PictureInPictureParams params = builder.build();
+        assertNull(params.getPrimaryAction());
+        assertEquals(actions, params.getActions());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PIP_UMO_EXPERIENCE)
+    public void testSetActions_null_clearsPrimaryAction() {
+        RemoteAction action = createRemoteAction(1);
+        List<RemoteAction> actions = new ArrayList<>();
+        actions.add(action);
+        PictureInPictureParams.Builder builder =
+                new PictureInPictureParams.Builder().setActions(actions, action);
+
+        // This should clear both actions and primary action
+        builder.setActions(null);
+
+        PictureInPictureParams params = builder.build();
+        assertNull(params.getPrimaryAction());
+        assertTrue(params.getActions().isEmpty());
+    }
+
+    private PictureInPictureParams parcelAndUnparcel(PictureInPictureParams params) {
+        Parcel parcel = Parcel.obtain();
+        params.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+        PictureInPictureParams unparceled = PictureInPictureParams.CREATOR.createFromParcel(parcel);
+        parcel.recycle();
+        return unparceled;
+    }
+
     private void assertPictureInPictureParamsGettersMatchValues(
             List<RemoteAction> actions,
             RemoteAction closeAction,
+            RemoteAction primaryAction,
             Rational aspectRatio,
             Rational expandedAspectRatio,
             String title,
@@ -176,9 +306,8 @@ public class PictureInPictureParamsTest extends WindowManagerTestBase {
             boolean isAutoEnterEnabled,
             boolean isSeamlessResizeEnabled) {
 
-        PictureInPictureParams params =
+        PictureInPictureParams.Builder builder =
                 new PictureInPictureParams.Builder()
-                        .setActions(actions)
                         .setCloseAction(closeAction)
                         .setAspectRatio(aspectRatio)
                         .setExpandedAspectRatio(expandedAspectRatio)
@@ -186,8 +315,15 @@ public class PictureInPictureParamsTest extends WindowManagerTestBase {
                         .setSubtitle(subtitle)
                         .setSourceRectHint(sourceRectHint)
                         .setAutoEnterEnabled(isAutoEnterEnabled)
-                        .setSeamlessResizeEnabled(isSeamlessResizeEnabled)
-                        .build();
+                        .setSeamlessResizeEnabled(isSeamlessResizeEnabled);
+
+        if (primaryAction != null) {
+            builder.setActions(actions, primaryAction);
+        } else {
+            builder.setActions(actions);
+        }
+
+        PictureInPictureParams params = builder.build();
 
         if (actions == null) {
             assertEquals(new ArrayList<>(), params.getActions());
@@ -195,6 +331,7 @@ public class PictureInPictureParamsTest extends WindowManagerTestBase {
             assertEquals(actions, params.getActions());
         }
         assertEquals(closeAction, params.getCloseAction());
+        assertEquals(primaryAction, params.getPrimaryAction());
         assertEquals(aspectRatio, params.getAspectRatio());
         assertEquals(expandedAspectRatio, params.getExpandedAspectRatio());
         assertEquals(title, params.getTitle() == null ? null : params.getTitle().toString());

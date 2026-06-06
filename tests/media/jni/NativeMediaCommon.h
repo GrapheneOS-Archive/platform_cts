@@ -18,10 +18,37 @@
 #define MEDIACTSNATIVE_NATIVE_MEDIA_COMMON_H
 
 #include <inttypes.h>
+#include <jni.h>
 #include <string>
 #include <vector>
 #include <media/NdkMediaFormat.h>
 #include <media/NdkMediaMuxer.h>
+
+#define NO_EXCEPTION_OR_RET_VAL(env, val) \
+    if (JniExceptionCheckAndClear(env)) { \
+        return val;                       \
+    }
+#define NOT_NULL_OR_RET_VAL(result, val) \
+    if (result == nullptr) {             \
+        return val;                      \
+    }
+#define NOT_NULL_OR_RET(result) \
+    if (result == nullptr) {    \
+        return;                 \
+    }
+#define NOT_FALSE_OR_RET_VAL(result, val) \
+    if (!result) {                        \
+        return val;                       \
+    }
+#define NO_EXCEPTION_OR_RET(env)          \
+    if (JniExceptionCheckAndClear(env)) { \
+        return;                           \
+    }
+#define NOT_FALSE_OR_RET(result) \
+    if (!result) {               \
+        return;                  \
+    }
+
 
 // Migrate this method to std::format when C++20 becomes available
 template <typename... Args>
@@ -48,6 +75,8 @@ extern const char* AMEDIA_MIMETYPE_AUDIO_FLAC;
 extern const char* AMEDIA_MIMETYPE_AUDIO_VORBIS;
 extern const char* AMEDIA_MIMETYPE_AUDIO_OPUS;
 extern const char* AMEDIA_MIMETYPE_AUDIO_RAW;
+extern const char* AMEDIA_MIMETYPE_AUDIO_IAMF;
+extern const char* AMEDIA_MIMETYPE_AUDIO_AC4;
 
 extern const float kRmsErrorTolerance;
 
@@ -76,6 +105,7 @@ bool isCSDIdentical(AMediaFormat* refFormat, AMediaFormat* testFormat);
 bool isFormatSimilar(AMediaFormat* refFormat, AMediaFormat* testFormat);
 AMediaFormat* deSerializeMediaFormat(const char* msg, const char* separator);
 bool isMediaTypeOutputUnAffectedBySeek(const char* mediaType);
+bool JniExceptionCheckAndClear(JNIEnv* env);
 
 template <class T>
 void flattenField(uint8_t* buffer, int* pos, T value);

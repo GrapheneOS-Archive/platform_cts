@@ -21,8 +21,6 @@ cc_test_library {
     gtest: false,
     srcs: ["jni/*.cpp"],
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
     ],
     header_libs: ["jni_headers"],
@@ -30,7 +28,7 @@ cc_test_library {
     sdk_version: "current",
 }
 
-android_test {
+android_test_helper_app {
     name: "CtsDeviceDeprecatedAbiApp",
     defaults: ["cts_support_defaults"],
 
@@ -44,7 +42,6 @@ android_test {
     ],
 
     test_suites: [
-        "cts",
         "general-tests",
         "sts",
     ],

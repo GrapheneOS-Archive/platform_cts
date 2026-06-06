@@ -44,10 +44,10 @@ import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireFeature;
-import com.android.bedstead.harrier.policies.DefaultDialerApplication;
+import com.android.bedstead.enterprise.policies.DefaultDialerApplication;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.exceptions.NeneException;
-import com.android.bedstead.nene.utils.Retry;
+import com.android.bedstead.nene.utils.Poll;
 import com.android.bedstead.remotedpc.RemotePolicyManager;
 import com.android.bedstead.testapp.TestApp;
 import com.android.bedstead.testapp.TestAppInstance;
@@ -88,7 +88,6 @@ public final class DefaultDialerApplicationTest {
         mRoleManager = sContext.getSystemService(RoleManager.class);
     }
 
-    // TODO(b/198588696): Add support is @RequireVoiceCapable and @RequireNotVoiceCapable
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = DefaultDialerApplication.class)
     @RequireFeature(FEATURE_TELEPHONY)
@@ -105,7 +104,6 @@ public final class DefaultDialerApplicationTest {
         }
     }
 
-    // TODO(b/198588696): Add support is @RequireVoiceCapable and @RequireNotVoiceCapable
     @Postsubmit(reason = "new test")
     @PolicyDoesNotApplyTest(policy = DefaultDialerApplication.class)
     public void setDefaultDialerApplication_unchanged() {
@@ -123,7 +121,6 @@ public final class DefaultDialerApplicationTest {
         }
     }
 
-    // TODO(b/198588696): Add support is @RequireVoiceCapable and @RequireNotVoiceCapable
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = DefaultDialerApplication.class)
     @Ignore("Low quality test not passing CTS bar") //TODO(b/366142977)
@@ -142,7 +139,6 @@ public final class DefaultDialerApplicationTest {
         }
     }
 
-    // TODO(b/198588696): Add support is @RequireVoiceCapable and @RequireNotVoiceCapable
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = DefaultDialerApplication.class)
     @RequireFeature(PackageManager.FEATURE_TELEPHONY_CALLING)
@@ -172,20 +168,13 @@ public final class DefaultDialerApplicationTest {
     }
 
     private void setDefaultDialerApplication(RemoteDevicePolicyManager dpm, String packageName) {
-        Retry.logic(() -> {
+        Poll.forValue("Default dialer application", () -> {
             TestApis.logcat().clear();
-
             dpm.setDefaultDialerApplication(packageName);
-
-            var logcat = TestApis.logcat()
-                    .dump(l -> l.contains("Error calling onAddRoleHolder()"));
-
-            if (!logcat.isEmpty()) {
-                // Error adding role holder - could be due to busy broadcast queue
-                Thread.sleep(10_000);
-                throw new IllegalStateException(
-                        "Error setting default dialer application. Relevant logcat: " + logcat);
-            }
-        }).timeout(Duration.ofMinutes(4)).runAndWrapException();
+            return TestApis.logcat().dump(l -> l.contains("Error calling onAddRoleHolder()")).isEmpty();
+        }).toBeEqualTo(true)
+        .timeout(Duration.ofSeconds(30))
+        .errorOnFail("Error setting default dialer application")
+        .await();
     }
 }

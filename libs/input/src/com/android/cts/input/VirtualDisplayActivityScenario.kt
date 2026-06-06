@@ -26,7 +26,6 @@ import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_SECURE
 import android.hardware.display.VirtualDisplay
-import android.hardware.display.VirtualDisplayConfig
 import android.media.ImageReader
 import android.os.Handler
 import android.os.Looper
@@ -34,7 +33,6 @@ import android.os.Process
 import android.server.wm.WindowManagerStateHelper
 import android.util.Size
 import android.view.Surface
-import android.virtualdevice.cts.common.VirtualDeviceRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.SystemUtil
 import com.android.cts.input.VirtualDisplayActivityScenario.Companion.CAPTURE_SECURE_VIDEO_OUTPUT
@@ -42,12 +40,10 @@ import com.android.cts.input.VirtualDisplayActivityScenario.Companion.DENSITY
 import com.android.cts.input.VirtualDisplayActivityScenario.Companion.TAG
 import com.android.cts.input.VirtualDisplayActivityScenario.Companion.VIRTUAL_DISPLAY_FLAG_ROTATES_WITH_CONTENT
 import com.android.cts.input.VirtualDisplayActivityScenario.Companion.VIRTUAL_DISPLAY_FLAG_SUPPORTS_TOUCH
-import com.android.cts.input.VirtualDisplayActivityScenario.Companion.VIRTUAL_DISPLAY_FLAG_TRUSTED
 import com.android.cts.input.VirtualDisplayActivityScenario.Companion.VIRTUAL_DISPLAY_NAME
 import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import junit.framework.AssertionFailedError
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -72,9 +68,6 @@ interface VirtualDisplayActivityScenario<A : Activity> {
 
         /** See [DisplayManager.VIRTUAL_DISPLAY_FLAG_ROTATES_WITH_CONTENT].  */
         const val VIRTUAL_DISPLAY_FLAG_ROTATES_WITH_CONTENT = 1 shl 7
-
-        /** See [DisplayManager.VIRTUAL_DISPLAY_FLAG_TRUSTED].  */
-        const val VIRTUAL_DISPLAY_FLAG_TRUSTED = 1 shl 10
     }
 
     var virtualDisplay: VirtualDisplay
@@ -145,13 +138,11 @@ interface VirtualDisplayActivityScenario<A : Activity> {
                 testName: TestName,
                 useSecureDisplay: Boolean = false,
                 size: Size = Size(DEFAULT_WIDTH, DEFAULT_HEIGHT),
-                virtualDeviceRule: VirtualDeviceRule? = null,
             ): Rule<A> = Rule(
                 A::class.java,
                 testName,
                 useSecureDisplay,
                 size,
-                virtualDeviceRule,
             )
         }
 
@@ -160,8 +151,7 @@ interface VirtualDisplayActivityScenario<A : Activity> {
             testName: TestName,
             useSecureDisplay: Boolean,
             size: Size,
-            virtualDeviceRule: VirtualDeviceRule? = null,
-        ) : this(Impl(type, testName, useSecureDisplay, size, virtualDeviceRule))
+        ) : this(Impl(type, testName, useSecureDisplay, size))
 
         override fun before() {
             impl.start()
@@ -181,10 +171,6 @@ private class Impl<A : Activity>(
     val testName: TestName,
     val useSecureDisplay: Boolean,
     val size: Size,
-    // If provided, creates the VirtualDisplay using VDM instead of DisplayManager.
-    // TODO(b/366492484): Remove reliance on VDM when we achieve feature parity between VDM
-    //   and display + input APIs.
-    val virtualDeviceRule: VirtualDeviceRule? = null,
 ) : VirtualDisplayActivityScenario<A> {
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -198,16 +184,12 @@ private class Impl<A : Activity>(
         assumeTrue(supportsMultiDisplay())
         reader = ImageReader.newInstance(size.width, size.height, PixelFormat.RGBA_8888, 2)
 
-        if (virtualDeviceRule != null) {
-            createDisplayUsingVirtualDeviceManager()
-        } else {
-            createDisplay()
-        }
+        createDisplay()
 
         val bundle = ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle()
         val intent =
             Intent(Intent.ACTION_VIEW).setClass(instrumentation.targetContext, type)
-                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
         SystemUtil.runWithShellPermissionIdentity({
             @Suppress("UNCHECKED_CAST")
             activity = instrumentation.startActivitySync(intent, bundle) as A
@@ -215,11 +197,14 @@ private class Impl<A : Activity>(
         waitUntilActivityReadyForInput()
 
         assertEquals(
-            "Ensure the activity is launched on the virtual display", displayId, activity.displayId
+            "Ensure the activity is launched on the virtual display",
+            displayId,
+            activity.displayId
         )
         assertEquals(
             "Ensure the activity is configured with the same density as the virtual display",
-             DENSITY, activity.resources.displayMetrics.densityDpi
+             DENSITY,
+            activity.resources.displayMetrics.densityDpi
         )
     }
 
@@ -278,36 +263,6 @@ private class Impl<A : Activity>(
             )
         }
         assertTrue(displayCreated.await(5, TimeUnit.SECONDS))
-    }
-
-    private fun createDisplayUsingVirtualDeviceManager() {
-        val runWithPermissions =
-            if (useSecureDisplay) this::runWithSecureDisplayPermission else ::defaultRunner
-        val flags = VIRTUAL_DISPLAY_FLAG_SUPPORTS_TOUCH or
-                VIRTUAL_DISPLAY_FLAG_ROTATES_WITH_CONTENT or
-                VIRTUAL_DISPLAY_FLAG_TRUSTED or
-                (if (useSecureDisplay) VIRTUAL_DISPLAY_FLAG_SECURE else 0)
-
-        runWithPermissions {
-            val virtualDevice = virtualDeviceRule!!.defaultVirtualDevice
-            virtualDevice.setShowPointerIcon(true)
-            virtualDisplay =
-                virtualDevice.createVirtualDisplay(
-                    VirtualDisplayConfig.Builder(
-                        VIRTUAL_DISPLAY_NAME,
-                        size.width,
-                        size.height,
-                        DENSITY,
-                    )
-                        .setSurface(reader.surface)
-                        .setFlags(flags)
-                        .build(),
-                    /*executor*/
-                    null,
-                    /*callback*/
-                    null,
-                ) ?: throw AssertionFailedError("Failed to create virtual display")
-        }
     }
 
     /**

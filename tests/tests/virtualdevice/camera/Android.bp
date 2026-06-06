@@ -36,6 +36,7 @@ android_test {
         "androidx.camera_camera-camera2",
         "androidx.camera_camera-lifecycle",
         "android.permission.flags-aconfig-java",
+        "camera_platform_flags_java_lib",
         "kotlinx-coroutines-android",
         "androidx.lifecycle_lifecycle-runtime-testing",
     ],

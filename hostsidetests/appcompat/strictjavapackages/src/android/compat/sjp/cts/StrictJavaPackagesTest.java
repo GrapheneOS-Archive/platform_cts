@@ -41,6 +41,7 @@ import com.android.tradefed.testtype.junit4.BeforeClassWithInfo;
 import com.android.tradefed.testtype.junit4.DeviceTestRunOptions;
 import com.android.tradefed.util.FileUtil;
 
+import com.google.common.base.Predicate;
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.ImmutableCollection;
 import com.google.common.collect.ImmutableList;
@@ -253,6 +254,9 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
                     "Landroid/app/sdksandbox/ISharedPreferencesSyncCallback;",
                     "Landroid/app/sdksandbox/ISdkToServiceCallback;",
                     "Landroid/app/sdksandbox/IUnloadSdkCallback;",
+                    "Landroid/app/sdksandbox/flags/Flags;",
+                    "Landroid/app/sdksandbox/flags/FeatureFlags;",
+                    "Landroid/app/sdksandbox/flags/FeatureFlagsImpl;",
                     // b/325060980 : Remove duplication between telephony-common.jar and
                     // services.jar
                     "Lcom/android/server/updates/ConfigUpdateInstallReceiver;"
@@ -402,6 +406,14 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
                     "Lorg/chromium/net/UrlRequest;",
                     "Lorg/chromium/net/UrlResponseInfo;"
             );
+
+    private static final ImmutableSet<String> B1_BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST =
+            ImmutableSet.of(
+                    // b/500695595 : Remove duplication between /system/framework/framework.jar
+                    // and /apex/com.android.uprobestats/javalib/framework-uprobestats.jar that
+                    // slipped into 26Q1 build before the duplication was removed in 26Q2.
+                    "Landroid/service/uprobestats/UprobestatsFrameworkInitializer;");
+
     private static final ImmutableSet<String> PERMISSION_CONTROLLER_APK_IN_APEX_BURNDOWN_LIST =
             ImmutableSet.of(
                 "Lcom/android/modules/utils/build/SdkLevel;",
@@ -501,6 +513,93 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
                 "Lcom/android/sdksandbox/IComputeSdkStorageCallback;"
             );
 
+    // TODO: b/454188665
+    private static final ImmutableSet<String> PREBUILT_GMSCORE_APK_IN_APEX_BURNDOWN_LIST =
+            ImmutableSet.of(
+                // /apex/com.android.uwb/javalib/framework-ranging.jar
+                "Landroid/ranging/oob/TransportHandle;",
+
+                // /system/framework/framework.jar
+                "Landroid/app/appfunctions/AppFunctionService;",
+                "Landroid/service/credentials/CredentialProviderService;",
+                "Landroid/text/SegmentFinder;",
+                "Landroid/window/OnBackAnimationCallback;",
+
+
+                // /apex/com.android.tethering/javalib/framework-connectivity.jar
+                "Landroid/net/http/UploadDataProvider;",
+
+                // /apex/com.android.configinfrastructure/javalib/framework-configinfrastructure.jar
+                "Landroid/os/flagging/AconfigStorageReadException;",
+
+                // /apex/com.android.art/javalib/core-oj.jar
+                "Ljava/util/function/Function;",
+                "Ljava/util/function/IntFunction;",
+                "Ljava/io/UncheckedIOException;",
+                "Ljava/util/function/Supplier;",
+                "Ljava/util/function/BiConsumer;",
+                "Ljava/util/function/Predicate;",
+                "Ljava/util/function/Consumer;",
+                "Ljava/util/function/BiFunction;",
+                "Ljava/util/function/BinaryOperator;",
+                "Ljava/nio/channels/SeekableByteChannel;",
+                "Ljava/nio/file/FileSystemException;",
+                "Ljava/nio/file/AccessDeniedException;",
+                "Ljava/nio/file/AtomicMoveNotSupportedException;",
+                "Ljava/nio/file/ClosedDirectoryStreamException;",
+                "Ljava/nio/file/ClosedFileSystemException;",
+                "Ljava/nio/file/ClosedWatchServiceException;",
+                "Ljava/nio/file/DirectoryIteratorException;",
+                "Ljava/nio/file/DirectoryNotEmptyException;",
+                "Ljava/nio/file/DirectoryStream;",
+                "Ljava/nio/file/FileAlreadyExistsException;",
+                "Ljava/nio/file/FileSystemAlreadyExistsException;",
+                "Ljava/nio/file/FileSystemLoopException;",
+                "Ljava/nio/file/FileSystemNotFoundException;",
+                "Ljava/nio/file/InvalidPathException;",
+                "Ljava/nio/file/NoSuchFileException;",
+                "Ljava/nio/file/NotDirectoryException;",
+                "Ljava/nio/file/NotLinkException;",
+                "Ljava/nio/file/ProviderMismatchException;",
+                "Ljava/nio/file/ProviderNotFoundException;",
+                "Ljava/nio/file/ReadOnlyFileSystemException;",
+                "Ljava/util/function/LongFunction;",
+                "Ljava/util/function/IntConsumer;",
+                "Ljava/util/function/UnaryOperator;",
+                "Ljava/util/function/DoublePredicate;",
+                "Ljava/util/function/DoubleConsumer;",
+                "Ljava/util/function/LongConsumer;",
+                "Ljava/util/function/IntSupplier;",
+                "Ljava/util/function/BiPredicate;",
+                "Ljava/util/function/BooleanSupplier;",
+                "Ljava/util/function/DoubleBinaryOperator;",
+                "Ljava/util/function/DoubleFunction;",
+                "Ljava/util/function/DoubleSupplier;",
+                "Ljava/util/function/DoubleToIntFunction;",
+                "Ljava/util/function/DoubleToLongFunction;",
+                "Ljava/util/function/DoubleUnaryOperator;",
+                "Ljava/util/function/IntBinaryOperator;",
+                "Ljava/util/function/IntPredicate;",
+                "Ljava/util/function/IntToDoubleFunction;",
+                "Ljava/util/function/IntToLongFunction;",
+                "Ljava/util/function/IntUnaryOperator;",
+                "Ljava/util/function/LongBinaryOperator;",
+                "Ljava/util/function/LongPredicate;",
+                "Ljava/util/function/LongSupplier;",
+                "Ljava/util/function/LongToDoubleFunction;",
+                "Ljava/util/function/LongToIntFunction;",
+                "Ljava/util/function/LongUnaryOperator;",
+                "Ljava/util/function/ObjDoubleConsumer;",
+                "Ljava/util/function/ObjIntConsumer;",
+                "Ljava/util/function/ObjLongConsumer;",
+                "Ljava/util/function/ToDoubleBiFunction;",
+                "Ljava/util/function/ToDoubleFunction;",
+                "Ljava/util/function/ToIntBiFunction;",
+                "Ljava/util/function/ToIntFunction;",
+                "Ljava/util/function/ToLongBiFunction;",
+                "Ljava/util/function/ToLongFunction;"
+            );
+
     private static final ImmutableMap<String, ImmutableSet<String>> FULL_APK_IN_APEX_BURNDOWN =
             new ImmutableMap.Builder<String, ImmutableSet<String>>()
                     .put(
@@ -513,13 +612,7 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
                             "/apex/com.android.tethering/priv-app/InProcessTethering/InProcessTethering.apk",
                             TETHERING_APK_IN_APEX_BURNDOWN_LIST)
                     .put(
-                            "/apex/com.android.tethering/priv-app/TetheringNextGoogle/TetheringNextGoogle.apk",
-                            TETHERING_APK_IN_APEX_BURNDOWN_LIST)
-                    .put(
                             "/apex/com.android.tethering/priv-app/TetheringGoogle/TetheringGoogle.apk",
-                            TETHERING_APK_IN_APEX_BURNDOWN_LIST)
-                    .put(
-                            "/apex/com.android.tethering/priv-app/TetheringNext/TetheringNext.apk",
                             TETHERING_APK_IN_APEX_BURNDOWN_LIST)
                     .put(
                             "/apex/com.android.tethering/priv-app/Tethering/Tethering.apk",
@@ -548,6 +641,21 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
                     .put(
                             "/apex/com.android.adservices/app/SdkSandboxGoogle/SdkSandboxGoogle.apk",
                             ADSERVICES_SANDBOX_APK_IN_APEX_BURNDOWN_LIST)
+                    .put(
+                            "/apex/com.google.android.gmssystem/priv-app/PrebuiltGmsCoreNext/PrebuiltGmsCoreNext.apk",
+                            PREBUILT_GMSCORE_APK_IN_APEX_BURNDOWN_LIST)
+                    .put(
+                            "/apex/com.google.android.gmssystem/priv-app/PrebuiltGmsCoreVic/PrebuiltGmsCoreVic.apk",
+                            PREBUILT_GMSCORE_APK_IN_APEX_BURNDOWN_LIST)
+                    .put(
+                            "/apex/com.google.android.gmssystem/priv-app/PrebuiltGmsCoreForClockworkWearable/PrebuiltGmsCoreForClockworkWearable.apk",
+                            PREBUILT_GMSCORE_APK_IN_APEX_BURNDOWN_LIST)
+                    .put(
+                            "/apex/com.google.android.gmssystem/priv-app/PrebuiltGmsCoreTv/PrebuiltGmsCoreTv.apk",
+                            PREBUILT_GMSCORE_APK_IN_APEX_BURNDOWN_LIST)
+                    .put(
+                            "/apex/com.google.android.gmssystem/priv-app/GmsCoreAuto/GmsCoreAuto.apk",
+                            PREBUILT_GMSCORE_APK_IN_APEX_BURNDOWN_LIST)
                     .build();
 
     // Bluetooth has not been updated on pre-u device
@@ -755,10 +863,18 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
     @Test
     public void testBootclasspath_nonDuplicateClasses() throws Exception {
         assumeTrue(mDeviceSdkLevel.isDeviceAtLeastT());
+        ImmutableSet.Builder<String> burndownList = ImmutableSet.<String>builder();
+        burndownList.addAll(BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST);
+        if (getDevice().getApiLevelFull() == 3600001) {
+            burndownList.addAll(B1_BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST);
+        }
         Multimap<String, String> duplicates = getDuplicateClasses(sBootclasspathJars);
+        ImmutableSet<String> burndownSet = burndownList.build();
         Multimap<String, String> filtered = Multimaps.filterKeys(duplicates,
-                duplicate -> !BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST.contains(duplicate));
-        assertThat(filtered).isEmpty();
+                duplicate -> !burndownSet.contains(duplicate));
+        assertWithMessage(prettyPrint(filtered))
+                .that(filtered)
+                .isEmpty();
     }
 
     /**
@@ -775,8 +891,9 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
             overlapBurndownList.addAll(WEAR_HIDL_OVERLAP_BURNDOWN_LIST);
         }
         Multimap<String, String> duplicates = getDuplicateClasses(sSystemserverclasspathJars);
+        ImmutableSet<String> burndownSet = overlapBurndownList.build();
         Multimap<String, String> filtered = Multimaps.filterKeys(duplicates,
-                duplicate -> !overlapBurndownList.build().contains(duplicate));
+                duplicate -> !burndownSet.contains(duplicate));
 
         assertWithMessage(prettyPrint(filtered))
                 .that(filtered)
@@ -803,9 +920,13 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
         } else if (hasFeature(FEATURE_WEARABLE)) {
             overlapBurndownList.addAll(WEAR_HIDL_OVERLAP_BURNDOWN_LIST);
         }
+        if (getDevice().getApiLevelFull() == 3600001) {
+            overlapBurndownList.addAll(B1_BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST);
+        }
         Multimap<String, String> duplicates = getDuplicateClasses(jars.build());
+        ImmutableSet<String> burndownSet = overlapBurndownList.build();
         Multimap<String, String> filtered = Multimaps.filterKeys(duplicates,
-                duplicate -> !overlapBurndownList.build().contains(duplicate)
+                duplicate -> !burndownSet.contains(duplicate)
                         && !jarsInSameApex(duplicates.get(duplicate)));
 
         assertWithMessage(prettyPrint(filtered))
@@ -816,12 +937,18 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
     /** Ensure that there are no duplicate classes among APEX jars listed in BOOTCLASSPATH. */
     @Test
     public void testBootClasspath_nonDuplicateApexJarClasses() throws Exception {
+        ImmutableSet.Builder<String> burndownList = ImmutableSet.<String>builder();
+        burndownList.addAll(BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST);
+        if (getDevice().getApiLevelFull() == 3600001) {
+            burndownList.addAll(B1_BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST);
+        }
         Multimap<String, String> duplicates = getDuplicateClasses(sBootclasspathJars);
+        ImmutableSet<String> burndownSet = burndownList.build();
         Multimap<String, String> filtered =
                 Multimaps.filterKeys(
                         duplicates,
-                        (className) -> !BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST.contains(className));
-        filtered = Multimaps.filterValues(filtered, jar -> jar.startsWith("/apex/"));
+                        (className) -> !burndownSet.contains(className));
+        filtered = retainDuplicatesWithApexJars(filtered);
 
         assertWithMessage(prettyPrint(filtered))
                 .that(filtered)
@@ -838,7 +965,8 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
                 Multimaps.filterKeys(
                         duplicates,
                         (className) -> !SYSTEMSERVER_DUPLICATE_BURNDOWN_LIST.contains(className));
-        filtered = Multimaps.filterValues(filtered, jar -> jar.startsWith("/apex/"));
+        filtered = retainDuplicatesWithApexJars(filtered);
+
         assertWithMessage(prettyPrint(filtered)).that(filtered).isEmpty();
     }
 
@@ -857,11 +985,15 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
         overlapBurndownList.addAll(BCP_AND_SSCP_OVERLAP_BURNDOWN_LIST);
         overlapBurndownList.addAll(SYSTEMSERVER_DUPLICATE_BURNDOWN_LIST);
         overlapBurndownList.addAll(BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST);
+        if (getDevice().getApiLevelFull() == 3600001) {
+            overlapBurndownList.addAll(B1_BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST);
+        }
 
         Multimap<String, String> duplicates = getDuplicateClasses(jars.build());
+        ImmutableSet<String> burndownSet = overlapBurndownList.build();
         Multimap<String, String> filtered = Multimaps.filterKeys(duplicates,
-                duplicate -> !overlapBurndownList.build().contains(duplicate));
-        filtered = Multimaps.filterValues(filtered, jar -> jar.startsWith("/apex/"));
+                duplicate -> !burndownSet.contains(duplicate));
+        filtered = retainDuplicatesWithApexJars(filtered);
 
         assertWithMessage(prettyPrint(filtered))
                 .that(filtered)
@@ -879,36 +1011,62 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
         jars.addAll(sBootclasspathJars);
         jars.addAll(sSharedLibJars);
         final Multimap<String, String> duplicates = getDuplicateClasses(jars.build());
-        final Multimap<String, String> filtered = Multimaps.filterKeys(duplicates,
-                dupeClass -> {
-                    try {
-                        final Collection<String> dupeJars = duplicates.get(dupeClass);
-                        // Duplicate is already known.
-                        if (BCP_AND_SHARED_LIB_BURNDOWN_LIST.contains(dupeClass)
-                                || BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST.contains(dupeClass)) {
-                            return false;
-                        }
-                        // Duplicate is only between different versions of the same shared library.
-                        if (isSameLibrary(dupeJars)) {
-                            return false;
-                        }
-                        // Pre-T, the Android test mock library included some platform classes.
-                        if (!mDeviceSdkLevel.isDeviceAtLeastT()
-                                && dupeJars.contains(ANDROID_TEST_MOCK_JAR)) {
-                            return false;
-                        }
-                        // Different versions of the same library may have different names, and
-                        // there's
-                        // no reliable way to dedupe them. Ignore duplicates if they do not
-                        // include apex jars.
-                        if (dupeJars.stream().noneMatch(lib -> lib.startsWith("/apex/"))) {
-                            return false;
-                        }
-                    } catch (DeviceNotAvailableException e) {
-                        throw new RuntimeException(e);
-                    }
-                    return true;
-                });
+
+        // Due to problems with other tests that don't clean up after themselves,
+        // we end up finding duplicates here. However, these findings don't reflect
+        // real world scenarios that could cause problems.
+        // Discard test APKs from duplicated jars b/447082560
+        Predicate<String> isTestApk =
+                file -> file.contains("com.android.tests.") && file.endsWith(".apk");
+        final Multimap<String, String> duplicatesWithoutTestApks =
+                Multimaps.filterValues(duplicates, file -> !isTestApk.test(file));
+        final Multimap<String, String> cleanDuplicates =
+                Multimaps.filterKeys(
+                        duplicatesWithoutTestApks,
+                        key -> duplicatesWithoutTestApks.get(key).size() > 1);
+
+        final Multimap<String, String> filtered =
+                Multimaps.filterKeys(
+                        cleanDuplicates,
+                        dupeClass -> {
+                            try {
+                                final Collection<String> dupeJars = cleanDuplicates.get(dupeClass);
+                                // Duplicate is already known.
+                                if (BCP_AND_SHARED_LIB_BURNDOWN_LIST.contains(dupeClass)
+                                        || BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST.contains(
+                                                dupeClass)) {
+                                    return false;
+                                }
+                                // Duplicate is only between different versions of the same shared
+                                // library.
+                                if (isSameLibrary(dupeJars)) {
+                                    return false;
+                                }
+                                // Pre-T, the Android test mock library included some platform
+                                // classes.
+                                if (!mDeviceSdkLevel.isDeviceAtLeastT()
+                                        && dupeJars.contains(ANDROID_TEST_MOCK_JAR)) {
+                                    return false;
+                                }
+                                // Duplicates that may be present on devices with SDK B.1
+                                if (getDevice().getApiLevelFull() == 3600001
+                                        && B1_BOOTCLASSPATH_DUPLICATE_BURNDOWN_LIST.contains(
+                                                dupeClass)) {
+                                    return false;
+                                }
+                                // Different versions of the same library may have different names,
+                                // and
+                                // there's
+                                // no reliable way to dedupe them. Ignore duplicates if they do not
+                                // include apex jars.
+                                if (dupeJars.stream().noneMatch(lib -> lib.startsWith("/apex/"))) {
+                                    return false;
+                                }
+                            } catch (DeviceNotAvailableException e) {
+                                throw new RuntimeException(e);
+                            }
+                            return true;
+                        });
         assertWithMessage(prettyPrint(filtered))
                 .that(filtered)
                 .isEmpty();
@@ -1266,6 +1424,27 @@ public class StrictJavaPackagesTest extends BaseHostJUnit4Test {
                 throw new RuntimeException(e);
             }
         }
+    }
+
+    /**
+     * Keeps only the duplicates that include at least one apex jar.
+     *
+     * E.g.:
+     * - if a class is present in /apex/a.jar and /system/b.jar, then we
+     * want to keep it. The resulting map will have the class mapped to both jars.
+     * - If a class is present in /system/a.jar and /system/b.jar,
+     * then we want to discard it. The resulting map will not contain the class.
+     *
+     * @param duplicates a multimap with the class name as a key and the jar files as a value.
+     * @return a multimap of duplicated classes with the class name as a key and the jar
+     *         files as values, where at least one occurrence of any duplicated class is part
+     *         of an apex jar.
+     */
+    private Multimap<String, String> retainDuplicatesWithApexJars(
+            Multimap<String, String> duplicates) {
+        return Multimaps.filterKeys(duplicates,
+                className -> duplicates.get(className).stream()
+                        .anyMatch(jar -> jar.startsWith("/apex/")));
     }
 
     /**

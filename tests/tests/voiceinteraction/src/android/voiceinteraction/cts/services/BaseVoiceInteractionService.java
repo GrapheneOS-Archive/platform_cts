@@ -239,30 +239,51 @@ public abstract class BaseVoiceInteractionService extends VoiceInteractionServic
     @Override
     public void onPrepareToShowSession(Bundle args, int flags) {
         Log.d(mTag, "onPrepareToShowSession args = " + args + ", flags =" + flags);
+        mPrepareToShowSessionArgs = args;
+        mPrepareToShowSessionFlags = flags;
         if (sPrepareToShowSessionLatch != null) {
             sPrepareToShowSessionLatch.countDown();
         }
-        mPrepareToShowSessionArgs = args;
-        mPrepareToShowSessionFlags = flags;
     }
 
     @Override
     public void onShowSessionFailed(Bundle args) {
         Log.d(mTag, "onShowSessionFailed args = " + args);
+        mShowSessionFailedArgs = args;
         if (sShowSessionFailedLatch != null) {
             sShowSessionFailedLatch.countDown();
         }
-        mShowSessionFailedArgs = args;
     }
 
     /**
      * Clear the non-static state of this class
      */
     public void resetState() {
+        if (mAlwaysOnHotwordDetector != null) {
+            try {
+                mAlwaysOnHotwordDetector.destroy();
+            } catch (Exception e) {
+                Log.w(mTag, "Error destroying AlwaysOnHotwordDetector", e);
+            }
+            mAlwaysOnHotwordDetector = null;
+        }
+        if (mSoftwareHotwordDetector != null) {
+            try {
+                mSoftwareHotwordDetector.destroy();
+            } catch (Exception e) {
+                Log.w(mTag, "Error destroying SoftwareHotwordDetector", e);
+            }
+            mSoftwareHotwordDetector = null;
+        }
+        if (mVisualQueryDetector != null) {
+            try {
+                mVisualQueryDetector.destroy();
+            } catch (Exception e) {
+                Log.w(mTag, "Error destroying VisualQueryDetector", e);
+            }
+            mVisualQueryDetector = null;
+        }
         mDetectorInitializedLatch = null;
-        mVisualQueryDetector = null;
-        mSoftwareHotwordDetector = null;
-        mAlwaysOnHotwordDetector = null;
         mIsCreateDetectorIllegalStateExceptionThrow = false;
         mIsDetectorCallbackRunningOnMainThread = false;
         mIsCreateDetectorSecurityExceptionThrow = false;

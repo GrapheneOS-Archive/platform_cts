@@ -1,4 +1,3 @@
-per-file *Vibrat* = file:platform/frameworks/base:/services/core/java/com/android/server/vibrator/OWNERS
 per-file *NetworkTime* = file:platform/frameworks/base:/services/core/java/com/android/server/timezonedetector/OWNERS
 per-file *Sntp* = file:platform/frameworks/base:/services/core/java/com/android/server/timezonedetector/OWNERS
 per-file *LowPowerStandby* = file:platform/frameworks/base:/services/core/java/com/android/server/power/OWNERS
@@ -14,6 +13,15 @@ per-file *HeadroomTest* = file:/platform/frameworks/base:/ADPF_OWNERS
 
 per-file *minijail* = file:platform/external/minijail:/OWNERS
 
+# UnsafeIntentLaunchViolation StrictMode tests
+per-file StrictModeTest.java = mpgroover@google.com
+per-file IntentLaunchActivity.java = mpgroover@google.com
+
 # Bug component: 25692
 include platform/frameworks/base:/OWNERS
 include platform/frameworks/base:/core/java/android/os/OWNERS
+
+per-file *Looper* = file:/platform/frameworks/base:/MESSAGE_QUEUE_OWNERS
+
+# Bug component: 36824 = per-file SecurityPatchTest.java
+per-file SecurityPatchTest.java = file:platform/cts:/tests/tests/security/OWNERS

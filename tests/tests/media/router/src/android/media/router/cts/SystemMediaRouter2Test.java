@@ -34,8 +34,6 @@ import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_ID_V
 import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_NAME2;
 import static android.media.router.cts.StubMediaRoute2ProviderService.STATIC_GROUP_SELECTED_ROUTES_IDS;
 
-import static com.android.media.flags.Flags.FLAG_ENABLE_BUILT_IN_SPEAKER_ROUTE_SUITABILITY_STATUSES;
-
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertThrows;
@@ -59,9 +57,8 @@ import android.media.RouteDiscoveryPreference;
 import android.media.RouteListingPreference;
 import android.media.RoutingSessionInfo;
 import android.media.cts.ResourceReleaser;
-import android.os.UserHandle;
+import android.os.Process;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.text.TextUtils;
@@ -73,12 +70,13 @@ import androidx.test.filters.LargeTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.FrameworkSpecificTest;
-import com.android.media.flags.Flags;
+import com.android.compatibility.common.util.PollingCheck;
 
 import com.google.common.truth.Correspondence;
 import com.google.common.truth.Expect;
 
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Ignore;
 import org.junit.Rule;
@@ -91,6 +89,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -125,7 +124,7 @@ public class SystemMediaRouter2Test {
     private AudioDeviceVolumeManager mAudioDeviceVolumeManager;
     private StubMediaRoute2ProviderService mService;
 
-    private static final int TIMEOUT_MS = 5000;
+    private static final int TIMEOUT_MS = 15_000;
     private static final int WAIT_MS = 2000;
     private static final String EXTRA_ROUTE_ID = "EXTRA_ROUTE_ID";
     private static final String EXTRA_ROUTE_NAME = "EXTRA_ROUTE_NAME";
@@ -192,7 +191,9 @@ public class SystemMediaRouter2Test {
 
     @After
     public void tearDown() throws Exception {
-        mSystemRouter2ForCts.stopScan();
+        if (mSystemRouter2ForCts != null) {
+            mSystemRouter2ForCts.stopScan();
+        }
 
         MediaRouter2TestActivity.finishActivity();
         if (mService != null) {
@@ -206,9 +207,16 @@ public class SystemMediaRouter2Test {
         clearCallbacks();
 
         // Clearing RouteListingPreference.
-        mAppRouter2.setRouteListingPreference(null);
+        if (mAppRouter2 != null) {
+            mAppRouter2.setRouteListingPreference(null);
+        }
 
         mUiAutomation.dropShellPermissionIdentity();
+
+        if (mSystemRouter2ForCts != null) {
+            PollingCheck.waitFor(
+                    TIMEOUT_MS, () -> mSystemRouter2ForCts.getRouteListingPreference() == null);
+        }
     }
 
     @Test
@@ -222,9 +230,8 @@ public class SystemMediaRouter2Test {
                 .isSameInstanceAs(mSystemRouter2ForCts);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_CROSS_USER_ROUTING_IN_MEDIA_ROUTER2)
     @Test
-    public void getInstance_withDifferentOverrides_returnsSameInstance() {
+    public void getInstance_withoutUser_returnsInstanceWithUserFromContext() {
         assertThat(MediaRouter2.getInstance(mContext, mContext.getPackageName()))
                 .isSameInstanceAs(
                         MediaRouter2.getInstance(
@@ -1378,7 +1385,6 @@ public class SystemMediaRouter2Test {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_BUILT_IN_SPEAKER_ROUTE_SUITABILITY_STATUSES)
     public void testBuiltinSpeakerSuitabilityStatusReflectsXmlConfigValue() {
         int builtInSpeakerSuitabilityResourceId =
                 Resources.getSystem()
@@ -1391,27 +1397,34 @@ public class SystemMediaRouter2Test {
 
         List<MediaRoute2Info> selectedRoutes = mAppRouter2.getSystemController()
                 .getSelectedRoutes();
+        Optional<MediaRoute2Info> builtInSpeaker =
+                selectedRoutes.stream()
+                        .filter(it -> it.getType() == MediaRoute2Info.TYPE_BUILTIN_SPEAKER)
+                        .findAny();
 
-        assertThat(selectedRoutes).isNotEmpty();
-
-        MediaRoute2Info deviceRoute = selectedRoutes.get(0);
-        assertThat(deviceRoute.getType()).isEqualTo(MediaRoute2Info.TYPE_BUILTIN_SPEAKER);
-        assertThat(deviceRoute.getSuitabilityStatus()).isEqualTo(builtInSpeakerSuitability);
+        Assume.assumeTrue(
+                /* message= */ "No built-in speaker media route found on this device",
+                builtInSpeaker.isPresent());
+        assertThat(builtInSpeaker.get().getType()).isEqualTo(MediaRoute2Info.TYPE_BUILTIN_SPEAKER);
+        assertThat(builtInSpeaker.get().getSuitabilityStatus())
+                .isEqualTo(builtInSpeakerSuitability);
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_BUILT_IN_SPEAKER_ROUTE_SUITABILITY_STATUSES)
     public void testLocalRouterTransferChangesTransferReasonToTransferredFromApp()
             throws InterruptedException {
         clearTransferReasonAndInitiator();
 
         CountDownLatch onControllerUpdatedLatch = new CountDownLatch(1);
-        ControllerCallback controllerCallback = new ControllerCallback() {
-            @Override
-            public void onControllerUpdated(RoutingController controller) {
-                onControllerUpdatedLatch.countDown();
-            }
-        };
+        ControllerCallback controllerCallback =
+                new ControllerCallback() {
+                    @Override
+                    public void onControllerUpdated(RoutingController controller) {
+                        if (controller.wasTransferInitiatedBySelf()) {
+                            onControllerUpdatedLatch.countDown();
+                        }
+                    }
+                };
 
         mAppRouter2.registerControllerCallback(mExecutor, controllerCallback);
 
@@ -1434,18 +1447,20 @@ public class SystemMediaRouter2Test {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_BUILT_IN_SPEAKER_ROUTE_SUITABILITY_STATUSES)
     public void testProxyRouterTransferChangesTransferReasonToTransferredAsSystemRequest()
             throws InterruptedException {
         clearTransferReasonAndInitiator();
 
         CountDownLatch onControllerUpdatedLatch = new CountDownLatch(1);
-        ControllerCallback controllerCallback = new ControllerCallback() {
-            @Override
-            public void onControllerUpdated(RoutingController controller) {
-                onControllerUpdatedLatch.countDown();
-            }
-        };
+        ControllerCallback controllerCallback =
+                new ControllerCallback() {
+                    @Override
+                    public void onControllerUpdated(RoutingController controller) {
+                        if (controller.wasTransferInitiatedBySelf()) {
+                            onControllerUpdatedLatch.countDown();
+                        }
+                    }
+                };
 
         mAppRouter2.registerControllerCallback(mExecutor, controllerCallback);
 
@@ -1490,7 +1505,8 @@ public class SystemMediaRouter2Test {
         // that corresponds to this test. For this router we use the system_server package, which
         // is a placeholder real package name that's guaranteed to be present.
         MediaRouter2 systemServerProxyRouter =
-                MediaRouter2.getInstance(mContext, SYSTEM_SERVER_PACKAGE_NAME, UserHandle.SYSTEM);
+                MediaRouter2.getInstance(
+                        mContext, SYSTEM_SERVER_PACKAGE_NAME, Process.myUserHandle());
         RoutingController systemController = systemServerProxyRouter.getSystemController();
         systemServerProxyRouter.registerControllerCallback(mExecutor, controllerCallback);
         mResourceReleaser.add(

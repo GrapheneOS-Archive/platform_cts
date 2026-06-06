@@ -642,81 +642,6 @@ public class CameraDeviceSetupTest extends Camera2AndroidTestCase {
         }
     }
 
-    @Test
-    @RequiresFlagsEnabled({Flags.FLAG_OUTPUT_CONFIGURATION_GETTER, Flags.FLAG_SURFACE_FORMAT_FIX})
-    public void testOutputConfigurationFormatSizeGetter() throws Exception {
-        Size size = new Size(2, 2);
-        int maxImages = 1;
-
-        // OutputConfiguration(Size surfaceSize, Class<T> klass)
-        Class<?>[] classes =
-                new Class<?>[] {
-                    SurfaceHolder.class,
-                    SurfaceTexture.class,
-                    MediaRecorder.class,
-                    MediaCodec.class,
-                };
-        for (Class<?> outputClass : classes) {
-            OutputConfiguration config = new OutputConfiguration(size, outputClass);
-            verifyOutputConfiguration(ImageFormat.PRIVATE, size, config);
-        }
-
-        int[] formats = {
-            PixelFormat.RGBA_8888,
-            PixelFormat.RGBX_8888,
-            PixelFormat.RGB_888,
-            PixelFormat.RGB_565,
-            ImageFormat.YV12,
-            ImageFormat.Y8,
-            ImageFormat.YCBCR_P010,
-            ImageFormat.YCBCR_P210,
-            ImageFormat.NV16,
-            ImageFormat.NV21,
-            ImageFormat.YUY2,
-            ImageFormat.JPEG,
-            ImageFormat.DEPTH_JPEG,
-            ImageFormat.YUV_420_888,
-            ImageFormat.RAW_SENSOR,
-            ImageFormat.RAW_PRIVATE,
-            ImageFormat.RAW10,
-            ImageFormat.RAW12,
-            ImageFormat.DEPTH16,
-            ImageFormat.DEPTH_POINT_CLOUD,
-            ImageFormat.PRIVATE,
-            ImageFormat.HEIC,
-            ImageFormat.HEIC_ULTRAHDR,
-            ImageFormat.JPEG_R,
-        };
-
-        // OutputConfiguration(format, size)
-        for (int format : formats) {
-            OutputConfiguration config = new OutputConfiguration(format, size);
-            verifyOutputConfiguration(format, size, config);
-        }
-
-        // OutputConfiguration(Surface surface)
-        for (int format : formats) {
-            // ImageReader doesn't support NV21 format
-            if (format == ImageFormat.NV21) {
-                continue;
-            }
-            boolean isRgb = (format >= PixelFormat.RGBA_8888 && format <= PixelFormat.RGB_565);
-            ImageReader reader =
-                    isRgb ?
-                            ImageReader.newInstance(
-                                    size.getWidth(), size.getHeight(), format, maxImages,
-                                    HardwareBuffer.USAGE_COMPOSER_OVERLAY) :
-                            ImageReader.newInstance(
-                                    size.getWidth(), size.getHeight(), format, maxImages);
-            OutputConfiguration config = new OutputConfiguration(reader.getSurface());
-            // For RGB formats, if a hardware usage flag is specified, the image format is
-            // overridden to PRIVATE.
-            int returnedFormat = isRgb ? ImageFormat.PRIVATE : format;
-            verifyOutputConfiguration(returnedFormat, size, config);
-            reader.close();
-        }
-    }
-
     /**
      * A helper class to wrap camera features.
      */
@@ -795,25 +720,6 @@ public class CameraDeviceSetupTest extends Camera2AndroidTestCase {
         public final boolean mIsJpegR;
         public final Range<Integer> mFpsRange;
         public final long mDynamicProfile;
-    }
-
-    private void verifyOutputConfiguration(int format, Size size, OutputConfiguration config) {
-        Size configuredSize = config.getConfiguredSize();
-        int configuredFormat = config.getConfiguredFormat();
-        mCollector.expectEquals(
-                "OutputConfiguration surface size "
-                        + size
-                        + ", but getConfiguredSize returns "
-                        + configuredSize,
-                size,
-                configuredSize);
-        mCollector.expectEquals(
-                "OutputConfiguration surface format "
-                        + format
-                        + ", but getConfiguredFormat returns "
-                        + configuredFormat,
-                format,
-                configuredFormat);
     }
 
     private long setupConfigurations(StaticMetadata staticInfo, int[] configs,

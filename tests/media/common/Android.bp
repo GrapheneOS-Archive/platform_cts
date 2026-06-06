@@ -22,9 +22,11 @@ android_library {
     static_libs: [
         "aconfig_mediacodec_flags_java_lib",
         "android.media.codec-aconfig-java",
+        "androidx.media3.media3-exoplayer",
         "androidx.test.core",
+        "apache-commons-math",
         "compatibility-device-util-axt",
-        "ctsmediaTestUtils", // split from cts-media-common to avoid circular dependency
+        "cts-media-common",
     ],
     srcs: ["src/**/*.java"],
     sdk_version: "test_current",

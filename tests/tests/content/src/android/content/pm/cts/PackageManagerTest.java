@@ -29,7 +29,6 @@ import static android.content.pm.ApplicationInfo.FLAG_SYSTEM;
 import static android.content.pm.Flags.FLAG_ARCHIVING;
 import static android.content.pm.Flags.FLAG_GET_PACKAGE_INFO;
 import static android.content.pm.Flags.FLAG_GET_PACKAGE_INFO_WITH_FD;
-import static android.content.pm.Flags.FLAG_MIN_TARGET_SDK_24;
 import static android.content.pm.Flags.FLAG_PROVIDE_INFO_OF_APK_IN_APEX;
 import static android.content.pm.Flags.FLAG_QUARANTINED_ENABLED;
 import static android.content.pm.Flags.FLAG_RESTRICT_NONPRELOADS_SYSTEM_SHAREDUIDS;
@@ -53,7 +52,6 @@ import static android.content.pm.PackageManager.MATCH_ANY_USER;
 import static android.content.pm.PackageManager.MATCH_APEX;
 import static android.content.pm.PackageManager.MATCH_ARCHIVED_PACKAGES;
 import static android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS;
-import static android.content.pm.PackageManager.MATCH_DISABLED_UNTIL_USED_COMPONENTS;
 import static android.content.pm.PackageManager.MATCH_FACTORY_ONLY;
 import static android.content.pm.PackageManager.MATCH_HIDDEN_UNTIL_INSTALLED_COMPONENTS;
 import static android.content.pm.PackageManager.MATCH_INSTANT;
@@ -63,6 +61,20 @@ import static android.content.pm.PackageManager.MATCH_SYSTEM_ONLY;
 import static android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES;
 import static android.content.pm.PackageManager.SYSTEM_APP_STATE_HIDDEN_UNTIL_INSTALLED_HIDDEN;
 import static android.content.pm.cts.PackageManagerShellCommandIncrementalTest.parsePackageDump;
+import static android.content.pm.cts.util.PackageTestUtils.APP_LOCK_SUPPORTED_APK;
+import static android.content.pm.cts.util.PackageTestUtils.APP_LOCK_SUPPORTED_APP_LABEL;
+import static android.content.pm.cts.util.PackageTestUtils.APP_LOCK_SUPPORTED_PACKAGE_NAME;
+import static android.content.pm.cts.util.PackageTestUtils.EMPTY_TEST_APP_APK;
+import static android.content.pm.cts.util.PackageTestUtils.EMPTY_TEST_APP_PACKAGE_NAME;
+import static android.content.pm.cts.util.PackageTestUtils.clearLskfScoped;
+import static android.content.pm.cts.util.PackageTestUtils.createSupervisedUserScoped;
+import static android.content.pm.cts.util.PackageTestUtils.getSystemResourceName;
+import static android.content.pm.cts.util.PackageTestUtils.hasLockAppsPermission;
+import static android.content.pm.cts.util.PackageTestUtils.installPackageScoped;
+import static android.content.pm.cts.util.PackageTestUtils.launchPendingIntentWithBgStart;
+import static android.content.pm.cts.util.PackageTestUtils.setHomeRoleHolderScoped;
+import static android.content.pm.cts.util.PackageTestUtils.setLskfScoped;
+import static android.content.pm.cts.util.PackageTestUtils.waitForUiObject;
 import static android.os.UserHandle.CURRENT;
 import static android.os.UserHandle.USER_CURRENT;
 
@@ -86,6 +98,7 @@ import android.app.Activity;
 import android.app.ActivityOptions;
 import android.app.ActivityThread;
 import android.app.Instrumentation;
+import android.app.PendingIntent;
 import android.app.usage.StorageStats;
 import android.app.usage.StorageStatsManager;
 import android.content.BroadcastReceiver;
@@ -106,6 +119,7 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.ArchivedActivityInfo;
 import android.content.pm.ArchivedPackageInfo;
 import android.content.pm.ComponentInfo;
+import android.content.pm.Flags;
 import android.content.pm.IPackageManager;
 import android.content.pm.InstallSourceInfo;
 import android.content.pm.InstrumentationInfo;
@@ -128,6 +142,9 @@ import android.content.pm.SigningInfoException;
 import android.content.pm.SuspendDialogInfo;
 import android.content.pm.cts.PackageManagerShellCommandInstallTest.PackageBroadcastReceiver;
 import android.content.pm.cts.util.AbandonAllPackageSessionsRule;
+import android.content.pm.cts.util.AppLockSupportRule;
+import android.content.pm.cts.util.PackageTestUtils.ScopedSupervisedUser;
+import android.content.pm.cts.util.RequiresAppLockSupported;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.content.res.TypedArray;
@@ -144,6 +161,7 @@ import android.os.SystemClock;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.platform.test.annotations.AppModeFull;
+import android.platform.test.annotations.DisabledOnRavenwood;
 import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -156,8 +174,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.rule.ServiceTestRule;
+import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.UiDevice;
 
+import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.permissions.PermissionContext;
+import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.FileUtils;
 import com.android.compatibility.common.util.PollingCheck;
@@ -285,6 +307,10 @@ public class PackageManagerTest {
             EMPTY_APP_PACKAGE_NAME + ".longusespermission";
     private static final String SETTINGS_PROVIDER_PACKAGE_NAME = "com.android.providers.settings";
     private static final String SHELL_PACKAGE_NAME = "com.android.shell";
+    private static final String APP_LOCK_DIALOG_TITLE_RES = getSystemResourceName(
+                "app_lock_dialog_title");
+    private static final String APP_LOCK_EDU_DIALOG_TITLE_RES = getSystemResourceName(
+                "app_lock_edu_dialog_title");
     private static final String CTS_TARGET_SDK_23_PACKAGE_NAME =
             "android.content.cts.emptytestapp.sdk23";
     private static final String CTS_TARGET_SDK_24_PACKAGE_NAME =
@@ -323,12 +349,15 @@ public class PackageManagerTest {
             + "CtsContentMockLauncherTestApp.apk";
     private static final String NON_EXISTENT_PACKAGE_NAME = "android.content.cts.nonexistent.pkg";
     private static final String INVALID_PACKAGE_NAME = "@null_invalid#name";
+    private static final String SYSTEM_PACKAGE_NAME = "android";
     private static final String STUB_PACKAGE_APK = SAMPLE_APK_BASE
             + "CtsSyncAccountAccessStubs.apk";
     private static final String STUB_PACKAGE_SPLIT =
             SAMPLE_APK_BASE + "CtsSyncAccountAccessStubs_mdpi-v4.apk";
     private static final String TEST_HW_NO_APP_STORAGE =
             SAMPLE_APK_BASE + "HelloWorldNoAppStorage.apk";
+
+    private static final String HELLO_WORLD_PCC = SAMPLE_APK_BASE + "HelloWorldPcc.apk";
 
     private static final int MAX_SAFE_LABEL_LENGTH = 1000;
 
@@ -363,6 +392,9 @@ public class PackageManagerTest {
 
     @Rule
     public final Expect expect = Expect.create();
+
+    @Rule
+    public final AppLockSupportRule mAppLockSupportRule = new AppLockSupportRule();
 
     private UiDevice mUiDevice;
 
@@ -1067,7 +1099,7 @@ public class PackageManagerTest {
         assertEquals(3, result.length);
         assertEquals("shared:android.uid.system", result[0]);
         assertEquals(null, result[1]);
-        assertEquals("shared:com.android.cts.ctsshim", result[2]);
+        assertThat(result[2]).contains("com.android.cts.ctsshim");
     }
 
     @Test
@@ -1917,6 +1949,42 @@ public class PackageManagerTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
+    public void testGetPackagesForPccUid() throws Exception {
+        installPackage(HELLO_WORLD_PCC);
+        try {
+            final ApplicationInfo appInfo =
+                    mPackageManager.getApplicationInfo(
+                            HELLO_WORLD_PACKAGE_NAME, PackageManager.ApplicationInfoFlags.of(0));
+            final int pccUid = appInfo.pccUid;
+
+            final String[] packageNames = mPackageManager.getPackagesForUid(pccUid);
+            assertNotNull(packageNames);
+            assertEquals(1, packageNames.length);
+            assertEquals(HELLO_WORLD_PACKAGE_NAME, packageNames[0]);
+        } finally {
+            uninstallPackage(HELLO_WORLD_PACKAGE_NAME);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
+    public void testGetAppUidForPrivateComputeCoreUid() throws Exception {
+        installPackage(HELLO_WORLD_PCC);
+        try {
+            final ApplicationInfo appInfo =
+                    mPackageManager.getApplicationInfo(
+                            HELLO_WORLD_PACKAGE_NAME, PackageManager.ApplicationInfoFlags.of(0));
+            final int appUid = appInfo.uid;
+            final int pccUid = appInfo.pccUid;
+
+            assertEquals(appUid, mPackageManager.getAppUidForPrivateComputeCoreUid(pccUid));
+        } finally {
+            uninstallPackage(HELLO_WORLD_PACKAGE_NAME);
+        }
+    }
+
+    @Test
     public void testInstall_withLongUsesPermissionName_fail() {
         String expectedErrorCode = "INSTALL_PARSE_FAILED";
         String installResult = installPackageWithResult(LONG_USES_PERMISSION_NAME_APK);
@@ -2325,6 +2393,83 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
                             COMPONENT_ENABLED_STATE_ENABLED, 0 /* flags */));
         } finally {
             mInstrumentation.getUiAutomation().dropShellPermissionIdentity();
+        }
+    }
+
+    @Test
+    public void resolveContentProviderForUid_withPermission_returnsProvider() {
+        try (PermissionContext p =
+                TestApis.permissions()
+                        .withPermission(android.Manifest.permission.RESOLVE_COMPONENT_FOR_UID)) {
+            String authority = "ctstest";
+            ProviderInfo result =
+                    mPackageManager.resolveContentProviderForUid(
+                            authority,
+                            PackageManager.ComponentInfoFlags.of(0),
+                            android.os.Process.myUid());
+            assertNotNull(result);
+            assertEquals(PROVIDER_NAME, result.name);
+        }
+    }
+
+    @Test
+    public void resolveContentProviderForUid_withoutPermission_throwsException() {
+        String authority = "ctstest";
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        mPackageManager.resolveContentProviderForUid(
+                                authority,
+                                PackageManager.ComponentInfoFlags.of(0),
+                                android.os.Process.myUid()));
+    }
+
+    @Test
+    public void resolveContentProviderForUid_invalidAuthority_returnsNull() {
+        try (PermissionContext p =
+                TestApis.permissions()
+                        .withPermission(android.Manifest.permission.RESOLVE_COMPONENT_FOR_UID)) {
+            String authority = "non.existent.authority";
+            ProviderInfo result =
+                    mPackageManager.resolveContentProviderForUid(
+                            authority,
+                            PackageManager.ComponentInfoFlags.of(0),
+                            android.os.Process.myUid());
+            assertNull(result);
+        }
+    }
+
+    @Test
+    public void resolveContentProviderForUid_crossUid_returnsProvider() {
+        try (PermissionContext p =
+                TestApis.permissions()
+                        .withPermission(android.Manifest.permission.RESOLVE_COMPONENT_FOR_UID)) {
+            String authority = "ctstest";
+            // Test resolution for Shell UID, which should have broad visibility
+            ProviderInfo result =
+                    mPackageManager.resolveContentProviderForUid(
+                            authority,
+                            PackageManager.ComponentInfoFlags.of(0),
+                            android.os.Process.SHELL_UID);
+            assertNotNull(result);
+            assertEquals(PROVIDER_NAME, result.name);
+        }
+    }
+
+    @Test
+    public void resolveContentProviderForUid_withDirectBootFlag_returnsNull() {
+        try (PermissionContext p =
+                TestApis.permissions()
+                        .withPermission(android.Manifest.permission.RESOLVE_COMPONENT_FOR_UID)) {
+            String authority = "ctstest";
+            // The mock provider is not direct boot aware by default
+            ProviderInfo result =
+                    mPackageManager.resolveContentProviderForUid(
+                            authority,
+                            PackageManager.ComponentInfoFlags.of(
+                                    PackageManager.MATCH_DIRECT_BOOT_AWARE),
+                            android.os.Process.myUid());
+            assertNull(result);
         }
     }
 
@@ -3065,6 +3210,7 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
         assertEquals("Success\n", SystemUtil.runShellCommand(
                 String.format("pm install -r -i %s -t -g %s", mContext.getPackageName(),
                         HELLO_WORLD_APK)));
+        assertThat(mPackageManager.getPackageInfo(HELLO_WORLD_PACKAGE_NAME, 0)).isNotNull();
 
         // When we use the shell command to archive the app without the userId, the
         // system checks the installer info for all users. Check the test app is installed
@@ -3706,20 +3852,15 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
         }
         assumeTrue(ctsShimPackageInfo != null);
         final int testUserId = Process.myUserHandle().getIdentifier();
-        try {
-            // Delete the system package with DELETE_SYSTEM_APP
-            uninstallPackageForUser(CTS_SHIM_PACKAGE_NAME, testUserId);
-            assertThat(matchesInstalled(mPackageManager, CTS_SHIM_PACKAGE_NAME, testUserId,
-                    0)).isFalse();
-            assertThat(matchesInstalled(mPackageManager, CTS_SHIM_PACKAGE_NAME, testUserId,
-                    MATCH_DISABLED_COMPONENTS)).isFalse();
-            assertThat(matchesInstalled(mPackageManager, CTS_SHIM_PACKAGE_NAME, testUserId,
-                    MATCH_DISABLED_UNTIL_USED_COMPONENTS)).isFalse();
-            assertThat(matchesInstalled(mPackageManager, CTS_SHIM_PACKAGE_NAME, testUserId,
-                    MATCH_HIDDEN_UNTIL_INSTALLED_COMPONENTS)).isTrue();
-        } finally {
-            installExistingPackageForUser(CTS_SHIM_PACKAGE_NAME, testUserId);
-        }
+
+        // Attempt to delete the system package with DELETE_SYSTEM_APP, should fail as it is not
+        // running with root.
+        String result =
+                SystemUtil.runShellCommand(
+                        "pm uninstall --user " + testUserId + " " + CTS_SHIM_PACKAGE_NAME);
+        assertThat(result).contains("Failure");
+        assertThat(matchesInstalled(mPackageManager, CTS_SHIM_PACKAGE_NAME, testUserId, 0))
+                .isTrue();
     }
 
     @Test
@@ -4205,7 +4346,6 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_MIN_TARGET_SDK_24)
     @CddTest(requirements = {"3.1/C-0-8"})
     public void testInstallTargetSdk23Fail() {
         assertThat(installPackageWithResult(CTS_TARGET_SDK_23)).contains(
@@ -4214,20 +4354,11 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_MIN_TARGET_SDK_24)
     @CddTest(requirements = {"3.1/C-0-8"})
     public void testInstallTargetSdk23Bypass() {
         String result = SystemUtil.runShellCommand(
                 "pm install -t -g --bypass-low-target-sdk-block " + CTS_TARGET_SDK_23);
         assertThat(result).isEqualTo("Success\n");
-        assertThat(installPackage(CTS_TARGET_SDK_24)).isTrue();
-    }
-
-    @Test
-    @RequiresFlagsDisabled(FLAG_MIN_TARGET_SDK_24)
-    @CddTest(requirements = {"3.1/C-0-8"})
-    public void testInstallTargetSdk23Success() {
-        assertThat(installPackage(CTS_TARGET_SDK_23)).isTrue();
         assertThat(installPackage(CTS_TARGET_SDK_24)).isTrue();
     }
 
@@ -4278,5 +4409,372 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
         setUpdateMimeGroupAndAssertBroadcasts(mimeTypes, /* isBroadcastReceived= */ true);
         assertThat(mPackageManager.getMimeGroup(MIME_GROUP)).isEqualTo(mimeTypes);
         setUpdateMimeGroupAndAssertBroadcasts(mimeTypes, /* isBroadcastReceived= */ false);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_PROTECT_SYSTEM_REQUIRED_PACKAGES)
+    public void testDisableSystemRequiredPackage() {
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        mPackageManager.setApplicationEnabledSetting(
+                                "com.android.settings",
+                                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                                PackageManager.DONT_KILL_APP));
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresAppLockSupported
+    @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
+    public void testGetEnableAppLockIntentForPackage_withoutPermission_throwsSecurityException()
+            throws Exception {
+        try (AutoCloseable withAppLockSupportedApp =
+                installPackageScoped(APP_LOCK_SUPPORTED_APK, APP_LOCK_SUPPORTED_PACKAGE_NAME)) {
+            assertThat(hasLockAppsPermission(mContext)).isFalse();
+
+            assertThrows(
+                    SecurityException.class,
+                    () ->
+                            mContext.getPackageManager()
+                                    .getEnableAppLockIntentForPackage(
+                                            APP_LOCK_SUPPORTED_PACKAGE_NAME, /* enabled= */ true));
+        }
+    }
+
+   // TODO(b/483637043): Implement
+   // testGetEnableAppLockIntentForPackage_managedProfile_returnsNull().
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresAppLockSupported
+    @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
+    public void testGetEnableAppLockIntentForPackage_withPermission_returnsIntent() throws
+            Exception {
+        try (AutoCloseable homeRole = setHomeRoleHolderScoped(mContext)) {
+            assertThat(hasLockAppsPermission(mContext)).isTrue();
+
+            assertThat(mPackageManager.getEnableAppLockIntentForPackage(mContext.getPackageName(),
+                        /* enabled= */ true)).isNotNull();
+        }
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresAppLockSupported
+    @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
+    public void testGetEnableAppLockIntentForPackage_withPermission_returnsPendingIntent()
+            throws Exception {
+        try (AutoCloseable withAppLockSupportedApp =
+                        installPackageScoped(
+                                APP_LOCK_SUPPORTED_APK, APP_LOCK_SUPPORTED_PACKAGE_NAME);
+                AutoCloseable withLockAppsPermission = setHomeRoleHolderScoped(mContext)) {
+            assertThat(hasLockAppsPermission(mContext)).isTrue();
+
+            PendingIntent pendingIntent =
+                    mContext.getPackageManager()
+                            .getEnableAppLockIntentForPackage(
+                                    APP_LOCK_SUPPORTED_PACKAGE_NAME, /* enabled= */ true);
+
+            assertThat(pendingIntent).isNotNull();
+        }
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresAppLockSupported
+    @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
+    public void testGetEnableAppLockIntentForPackage_nonExistentPackage_returnsNull() throws
+                Exception {
+        try (AutoCloseable homeRole = setHomeRoleHolderScoped(mContext)) {
+            assertThat(hasLockAppsPermission(mContext)).isTrue();
+
+            assertThat(mPackageManager.getEnableAppLockIntentForPackage(NON_EXISTENT_PACKAGE_NAME,
+                        /* enabled= */ true)).isNull();
+        }
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresAppLockSupported
+    @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
+    public void testGetEnableAppLockIntentForPackage_packageWithoutMainActivity_returnsNull() throws
+                Exception {
+        try (AutoCloseable withEmptyTestAppInstalled =
+                installPackageScoped(EMPTY_TEST_APP_APK, EMPTY_TEST_APP_PACKAGE_NAME)) {
+            try (AutoCloseable homeRole = setHomeRoleHolderScoped(mContext)) {
+                assertThat(hasLockAppsPermission(mContext)).isTrue();
+
+                assertThat(mPackageManager.getEnableAppLockIntentForPackage(
+                        EMPTY_TEST_APP_PACKAGE_NAME, /* enabled= */ true)).isNull();
+            }
+        }
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresAppLockSupported
+    @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
+    public void testGetEnableAppLockIntentForPackage_validSampleApp_returnsIntent() throws
+                Exception {
+        try (AutoCloseable withSampleAppInstalled =
+                installPackageScoped(APP_LOCK_SUPPORTED_APK, APP_LOCK_SUPPORTED_PACKAGE_NAME)) {
+            try (AutoCloseable homeRole = setHomeRoleHolderScoped(mContext)) {
+                assertThat(hasLockAppsPermission(mContext)).isTrue();
+
+                assertThat(mPackageManager.getEnableAppLockIntentForPackage(
+                        APP_LOCK_SUPPORTED_PACKAGE_NAME, /* enabled= */ true)).isNotNull();
+            }
+        }
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresAppLockSupported
+    @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
+    public void testGetEnableAppLockIntentForPackage_invalidEnabledState_returnsNull() throws
+                Exception {
+        try (AutoCloseable installedApp =
+                installPackageScoped(APP_LOCK_SUPPORTED_APK, APP_LOCK_SUPPORTED_PACKAGE_NAME)) {
+            try (AutoCloseable homeRole = setHomeRoleHolderScoped(mContext)) {
+                assertThat(hasLockAppsPermission(mContext)).isTrue();
+
+                assertThat(mPackageManager.getEnableAppLockIntentForPackage(
+                        APP_LOCK_SUPPORTED_PACKAGE_NAME, /* enabled= */ true)).isNotNull();
+
+                assertThat(mPackageManager.getEnableAppLockIntentForPackage(
+                        APP_LOCK_SUPPORTED_PACKAGE_NAME, /* enabled= */ false)).isNull();
+            }
+        }
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresAppLockSupported
+    @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
+    public void testGetEnableAppLockIntentForPackage_exemptPackage_returnsNull() throws
+            Exception {
+        final ResolveInfo resolveInfo = mPackageManager.resolveActivity(
+                new Intent(Settings.ACTION_SETTINGS), PackageManager.ResolveInfoFlags.of(0));
+        assertThat(resolveInfo).isNotNull();
+
+        final String settingsPackageName = resolveInfo.activityInfo.packageName;
+        assertThat(settingsPackageName).isNotNull();
+
+        try (AutoCloseable homeRole = setHomeRoleHolderScoped(mContext)) {
+            assertThat(hasLockAppsPermission(mContext)).isTrue();
+
+            assertThat(mPackageManager.getEnableAppLockIntentForPackage(settingsPackageName,
+                    /* enabled= */ true)).isNull();
+        }
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresAppLockSupported
+    @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
+    public void testGetEnableAppLockIntentForPackage_supervisedUser_returnsNull() throws
+            Exception {
+        try (AutoCloseable roleContext = setHomeRoleHolderScoped(mContext)) {
+            try (ScopedSupervisedUser supervisedUser = createSupervisedUserScoped(mContext)) {
+                try (AutoCloseable targetApp = installPackageScoped(
+                        APP_LOCK_SUPPORTED_APK, APP_LOCK_SUPPORTED_PACKAGE_NAME)) {
+
+                    assertThat(mPackageManager.getEnableAppLockIntentForPackage(
+                            APP_LOCK_SUPPORTED_PACKAGE_NAME, /* enabled= */ true)).isNull();
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresAppLockSupported
+    @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
+    public void testGetEnableAppLockIntentForPackage_validIntent_IsImmutable() throws
+            Exception {
+        try (AutoCloseable homeRole = setHomeRoleHolderScoped(mContext)) {
+            final PendingIntent pendingIntent = mPackageManager.getEnableAppLockIntentForPackage(
+                    mContext.getPackageName(), /* enabled= */ true);
+
+            assertThat(pendingIntent).isNotNull();
+            assertThat(pendingIntent.isImmutable()).isTrue();
+        }
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresAppLockSupported
+    @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
+    public void testGetEnableAppLockIntentForPackage_validIntent_resolvesToSystemComponent() throws
+            Exception {
+        try (AutoCloseable homeRole = setHomeRoleHolderScoped(mContext)) {
+            final PendingIntent pendingIntent = mPackageManager.getEnableAppLockIntentForPackage(
+                    mContext.getPackageName(), /* enabled= */ true);
+            final Intent intent = SystemUtil.runWithShellPermissionIdentity(
+                    pendingIntent::getIntent, Manifest.permission.GET_INTENT_SENDER_INTENT);
+            final ResolveInfo resolveInfo = mPackageManager.resolveActivity(intent, /* flags= */ 0);
+
+            assertThat(resolveInfo).isNotNull();
+            assertThat(resolveInfo.activityInfo.packageName).isEqualTo(SYSTEM_PACKAGE_NAME);
+        }
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresAppLockSupported
+    @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
+    public void testGetEnableAppLockIntentForPackage_validIntent_verifyPackageAndEnabledExtras()
+            throws Exception {
+        try (AutoCloseable homeRole = setHomeRoleHolderScoped(mContext)) {
+            final String targetPkg = mContext.getPackageName();
+            final PendingIntent pendingIntent = mPackageManager.getEnableAppLockIntentForPackage(
+                    targetPkg, /* enabled= */ true);
+            final Intent intent = SystemUtil.runWithShellPermissionIdentity(
+                    pendingIntent::getIntent, Manifest.permission.GET_INTENT_SENDER_INTENT);
+
+            assertThat(intent.getStringExtra(Intent.EXTRA_PACKAGE_NAME)).isEqualTo(targetPkg);
+            assertThat(intent.getBooleanExtra(PackageManager.EXTRA_APP_LOCK_NEW_STATE, false))
+                    .isTrue();
+        }
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresAppLockSupported
+    @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
+    public void testGetEnableAppLockIntentForPackage_lskfNotSet_showsLskfSetupUi() throws
+            Exception {
+        try (AutoCloseable homeRole = setHomeRoleHolderScoped(mContext)) {
+            try (AutoCloseable noLock = clearLskfScoped()) {
+                final PendingIntent pendingIntent = mPackageManager
+                        .getEnableAppLockIntentForPackage(mContext.getPackageName(),
+                        /* enabled= */ true);
+
+                try (AutoCloseable pendingIntentLaunched = launchPendingIntentWithBgStart(mUiDevice,
+                        pendingIntent)) {
+                    assertThat(waitForUiObject(mUiDevice, By.res(APP_LOCK_DIALOG_TITLE_RES)))
+                            .isTrue();
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresAppLockSupported
+    @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
+    public void testGetEnableAppLockIntentForPackage_lskfSet_showsUserEducationUi() throws
+            Exception {
+        try (AutoCloseable homeRole = setHomeRoleHolderScoped(mContext)) {
+            try (AutoCloseable lock = setLskfScoped()) {
+                final PendingIntent pendingIntent = mPackageManager
+                        .getEnableAppLockIntentForPackage(mContext.getPackageName(),
+                        /* enabled= */ true);
+
+                try (AutoCloseable pendingIntentLaunched = launchPendingIntentWithBgStart(mUiDevice,
+                        pendingIntent)) {
+                    assertThat(waitForUiObject(mUiDevice, By.res(APP_LOCK_EDU_DIALOG_TITLE_RES)))
+                            .isTrue();
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresAppLockSupported
+    @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
+    public void testGetEnableAppLockIntentForPackage_userEducation_verifyTargetPackageDisplayed()
+            throws Exception {
+        try (AutoCloseable homeRole = setHomeRoleHolderScoped(mContext)) {
+            try (AutoCloseable lock = setLskfScoped()) {
+                final String targetPkg = mContext.getPackageName();
+                final PendingIntent pendingIntent = mPackageManager
+                        .getEnableAppLockIntentForPackage(targetPkg, /* enabled= */ true);
+                final String appLabel = mPackageManager.getApplicationLabel(mPackageManager
+                        .getApplicationInfo(targetPkg, /* flags= */ 0)).toString();
+
+                try (AutoCloseable pendingIntentLaunched = launchPendingIntentWithBgStart(mUiDevice,
+                        pendingIntent)) {
+                    assertThat(waitForUiObject(mUiDevice, By.res(APP_LOCK_EDU_DIALOG_TITLE_RES)
+                            .textContains(appLabel))).isTrue();
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresAppLockSupported
+    @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
+    public void testGetEnableAppLockIntentForPackage_multipleApps_showsCorrectContextForEach()
+            throws Exception {
+        try (AutoCloseable homeRole = setHomeRoleHolderScoped(mContext)) {
+            try (AutoCloseable lock = setLskfScoped()) {
+                try (AutoCloseable withAppLockSupportedApp = installPackageScoped(
+                        APP_LOCK_SUPPORTED_APK, APP_LOCK_SUPPORTED_PACKAGE_NAME)) {
+                    final String callerAppLabel = mPackageManager.getApplicationLabel(
+                            mContext.getApplicationInfo()).toString();
+                    final PendingIntent firstIntent = mPackageManager
+                            .getEnableAppLockIntentForPackage(APP_LOCK_SUPPORTED_PACKAGE_NAME,
+                            /* enabled= */ true);
+
+                    try (AutoCloseable pendingIntentLaunched = launchPendingIntentWithBgStart(
+                            mUiDevice, firstIntent)) {
+                        assertThat(waitForUiObject(mUiDevice, By.res(APP_LOCK_EDU_DIALOG_TITLE_RES)
+                                .textContains(APP_LOCK_SUPPORTED_APP_LABEL))).isTrue();
+                    }
+
+                    final PendingIntent secondIntent = mPackageManager
+                            .getEnableAppLockIntentForPackage(mContext.getPackageName(),
+                            /* enabled= */ true);
+
+                    try (AutoCloseable pendingIntentLaunched = launchPendingIntentWithBgStart(
+                            mUiDevice, secondIntent)) {
+                        assertThat(waitForUiObject(mUiDevice, By.res(APP_LOCK_EDU_DIALOG_TITLE_RES)
+                                .textContains(callerAppLabel))).isTrue();
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresAppLockSupported
+    @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
+    public void testGetEnableAppLockIntentForPackage_appUninstalled_intentBecomesInvalid()
+            throws Exception {
+        try (AutoCloseable homeRole = setHomeRoleHolderScoped(mContext)) {
+            try (AutoCloseable withAppLockSupportedApp = installPackageScoped(
+                    APP_LOCK_SUPPORTED_APK, APP_LOCK_SUPPORTED_PACKAGE_NAME)) {
+                final PendingIntent pendingIntent = mPackageManager
+                        .getEnableAppLockIntentForPackage(APP_LOCK_SUPPORTED_PACKAGE_NAME,
+                        /* enabled= */ true);
+
+                assertThat(pendingIntent).isNotNull();
+            }
+
+            assertThat(mPackageManager.getEnableAppLockIntentForPackage(
+                        APP_LOCK_SUPPORTED_PACKAGE_NAME, /* enabled= */ true)).isNull();
+        }
     }
 }

@@ -36,8 +36,11 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.android.bedstead.harrier.annotations.BeforeClass
+import com.android.bedstead.nene.TestApis
 import com.android.bedstead.nene.users.UserReference
+import com.android.bedstead.nene.users.UserType
 import com.android.compatibility.common.util.AppOpsUtils
+import com.android.compatibility.common.util.FeatureUtil
 import com.android.compatibility.common.util.SystemUtil
 import com.android.compatibility.common.util.UserHelper
 import java.io.ByteArrayOutputStream
@@ -48,6 +51,7 @@ import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
 import org.junit.After
 import org.junit.Assert
+import org.junit.Assume.assumeFalse
 import org.junit.Before
 
 open class UninstallTestBase {
@@ -60,7 +64,6 @@ open class UninstallTestBase {
         const val RECEIVER_ACTION: String = "android.packageinstaller.emptytestapp.cts.action"
         const val APP_OP_STR: String = "REQUEST_DELETE_PACKAGES"
 
-        const val FIND_OBJECT_TIMEOUT: Long = 1000
         const val TIMEOUT_MS: Long = 30000
 
         lateinit var context: Context
@@ -97,6 +100,17 @@ open class UninstallTestBase {
     @Before
     @Throws(java.lang.Exception::class)
     fun setup() {
+        val isUnsupportedFormFactor = FeatureUtil.isTV() ||
+                FeatureUtil.isWatch() ||
+                FeatureUtil.isAutomotive()
+
+        val isWorkProfile = TestApis.users().instrumented().type().name() == UserType.MANAGED_PROFILE_TYPE_NAME
+
+        assumeFalse(
+            "Skipping test: TV, Wear OS, and Automotive do not support work profiles.",
+            isUnsupportedFormFactor && isWorkProfile
+        )
+
         if (!uiDevice.isScreenOn) {
             uiDevice.wakeUp()
         }
@@ -117,13 +131,18 @@ open class UninstallTestBase {
         context.unregisterReceiver(receiver)
     }
 
+    /**
+     * Wait for the device idle.
+     */
+    fun waitForUiIdle() {
+        // Make sure the application is idle and input windows is up-to-date.
+        instrumentation.uiAutomation.syncInputTransactions()
+        uiDevice.waitForIdle()
+    }
+
     @Throws(Exception::class)
     fun clickInstallerButton() {
-        // Wait for a minimum 2000ms and maximum 10000ms for the UI to become idle.
-        instrumentation.uiAutomation.waitForIdle(
-            (2 * FIND_OBJECT_TIMEOUT),
-            (10 * FIND_OBJECT_TIMEOUT)
-        )
+        waitForUiIdle()
 
         val buttonSelector = By.text(
             Pattern.compile(
@@ -195,7 +214,7 @@ open class UninstallTestBase {
     @JvmOverloads
     @Throws(RemoteException::class)
     fun startUninstall(intent: Intent = getUninstallIntent()) {
-        uiDevice.waitForIdle()
+        waitForUiIdle()
         // wake up the screen
         uiDevice.wakeUp()
         // Key event from UiDevice can be sent to a different display that isn't the target display
@@ -216,13 +235,13 @@ open class UninstallTestBase {
             sendKeyEvent(KeyEvent.KEYCODE_HOME)
         }
         // Wait for device idle
-        uiDevice.waitForIdle()
+        waitForUiIdle()
 
         Log.d(LOG_TAG, "sending uninstall intent (" + intent + ") on user " + context.user)
         context.startActivity(intent)
 
         // wait for device idle
-        uiDevice.waitForIdle()
+        waitForUiIdle()
     }
 
     fun getUninstallIntent(): Intent {

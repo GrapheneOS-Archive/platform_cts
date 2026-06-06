@@ -12,33 +12,23 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "5.1/H-1-11"
+group: GROUP_MEDIA
 name: "Secure Hardware Decoders"
+abbreviated_spec: "Secure support for every HW decoder AVC/HEVC/VP9/AV1"
 description: "Supports various secure hardware decoders"
-test_configs: {
-  key: ""
-  value: {
-    description: "Default test config"
-    proto_field_number: 25
-  }
-}
-measurements: {
-  key: "secure_requirement_satisfied_boolean"
-  value: {
-    description: "Are secure hardware decoders supported"
-    measurement_type: MEASUREMENT_TYPE_BOOL
-    comparison: COMPARISON_EQUAL
-    proto_field_number: 3
-  }
-}
+specification:
+  "MUST support a secure decoder for every hardware AVC, HEVC, VP9 or AV1 "
+  "decoder on the device."
 specs {
   key: 33
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_13
-    specification: "MUST support a secure decoder for every hardware AVC, HEVC, VP9 or AV1 decoder on the device."
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_33
+    required_values {
       key: "secure_requirement_satisfied_boolean"
       value {
         bool_value: true
@@ -49,9 +39,8 @@ specs {
 specs {
   key: 34
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_14
-    specification: "same"
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_34
+    required_values {
       key: "secure_requirement_satisfied_boolean"
       value {
         bool_value: true
@@ -62,9 +51,8 @@ specs {
 specs {
   key: 35
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification: "same"
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_35
+    required_values {
       key: "secure_requirement_satisfied_boolean"
       value {
         bool_value: true
@@ -75,13 +63,28 @@ specs {
 specs {
   key: 37
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification: "same"
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_37
+    required_values {
       key: "secure_requirement_satisfied_boolean"
       value {
         bool_value: true
       }
     }
+  }
+}
+measurements {
+  key: "secure_requirement_satisfied_boolean"
+  value {
+    description: "Are secure hardware decoders supported"
+    measurement_type: MEASUREMENT_TYPE_BOOL
+    comparison: COMPARISON_EQUAL
+    proto_field_number: 3
+  }
+}
+test_configs {
+  key: ""
+  value {
+    description: "Default test config"
+    proto_field_number: 25
   }
 }

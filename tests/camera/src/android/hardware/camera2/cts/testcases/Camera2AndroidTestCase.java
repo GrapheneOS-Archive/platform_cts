@@ -29,10 +29,7 @@ import static android.hardware.camera2.cts.CameraTestUtils.getSupportedVideoSize
 
 import static com.android.ex.camera2.blocking.BlockingStateCallback.STATE_CLOSED;
 
-import static junit.framework.Assert.assertTrue;
-
 import android.content.Context;
-import android.content.pm.PackageManager;
 import android.graphics.ColorSpace;
 import android.graphics.Rect;
 import android.hardware.camera2.CameraCaptureSession;
@@ -192,8 +189,12 @@ public class Camera2AndroidTestCase extends Camera2ParameterizedTestCase {
         // If external camera is supported, verify that it is connected as part of the camera Ids
         // under test. If the external camera is not connected, an exception will be thrown to
         // prevent bypassing CTS testing for external camera
-        CameraTestUtils.verifyExternalCameraConnected(mCameraManager.getCameraIdListNoLazy(),
-                mContext.getPackageManager(), mCameraManager);
+        if (!isSkipExternalCameraCheck()) {
+            CameraTestUtils.verifyExternalCameraConnected(
+                    mCameraManager.getCameraIdListNoLazy(),
+                    mContext.getPackageManager(),
+                    mCameraManager);
+        }
 
         return mAllCameraIds;
     }

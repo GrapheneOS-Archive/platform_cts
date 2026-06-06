@@ -15,84 +15,51 @@
  */
 package com.android.cts.devicepolicy.user;
 
-import static com.android.tradefed.device.UserInfo.USER_SYSTEM;
 
-import com.android.compatibility.common.util.UserUtil;
+import com.android.compatibility.common.util.BaseSwitchFullUserTargetPreparer;
 import com.android.ddmlib.Log.LogLevel;
 import com.android.tradefed.device.DeviceNotAvailableException;
-import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.invoker.TestInformation;
 import com.android.tradefed.log.LogUtil.CLog;
-import com.android.tradefed.targetprep.BaseTargetPreparer;
 import com.android.tradefed.targetprep.BuildError;
+import com.android.tradefed.targetprep.SwitchUserTargetPreparer;
 import com.android.tradefed.targetprep.TargetSetupError;
 
-import com.google.common.base.Preconditions;
 import com.google.errorprone.annotations.FormatMethod;
 import com.google.errorprone.annotations.FormatString;
 
-import java.util.Arrays;
-import java.util.function.Supplier;
+import java.util.concurrent.atomic.AtomicReference;
 
 import javax.annotation.Nullable;
 
 /**
- * Class responsible for "predicting" which users should be used for DevicePolicy purposes.
+ * Convenience {@link SwitchUserTargetPreparer} that provides a {@link UsersOracle} singleton.
  *
- * <p>In other words, it defines which user should be something (like the device owner), but doesn't
- * set it
- *
- * <p><b>NOTE:</b> callers <b>MUST</b> include {@link DevicePolicyUsersTargetPreparer} in their
- * {@code AndroidTest.xml}.
+ * <p><b>NOTE:</b> callers <b>MUST</b> include a {@code DevicePolicyUsersPreparer} in their {@code
+ * AndroidTest.xml} before calling {@link #getUsersOracleInstance(TestInformation)}.
  */
-public final class DevicePolicyUsersPreparer extends BaseTargetPreparer {
+public final class DevicePolicyUsersPreparer extends BaseSwitchFullUserTargetPreparer {
 
-    private static @Nullable UsersOracle sOracle;
+    private static final AtomicReference<UsersOracle> sOracle = new AtomicReference<>();
 
     @Override
     public void setUp(TestInformation testInformation)
             throws TargetSetupError, BuildError, DeviceNotAvailableException {
-        sOracle = new UsersOracle(testInformation.getDevice());
-        try {
-            // Log what it will return...
-            logAndDisplay(
-                    "preview: getInitialCurrentUserId()=%s, getDeviceOwnerUserId()=%s, "
-                            + "getProfileParentUserIds()=%s",
-                    safeToString(DevicePolicyUsersPreparer::getInitialCurrentUserId),
-                    safeToString(DevicePolicyUsersPreparer::getDeviceOwnerUserId),
-                    safeIntArrayToString(DevicePolicyUsersPreparer::getProfileParentUserIds));
-        } catch (Exception e) {
-            // ... but don't fail
-            CLog.e("Failed to log initial state: %s", e);
+        super.setUp(testInformation);
+        var oracle = sOracle.get();
+        if (oracle != null) {
+            CLog.w("setUp(): sOracle already set (%s)", oracle);
+            return;
         }
+        createAndSetUsersOracleInstance("setUp()", testInformation);
     }
 
     @Override
     public void tearDown(TestInformation testInformation, Throwable e)
             throws DeviceNotAvailableException {
-        sOracle = null;
-    }
-
-    /** Gets the id of the current user when the test module started. */
-    public static int getInitialCurrentUserId() {
-        return getOracle().mInitialCurrentUserId;
-    }
-
-    /**
-     * Gets the id of the user that *should* be used by tests to set the device's {@code
-     * DeviceOwner}.
-     *
-     * <p>Notice the *should* - it doesn't return which user is the *actual* {@code DeviceOwner}.
-     */
-    public static int getDeviceOwnerUserId() {
-        return getOracle().getDeviceOwnerUserId();
-    }
-
-    /**
-     * Gets the ids of any user that *could* be used as parent of profiles (created by the test).
-     */
-    public static int[] getProfileParentUserIds() {
-        return getOracle().getProfileParentUserIds();
+        CLog.d("tearDown(): resetting sOracle (%s)", sOracle.get());
+        sOracle.set(null);
+        super.tearDown(testInformation, e);
     }
 
     @FormatMethod
@@ -100,82 +67,33 @@ public final class DevicePolicyUsersPreparer extends BaseTargetPreparer {
         CLog.logAndDisplay(LogLevel.INFO, msgFmt, msgArgs);
     }
 
-    private static String safeToString(Supplier<Object> supplier) {
-        try {
-            return supplier.get().toString();
-        } catch (Exception e) {
-            return e.getMessage();
+    /**
+     * Gets the {@link UsersOracle} singleton.
+     *
+     * @return singleton created on {@code setUp()}, or a new one if {@code setUp()} was not called
+     *     (or if it {@code #tearDown()} was called afterwards).
+     */
+    public static UsersOracle getUsersOracleInstance(TestInformation testInformation)
+            throws DeviceNotAvailableException {
+        var oracle = sOracle.get();
+        if (oracle != null) {
+            return oracle;
         }
+        return createAndSetUsersOracleInstance("getUsersOracleInstance()", testInformation);
     }
 
-    private static String safeIntArrayToString(Supplier<int[]> supplier) {
-        try {
-            return Arrays.toString(supplier.get());
-        } catch (Exception e) {
-            return e.getMessage();
+    private static UsersOracle createAndSetUsersOracleInstance(
+            String method, TestInformation testInformation) throws DeviceNotAvailableException {
+        var newOracle = UsersOracle.createInstance(testInformation);
+        if (sOracle.compareAndSet(null, newOracle)) {
+            logAndDisplay("%s: set sOracle (%s)", method, newOracle);
+            return newOracle;
         }
-    }
-
-    private static UsersOracle getOracle() {
-        Preconditions.checkState(
-                sOracle != null,
-                "Not initialized yet - did you include "
-                        + "DevicePolicyUsersTargetPreparer in your AndroidTest.xml?");
-        return sOracle;
-    }
-
-    private static final class UsersOracle {
-
-        private final boolean mIsHsum;
-        private final int mInitialCurrentUserId;
-        private final @Nullable Integer mMainUserId;
-        private final boolean mSupportsProfilesForAll;
-
-        private UsersOracle(ITestDevice device) throws DeviceNotAvailableException {
-            mIsHsum = device.isHeadlessSystemUserMode();
-            mInitialCurrentUserId = device.getCurrentUser();
-            mMainUserId = device.getMainUserId();
-            mSupportsProfilesForAll = new UserUtil(device).isProfilesOnNonMainUserSupported();
-            logAndDisplay(
-                    "UsersOracle: isHsum=%b, initialCurrentUser=%d, mainUserId=%s, "
-                            + "supportsProfilesForAll=%b",
-                    mIsHsum, mInitialCurrentUserId, mMainUserId, mSupportsProfilesForAll);
-        }
-
-        private int getDeviceOwnerUserId() {
-            if (!mIsHsum) {
-                return USER_SYSTEM;
-            }
-
-            // TODO(b/435271558): return the current user once that's supported by DPMS
-            Preconditions.checkState(mMainUserId != null, "Cannot set DO on mainless-user device");
-
-            return mMainUserId;
-        }
-
-        private int[] getProfileParentUserIds() {
-            if (!mIsHsum) {
-                // TODO(b/374832167): in theory we don't need this check - the logic below should
-                // apply
-                // to non-HSUM devices as well as it checks for mSupportsProfilesForAll - but given
-                // that the whole point of this class is to support HSUM device, it would be safer
-                // (to
-                // avoid potential breakages) to simplify its logic for non-HSUM devices
-                return new int[] {USER_SYSTEM};
-            }
-
-            // TODO(b/374832167): we could add all full users, but given that no test is currently
-            // setting profiles in more than one user (and mostly likely tests that do so would be
-            // added on CtsDevicePolicyTestCases), we're just retuning one user.
-            return new int[] {mainOrCurrentUserId()};
-        }
-
-        private int mainOrCurrentUserId() {
-            if (mMainUserId != null) {
-                return mMainUserId;
-            }
-            Preconditions.checkState(mSupportsProfilesForAll, "device does not have main user");
-            return mInitialCurrentUserId;
-        }
+        var existingOracle = sOracle.get();
+        // Not a big deal, but better log it..
+        CLog.w(
+                "%s: sOracle (%s) was set by another thread in parallel after a new one (%s) was "
+                        + "created; returning that one instead");
+        return existingOracle;
     }
 }

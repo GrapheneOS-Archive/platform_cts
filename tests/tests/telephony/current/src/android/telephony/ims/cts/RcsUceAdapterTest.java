@@ -32,13 +32,12 @@ import static android.telephony.ims.stub.RcsCapabilityExchangeImplBase.COMMAND_C
 import static android.telephony.ims.stub.RcsCapabilityExchangeImplBase.COMMAND_CODE_SERVICE_UNAVAILABLE;
 import static android.telephony.ims.stub.RcsCapabilityExchangeImplBase.COMMAND_CODE_SERVICE_UNKNOWN;
 
-import static junit.framework.Assert.assertTrue;
-
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import android.content.BroadcastReceiver;
@@ -263,8 +262,10 @@ public class RcsUceAdapterTest {
         ResolveInfo info = packageManager.resolveActivity(
                 new Intent(ImsRcsManager.ACTION_SHOW_CAPABILITY_DISCOVERY_OPT_IN),
                 PackageManager.MATCH_DEFAULT_ONLY);
-        assertNotNull(ImsRcsManager.ACTION_SHOW_CAPABILITY_DISCOVERY_OPT_IN
-                + " Intent action must be handled by an appropriate settings application.", info);
+        assertNotNull(
+                "ACTION_SHOW_CAPABILITY_DISCOVERY_OPT_IN must be handled"
+                        + " Intent action must be handled by an appropriate settings application.",
+                info);
         assertNotEquals(ImsRcsManager.ACTION_SHOW_CAPABILITY_DISCOVERY_OPT_IN
                 + " activity intent filter must have a > 0 priority.", 0, info.priority);
     }
@@ -277,14 +278,17 @@ public class RcsUceAdapterTest {
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter adapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("RcsUceAdapter can not be null!", adapter);
+        assertNotNull("RcsUceAdapter should not be null", adapter);
 
         Boolean isEnabled = null;
         try {
-            isEnabled = ShellIdentityUtils.invokeThrowableMethodWithShellPermissions(
-                    adapter, RcsUceAdapter::isUceSettingEnabled, ImsException.class,
-                    "android.permission.READ_PHONE_STATE");
-            assertNotNull(isEnabled);
+            isEnabled =
+                    ShellIdentityUtils.invokeThrowableMethodWithShellPermissions(
+                            adapter,
+                            RcsUceAdapter::isUceSettingEnabled,
+                            ImsException.class,
+                            "android.permission.READ_PHONE_STATE");
+            assertNotNull("isUceSettingEnabled should not return null", isEnabled);
 
             // Ensure the ContentObserver gets the correct callback based on the change.
             LinkedBlockingQueue<Uri> queue = new LinkedBlockingQueue<>(1);
@@ -294,20 +298,25 @@ public class RcsUceAdapterTest {
                     adapter, a -> a.setUceSettingEnabled(!userSetIsEnabled), ImsException.class,
                     "android.permission.MODIFY_PHONE_STATE");
             Uri result = queue.poll(ImsUtils.TEST_TIMEOUT_MS, TimeUnit.MILLISECONDS);
-            assertNotNull(result);
+            assertNotNull("Timed out waiting for UCE setting change", result);
             assertTrue("Unexpected URI, should only receive URIs with prefix " + LISTENER_URI,
                     result.isPathPrefixMatch(LISTENER_URI));
             // Verify the subId associated with the Observer is correct.
             List<String> pathSegments = result.getPathSegments();
             String subId = pathSegments.get(pathSegments.size() - 1);
-            assertEquals("Subscription ID contained in ContentObserver URI doesn't match the "
+            assertEquals(
+                    "Subscription ID contained in ContentObserver URI doesn't match the "
                             + "subscription that has changed.",
-                    String.valueOf(sTestSub), subId);
+                    String.valueOf(sTestSub),
+                    subId);
 
-            Boolean setResult = ShellIdentityUtils.invokeThrowableMethodWithShellPermissions(
-                    adapter, RcsUceAdapter::isUceSettingEnabled, ImsException.class,
-                    "android.permission.READ_PHONE_STATE");
-            assertNotNull(setResult);
+            Boolean setResult =
+                    ShellIdentityUtils.invokeThrowableMethodWithShellPermissions(
+                            adapter,
+                            RcsUceAdapter::isUceSettingEnabled,
+                            ImsException.class,
+                            "android.permission.READ_PHONE_STATE");
+            assertNotNull("isUceSettingEnabled should not return null after set", setResult);
             assertEquals("Incorrect setting!", !userSetIsEnabled, setResult);
         } catch (ImsException e) {
             if (e.getCode() != ImsException.CODE_ERROR_UNSUPPORTED_OPERATION) {
@@ -332,7 +341,7 @@ public class RcsUceAdapterTest {
         }
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter uceAdapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("UCE adapter should not be null!", uceAdapter);
+        assertNotNull("UCE adapter should not be null", uceAdapter);
         Collection<Uri> numbers = new ArrayList<>(1);
         numbers.add(sTestNumberUri);
 
@@ -639,7 +648,7 @@ public class RcsUceAdapterTest {
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter uceAdapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("UCE adapter should not be null!", uceAdapter);
+        assertNotNull("UCE adapter should not be null", uceAdapter);
 
         // Connect to the TestImsService
         setupTestImsService(uceAdapter, true, true, false);
@@ -734,7 +743,7 @@ public class RcsUceAdapterTest {
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter uceAdapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("UCE adapter should not be null!", uceAdapter);
+        assertNotNull("UCE adapter should not be null", uceAdapter);
 
         // Connect to the TestImsService
         setupTestImsService(uceAdapter, true, true, false);
@@ -797,7 +806,7 @@ public class RcsUceAdapterTest {
         // Verify the URIs in original and retry request.
         assertEquals(contacts.size(), retryUri.size());
         for (Uri uri : retryUri) {
-            assertTrue(contacts.contains(uri));
+            assertTrue("retryUri should contain " + uri, contacts.contains(uri));
         }
 
         overrideCarrierConfig(null);
@@ -810,7 +819,7 @@ public class RcsUceAdapterTest {
         }
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter uceAdapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("UCE adapter should not be null!", uceAdapter);
+        assertNotNull("UCE adapter should not be null", uceAdapter);
 
         // Connect to the ImsService
         setupTestImsService(uceAdapter, true, true /* presence cap */, false /* options */);
@@ -1026,7 +1035,7 @@ public class RcsUceAdapterTest {
         }
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter uceAdapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("UCE adapter should not be null!", uceAdapter);
+        assertNotNull("UCE adapter should not be null", uceAdapter);
 
         // Remove the test contact capabilities
         removeTestContactFromEab();
@@ -1190,11 +1199,11 @@ public class RcsUceAdapterTest {
     }
 
     /**
-     * Tests the case when contact1 has had a successful network query, but a query for contact2
-     * has resulted in the carrier network not responding with a NOTIFY. If contact1 caps are
-     * queried again, the query to the cache for contact1 should not be blocked in a queue behind
-     * the pending network query. Eventually, request for contact2 will timeout with onTimeout
-     * response from vendor, which will result in ERROR_REQUEST_TIMEOUT result back to app.
+     * Tests the case when contact1 has had a successful network query, but a query for contact2 has
+     * resulted in the carrier network not responding with a NOTIFY. If contact1 caps are queried
+     * again, the query to the cache for contact1 should not be blocked in a queue behind the
+     * pending network query. Eventually, request for contact2 will timeout with onTimeout response
+     * from vendor, which will result in ERROR_REQUEST_TIMEOUT result back to app.
      */
     @Test
     public void testCacheQuerySuccessWhenNetworkBlocked() throws Exception {
@@ -1203,7 +1212,7 @@ public class RcsUceAdapterTest {
         }
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter uceAdapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("UCE adapter should not be null!", uceAdapter);
+        assertNotNull("UCE adapter should not be null", uceAdapter);
 
         // Remove the test contact capabilities
         removeTestContactFromEab();
@@ -1316,7 +1325,7 @@ public class RcsUceAdapterTest {
         }
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter uceAdapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("UCE adapter should not be null!", uceAdapter);
+        assertNotNull("UCE adapter should not be null", uceAdapter);
 
         // Remove the test contact capabilities
         removeTestContactFromEab();
@@ -1416,7 +1425,7 @@ public class RcsUceAdapterTest {
         }
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter uceAdapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("UCE adapter should not be null!", uceAdapter);
+        assertNotNull("UCE adapter should not be null", uceAdapter);
 
         // Remove the test contact capabilities
         removeTestContactFromEab();
@@ -1572,7 +1581,7 @@ public class RcsUceAdapterTest {
         }
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter uceAdapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("UCE adapter should not be null!", uceAdapter);
+        assertNotNull("UCE adapter should not be null", uceAdapter);
 
         // Remove the test contact capabilities
         removeTestContactFromEab();
@@ -1699,7 +1708,7 @@ public class RcsUceAdapterTest {
         }
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter uceAdapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("UCE adapter should not be null!", uceAdapter);
+        assertNotNull("UCE adapter should not be null", uceAdapter);
 
         // Remove the test contact capabilities
         removeTestContactFromEab();
@@ -1835,7 +1844,7 @@ public class RcsUceAdapterTest {
         }
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter uceAdapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("UCE adapter should not be null!", uceAdapter);
+        assertNotNull("UCE adapter should not be null", uceAdapter);
 
         // Remove the test contact capabilities
         removeTestContactFromEab();
@@ -1945,7 +1954,7 @@ public class RcsUceAdapterTest {
         }
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter uceAdapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("UCE adapter should not be null!", uceAdapter);
+        assertNotNull("UCE adapter should not be null", uceAdapter);
 
         // Remove the test contact capabilities
         removeTestContactFromEab();
@@ -2000,7 +2009,7 @@ public class RcsUceAdapterTest {
         }
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter uceAdapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("UCE adapter should not be null!", uceAdapter);
+        assertNotNull("UCE adapter should not be null", uceAdapter);
 
         // Remove the test contact capabilities
         removeTestContactFromEab();
@@ -2067,7 +2076,7 @@ public class RcsUceAdapterTest {
         }
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter uceAdapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("UCE adapter should not be null!", uceAdapter);
+        assertNotNull("UCE adapter should not be null", uceAdapter);
 
         // Remove the test contact capabilities
         removeTestContactFromEab();
@@ -2142,7 +2151,7 @@ public class RcsUceAdapterTest {
                 if (sipCode == sipCodeForbidden) {
                     assertEquals(0L, retryAfterMillis);
                 } else if (sipCode == sipCodeBadEvent) {
-                    assertTrue(retryAfterMillis > 0L);
+                    assertTrue("retryAfterMillis should be > 0", retryAfterMillis > 0L);
                 }
             } catch (Exception e) {
                 fail("testForbiddenResponseToCapabilitiesRequest with command error failed: " + e);
@@ -2321,7 +2330,7 @@ public class RcsUceAdapterTest {
         verifyCapabilities(numbers, getCapabilities(capabilityQueue, numbers.size()),
                 SOURCE_TYPE_NETWORK, REQUEST_RESULT_FOUND, contactExpectedMedia);
 
-        assertTrue(waitForResult(completeQueue));
+        assertTrue("The request should be completed", waitForResult(completeQueue));
 
         errorQueue.clear();
         errorRetryQueue.clear();
@@ -2361,7 +2370,7 @@ public class RcsUceAdapterTest {
         }
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter uceAdapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("UCE adapter should not be null!", uceAdapter);
+        assertNotNull("UCE adapter should not be null", uceAdapter);
 
         // Remove the test contact capabilities
         removeTestContactFromEab();
@@ -2461,7 +2470,7 @@ public class RcsUceAdapterTest {
         }
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter uceAdapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("UCE adapter should not be null!", uceAdapter);
+        assertNotNull("UCE adapter should not be null", uceAdapter);
 
         // Remove the test contact capabilities
         removeTestContactFromEab();
@@ -2562,7 +2571,7 @@ public class RcsUceAdapterTest {
         }
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter uceAdapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("UCE adapter should not be null!", uceAdapter);
+        assertNotNull("UCE adapter should not be null", uceAdapter);
 
         // Remove the test contact capabilities
         removeTestContactFromEab();
@@ -2630,7 +2639,7 @@ public class RcsUceAdapterTest {
         }
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter uceAdapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("UCE adapter should not be null!", uceAdapter);
+        assertNotNull("UCE adapter should not be null", uceAdapter);
 
         // Remove the test contact capabilities
         removeTestContactFromEab();
@@ -2810,7 +2819,7 @@ public class RcsUceAdapterTest {
         }
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter uceAdapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("UCE adapter should not be null!", uceAdapter);
+        assertNotNull("UCE adapter should not be null", uceAdapter);
 
         // Remove the test contact capabilities
         removeTestContactFromEab();
@@ -2927,7 +2936,7 @@ public class RcsUceAdapterTest {
         }
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter uceAdapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("UCE adapter should not be null!", uceAdapter);
+        assertNotNull("UCE adapter should not be null", uceAdapter);
 
         // Remove the test contact capabilities
         removeTestContactFromEab();
@@ -2985,7 +2994,9 @@ public class RcsUceAdapterTest {
             verifyCapabilities(numbers, getCapabilities(capabilityQueue, numbers.size()),
                     SOURCE_TYPE_NETWORK, REQUEST_RESULT_NOT_FOUND, contactExpectedMedia);
             // Verity the ImsService received the request.
-            assertTrue(subscribeRequestCount.get() > 0);
+            assertTrue(
+                    "The subscribe request should have been received",
+                    subscribeRequestCount.get() > 0);
         } catch (Exception e) {
             fail("testContactsInThrottlingState with command error failed: " + e);
         } finally {
@@ -3032,7 +3043,9 @@ public class RcsUceAdapterTest {
                     REQUEST_RESULT_NOT_FOUND, contactExpectedMedia.get(sTestNumberUri).first,
                     contactExpectedMedia.get(sTestNumberUri).second);
             // Verity the ImsService received the request.
-            assertTrue(subscribeRequestCount.get() > 0);
+            assertTrue(
+                    "The availability request should have been received",
+                    subscribeRequestCount.get() > 0);
         } catch (Exception e) {
             fail("requestAvailability with command error failed: " + e);
         } finally {
@@ -3077,7 +3090,7 @@ public class RcsUceAdapterTest {
         }
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter uceAdapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("UCE adapter should not be null!", uceAdapter);
+        assertNotNull("UCE adapter should not be null", uceAdapter);
 
         // Remove the test contact capabilities
         removeTestContactFromEab();
@@ -3168,7 +3181,9 @@ public class RcsUceAdapterTest {
             assertEquals(0L, waitForLongResult(errorRetryQueue));
             verifyCapabilities(numbers, getCapabilities(capabilityQueue, numbers.size()),
                     SOURCE_TYPE_NETWORK, REQUEST_RESULT_NOT_FOUND, contactExpectedMedia);
-            assertTrue(subscribeRequestCount.get() > 0);
+            assertTrue(
+                    "The subscribe request should have been received",
+                    subscribeRequestCount.get() > 0);
         } catch (Exception e) {
             fail("testRequestResultInconclusive with command error failed: " + e);
         } finally {
@@ -3249,7 +3264,7 @@ public class RcsUceAdapterTest {
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter uceAdapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("UCE adapter should not be null!", uceAdapter);
+        assertNotNull("UCE adapter should not be null", uceAdapter);
 
         // Prepare the test contact and the callback
         Collection<Uri> numbers = new ArrayList<>(1);
@@ -3292,18 +3307,23 @@ public class RcsUceAdapterTest {
         overrideCarrierConfig(bundle);
 
         // Verify the sip information with 200 OK response.
-        capabilityExchangeImpl.setSubscribeOperation((uris, cb) -> {
-            cb.onNetworkResponse(new SipDetails.Builder(SipDetails.METHOD_SUBSCRIBE)
-                    .setCSeq(1).setSipResponseCode(200, "OK").setCallId("TestCallId").build());
-            cb.onTerminated("", 0L);
-        });
+        capabilityExchangeImpl.setSubscribeOperation(
+                (uris, cb) -> {
+                    cb.onNetworkResponse(
+                            new SipDetails.Builder(SipDetails.METHOD_SUBSCRIBE)
+                                    .setCSeq(1)
+                                    .setSipResponseCode(200, "OK")
+                                    .setCallId("TestCallId")
+                                    .build());
+                    cb.onTerminated("", 0L);
+                });
 
         requestCapabilities(uceAdapter, numbers, callback);
 
         Optional<SipDetails> receivedDetails = waitForResult(completeQueue);
         SipDetails receivedInfo = receivedDetails.orElse(null);
 
-        assertNotNull(receivedInfo);
+        assertNotNull("SipDetails should not be null on success", receivedInfo);
         assertEquals(SipDetails.METHOD_SUBSCRIBE, receivedInfo.getMethod());
         assertEquals(1, receivedInfo.getCSeq());
         assertEquals(200, receivedInfo.getResponseCode());
@@ -3317,7 +3337,7 @@ public class RcsUceAdapterTest {
 
         receivedDetails = waitForResult(completeQueue);
         receivedInfo = receivedDetails.orElse(null);
-        assertNotNull(receivedInfo);
+        assertNotNull("SipDetails should not be null on success", receivedInfo);
         assertEquals(SipDetails.METHOD_SUBSCRIBE, receivedInfo.getMethod());
         assertEquals(1, receivedInfo.getCSeq());
         assertEquals(200, receivedInfo.getResponseCode());
@@ -3328,18 +3348,22 @@ public class RcsUceAdapterTest {
         removeTestContactFromEab();
 
         // Verify the sip information with 404 NOT FOUND response.
-        capabilityExchangeImpl.setSubscribeOperation((uris, cb) -> {
-            cb.onNetworkResponse(new SipDetails.Builder(SipDetails.METHOD_SUBSCRIBE)
-                    .setCSeq(2).setSipResponseCode(404, "NOT FOUND")
-                    .setCallId("TestCallId1").build());
-        });
+        capabilityExchangeImpl.setSubscribeOperation(
+                (uris, cb) -> {
+                    cb.onNetworkResponse(
+                            new SipDetails.Builder(SipDetails.METHOD_SUBSCRIBE)
+                                    .setCSeq(2)
+                                    .setSipResponseCode(404, "NOT FOUND")
+                                    .setCallId("TestCallId1")
+                                    .build());
+                });
 
         requestCapabilities(uceAdapter, numbers, callback);
 
         receivedDetails = waitForResult(completeQueue);
         receivedInfo = receivedDetails.orElse(null);
 
-        assertNotNull(receivedInfo);
+        assertNotNull("SipDetails should not be null on success", receivedInfo);
         assertEquals(SipDetails.METHOD_SUBSCRIBE, receivedInfo.getMethod());
         assertEquals(2, receivedInfo.getCSeq());
         assertEquals(404, receivedInfo.getResponseCode());
@@ -3354,7 +3378,7 @@ public class RcsUceAdapterTest {
         receivedDetails = waitForResult(completeQueue);
         receivedInfo = receivedDetails.orElse(null);
 
-        assertNotNull(receivedInfo);
+        assertNotNull("SipDetails should not be null on success", receivedInfo);
         assertEquals(SipDetails.METHOD_SUBSCRIBE, receivedInfo.getMethod());
         assertEquals(2, receivedInfo.getCSeq());
         assertEquals(404, receivedInfo.getResponseCode());
@@ -3365,18 +3389,22 @@ public class RcsUceAdapterTest {
         removeTestContactFromEab();
 
         // Verify the sip information with failure response except 404 NOT FOUND.
-        capabilityExchangeImpl.setSubscribeOperation((uris, cb) -> {
-            cb.onNetworkResponse(new SipDetails.Builder(SipDetails.METHOD_SUBSCRIBE)
-                    .setCSeq(3).setSipResponseCode(500, "Internal Server Error")
-                    .setCallId("TestCallId2").build());
-        });
+        capabilityExchangeImpl.setSubscribeOperation(
+                (uris, cb) -> {
+                    cb.onNetworkResponse(
+                            new SipDetails.Builder(SipDetails.METHOD_SUBSCRIBE)
+                                    .setCSeq(3)
+                                    .setSipResponseCode(500, "Internal Server Error")
+                                    .setCallId("TestCallId2")
+                                    .build());
+                });
 
         requestCapabilities(uceAdapter, numbers, callback);
 
         receivedDetails = waitForResult(errorQueue);
         receivedInfo = receivedDetails.orElse(null);
 
-        assertNotNull(receivedInfo);
+        assertNotNull("SipDetails should not be null on error", receivedInfo);
         assertEquals(SipDetails.METHOD_SUBSCRIBE, receivedInfo.getMethod());
         assertEquals(3, receivedInfo.getCSeq());
         assertEquals(500, receivedInfo.getResponseCode());
@@ -3387,16 +3415,17 @@ public class RcsUceAdapterTest {
         errorQueue.clear();
 
         // Verify the sip information when error for a request
-        capabilityExchangeImpl.setSubscribeOperation((uris, cb) -> {
-            cb.onCommandError(COMMAND_CODE_SERVICE_UNKNOWN);
-        });
+        capabilityExchangeImpl.setSubscribeOperation(
+                (uris, cb) -> {
+                    cb.onCommandError(COMMAND_CODE_SERVICE_UNKNOWN);
+                });
 
         requestCapabilities(uceAdapter, numbers, callback);
 
         receivedDetails = waitForResult(errorQueue);
         receivedInfo = receivedDetails.orElse(null);
 
-        assertNull(receivedInfo);
+        assertNull("SipDetails should be null for command error", receivedInfo);
         errorQueue.clear();
         removeUceRequestDisallowedStatus();
         overrideCarrierConfig(null);
@@ -3410,7 +3439,7 @@ public class RcsUceAdapterTest {
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         RcsUceAdapter uceAdapter = imsManager.getImsRcsManager(sTestSub).getUceAdapter();
-        assertNotNull("UCE adapter should not be null!", uceAdapter);
+        assertNotNull("UCE adapter should not be null", uceAdapter);
 
         // Prepare the test contact and the callback
         Collection<Uri> numbers = new ArrayList<>(1);
@@ -3458,7 +3487,7 @@ public class RcsUceAdapterTest {
         requestCapabilities(uceAdapter, numbers, callback);
 
         SipDetails receivedInfo = waitForResult(completeQueue);
-        assertNotNull(receivedInfo);
+        assertNotNull("SipDetails should not be null on success", receivedInfo);
         assertEquals(SipDetails.METHOD_SUBSCRIBE, receivedInfo.getMethod());
         assertEquals(200, receivedInfo.getResponseCode());
         assertEquals("OK", receivedInfo.getResponsePhrase());
@@ -3472,7 +3501,7 @@ public class RcsUceAdapterTest {
         requestAvailability(uceAdapter, sTestNumberUri, callback);
 
         receivedInfo = waitForResult(completeQueue);
-        assertNotNull(receivedInfo);
+        assertNotNull("SipDetails should not be null on success", receivedInfo);
         assertEquals(SipDetails.METHOD_SUBSCRIBE, receivedInfo.getMethod());
         assertEquals(404, receivedInfo.getResponseCode());
         assertEquals("NOT FOUND", receivedInfo.getResponsePhrase());
@@ -3488,7 +3517,7 @@ public class RcsUceAdapterTest {
         requestCapabilities(uceAdapter, numbers, callback);
 
         receivedInfo = waitForResult(errorQueue);
-        assertNotNull(receivedInfo);
+        assertNotNull("SipDetails should not be null on error", receivedInfo);
         assertEquals(SipDetails.METHOD_SUBSCRIBE, receivedInfo.getMethod());
         assertEquals(500, receivedInfo.getResponseCode());
         assertEquals("Internal Server Error", receivedInfo.getResponsePhrase());
@@ -3661,8 +3690,11 @@ public class RcsUceAdapterTest {
             int expectedResult, List<String> expectedFeatureTags) {
         assertEquals(resultCapList.size(), expectedUriList.size());
 
-        assertTrue(resultCapList.stream().map(capability -> capability.getContactUri())
-                .anyMatch(expectedUriList::contains));
+        assertTrue(
+                "The result capabilities should contain the expected contact URI",
+                resultCapList.stream()
+                        .map(capability -> capability.getContactUri())
+                        .anyMatch(expectedUriList::contains));
 
         resultCapList.stream().map(capability -> capability.getSourceType())
                 .forEach(sourceType -> assertEquals((int) sourceType, (int) expectedSourceType));
@@ -3673,11 +3705,16 @@ public class RcsUceAdapterTest {
         resultCapList.stream().map(capability -> capability.getRequestResult())
                 .forEach(result -> assertEquals((int) result, (int) expectedResult));
 
-        resultCapList.stream().map(capability -> capability.getFeatureTags())
-                .forEach(featureTags -> {
-                    assertEquals((int) featureTags.size(), (int) expectedFeatureTags.size());
-                    assertTrue(featureTags.containsAll(expectedFeatureTags));
-                });
+        resultCapList.stream()
+                .map(capability -> capability.getFeatureTags())
+                .forEach(
+                        featureTags -> {
+                            assertEquals(
+                                    (int) featureTags.size(), (int) expectedFeatureTags.size());
+                            assertTrue(
+                                    "The feature tags should contain all expected tags",
+                                    featureTags.containsAll(expectedFeatureTags));
+                        });
     }
 
     private void registerUceObserver(Consumer<Uri> resultConsumer) {
@@ -3716,10 +3753,13 @@ public class RcsUceAdapterTest {
     }
 
     private void connectTestImsService() throws Exception {
-        assertTrue(sServiceConnector.connectCarrierImsService(new ImsFeatureConfiguration.Builder()
-                .addFeature(sTestSlot, ImsFeature.FEATURE_MMTEL)
-                .addFeature(sTestSlot, ImsFeature.FEATURE_RCS)
-                .build()));
+        assertTrue(
+                "ImsService should be connected",
+                sServiceConnector.connectCarrierImsService(
+                        new ImsFeatureConfiguration.Builder()
+                                .addFeature(sTestSlot, ImsFeature.FEATURE_MMTEL)
+                                .addFeature(sTestSlot, ImsFeature.FEATURE_RCS)
+                                .build()));
 
         // The RcsFeature is created when the ImsService is bound. If it wasn't created, then the
         // Framework did not call it.

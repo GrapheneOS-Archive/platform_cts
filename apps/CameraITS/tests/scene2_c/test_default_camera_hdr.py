@@ -14,6 +14,7 @@
 """Check if the default camera app capture is Ultra HDR or not.
 """
 import logging
+import time
 
 from mobly import test_runner
 
@@ -24,8 +25,10 @@ import its_session_utils
 import ui_interaction_utils
 from snippet_uiautomator import uiautomator
 
+_CLOSE_CAMERA_WAIT_TIME_SEC = 5
 
-class DefaultCapturePerfClassTest(its_base_test.ItsBaseTest):
+
+class DefaultCameraHdrTest(its_base_test.ItsBaseTest):
   """Checks if the default camera capture is Ultra HDR or not.
 
   Test default camera capture is Ultra HDR for VIC performance class as
@@ -45,7 +48,7 @@ class DefaultCapturePerfClassTest(its_base_test.ItsBaseTest):
     super().on_fail(record)
     self.dut.take_screenshot(self.log_path, prefix='on_test_fail')
 
-  def test_default_camera_launch(self):
+  def test_default_camera_hdr(self):
     with its_session_utils.ItsSession(
         device_id=self.dut.serial,
         camera_id=self.camera_id,
@@ -54,6 +57,7 @@ class DefaultCapturePerfClassTest(its_base_test.ItsBaseTest):
       device_id = self.dut.serial
       # Check SKIP conditions
       first_api_level = its_session_utils.get_first_api_level(self.dut.serial)
+      current_user = its_device_utils.get_current_user(device_id)
       camera_properties_utils.skip_unless(
           first_api_level >= its_session_utils.ANDROID15_API_LEVEL and
           cam.is_primary_camera())
@@ -69,6 +73,15 @@ class DefaultCapturePerfClassTest(its_base_test.ItsBaseTest):
       else:
         camera_facing = 'rear'
       logging.debug('Camera facing: %s', camera_facing)
+
+      self.dut.adb.shell(['input', 'keyevent', 'KEYCODE_POWER'])
+      self.dut.adb.shell(['input', 'keyevent', 'KEYCODE_WAKEUP'])
+      # Dismiss keyguard
+      self.dut.adb.shell(['wm', 'dismiss-keyguard'])
+      self.dut.adb.shell(
+          'am start -n com.android.cts.verifier/.CtsVerifierActivity'
+      )
+      time.sleep(_CLOSE_CAMERA_WAIT_TIME_SEC)
       # Get default camera app pkg name
       pkg_name = cam.get_default_camera_pkg()
       logging.debug('Default camera pkg name: %s', pkg_name)
@@ -83,15 +96,22 @@ class DefaultCapturePerfClassTest(its_base_test.ItsBaseTest):
 
       ui_interaction_utils.default_camera_app_dut_setup(device_id, pkg_name)
 
-      # Launch ItsTestActivity
-      its_device_utils.start_its_test_activity(device_id)
+      ui_interaction_utils.force_stop_app(
+          self.dut, its_device_utils.CTS_VERIFIER_PKG
+      )
+      time.sleep(_CLOSE_CAMERA_WAIT_TIME_SEC)
       device_img_path = ui_interaction_utils.launch_and_take_capture(
           self.dut, pkg_name, camera_facing, self.log_path,
           flip_camera=flip_camera)
-      ui_interaction_utils.pull_img_files(
-          device_id, device_img_path, self.log_path)
+      if current_user == its_device_utils.SYSTEM_USER:
+        ui_interaction_utils.pull_img_files(
+            device_id, device_img_path, self.log_path)
 
       # Analyze the captured image
+      logging.debug('device_img_path: %s', device_img_path)
+      its_device_utils.start_its_test_activity(device_id)
+      cam.__init__(device_id=self.dut.serial, camera_id=self.camera_id,
+                   hidden_physical_id=self.hidden_physical_id)
       gainmap_present = cam.check_gain_map_present(device_img_path)
       logging.debug('gainmap_present: %s', gainmap_present)
 
@@ -102,7 +122,7 @@ class DefaultCapturePerfClassTest(its_base_test.ItsBaseTest):
       print(f'has_gainmap:{gainmap_present}')
 
       # Assert gainmap_present if device claims performance class
-      if (cam.is_vic_performance_class and not gainmap_present):
+      if cam.is_vic_performance_class() and gainmap_present == 'false':
         raise AssertionError(f'has_gainmap: {gainmap_present}')
 
 if __name__ == '__main__':

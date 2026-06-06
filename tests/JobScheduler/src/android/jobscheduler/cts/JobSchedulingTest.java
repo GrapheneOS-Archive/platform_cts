@@ -32,6 +32,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import android.annotation.TargetApi;
 import android.app.job.JobInfo;
@@ -42,6 +43,8 @@ import android.jobscheduler.MockJobService.TestEnvironment.Event;
 import android.jobscheduler.cts.jobtestapp.TestJobSchedulerReceiver;
 import android.os.SystemClock;
 import android.os.Temperature;
+import android.os.UserHandle;
+import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -62,6 +65,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -78,11 +82,12 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
     private static final int JOB_ID = JobSchedulingTest.class.hashCode();
     // The maximum number of jobs that can run concurrently.
     private static final int MAX_JOB_CONTEXTS_COUNT = 64;
+    private static final int MAX_JOBS = 150;
 
     @Override
     @After
     public void tearDown() throws Exception {
-        mJobScheduler.cancel(JOB_ID);
+        mJobScheduler.cancelAll();
         SystemUtil.runShellCommand(getInstrumentation(), "cmd jobscheduler reset-schedule-quota");
         BatteryUtils.runDumpsysBatteryReset();
         AppOpsUtils.setOpMode(MY_PACKAGE, OPSTR_RUN_USER_INITIATED_JOBS, MODE_DEFAULT);
@@ -497,19 +502,26 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_GET_PENDING_JOB_REASONS_API)
     public void testPendingJobReasons_noJob() {
         assertThat(mJobScheduler.getPendingJobReasons(JOB_ID))
                 .isEqualTo(new int[] {JobScheduler.PENDING_JOB_REASON_INVALID_JOB_ID});
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_GET_PENDING_JOB_REASONS_HISTORY_API)
     public void testPendingJobReasonsHistory_noJob() {
         assertThrows(
                 "Expected IllegalArgumentException for an invalid job id",
                 IllegalArgumentException.class,
                 () -> mJobScheduler.getPendingJobReasonsHistory(JOB_ID));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_GET_PENDING_JOB_REASON_STATS_API)
+    public void testPendingJobReasonStats_noJob() {
+        assertThrows(
+                "Expected IllegalArgumentException for an invalid job id",
+                IllegalArgumentException.class,
+                () -> mJobScheduler.getPendingJobReasonStats(JOB_ID));
     }
 
     @Test
@@ -527,7 +539,6 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_GET_PENDING_JOB_REASONS_API)
     public void testPendingJobReasons_alreadyRunning() throws Exception {
         JobInfo jobInfo = new JobInfo.Builder(JOB_ID, kJobServiceComponent)
                 .setExpedited(true)
@@ -561,7 +572,6 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
                 .isEqualTo(JobScheduler.PENDING_JOB_REASON_CONSTRAINT_BATTERY_NOT_LOW);
     }
 
-    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_GET_PENDING_JOB_REASONS_API)
     @Test
     public void testPendingJobReasons_batteryNotLow() throws Exception {
         if (!BatteryUtils.hasBattery()) {
@@ -598,7 +608,6 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
                 .isEqualTo(JobScheduler.PENDING_JOB_REASON_CONSTRAINT_CHARGING);
     }
 
-    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_GET_PENDING_JOB_REASONS_API)
     @Test
     public void testPendingJobReasons_charging() throws Exception {
         if (!BatteryUtils.hasBattery()) {
@@ -618,15 +627,14 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
 
     @Test
     public void testPendingJobReason_connectivity() throws Exception {
-        final NetworkingHelper networkingHelper =
-                new NetworkingHelper(getInstrumentation(), getContext());
+        try (NetworkingHelper networkingHelper =
+                new NetworkingHelper(getInstrumentation(), getContext())) {
 
-        if (networkingHelper.hasEthernetConnection()) {
-            // Can't test while there's an active ethernet connection.
-            return;
-        }
+            if (networkingHelper.hasEthernetConnection()) {
+                // Can't test while there's an active ethernet connection.
+                return;
+            }
 
-        try {
             networkingHelper.setAllNetworksEnabled(false);
             JobInfo jobInfo = new JobInfo.Builder(JOB_ID, kJobServiceComponent)
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
@@ -635,23 +643,19 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
             mJobScheduler.schedule(jobInfo);
             assertThat(mJobScheduler.getPendingJobReason(JOB_ID))
                     .isEqualTo(JobScheduler.PENDING_JOB_REASON_CONSTRAINT_CONNECTIVITY);
-        } finally {
-            networkingHelper.tearDown();
         }
     }
 
-    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_GET_PENDING_JOB_REASONS_API)
     @Test
     public void testPendingJobReasons_connectivity() throws Exception {
-        final NetworkingHelper networkingHelper =
-                new NetworkingHelper(getInstrumentation(), getContext());
+        try (NetworkingHelper networkingHelper =
+                new NetworkingHelper(getInstrumentation(), getContext())) {
 
-        if (networkingHelper.hasEthernetConnection()) {
-            // Can't test while there's an active ethernet connection.
-            return;
-        }
+            if (networkingHelper.hasEthernetConnection()) {
+                // Can't test while there's an active ethernet connection.
+                return;
+            }
 
-        try {
             networkingHelper.setAllNetworksEnabled(false);
             JobInfo jobInfo = new JobInfo.Builder(JOB_ID, kJobServiceComponent)
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
@@ -660,8 +664,6 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
 
             assertThat(mJobScheduler.getPendingJobReasons(JOB_ID))
                     .isEqualTo(new int[] {JobScheduler.PENDING_JOB_REASON_CONSTRAINT_CONNECTIVITY});
-        } finally {
-            networkingHelper.tearDown();
         }
     }
 
@@ -678,7 +680,6 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
                 .isEqualTo(JobScheduler.PENDING_JOB_REASON_CONSTRAINT_CONTENT_TRIGGER);
     }
 
-    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_GET_PENDING_JOB_REASONS_API)
     @Test
     public void testPendingJobReasons_contentTrigger() {
         JobInfo jobInfo = new JobInfo.Builder(JOB_ID, kJobServiceComponent)
@@ -703,7 +704,6 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
                 .isEqualTo(JobScheduler.PENDING_JOB_REASON_CONSTRAINT_MINIMUM_LATENCY);
     }
 
-    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_GET_PENDING_JOB_REASONS_API)
     @Test
     public void testPendingJobReasons_minimumLatency() {
         JobInfo jobInfo = new JobInfo.Builder(JOB_ID, kJobServiceComponent)
@@ -729,7 +729,6 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
                 .isEqualTo(JobScheduler.PENDING_JOB_REASON_CONSTRAINT_STORAGE_NOT_LOW);
     }
 
-    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_GET_PENDING_JOB_REASONS_API)
     @Test
     public void testPendingJobReasons_storageNotLow() throws Exception {
         setStorageStateLow(true);
@@ -786,7 +785,6 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
     }
 
     /** Verify that any caching isn't JobScheduler doesn't result in returning invalid reasons. */
-    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_GET_PENDING_JOB_REASONS_API)
     @Test
     public void testPendingJobReasons_reasonCanChange() throws Exception {
         assertThat(mJobScheduler.getPendingJobReasons(JOB_ID))
@@ -825,7 +823,6 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
                 .isEqualTo(new int[] {JobScheduler.PENDING_JOB_REASON_CONSTRAINT_STORAGE_NOT_LOW});
     }
 
-    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_GET_PENDING_JOB_REASONS_API)
     @Test
     public void testPendingJobReasons_idleChargingLatency() throws Exception {
         if (!BatteryUtils.hasBattery()) {
@@ -850,7 +847,6 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
                         });
     }
 
-    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_GET_PENDING_JOB_REASONS_API)
     @Test
     public void testPendingJobReasons_deadlineAndLatency() throws Exception {
         JobInfo jobInfo = new JobInfo.Builder(JOB_ID, kJobServiceComponent)
@@ -867,7 +863,7 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
                         });
     }
 
-    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_GET_PENDING_JOB_REASONS_API)
+    @RequiresFlagsDisabled(android.app.job.Flags.FLAG_ENHANCED_PENDING_AND_STOP_REASONS_API)
     @Test
     public void testPendingJobReasons_thermal() throws Exception {
         try {
@@ -876,14 +872,132 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
             JobInfo jobInfo = new JobInfo.Builder(JOB_ID, kJobServiceComponent).build();
             mJobScheduler.schedule(jobInfo);
 
-            assertThat(mJobScheduler.getPendingJobReasons(JOB_ID))
-                    .isEqualTo(new int[] {JobScheduler.PENDING_JOB_REASON_DEVICE_STATE});
+            SystemUtil.eventually(
+                    () -> {
+                        final int[] reasons = mJobScheduler.getPendingJobReasons(JOB_ID);
+                        assertThat(reasons)
+                                .asList()
+                                .contains(JobScheduler.PENDING_JOB_REASON_DEVICE_STATE);
+                    });
         } finally {
             ThermalUtils.resetThermalStatus();
         }
     }
 
-    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_GET_PENDING_JOB_REASONS_HISTORY_API)
+    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_ENHANCED_PENDING_AND_STOP_REASONS_API)
+    @Test
+    public void testEnhancedPendingJobReasons_thermal() throws Exception {
+        try {
+            ThermalUtils.overrideThermalStatus(Temperature.THROTTLING_CRITICAL);
+
+            JobInfo jobInfo = new JobInfo.Builder(JOB_ID, kJobServiceComponent).build();
+            mJobScheduler.schedule(jobInfo);
+
+            SystemUtil.eventually(
+                    () -> {
+                        final int[] reasons = mJobScheduler.getPendingJobReasons(JOB_ID);
+                        assertThat(reasons)
+                                .asList()
+                                .contains(JobScheduler.PENDING_JOB_REASON_DEVICE_STATE_THERMAL);
+                    });
+        } finally {
+            ThermalUtils.resetThermalStatus();
+        }
+    }
+
+    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_ENHANCED_PENDING_AND_STOP_REASONS_API)
+    @Test
+    public void testPendingJobReason_thermal() throws Exception {
+        try {
+            ThermalUtils.overrideThermalStatus(Temperature.THROTTLING_CRITICAL);
+
+            JobInfo jobInfo = new JobInfo.Builder(JOB_ID, kJobServiceComponent).build();
+            mJobScheduler.schedule(jobInfo);
+
+            SystemUtil.eventually(
+                    () -> {
+                        final int reason = mJobScheduler.getPendingJobReason(JOB_ID);
+                        assertThat(reason)
+                                .isEqualTo(JobScheduler.PENDING_JOB_REASON_DEVICE_STATE_THERMAL);
+                    });
+        } finally {
+            ThermalUtils.resetThermalStatus();
+        }
+    }
+
+    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_ENHANCED_PENDING_AND_STOP_REASONS_API)
+    @Test
+    public void testPendingJobReason_BatterySaver() throws Exception {
+        assumeTestAppNotCarrierPrivileged(TEST_APP_PACKAGE);
+
+        try (TestAppInterface testAppInterface = new TestAppInterface(getContext(), JOB_ID)) {
+            BatteryUtils.assumeBatterySaverFeature();
+
+            try {
+                makeTestPackageIdle();
+
+                setBatteryState(false, 20);
+                BatteryUtils.enableBatterySaver(true);
+
+                testAppInterface.scheduleJob(false, JobInfo.NETWORK_TYPE_NONE, false);
+
+                assertThat(
+                                testAppInterface.awaitJobScheduleResult(
+                                        DEFAULT_WAIT_TIMEOUT_MS, JobScheduler.RESULT_SUCCESS))
+                        .isTrue();
+
+                SystemUtil.eventually(
+                        () -> {
+                            testAppInterface.requestPendingJobReasons(JOB_ID);
+                            final int[] reasons = testAppInterface.getPendingJobReasons(JOB_ID);
+                            assertThat(reasons)
+                                    .asList()
+                                    .contains(
+                                            JobScheduler
+                                                    .PENDING_JOB_REASON_DEVICE_STATE_BATTERY_SAVER);
+                        });
+            } finally {
+                makeTestPackageActive();
+                BatteryUtils.resetBatterySaver();
+            }
+        }
+    }
+
+    @RequiresFlagsDisabled(android.app.job.Flags.FLAG_ENHANCED_PENDING_AND_STOP_REASONS_API)
+    @Test
+    public void testDisabledFlagPendingJobReason_BatterySaver() throws Exception {
+        assumeTestAppNotCarrierPrivileged(TEST_APP_PACKAGE);
+
+        try (TestAppInterface testAppInterface = new TestAppInterface(getContext(), JOB_ID)) {
+            BatteryUtils.assumeBatterySaverFeature();
+            try {
+                makeTestPackageIdle();
+
+                setBatteryState(false, 20);
+                BatteryUtils.enableBatterySaver(true);
+
+                testAppInterface.scheduleJob(false, JobInfo.NETWORK_TYPE_NONE, false);
+
+                assertThat(
+                                testAppInterface.awaitJobScheduleResult(
+                                        DEFAULT_WAIT_TIMEOUT_MS, JobScheduler.RESULT_SUCCESS))
+                        .isTrue();
+
+                SystemUtil.eventually(
+                        () -> {
+                            testAppInterface.requestPendingJobReasons(JOB_ID);
+                            final int[] reasons = testAppInterface.getPendingJobReasons(JOB_ID);
+                            assertThat(reasons)
+                                    .asList()
+                                    .contains(JobScheduler.PENDING_JOB_REASON_DEVICE_STATE);
+                        });
+            } finally {
+                makeTestPackageActive();
+                BatteryUtils.resetBatterySaver();
+            }
+        }
+    }
+
     @Test
     public void testPendingJobReasonsHistory_updatesCorrectly() throws Exception {
         if (!BatteryUtils.hasBattery()) {
@@ -923,7 +1037,6 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
         }
     }
 
-    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_GET_PENDING_JOB_REASONS_HISTORY_API)
     @Test
     public void testPendingJobReasonsHistory_trimsToSize() throws Exception {
         if (!BatteryUtils.hasBattery()) {
@@ -950,6 +1063,37 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
         List<PendingJobReasonsInfo> newReasons = mJobScheduler.getPendingJobReasonsHistory(JOB_ID);
         assertThat(newReasons.size()).isGreaterThan(initialSize);
         assertThat(newReasons).hasSize(10);
+    }
+
+    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_GET_PENDING_JOB_REASON_STATS_API)
+    @Test
+    public void testPendingJobReasonStats() throws Exception {
+        if (!BatteryUtils.hasBattery()) {
+            // Can't test while the device doesn't have battery
+            return;
+        }
+        setBatteryState(false, 100);
+
+        JobInfo jobInfo =
+                new JobInfo.Builder(JOB_ID, kJobServiceComponent)
+                        .setMinimumLatency(HOUR_IN_MILLIS)
+                        .setRequiresCharging(true)
+                        .build();
+        mJobScheduler.schedule(jobInfo);
+        long enqueueTime = SystemClock.elapsedRealtime();
+
+        Map<Integer, Duration> stats = mJobScheduler.getPendingJobReasonStats(JOB_ID);
+        assertThat(stats).isNotNull();
+        assertTrue(stats.containsKey(JobScheduler.PENDING_JOB_REASON_CONSTRAINT_CHARGING));
+
+        // Set the constraint met time before changing the constraint for some assertion buffer.
+        long constraintMet = SystemClock.elapsedRealtime();
+        setBatteryState(true, 100); // trigger a constraint change
+
+        Map<Integer, Duration> newStats = mJobScheduler.getPendingJobReasonStats(JOB_ID);
+        assertTrue(newStats.containsKey(JobScheduler.PENDING_JOB_REASON_CONSTRAINT_CHARGING));
+        assertThat(newStats.get(JobScheduler.PENDING_JOB_REASON_CONSTRAINT_CHARGING))
+                .isAtLeast(Duration.ofMillis(constraintMet - enqueueTime));
     }
 
     @Test
@@ -982,7 +1126,6 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
         // assertEquals(JobScheduler.RESULT_FAILURE, mJobScheduler.schedule(ji));
     }
 
-    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_ADD_TYPE_INFO_TO_WAKELOCK_TAG)
     @Test
     public void testJobWakelockTag() throws Exception {
         // Regular job
@@ -1031,10 +1174,39 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
 
     private String getJobWakelockTag() throws Exception {
         return SystemUtil.runShellCommand(
-                        "cmd jobscheduler get-job-wakelock-tag --user cur "
+                        "cmd jobscheduler get-job-wakelock-tag --user "
+                                + UserHandle.myUserId() + " "
                                 + kJobServiceComponent.getPackageName()
                                 + " "
                                 + JOB_ID)
                 .trim();
+    }
+
+    @Test
+    public void testSchedule_jobCountLimit() {
+        for (int i = 0; i <= MAX_JOBS; ++i) {
+            JobInfo job = new JobInfo.Builder(JOB_ID + i, kJobServiceComponent)
+                    .setMinimumLatency(HOUR_IN_MILLIS)
+                    .build();
+            assertThat(mJobScheduler.schedule(job)).isEqualTo(JobScheduler.RESULT_SUCCESS);
+        }
+
+        //TODO(b/439876823): Fix one-off error when checking maxJobs in JobSchedulerService.
+        JobInfo extraJob = new JobInfo.Builder(JOB_ID + MAX_JOBS + 1, kJobServiceComponent)
+                .setMinimumLatency(HOUR_IN_MILLIS)
+                .build();
+        assertThrows(IllegalStateException.class, () -> mJobScheduler.schedule(extraJob));
+    }
+
+    private void makeTestPackageIdle() throws Exception {
+        UiDevice.getInstance(getInstrumentation())
+                .executeShellCommand("am make-uid-idle --user " + UserHandle.myUserId() + " "
+                        + TEST_APP_PACKAGE);
+    }
+
+    private void makeTestPackageActive() throws Exception {
+        UiDevice.getInstance(getInstrumentation())
+                .executeShellCommand("am make-uid-active --user " + UserHandle.myUserId() + " "
+                        + TEST_APP_PACKAGE);
     }
 }

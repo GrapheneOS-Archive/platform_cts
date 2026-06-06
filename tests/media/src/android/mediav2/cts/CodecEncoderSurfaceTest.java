@@ -22,13 +22,12 @@ import static android.mediav2.common.cts.CodecTestBase.BOARD_SDK_IS_AT_LEAST_T;
 import static android.mediav2.common.cts.CodecTestBase.FIRST_SDK_IS_AT_LEAST_T;
 import static android.mediav2.common.cts.CodecTestBase.IS_AT_LEAST_B;
 import static android.mediav2.common.cts.CodecTestBase.checkFormatSupport;
+import static android.mediav2.common.cts.MuxerUtils.getMuxerFormatsListForMediaType;
 import static android.mediav2.common.cts.MuxerUtils.getTempFilePath;
 
 import static com.android.media.extractor.flags.Flags.extractorMp4EnableApv;
 
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
-import static org.junit.Assume.assumeFalse;
 
 import android.media.MediaFormat;
 import android.mediav2.common.cts.CodecEncoderSurfaceTestBase;
@@ -37,6 +36,7 @@ import android.mediav2.common.cts.CodecTestBase;
 import android.mediav2.common.cts.CodecTestBase.SupportClass;
 import android.mediav2.common.cts.EncoderConfigParams;
 import android.mediav2.common.cts.OutputManager;
+import android.util.Log;
 
 import androidx.test.filters.LargeTest;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -199,16 +199,13 @@ public class CodecEncoderSurfaceTest extends CodecEncoderSurfaceTestBase {
     @LargeTest
     @Test(timeout = CodecTestBase.PER_TEST_TIMEOUT_LARGE_TEST_MS)
     public void testSimpleEncodeFromSurface() throws IOException, InterruptedException {
-        boolean muxOutput = true;
-        if (mEncMediaType.equals(MediaFormat.MIMETYPE_VIDEO_AV1) && CodecTestBase.IS_BEFORE_U) {
-            muxOutput = false;
-        }
+        boolean muxOutput = getMuxerFormatsListForMediaType(mEncMediaType).length > 0;
         OutputManager ref = new OutputManager();
         OutputManager test = new OutputManager(ref.getSharedErrorLogs());
         boolean[] boolStates = {true, false};
         int count = 0;
         String tmpPath = null;
-        boolean saveToMem = false; /* TODO(b/149027258) */
+        boolean saveToMem = true;
         for (boolean isAsync : boolStates) {
             if (count == 0) {
                 tmpPath = getTempFilePath(mEncCfgParams.mInputBitDepth > 8 ? "10bit" : "");
@@ -216,12 +213,9 @@ public class CodecEncoderSurfaceTest extends CodecEncoderSurfaceTestBase {
             }
             encodeToMemory(isAsync, false, saveToMem, (count == 0 ? ref : test), muxOutput,
                     tmpPath, mFrameLimit);
-            // TODO:(b/149027258) Remove false once output is validated across runs
-            if (false) {
-                if (count != 0 && !ref.equals(test)) {
-                    fail("Encoder output is not consistent across runs \n" + mTestConfig + mTestEnv
-                            + test.getErrMsg());
-                }
+            if (count != 0 && !ref.equals(test)) {
+                Log.e(LOG_TAG, "Encoder output is not consistent across runs\n"
+                        + test.getErrMsg() + mTestConfig + mTestEnv);
             }
             count++;
         }
@@ -239,8 +233,8 @@ public class CodecEncoderSurfaceTest extends CodecEncoderSurfaceTestBase {
 
     private native boolean nativeTestSimpleEncode(String encoder, String decoder, String mediaType,
             String testFile, String testFileMediaType, String muxFile, int colorFormat,
-            boolean usePersistentSurface, String cfgParams, String separator, StringBuilder retMsg,
-            int frameLimit);
+            boolean isOutputToneMapped, boolean usePersistentSurface, String cfgParams,
+            String separator, StringBuilder retMsg, int frameLimit);
 
     /**
      * Test is similar to {@link #testSimpleEncodeFromSurface()} but uses ndk api
@@ -252,8 +246,6 @@ public class CodecEncoderSurfaceTest extends CodecEncoderSurfaceTestBase {
     @LargeTest
     @Test(timeout = CodecTestBase.PER_TEST_TIMEOUT_LARGE_TEST_MS)
     public void testSimpleEncodeFromSurfaceNative() throws IOException, InterruptedException {
-        // TODO(b/281661171) Update native tests to encode for tone mapped output
-        assumeFalse("tone mapping tests are skipped in native mode", mIsOutputToneMapped);
         String tmpPath = null;
         if (!mEncMediaType.equals(MediaFormat.MIMETYPE_VIDEO_AV1) || CodecTestBase.IS_AT_LEAST_U) {
             tmpPath = getTempFilePath(mEncCfgParams.mInputBitDepth > 8 ? "10bit" : "");
@@ -261,11 +253,11 @@ public class CodecEncoderSurfaceTest extends CodecEncoderSurfaceTestBase {
         }
         int colorFormat = mDecoderFormat.getInteger(MediaFormat.KEY_COLOR_FORMAT, -1);
         boolean isPass = nativeTestSimpleEncode(mEncoderName, mDecoderName, mEncMediaType,
-                mTestFile, mTestFileMediaType, tmpPath, colorFormat, mUsePersistentSurface,
-                EncoderConfigParams.serializeMediaFormat(mEncoderFormat),
+                mTestFile, mTestFileMediaType, tmpPath, colorFormat, mIsOutputToneMapped,
+                mUsePersistentSurface, EncoderConfigParams.serializeMediaFormat(mEncoderFormat),
                 EncoderConfigParams.TOKEN_SEPARATOR, mTestConfig, mFrameLimit);
         assertTrue(mTestConfig.toString(), isPass);
-        if (tmpPath != null) {
+        if (tmpPath != null && !mIsOutputToneMapped) {
             // HDR support introduced with T, with pieces in both system+vendor
             if (mEncCfgParams.mInputBitDepth > 8) {
                 if (!FIRST_SDK_IS_AT_LEAST_T) return;

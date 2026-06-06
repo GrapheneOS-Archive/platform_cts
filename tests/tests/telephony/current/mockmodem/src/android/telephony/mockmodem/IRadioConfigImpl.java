@@ -34,6 +34,7 @@ import android.os.Message;
 import android.os.RemoteException;
 import android.text.TextUtils;
 import android.util.Log;
+import android.os.SystemProperties;
 
 public class IRadioConfigImpl extends IRadioConfig.Stub {
     private static final String TAG = "MRCFG";
@@ -44,7 +45,7 @@ public class IRadioConfigImpl extends IRadioConfig.Stub {
     private MockModemConfigInterface mMockModemConfigInterface;
     private final Object mCacheUpdateMutex;
     private final Handler mHandler;
-    private int mSubId;
+    private int mLogicalSlotIndex;
     private String mTag;
 
     // ***** Events
@@ -61,7 +62,18 @@ public class IRadioConfigImpl extends IRadioConfig.Stub {
     private int[] mEnabledLogicalSlots = {};
     private SimTypeInfo[] mSimTypeInfos;
 
+    // TODO(b/477553823): Decouple MockModem slot configuration from physical hardware
+    // properties. Currently relies on ro.telephony.sim_slots.count to initialize slot number.
+    // Future work should allow explicit configuration independent of the underlying device.
+    // This system property is set to 1 for eSIM-only devices.
+    // For other devices, the value is not set (returning default -1).
+    private static final int NUM_SLOTS_PROPERTY = SystemProperties.getInt(
+        "ro.telephony.sim_slots.count", -1);
+    private static final boolean IS_ESIM_ONLY_DEVICE = NUM_SLOTS_PROPERTY == 1;
+
     MockCentralizedNetworkAgent mMockCentralizedNetworkAgent;
+
+    private boolean mRebootModemCalled = false; // Flag to track if rebootModem was called
 
     public IRadioConfigImpl(
             MockModemService service, MockModemConfigInterface configInterface,
@@ -71,24 +83,32 @@ public class IRadioConfigImpl extends IRadioConfig.Stub {
 
         this.mService = service;
         mMockModemConfigInterface = configInterface;
-        mSlotNum = mService.getNumPhysicalSlots();
+        if (IS_ESIM_ONLY_DEVICE) {
+            mSlotNum = 1;
+            Log.i(mTag, "ro.telephony.sim_slots.count is 1, reporting single slot.");
+        } else {
+            mSlotNum = mService.getNumPhysicalSlots();
+            Log.i(mTag,
+                "ro.telephony.sim_slots.count is " + NUM_SLOTS_PROPERTY + ", reporting " + mSlotNum
+                    + " slots.");
+        }
         mSimSlotStatus = new SimSlotStatus[mSlotNum];
         mCacheUpdateMutex = new Object();
         mHandler = new IRadioConfigHandler();
-        mSubId = instanceId;
+        mLogicalSlotIndex = instanceId;
         mMockCentralizedNetworkAgent = centralizedNetworkAgent;
         mSimTypeInfos = new SimTypeInfo[mSlotNum];
 
         // Register events
         mMockModemConfigInterface.registerForNumOfLiveModemChanged(
-                mSubId, mHandler, EVENT_NUM_OF_LIVE_MODEM_CHANGED, null);
+                mLogicalSlotIndex, mHandler, EVENT_NUM_OF_LIVE_MODEM_CHANGED, null);
         mMockModemConfigInterface.registerForPhoneCapabilityChanged(
-                mSubId, mHandler, EVENT_PHONE_CAPABILITY_CHANGED, null);
+                mLogicalSlotIndex, mHandler, EVENT_PHONE_CAPABILITY_CHANGED, null);
         mMockModemConfigInterface.registerForSimSlotStatusChanged(
-                mSubId, mHandler, EVENT_SIM_SLOT_STATUS_CHANGED, null);
+                mLogicalSlotIndex, mHandler, EVENT_SIM_SLOT_STATUS_CHANGED, null);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             mMockModemConfigInterface.registerForSimultaneousCallingSupportStatusChanged(
-                    mSubId, mHandler, EVENT_SIMULTANEOUS_CALLING_SUPPORT_CHANGED, null);
+                    mLogicalSlotIndex, mHandler, EVENT_SIMULTANEOUS_CALLING_SUPPORT_CHANGED, null);
         }
     }
 
@@ -334,6 +354,19 @@ public class IRadioConfigImpl extends IRadioConfig.Stub {
         }
     }
 
+    @Override
+    public void rebootModem(int serial) {
+        Log.d(mTag, "rebootModem: serial=" + serial);
+        RadioResponseInfo rsp = mService.makeSolRsp(serial);
+        try {
+            mRadioConfigResponse.rebootModemResponse(rsp);
+            mRebootModemCalled = true; // Set the flag
+            Log.i(mTag, "rebootModem: Simulated modem reboot success");
+        } catch (RemoteException ex) {
+            Log.e(mTag, "Failed to invoke rebootModemResponse from AIDL. Exception: " + ex);
+        }
+    }
+
     public void unsolSimSlotsStatusChanged() {
         Log.d(mTag, "unsolSimSlotsStatusChanged");
         SimSlotStatus[] slotStatus;
@@ -392,5 +425,19 @@ public class IRadioConfigImpl extends IRadioConfig.Stub {
     @Override
     public int getInterfaceVersion() {
         return IRadioConfig.VERSION;
+    }
+
+    /**
+     * Checks if rebootModem has been called.
+     *
+     * @return true if rebootModem was called, false otherwise.
+     */
+    public boolean wasRebootModemCalled() {
+        return mRebootModemCalled;
+    }
+
+    /** Resets the rebootModem called flag. */
+    public void resetRebootModemCalledFlag() {
+        mRebootModemCalled = false;
     }
 }

@@ -9,15 +9,11 @@ android_test_helper_app {
     srcs: [
         "src/**/*.java",
     ],
-    libs: [
-        "telephony-common",
-    ],
+    libs: [],
     static_libs: [
         "compatibility-device-util-axt",
     ],
-    platform_apis: true,
     test_suites: [
-        "cts",
         "general-tests",
     ],
     sdk_version: "test_current",

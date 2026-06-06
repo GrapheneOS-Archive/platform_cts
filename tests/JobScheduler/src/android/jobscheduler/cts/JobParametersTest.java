@@ -16,8 +16,6 @@
 
 package android.jobscheduler.cts;
 
-import static android.app.job.Flags.FLAG_HANDLE_ABANDONED_JOBS;
-
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
@@ -29,9 +27,6 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.os.PersistableBundle;
 import android.os.UserHandle;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
@@ -40,15 +35,13 @@ import com.android.compatibility.common.util.SystemUtil;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /** Tests related to JobParameters objects. */
 @RunWith(AndroidJUnit4.class)
 public class JobParametersTest extends BaseJobSchedulerTest {
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
 
     private static final int JOB_ID = JobParametersTest.class.hashCode();
 
@@ -64,7 +57,9 @@ public class JobParametersTest extends BaseJobSchedulerTest {
     @Override
     @After
     public void tearDown() throws Exception {
-        mNetworkingHelper.tearDown();
+        if (mNetworkingHelper != null) {
+            mNetworkingHelper.tearDown();
+        }
         super.tearDown();
     }
 
@@ -246,7 +241,6 @@ public class JobParametersTest extends BaseJobSchedulerTest {
                 () -> setStorageStateLow(true));
     }
 
-    @RequiresFlagsEnabled(FLAG_HANDLE_ABANDONED_JOBS)
     @Test
     public void testStopReasonAbandonedJob() throws Exception {
         verifyStopReason(

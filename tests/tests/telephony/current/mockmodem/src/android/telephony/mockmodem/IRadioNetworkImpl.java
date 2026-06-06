@@ -16,10 +16,15 @@
 
 package android.telephony.mockmodem;
 
+import static android.hardware.radio.network.NrVopsInfo.EMC_INDICATOR_BOTH_NR_EUTRA_CONNECTED_TO_5GCN;
+import static android.hardware.radio.network.NrVopsInfo.EMF_INDICATOR_BOTH_NR_EUTRA_CONNECTED_TO_5GCN;
+import static android.hardware.radio.network.NrVopsInfo.VOPS_INDICATOR_VOPS_OVER_3GPP;
+
 import android.content.Context;
 import android.hardware.radio.RadioError;
 import android.hardware.radio.RadioIndicationType;
 import android.hardware.radio.RadioResponseInfo;
+import android.hardware.radio.RadioTechnology;
 import android.hardware.radio.network.BarringInfo;
 import android.hardware.radio.network.BarringTypeSpecificInfo;
 import android.hardware.radio.network.CellIdentity;
@@ -29,9 +34,14 @@ import android.hardware.radio.network.EmergencyRegResult;
 import android.hardware.radio.network.IRadioNetwork;
 import android.hardware.radio.network.IRadioNetworkIndication;
 import android.hardware.radio.network.IRadioNetworkResponse;
+import android.hardware.radio.network.NetworkInfo;
 import android.hardware.radio.network.NetworkScanRequest;
+import android.hardware.radio.network.NetworkSecurityEvent;
+import android.hardware.radio.network.PrioritizedNetworkScanRequest;
 import android.hardware.radio.network.RadioAccessSpecifier;
 import android.hardware.radio.network.RegState;
+import android.hardware.radio.network.SatelliteNetworkInfo;
+import android.hardware.radio.network.SatelliteTechnology;
 import android.hardware.radio.network.SecurityAlgorithmUpdate;
 import android.hardware.radio.network.SignalThresholdInfo;
 import android.hardware.radio.sim.CardStatus;
@@ -45,6 +55,10 @@ import android.util.Log;
 import android.util.SparseArray;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 public class IRadioNetworkImpl extends IRadioNetwork.Stub {
     private static final String TAG = "MRNW";
@@ -55,7 +69,7 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
     private MockModemConfigInterface mMockModemConfigInterface;
     private final Object mCacheUpdateMutex;
     private final Handler mHandler;
-    private int mSubId;
+    private int mLogicalSlotIndex;
     private String mTag;
 
     // ***** Events
@@ -76,7 +90,11 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
     @RadioError private int mSatelliteErrorCode = RadioError.NONE;
     private String[] mCarrierPlmnArray = new String[0];
     private String[] mAllSatellitePlmnArray = new String[0];
+    private List<NetworkInfo> mAllowedPlmnNetworkInfoList = new ArrayList<>();
+    private List<NetworkInfo> mDisallowedPlmnNetworkInfoList = new ArrayList<>();
     private boolean mIsSatelliteEnabledForCarrier = false;
+    private int[] mAlertCategories = new int[0];
+    private int mSatelliteTech = SatelliteTechnology.SAT_TECH_NONE;
 
     public IRadioNetworkImpl(
             MockModemService service,
@@ -90,7 +108,7 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
         mMockModemConfigInterface = configInterface;
         mCacheUpdateMutex = new Object();
         mHandler = new IRadioNetworkHandler();
-        mSubId = instanceId;
+        mLogicalSlotIndex = instanceId;
         mServiceState = new MockNetworkService(context);
 
         // Default network type GPRS|EDGE|UMTS|HSDPA|HSUPA|HSPA|LTE|HSPA+|GSM|LTE_CA|NR
@@ -104,10 +122,27 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
         // Null security algorithms are allowed by default
         mNullCipherAndIntegrityEnabled = true;
 
+        mAlertCategories =
+                new int[] {
+                    android.telephony.NetworkSecurityEvent.ALERT_CATEGORY_UNSPECIFIED,
+                    android.telephony.NetworkSecurityEvent.ALERT_CATEGORY_DOWNGRADE,
+                    android.telephony.NetworkSecurityEvent.ALERT_CATEGORY_DOWNGRADE_2G,
+                    android.telephony.NetworkSecurityEvent.ALERT_CATEGORY_DOWNGRADE_3G,
+                    android.telephony.NetworkSecurityEvent.ALERT_CATEGORY_DOWNGRADE_4G,
+                    android.telephony.NetworkSecurityEvent.ALERT_CATEGORY_IMPRISONMENT,
+                    android.telephony.NetworkSecurityEvent.ALERT_CATEGORY_DOS_NETWORK,
+                    android.telephony.NetworkSecurityEvent.ALERT_CATEGORY_ATTRACTIVE_CELL,
+                    android.telephony.NetworkSecurityEvent.ALERT_CATEGORY_JAMMING,
+                    android.telephony.NetworkSecurityEvent.ALERT_CATEGORY_LOCATION_TRACKING,
+                    android.telephony.NetworkSecurityEvent.ALERT_CATEGORY_AUTH_PASSED,
+                    android.telephony.NetworkSecurityEvent.ALERT_CATEGORY_UNAUTH_SMS,
+                    android.telephony.NetworkSecurityEvent.ALERT_CATEGORY_UNAUTH_EMERGENCY_MSG
+                };
+
         mMockModemConfigInterface.registerForRadioStateChanged(
-                mSubId, mHandler, EVENT_RADIO_STATE_CHANGED, null);
+                mLogicalSlotIndex, mHandler, EVENT_RADIO_STATE_CHANGED, null);
         mMockModemConfigInterface.registerForCardStatusChanged(
-                mSubId, mHandler, EVENT_SIM_STATUS_CHANGED, null);
+                mLogicalSlotIndex, mHandler, EVENT_SIM_STATUS_CHANGED, null);
     }
 
     /** Handler class to handle callbacks */
@@ -162,7 +197,7 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
     private void notifyServiceStateChange() {
         Log.d(mTag, "notifyServiceStateChange");
 
-        Handler handler = mMockModemConfigInterface.getMockModemConfigHandler(mSubId);
+        Handler handler = mMockModemConfigInterface.getMockModemConfigHandler(mLogicalSlotIndex);
         Message msg =
                 handler.obtainMessage(
                         MockModemConfigBase.EVENT_SERVICE_STATE_CHANGE, mServiceState);
@@ -186,7 +221,11 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
         } else if (mServiceState.isRoamingCellExisted() && mServiceState.getIsRoamingCamping()) {
             // Update to Roaming state
             mServiceState.updateServiceState(RegState.REG_ROAMING, domainBitmask);
+        } else if (mServiceState.getRegFailCause() == 2000) {
+            // Update to Emergency state
+            mServiceState.updateServiceState(RegState.REG_DENIED_EM, domainBitmask);
         } else if (mServiceState.getRegFailCause() != 0) {
+            // Update to Denied state
             mServiceState.updateServiceState(RegState.REG_DENIED, domainBitmask);
         } else {
             // Update to Searching state
@@ -216,7 +255,7 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
             android.hardware.radio.sim.AppStatus rilAppStatus = cardStatus.applications[i];
             if (rilAppStatus.appState == android.hardware.radio.sim.AppStatus.APP_STATE_READY) {
                 Log.i(mTag, "SIM is ready");
-                simPlmn = mMockModemConfigInterface.getSimInfo(mSubId,
+                simPlmn = mMockModemConfigInterface.getSimInfo(mLogicalSlotIndex,
                         SimInfoChangedResult.SIM_INFO_TYPE_MCC_MNC, mTag);
                 mServiceState.updateSimPlmn(simPlmn);
                 return true;
@@ -259,7 +298,17 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
             // TODO: compare carrierId and sim to decide home or roming
             mServiceState.setRegFailCause(regFailCause);
             mServiceState.setServiceStatus(false, registration);
-            updateNetworkStatus(domainBitmask);
+            mServiceState.setHomeCarrierId(carrierId);
+            if (!registration && regFailCause == 2000) {
+                mServiceState.updateServiceState(
+                        RegState.REG_DENIED_EM,
+                        android.hardware.radio.network.Domain.CS
+                                | android.hardware.radio.network.Domain.PS);
+                unsolNetworkStateChanged();
+                unsolCellInfoList();
+            } else {
+                updateNetworkStatus(domainBitmask);
+            }
         }
 
         return true;
@@ -445,17 +494,32 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
             dataRegResponse.regState =
                     mServiceState.getRegistration(android.hardware.radio.network.Domain.PS);
             dataRegResponse.rat = mServiceState.getRegistrationRat();
-            if (mServiceState.isInService()) {
+            if (mServiceState.isInService() || dataRegResponse.regState == RegState.REG_DENIED_EM) {
                 dataRegResponse.registeredPlmn =
                         mServiceState.getPrimaryCellOperatorInfo().operatorNumeric;
+                dataRegResponse.cellIdentity = mServiceState.getPrimaryCellIdentity();
+            } else {
+                dataRegResponse.registeredPlmn = "";
+                dataRegResponse.cellIdentity = new android.hardware.radio.network.CellIdentity();
+                dataRegResponse.cellIdentity.noinit(true);
             }
-
-            dataRegResponse.cellIdentity = mServiceState.getPrimaryCellIdentity();
         }
 
         // TODO: support accessTechnologySpecificInfo
         dataRegResponse.accessTechnologySpecificInfo =
                 android.hardware.radio.network.AccessTechnologySpecificInfo.noinit(true);
+
+        try {
+            Log.d(TAG, "getDataRegistrationState: mSatelliteTech=" + mSatelliteTech);
+            if ((mServiceState.isInService() || dataRegResponse.regState == RegState.REG_DENIED_EM)
+                    && mSatelliteTech != SatelliteTechnology.SAT_TECH_NONE) {
+                dataRegResponse.accessTechnologySpecificInfo =
+                        getAccessTechnologySpecificInfoForSatellite(
+                                dataRegResponse.rat, mSatelliteTech);
+            }
+        } catch (NoClassDefFoundError | NoSuchFieldError | NoSuchMethodError e) {
+            Log.e(mTag, "Failed to set satelliteTechnology" + e);
+        }
 
         RadioResponseInfo rsp = mService.makeSolRsp(serial);
         try {
@@ -499,13 +563,11 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
         String numeric = "";
 
         synchronized (mCacheUpdateMutex) {
-            if (mServiceState.isInService()) {
-                android.hardware.radio.network.OperatorInfo operatorInfo =
-                        mServiceState.getPrimaryCellOperatorInfo();
-                longName = operatorInfo.alphaLong;
-                shortName = operatorInfo.alphaShort;
-                numeric = operatorInfo.operatorNumeric;
-            }
+            android.hardware.radio.network.OperatorInfo operatorInfo =
+                    mServiceState.getPrimaryCellOperatorInfo();
+            longName = operatorInfo.alphaLong;
+            shortName = operatorInfo.alphaShort;
+            numeric = operatorInfo.operatorNumeric;
         }
         RadioResponseInfo rsp = mService.makeSolRsp(serial);
         try {
@@ -523,8 +585,7 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
                 new android.hardware.radio.network.SignalStrength();
 
         synchronized (mCacheUpdateMutex) {
-            if (mServiceState.getIsHomeCamping()
-                    && mRadioState == MockModemConfigInterface.RADIO_STATE_ON) {
+            if (mRadioState == MockModemConfigInterface.RADIO_STATE_ON) {
                 signalStrength = mServiceState.getSignalStrength();
             }
         }
@@ -582,17 +643,32 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
             voiceRegResponse.regState =
                     mServiceState.getRegistration(android.hardware.radio.network.Domain.CS);
             voiceRegResponse.rat = mServiceState.getRegistrationRat();
-            if (mServiceState.isInService()) {
+            if (mServiceState.isInService()
+                    || voiceRegResponse.regState == RegState.REG_DENIED_EM) {
                 voiceRegResponse.registeredPlmn =
                         mServiceState.getPrimaryCellOperatorInfo().operatorNumeric;
+                voiceRegResponse.cellIdentity = mServiceState.getPrimaryCellIdentity();
+            } else {
+                voiceRegResponse.registeredPlmn = "";
+                voiceRegResponse.cellIdentity = new android.hardware.radio.network.CellIdentity();
+                voiceRegResponse.cellIdentity.noinit(true);
             }
-
-            voiceRegResponse.cellIdentity = mServiceState.getPrimaryCellIdentity();
         }
 
         // TODO: support accessTechnologySpecificInfo
         voiceRegResponse.accessTechnologySpecificInfo =
                 android.hardware.radio.network.AccessTechnologySpecificInfo.noinit(true);
+
+        try {
+            if ((mServiceState.isInService() || voiceRegResponse.regState == RegState.REG_DENIED_EM)
+                    && mSatelliteTech != SatelliteTechnology.SAT_TECH_NONE) {
+                voiceRegResponse.accessTechnologySpecificInfo =
+                        getAccessTechnologySpecificInfoForSatellite(
+                                voiceRegResponse.rat, mSatelliteTech);
+            }
+        } catch (NoClassDefFoundError | NoSuchFieldError | NoSuchMethodError e) {
+            Log.e(mTag, "Failed to set satelliteTechnology" + e);
+        }
 
         RadioResponseInfo rsp = mService.makeSolRsp(serial);
         try {
@@ -732,6 +808,17 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
         } catch (RemoteException ex) {
             Log.e(mTag, "Failed to setLocationUpdates from AIDL. Exception" + ex);
         }
+    }
+
+    /**
+     * Sets the satellite technology and notifies the framework about the network state change.
+     *
+     * @param satelliteTechnology The new satellite technology to set.
+     */
+    public void setSatelliteTechnology(int satelliteTechnology) {
+        mSatelliteTech = satelliteTechnology;
+        Log.d(mTag, "setSatelliteTechnology: " + mSatelliteTech);
+        unsolNetworkStateChanged();
     }
 
     @Override
@@ -1130,6 +1217,107 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
     }
 
     @Override
+    public void setSatelliteNetworkInfo(int serial, SatelliteNetworkInfo satelliteNetworkInfo)
+            throws RemoteException {
+        Log.d(TAG, "setSatelliteNetworkInfo: mErrorCode=" + mSatelliteErrorCode);
+
+        RadioResponseInfo rsp;
+        if (mSatelliteErrorCode != RadioError.NONE) {
+            rsp = mService.makeSolRsp(serial, mSatelliteErrorCode);
+        } else {
+            rsp = mService.makeSolRsp(serial, RadioError.NONE);
+
+            if (satelliteNetworkInfo.allowedPlmns != null) {
+                mAllowedPlmnNetworkInfoList =
+                        new ArrayList<>(Arrays.asList(satelliteNetworkInfo.allowedPlmns));
+            } else {
+                mAllowedPlmnNetworkInfoList.clear();
+            }
+
+            if (satelliteNetworkInfo.disallowedPlmns != null) {
+                mDisallowedPlmnNetworkInfoList =
+                        new ArrayList<>(Arrays.asList(satelliteNetworkInfo.disallowedPlmns));
+            } else {
+                mDisallowedPlmnNetworkInfoList.clear();
+            }
+
+            Log.d(
+                    TAG,
+                    "setSatelliteNetworkInfo: allowed "
+                            + logNetworkInfo(mAllowedPlmnNetworkInfoList));
+            Log.d(
+                    TAG,
+                    "setSatelliteNetworkInfo: disallowed "
+                            + logNetworkInfo(mDisallowedPlmnNetworkInfoList));
+        }
+
+        try {
+            mRadioNetworkResponse.setSatelliteNetworkInfoResponse(rsp);
+        } catch (RemoteException ex) {
+            Log.e(TAG, "Failed to setSatelliteNetworkInfo from AIDL. Exception " + ex);
+        }
+        mService.onSetSatelliteNetworkInfo();
+    }
+
+    private String logNetworkInfo(
+            List<android.hardware.radio.network.NetworkInfo> networkInfoList) {
+        if (networkInfoList == null) {
+            String msg = "networkInfoList is null";
+            Log.d(TAG, msg);
+            return msg;
+        }
+        StringBuilder sb = new StringBuilder();
+        String header = "networkInfoList (Size: " + networkInfoList.size() + ")";
+        sb.append(header).append("\n");
+        for (int i = 0; i < networkInfoList.size(); i++) {
+            android.hardware.radio.network.NetworkInfo info = networkInfoList.get(i);
+            if (info != null) {
+                sb.append("  [")
+                        .append(i)
+                        .append("]: plmn=")
+                        .append(info.plmn)
+                        .append(", satelliteTechnology=")
+                        .append(info.satelliteTechnology)
+                        .append("\n");
+            }
+        }
+        return sb.toString();
+    }
+
+    @Override
+    public void enablePrioritizedNetworkScan(int serial, PrioritizedNetworkScanRequest scanRequest)
+            throws RemoteException {
+        Log.d(TAG, "enablePrioritizedNetworkScan");
+        RadioResponseInfo rsp = mService.makeSolRsp(serial);
+        try {
+            mRadioNetworkResponse.enablePrioritizedNetworkScanResponse(rsp);
+        } catch (RemoteException ex) {
+            Log.e(TAG, "Failed to enablePrioritizedNetworkScan from AIDL. Exception " + ex);
+        }
+    }
+
+    @Override
+    public void disablePrioritizedNetworkScan(int serial) throws RemoteException {
+        Log.d(TAG, "disablePrioritizedNetworkScan");
+        RadioResponseInfo rsp = mService.makeSolRsp(serial);
+        try {
+            mRadioNetworkResponse.disablePrioritizedNetworkScanResponse(rsp);
+        } catch (RemoteException ex) {
+            Log.e(TAG, "Failed to disablePrioritizedNetworkScan from AIDL. Exception " + ex);
+        }
+    }
+
+    @Override
+    public void getSupportedNetworkAlertCategories(int serial) {
+        RadioResponseInfo rsp = mService.makeSolRsp(serial, RadioError.NONE);
+        try {
+            mRadioNetworkResponse.getSupportedNetworkAlertCategoriesResponse(rsp, mAlertCategories);
+        } catch (RemoteException ex) {
+            Log.e(TAG, "Failed to getSupportedNetworkAlertCategories from AIDL. Exception " + ex);
+        }
+    }
+
+    @Override
     public String getInterfaceHash() {
         return IRadioNetwork.HASH;
     }
@@ -1229,6 +1417,28 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
                 return true;
             } catch (RemoteException ex) {
                 Log.e(mTag, "Failed to invoke barringInfoChanged change from AIDL. Exception" + ex);
+            }
+        } else {
+            Log.e(mTag, "null mRadioNetworkIndication");
+        }
+        return false;
+    }
+
+    public boolean unsolOnNetworkSecurityEvents(
+            java.util.Set<android.telephony.NetworkSecurityEvent> events) {
+        if (mRadioState != MockModemConfigInterface.RADIO_STATE_ON) {
+            Log.d(mTag, "unsolOnNetworkSecurityEvent radio is off");
+            return false;
+        }
+
+        if (mRadioNetworkIndication != null) {
+            NetworkSecurityEvent[] halEvents = convertNetworkSecurityEvent(events);
+            try {
+                mRadioNetworkIndication.onNetworkSecurityEvents(
+                        RadioIndicationType.UNSOLICITED, halEvents);
+                return true;
+            } catch (RemoteException ex) {
+                Log.e(mTag, "Failed to invoke onNetworkSecurityEvents from AIDL. Exception" + ex);
             }
         } else {
             Log.e(mTag, "null mRadioNetworkIndication");
@@ -1385,6 +1595,44 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
         }
     }
 
+    /**
+     * Returns the {@link android.hardware.radio.network.AccessTechnologySpecificInfo} populated
+     * with satellite details for the specified RAT.
+     */
+    private static android.hardware.radio.network.AccessTechnologySpecificInfo
+            getAccessTechnologySpecificInfoForSatellite(int rat, int satelliteTechnology) {
+        Log.d(
+                TAG,
+                "getAccessTechnologySpecificInfoForSatellite: satelliteTechnology="
+                        + satelliteTechnology
+                        + ", rat="
+                        + rat);
+        if (rat == RadioTechnology.NR) {
+            android.hardware.radio.network.NrRegistrationInfo nrInfo =
+                    new android.hardware.radio.network.NrRegistrationInfo();
+            nrInfo.satelliteTechnology = satelliteTechnology;
+            nrInfo.nrVopsInfo = new android.hardware.radio.network.NrVopsInfo();
+            nrInfo.nrVopsInfo.vopsSupported = VOPS_INDICATOR_VOPS_OVER_3GPP;
+            nrInfo.nrVopsInfo.emcSupported = EMC_INDICATOR_BOTH_NR_EUTRA_CONNECTED_TO_5GCN;
+            nrInfo.nrVopsInfo.emfSupported = EMF_INDICATOR_BOTH_NR_EUTRA_CONNECTED_TO_5GCN;
+            return android.hardware.radio.network.AccessTechnologySpecificInfo.nrInfo(nrInfo);
+        } else if (rat == RadioTechnology.LTE) {
+            android.hardware.radio.network.EutranRegistrationInfo eutranInfo =
+                    new android.hardware.radio.network.EutranRegistrationInfo();
+            eutranInfo.satelliteTechnology = satelliteTechnology;
+            eutranInfo.lteVopsInfo = new android.hardware.radio.network.LteVopsInfo();
+            eutranInfo.lteVopsInfo.isVopsSupported = true;
+            eutranInfo.lteVopsInfo.isEmcBearerSupported = true;
+            // Default values are false if not set, which implies 5G NSA is not supported.
+            eutranInfo.nrIndicators = new android.hardware.radio.network.NrIndicators();
+            return android.hardware.radio.network.AccessTechnologySpecificInfo.eutranInfo(
+                    eutranInfo);
+        } else {
+            // Set as noinit if the RAT is neither NR nor LTE.
+            return android.hardware.radio.network.AccessTechnologySpecificInfo.noinit(true);
+        }
+    }
+
     private BarringInfo[] convertBarringInfo(
             SparseArray<android.telephony.BarringInfo.BarringServiceInfo> barringServiceInfos) {
         ArrayList<BarringInfo> halBarringInfo = new ArrayList<>();
@@ -1406,6 +1654,30 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
             }
         }
         return halBarringInfo.toArray(new BarringInfo[0]);
+    }
+
+    private NetworkSecurityEvent[] convertNetworkSecurityEvent(
+            java.util.Set<android.telephony.NetworkSecurityEvent> networkSecurityEvents) {
+        if (networkSecurityEvents == null) {
+            return new NetworkSecurityEvent[0];
+        }
+        Set<NetworkSecurityEvent> halEvents = new HashSet<>();
+        for (android.telephony.NetworkSecurityEvent event : networkSecurityEvents) {
+            if (event != null) {
+                NetworkSecurityEvent halEvent = new NetworkSecurityEvent();
+                halEvent.alertCategory = event.getAlertCategory();
+                halEvent.alertStatus = event.getAlertStatus();
+                halEvent.reasonCodes = event.getReasonCodes();
+                halEvent.cellId = event.getCellId();
+                halEvent.physicalCellId = event.getPhysicalCellId();
+                halEvent.arfcn = event.getArfcn();
+                halEvent.plmn = event.getPlmn();
+                halEvent.rat = event.getRat();
+                halEvent.isEmergency = event.isEmergency();
+                halEvents.add(halEvent);
+            }
+        }
+        return halEvents.toArray(new NetworkSecurityEvent[0]);
     }
 
     /**
@@ -1441,6 +1713,25 @@ public class IRadioNetworkImpl extends IRadioNetwork.Stub {
     public String[] getAllSatellitePlmnArray() {
         Log.d(TAG, "getAllSatellitePlmnArray");
         return mAllSatellitePlmnArray;
+    }
+
+    /** Get the allowed satellite network info list. */
+    public List<NetworkInfo> getAllowedSatelliteNetworkInfoList() {
+        Log.d(mTag, "getAllowedSatelliteNetworkInfoList: " + mAllowedPlmnNetworkInfoList);
+        return mAllowedPlmnNetworkInfoList;
+    }
+
+    /** Get the disallowed satellite network info list. */
+    public List<NetworkInfo> getDisallowedSatelliteNetworkInfoList() {
+        Log.d(mTag, "getDisallowedSatelliteNetworkInfoList: " + mDisallowedPlmnNetworkInfoList);
+        return mDisallowedPlmnNetworkInfoList;
+    }
+
+    /** Clear the allowed and disallowed satellite network info list. */
+    public void clearAllSatelliteNetworkInfoList() {
+        Log.d(mTag, "clearAllSatelliteNetworkInfoList");
+        mDisallowedPlmnNetworkInfoList.clear();
+        mAllowedPlmnNetworkInfoList.clear();
     }
 
     /** Get whether satellite is enabled for carrier. */

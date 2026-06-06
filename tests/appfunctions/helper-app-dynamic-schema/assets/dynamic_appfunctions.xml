@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?><!--
+  ~ Copyright (C) 2025 The Android Open Source Project
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~      http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+
+<appfunctions>
+    <appfunction>
+        <id>contextConcatStrings</id>
+        <scope>global</scope>
+    </appfunction>
+    <appfunction>
+        <id>activityConcatStrings</id>
+        <scope>activity</scope>
+    </appfunction>
+    <appfunction>
+        <id>activityReturnInstanceId</id>
+        <scope>activity</scope>
+    </appfunction>
+    <appfunction>
+        <id>activityDisabledByDefault</id>
+        <enabled_by_default>false</enabled_by_default>
+        <scope>activity</scope>
+    </appfunction>
+    <appfunction>
+        <function_id>contextLongRunning</function_id>
+        <id>contextLongRunning</id>
+        <scope>global</scope>
+    </appfunction>
+    <appfunction>
+        <id>contextOutputInvalidArgument</id>
+        <scope>global</scope>
+    </appfunction>
+    <appfunction>
+        <id>contextThrowUnknownException</id>
+        <scope>global</scope>
+    </appfunction>
+    <appfunction>
+        <id>contextThrowInvalidArgument</id>
+        <scope>global</scope>
+    </appfunction>
+    <appfunction>
+        <id>contextStopProcess</id>
+        <scope>global</scope>
+    </appfunction>
+    <appfunction>
+        <id>contextGetUris</id>
+        <scope>global</scope>
+    </appfunction>
+    <appfunction>
+        <id>appFunctionGlobalScope</id>
+        <scope>global</scope>
+    </appfunction>
+    <appfunction>
+        <id>appFunctionActivityScope</id>
+        <scope>activity</scope>
+    </appfunction>
+    <appfunction>
+        <id>contextCheckAttribution</id>
+        <function_id>contextCheckAttribution</function_id>
+        <scope>global</scope>
+    </appfunction>
+</appfunctions>

@@ -15,48 +15,45 @@
  */
 package android.hardware.input.cts.tests.virtualdevices
 
+import android.annotation.SuppressLint
+import android.hardware.input.InputManager
 import android.hardware.input.VirtualNavigationTouchpad
 import android.hardware.input.VirtualTouchEvent
 import android.hardware.input.cts.virtualcreators.VirtualInputDeviceCreator
 import android.hardware.input.cts.virtualcreators.VirtualInputEventCreator
 import android.os.SystemClock
+import android.platform.test.annotations.RequiresFlagsEnabled
 import android.view.InputDevice
 import android.view.InputEvent
 import android.view.KeyEvent
 import android.view.MotionEvent
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.FlakyTest
+import com.google.common.truth.Truth.assertThat
+import junitparams.JUnitParamsRunner
+import junitparams.Parameters
 import org.junit.Test
 import org.junit.runner.RunWith
 
-@RunWith(AndroidJUnit4::class)
+@SuppressLint("MissingCheckFlagsRule") // TODO: b/463342925 - remove once fixed
+@RunWith(JUnitParamsRunner::class)
 class VirtualNavigationTouchpadTest : VirtualDeviceTestCase() {
     private lateinit var mVirtualNavigationTouchpad: VirtualNavigationTouchpad
 
     override fun onSetUpVirtualInputDevice() {
         mVirtualNavigationTouchpad = VirtualInputDeviceCreator.createAndPrepareNavigationTouchpad(
-            mVirtualDevice, DEVICE_NAME, mVirtualDisplay.display, TOUCHPAD_WIDTH,
+            mVirtualDevice, DEVICE_NAME, mVirtualDisplay.display, null, TOUCHPAD_WIDTH,
             TOUCHPAD_HEIGHT
         ).device
     }
 
     @Test
-    fun sendTouchEvent() {
+    @Parameters(method = "allFinalActions")
+    fun sendTouchEvents_withFinalAction(finalAction: Int) {
         val axisSize = 1f
         val x = 30f
         val y = 30f
-        mVirtualNavigationTouchpad.sendTouchEvent(
-            VirtualTouchEvent.Builder()
-                .setAction(VirtualTouchEvent.ACTION_DOWN)
-                .setPointerId(1)
-                .setX(x)
-                .setY(y)
-                .setPressure(255f)
-                .setMajorAxisSize(axisSize)
-                .setToolType(VirtualTouchEvent.TOOL_TYPE_FINGER)
-                .build()
-        )
-        sendVirtualNavigationTouchEvent(x, y, VirtualTouchEvent.ACTION_UP)
+        sendVirtualNavigationTouchEvent(x, y, VirtualTouchEvent.ACTION_DOWN, axisSize)
+        sendVirtualNavigationTouchEvent(x, y, finalAction, axisSize)
         // Convert the input axis size to its equivalent fraction of the total touchpad size.
         val size = axisSize / (TOUCHPAD_WIDTH - 1f)
 
@@ -70,7 +67,7 @@ class VirtualNavigationTouchpadTest : VirtualDeviceTestCase() {
                     axisSize
                 ),
                 VirtualInputEventCreator.createNavigationTouchpadMotionEvent(
-                    MotionEvent.ACTION_UP,
+                    finalAction,
                     x,
                     y,
                     size,
@@ -78,6 +75,12 @@ class VirtualNavigationTouchpadTest : VirtualDeviceTestCase() {
                 )
             )
         )
+    }
+
+    @Test
+    fun sendTouchEvents_afterCancelledMotion() {
+        sendTouchEvents_withFinalAction(MotionEvent.ACTION_CANCEL)
+        sendTouchEvents_withFinalAction(MotionEvent.ACTION_UP)
     }
 
     @Test
@@ -227,6 +230,19 @@ class VirtualNavigationTouchpadTest : VirtualDeviceTestCase() {
         )
     }
 
+    @Test
+    @RequiresFlagsEnabled(com.android.hardware.input.Flags.FLAG_CREATE_VIRTUAL_KEYBOARD_API)
+    fun hasAssociatedDisplayId() {
+        val inputManager: InputManager =
+            mInstrumentation.context.getSystemService(InputManager::class.java)
+        val navigationTouchpadId: Int = mVirtualNavigationTouchpad.inputDeviceId
+        assertThat(inputManager.inputDeviceIds.asList()).contains(navigationTouchpadId)
+
+        val inputDevice: InputDevice = inputManager.getInputDevice(navigationTouchpadId)!!
+        assertThat(inputDevice.name).isEqualTo(DEVICE_NAME)
+        assertThat(inputDevice.associatedDisplayId).isEqualTo(mVirtualDisplay.display.displayId)
+    }
+
     private fun sendFlingEvents(startX: Float, startY: Float, diffX: Float, diffY: Float) {
         sendContinuousEvents(startX, startY, diffX, diffY, eventTimeGapMs = 7)
     }
@@ -260,15 +276,35 @@ class VirtualNavigationTouchpadTest : VirtualDeviceTestCase() {
         )
     }
 
-    private fun sendVirtualNavigationTouchEvent(x: Float, y: Float, action: Int) {
+    private fun sendVirtualNavigationTouchEvent(
+        x: Float,
+        y: Float,
+        action: Int,
+        majorAxisSize: Float = 1f
+    ) {
         mVirtualNavigationTouchpad.sendTouchEvent(
             VirtualTouchEvent.Builder()
                 .setAction(action)
                 .setPointerId(1)
                 .setX(x)
                 .setY(y)
-                .setPressure(if (action == VirtualTouchEvent.ACTION_UP) 0f else 255f)
-                .setToolType(VirtualTouchEvent.TOOL_TYPE_FINGER)
+                .setPressure(
+                    if (action == VirtualTouchEvent.ACTION_UP ||
+                        action == VirtualTouchEvent.ACTION_CANCEL
+                    ) {
+                        0f
+                    } else {
+                        255f
+                    }
+                )
+                .setMajorAxisSize(majorAxisSize)
+                .setToolType(
+                    if (action == VirtualTouchEvent.ACTION_CANCEL) {
+                        VirtualTouchEvent.TOOL_TYPE_PALM
+                    } else {
+                        VirtualTouchEvent.TOOL_TYPE_FINGER
+                    }
+                )
                 .build()
         )
     }
@@ -279,6 +315,11 @@ class VirtualNavigationTouchpadTest : VirtualDeviceTestCase() {
         event.displayId = mVirtualDisplay.display.displayId
         return event
     }
+
+    private fun allFinalActions(): Array<Int> = arrayOf(
+        MotionEvent.ACTION_UP,
+        MotionEvent.ACTION_CANCEL,
+    )
 
     companion object {
         private const val DEVICE_NAME = "CtsVirtualNavigationTouchpadTestDevice"

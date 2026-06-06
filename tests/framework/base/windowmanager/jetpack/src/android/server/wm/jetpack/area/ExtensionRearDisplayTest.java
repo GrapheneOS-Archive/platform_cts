@@ -16,6 +16,7 @@
 
 package android.server.wm.jetpack.area;
 
+import static android.hardware.devicestate.DeviceState.PROPERTY_FEATURE_REAR_DISPLAY;
 import static android.server.wm.UiDeviceUtils.pressUnlockButton;
 import static android.server.wm.UiDeviceUtils.pressWakeupButton;
 import static android.server.wm.jetpack.utils.WindowAreaComponentUtils.waitAndAssert;
@@ -39,6 +40,7 @@ import android.content.res.Resources;
 import android.hardware.devicestate.DeviceState;
 import android.hardware.devicestate.DeviceStateManager;
 import android.hardware.devicestate.DeviceStateRequest;
+import android.hardware.devicestate.cts.util.DeviceStateManagerTestRule;
 import android.os.PowerManager;
 import android.platform.test.annotations.Presubmit;
 import android.server.wm.DeviceStateUtils;
@@ -123,6 +125,12 @@ public class ExtensionRearDisplayTest extends WindowManagerJetpackTestBase imple
     public final WindowExtensionTestRule mWindowManagerJetpackTestRule =
             new WindowExtensionTestRule(WindowAreaComponent.class);
 
+    @Rule
+    public final DeviceStateManagerTestRule mDeviceStateManagerTestRule =
+            new DeviceStateManagerTestRule();
+
+    private int mRearDisplayState = INVALID_DEVICE_STATE;
+
     @Before
     @Override
     public void setUp() throws Exception {
@@ -132,7 +140,8 @@ public class ExtensionRearDisplayTest extends WindowManagerJetpackTestBase imple
         mSupportedDeviceStates = mDeviceStateManager.getSupportedDeviceStates();
         assumeTrue(mSupportedDeviceStates.size() > 1);
         mRearDisplayAddress = getRearDisplayAddress();
-        assumeTrue(hasRearDisplayState(mSupportedDeviceStates));
+        mRearDisplayState = getRearDisplayState(mSupportedDeviceStates);
+        assumeTrue(mRearDisplayState != INVALID_DEVICE_STATE);
         mDeviceStateManager.registerCallback(Runnable::run, this);
         mWindowAreaComponent.addRearDisplayStatusListener(mStatusListener);
         unlockDeviceIfNeeded();
@@ -147,8 +156,6 @@ public class ExtensionRearDisplayTest extends WindowManagerJetpackTestBase imple
         super.tearDown();
         if (mWindowAreaComponent != null) {
             mWindowAreaComponent.removeRearDisplayStatusListener(mStatusListener);
-            DeviceStateUtils.runWithControlDeviceStatePermission(
-                    () -> mDeviceStateManager.cancelStateRequest());
         }
     }
 
@@ -411,24 +418,25 @@ public class ExtensionRearDisplayTest extends WindowManagerJetpackTestBase imple
      * @return {@code true} if the state is a rear device state.
      */
     private boolean isRearDisplayState(@NonNull DeviceState deviceState) {
-        return deviceState.hasProperty(DeviceState.PROPERTY_FEATURE_REAR_DISPLAY);
+        return deviceState.hasProperty(PROPERTY_FEATURE_REAR_DISPLAY)
+                || (deviceState.getIdentifier() == mRearDisplayState);
     }
 
-    private boolean hasRearDisplayState(@NonNull List<DeviceState> supportedStates) {
+    private int getRearDisplayState(@NonNull List<DeviceState> supportedStates) {
         if (ExtensionsUtil.isExtensionVersionAtLeast(7)) {
             for (DeviceState state : supportedStates) {
-                if (isRearDisplayState(state)) {
-                    return true;
+                if (state.hasProperty(PROPERTY_FEATURE_REAR_DISPLAY)) {
+                    return state.getIdentifier();
                 }
             }
-            return false;
-        } else {
-            int rearDisplayState =
-                    getInstrumentation().getTargetContext().getResources().getInteger(
-                            Resources.getSystem().getIdentifier("config_deviceStateRearDisplay",
-                                    "integer", "android"));
-            return rearDisplayState != INVALID_DEVICE_STATE;
         }
+        return getInstrumentation()
+                .getTargetContext()
+                .getResources()
+                .getInteger(
+                        Resources.getSystem()
+                                .getIdentifier(
+                                        "config_deviceStateRearDisplay", "integer", "android"));
     }
 
     private void resetActivityConfigurationChangeValues(@NonNull TestRearDisplayActivity activity) {

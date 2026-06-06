@@ -16,7 +16,7 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
-android_test {
+android_test_helper_app {
     name: "CtsDeviceDeprecatedSdkApp",
     defaults: ["cts_support_defaults"],
 
@@ -27,10 +27,9 @@ android_test {
         "src/**/*.kt",
     ],
 
-    sdk_version: "16",
+    sdk_version: "23",
 
     test_suites: [
-        "cts",
         "general-tests",
         "sts",
     ],

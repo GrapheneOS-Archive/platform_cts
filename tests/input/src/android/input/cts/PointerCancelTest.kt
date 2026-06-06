@@ -28,6 +28,7 @@ import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.PollingCheck
 import com.android.compatibility.common.util.UserHelper
+import com.android.compatibility.common.util.WindowUtil
 import com.android.cts.input.BlockingQueueEventVerifier
 import com.android.cts.input.CaptureEventActivity
 import com.android.cts.input.inputeventmatchers.withFlags
@@ -63,7 +64,7 @@ class PointerCancelTest {
         activityRule.getScenario().onActivity {
             activity = it
         }
-        PollingCheck.waitFor { activity.hasWindowFocus() }
+        WindowUtil.waitForFocus(activity)
         verifier = activity.verifier
 
         WindowManagerStateHelper().waitForAppTransitionIdleOnDisplay(displayId)
@@ -140,7 +141,6 @@ class PointerCancelTest {
         val layoutParams = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.TYPE_APPLICATION,
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-                        or WindowManager.LayoutParams.FLAG_SPLIT_TOUCH
         )
         layoutParams.x = 0
         layoutParams.y = 0

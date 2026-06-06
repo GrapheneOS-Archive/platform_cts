@@ -58,6 +58,7 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.support.test.uiautomator.UiDevice;
 import android.telephony.TelephonyManager;
+import android.util.Log;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.LargeTest;
@@ -174,14 +175,25 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
         List<WifiConfiguration> savedNetworks = ShellIdentityUtils.invokeWithShellPermissions(
                 () -> sWifiManager.getPrivilegedConfiguredNetworks());
         if (savedNetworks.isEmpty()) {
-            return;
+            Log.e(
+                    TAG,
+                    "SetUpClass: No saved networks found. Please ensure there are enough saved"
+                            + " networks on the devices for testing");
         }
         // Pick any network in range.
 
-        List<WifiConfiguration> networks = TestHelper.findMatchingSavedNetworksWithBssid(
-                sWifiManager, savedNetworks, 2);
+        int numberOfApRequests = 2;
+        List<WifiConfiguration> networks =
+                TestHelper.findMatchingSavedNetworksWithBssid(
+                        sWifiManager, savedNetworks, numberOfApRequests);
         if (!networks.isEmpty()) {
             sTestNetwork = networks.get(0);
+        } else {
+            Log.e(
+                    TAG,
+                    "SetUpClass: No valid test network found. numberOfApRequests="
+                            + numberOfApRequests
+                            + ". Please check test AP setup for issues");
         }
 
         // Disable auto-join on the saved network to prevent auto-connect from
@@ -218,20 +230,15 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
     public void setUp() throws Exception {
         assumeTrue(sShouldRunTest);
         mExecutorService = Executors.newSingleThreadScheduledExecutor();
-
-        // Disconnect current network if any.
         ShellIdentityUtils.invokeWithShellPermissions(
-                () -> sWifiManager.disconnect());
-
+            () -> {
+                sWifiManager.removeAppState(myUid(), sContext.getPackageName());
+                sWifiManager.setWifiEnabled(true);
+                sWifiManager.disconnect();
+        });
         // Wait for Wifi to be disconnected.
-        PollingCheck.check(
-                "Wifi not disconnected",
-                20_000,
-                () -> sWifiManager.getConnectionInfo().getNetworkId() == -1);
-
-        // Clear any existing app state before each test.
-        ShellIdentityUtils.invokeWithShellPermissions(
-                () -> sWifiManager.removeAppState(myUid(), sContext.getPackageName()));
+        PollingCheck.check("Wifi not disconnected", 20_000,
+            () -> sWifiManager.getConnectionInfo().getNetworkId() == -1);
     }
 
     @After
@@ -244,7 +251,10 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
         mExecutorService.shutdownNow();
         // Clear any existing app state after each test.
         ShellIdentityUtils.invokeWithShellPermissions(
-                () -> sWifiManager.removeAppState(myUid(), sContext.getPackageName()));
+                () -> {
+                    sWifiManager.removeAppState(myUid(), sContext.getPackageName());
+                    sWifiManager.setWifiEnabled(false);
+                });
     }
 
     private static final String CA_SUITE_B_RSA3072_CERT_STRING =
@@ -1060,7 +1070,8 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
         validateCommonParams(suggestion, true);
         assertNull(suggestion.getPassphrase());
         assertNull(suggestion.getEnterpriseConfig());
-        assertEquals(passpointConfig.getUniqueId(), suggestion.getPasspointConfig().getUniqueId());
+        assertEquals(passpointConfig.getHomeSp().getFqdn(),
+                suggestion.getPasspointConfig().getHomeSp().getFqdn());
     }
 
     /**
@@ -1107,32 +1118,6 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
     }
 
     /**
-     * Tests {@link android.net.wifi.WifiNetworkSuggestion.Builder} class with unmetered network
-     * will fail.
-     */
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
-    @Test
-    public void testBuilderWithCarrierMergedNetworkWithUnmeteredNetwork() throws Exception {
-        WifiEnterpriseConfig enterpriseConfig = new WifiEnterpriseConfig();
-        enterpriseConfig.setEapMethod(WifiEnterpriseConfig.Eap.TLS);
-        enterpriseConfig.setCaCertificate(CA_SUITE_B_ECDSA_CERT);
-        enterpriseConfig.setClientKeyEntryWithCertificateChain(CLIENT_SUITE_B_ECC_KEY,
-                new X509Certificate[] {CLIENT_SUITE_B_ECDSA_CERT});
-        enterpriseConfig.setAltSubjectMatch("domain.com");
-        try {
-            createBuilderWithCommonParams()
-                    .setWpa3Enterprise192BitModeConfig(enterpriseConfig)
-                    .setCarrierMerged(true)
-                    .setIsMetered(false)
-                    .build();
-        } catch (IllegalStateException e) {
-            return;
-        }
-        fail("Did not receive expected IllegalStateException when tried to build a carrier merged "
-                + "network suggestion with unmetered config");
-    }
-
-    /**
      * Tests {@link android.net.wifi.WifiNetworkSuggestion.Builder} class with non-unicode ssid
      */
     @Test
@@ -1156,9 +1141,9 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
     @Test
     public void testConnectToSuggestionThenRemoveWithImmediateDisconnect() throws Exception {
-        assertNotNull(sTestNetwork);
+        assertNotNull("Setup issue: No valid test network", sTestNetwork);
         WifiNetworkSuggestion suggestion =
-                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetwork(
                         sTestNetwork)
                         .build();
         sNsNetworkCallback = sTestHelper.testConnectionFlowWithSuggestion(
@@ -1187,9 +1172,9 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
                         || packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
                         || packageManager.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE);
         assumeFalse(notPhoneDevice);
-        assertNotNull(sTestNetwork);
+        assertNotNull("Setup issue: No valid test network", sTestNetwork);
         WifiNetworkSuggestion suggestion =
-                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetwork(
                                 sTestNetwork)
                         .build();
         sNsNetworkCallback = sTestHelper.testConnectionFlowWithSuggestion(
@@ -1216,9 +1201,9 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
     @Test
     public void testConnectToRestrictedSuggestion() throws Exception {
-        assertNotNull(sTestNetwork);
+        assertNotNull("Setup issue: No valid test network", sTestNetwork);
         WifiNetworkSuggestion suggestion =
-                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetwork(
                         sTestNetwork)
                         .setRestricted(true)
                         .build();
@@ -1234,9 +1219,9 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
     @Test
     public void testConnectToOemPaidSuggestion() throws Exception {
-        assertNotNull(sTestNetwork);
+        assertNotNull("Setup issue: No valid test network", sTestNetwork);
         WifiNetworkSuggestion suggestion =
-                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetwork(
                         sTestNetwork)
                         .setOemPaid(true)
                         .build();
@@ -1250,9 +1235,9 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
     @Test
     public void testConnectToOemPaidAndOemPrivateSuggestion() throws Exception {
-        assertNotNull(sTestNetwork);
+        assertNotNull("Setup issue: No valid test network", sTestNetwork);
         WifiNetworkSuggestion suggestion =
-                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetwork(
                         sTestNetwork)
                         .setOemPaid(true)
                         .setOemPrivate(true)
@@ -1268,9 +1253,9 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
     @Test
     public void testConnectToOemPrivateSuggestion() throws Exception {
-        assertNotNull(sTestNetwork);
+        assertNotNull("Setup issue: No valid test network", sTestNetwork);
         WifiNetworkSuggestion suggestion =
-                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetwork(
                         sTestNetwork)
                         .setOemPrivate(true)
                         .build();
@@ -1286,9 +1271,9 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
     @Test
     public void testConnectToOemPaidSuggestionFailure() throws Exception {
-        assertNotNull(sTestNetwork);
+        assertNotNull("Setup issue: No valid test network", sTestNetwork);
         WifiNetworkSuggestion suggestion =
-                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetwork(
                         sTestNetwork)
                         .setOemPaid(true)
                         .build();
@@ -1303,9 +1288,9 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
     @Test
     public void testConnectToOemPrivateSuggestionFailure() throws Exception {
-        assertNotNull(sTestNetwork);
+        assertNotNull("Setup issue: No valid test network", sTestNetwork);
         WifiNetworkSuggestion suggestion =
-                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetwork(
                         sTestNetwork)
                         .setOemPrivate(true)
                         .build();
@@ -1320,9 +1305,9 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
     @Test
     public void testConnectSuggestionFailureWithOemPaidNetCapability() throws Exception {
-        assertNotNull(sTestNetwork);
+        assertNotNull("Setup issue: No valid test network", sTestNetwork);
         WifiNetworkSuggestion suggestion =
-                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetwork(
                         sTestNetwork)
                         .build();
         sNsNetworkCallback = sTestHelper.testConnectionFailureFlowWithSuggestion(
@@ -1336,9 +1321,9 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
     @Test
     public void testConnectSuggestionFailureWithOemPrivateNetCapability() throws Exception {
-        assertNotNull(sTestNetwork);
+        assertNotNull("Setup issue: No valid test network", sTestNetwork);
         WifiNetworkSuggestion suggestion =
-                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetwork(
                         sTestNetwork)
                         .build();
         sNsNetworkCallback = sTestHelper.testConnectionFailureFlowWithSuggestion(
@@ -1365,7 +1350,7 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
         // TODO: b/322011012
         assumeTrue("Unable to locate Wi-Fi 7 networks in range.\n", wifi7Network != null);
         WifiNetworkSuggestion suggestion =
-                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetwork(
                         wifi7Network).build();
         assertTrue(suggestion.isWifi7Enabled());
         // Connect with default behavior: Enable Wi-Fi 7
@@ -1377,14 +1362,20 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
     }
 
     /**
-     * Tests {@link WifiNetworkSuggestion.Builder#setWifi7Enabled(boolean)}. Validate disable
-     * Wi-Fi 7.
+     * Tests {@link WifiNetworkSuggestion.Builder#setWifi7Enabled(boolean)}. Validate disable Wi-Fi
+     * 7.
      */
-    @ApiTest(apis = {"android.net.wifi.WifiNetworkSuggestion.Builder#setWifi7Enabled",
-            "android.net.wifi.WifiNetworkSuggestion#isWifi7Enabled"})
+    @ApiTest(
+            apis = {
+                "android.net.wifi.WifiNetworkSuggestion.Builder#setWifi7Enabled",
+                "android.net.wifi.WifiNetworkSuggestion#isWifi7Enabled"
+            })
     @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @Test
     public void testWifi7Disabled() throws Exception {
+        // Skip the test if the VSR API level is less than 15.
+        assumeTrue(PropertyUtil.getVsrApiLevel() >= Build.VERSION_CODES.VANILLA_ICE_CREAM);
         // Make sure device supports Wi-Fi 7
         assumeTrue(sWifiManager.isWifiStandardSupported(ScanResult.WIFI_STANDARD_11BE));
         List<WifiConfiguration> savedNetworks = ShellIdentityUtils.invokeWithShellPermissions(
@@ -1396,7 +1387,7 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
         // TODO: b/322011012
         assumeTrue("Unable to locate Wi-Fi 7 networks in range.\n", wifi7Network != null);
         WifiNetworkSuggestion suggestion =
-                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetwork(
                         wifi7Network).setWifi7Enabled(false).build();
         assertFalse(suggestion.isWifi7Enabled());
         // Disable Wi-Fi 7 and connect
@@ -1408,14 +1399,20 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
     }
 
     /**
-     * Tests {@link WifiNetworkSuggestion.Builder#setWifi7Enabled(boolean)}. Validate enable
-     * Wi-Fi 7.
+     * Tests {@link WifiNetworkSuggestion.Builder#setWifi7Enabled(boolean)}. Validate enable Wi-Fi
+     * 7.
      */
-    @ApiTest(apis = {"android.net.wifi.WifiNetworkSuggestion.Builder#setWifi7Enabled",
-            "android.net.wifi.WifiNetworkSuggestion#isWifi7Enabled"})
+    @ApiTest(
+            apis = {
+                "android.net.wifi.WifiNetworkSuggestion.Builder#setWifi7Enabled",
+                "android.net.wifi.WifiNetworkSuggestion#isWifi7Enabled"
+            })
     @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @Test
     public void testWifi7Enabled() throws Exception {
+        // Skip the test if the VSR API level is less than 15.
+        assumeTrue(PropertyUtil.getVsrApiLevel() >= Build.VERSION_CODES.VANILLA_ICE_CREAM);
         // Make sure device supports Wi-Fi 7
         assumeTrue(sWifiManager.isWifiStandardSupported(ScanResult.WIFI_STANDARD_11BE));
         List<WifiConfiguration> savedNetworks = ShellIdentityUtils.invokeWithShellPermissions(
@@ -1427,7 +1424,7 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
         // TODO: b/322011012
         assumeTrue("Unable to locate Wi-Fi 7 networks in range.\n", wifi7Network != null);
         WifiNetworkSuggestion suggestion =
-                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetwork(
                         wifi7Network).setWifi7Enabled(true).build();
         assertTrue(suggestion.isWifi7Enabled());
         // Enable Wi-Fi 7 and connect

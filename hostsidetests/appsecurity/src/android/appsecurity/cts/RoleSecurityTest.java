@@ -45,12 +45,13 @@ public class RoleSecurityTest extends StsExtraBusinessLogicHostTestBase {
     @AppModeFull(reason = "Instant apps cannot access role manager")
     @AsbSecurityTest(cveBugId = 177927831)
     public void cannotGetSmsRoleHolderForAnotherUser() throws Exception {
-        final int[] userIds = Utils.prepareMultipleUsers(getDevice(), 2);
+        final int[] userIds = Utils.prepareMultipleFullUsers(getDevice(), 2);
         assumeTrue(userIds.length == 2);
 
         final int initialUserId = getDevice().getCurrentUser();
         final int secondaryUserId = userIds[1];
-        assumeTrue("Unable to switch user", getDevice().switchUser(secondaryUserId));
+        assumeTrue("Unable to switch to user " + secondaryUserId,
+                getDevice().switchUser(secondaryUserId));
         try {
             uninstallApp(ROLE_SECURITY_TEST_APP_PACKAGE);
             try {

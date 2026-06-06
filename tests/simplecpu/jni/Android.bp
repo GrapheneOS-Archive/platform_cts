@@ -22,8 +22,6 @@ cc_test_library {
     srcs: ["CpuNativeJni.cpp"],
     sdk_version: "14",
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
     ],
     header_libs: ["jni_headers"],

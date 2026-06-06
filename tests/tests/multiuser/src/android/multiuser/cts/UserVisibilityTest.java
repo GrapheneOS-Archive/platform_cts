@@ -35,17 +35,20 @@ import android.os.UserManager;
 import android.platform.test.annotations.AppModeFull;
 import android.util.Log;
 
-import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission;
-import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile;
-import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsers;
-import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser;
-import com.android.bedstead.multiuser.annotations.RequireRunOnSecondaryUser;
 import com.android.bedstead.enterprise.annotations.RequireRunOnWorkProfile;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser;
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersNotSupported;
+import com.android.bedstead.multiuser.annotations.RequireRunOnSecondaryUser;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.users.UserReference;
+import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission;
+import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.compatibility.common.util.ApiTest;
 
+import org.junit.ClassRule;
+import org.junit.Rule;
 import org.junit.Test;
 
 import java.util.Collection;
@@ -59,6 +62,14 @@ import java.util.Collection;
 public final class UserVisibilityTest extends UserVisibilityTestCase {
 
     private static final String TAG = UserVisibilityTest.class.getSimpleName();
+
+    @ClassRule
+    @Rule
+    public static final DeviceState sDeviceState = new DeviceState();
+
+    public UserVisibilityTest() {
+        super(sDeviceState);
+    }
 
     @Test
     @ApiTest(apis = {"android.os.UserManager#isUserVisible"})
@@ -113,7 +124,7 @@ public final class UserVisibilityTest extends UserVisibilityTestCase {
     @EnsureHasWorkProfile(installInstrumentedApp = TRUE)
     @EnsureHasPermission(INTERACT_ACROSS_USERS) // needed to call isUserVisible() on other context
     public void testIsUserVisible_stoppedProfileOfCurrentUser() throws Exception {
-        UserReference profile = workProfile(sDeviceState);
+        UserReference profile = workProfile(mDeviceState);
         Log.d(TAG, "Stopping profile " + profile + " (called from " + sContext.getUser() + ")");
         profile.stop();
 
@@ -177,7 +188,7 @@ public final class UserVisibilityTest extends UserVisibilityTestCase {
     @EnsureHasWorkProfile(installInstrumentedApp = TRUE)
     @EnsureHasPermission(INTERACT_ACROSS_USERS) // needed to call getVisibleUsers()
     public void testGetVisibleUsers_stoppedProfileOfCurrentUser() throws Exception {
-        UserReference profile = workProfile(sDeviceState);
+        UserReference profile = workProfile(mDeviceState);
         Log.d(TAG, "Stopping profile " + profile + " (called from " + sContext.getUser() + ")");
         profile.stop();
 
@@ -193,7 +204,7 @@ public final class UserVisibilityTest extends UserVisibilityTestCase {
     }
 
     @Test
-    @RequireNotVisibleBackgroundUsers(reason = "Because API is not supported")
+    @RequireVisibleBackgroundUsersNotSupported(reason = "Because API is not supported")
     @ApiTest(apis = {"android.app.ActivityManager#startUserInBackgroundVisibleOnDisplay"})
     public void testStartUserInBackgroundVisibleOnDisplay() {
         // ids doen't really matter, as it should throw right away

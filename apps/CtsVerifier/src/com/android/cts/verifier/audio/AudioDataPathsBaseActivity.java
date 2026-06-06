@@ -16,9 +16,6 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.content.Intent;
 import android.graphics.Color;
 import android.media.AudioDeviceCallback;
@@ -49,6 +46,7 @@ import com.android.cts.verifier.audio.audiolib.WaveScopeView;
 import com.android.cts.verifier.libs.ui.HtmlFormatter;
 import com.android.cts.verifier.libs.ui.PlainTextFormatter;
 import com.android.cts.verifier.libs.ui.TextFormatter;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
 
 import org.hyphonate.megaaudio.common.BuilderBase;
 import org.hyphonate.megaaudio.common.Globals;
@@ -58,6 +56,10 @@ import org.hyphonate.megaaudio.player.AudioSource;
 import org.hyphonate.megaaudio.player.AudioSourceProvider;
 import org.hyphonate.megaaudio.recorder.AudioSinkProvider;
 import org.hyphonate.megaaudio.recorder.sinks.AppCallback;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
@@ -78,7 +80,9 @@ public abstract class AudioDataPathsBaseActivity
     private static final String TAG = "AudioDataPathsActivity";
 
     // ReportLog Schema
-    private static final String SECTION_AUDIO_DATAPATHS = "audio_datapaths";
+    private static final String KEY_DATAPATHS = "data_paths";
+    private static final String KEY_STATUS = "status";
+
     public static final int TYPICAL_SAMPLE_RATE = 48000;
     public static final int TYPICAL_CHANNEL_COUNT = 2;
 
@@ -87,24 +91,28 @@ public abstract class AudioDataPathsBaseActivity
 
     // UI
     protected View mStartButton;
+    protected View mNextButton;
+    protected View mPrevButton;
     protected View mCancelButton;
     protected View mClearResultsButton;
     protected View mShowResultsButton;
     protected View mShareResultsButton;
 
+    protected View mNavigationRow;
+
     protected AudioLoopbackUtilitiesHandler mUtiltitiesHandler;
 
     private TextView mRoutesTx;
     private View mResultsView;
+    private TextView mCurrentTestView;
 
     private WaveScopeView mWaveView = null;
 
     private TextFormatter mTextFormatter;
 
     // Test Manager
-    protected TestManager mTestManager = new TestManager();
-    private boolean mTestHasBeenRun;
-    private boolean mTestCanceledByUser;
+    protected ArrayList<TestManager> mTestManagers;
+    protected TestManager mTestManager;
 
     // Audio I/O
     private AudioManager mAudioManager;
@@ -116,6 +124,8 @@ public abstract class AudioDataPathsBaseActivity
 
     protected boolean mIsHandheld;
     protected boolean mIsEmulator;
+
+    protected boolean mIsManualMode = false;
 
     // Analysis
     private BaseSineAnalyzer mAnalyzer = new BaseSineAnalyzer();
@@ -164,6 +174,11 @@ public abstract class AudioDataPathsBaseActivity
 
         mStartButton = findViewById(R.id.audio_datapaths_start);
         mStartButton.setOnClickListener(this);
+        mNextButton = findViewById(R.id.audio_datapaths_next);
+        mNextButton.setOnClickListener(this);
+        mPrevButton = findViewById(R.id.audio_datapaths_prev);
+        mPrevButton.setOnClickListener(this);
+        mNavigationRow = findViewById(R.id.audio_datapaths_navigation);
         mCancelButton = findViewById(R.id.audio_datapaths_cancel);
         mCancelButton.setOnClickListener(this);
         mCancelButton.setEnabled(false);
@@ -197,6 +212,7 @@ public abstract class AudioDataPathsBaseActivity
                     .setOrientation(LinearLayout.VERTICAL);
         }
 
+        mCurrentTestView = findViewById(R.id.audio_datapaths_current_test);
         mWaveView = findViewById(R.id.uap_recordWaveView);
         mWaveView.setBackgroundColor(Color.DKGRAY);
         mWaveView.setTraceColor(Color.WHITE);
@@ -207,6 +223,15 @@ public abstract class AudioDataPathsBaseActivity
 
         mAnalysisCallbackHandler = this;
 
+        mTestManagers = new ArrayList<>(NUM_TEST_APIS);
+        for (int i = 0; i < NUM_TEST_APIS; i++) {
+            TestManager manager = new TestManager();
+            // Each TestManager instance in the list is responsible for a specific API.
+            manager.mApi = i;
+            mTestManagers.add(manager);
+        }
+        // Set the initial active TestManager based on the currently selected API.
+        mTestManager = mTestManagers.get(mActiveTestAPI);
         mTestManager.initializeTests();
 
         mConnectListener = new AudioDeviceConnectionCallback();
@@ -241,6 +266,11 @@ public abstract class AudioDataPathsBaseActivity
         super.onStop();
     }
 
+    protected void setTestStartDelay(int delayMillis) {
+        for(var manager : mTestManagers) {
+            manager.setTestStartDelay(delayMillis);
+        }
+    }
     //
     // UI Helpers
     //
@@ -268,6 +298,11 @@ public abstract class AudioDataPathsBaseActivity
         mResultsView.setVisibility(View.GONE);
     }
 
+    private void updateResultsView() {
+        mTestManager.generateResultsText(mTextFormatter);
+        mTextFormatter.put(mResultsView);
+    }
+
     private void showResultsView() {
         mRoutesTx.setVisibility(View.GONE);
         mWaveView.setVisibility(View.GONE);
@@ -290,19 +325,24 @@ public abstract class AudioDataPathsBaseActivity
         // Playback Specification
         final int mOutDeviceType; // TYPE_BUILTIN_SPEAKER for example
         final int mOutSampleRate;
-        final int mOutChannelCount;
+        int mOutChannelCount;
+        int mOutChannelMask = 0;
         int mOutPerformanceMode;
         //TODO - Add usage and content types to output stream
 
-        // Device for capturing the (played) signal
+        // captured signal
         final int mInDeviceType;  // TYPE_BUILTIN_MIC for example
         final int mInSampleRate;
         final int mInChannelCount;
+        int mInChannelIndexMask = 0;
         int mInPerformanceMode;
 
+        int mOutChannelIndexMask = 0;
+        int mEncoding = BuilderBase.ENCODING_PCM_FLOAT;
         int mAnalysisChannel = 0;
         int mInputPreset;
         int mModuleIndex;
+        int mApi;
 
         AudioDeviceInfo mOutDeviceInfo;
         AudioDeviceInfo mInDeviceInfo;
@@ -323,15 +363,24 @@ public abstract class AudioDataPathsBaseActivity
         private static final String PLAYER_FAILED_TO_GET_STRING = "Player failed to get ";
         private static final String RECORDER_FAILED_TO_GET_STRING = "Recorder failed to get ";
 
-        int[] mTestStateCode;
-        TestStateData[] mTestStateData;
+        int mTestStateCode;
+        TestStateData mTestStateData;
 
-        TestResults[] mTestResults;
+        TestResults mTestResults;
 
         // Pass/Fail criteria (with defaults)
         static final double MIN_SIGNAL_PASS_MAGNITUDE = 0.005;
+        static final double MIN_SIGNAL_PASS_SPEAKER_SAFE_MAGNITUDE = 0.003;
         static final double MAX_SIGNAL_PASS_JITTER = 0.1;
         static final double MAX_XTALK_PASS_MAGNITUDE = 0.02;
+
+        double getMinSignalPassMagnitude() {
+            if (mOutDeviceType == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE) {
+                return MIN_SIGNAL_PASS_SPEAKER_SAFE_MAGNITUDE;
+            } else {
+                return MIN_SIGNAL_PASS_MAGNITUDE;
+            }
+        }
 
         //
         // A set of classes to store information specific to the
@@ -427,13 +476,14 @@ public abstract class AudioDataPathsBaseActivity
             initializeTestState();
         }
 
+        public void setApi(int api) {
+            mApi = api;
+        }
+
         private void initializeTestState() {
-            mTestStateCode = new int[NUM_TEST_APIS];
-            mTestStateData = new TestStateData[NUM_TEST_APIS];
-            for (int api = 0; api < NUM_TEST_APIS; api++) {
-                mTestStateCode[api] = TestModule.TESTSTATUS_NOT_RUN;
-            }
-            mTestResults = new TestResults[NUM_TEST_APIS];
+            mTestStateCode = TestModule.TESTSTATUS_NOT_RUN;
+            mTestStateData = null;
+            mTestResults = null;
         }
 
         /**
@@ -493,21 +543,20 @@ public abstract class AudioDataPathsBaseActivity
                                                                 // we asked for
         public static final int TESTSTATUS_BAD_BUILD = -7;
 
-        void clearTestState(int api) {
-            mTestStateCode[api] = TESTSTATUS_NOT_RUN;
-            mTestResults[api] = null;
-            mTestHasBeenRun = false;
-            mTestCanceledByUser = false;
+        void clearTestState() {
+            mTestStateCode = TESTSTATUS_NOT_RUN;
+            mTestResults = null;
             mSavedFileMessage = null;
         }
 
-        int getTestState(int api) {
-            return mTestStateCode[api];
+        int getTestState() {
+            return mTestStateCode;
         }
 
-        int setTestState(int api, int state, TestStateData data) {
-            mTestStateData[api] = data;
-            return mTestStateCode[api] = state;
+        int setTestState(int state, TestStateData data) {
+            mTestStateData = data;
+            mTestStateCode = state;
+            return mTestStateCode;
         }
 
         String getOutDeviceName() {
@@ -540,6 +589,23 @@ public abstract class AudioDataPathsBaseActivity
             mAnalysisChannel = channel;
         }
 
+        void setChannelMask(int channelMask) {
+            mOutChannelMask = channelMask;
+            mOutChannelCount = Integer.bitCount(channelMask);
+        }
+
+        void setOutChannelIndexMask(int mask) {
+            mOutChannelIndexMask = mask;
+        }
+
+        void setInChannelIndexMask(int mask) {
+            mInChannelIndexMask = mask;
+        }
+
+        void setEncoding(int encoding) {
+            mEncoding = encoding;
+        }
+
         void setSources(AudioSourceProvider sourceProvider, AudioSinkProvider sinkProvider) {
             mSourceProvider = sourceProvider;
             mSinkProvider = sinkProvider;
@@ -557,8 +623,8 @@ public abstract class AudioDataPathsBaseActivity
             return mInDeviceInfo != null && mOutDeviceInfo != null;
         }
 
-        void setTestResults(int api, BaseSineAnalyzer analyzer) {
-            mTestResults[api] = new TestResults(api,
+        void setTestResults(BaseSineAnalyzer analyzer) {
+            mTestResults = new TestResults(mApi,
                     analyzer.getMagnitude(),
                     analyzer.getMaxMagnitude(),
                     analyzer.getPhaseOffset(),
@@ -569,29 +635,29 @@ public abstract class AudioDataPathsBaseActivity
         // Predicates
         //
         // Ran to completion, maybe with failures
-        boolean hasRun(int api) {
-            return mTestStateCode[api] != TESTSTATUS_NOT_RUN;
+        boolean hasRun() {
+            return mTestStateCode != TESTSTATUS_NOT_RUN;
         }
 
         // Ran and passed the criteria
-        boolean hasPassed(int api) {
+        boolean hasPassed() {
             boolean passed = false;
-            if (hasRun(api) && mTestResults[api] != null) {
+            if (hasRun() && mTestResults != null) {
                 if (mAnalysisType == TYPE_SIGNAL_PRESENCE) {
                     passed =
-                            mTestResults[api].mMaxMagnitude >= MIN_SIGNAL_PASS_MAGNITUDE
-                                    && mTestResults[api].mPhaseJitter <= MAX_SIGNAL_PASS_JITTER;
+                            mTestResults.mMaxMagnitude >= getMinSignalPassMagnitude()
+                                    && mTestResults.mPhaseJitter <= MAX_SIGNAL_PASS_JITTER;
                 } else {
-                    passed = mTestResults[api].mMaxMagnitude <= MAX_XTALK_PASS_MAGNITUDE;
+                    passed = mTestResults.mMaxMagnitude <= MAX_XTALK_PASS_MAGNITUDE;
                 }
             }
             return passed;
         }
 
         // Should've been able to run, but ran into errors opening/starting streams
-        boolean hasError(int api) {
+        boolean hasError() {
             // TESTSTATUS_NOT_RUN && TESTSTATUS_RUN are not errors
-            return mTestStateCode[api] < 0;
+            return mTestStateCode < 0;
         }
 
         //
@@ -654,17 +720,17 @@ public abstract class AudioDataPathsBaseActivity
                     + ":" + transferTypeToString(mTransferType);
         }
 
-        String getTestStateString(int api) {
-            int state = getTestState(api);
+        String getTestStateString() {
+            int state = getTestState();
             switch (state) {
                 case TESTSTATUS_NOT_RUN:
                     return " NOT TESTED";
                 case TESTSTATUS_RUN:
-                    if (mTestResults[api] == null) {
+                    if (mTestResults == null) {
                         // This can happen when the test sequence is cancelled.
                         return " NO RESULTS";
                     } else {
-                        return hasPassed(api) ? " PASS" : " FAIL";
+                        return hasPassed() ? " PASS" : " FAIL";
                     }
                 case TESTSTATUS_BAD_START:
                     return " BAD START - Couldn't start streams";
@@ -676,11 +742,11 @@ public abstract class AudioDataPathsBaseActivity
                     return " BAD ANALYSIS CHANNEL";
                 case TESTSTATUS_CANT_SET_MMAP:
                 case TESTSTATUS_MISMATCH_MMAP: {
-                    BadMMAPTestState errorData = (BadMMAPTestState) mTestStateData[api];
+                    BadMMAPTestState errorData = (BadMMAPTestState) mTestStateData;
                     return errorData.buildErrorString(this);
                 }
                 case TESTSTATUS_BAD_SHARINGMODE: {
-                    BadSharingTestState errorData = (BadSharingTestState) mTestStateData[api];
+                    BadSharingTestState errorData = (BadSharingTestState) mTestStateData;
                     return errorData.buildErrorString(this);
                 }
                 default:
@@ -688,14 +754,14 @@ public abstract class AudioDataPathsBaseActivity
             }
         }
 
-        private void logBeginning(int api) {
-            Log.d(TAG, "BEGIN_SUB_TEST: " + getDescription() + ", " + audioApiToString(api));
+        private void logBeginning() {
+            Log.d(TAG, "BEGIN_SUB_TEST: " + getDescription() + ", " + audioApiToString(mApi));
         }
 
-        private void logEnding(int api) {
+        private void logEnding() {
             Log.d(TAG, "END_SUB_TEST: " + getDescription()
-                    + ", " + audioApiToString(api)
-                    + "," + getTestStateString(api)); // has leading space!
+                    + ", " + audioApiToString(mApi)
+                    + "," + getTestStateString()); // has leading space!
         }
 
         //
@@ -704,11 +770,10 @@ public abstract class AudioDataPathsBaseActivity
 
         /**
          * Note: The caller unwinds the DuplexManager if the start fails.
-         * @param api Specifies the API (Java or Native) to use.
          * @return a TESTSTATUS_ constant indicating the result.
          */
-        private int startTestModule(int api) {
-            logBeginning(api);
+        private int startTestModule() {
+            logBeginning();
             if (mOutDeviceInfo != null && mInDeviceInfo != null) {
                 mRecording.clear();
                 mAnalyzer.reset();
@@ -718,14 +783,20 @@ public abstract class AudioDataPathsBaseActivity
                 } else {
                     Log.e(TAG, "Invalid analysis channel " + mAnalysisChannel
                             + " for " + mInChannelCount + " input signal.");
-                    return setTestState(api, TESTSTATUS_BAD_ANALYSIS_CHANNEL, null);
+                    return setTestState(TESTSTATUS_BAD_ANALYSIS_CHANNEL, null);
                 }
 
                 // Player
                 mDuplexAudioManager.setSources(mSourceProvider, mSinkProvider);
                 mDuplexAudioManager.setPlayerRouteDevice(mOutDeviceInfo);
                 mDuplexAudioManager.setPlayerSampleRate(mOutSampleRate);
-                mDuplexAudioManager.setNumPlayerChannels(mOutChannelCount);
+                if (mOutChannelIndexMask != 0) {
+                    mDuplexAudioManager.setPlayerChannelIndexMask(mOutChannelIndexMask);
+                } else if (mOutChannelMask != 0) {
+                    mDuplexAudioManager.setPlayerChannelMask(mOutChannelMask);
+                } else {
+                    mDuplexAudioManager.setNumPlayerChannels(mOutChannelCount);
+                }
                 mDuplexAudioManager.setPlayerSharingMode(mTransferType == TRANSFER_MMAP_EXCLUSIVE
                         ? BuilderBase.SHARING_MODE_EXCLUSIVE : BuilderBase.SHARING_MODE_SHARED);
                 mDuplexAudioManager.setPlayerPerformanceMode(mOutPerformanceMode);
@@ -733,13 +804,18 @@ public abstract class AudioDataPathsBaseActivity
                 // Recorder
                 mDuplexAudioManager.setRecorderRouteDevice(mInDeviceInfo);
                 mDuplexAudioManager.setInputPreset(mInputPreset);
+                mDuplexAudioManager.setEncoding(mEncoding);
                 mDuplexAudioManager.setRecorderSampleRate(mInSampleRate);
-                mDuplexAudioManager.setNumRecorderChannels(mInChannelCount);
+                if (mInChannelIndexMask != 0) {
+                    mDuplexAudioManager.setRecorderChannelIndexMask(mInChannelIndexMask);
+                } else {
+                    mDuplexAudioManager.setNumRecorderChannels(mInChannelCount);
+                }
                 mDuplexAudioManager.setRecorderSharingMode(mTransferType == TRANSFER_MMAP_EXCLUSIVE
                         ? BuilderBase.SHARING_MODE_EXCLUSIVE : BuilderBase.SHARING_MODE_SHARED);
                 mDuplexAudioManager.setRecorderPerformanceMode(mInPerformanceMode);
 
-                boolean enableMMAP = mTransferType != TRANSFER_LEGACY;
+                final boolean enableMMAP = mTransferType != TRANSFER_LEGACY;
                 Globals.setMMapEnabled(enableMMAP);
                 // This should never happen as MMAP TestModules will not get allocated
                 // in the case that MMAP isn't supported on the device.
@@ -748,7 +824,7 @@ public abstract class AudioDataPathsBaseActivity
                 if (Globals.isMMapEnabled() != enableMMAP) {
                     Log.d(TAG, "  Invalid MMAP request - " + getDescription());
                     Globals.setMMapEnabled(Globals.isMMapSupported());
-                    return setTestState(api, TESTSTATUS_CANT_SET_MMAP,
+                    return setTestState(TESTSTATUS_CANT_SET_MMAP,
                             new BadMMAPTestState(this, false, false));
                 }
                 try {
@@ -770,7 +846,7 @@ public abstract class AudioDataPathsBaseActivity
 
                         mDuplexAudioManager.unwind();
 
-                        return setTestState(api,
+                        return setTestState(
                                 (processStep & DuplexAudioManager.DUPLEX_ERR_BUILD)
                                         != DuplexAudioManager.DUPLEX_ERROR_NONE
                                         ? TESTSTATUS_BAD_START : TESTSTATUS_BAD_BUILD,
@@ -801,7 +877,7 @@ public abstract class AudioDataPathsBaseActivity
                         mDuplexAudioManager.isSpecifiedRecorderSharingMode();
                 if (!playerSharingModeVerified || !recorderSharingModeVerified) {
                     Log.w(TAG, "  Invalid Sharing Mode - " + getDescription());
-                    return setTestState(api, TESTSTATUS_BAD_SHARINGMODE,
+                    return setTestState(TESTSTATUS_BAD_SHARINGMODE,
                             new BadSharingTestState(this,
                                     !playerSharingModeVerified,
                                     !recorderSharingModeVerified));
@@ -810,15 +886,14 @@ public abstract class AudioDataPathsBaseActivity
                 // Validate MMAP
                 boolean playerIsMMap = false;
                 boolean recorderIsMMap = false;
-                if (mTransferType != TRANSFER_LEGACY) {
-                    Log.w(TAG, "  Invalid Transfer Mode - " + getDescription());
+                if (enableMMAP) {
                     // This is (should be) an MMAP stream
                     playerIsMMap = mDuplexAudioManager.isPlayerStreamMMap();
                     recorderIsMMap = mDuplexAudioManager.isRecorderStreamMMap();
 
                     if (!playerIsMMap && !recorderIsMMap) {
                         Log.w(TAG, "  Neither stream is MMAP - " + getDescription());
-                        return setTestState(api, TESTSTATUS_MISMATCH_MMAP,
+                        return setTestState(TESTSTATUS_MISMATCH_MMAP,
                                 new BadMMAPTestState(this, !playerIsMMap, !recorderIsMMap));
                     }
                 }
@@ -835,28 +910,33 @@ public abstract class AudioDataPathsBaseActivity
                     Log.e(TAG, "  Couldn't start duplex streams - " + getDescription());
                     mDuplexAudioManager.unwind();
 
-                    return setTestState(api, TESTSTATUS_BAD_START,
+                    return setTestState(TESTSTATUS_BAD_START,
                             new TestStateData(this, playerFailed, recorderFailed));
                 }
 
                 // Validate routing
                 if (!mDuplexAudioManager.validateRouting()) {
                     Log.w(TAG, "  Invalid Routing - " + getDescription());
-                    return setTestState(api, TESTSTATUS_BAD_ROUTING,
+                    return setTestState(TESTSTATUS_BAD_ROUTING,
                             new TestStateData(this, playerFailed, recorderFailed));
                 }
 
                 BadMMAPTestState mmapState = null;
-                if (mTransferType != TRANSFER_LEGACY && (!playerIsMMap || !recorderIsMMap)) {
+                if (enableMMAP && (!playerIsMMap || !recorderIsMMap)) {
                     // asked for MMAP, but at least one route is Legacy
-                    Log.w(TAG, "  Both streams aren't MMAP - " + getDescription());
+                    if (!playerIsMMap) {
+                        Log.w(TAG, "  Player stream isn't MMAP - " + getDescription());
+                    }
+                    if (!recorderIsMMap) {
+                        Log.w(TAG, "  Recorder stream isn't MMAP - " + getDescription());
+                    }
                     mmapState = new BadMMAPTestState(this, !playerIsMMap, !recorderIsMMap);
                 }
 
-                return setTestState(api, TESTSTATUS_RUN, mmapState);
+                return setTestState(TESTSTATUS_RUN, mmapState);
             }
 
-            return setTestState(api, TESTSTATUS_NOT_RUN, null);
+            return setTestState(TESTSTATUS_NOT_RUN, null);
         }
 
         int advanceTestPhase(int api) {
@@ -866,23 +946,23 @@ public abstract class AudioDataPathsBaseActivity
         //
         // HTML Reporting
         //
-        TextFormatter generateReport(int api, TextFormatter textFormatter) {
+        TextFormatter generateReport(TextFormatter textFormatter) {
             // Description
             textFormatter.openParagraph()
                     .appendText(getDescription());
 
             // Result
-            int state = getTestState(api);
+            int state = getTestState();
             if (state != TESTSTATUS_NOT_RUN) {
                 textFormatter.appendBreak()
                         .openBold()
-                        .appendText(getTestStateString(api))
+                        .appendText(getTestStateString())
                         .closeBold();
             }
 
             // Any Data?
-            TestResults results = mTestResults[api];    // need this (potentially) below.
-            TestStateData stateData = mTestStateData[api];
+            TestResults results = mTestResults;    // need this (potentially) below.
+            TestStateData stateData = mTestStateData;
             if (results != null && stateData != null) {
                 textFormatter.appendBreak()
                         .openTextColor("blue")
@@ -894,40 +974,40 @@ public abstract class AudioDataPathsBaseActivity
             String componentString =
                     stateData != null ?  " - " + stateData.buildComponentString() : "";
 
-            if (hasRun(api) && hasError(api)) {
+            if (hasRun() && hasError()) {
                 textFormatter.appendBreak();
-                switch (mTestStateCode[api]) {
-                    case TESTSTATUS_BAD_START:
+                switch (mTestStateCode) {
+                    case TESTSTATUS_BAD_START -> {
                         textFormatter.openTextColor("red");
                         textFormatter.appendText("Error : Couldn't Start Stream" + componentString);
                         textFormatter.closeTextColor();
-                        break;
-                    case TESTSTATUS_BAD_BUILD:
+                    }
+                    case TESTSTATUS_BAD_BUILD -> {
                         textFormatter.openTextColor("red");
                         textFormatter.appendText("Error : Couldn't Open Stream" + componentString);
                         textFormatter.closeTextColor();
-                        break;
-                    case TESTSTATUS_BAD_ROUTING:
+                    }
+                    case TESTSTATUS_BAD_ROUTING -> {
                         textFormatter.openTextColor("red");
                         textFormatter.appendText("Error : Invalid Route" + componentString);
                         textFormatter.closeTextColor();
-                        break;
-                    case TESTSTATUS_BAD_ANALYSIS_CHANNEL:
+                    }
+                    case TESTSTATUS_BAD_ANALYSIS_CHANNEL -> {
                         textFormatter.openTextColor("red");
                         textFormatter.appendText("Error : Invalid Analysis Channel"
                                 + componentString);
                         textFormatter.closeTextColor();
-                        break;
-                    case TESTSTATUS_CANT_SET_MMAP:
+                    }
+                    case TESTSTATUS_CANT_SET_MMAP -> {
                         textFormatter.openTextColor("red");
                         textFormatter.appendText("Error : Did not set MMAP mode - "
                                 + transferTypeToSharingString(mTransferType) + componentString);
                         textFormatter.closeTextColor();
-                        break;
-                    case TESTSTATUS_MISMATCH_MMAP: {
+                    }
+                    case TESTSTATUS_MISMATCH_MMAP -> {
                         textFormatter.openTextColor("blue");
                         textFormatter.appendText("Note : ");
-                        BadMMAPTestState errorData = (BadMMAPTestState) mTestStateData[api];
+                        BadMMAPTestState errorData = (BadMMAPTestState) mTestStateData;
                         String transferTypeString = transferTypeToSharingString(mTransferType);
                         if (errorData.mPlayerFailed) {
                             textFormatter.appendText(PLAYER_FAILED_TO_GET_STRING
@@ -946,12 +1026,11 @@ public abstract class AudioDataPathsBaseActivity
                         }
                         textFormatter.closeTextColor();
                     }
-                        break;
-                    case TESTSTATUS_BAD_SHARINGMODE:
+                    case TESTSTATUS_BAD_SHARINGMODE -> {
                         textFormatter.openTextColor("blue");
                         textFormatter.appendText("Note : ");
                         BadSharingTestState errorData =
-                                (BadSharingTestState) mTestStateData[api];
+                                (BadSharingTestState) mTestStateData;
                         String transferTypeString = transferTypeToSharingString(mTransferType);
                         if (errorData.mPlayerFailed) {
                             textFormatter.appendText(PLAYER_FAILED_TO_GET_STRING
@@ -964,7 +1043,7 @@ public abstract class AudioDataPathsBaseActivity
                         textFormatter.appendBreak();
                         textFormatter.appendText(formatOutputAttributes());
                         textFormatter.closeTextColor();
-                        break;
+                    }
                 }
                 textFormatter.closeTextColor();
             }
@@ -980,7 +1059,7 @@ public abstract class AudioDataPathsBaseActivity
                         locale, "jitter:%.5f ", results.mPhaseJitter);
 
                 boolean passMagnitude = mAnalysisType == TYPE_SIGNAL_PRESENCE
-                        ? results.mMaxMagnitude >= MIN_SIGNAL_PASS_MAGNITUDE
+                        ? results.mMaxMagnitude >= getMinSignalPassMagnitude()
                         : results.mMaxMagnitude <= MAX_XTALK_PASS_MAGNITUDE;
 
                 // Values / Criteria
@@ -994,7 +1073,7 @@ public abstract class AudioDataPathsBaseActivity
                     textFormatter.appendText(maxMagString
                             + String.format(locale,
                             passMagnitude ? " >= %.5f " : " < %.5f ",
-                            MIN_SIGNAL_PASS_MAGNITUDE));
+                            getMinSignalPassMagnitude()));
                 } else {
                     textFormatter.appendText(maxMagString
                             + String.format(locale,
@@ -1024,7 +1103,7 @@ public abstract class AudioDataPathsBaseActivity
                     if (results.mMaxMagnitude == 0.0) {
                         textFormatter.appendText("Dead Channel?");
                     } else if (results.mMaxMagnitude > 0.0
-                            && results.mMaxMagnitude < MIN_SIGNAL_PASS_MAGNITUDE) {
+                            && results.mMaxMagnitude < getMinSignalPassMagnitude()) {
                         textFormatter.appendText("Low Gain or Volume.");
                     } else if (results.mPhaseJitter > MAX_SIGNAL_PASS_JITTER) {
                         // if the signal is absent or really low, the jitter will be high, so
@@ -1061,94 +1140,64 @@ public abstract class AudioDataPathsBaseActivity
         // CTS VerifierReportLog stuff
         //
         // ReportLog Schema
-        private static final String KEY_TESTDESCRIPTION = "test_description";
-        // Output Specification
-        private static final String KEY_OUT_DEVICE_TYPE = "out_device_type";
+        private static final String KEY_TEST_API = "test_api";
+        private static final String KEY_TEST_STEP = "test_step";
+        private static final String KEY_TEST_DESCRIPTION = "test_description";
         private static final String KEY_OUT_DEVICE_NAME = "out_device_name";
+        private static final String KEY_OUT_DEVICE_TYPE = "out_device_type";
         private static final String KEY_OUT_DEVICE_RATE = "out_device_rate";
         private static final String KEY_OUT_DEVICE_CHANS = "out_device_chans";
-
-        // Input Specification
-        private static final String KEY_IN_DEVICE_TYPE = "in_device_type";
         private static final String KEY_IN_DEVICE_NAME = "in_device_name";
+        private static final String KEY_IN_DEVICE_TYPE = "in_device_type";
         private static final String KEY_IN_DEVICE_RATE = "in_device_rate";
         private static final String KEY_IN_DEVICE_CHANS = "in_device_chans";
         private static final String KEY_IN_PRESET = "in_preset";
+        private static final String KEY_MAGNITUDE = "magnitude";
+        private static final String KEY_MAX_MAGNITUDE = "max_magnitude";
+        private static final String KEY_PHASE = "phase";
+        private static final String KEY_PHASE_JITTER = "phase_jitter";
+        private static final String KEY_CRITERIA_MAG = "criteria_magnitude";
+        private static final String KEY_CRITERIA_JITTER = "criteria_jitter";
 
-        void generateReportLog(int api) {
-            if (!canRun() || mTestResults[api] == null) {
-                return;
+        //
+        // CTS VerifierReportLog stuff
+        public JSONObject toJson() throws JSONException {
+            JSONObject moduleJson = new JSONObject();
+
+            moduleJson.put(KEY_TEST_API, mApi);
+            moduleJson.put(KEY_TEST_STEP, mModuleIndex);
+            moduleJson.put(KEY_TEST_DESCRIPTION, getDescription());
+
+            moduleJson.put(KEY_OUT_DEVICE_NAME, getOutDeviceName());
+            moduleJson.put(KEY_OUT_DEVICE_TYPE, mOutDeviceType);
+            moduleJson.put(KEY_OUT_DEVICE_RATE, mOutSampleRate);
+            moduleJson.put(KEY_OUT_DEVICE_CHANS, mOutChannelCount);
+
+            moduleJson.put(KEY_IN_DEVICE_NAME, getInDeviceName());
+            moduleJson.put(KEY_IN_DEVICE_TYPE, mInDeviceType);
+            moduleJson.put(KEY_IN_DEVICE_RATE, mInSampleRate);
+            moduleJson.put(KEY_IN_DEVICE_CHANS, mInChannelCount);
+
+            moduleJson.put(KEY_IN_PRESET, mInputPreset);
+
+            if (mTestResults != null) {
+                moduleJson.put(KEY_MAGNITUDE, mTestResults.mMagnitude);
+                moduleJson.put(KEY_MAX_MAGNITUDE, mTestResults.mMaxMagnitude);
+                moduleJson.put(KEY_PHASE, mTestResults.mPhase);
+                moduleJson.put(KEY_PHASE_JITTER, mTestResults.mPhaseJitter);
+
+                if (mAnalysisType == TYPE_SIGNAL_PRESENCE) {
+                    moduleJson.put(KEY_CRITERIA_MAG, getMinSignalPassMagnitude());
+                    moduleJson.put(KEY_CRITERIA_JITTER, MAX_SIGNAL_PASS_JITTER);
+                } else {
+                    moduleJson.put(KEY_CRITERIA_MAG, MAX_XTALK_PASS_MAGNITUDE);
+                    // We don't have a criteria for jitter in cross-talk, so set it to negative
+                    // to indicate that it was not used.
+                    moduleJson.put(KEY_CRITERIA_JITTER, -1);
+                }
             }
 
-            CtsVerifierReportLog reportLog = newReportLog();
-
-            // Description
-            reportLog.addValue(
-                    KEY_TESTDESCRIPTION,
-                    getDescription(),
-                    ResultType.NEUTRAL,
-                    ResultUnit.NONE);
-
-            // Output Specification
-            reportLog.addValue(
-                    KEY_OUT_DEVICE_NAME,
-                    getOutDeviceName(),
-                    ResultType.NEUTRAL,
-                    ResultUnit.NONE);
-
-            reportLog.addValue(
-                    KEY_OUT_DEVICE_TYPE,
-                    mOutDeviceType,
-                    ResultType.NEUTRAL,
-                    ResultUnit.NONE);
-
-            reportLog.addValue(
-                    KEY_OUT_DEVICE_RATE,
-                    mOutSampleRate,
-                    ResultType.NEUTRAL,
-                    ResultUnit.NONE);
-
-            reportLog.addValue(
-                    KEY_OUT_DEVICE_CHANS,
-                    mOutChannelCount,
-                    ResultType.NEUTRAL,
-                    ResultUnit.NONE);
-
-            // Input Specifications
-            reportLog.addValue(
-                    KEY_IN_DEVICE_NAME,
-                    getInDeviceName(),
-                    ResultType.NEUTRAL,
-                    ResultUnit.NONE);
-
-            reportLog.addValue(
-                    KEY_IN_DEVICE_TYPE,
-                    mInDeviceType,
-                    ResultType.NEUTRAL,
-                    ResultUnit.NONE);
-
-            reportLog.addValue(
-                    KEY_IN_DEVICE_RATE,
-                    mInSampleRate,
-                    ResultType.NEUTRAL,
-                    ResultUnit.NONE);
-
-            reportLog.addValue(
-                    KEY_IN_DEVICE_CHANS,
-                    mInChannelCount,
-                    ResultType.NEUTRAL,
-                    ResultUnit.NONE);
-
-            reportLog.addValue(
-                    KEY_IN_PRESET,
-                    mInputPreset,
-                    ResultType.NEUTRAL,
-                    ResultUnit.NONE);
-
-            // Results
-            mTestResults[api].generateReportLog(reportLog);
-
-            reportLog.submit();
+            return moduleJson;
         }
     }
 
@@ -1169,31 +1218,6 @@ public abstract class AudioDataPathsBaseActivity
             mMaxMagnitude = maxMagnitude;
             mPhase = phase;
             mPhaseJitter = phaseJitter;
-        }
-
-        // ReportLog Schema
-        private static final String KEY_TESTAPI = "test_api";
-        private static final String KEY_MAXMAGNITUDE = "max_magnitude";
-        private static final String KEY_PHASEJITTER = "phase_jitter";
-
-        void generateReportLog(CtsVerifierReportLog reportLog) {
-            reportLog.addValue(
-                    KEY_TESTAPI,
-                    mApi,
-                    ResultType.NEUTRAL,
-                    ResultUnit.NONE);
-
-            reportLog.addValue(
-                    KEY_MAXMAGNITUDE,
-                    mMaxMagnitude,
-                    ResultType.NEUTRAL,
-                    ResultUnit.NONE);
-
-            reportLog.addValue(
-                    KEY_PHASEJITTER,
-                    mPhaseJitter,
-                    ResultType.NEUTRAL,
-                    ResultUnit.NONE);
         }
     }
 
@@ -1220,19 +1244,69 @@ public abstract class AudioDataPathsBaseActivity
 
         private volatile Timer mTimer;
         private final Object mTimerMutex = new Object();
+        private boolean mTestHasBeenRun;
+        private boolean mTestCanceledByUser;
+        private boolean mIsTestModulesGathered = false;
+        private int mTestStartDelayMillis = 0;
+
+        private boolean mManualMode;
+
+        public void setManualMode(boolean manualMode) {
+            mManualMode = manualMode;
+        }
+
+        public void runNextTest() {
+            advanceTestModule(); // Start the next test, if any.
+            // Schedule the end of this test and the beginning of the next.
+            synchronized (mTimerMutex) {
+                if (mTimer != null) {
+                    // Analyze data for the same amount of time for every test.
+                    mTimer.schedule(new MyTimerTask(), ANALYSIS_TIME_MILLIS);
+                }
+            }
+        }
+
+        public void runPrevTest() {
+            // We want to go back to the previous test.
+            // mTestStep is the index of the test that just finished.
+            if (mTestStep >= 0) {
+                mTestModules.get(mTestStep).clearTestState();
+                mTestStep--;
+                if (mTestStep >= 0) {
+                    mTestModules.get(mTestStep).clearTestState();
+                    mTestStep--;
+                }
+            }
+            runNextTest();
+        }
 
         public void initializeTests() {
             // Get the test modules from the sub-class
-            clearTestModules();
-            gatherTestModules(this);
-
+            if (!mIsTestModulesGathered) {
+                clearTestModules();
+                gatherTestModules(this);
+                mIsTestModulesGathered = true;
+            }
             validateTestDevices();
             displayTestDevices();
         }
 
+        public void setTestStartDelay(int delayMillis) {
+            mTestStartDelayMillis = delayMillis;
+        }
+
+        public void cancelTest() {
+            stopTest();
+            displayTestDevices();
+            mTestCanceledByUser = true;
+            mTestHasBeenRun = false;
+        }
+
         public void clearTestState() {
+            mTestHasBeenRun = false;
+            mTestCanceledByUser = false;
             for (TestModule module: mTestModules) {
-                module.clearTestState(mApi);
+                module.clearTestState();
             }
         }
 
@@ -1240,8 +1314,18 @@ public abstract class AudioDataPathsBaseActivity
             mTestModules.clear();
         }
 
+        public void reset() {
+            clearTestModules();
+            mIsTestModulesGathered = false;
+        }
+
+        public boolean hasRun() {
+            return mTestHasBeenRun;
+        }
+
         private void addIndexedTestModule(TestModule module) {
             module.setModuleIndex(mTestModules.size());
+            module.setApi(mApi);
             mTestModules.add(module);
         }
 
@@ -1370,8 +1454,8 @@ public abstract class AudioDataPathsBaseActivity
             for (TestModule testModule : mTestModules) {
                 if (testModule.mOutDeviceInfo != null && testModule.mInDeviceInfo != null
                         // ignore MMAP Failures
-                        && testModule.mTestStateCode[mApi] != TestModule.TESTSTATUS_MISMATCH_MMAP
-                        && testModule.mTestStateCode[mApi]
+                        && testModule.mTestStateCode != TestModule.TESTSTATUS_MISMATCH_MMAP
+                        && testModule.mTestStateCode
                             != TestModule.TESTSTATUS_BAD_SHARINGMODE) {
                     numValid++;
                 }
@@ -1383,7 +1467,7 @@ public abstract class AudioDataPathsBaseActivity
             int numValid = 0;
             for (TestModule testModule : mTestModules) {
                 if ((testModule.mOutDeviceInfo != null && testModule.mInDeviceInfo != null)
-                        || testModule.hasPassed(mApi)) {
+                        || testModule.hasPassed()) {
                     numValid++;
                 }
             }
@@ -1393,7 +1477,7 @@ public abstract class AudioDataPathsBaseActivity
         public int countTestedTestModules() {
             int numTested = 0;
             for (TestModule testModule : mTestModules) {
-                if (testModule.hasRun(mApi)) {
+                if (testModule.hasRun()) {
                     numTested++;
                 }
             }
@@ -1418,7 +1502,7 @@ public abstract class AudioDataPathsBaseActivity
                     sb.append("<<<");
                 }
 
-                sb.append(testModule.getTestStateString(mApi));
+                sb.append(testModule.getTestStateString());
 
                 String savedFileMessage = testModule.getSavedFileMessage();
                 if (savedFileMessage != null) {
@@ -1437,16 +1521,16 @@ public abstract class AudioDataPathsBaseActivity
                     : null;
         }
 
-        private int countFailures(int api) {
+        private int countFailures() {
             int numFailed = 0;
             for (TestModule module : mTestModules) {
-                if (module.hasRun(api) // can only fail if it has run
-                        && (module.hasError(api) || !module.hasPassed(api))) {
+                if (module.hasRun() // can only fail if it has run
+                        && (module.hasError() || !module.hasPassed())) {
                     // Ignore MMAP "Inconsistencies"
                     // (we didn't get an MMAP stream so we skipped the test)
-                    if (module.mTestStateCode[api]
+                    if (module.mTestStateCode
                                 != TestModule.TESTSTATUS_MISMATCH_MMAP
-                            && module.mTestStateCode[api]
+                            && module.mTestStateCode
                                 != TestModule.TESTSTATUS_BAD_SHARINGMODE) {
                         numFailed++;
                     }
@@ -1460,23 +1544,52 @@ public abstract class AudioDataPathsBaseActivity
                 return TestModule.TESTSTATUS_NOT_RUN;
             }
 
-            return testModule.startTestModule(mApi);
+            if (mManualMode) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        showDeviceView();
+                        mUtiltitiesHandler.setEnabled(false);
+                    }
+                });
+            }
+
+            return testModule.startTestModule();
         }
 
         private static final int MS_PER_SEC = 1000;
         private static final int ANALYSIS_TIME_MILLIS = 1000;
 
         class MyTimerTask extends TimerTask {
+            @Override
             public void run() {
                 completeTestStep(); // Finish the currently running test, if any.
-                advanceTestModule(); // Start the next test, if any.
-                // Schedule the end of this test and the beginning of the next.
-                synchronized (mTimerMutex) {
-                    if (mTimer != null) {
-                        // Analyze data for the same amount of time for every test.
-                        mTimer.schedule(new MyTimerTask(), ANALYSIS_TIME_MILLIS);
-                    }
+                if (mManualMode) {
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            mNavigationRow.setVisibility(View.VISIBLE);
+                            mPrevButton.setEnabled(mTestStep >= 0);
+                            mNextButton.setEnabled(mTestStep + 1 < mTestModules.size());
+                            if (mTestStep + 1 < mTestModules.size()) {
+                                TestModule nextModule = mTestModules.get(mTestStep + 1);
+                                if (mCurrentTestView != null) {
+                                    mCurrentTestView.setText(
+                                            "Pending: " + nextModule.getDescription());
+                                }
+                            } else {
+                                if (mCurrentTestView != null) {
+                                    mCurrentTestView.setText("All Tests Done");
+                                }
+                                mPrevButton.setEnabled(true);
+                                mNextButton.setEnabled(false);
+                                completeTest();
+                            }
+                        }
+                    });
+                    return;
                 }
+                runNextTest();
             }
         }
 
@@ -1488,10 +1601,12 @@ public abstract class AudioDataPathsBaseActivity
             mTestStep = TESTSTEP_NONE;
             mTestCanceledByUser = false;
 
+            mNavigationRow.setVisibility(View.GONE);
+
             mUtiltitiesHandler.setEnabled(false);
             synchronized (mTimerMutex) {
                 mTimer = new Timer();
-                mTimer.schedule(new MyTimerTask(), 0);
+                mTimer.schedule(new MyTimerTask(), mTestStartDelayMillis);
             }
         }
 
@@ -1510,7 +1625,7 @@ public abstract class AudioDataPathsBaseActivity
         }
 
         protected boolean calculatePass() {
-            int numFailures = countFailures(mApi);
+            int numFailures = countFailures();
             int numUntested = countValidTestModules() - countTestedTestModules();
             return mTestHasBeenRun && !mTestCanceledByUser && numFailures == 0 && numUntested <= 0;
         }
@@ -1533,7 +1648,7 @@ public abstract class AudioDataPathsBaseActivity
             formatter.appendText("- " + Build.MANUFACTURER + " - " + Build.MODEL);
             formatter.appendBreak().appendBreak();
 
-            int numFailures = countFailures(mApi);
+            int numFailures = countFailures();
             int numUntested = getNumTestModules() - countTestedTestModules();
             formatter.appendText("Failure Count: " + numFailures);
             formatter.appendBreak();
@@ -1594,9 +1709,7 @@ public abstract class AudioDataPathsBaseActivity
                     mRoutesTx.setVisibility(View.GONE);
                     mWaveView.setVisibility(View.GONE);
 
-                    generateResultsText(mTextFormatter);
-                    mTextFormatter.put(mResultsView);
-
+                    updateResultsView();
                     showResultsView();
 
                     mUtiltitiesHandler.setEnabled(true);
@@ -1619,9 +1732,9 @@ public abstract class AudioDataPathsBaseActivity
                 TestModule testModule = getActiveTestModule();
                 if (testModule != null) {
                     if (testModule.canRun()) {
-                        testModule.setTestResults(mApi, mAnalyzer);
+                        testModule.setTestResults(mAnalyzer);
                         String message = saveWaveFile(testModule);
-                        if (!testModule.hasPassed(mApi)) {
+                        if (!testModule.hasPassed()) {
                             testModule.setSavedFileMessage(message);
                         } else {
                             testModule.setSavedFileMessage(null); // erase any old messages
@@ -1634,7 +1747,7 @@ public abstract class AudioDataPathsBaseActivity
                             }
                         });
                     }
-                    testModule.logEnding(mApi);
+                    testModule.logEnding();
                 }
             }
         }
@@ -1652,6 +1765,10 @@ public abstract class AudioDataPathsBaseActivity
                     @Override
                     public void run() {
                         displayTestDevices();
+                        TestModule module = getActiveTestModule();
+                        if (module != null && mCurrentTestView != null) {
+                            mCurrentTestView.setText(module.getDescription());
+                        }
                     }
                 });
 
@@ -1661,8 +1778,8 @@ public abstract class AudioDataPathsBaseActivity
 
                 // Don't run if it has already been run. This to preserve (possible) error
                 // codes from previous runs
-                Log.d(TAG, " - hasRun:" + testModule.hasRun(mApi));
-                if (!testModule.hasRun(mApi)) {
+                Log.d(TAG, " - hasRun:" + testModule.hasRun());
+                if (!testModule.hasRun()) {
                     int status = startTest(testModule);
                     Log.d(TAG, " - status: " + status);
                     if (status == TestModule.TESTSTATUS_RUN) {
@@ -1671,9 +1788,24 @@ public abstract class AudioDataPathsBaseActivity
                         break;
                     }
                     Log.d(TAG, "Cancel Test Module:" + testModule.getDescription()
-                            + " status:" + testModule.getTestStateString(mApi));
+                            + " status:" + testModule.getTestStateString());
                     // Otherwise, playing/recording failed, look for the next TestModule
                     mDuplexAudioManager.unwind();
+                    if (mManualMode) {
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (mCurrentTestView != null) {
+                                    mCurrentTestView.setText(
+                                            "Failed: " + testModule.getDescription());
+                                }
+                                mNavigationRow.setVisibility(View.VISIBLE);
+                                mPrevButton.setEnabled(mTestStep >= 0);
+                                mNextButton.setEnabled(mTestStep + 1 < mTestModules.size());
+                            }
+                        });
+                        return;
+                    }
                 }
             }
 
@@ -1690,7 +1822,7 @@ public abstract class AudioDataPathsBaseActivity
             textFormatter.closeHeading(3);
 
             for (TestModule module : mTestModules) {
-                module.generateReport(mApi, textFormatter);
+                module.generateReport(textFormatter);
             }
 
             return textFormatter;
@@ -1698,14 +1830,14 @@ public abstract class AudioDataPathsBaseActivity
 
         //
         // CTS VerifierReportLog stuff
-        //
-        void generateReportLog() {
-            int testIndex = 0;
+        public JSONArray toJsonArray() throws JSONException {
+            JSONArray tests = new JSONArray();
             for (TestModule module : mTestModules) {
-                for (int api = TEST_API_NATIVE; api < NUM_TEST_APIS; api++) {
-                    module.generateReportLog(api);
+                if (module.hasRun()) {
+                    tests.put(module.toJson());
                 }
             }
+            return tests;
         }
     }
 
@@ -1784,14 +1916,32 @@ public abstract class AudioDataPathsBaseActivity
     }
 
     protected boolean calculatePass() {
-        return mTestManager.calculatePass();
+        return mTestManagers.stream().anyMatch(TestManager::calculatePass);
+    }
+
+    protected TestStatus getStatus() {
+        if (calculatePass()) {
+            return TestStatus.TEST_STATUS_PASSED;
+        } else if (!mIsHandheld || !hasPeripheralSupport() || mIsEmulator) {
+            return TestStatus.TEST_STATUS_SKIPPED_UNSUPPORTED_DEVICE;
+        } else if (hasRun() && grantAutoPass()) {
+            return TestStatus.TEST_STATUS_PASSED_ON_COMPLETION;
+        } else if (hasRun()) {
+            return TestStatus.TEST_STATUS_FAILED;
+        } else {
+            return TestStatus.TEST_STATUS_NOT_RUN;
+        }
+    }
+
+    private boolean hasRun() {
+        return mTestManagers.stream().anyMatch(TestManager::hasRun);
     }
 
     protected abstract boolean hasPeripheralSupport();
 
     boolean passBtnEnabled() {
-        return (mTestHasBeenRun && calculatePass())
-                || (mTestHasBeenRun && grantAutoPass())
+        return (hasRun() && calculatePass())
+                || (hasRun() && grantAutoPass())
                 || !hasPeripheralSupport()
                 || !mIsHandheld
                 || mIsEmulator;
@@ -1838,17 +1988,28 @@ public abstract class AudioDataPathsBaseActivity
     }
 
     @Override
-    public final String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, SECTION_AUDIO_DATAPATHS);
-    }
-
-    @Override
     public void recordTestResults() {
-// TODO Remove all report logging from this file. This is a quick fix.
-// This code generates multiple records in the JSON file.
-// That duplication is invalid JSON and causes the database
-// ingestion to fail.
-//        mTestManager.generateReportLog();
+        CtsVerifierReportLog reportLog = getReportLog();
+        try {
+            JSONArray tests = new JSONArray();
+            for (TestManager manager : mTestManagers) {
+                if (manager.hasRun()) {
+                    JSONArray testsForManager = manager.toJsonArray();
+                    for (int i = 0; i < testsForManager.length(); i++) {
+                        tests.put(testsForManager.get(i));
+                    }
+                }
+            }
+            reportLog.addValues(KEY_DATAPATHS, tests);
+            reportLog.addValue(
+                    KEY_STATUS,
+                    getStatus().name(),
+                    ResultType.NEUTRAL,
+                    ResultUnit.NONE);
+        } catch (JSONException e) {
+            Log.e(TAG, "Failed to generate JSON report.", e);
+        }
+        reportLog.submit();
     }
 
     private static String getTimestampString() {
@@ -1877,16 +2038,35 @@ public abstract class AudioDataPathsBaseActivity
         }
     }
 
+    protected void setManualMode(boolean manualMode) {
+        mIsManualMode = manualMode;
+        updateManualModeUI();
+        if (mTestManager != null) {
+            mTestManager.setManualMode(mIsManualMode);
+            mTestManager.reset();
+            mTestManager.initializeTests();
+        }
+    }
+
+    private void updateManualModeUI() {
+        if (mNavigationRow != null) {
+            mNavigationRow.setVisibility(mIsManualMode ? View.VISIBLE : View.GONE);
+        }
+    }
+
     //
     // AudioMultiApiActivity Overrides
     //
     @Override
     public void onApiChange(int api) {
+        // Stop all listening and playing before switching APIs
         stopTest();
-        mTestManager.mApi = api;
+        mAudioManager.unregisterAudioDeviceCallback(mConnectListener);
+        mTestManager = mTestManagers.get(api);
+        mTestManager.setManualMode(mIsManualMode);
+        mAudioManager.registerAudioDeviceCallback(mConnectListener, null);
         mTestManager.validateTestDevices();
         mResultsView.invalidate();
-        mTestHasBeenRun = false;
         getPassButton().setEnabled(passBtnEnabled());
 
         mTestManager.initializeTests();
@@ -1900,23 +2080,27 @@ public abstract class AudioDataPathsBaseActivity
         int id = view.getId();
         if (id == R.id.audio_datapaths_start) {
             startTest(mActiveTestAPI);
+        } else if (id == R.id.audio_datapaths_next) {
+            mNavigationRow.setVisibility(View.GONE);
+            mTestManager.runNextTest();
+        } else if (id == R.id.audio_datapaths_prev) {
+            mNavigationRow.setVisibility(View.GONE);
+            mTestManager.runPrevTest();
         } else if (id == R.id.audio_datapaths_cancel) {
-            mTestCanceledByUser = true;
-            mTestHasBeenRun = false;
-            stopTest();
+            mTestManager.cancelTest();
             mTestManager.completeTest();
         } else if (id == R.id.audio_datapaths_clearresults) {
             mTestManager.clearTestState();
+            getPassButton().setEnabled(passBtnEnabled());
             mTestManager.displayTestDevices();
         } else if (id == R.id.audio_datapaths_shareresults) {
             shareResults();
         } else if (id == R.id.audio_datapaths_showresults) {
+            updateResultsView();
             showResultsView();
         } else if (id == R.id.audioJavaApiBtn || id == R.id.audioNativeApiBtn) {
             super.onClick(view);
-            mTestCanceledByUser = true;
             stopTest();
-            mTestManager.clearTestState();
             showDeviceView();
             mTestManager.displayTestDevices();
         }
@@ -1951,7 +2135,7 @@ public abstract class AudioDataPathsBaseActivity
             } else {
                 showDeviceView();
                 mTestManager.displayTestDevices();
-                if (mTestHasBeenRun) {
+                if (mTestManager.hasRun()) {
                     getPassButton().setEnabled(passBtnEnabled());
                 }
             }

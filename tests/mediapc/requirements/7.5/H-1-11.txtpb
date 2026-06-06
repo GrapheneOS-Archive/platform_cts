@@ -12,32 +12,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "7.5/H-1-11"
+group: GROUP_CAMERA
 name: "Camera Concurrent Rear Front Streaming"
+abbreviated_spec: "Concurrent front-back streaming on primary cameras"
 description: "Concurrent camera front-back streaming"
-test_configs: {
-  key: ""
-  value: {
-    description: "Default test config"
-    proto_field_number: 59
-  }
-}
-measurements: {
-  key: "rear_front_concurrent_camera"
-  value: {
-    description: "Is the rear primary camera concurrent front-back streaming supported"
-    measurement_type: MEASUREMENT_TYPE_BOOL
-    comparison: COMPARISON_EQUAL
-    proto_field_number: 3
-  }
-}
+specification: "MUST implement concurrent front-back streaming on primary cameras."
 specs {
   key: 33
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_13
-    specification: "MUST implement concurrent front-back streaming on primary cameras."
+    mpc: MEDIA_PERFORMANCE_CLASS_33
     required_values {
       key: "rear_front_concurrent_camera"
       value {
@@ -49,8 +37,7 @@ specs {
 specs {
   key: 34
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_14
-    specification: "same"
+    mpc: MEDIA_PERFORMANCE_CLASS_34
     required_values {
       key: "rear_front_concurrent_camera"
       value {
@@ -62,8 +49,7 @@ specs {
 specs {
   key: 35
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification: "same"
+    mpc: MEDIA_PERFORMANCE_CLASS_35
     required_values {
       key: "rear_front_concurrent_camera"
       value {
@@ -75,13 +61,28 @@ specs {
 specs {
   key: 37
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification: "same"
+    mpc: MEDIA_PERFORMANCE_CLASS_37
     required_values {
       key: "rear_front_concurrent_camera"
       value {
         bool_value: true
       }
     }
+  }
+}
+measurements {
+  key: "rear_front_concurrent_camera"
+  value {
+    description: "Is the rear primary camera concurrent front-back streaming supported"
+    measurement_type: MEASUREMENT_TYPE_BOOL
+    comparison: COMPARISON_EQUAL
+    proto_field_number: 3
+  }
+}
+test_configs {
+  key: ""
+  value {
+    description: "Default test config"
+    proto_field_number: 59
   }
 }

@@ -17,10 +17,10 @@
 package android.mediapc.cts;
 
 import static android.media.MediaCodecInfo.CodecCapabilities.FEATURE_SecurePlayback;
-import static android.mediapc.cts.CodecDecoderTestBase.WIDEVINE_UUID;
-import static android.mediapc.cts.CodecTestBase.getCodecCapabilities;
-import static android.mediapc.cts.CodecTestBase.selectHardwareCodecs;
+import static android.mediapc.cts.CodecDecoderPerformanceClassTestBase.WIDEVINE_UUID;
 import static android.mediapc.cts.common.CodecMetrics.getMetrics;
+import static android.mediav2.common.cts.CodecTestBase.getCodecCapabilities;
+import static android.mediav2.common.cts.CodecTestBase.selectHardwareCodecs;
 
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -31,6 +31,7 @@ import android.media.MediaCodecInfo.VideoCapabilities.PerformancePoint;
 import android.media.MediaDrm;
 import android.media.MediaFormat;
 import android.media.UnsupportedSchemeException;
+import android.mediapc.cts.common.AutoConstants;
 import android.mediapc.cts.common.CodecMetrics;
 import android.mediapc.cts.common.Utils;
 import android.net.ConnectivityManager;
@@ -59,6 +60,8 @@ public class MultiCodecPerfTestBase {
     private static final String LOG_TAG = MultiCodecPerfTestBase.class.getSimpleName();
     static final boolean[] boolStates = {true, false};
     static final int REQUIRED_MIN_CONCURRENT_INSTANCES = 6;
+    static final int REQUIRED_MIN_CONCURRENT_INSTANCES_MPC_10 = 2;
+    static final int REQUIRED_MIN_CONCURRENT_INSTANCES_MPC_20 = 4;
     static final int REQUIRED_MIN_CONCURRENT_INSTANCES_FOR_VP9 = 2;
     static final int REQUIRED_MIN_CONCURRENT_SECURE_INSTANCES = 2;
     static final int REQUIRED_MIN_CONCURRENT_4K_DECODER_INSTANCES = 3;
@@ -362,6 +365,14 @@ public class MultiCodecPerfTestBase {
     }
 
     public int getRequiredMinConcurrentInstances720p(boolean hasVP9) throws IOException {
+        int perfClass = Utils.getPerfClass();
+
+        if (perfClass == AutoConstants.MPC_10) {
+            return REQUIRED_MIN_CONCURRENT_INSTANCES_MPC_10;
+        } else if (perfClass == AutoConstants.MPC_20) {
+            return REQUIRED_MIN_CONCURRENT_INSTANCES_MPC_20;
+        }
+
         // Below T, VP9 requires 60 fps at 720p and minimum of 2 instances
         if (Utils.isBeforeTPerfClass() && hasVP9) {
             return REQUIRED_MIN_CONCURRENT_INSTANCES_FOR_VP9;

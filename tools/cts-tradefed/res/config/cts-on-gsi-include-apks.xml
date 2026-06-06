@@ -66,7 +66,7 @@
     <option name="compatibility:include-filter" value="CtsStatsdHostTestCases" />
 
     <!-- No AppOps -->
-    <option name="compatibility:include-filter" value="CtsStatsdAtomHostTestCases android.cts.statsdatom.appops.AppOpsTests" />
+    <option name="compatibility:include-filter" value="CtsAppOpsAtomHostTestCases android.cts.statsdatom.appops.AppOpsTests" />
 
     <!-- b/183654427 Remove CtsTelecomTestCases from cts-on-gsi -->
     <option name="compatibility:include-filter" value="CtsTelecomTestCases" />
@@ -145,22 +145,10 @@
     <option name="compatibility:include-filter" value="CtsGameFrameRateTestCases android.gameframerate.cts.GameFrameRateTest#testGameModeBackpressure" />
     <option name="compatibility:include-filter" value="CtsGameFrameRateTestCases android.gameframerate.cts.GameFrameRateTest#testGameModeDisplayGetRefreshRate" />
 
-      <!-- b/152359655: ResumeOnReboot can't work on GSI -->
+    <!-- b/152359655: ResumeOnReboot can't work on GSI -->
     <option name="compatibility:include-filter" value="CtsResumeOnRebootHostTestCases android.appsecurity.cts.ResumeOnRebootHostTest" />
 
-    <!-- b/410503137 -->
-    <option name="compatibility:include-filter" value="CtsKeystoreTestCases android.keystore.cts.KeyAttestationTest" />
-    <option name="compatibility:include-filter" value="CtsKeystoreTestCases android.keystore.cts.AttestKeyTest#testEcAttestKey" />
-    <option name="compatibility:include-filter" value="CtsKeystoreTestCases android.keystore.cts.AttestKeyTest#testRsaAttestKey" />
-    <option name="compatibility:include-filter" value="CtsKeystorePerformanceTestCases android.keystore.cts.performance.AttestationPerformanceTest#testEcKeyAttestation" />
-    <option name="compatibility:include-filter" value="CtsKeystorePerformanceTestCases android.keystore.cts.performance.AttestationPerformanceTest#testRsaKeyAttestation" />
-    <!-- b/424151228 Include the tests which are excluded to run on GSI since `remote_provisioning.hostname` is unset on GSI -->
-    <option name="compatibility:include-filter" value="CtsKeystoreTestCases android.keystore.cts.DeviceOwnerKeyManagementTest#testAllVariationsOfDeviceIdAttestation" />
-    <option name="compatibility:include-filter" value="CtsIdentityTestCases android.security.identity.cts.AttestationTest" />
-    <option name="compatibility:include-filter" value="CtsIdentityTestCases android.security.identity.cts.DynamicAuthTest" />
-    <option name="compatibility:include-filter" value="CtsIdentityTestCases android.security.identity.cts.EphemeralKeyTest" />
-    <option name="compatibility:include-filter" value="CtsIdentityTestCases android.security.identity.cts.ProvisioningTest" />
-    <option name="compatibility:include-filter" value="CtsIdentityTestCases android.security.identity.cts.ReaderAuthTest" />
-    <option name="compatibility:include-filter" value="CtsIdentityTestCases android.security.identity.cts.UserAuthTest" />
-    <option name="compatibility:include-filter" value="CtsIdentityTestCases android.security.identity.cts.MultiDocumentPresentationTest#multipleDocuments" />
+    <!-- b/471855896 Remove Strongbox system properties tests from running on GSI -->
+    <option name="compatibility:include-filter" value="CtsOsTestCases android.os.cts.BuildTest#testStrongboxConstants" />
+
 </configuration>

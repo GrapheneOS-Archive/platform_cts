@@ -29,7 +29,6 @@ import android.database.Cursor;
 import android.inputmethodservice.cts.common.DeviceEventConstants;
 import android.inputmethodservice.cts.common.DeviceEventConstants.DeviceEventType;
 import android.inputmethodservice.cts.common.EventProviderConstants.EventTableConstants;
-import android.inputmethodservice.cts.common.test.TestInfo;
 import android.inputmethodservice.cts.db.Entity;
 import android.inputmethodservice.cts.db.Field;
 import android.inputmethodservice.cts.db.Table;
@@ -43,8 +42,8 @@ import java.util.stream.Stream;
 
 /**
  * Device event object.
- * <p>Device event is one of IME event and Test event, and is used to test behaviors of Input Method
- * Framework.</p>
+ *
+ * <p>Device event is an IME event, and is used to test behaviors of Input Method Framework.
  */
 public final class DeviceEvent {
 
@@ -146,17 +145,11 @@ public final class DeviceEvent {
         return e -> e.time >= time;
     }
 
-    /**
-     * Event source, either Input Method class name or {@link TestInfo#getTestName()}.
-     */
-    @NonNull
-    public final String sender;
+    /** Event source, which is an Input Method class name. */
+    @NonNull public final String sender;
 
-    /**
-     * Event type, either IME event or Test event.
-     */
-    @NonNull
-    public final DeviceEventType type;
+    /** Event type, which is an IME event. */
+    @NonNull public final DeviceEventType type;
 
     /**
      * Event time, value is from {@link SystemClock#uptimeMillis()}.

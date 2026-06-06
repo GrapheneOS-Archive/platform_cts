@@ -26,10 +26,15 @@ import android.app.AppOpsManager;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.location.LocationManager;
+import android.location.flags.Flags;
 import android.os.PackageTagsList;
 import android.os.Process;
 import android.os.UserHandle;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.InstrumentationRegistry;
 
@@ -37,6 +42,7 @@ import com.android.compatibility.common.util.ApiTest;
 
 import org.junit.Assert;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -47,11 +53,17 @@ public class LocationDisabledAppOpsTest {
     private final Context mContext = InstrumentationRegistry.getContext();
     private LocationManager mLm;
     private AppOpsManager mAom;
+    private boolean mIsAutomotive;
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     public void setUp() {
         mLm = mContext.getSystemService(LocationManager.class);
         mAom = mContext.getSystemService(AppOpsManager.class);
+        mIsAutomotive =
+                mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE);
     }
 
     @Test
@@ -60,8 +72,13 @@ public class LocationDisabledAppOpsTest {
             "android.app.AppOpsManager#noteOpNoThrow",
             "android.app.AppOpsManager#checkOpNoThrow",
     })
+    @RequiresFlagsEnabled(Flags.FLAG_CHANGE_GET_ADAS_ALLOWLIST_FROM_HIDDEN_TO_SYSTEM)
     public void testLocationAppOpIsIgnoredForAppsWhenLocationIsDisabled() {
         PackageTagsList ignoreList = mLm.getIgnoreSettingsAllowlist();
+        PackageTagsList[] adasAllowlist = new PackageTagsList[1];
+        runWithShellPermissionIdentity(() -> {
+            adasAllowlist[0] = mLm.getAdasAllowlist();
+        });
 
         UserHandle user = Process.myUserHandle();
         boolean wasEnabled = mLm.isLocationEnabledForUser(user);
@@ -90,7 +107,13 @@ public class LocationDisabledAppOpsTest {
                         });
                         if (mode[0] == MODE_ALLOWED && !ignoreList.containsPackageWithAllTags(pi.packageName)
                                 && !isProvider[0]) {
-                            bypassedNoteOps.add(pi.packageName);
+                            if (mIsAutomotive) {
+                                if (!adasAllowlist[0].containsPackageWithAllTags(pi.packageName)) {
+                                    bypassedNoteOps.add(pi.packageName);
+                                }
+                            } else {
+                                bypassedNoteOps.add(pi.packageName);
+                            }
                         }
 
 
@@ -101,7 +124,13 @@ public class LocationDisabledAppOpsTest {
                         });
                         if (mode[0] == MODE_ALLOWED && !ignoreList.containsPackage(pi.packageName)
                                 && !isProvider[0]) {
-                            bypassedCheckOps.add(pi.packageName);
+                            if (mIsAutomotive) {
+                                if (!adasAllowlist[0].containsPackage(pi.packageName)) {
+                                    bypassedCheckOps.add(pi.packageName);
+                                }
+                            } else {
+                                bypassedCheckOps.add(pi.packageName);
+                            }
                         }
                     }
                 }

@@ -12,95 +12,162 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "7.5/H-1-1"
+group: GROUP_CAMERA
 name: "Primary Rear Camera Resolution and Frame Rate"
 description: "Primary rear camera resolution and frame rate"
-test_configs: {
-  key: ""
-  value: {
-    description: "Default test config"
-    proto_field_number: 50
+specification:
+  "{{.rear_camera_presence_prefix}} a resolution of at least "
+  "{{.primary_camera_resolution_mp}} megapixels supporting video capture at "
+  "{{.supported_video_formats}}. The primary rear-facing camera is the "
+  "rear-facing camera with the lowest camera ID."
+abbreviated_spec:
+  "≥{{.primary_camera_resolution_mp}}MP; video: "
+  "{{.supported_video_formats_abbrev}}"
+specs {
+  key: 10
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_10
+    required_values {
+      key: "primary_camera_720p_video_fps"
+      value {
+        double_value: 29.9
+      }
+    }
+    required_values {
+      key: "primary_camera_720p_video_size_req_satisfied"
+      value {
+        bool_value: true
+      }
+    }
+    required_values {
+      key: "primary_camera_available"
+      value {
+        bool_value: true
+      }
+    }
+    required_values {
+      key: "primary_camera_resolution"
+      value {
+        long_value: 5000000
+      }
+    }
+    spec_values {
+      key: "primary_camera_resolution_mp"
+      value {
+        int_value: 5
+      }
+    }
+    spec_values {
+      key: "rear_camera_presence_prefix"
+      value {
+        string_value:
+          "IF a rear facing camera is present, the primary rear facing camera "
+          "MUST have"
+      }
+    }
+    spec_values {
+      key: "supported_video_formats"
+      value {
+        string_value: "720p@30fps"
+      }
+    }
+    spec_values {
+      key: "supported_video_formats_abbrev"
+      value {
+        string_value: "720p@30"
+      }
+    }
+    variant_specs {
+      key: "no_rear_camera"
+      value {
+        required_values {
+          key: "primary_camera_available"
+          value {
+            bool_value: false
+          }
+        }
+      }
+    }
+    test_config_id: "optional_rear_camera"
   }
 }
-measurements: {
-  key: "primary_camera_available"
-  value: {
-    description: "Is the primary camera available"
-    measurement_type: MEASUREMENT_TYPE_BOOL
-    comparison: COMPARISON_EQUAL
-    proto_field_number: 3
-  }
-}
-measurements: {
-  key: "primary_camera_resolution"
-  value: {
-    description: "Resolution of the primary camera"
-    measurement_type: MEASUREMENT_TYPE_LONG
-    comparison: COMPARISON_GREATER_THAN_OR_EQUAL
-    proto_field_number: 4
-  }
-}
-measurements: {
-  key: "primary_camera_video_size_req_satisfied"
-  value: {
-    description: "Video size requirement satisfied at 4k"
-    measurement_type: MEASUREMENT_TYPE_BOOL
-    comparison: COMPARISON_EQUAL
-    proto_field_number: 5
-  }
-}
-measurements: {
-  key: "primary_camera_1080p_video_size_req_satisfied"
-  value: {
-    description: "Video size requirement satisfied at 1080p"
-    measurement_type: MEASUREMENT_TYPE_BOOL
-    comparison: COMPARISON_EQUAL
-    proto_field_number: 6
-  }
-}
-measurements: {
-  key: "primary_camera_720p_video_size_req_satisfied"
-  value: {
-    description: "Video size requirement satisfied at 720p"
-    measurement_type: MEASUREMENT_TYPE_BOOL
-    comparison: COMPARISON_EQUAL
-    proto_field_number: 7
-  }
-}
-measurements: {
-  key: "primary_camera_video_fps"
-  value: {
-    description: "Video fps at 4k"
-    measurement_type: MEASUREMENT_TYPE_DOUBLE
-    comparison: COMPARISON_GREATER_THAN_OR_EQUAL
-    proto_field_number: 8
-  }
-}
-measurements: {
-  key: "primary_camera_1080p_video_fps"
-  value: {
-    description: "Video fps at 1080p"
-    measurement_type: MEASUREMENT_TYPE_DOUBLE
-    comparison: COMPARISON_GREATER_THAN_OR_EQUAL
-    proto_field_number: 9
-  }
-}
-measurements: {
-  key: "primary_camera_720p_video_fps"
-  value: {
-    description: "Video fps at 720p"
-    measurement_type: MEASUREMENT_TYPE_DOUBLE
-    comparison: COMPARISON_GREATER_THAN_OR_EQUAL
-    proto_field_number: 10
+specs {
+  key: 20
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_20
+    required_values {
+      key: "primary_camera_720p_video_fps"
+      value {
+        double_value: 29.9
+      }
+    }
+    required_values {
+      key: "primary_camera_720p_video_size_req_satisfied"
+      value {
+        bool_value: true
+      }
+    }
+    required_values {
+      key: "primary_camera_available"
+      value {
+        bool_value: true
+      }
+    }
+    required_values {
+      key: "primary_camera_resolution"
+      value {
+        long_value: 5000000
+      }
+    }
+    spec_values {
+      key: "primary_camera_resolution_mp"
+      value {
+        int_value: 5
+      }
+    }
+    spec_values {
+      key: "rear_camera_presence_prefix"
+      value {
+        string_value:
+          "IF a rear facing camera is present, the primary rear facing camera "
+          "MUST have"
+      }
+    }
+    spec_values {
+      key: "supported_video_formats"
+      value {
+        string_value: "720p@30fps"
+      }
+    }
+    spec_values {
+      key: "supported_video_formats_abbrev"
+      value {
+        string_value: "720p@30"
+      }
+    }
+    variant_specs {
+      key: "no_rear_camera"
+      value {
+        required_values {
+          key: "primary_camera_available"
+          value {
+            bool_value: false
+          }
+        }
+      }
+    }
+    test_config_id: "optional_rear_camera"
   }
 }
 specs {
   key: 30
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_11
-    specification: "MUST have a primary rear facing camera with a resolution of at least 12 megapixels supporting video capture at 4k@30fps. The primary rear-facing camera is the rear-facing camera with the lowest camera ID."
+    mpc: MEDIA_PERFORMANCE_CLASS_30
     required_values {
       key: "primary_camera_available"
       value {
@@ -114,15 +181,39 @@ specs {
       }
     }
     required_values {
+      key: "primary_camera_video_fps"
+      value {
+        double_value: 29.9
+      }
+    }
+    required_values {
       key: "primary_camera_video_size_req_satisfied"
       value {
         bool_value: true
       }
     }
-    required_values {
-      key: "primary_camera_video_fps"
+    spec_values {
+      key: "primary_camera_resolution_mp"
       value {
-        double_value: 29.9
+        int_value: 12
+      }
+    }
+    spec_values {
+      key: "rear_camera_presence_prefix"
+      value {
+        string_value: "MUST have a primary rear facing camera with"
+      }
+    }
+    spec_values {
+      key: "supported_video_formats"
+      value {
+        string_value: "4k@30fps"
+      }
+    }
+    spec_values {
+      key: "supported_video_formats_abbrev"
+      value {
+        string_value: "4k@30"
       }
     }
   }
@@ -130,8 +221,7 @@ specs {
 specs {
   key: 31
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_12
-    specification: "same"
+    mpc: MEDIA_PERFORMANCE_CLASS_31
     required_values {
       key: "primary_camera_available"
       value {
@@ -145,15 +235,39 @@ specs {
       }
     }
     required_values {
+      key: "primary_camera_video_fps"
+      value {
+        double_value: 29.9
+      }
+    }
+    required_values {
       key: "primary_camera_video_size_req_satisfied"
       value {
         bool_value: true
       }
     }
-    required_values {
-      key: "primary_camera_video_fps"
+    spec_values {
+      key: "primary_camera_resolution_mp"
       value {
-        double_value: 29.9
+        int_value: 12
+      }
+    }
+    spec_values {
+      key: "rear_camera_presence_prefix"
+      value {
+        string_value: "MUST have a primary rear facing camera with"
+      }
+    }
+    spec_values {
+      key: "supported_video_formats"
+      value {
+        string_value: "4k@30fps"
+      }
+    }
+    spec_values {
+      key: "supported_video_formats_abbrev"
+      value {
+        string_value: "4k@30"
       }
     }
   }
@@ -161,8 +275,7 @@ specs {
 specs {
   key: 33
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_13
-    specification: "same"
+    mpc: MEDIA_PERFORMANCE_CLASS_33
     required_values {
       key: "primary_camera_available"
       value {
@@ -176,15 +289,39 @@ specs {
       }
     }
     required_values {
+      key: "primary_camera_video_fps"
+      value {
+        double_value: 29.9
+      }
+    }
+    required_values {
       key: "primary_camera_video_size_req_satisfied"
       value {
         bool_value: true
       }
     }
-    required_values {
-      key: "primary_camera_video_fps"
+    spec_values {
+      key: "primary_camera_resolution_mp"
       value {
-        double_value: 29.9
+        int_value: 12
+      }
+    }
+    spec_values {
+      key: "rear_camera_presence_prefix"
+      value {
+        string_value: "MUST have a primary rear facing camera with"
+      }
+    }
+    spec_values {
+      key: "supported_video_formats"
+      value {
+        string_value: "4k@30fps"
+      }
+    }
+    spec_values {
+      key: "supported_video_formats_abbrev"
+      value {
+        string_value: "4k@30"
       }
     }
   }
@@ -192,8 +329,7 @@ specs {
 specs {
   key: 34
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_14
-    specification: "same"
+    mpc: MEDIA_PERFORMANCE_CLASS_34
     required_values {
       key: "primary_camera_available"
       value {
@@ -207,15 +343,39 @@ specs {
       }
     }
     required_values {
+      key: "primary_camera_video_fps"
+      value {
+        double_value: 29.9
+      }
+    }
+    required_values {
       key: "primary_camera_video_size_req_satisfied"
       value {
         bool_value: true
       }
     }
-    required_values {
-      key: "primary_camera_video_fps"
+    spec_values {
+      key: "primary_camera_resolution_mp"
       value {
-        double_value: 29.9
+        int_value: 12
+      }
+    }
+    spec_values {
+      key: "rear_camera_presence_prefix"
+      value {
+        string_value: "MUST have a primary rear facing camera with"
+      }
+    }
+    spec_values {
+      key: "supported_video_formats"
+      value {
+        string_value: "4k@30fps"
+      }
+    }
+    spec_values {
+      key: "supported_video_formats_abbrev"
+      value {
+        string_value: "4k@30"
       }
     }
   }
@@ -223,8 +383,31 @@ specs {
 specs {
   key: 35
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification: "MUST have a primary rear facing camera with a resolution of at least 12 megapixels supporting video capture at 4k@30fps, 1080p@60fps, and 720p@60fps. The primary rear-facing camera is the rear-facing camera with the lowest camera ID."
+    mpc: MEDIA_PERFORMANCE_CLASS_35
+    required_values {
+      key: "primary_camera_1080p_video_fps"
+      value {
+        double_value: 59.9
+      }
+    }
+    required_values {
+      key: "primary_camera_1080p_video_size_req_satisfied"
+      value {
+        bool_value: true
+      }
+    }
+    required_values {
+      key: "primary_camera_720p_video_fps"
+      value {
+        double_value: 59.9
+      }
+    }
+    required_values {
+      key: "primary_camera_720p_video_size_req_satisfied"
+      value {
+        bool_value: true
+      }
+    }
     required_values {
       key: "primary_camera_available"
       value {
@@ -238,39 +421,39 @@ specs {
       }
     }
     required_values {
-      key: "primary_camera_video_size_req_satisfied"
-      value {
-        bool_value: true
-      }
-    }
-    required_values {
-      key: "primary_camera_1080p_video_size_req_satisfied"
-      value {
-        bool_value: true
-      }
-    }
-    required_values {
-      key: "primary_camera_720p_video_size_req_satisfied"
-      value {
-        bool_value: true
-      }
-    }
-    required_values {
       key: "primary_camera_video_fps"
       value {
         double_value: 29.9
       }
     }
     required_values {
-      key: "primary_camera_1080p_video_fps"
+      key: "primary_camera_video_size_req_satisfied"
       value {
-        double_value: 59.9
+        bool_value: true
       }
     }
-    required_values {
-      key: "primary_camera_720p_video_fps"
+    spec_values {
+      key: "primary_camera_resolution_mp"
       value {
-        double_value: 59.9
+        int_value: 12
+      }
+    }
+    spec_values {
+      key: "rear_camera_presence_prefix"
+      value {
+        string_value: "MUST have a primary rear facing camera with"
+      }
+    }
+    spec_values {
+      key: "supported_video_formats"
+      value {
+        string_value: "4k@30fps, 1080p@60fps, and 720p@60fps"
+      }
+    }
+    spec_values {
+      key: "supported_video_formats_abbrev"
+      value {
+        string_value: "4k@30, 1080p@60, 720p@60"
       }
     }
   }
@@ -278,8 +461,31 @@ specs {
 specs {
   key: 37
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification: "MUST have a primary rear facing camera with a resolution of at least 12 megapixels supporting video capture at 4k@30fps, 1080p@60fps, and 720p@60fps. The primary rear-facing camera is the rear-facing camera with the lowest camera ID."
+    mpc: MEDIA_PERFORMANCE_CLASS_37
+    required_values {
+      key: "primary_camera_1080p_video_fps"
+      value {
+        double_value: 59.9
+      }
+    }
+    required_values {
+      key: "primary_camera_1080p_video_size_req_satisfied"
+      value {
+        bool_value: true
+      }
+    }
+    required_values {
+      key: "primary_camera_720p_video_fps"
+      value {
+        double_value: 59.9
+      }
+    }
+    required_values {
+      key: "primary_camera_720p_video_size_req_satisfied"
+      value {
+        bool_value: true
+      }
+    }
     required_values {
       key: "primary_camera_available"
       value {
@@ -293,40 +499,135 @@ specs {
       }
     }
     required_values {
-      key: "primary_camera_video_size_req_satisfied"
-      value {
-        bool_value: true
-      }
-    }
-    required_values {
-      key: "primary_camera_1080p_video_size_req_satisfied"
-      value {
-        bool_value: true
-      }
-    }
-    required_values {
-      key: "primary_camera_720p_video_size_req_satisfied"
-      value {
-        bool_value: true
-      }
-    }
-    required_values {
       key: "primary_camera_video_fps"
       value {
         double_value: 29.9
       }
     }
     required_values {
-      key: "primary_camera_1080p_video_fps"
+      key: "primary_camera_video_size_req_satisfied"
       value {
-        double_value: 59.9
+        bool_value: true
       }
     }
-    required_values {
-      key: "primary_camera_720p_video_fps"
+    spec_values {
+      key: "primary_camera_resolution_mp"
       value {
-        double_value: 59.9
+        int_value: 12
       }
     }
+    spec_values {
+      key: "rear_camera_presence_prefix"
+      value {
+        string_value: "MUST have a primary rear facing camera with"
+      }
+    }
+    spec_values {
+      key: "supported_video_formats"
+      value {
+        string_value: "4k@30fps, 1080p@60fps, and 720p@60fps"
+      }
+    }
+    spec_values {
+      key: "supported_video_formats_abbrev"
+      value {
+        string_value: "4k@30, 1080p@60, 720p@60"
+      }
+    }
+  }
+}
+measurements {
+  key: "primary_camera_1080p_video_fps"
+  value {
+    description: "Video fps at 1080p"
+    measurement_type: MEASUREMENT_TYPE_DOUBLE
+    comparison: COMPARISON_GREATER_THAN_OR_EQUAL
+    proto_field_number: 9
+  }
+}
+measurements {
+  key: "primary_camera_1080p_video_size_req_satisfied"
+  value {
+    description: "Video size requirement satisfied at 1080p"
+    measurement_type: MEASUREMENT_TYPE_BOOL
+    comparison: COMPARISON_EQUAL
+    proto_field_number: 6
+  }
+}
+measurements {
+  key: "primary_camera_720p_video_fps"
+  value {
+    description: "Video fps at 720p"
+    measurement_type: MEASUREMENT_TYPE_DOUBLE
+    comparison: COMPARISON_GREATER_THAN_OR_EQUAL
+    proto_field_number: 10
+  }
+}
+measurements {
+  key: "primary_camera_720p_video_size_req_satisfied"
+  value {
+    description: "Video size requirement satisfied at 720p"
+    measurement_type: MEASUREMENT_TYPE_BOOL
+    comparison: COMPARISON_EQUAL
+    proto_field_number: 7
+  }
+}
+measurements {
+  key: "primary_camera_available"
+  value {
+    description: "Is the primary camera available"
+    measurement_type: MEASUREMENT_TYPE_BOOL
+    comparison: COMPARISON_EQUAL
+    proto_field_number: 3
+  }
+}
+measurements {
+  key: "primary_camera_resolution"
+  value {
+    description: "Resolution of the primary camera"
+    measurement_type: MEASUREMENT_TYPE_LONG
+    comparison: COMPARISON_GREATER_THAN_OR_EQUAL
+    proto_field_number: 4
+  }
+}
+measurements {
+  key: "primary_camera_video_fps"
+  value {
+    description: "Video fps at 4k"
+    measurement_type: MEASUREMENT_TYPE_DOUBLE
+    comparison: COMPARISON_GREATER_THAN_OR_EQUAL
+    proto_field_number: 8
+  }
+}
+measurements {
+  key: "primary_camera_video_size_req_satisfied"
+  value {
+    description: "Video size requirement satisfied at 4k"
+    measurement_type: MEASUREMENT_TYPE_BOOL
+    comparison: COMPARISON_EQUAL
+    proto_field_number: 5
+  }
+}
+test_configs {
+  key: ""
+  value {
+    description: "Default test config"
+    proto_field_number: 50
+  }
+}
+test_configs {
+  key: "optional_rear_camera"
+  value {
+    description: "Optional rear camera"
+    proto_field_number: 97
+  }
+}
+comment:
+  "The fps requirements are slightly less than the nominal frame rate. For "
+  "example 29.9 fps is used instead of 30 fps."
+variants {
+  key: "no_rear_camera"
+  value {
+    description: "When the device has no rear camera"
   }
 }

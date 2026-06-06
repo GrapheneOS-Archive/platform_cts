@@ -332,6 +332,7 @@ public final class UserReference implements AutoCloseable {
         }
         builder.addOperand(mId) // NOTE: id MUST be the last argument
                 .validate(ShellCommandUtils::startsWithSuccess)
+                .withTimeout(Duration.ofMinutes(1))
                 .execute();
     }
 
@@ -375,9 +376,32 @@ public final class UserReference implements AutoCloseable {
      *
      * <p>If the user is a profile, then this will make the parent the foreground user. It will
      * still return the {@link UserReference} of the profile in that case.
+     *
+     * <p>Default timeout for switch user command is 1 minute
      */
     @CanIgnoreReturnValue
     public UserReference switchTo() {
+        return this.switchTo(1);
+    }
+
+    /**
+     * Make the user the foreground user.
+     *
+     * <p>If the user is a profile, then this will make the parent the foreground user. It will
+     * still return the {@link UserReference} of the profile in that case.
+     *
+     * @param timeoutInMinutes
+     *         timeout to set in minutes. Switching user might be expensive, this value is exposed
+     *         for the reasons whether a device (emulator of physical) during test is under load,
+     *         or latency/high load in CI environment, that can cause timeouts for user switch
+     *         command and increase test flakiness.
+     */
+    @CanIgnoreReturnValue
+    public UserReference switchTo(final int timeoutInMinutes) {
+        if (timeoutInMinutes < 1) {
+            throw new NeneException(String.format("Invalid timeout value: [%s], unable to switch user", timeoutInMinutes));
+        }
+
         UserReference parent = parent();
         if (parent != null) {
             parent.switchTo();
@@ -394,7 +418,7 @@ public final class UserReference implements AutoCloseable {
             ShellCommand.builder("am switch-user")
                     .addOperand(isSdkVersionMinimum_R ? "-w" : "")
                     .addOperand(mId)
-                    .withTimeout(Duration.ofMinutes(1))
+                    .withTimeout(Duration.ofMinutes(timeoutInMinutes))
                     .allowEmptyOutput(true)
                     .validate(String::isEmpty)
                     .execute();
@@ -1048,6 +1072,16 @@ public final class UserReference implements AutoCloseable {
      */
     @Experimental
     public boolean canShowActivities() {
+        // Treat user 0 of a HSU device as not being able to show activities
+        // This is not 100% accurate since on some HSU configurations, activities
+        // in an allowlist can be shown from user 0. This condition should be
+        // refined as part of b/466334261 in the future.
+        // TODO(b/466334261) make this logic more precise.
+        if (TestApis.users().isHeadlessSystemUserMode() && isSystem()) {
+            Log.d(LOG_TAG, "canShowActivities(" + this + "): false (HSU mode and system user)");
+            return false;
+        }
+
         if (!isForeground() && (!isProfile() || !parent().isForeground())) {
             return false;
         }
@@ -1129,6 +1163,11 @@ public final class UserReference implements AutoCloseable {
             try (PermissionContext p = TestApis.permissions().withPermission(CREATE_USERS)) {
                 return mUserManager.getRemainingCreatableProfileCount(userType.name()) > 0;
             }
+        }
+
+        // For older builds, we must rely on the following backwards-compatible mechanism.
+        if (TestApis.users().getRemainingCreatableUserCount(userType) <= 0) {
+            return false;
         }
 
         // For S and older versions, we need to keep the previous behavior by returning true here

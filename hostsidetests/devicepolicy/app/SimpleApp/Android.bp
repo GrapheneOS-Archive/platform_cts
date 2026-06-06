@@ -23,7 +23,6 @@ android_test_helper_app {
     // Tag this module as a cts test artifact
     test_suites: [
         "arcts",
-        "cts",
         "general-tests",
         "mts-permission",
         "sts",
@@ -31,4 +30,11 @@ android_test_helper_app {
     sdk_version: "test_current",
     // V4 signature required by Incremental installs
     v4_signature: true,
+}
+
+filegroup {
+    name: "AnrWarningListenerService",
+    srcs: [
+        "src/com/android/cts/launcherapps/simpleapp/AnrWarningListenerService.java",
+    ],
 }

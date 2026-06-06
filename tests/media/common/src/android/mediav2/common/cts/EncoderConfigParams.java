@@ -22,12 +22,14 @@ import static android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420P
 import static android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar;
 import static android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatYUVP010;
 import static android.media.MediaCodecInfo.CodecProfileLevel.APVLevel1Band0;
+import static android.mediav2.common.cts.CodecTestBase.byteArrayToHexString;
 
 import android.media.AudioFormat;
 import android.media.MediaFormat;
 
 import androidx.annotation.NonNull;
 
+import java.nio.ByteBuffer;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -66,6 +68,8 @@ public class EncoderConfigParams {
     // common params
     public final int mProfile;
     public final int mBitRate;
+    public final int mPriority;
+    public final int mOperatingRate;
 
     Builder mBuilder;
     MediaFormat mFormat;
@@ -203,6 +207,8 @@ public class EncoderConfigParams {
             mCompressionLevel = 5;
             mPcmEncoding = AudioFormat.ENCODING_INVALID;
         }
+        mPriority = cfg.mPriority;
+        mOperatingRate = cfg.mOperatingRate;
         mFeatures = cfg.mFeatures;
         mBuilder = cfg;
     }
@@ -244,6 +250,8 @@ public class EncoderConfigParams {
             if (mStandard >= 0) mFormat.setInteger(MediaFormat.KEY_COLOR_STANDARD, mStandard);
             if (mTransfer >= 0) mFormat.setInteger(MediaFormat.KEY_COLOR_TRANSFER, mTransfer);
         }
+        if (mPriority >= 0) mFormat.setInteger(MediaFormat.KEY_PRIORITY, mPriority);
+        if (mOperatingRate >= 0) mFormat.setInteger(MediaFormat.KEY_OPERATING_RATE, mOperatingRate);
         for (Map.Entry<String, Boolean> entry : mFeatures.entrySet()) {
             mFormat.setFeatureEnabled(entry.getKey(), entry.getValue());
         }
@@ -259,7 +267,6 @@ public class EncoderConfigParams {
         java.util.Set<String> keys = format.getKeys();
         for (String key : keys) {
             int valueTypeForKey = format.getValueTypeForKey(key);
-            if (valueTypeForKey == MediaFormat.TYPE_BYTE_BUFFER) continue;
             msg.append(key).append(TOKEN_SEPARATOR);
             msg.append(valueTypeForKey).append(TOKEN_SEPARATOR);
             if (valueTypeForKey == MediaFormat.TYPE_INTEGER) {
@@ -270,6 +277,11 @@ public class EncoderConfigParams {
                 msg.append(format.getFloat(key)).append(TOKEN_SEPARATOR);
             } else if (valueTypeForKey == MediaFormat.TYPE_STRING) {
                 msg.append(format.getString(key)).append(TOKEN_SEPARATOR);
+            } else if (valueTypeForKey == MediaFormat.TYPE_BYTE_BUFFER) {
+                ByteBuffer buffer = format.getByteBuffer(key).duplicate();
+                byte[] bytes = new byte[buffer.remaining()];
+                buffer.get(bytes);
+                msg.append(byteArrayToHexString(bytes)).append(TOKEN_SEPARATOR);
             } else {
                 throw new RuntimeException("unrecognized Type for Key: " + key);
             }
@@ -314,6 +326,8 @@ public class EncoderConfigParams {
             if (mStandard >= 0) mMsg.append(String.format("color standard : %d, ", mStandard));
             if (mTransfer >= 0) mMsg.append(String.format("color transfer : %d, ", mTransfer));
         }
+        if (mPriority >= 0) mMsg.append(String.format("priority : %d", mPriority));
+        if (mOperatingRate >= 0) mMsg.append(String.format("operating rate : %d", mOperatingRate));
         if (!mFeatures.isEmpty()) {
             mMsg.append(String.format("features : { "));
             for (Map.Entry<String, Boolean> entry : mFeatures.entrySet()) {
@@ -354,6 +368,8 @@ public class EncoderConfigParams {
         // common params
         public int mProfile = -1;
         public int mBitRate = 256000;
+        public int mPriority = -1;
+        public int mOperatingRate = -1;
 
         public Builder(String mediaType) {
             mMediaType = mediaType;
@@ -452,6 +468,16 @@ public class EncoderConfigParams {
 
         public Builder setBitRate(int bitRate) {
             this.mBitRate = bitRate;
+            return this;
+        }
+
+        public Builder setPriority(int priority) {
+            this.mPriority = priority;
+            return this;
+        }
+
+        public Builder setOperatingRate(int operatingRate) {
+            this.mOperatingRate = operatingRate;
             return this;
         }
 

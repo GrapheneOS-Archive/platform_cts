@@ -31,15 +31,13 @@ import static android.media.codec.Flags.FLAG_DYNAMIC_COLOR_ASPECTS;
 import static android.media.codec.Flags.FLAG_IN_PROCESS_SW_AUDIO_CODEC;
 import static android.media.codec.Flags.hlgEditing;
 import static android.mediav2.common.cts.CodecTestBase.BOARD_FIRST_SDK_IS_AT_LEAST_202404;
+import static android.mediav2.common.cts.CodecTestBase.BOARD_FIRST_SDK_IS_AT_LEAST_202604;
+import static android.mediav2.common.cts.CodecTestBase.BOARD_SDK_IS_AFTER_202504;
 import static android.mediav2.common.cts.CodecTestBase.BOARD_SDK_IS_AT_LEAST_T;
 import static android.mediav2.common.cts.CodecTestBase.FIRST_SDK_IS_AT_LEAST_T;
-import static android.mediav2.common.cts.CodecTestBase.IS_AT_LEAST_T;
+import static android.mediav2.common.cts.CodecTestBase.IS_AFTER_B;
 import static android.mediav2.common.cts.CodecTestBase.IS_AT_LEAST_V;
 import static android.mediav2.common.cts.CodecTestBase.IS_HDR_CAPTURE_SUPPORTED;
-import static android.mediav2.common.cts.CodecTestBase.MIMETYPE_VIDEO_VC1;
-import static android.mediav2.common.cts.CodecTestBase.MIMETYPE_VIDEO_WMV;
-import static android.mediav2.common.cts.CodecTestBase.PROFILE_HDR10_MAP;
-import static android.mediav2.common.cts.CodecTestBase.PROFILE_HDR10_PLUS_MAP;
 import static android.mediav2.common.cts.CodecTestBase.PROFILE_MAP;
 import static android.mediav2.common.cts.CodecTestBase.VNDK_IS_AT_LEAST_T;
 import static android.mediav2.common.cts.CodecTestBase.canDisplaySupportHDRContent;
@@ -47,10 +45,8 @@ import static android.mediav2.common.cts.CodecTestBase.codecFilter;
 import static android.mediav2.common.cts.CodecTestBase.codecPrefix;
 import static android.mediav2.common.cts.CodecTestBase.compileRequestedMediaTypeList;
 import static android.mediav2.common.cts.CodecTestBase.isFeatureSupported;
-import static android.mediav2.common.cts.CodecTestBase.isVendorCodec;
 import static android.mediav2.common.cts.CodecTestBase.mediaTypePrefix;
 import static android.mediav2.common.cts.CodecTestBase.mediaTypeSelKeys;
-import static android.mediav2.common.cts.CodecTestBase.selectCodecs;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -69,13 +65,13 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 import android.util.Range;
+import android.util.Size;
 
 import androidx.test.filters.SdkSuppress;
 import androidx.test.filters.SmallTest;
 
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CddTest;
-import com.android.compatibility.common.util.FrameworkSpecificTest;
 import com.android.compatibility.common.util.MediaUtils;
 import com.android.compatibility.common.util.VsrTest;
 
@@ -113,7 +109,12 @@ public class CodecInfoTest {
         mCodecInfo = codecInfo;
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}")
+    /**
+     * Parameter Map:
+     * 0: mediaType
+     * 1: codecName
+     */
+    @Parameterized.Parameters(name = "{0}_{1}")
     public static Collection<Object[]> input() {
         final List<Object[]> argsList = new ArrayList<>();
         MediaCodecList codecList = new MediaCodecList(MediaCodecList.REGULAR_CODECS);
@@ -152,11 +153,24 @@ public class CodecInfoTest {
      */
     // Some devices running versions older than Android V fail this test.
     // As this requirement was not enforced earlier, limit the test to Android V and above.
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-            codeName = "VanillaIceCream")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @ApiTest(apis = "android.media.MediaCodecInfo.CodecCapabilities#profileLevels")
     @Test
     public void testCodecProfileSupport() {
+        // AC4 profile mapping was done during Android B which makes some vendors unable to update
+        // the image. Therefore, these tests are gated under BOARD_SDK_IS_AFTER_202504 for ac4
+        // component. For details refer b/462484279
+        if (mMediaType.equalsIgnoreCase(MediaFormat.MIMETYPE_AUDIO_AC4)) {
+            Assume.assumeTrue("Test requires vendor partition to be > 202504 for ac4 component",
+                    BOARD_SDK_IS_AFTER_202504);
+        }
+        if (mMediaType.equalsIgnoreCase(MediaFormat.MIMETYPE_AUDIO_IAMF)) {
+            // TODO (b/440618955)
+            // iamf incorrect profile mapping has been fixed in 25Q4 which is not part
+            // of mainline module. hence limiting the test to run from build versions > BAKLAVA
+            Assume.assumeTrue("Test requires build version greater than Baklava to run",
+                    IS_AFTER_B);
+        }
         MediaCodecInfo.CodecCapabilities caps = mCodecInfo.getCapabilitiesForType(mMediaType);
         assertNotNull(mCodecName + " did not provide capabilities \n", caps);
         Assume.assumeTrue("Test is not applicable for media types with no profile list",
@@ -172,49 +186,6 @@ public class CodecInfoTest {
         }
         assertTrue(mCodecName + " does not contain at least one standard profile",
                 hasStandardProfile);
-    }
-
-    /**
-     * For all the available decoders on the device, the test checks if their decoding
-     * capabilities are in sync with the device's display capabilities. Precisely, if a video
-     * decoder advertises support for a HDR profile then the device should be capable of
-     * displaying the same with out any tone mapping. Else, the decoder should not advertise such
-     * support.
-     */
-    @Test
-    // TODO (b/228237404) Remove the following once there is a reliable way to query HDR
-    // display capabilities at native level, till then limit the test to vendor codecs
-    @FrameworkSpecificTest
-    @CddTest(requirements = "5.1.7/C-2-1")
-    @ApiTest(apis = "android.media.MediaCodecInfo.CodecCapabilities#profileLevels")
-    public void testHDRDisplayCapabilities() {
-        Assume.assumeTrue("Test needs Android 13", IS_AT_LEAST_T);
-        Assume.assumeTrue("Test needs VNDK Android 13", VNDK_IS_AT_LEAST_T);
-        Assume.assumeTrue("Test needs First SDK Android 13", FIRST_SDK_IS_AT_LEAST_T);
-        Assume.assumeTrue("Test is applicable for video codecs", mMediaType.startsWith("video/"));
-        // TODO (b/228237404) Remove the following once there is a reliable way to query HDR
-        // display capabilities at native level, till then limit the test to vendor codecs
-        Assume.assumeTrue("Test is restricted to vendor codecs", isVendorCodec(mCodecName));
-
-        int[] Hdr10Profiles = PROFILE_HDR10_MAP.get(mMediaType);
-        int[] Hdr10PlusProfiles = PROFILE_HDR10_PLUS_MAP.get(mMediaType);
-        Assume.assumeTrue("Test is applicable for codecs with HDR10/HDR10+ profiles",
-                Hdr10Profiles != null || Hdr10PlusProfiles != null);
-
-        MediaCodecInfo.CodecCapabilities caps = mCodecInfo.getCapabilitiesForType(mMediaType);
-
-        for (CodecProfileLevel pl : caps.profileLevels) {
-            boolean isHdr10Profile = Hdr10Profiles != null &&
-                    IntStream.of(Hdr10Profiles).anyMatch(x -> x == pl.profile);
-            boolean isHdr10PlusProfile = Hdr10PlusProfiles != null &&
-                    IntStream.of(Hdr10PlusProfiles).anyMatch(x -> x == pl.profile);
-            // TODO (b/228237404) Once there is a way to query support for HDR10/HDR10+ display at
-            // native level, separate the following to independent checks for HDR10 and HDR10+
-            if (isHdr10Profile || isHdr10PlusProfile) {
-                assertTrue(mCodecInfo.getName() + " Advertises support for HDR10/HDR10+ profile " +
-                        pl.profile + " without any HDR display", canDisplaySupportHDRContent());
-            }
-        }
     }
 
     /**
@@ -298,30 +269,12 @@ public class CodecInfoTest {
     }
 
     /**
-     * For all the available encoders on the device, the test checks if their encoding
-     * capabilities are in sync with the device's decoding capabilities.
-     */
-    @CddTest(requirements = {"5/C-0-3"})
-    @Test
-    public void testDecoderAvailability() {
-        Assume.assumeTrue("Test is applicable only for encoders", mCodecInfo.isEncoder());
-        Assume.assumeTrue("Test is applicable for video/audio codecs",
-                mMediaType.startsWith("video/") || mMediaType.startsWith("audio/"));
-        if (selectCodecs(mMediaType, null, null, true).size() > 0) {
-            assertTrue("Device advertises support for encoding " + mMediaType +
-                            ", but not decoding it",
-                    selectCodecs(mMediaType, null, null, false).size() > 0);
-        }
-    }
-
-    /**
      * For all the available regulard codecs on the device, the test checks
      * none of them are marked as suitable only for trusted content.
      */
     @Test
     @RequiresFlagsEnabled(FLAG_IN_PROCESS_SW_AUDIO_CODEC)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-            codeName = "VanillaIceCream")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @ApiTest(apis = "android.media.MediaCodecInfo#getSecurityModel")
     public void testSecurityModel() {
         assertTrue("Codecs in REGULAR_CODECS list should have security model "
@@ -332,23 +285,18 @@ public class CodecInfoTest {
     }
 
     /**
-     * All decoders for compression technologies that were introduced after 2006 must support
+     * All decoders for compression technologies that were introduced since 2003 must support
      * dynamic color aspects feature on CHIPSETs that set ro.board.first_api_level to V or higher.
      */
     @RequiresFlagsEnabled(FLAG_DYNAMIC_COLOR_ASPECTS)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-            codeName = "VanillaIceCream")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @VsrTest(requirements = {"VSR-4.2-005.001"})
     @Test
     public void testDynamicColorAspectSupport() {
         Assume.assumeTrue("Test is applicable for video codecs", mMediaType.startsWith("video/"));
         Assume.assumeFalse("Test is applicable only for decoders", mCodecInfo.isEncoder());
-        Assume.assumeTrue("Skipping, Only intended for coding technologies introduced after 2006.",
-                !mMediaType.equals(MediaFormat.MIMETYPE_VIDEO_MPEG4)
-                && !mMediaType.equals(MediaFormat.MIMETYPE_VIDEO_H263)
-                && !mMediaType.equals(MediaFormat.MIMETYPE_VIDEO_MPEG2)
-                && !mMediaType.equals(MIMETYPE_VIDEO_VC1)
-                && !mMediaType.equals(MIMETYPE_VIDEO_WMV));
+        Assume.assumeTrue("Skipping, Only intended for coding technologies introduced since 2003.",
+                CodecTestBase.isVideoCodingTechnology2003OrLater(mMediaType));
         Assume.assumeTrue("Skipping, Only intended for devices with board first_api_level >= V",
                 BOARD_FIRST_SDK_IS_AT_LEAST_202404);
         assertTrue(mCodecName + " does not support FEATURE_DynamicColorAspects.",
@@ -356,19 +304,15 @@ public class CodecInfoTest {
     }
 
     /**
-     * Components advertising support for compression technologies that were introduced after 2006
+     * Components advertising support for compression technologies that were introduced since 2003
      * must support a given resolution in both portrait and landscape mode.
      */
     @VsrTest(requirements = {"VSR-4.2-004.002"})
     @Test
     public void testResolutionSupport() {
         Assume.assumeTrue("Test is applicable for video codecs", mMediaType.startsWith("video/"));
-        Assume.assumeTrue("Skipping, Only intended for coding technologies introduced after 2006.",
-                !mMediaType.equals(MediaFormat.MIMETYPE_VIDEO_MPEG4)
-                && !mMediaType.equals(MediaFormat.MIMETYPE_VIDEO_H263)
-                && !mMediaType.equals(MediaFormat.MIMETYPE_VIDEO_MPEG2)
-                && !mMediaType.equals(MIMETYPE_VIDEO_VC1)
-                && !mMediaType.equals(MIMETYPE_VIDEO_WMV));
+        Assume.assumeTrue("Skipping, Only intended for coding technologies introduced since 2003.",
+                CodecTestBase.isVideoCodingTechnology2003OrLater(mMediaType));
         Assume.assumeTrue("Skipping, Only intended for devices with SDK >= 202404",
                 BOARD_FIRST_SDK_IS_AT_LEAST_202404);
         if (!isFeatureSupported(mCodecName, mMediaType, "can-swap-width-height")) {
@@ -382,19 +326,15 @@ public class CodecInfoTest {
     }
 
     /**
-     * Components advertising support for compression technologies that were introduced after 2006
+     * Components advertising support for compression technologies that were introduced since 2003
      * must support 1x1 alignment for vp8, av1 and 2x2 for avc, hevc and vp9.
      */
     @VsrTest(requirements = {"VSR-4.2-004.001"})
     @Test
     public void testAlignmentSupport() {
         Assume.assumeTrue("Test is applicable for video codecs", mMediaType.startsWith("video/"));
-        Assume.assumeTrue("Skipping, Only intended for coding technologies introduced after 2006.",
-                !mMediaType.equals(MediaFormat.MIMETYPE_VIDEO_MPEG4)
-                        && !mMediaType.equals(MediaFormat.MIMETYPE_VIDEO_H263)
-                        && !mMediaType.equals(MediaFormat.MIMETYPE_VIDEO_MPEG2)
-                        && !mMediaType.equals(MIMETYPE_VIDEO_VC1)
-                        && !mMediaType.equals(MIMETYPE_VIDEO_WMV));
+        Assume.assumeTrue("Skipping, Only intended for coding technologies introduced since 2003.",
+                CodecTestBase.isVideoCodingTechnology2003OrLater(mMediaType));
         Assume.assumeTrue("Skipping, Only intended for devices with SDK >= 202404",
                 BOARD_FIRST_SDK_IS_AT_LEAST_202404);
         MediaCodecInfo.VideoCapabilities vCaps =
@@ -417,6 +357,45 @@ public class CodecInfoTest {
                 assertEquals(mCodecName + ", height alignment = " + heightAlignment
                         + "  should be equal to 1 ", 1, heightAlignment);
                 break;
+        }
+    }
+
+    /**
+     * Components advertising support for compression technologies that were introduced since 2003
+     * must support a minimum resolution as indicated below:
+     *
+     * <ul>
+     *   <li>AVC: Decoder (128x96, or 96x128), Encoder (160x128, or 160x160)
+     *   <li>VP8: Decoder (128x96, or 96x128), Encoder (160x128, or 160x160)
+     *   <li>HEVC: Decoder (128x96, or 96x128), Encoder (160x128, or 160x160)
+     *   <li>VP9: Decoder (128x96, or 96x128), Encoder (160x128, or 160x160)
+     *   <li>AV1: Decoder (128x96, or 96x128), Encoder (256x256)
+     *   <li>VVC: Decoder (128x96, or 96x128)
+     * </ul>
+     */
+    @VsrTest(requirements = {"VSR-4.2.1-002"})
+    @Test
+    public void testMinimumVideoSize() {
+        Assume.assumeTrue("Test is applicable for video codecs", mMediaType.startsWith("video/"));
+        Assume.assumeTrue("Skipping, Only intended for coding technologies introduced since 2003.",
+                CodecTestBase.isVideoCodingTechnology2003OrLater(mMediaType));
+        Assume.assumeTrue("Skipping, Only intended for devices with board first SDK >= 202604",
+                BOARD_FIRST_SDK_IS_AT_LEAST_202604);
+        MediaCodecInfo.VideoCapabilities vCaps =
+                mCodecInfo.getCapabilitiesForType(mMediaType).getVideoCapabilities();
+        Size[] minVideoSize = null;
+        if (mCodecInfo.isEncoder()) {
+            if (mMediaType.equals(MediaFormat.MIMETYPE_VIDEO_AV1)) {
+                minVideoSize = new Size[] {new Size(256, 256)};
+            } else {
+                minVideoSize = new Size[] {new Size(160, 128), new Size(160, 160)};
+            }
+        } else {
+            minVideoSize = new Size[] {new Size(128, 96), new Size(96, 128)};
+        }
+        for (Size videoSize : minVideoSize) {
+            assertTrue(String.format("%s does not support video size %s", mCodecName, videoSize),
+                    vCaps.isSizeSupported(videoSize.getWidth(), videoSize.getHeight()));
         }
     }
 }

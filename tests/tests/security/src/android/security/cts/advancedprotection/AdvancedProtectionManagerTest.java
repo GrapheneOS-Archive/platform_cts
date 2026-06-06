@@ -16,6 +16,7 @@
 
 package android.security.cts.advancedprotection;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
@@ -26,15 +27,22 @@ import android.Manifest;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-import android.security.Flags;
+import android.security.advancedprotection.AdvancedProtectionFeature;
 import android.security.advancedprotection.AdvancedProtectionManager;
+import android.security.Flags;
 
+import android.util.Log;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.multiuser.annotations.parameterized.IncludeRunOnPrimaryUser;
-import com.android.bedstead.multiuser.annotations.parameterized.IncludeRunOnSecondaryUser;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnPrimaryUser;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSecondaryUser;
+import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.ApiTest;
 
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
+import org.junit.Assume;
 import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
@@ -45,19 +53,19 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 @RunWith(BedsteadJUnit4.class)
-@RequiresFlagsEnabled(Flags.FLAG_AAPM_API)
 public class AdvancedProtectionManagerTest extends BaseAdvancedProtectionTest {
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static final int TIMEOUT_S = 3;
 
-    @ApiTest(apis = {
-            "android.security.advancedprotection.AdvancedProtectionManager"
-                    + "#setAdvancedProtectionEnabled"})
+    @ApiTest(
+            apis = {
+                "android.security.advancedprotection.AdvancedProtectionManager"
+                        + "#setAdvancedProtectionEnabled"
+            })
     @Test
     @IncludeRunOnPrimaryUser
     public void testEnableProtection() {
@@ -65,9 +73,11 @@ public class AdvancedProtectionManagerTest extends BaseAdvancedProtectionTest {
         assertTrue(mManager.isAdvancedProtectionEnabled());
     }
 
-    @ApiTest(apis = {
-            "android.security.advancedprotection.AdvancedProtectionManager"
-                    + "#setAdvancedProtectionEnabled"})
+    @ApiTest(
+            apis = {
+                "android.security.advancedprotection.AdvancedProtectionManager"
+                        + "#setAdvancedProtectionEnabled"
+            })
     @Test
     @IncludeRunOnPrimaryUser
     public void testDisableProtection() {
@@ -75,18 +85,23 @@ public class AdvancedProtectionManagerTest extends BaseAdvancedProtectionTest {
         assertFalse(mManager.isAdvancedProtectionEnabled());
     }
 
-    @ApiTest(apis = {
-            "android.security.advancedprotection.AdvancedProtectionManager"
-                    + "#setAdvancedProtectionEnabled"})
+    @ApiTest(
+            apis = {
+                "android.security.advancedprotection.AdvancedProtectionManager"
+                        + "#setAdvancedProtectionEnabled"
+            })
     @Test
     @IncludeRunOnSecondaryUser
     public void testEnableProtection_secondaryUser_throws() {
+        Assume.assumeFalse(TestApis.users().current().isAdmin());
         assertThrows(SecurityException.class, () -> mManager.setAdvancedProtectionEnabled(true));
     }
 
-    @ApiTest(apis = {
-            "android.security.advancedprotection.AdvancedProtectionManager"
-                    + "#registerAdvancedProtectionCallback"})
+    @ApiTest(
+            apis = {
+                "android.security.advancedprotection.AdvancedProtectionManager"
+                        + "#registerAdvancedProtectionCallback"
+            })
     @Test
     @IncludeRunOnPrimaryUser
     @IncludeRunOnSecondaryUser
@@ -94,15 +109,16 @@ public class AdvancedProtectionManagerTest extends BaseAdvancedProtectionTest {
         // Called once on register, then on set
         CountDownLatch onRegister = new CountDownLatch(1);
         CountDownLatch onSet = new CountDownLatch(1);
-        AdvancedProtectionManager.Callback callback = enabled -> {
-            if (onRegister.getCount() > 0) {
-                assertTrue(enabled);
-                onRegister.countDown();
-            } else {
-                assertFalse(enabled);
-                onSet.countDown();
-            }
-        };
+        AdvancedProtectionManager.Callback callback =
+                enabled -> {
+                    if (onRegister.getCount() > 0) {
+                        assertTrue(enabled);
+                        onRegister.countDown();
+                    } else {
+                        assertFalse(enabled);
+                        onSet.countDown();
+                    }
+                };
 
         setAdvancedProtectionEnabled(true);
 
@@ -120,9 +136,11 @@ public class AdvancedProtectionManagerTest extends BaseAdvancedProtectionTest {
         mManager.unregisterAdvancedProtectionCallback(callback);
     }
 
-    @ApiTest(apis = {
-            "android.security.advancedprotection.AdvancedProtectionManager"
-                    + "#unregisterAdvancedProtectionCallback"})
+    @ApiTest(
+            apis = {
+                "android.security.advancedprotection.AdvancedProtectionManager"
+                        + "#unregisterAdvancedProtectionCallback"
+            })
     @Test
     @IncludeRunOnPrimaryUser
     @IncludeRunOnSecondaryUser
@@ -131,13 +149,14 @@ public class AdvancedProtectionManagerTest extends BaseAdvancedProtectionTest {
         CountDownLatch onRegister = new CountDownLatch(1);
         CountDownLatch onSet = new CountDownLatch(1);
 
-        AdvancedProtectionManager.Callback callback = state -> {
-            if (onRegister.getCount() > 0) {
-                onRegister.countDown();
-            } else {
-                onSet.countDown();
-            }
-        };
+        AdvancedProtectionManager.Callback callback =
+                state -> {
+                    if (onRegister.getCount() > 0) {
+                        onRegister.countDown();
+                    } else {
+                        onSet.countDown();
+                    }
+                };
 
         setAdvancedProtectionEnabled(true);
 
@@ -156,9 +175,148 @@ public class AdvancedProtectionManagerTest extends BaseAdvancedProtectionTest {
         }
     }
 
-    @ApiTest(apis = {
-            "android.security.advancedprotection.AdvancedProtectionManager"
-                    + "#getAdvancedProtectionFeatures"})
+    @RequiresFlagsEnabled(Flags.FLAG_AAPM_API_V2)
+    @ApiTest(
+            apis = {
+                "android.security.advancedprotection.AdvancedProtectionManager"
+                        + "#registerAdvancedProtectionFeatureCallback"
+            })
+    @Test
+    @IncludeRunOnPrimaryUser
+    public void testRegisterFeatureCallback() throws InterruptedException {
+        // Called once on register, then on set
+        CountDownLatch onRegister = new CountDownLatch(1);
+        CountDownLatch onSet = new CountDownLatch(1);
+        Consumer<List<AdvancedProtectionFeature>> callback =
+                features -> {
+                    if (onRegister.getCount() > 0) {
+                        assertProvisioningMode(
+                                features,
+                                AdvancedProtectionManager
+                                        .FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES,
+                                AdvancedProtectionFeature
+                                        .PROVISIONING_MODE_PROVISIONED_BY_FEATURE_ADMIN,
+                                /* isEnabled= */ true);
+                        onRegister.countDown();
+                    } else {
+                        assertProvisioningMode(
+                                features,
+                                AdvancedProtectionManager
+                                        .FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES,
+                                AdvancedProtectionFeature
+                                        .PROVISIONING_MODE_PROVISIONED_BY_FEATURE_ADMIN,
+                                /* isEnabled= */ false);
+                        onSet.countDown();
+                    }
+                };
+
+        setAdvancedProtectionEnabled(true);
+        mManager.updateAdvancedProtectionFeaturesProvisioning(
+                new int[] {AdvancedProtectionManager.FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES},
+                null);
+
+        // Wait for the feature to be provisioned. This happens async, and we can't check the state
+        // of the callback directly.
+        Thread.sleep(TIMEOUT_S * 1000);
+
+        mManager.registerAdvancedProtectionFeatureCallback(
+                new int[] {AdvancedProtectionManager.FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES},
+                Runnable::run,
+                callback);
+
+        if (!onRegister.await(TIMEOUT_S, TimeUnit.SECONDS)) {
+            fail("Callback not called on register");
+        }
+
+        setAdvancedProtectionEnabled(false);
+
+        if (!onSet.await(TIMEOUT_S, TimeUnit.SECONDS)) {
+            fail("Callback not called on set");
+        }
+
+        // Cleanup
+        mManager.unregisterAdvancedProtectionFeatureCallback(callback);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_AAPM_API_V2)
+    @ApiTest(
+            apis = {
+                "android.security.advancedprotection.AdvancedProtectionManager"
+                        + "#registerAdvancedProtectionFeatureCallback"
+            })
+    @Test
+    @IncludeRunOnSecondaryUser
+    public void testRegisterFeatureCallback_secondaryUser() throws InterruptedException {
+        // Called once on register, then on set
+        CountDownLatch onRegister = new CountDownLatch(1);
+        Consumer<List<AdvancedProtectionFeature>> callback =
+                features -> {
+                    if (onRegister.getCount() > 0) {
+                        onRegister.countDown();
+                    }
+                };
+
+        mManager.registerAdvancedProtectionFeatureCallback(
+                new int[] {AdvancedProtectionManager.FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES},
+                Runnable::run,
+                callback);
+
+        if (!onRegister.await(TIMEOUT_S, TimeUnit.SECONDS)) {
+            fail("Callback not called on register");
+        }
+
+        // Cleanup
+        mManager.unregisterAdvancedProtectionFeatureCallback(callback);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_AAPM_API_V2)
+    @ApiTest(
+            apis = {
+                "android.security.advancedprotection.AdvancedProtectionManager"
+                        + "#unregisterAdvancedProtectionFeatureCallback"
+            })
+    @Test
+    @IncludeRunOnPrimaryUser
+    @IncludeRunOnSecondaryUser
+    public void testUnregisterFeatureCallback() throws InterruptedException {
+        // Called once on register
+        CountDownLatch onRegister = new CountDownLatch(1);
+        CountDownLatch onSet = new CountDownLatch(1);
+
+        Consumer<List<AdvancedProtectionFeature>> callback =
+                features -> {
+                    if (onRegister.getCount() > 0) {
+                        onRegister.countDown();
+                    } else {
+                        onSet.countDown();
+                    }
+                };
+
+        setAdvancedProtectionEnabled(true);
+
+        mManager.registerAdvancedProtectionFeatureCallback(
+                new int[] {AdvancedProtectionManager.FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES},
+                Runnable::run,
+                callback);
+        if (!onRegister.await(TIMEOUT_S, TimeUnit.SECONDS)) {
+            fail("Callback not called on register");
+        }
+        mManager.unregisterAdvancedProtectionFeatureCallback(callback);
+        // Wait for the callback to be removed. This happens async, and we can't check the state
+        // of the callback directly.
+        Thread.sleep(TIMEOUT_S * 1000);
+        setAdvancedProtectionEnabled(false);
+
+        if (onSet.await(TIMEOUT_S, TimeUnit.SECONDS)) {
+            fail("Callback called on set after unregister");
+        }
+    }
+
+    @ApiTest(
+            apis = {
+                "android.security.advancedprotection.AdvancedProtectionManager"
+                        + "#getAdvancedProtectionFeatures"
+            })
     @Test
     @IncludeRunOnPrimaryUser
     @IncludeRunOnSecondaryUser
@@ -166,43 +324,296 @@ public class AdvancedProtectionManagerTest extends BaseAdvancedProtectionTest {
         assertNotNull(mManager.getAdvancedProtectionFeatures());
     }
 
-    @ApiTest(apis = {
-            "android.security.advancedprotection.AdvancedProtectionManager"
-                    + "#setAdvancedProtectionEnabled"})
+    @RequiresFlagsEnabled(Flags.FLAG_AAPM_API_V2)
+    @ApiTest(
+            apis = {
+                "android.security.advancedprotection.AdvancedProtectionManager"
+                        + "#getAdvancedProtectionFeatures"
+            })
+    @Test
+    @IncludeRunOnPrimaryUser
+    @IncludeRunOnSecondaryUser
+    public void testGetFeatures_withFeatureIds_returnsOnlyRequestedFeatures() {
+        List<AdvancedProtectionFeature> features =
+                mManager.getAdvancedProtectionFeatures(
+                        new int[] {
+                            AdvancedProtectionManager.FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES
+                        });
+
+        assertEquals(1, features.size());
+        assertEquals(
+                AdvancedProtectionManager.FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES,
+                features.get(0).getId());
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_AAPM_API_V2)
+    @ApiTest(
+            apis = {
+                "android.security.advancedprotection.AdvancedProtectionManager"
+                        + "#getAdvancedProtectionFeatures"
+            })
+    @Test
+    @IncludeRunOnPrimaryUser
+    @IncludeRunOnSecondaryUser
+    public void testGetFeatures_withFeatureIds_throwsExceptionForInvalidFeatureId() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> mManager.getAdvancedProtectionFeatures(new int[] {-1}));
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_AAPM_API_V2)
+    @ApiTest(
+            apis = {
+                "android.security.advancedprotection.AdvancedProtectionManager"
+                        + "#updateAdvancedProtectionFeaturesProvisioning"
+            })
+    @Test
+    @IncludeRunOnPrimaryUser
+    public void testUpdateAdvancedProtectionFeaturesProvisioning_provisioned() {
+        mManager.setAdvancedProtectionEnabled(true);
+        List<AdvancedProtectionFeature> features =
+                mManager.updateAdvancedProtectionFeaturesProvisioning(
+                        new int[] {
+                            AdvancedProtectionManager.FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES
+                        },
+                        null);
+        assertProvisioningMode(
+                features,
+                AdvancedProtectionManager.FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES,
+                AdvancedProtectionFeature.PROVISIONING_MODE_PROVISIONED_BY_FEATURE_ADMIN,
+                /* isEnabled= */ true);
+
+        features = mManager.getAdvancedProtectionFeatures();
+        assertProvisioningMode(
+                features,
+                AdvancedProtectionManager.FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES,
+                AdvancedProtectionFeature.PROVISIONING_MODE_PROVISIONED_BY_FEATURE_ADMIN,
+                /* isEnabled= */ true);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_AAPM_API_V2)
+    @ApiTest(
+            apis = {
+                "android.security.advancedprotection.AdvancedProtectionManager"
+                        + "#updateAdvancedProtectionFeaturesProvisioning"
+            })
+    @Test
+    @IncludeRunOnPrimaryUser
+    public void testUpdateAdvancedProtectionFeaturesProvisioning_deprovisioned() {
+        mManager.setAdvancedProtectionEnabled(true);
+        List<AdvancedProtectionFeature> features =
+                mManager.updateAdvancedProtectionFeaturesProvisioning(
+                        new int[] {},
+                        new int[] {
+                            AdvancedProtectionManager.FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES
+                        });
+        assertProvisioningMode(
+                features,
+                AdvancedProtectionManager.FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES,
+                AdvancedProtectionFeature.PROVISIONING_MODE_DEPROVISIONED_BY_FEATURE_ADMIN,
+                /* isEnabled= */ false);
+
+        features = mManager.getAdvancedProtectionFeatures();
+        assertProvisioningMode(
+                features,
+                AdvancedProtectionManager.FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES,
+                AdvancedProtectionFeature.PROVISIONING_MODE_DEPROVISIONED_BY_FEATURE_ADMIN,
+                /* isEnabled= */ false);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_AAPM_API_V2)
+    @ApiTest(
+            apis = {
+                "android.security.advancedprotection.AdvancedProtectionManager"
+                        + "#updateAdvancedProtectionFeaturesProvisioning"
+            })
+    @Test
+    @IncludeRunOnPrimaryUser
+    public void testUpdateAdvancedProtectionFeaturesProvisioning_deprovisioned_callbackCalled()
+            throws InterruptedException {
+        CountDownLatch onRegister = new CountDownLatch(1);
+        CountDownLatch onSet = new CountDownLatch(1);
+        mManager.setAdvancedProtectionEnabled(true);
+        mManager.updateAdvancedProtectionFeaturesProvisioning(
+                new int[] {AdvancedProtectionManager.FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES},
+                null);
+        Consumer<List<AdvancedProtectionFeature>> callback =
+                features -> {
+                    if (onRegister.getCount() > 0) {
+                        assertProvisioningMode(
+                                features,
+                                AdvancedProtectionManager
+                                        .FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES,
+                                AdvancedProtectionFeature
+                                        .PROVISIONING_MODE_PROVISIONED_BY_FEATURE_ADMIN,
+                                /* isEnabled= */ true);
+                        onRegister.countDown();
+                    } else {
+                        assertProvisioningMode(
+                                features,
+                                AdvancedProtectionManager
+                                        .FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES,
+                                AdvancedProtectionFeature
+                                        .PROVISIONING_MODE_DEPROVISIONED_BY_FEATURE_ADMIN,
+                                /* isEnabled= */ false);
+                        onSet.countDown();
+                    }
+                };
+
+        // Wait for the feature to be provisioned. This happens async, and we can't check the
+        // state of the feature directly.
+        Thread.sleep(TIMEOUT_S * 1000);
+
+        mManager.registerAdvancedProtectionFeatureCallback(
+                new int[] {AdvancedProtectionManager.FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES},
+                Runnable::run,
+                callback);
+        if (!onRegister.await(TIMEOUT_S, TimeUnit.SECONDS)) {
+            fail("Callback not called on register");
+        }
+        mManager.updateAdvancedProtectionFeaturesProvisioning(
+                null,
+                new int[] {AdvancedProtectionManager.FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES});
+        if (!onSet.await(TIMEOUT_S, TimeUnit.SECONDS)) {
+            fail("Callback not called on set");
+        }
+
+        // Cleanup
+        mManager.unregisterAdvancedProtectionFeatureCallback(callback);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_AAPM_API_V2)
+    @ApiTest(
+            apis = {
+                "android.security.advancedprotection.AdvancedProtectionManager"
+                        + "#updateAdvancedProtectionFeaturesProvisioning"
+            })
+    @Test
+    @IncludeRunOnPrimaryUser
+    public void testUpdateAdvancedProtectionFeaturesProvisioning_nullFeatures() {
+        List<AdvancedProtectionFeature> features =
+                mManager.updateAdvancedProtectionFeaturesProvisioning(null, null);
+        assertTrue(features.isEmpty());
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_AAPM_API_V2)
+    @ApiTest(
+            apis = {
+                "android.security.advancedprotection.AdvancedProtectionManager"
+                        + "#updateAdvancedProtectionFeaturesProvisioning"
+            })
+    @Test
+    @IncludeRunOnPrimaryUser
+    public void testUpdateAdvancedProtectionFeaturesProvisioning_emptyFeatures() {
+        List<AdvancedProtectionFeature> features =
+                mManager.updateAdvancedProtectionFeaturesProvisioning(new int[] {}, new int[] {});
+        assertTrue(features.isEmpty());
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_AAPM_API_V2)
+    @ApiTest(
+            apis = {
+                "android.security.advancedprotection.AdvancedProtectionManager"
+                        + "#updateAdvancedProtectionFeaturesProvisioning"
+            })
+    @Test
+    @IncludeRunOnPrimaryUser
+    public void testUpdateAdvancedProtectionFeaturesProvisioning_doesntUpdateOtherFeatures() {
+        mManager.setAdvancedProtectionEnabled(true);
+        mManager.updateAdvancedProtectionFeaturesProvisioning(
+                new int[] {AdvancedProtectionManager.FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES},
+                null);
+
+        mManager.updateAdvancedProtectionFeaturesProvisioning(null, null);
+
+        List<AdvancedProtectionFeature> features = mManager.getAdvancedProtectionFeatures();
+        assertProvisioningMode(
+                features,
+                AdvancedProtectionManager.FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES,
+                AdvancedProtectionFeature.PROVISIONING_MODE_PROVISIONED_BY_FEATURE_ADMIN,
+                /* isEnabled= */ true);
+    }
+
+    @ApiTest(
+            apis = {
+                "android.security.advancedprotection.AdvancedProtectionManager"
+                        + "#setAdvancedProtectionEnabled"
+            })
     @Test
     public void testSetProtection_withoutPermission() {
         mInstrumentation.getUiAutomation().dropShellPermissionIdentity();
         assertThrows(SecurityException.class, () -> mManager.setAdvancedProtectionEnabled(true));
 
-        mInstrumentation.getUiAutomation()
+        mInstrumentation
+                .getUiAutomation()
                 .adoptShellPermissionIdentity(Manifest.permission.MANAGE_ADVANCED_PROTECTION_MODE);
         assertDoesNotThrow(() -> mManager.setAdvancedProtectionEnabled(true));
     }
 
-    @ApiTest(apis = {
-            "android.security.advancedprotection.AdvancedProtectionManager"
-                    + "#isAdvancedProtectionEnabled"})
+    @ApiTest(
+            apis = {
+                "android.security.advancedprotection.AdvancedProtectionManager"
+                        + "#isAdvancedProtectionEnabled"
+            })
     @Test
     public void testGetProtection_withoutPermission() {
         mInstrumentation.getUiAutomation().dropShellPermissionIdentity();
         assertThrows(SecurityException.class, () -> mManager.isAdvancedProtectionEnabled());
 
-        mInstrumentation.getUiAutomation()
+        mInstrumentation
+                .getUiAutomation()
                 .adoptShellPermissionIdentity(Manifest.permission.QUERY_ADVANCED_PROTECTION_MODE);
         assertDoesNotThrow(() -> mManager.isAdvancedProtectionEnabled());
     }
 
-    @ApiTest(apis = {
-            "android.security.advancedprotection.AdvancedProtectionManager"
-                    + "#getAdvancedProtectionFeatures"})
+    @ApiTest(
+            apis = {
+                "android.security.advancedprotection.AdvancedProtectionManager"
+                        + "#getAdvancedProtectionFeatures"
+            })
     @Test
     public void testGetFeatures_withoutPermission() {
         mInstrumentation.getUiAutomation().dropShellPermissionIdentity();
         assertThrows(SecurityException.class, () -> mManager.getAdvancedProtectionFeatures());
 
-        mInstrumentation.getUiAutomation()
+        mInstrumentation
+                .getUiAutomation()
                 .adoptShellPermissionIdentity(Manifest.permission.MANAGE_ADVANCED_PROTECTION_MODE);
         assertDoesNotThrow(() -> mManager.getAdvancedProtectionFeatures());
+    }
+
+    @ApiTest(
+            apis = {
+                "android.security.advancedprotection.AdvancedProtectionManager"
+                        + "#updateAdvancedProtectionFeaturesProvisioning"
+            })
+    @Test
+    public void testUpdateAdvancedProtectionFeaturesProvisioning_withoutPermission() {
+        mInstrumentation.getUiAutomation().dropShellPermissionIdentity();
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        mManager.updateAdvancedProtectionFeaturesProvisioning(
+                                new int[] {1}, new int[] {2}));
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_AAPM_API_V2)
+    @ApiTest(
+            apis = {
+                "android.security.advancedprotection.AdvancedProtectionManager"
+                        + "#getAdvancedProtectionFeatures"
+            })
+    @Test
+    public void testGetFeatures_withFeatureIds_withoutPermission() {
+        mInstrumentation.getUiAutomation().dropShellPermissionIdentity();
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        mManager.getAdvancedProtectionFeatures(
+                                new int[] {
+                                    AdvancedProtectionManager
+                                            .FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES
+                                }));
     }
 
     private static void assertDoesNotThrow(ThrowingRunnable runnable) {
@@ -211,5 +622,17 @@ public class AdvancedProtectionManagerTest extends BaseAdvancedProtectionTest {
         } catch (Throwable e) {
             fail("Should not have thrown " + e);
         }
+    }
+
+    private void assertProvisioningMode(
+            List<AdvancedProtectionFeature> features,
+            int featureId,
+            int provisioningMode,
+            boolean isEnabled) {
+        AdvancedProtectionFeature feature =
+                features.stream().filter(f -> f.getId() == featureId).findFirst().get();
+        assertEquals(featureId, feature.getId());
+        assertEquals(provisioningMode, feature.getProvisioningMode());
+        assertEquals(isEnabled, feature.isEnabled());
     }
 }

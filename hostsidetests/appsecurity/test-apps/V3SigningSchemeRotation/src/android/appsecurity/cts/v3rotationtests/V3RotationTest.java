@@ -37,6 +37,7 @@ public class V3RotationTest extends AndroidTestCase {
     private static final String PKG = "android.appsecurity.cts.tinyapp";
     private static final String COMPANION_PKG = "android.appsecurity.cts.tinyapp_companion";
     private static final String PERMISSION_NAME = "android.appsecurity.cts.tinyapp.perm";
+    private static final char[] HEX_VALUES = "0123456789abcdef".toCharArray();
 
     private static final String FIRST_CERT_HEX =
             "308203773082025fa0030201020204357f7a97300d06092a864886f70d01010b0500306c310b3009060355"
@@ -367,6 +368,16 @@ public class V3RotationTest extends AndroidTestCase {
         return bytes;
     }
 
+    private static String bytesToHex(byte[] bytes) {
+        char[] hexChars = new char[bytes.length * 2];
+        for (int i = 0; i < bytes.length; i++) {
+            int byteValue = bytes[i] & 0xFF;
+            hexChars[i * 2] = HEX_VALUES[byteValue >>> 4];
+            hexChars[i * 2 + 1] = HEX_VALUES[byteValue & 0x0F];
+        }
+        return new String(hexChars);
+    }
+
     // copy of ByteStringUtils - lowercase version (to match inputs)
     private static int getIndex(char c) {
         final char[] HEX_ARRAY = "0123456789abcdef".toCharArray();
@@ -396,6 +407,22 @@ public class V3RotationTest extends AndroidTestCase {
             // Remove the reported certificate from the set to ensure duplicates are not matched.
             if (!expectedSignatureSet.remove(reportedCert)) {
                 fail("Received an unexpected signature during the test: " + reportedCert);
+            }
+        }
+    }
+
+    private static void assertExpectedSignaturesDigests(
+            Signature[] signatures, String... expectedSignatures) throws Exception {
+        int numSigners = signatures.length;
+        assertEquals(expectedSignatures.length, numSigners);
+
+        Set<String> expectedSignatureSet = new HashSet<>(Arrays.asList(expectedSignatures));
+        for (int i = 0; i < numSigners; i++) {
+            String reportedCertDigest =
+                    bytesToHex(computeSha256DigestBytes(signatures[i].toByteArray()));
+            // Remove the reported certificate from the set to ensure duplicates are not matched.
+            if (!expectedSignatureSet.remove(reportedCertDigest)) {
+                fail("Received an unexpected signature during the test: " + reportedCertDigest);
             }
         }
     }

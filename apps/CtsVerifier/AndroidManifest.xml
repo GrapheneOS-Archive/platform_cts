@@ -18,9 +18,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
           package="com.android.cts.verifier"
           android:versionCode="5"
-          android:versionName="16.1_r1">
+          android:versionName="17.1_r1">
 
-    <uses-sdk android:minSdkVersion="19" android:targetSdkVersion="36"/>
+    <uses-sdk android:minSdkVersion="19" android:targetSdkVersion="37"/>
 
     <uses-permission android:name="android.car.permission.CAR_POWERTRAIN" />
     <uses-permission android:name="android.car.permission.READ_CAR_POWER_POLICY" />
@@ -37,6 +37,7 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN"/>
     <uses-permission android:name="android.permission.BODY_SENSORS"/>
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE"/>
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.CAPTURE_VIDEO_OUTPUT"/>
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
@@ -135,6 +136,11 @@
     <!-- Needed for BLE channel sounding and UWB test -->
     <uses-permission android:name="android.permission.RANGING" />
 
+    <!-- Needed for self-movable tasks tests -->
+    <uses-permission android:name="android.permission.REPOSITION_SELF_WINDOWS"/>
+
+    <uses-permission android:name="android.permission.USE_PINNED_WINDOWING_LAYER" />
+
     <application android:debuggable="true"
                  android:networkSecurityConfig="@xml/network_security_config"
                  android:label="@string/app_name"
@@ -168,7 +174,8 @@
         <activity android:name=".admin.DeviceAdminUninstallTestActivity"
                   android:label="@string/da_uninstall_test"
                   android:exported="true"
-                  android:configChanges="keyboardHidden|orientation|screenSize">
+                  android:configChanges="keyboardHidden|orientation|screenSize"
+                  android:enableOnBackInvokedCallback="false">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.cts.intent.category.MANUAL_TEST" />
@@ -180,6 +187,28 @@
                        android:value="android.hardware.type.watch" />
             <meta-data android:name="display_mode"
                        android:value="single_display_mode" />
+            <meta-data android:name="ApiTest"
+                       android:value="android.app.admin.DevicePolicyManager#ACTION_ADD_DEVICE_ADMIN|android.app.admin.DevicePolicyManager#EXTRA_DEVICE_ADMIN|android.app.admin.DevicePolicyManager#isAdminActive|android.provider.Settings#ACTION_APPLICATION_DETAILS_SETTINGS" />
+        </activity>
+
+        <activity
+            android:name=".audio.AudioCommunicationLatencyActivity"
+            android:label="@string/audio_communication_latency_test"
+            android:exported="true"
+            android:configChanges="keyboardHidden|orientation|screenSize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.cts.intent.category.MANUAL_TEST" />
+            </intent-filter>
+            <meta-data
+                android:name="test_category"
+                android:value="@string/test_category_audio" />
+            <meta-data
+                android:name="test_required_features"
+                android:value="android.hardware.telephony" />
+            <meta-data android:name="ApiTest"
+                       android:value="android.media.AudioManager#setCommunicationDevice|android.media.AudioManager#getAvailableCommunicationDevices|android.media.AudioManager.OnCommunicationDeviceChangedListener#onCommunicationDeviceChanged" />
+            <!-- TODO(b/462491901): Add CDD metadata when available -->
         </activity>
 
         <activity android:name=".admin.tapjacking.DeviceAdminTapjackingTestActivity"
@@ -1534,7 +1563,7 @@
             <meta-data android:name="test_excluded_features"
                 android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
             <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
+                       android:value="single_display_mode" />
             <meta-data android:name="NonApiTest" android:value="Helper class. List test activities" />
         </activity>
 
@@ -1554,9 +1583,9 @@
                        android:value="com.android.cts.verifier.biometrics.BiometricTestList" />
             <meta-data android:name="test_required_features" android:value="android.software.secure_lock_screen" />
             <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch" />
+                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
             <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
+                       android:value="single_display_mode" />
             <meta-data android:name="ApiTest"
                        android:value="android.hardware.biometrics.BiometricManager#canAuthenticate|android.hardware.biometrics.BiometricPrompt.Builder#setAllowedAuthenticators|android.hardware.biometrics.BiometricPrompt.AuthenticationResult#getAuthenticationType|android.security.keystore.KeyGenParameterSpec.Builder#setUserAuthenticationValidityDurationSeconds" />
         </activity>
@@ -1577,9 +1606,9 @@
                        android:value="com.android.cts.verifier.biometrics.BiometricTestList" />
             <meta-data android:name="test_required_features" android:value="android.software.secure_lock_screen" />
             <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch" />
+                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
             <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
+                       android:value="single_display_mode" />
             <meta-data android:name="CddTest"
                        android:value="7.3.10/C-4-3,C-6-1,C-6-2,C-3-2,C-3-5,C-3-6" />
             <meta-data android:name="ApiTest"
@@ -1602,9 +1631,9 @@
                        android:value="com.android.cts.verifier.biometrics.BiometricTestList" />
             <meta-data android:name="test_required_features" android:value="android.software.secure_lock_screen" />
             <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch" />
+                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
             <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
+                       android:value="single_display_mode" />
             <meta-data android:name="CddTest"
                        android:value="7.3.10/C-4-3,C-2-9" />
             <meta-data android:name="ApiTest"
@@ -1627,9 +1656,9 @@
                        android:value="com.android.cts.verifier.biometrics.BiometricTestList" />
             <meta-data android:name="test_required_features" android:value="android.software.secure_lock_screen" />
             <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch" />
+                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
             <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
+                       android:value="single_display_mode" />
             <meta-data android:name="ApiTest"
                        android:value="android.hardware.biometrics.BiometricPrompt#authenticate|android.security.keystore.KeyGenParameterSpec.Builder#setUserAuthenticationParameters" />
         </activity>
@@ -1650,9 +1679,9 @@
                        android:value="com.android.cts.verifier.biometrics.BiometricTestList" />
             <meta-data android:name="test_required_features" android:value="android.software.secure_lock_screen" />
             <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch" />
+                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
             <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
+                       android:value="single_display_mode" />
             <meta-data android:name="ApiTest"
                        android:value="android.hardware.biometrics.BiometricPrompt#authenticate|android.security.keystore.KeyGenParameterSpec.Builder#setUserAuthenticationParameters" />
         </activity>
@@ -1673,9 +1702,9 @@
                        android:value="com.android.cts.verifier.biometrics.BiometricTestList" />
             <meta-data android:name="test_required_features" android:value="android.software.secure_lock_screen" />
             <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch" />
+                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
             <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
+                       android:value="single_display_mode" />
             <meta-data android:name="ApiTest"
                        android:value="android.hardware.biometrics.BiometricPrompt#authenticate|android.security.keystore.KeyGenParameterSpec.Builder#setUserAuthenticationParameters" />
         </activity>
@@ -1696,9 +1725,9 @@
                        android:value="com.android.cts.verifier.biometrics.BiometricTestList" />
             <meta-data android:name="test_required_features" android:value="android.software.secure_lock_screen" />
             <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch" />
+                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
             <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
+                       android:value="single_display_mode" />
             <meta-data android:name="ApiTest"
                        android:value="javax.crypto.Cipher#updateAAD|android.hardware.biometrics.BiometricPrompt#authenticate|android.security.keystore.KeyGenParameterSpec.Builder#setUserAuthenticationParameters" />
         </activity>
@@ -1719,9 +1748,9 @@
                        android:value="com.android.cts.verifier.biometrics.BiometricTestList" />
             <meta-data android:name="test_required_features" android:value="android.software.secure_lock_screen" />
             <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch" />
+                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
             <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
+                       android:value="single_display_mode" />
             <meta-data android:name="ApiTest"
                        android:value="javax.crypto.Cipher#updateAAD|android.hardware.biometrics.BiometricPrompt#authenticate|android.security.keystore.KeyGenParameterSpec.Builder#setUserAuthenticationParameters" />
         </activity>
@@ -1742,9 +1771,9 @@
                        android:value="com.android.cts.verifier.biometrics.BiometricTestList" />
             <meta-data android:name="test_required_features" android:value="android.software.secure_lock_screen" />
             <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch" />
+                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
             <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
+                       android:value="single_display_mode" />
             <meta-data android:name="ApiTest"
                        android:value="javax.crypto.Cipher#updateAAD|android.hardware.biometrics.BiometricPrompt#authenticate|android.security.keystore.KeyGenParameterSpec.Builder#setUserAuthenticationParameters" />
         </activity>
@@ -1765,9 +1794,9 @@
                        android:value="com.android.cts.verifier.biometrics.BiometricTestList" />
             <meta-data android:name="test_required_features" android:value="android.software.secure_lock_screen" />
             <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch" />
+                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
             <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
+                       android:value="single_display_mode" />
             <meta-data android:name="ApiTest"
                        android:value="android.hardware.biometrics.BiometricPrompt#authenticate|android.security.keystore.KeyGenParameterSpec.Builder#setUserAuthenticationParameters" />
         </activity>
@@ -1788,9 +1817,9 @@
                        android:value="com.android.cts.verifier.biometrics.BiometricTestList" />
             <meta-data android:name="test_required_features" android:value="android.software.secure_lock_screen" />
             <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch" />
+                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
             <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
+                       android:value="single_display_mode" />
             <meta-data android:name="ApiTest"
                        android:value="android.hardware.biometrics.BiometricPrompt#authenticate|android.security.keystore.KeyGenParameterSpec.Builder#setUserAuthenticationParameters" />
         </activity>
@@ -1811,9 +1840,9 @@
                        android:value="com.android.cts.verifier.biometrics.BiometricTestList" />
             <meta-data android:name="test_required_features" android:value="android.software.secure_lock_screen" />
             <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch" />
+                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
             <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
+                       android:value="single_display_mode" />
             <meta-data android:name="ApiTest"
                        android:value="android.hardware.biometrics.BiometricPrompt#authenticate|android.security.keystore.KeyGenParameterSpec.Builder#setUserAuthenticationParameters" />
         </activity>
@@ -1834,9 +1863,9 @@
                        android:value="com.android.cts.verifier.biometrics.BiometricTestList" />
             <meta-data android:name="test_required_features" android:value="android.software.secure_lock_screen" />
             <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch" />
+                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
             <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
+                       android:value="single_display_mode" />
             <meta-data android:name="ApiTest"
                        android:value="android.hardware.biometrics.BiometricPrompt#authenticate|android.security.keystore.KeyGenParameterSpec.Builder#setUserAuthenticationParameters" />
         </activity>
@@ -1857,9 +1886,9 @@
                        android:value="com.android.cts.verifier.biometrics.BiometricTestList" />
             <meta-data android:name="test_required_features" android:value="android.software.secure_lock_screen" />
             <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch" />
+                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
             <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
+                       android:value="single_display_mode" />
             <meta-data android:name="ApiTest"
                        android:value="android.hardware.biometrics.BiometricPrompt#authenticate|android.security.keystore.KeyGenParameterSpec.Builder#setUserAuthenticationParameters" />
         </activity>
@@ -1880,9 +1909,9 @@
                        android:value="com.android.cts.verifier.biometrics.BiometricTestList" />
             <meta-data android:name="test_required_features" android:value="android.software.secure_lock_screen" />
             <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch" />
+                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
             <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
+                       android:value="single_display_mode" />
             <meta-data android:name="ApiTest"
                        android:value="android.hardware.biometrics.BiometricPrompt#authenticate|android.security.keystore.KeyGenParameterSpec.Builder#setUserAuthenticationParameters" />
         </activity>
@@ -1903,9 +1932,9 @@
                        android:value="com.android.cts.verifier.biometrics.BiometricTestList" />
             <meta-data android:name="test_required_features" android:value="android.software.secure_lock_screen" />
             <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch" />
+                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
             <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
+                       android:value="single_display_mode" />
             <meta-data android:name="ApiTest"
                 android:value="javax.crypto.KeyAgreement#doPhase|javax.crypto.KeyAgreement#generateSecret|android.hardware.biometrics.BiometricPrompt#authenticate" />
         </activity>
@@ -1926,9 +1955,9 @@
                        android:value="com.android.cts.verifier.biometrics.BiometricTestList" />
             <meta-data android:name="test_required_features" android:value="android.software.secure_lock_screen" />
             <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch" />
+                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
             <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
+                       android:value="single_display_mode" />
             <meta-data android:name="ApiTest"
                 android:value="javax.crypto.KeyAgreement#doPhase|javax.crypto.KeyAgreement#generateSecret|android.hardware.biometrics.BiometricPrompt#authenticate" />
         </activity>
@@ -1949,11 +1978,80 @@
                        android:value="com.android.cts.verifier.biometrics.BiometricTestList" />
             <meta-data android:name="test_required_features" android:value="android.software.secure_lock_screen" />
             <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch" />
+                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
             <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
+                       android:value="single_display_mode" />
             <meta-data android:name="ApiTest"
                 android:value="javax.crypto.KeyAgreement#doPhase|javax.crypto.KeyAgreement#generateSecret|android.hardware.biometrics.BiometricPrompt#authenticate" />
+        </activity>
+
+        <activity
+            android:name=".biometrics.UserAuthenticationCredentialTimedKeyTest"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:exported="true"
+            android:label="@string/biometric_test_set_user_authentication_credential_timed_key_label" >
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.cts.intent.category.MANUAL_TEST" />
+            </intent-filter>
+
+            <meta-data android:name="test_category" android:value="@string/biometric_test_category_combination" />
+            <meta-data android:name="test_parent"
+                android:value="com.android.cts.verifier.biometrics.BiometricTestList" />
+            <meta-data android:name="test_required_features" android:value="android.software.secure_lock_screen" />
+            <meta-data android:name="test_excluded_features"
+                android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
+            <meta-data android:name="display_mode"
+                android:value="single_display_mode" />
+            <meta-data android:name="ApiTest"
+                android:value="android.hardware.biometrics.BiometricPrompt#authenticate|android.security.keystore.KeyGenParameterSpec.Builder#setUserAuthenticationParameters" />
+        </activity>
+
+        <activity
+            android:name=".biometrics.UserAuthenticationBiometricTimedKeyTest"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:exported="true"
+            android:label="@string/biometric_test_set_user_authentication_biometric_timed_key_label" >
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.cts.intent.category.MANUAL_TEST" />
+            </intent-filter>
+
+            <meta-data android:name="test_category" android:value="@string/biometric_test_category_combination" />
+            <meta-data android:name="test_parent"
+                android:value="com.android.cts.verifier.biometrics.BiometricTestList" />
+            <meta-data android:name="test_required_features" android:value="android.software.secure_lock_screen" />
+            <meta-data android:name="test_excluded_features"
+                android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
+            <meta-data android:name="display_mode"
+                android:value="single_display_mode" />
+            <meta-data android:name="ApiTest"
+                android:value="android.hardware.biometrics.BiometricPrompt#authenticate|android.security.keystore.KeyGenParameterSpec.Builder#setUserAuthenticationParameters" />
+        </activity>
+
+        <activity
+            android:name=".biometrics.UserAuthenticationBiometricOrCredentialTimedKeyTest"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:exported="true"
+            android:label="@string/biometric_test_set_user_authentication_biometric_credential_timed_key_label" >
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.cts.intent.category.MANUAL_TEST" />
+            </intent-filter>
+
+            <meta-data android:name="test_category" android:value="@string/biometric_test_category_combination" />
+            <meta-data android:name="test_parent"
+                android:value="com.android.cts.verifier.biometrics.BiometricTestList" />
+            <meta-data android:name="test_required_features" android:value="android.software.secure_lock_screen" />
+            <meta-data android:name="test_excluded_features"
+                android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
+            <meta-data android:name="display_mode"
+                android:value="single_display_mode" />
+            <meta-data android:name="ApiTest"
+                android:value="android.hardware.biometrics.BiometricPrompt#authenticate|android.security.keystore.KeyGenParameterSpec.Builder#setUserAuthenticationParameters" />
         </activity>
 
         <activity android:name=".security.IdentityCredentialAuthentication"
@@ -2059,7 +2157,7 @@
             </intent-filter>
             <meta-data android:name="test_category" android:value="@string/test_category_security" />
             <meta-data android:name="test_excluded_features"
-                       android:value="android.software.lockscreen_disabled" />
+                       android:value="android.software.lockscreen_disabled:android.hardware.type.automotive" />
             <meta-data android:name="test_required_features"
                     android:value="android.software.device_admin:android.software.secure_lock_screen" />
             <meta-data android:name="display_mode"
@@ -2832,7 +2930,7 @@
                                android.media.MediaRecorder#stop" />
         </activity>
 
-        <activity android:name=".camera.its.ItsTestActivity"
+        <activity android:name=".camera.its.ItsDefaultTestActivity"
                   android:label="@string/camera_its_test"
                   android:launchMode="singleTop"
                   android:configChanges="keyboardHidden|screenSize|screenLayout"
@@ -2849,6 +2947,29 @@
                        android:value="android.hardware.type.automotive"/>
             <meta-data android:name="display_mode"
                        android:value="multi_display_mode" />
+            <meta-data android:name="NonApiTest"
+                       android:value="This is a renaming of an existing test" />
+        </activity>
+
+        <activity android:name=".camera.its.SensorFusionTestActivity"
+            android:label="@string/camera_its_sensor_fusion_test"
+            android:launchMode="singleTop"
+            android:configChanges="keyboardHidden|screenSize|screenLayout"
+            android:exported="true"
+            android:screenOrientation="landscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.cts.intent.category.MANUAL_TEST" />
+            </intent-filter>
+            <meta-data android:name="test_category" android:value="@string/test_category_camera" />
+            <meta-data android:name="test_required_configs" android:value="config_no_emulator"/>
+            <meta-data android:name="test_required_features" android:value="android.hardware.camera.any" />
+            <meta-data android:name="test_excluded_features"
+                android:value="android.hardware.type.automotive"/>
+            <meta-data android:name="display_mode"
+                android:value="multi_display_mode" />
+            <meta-data android:name="ApiTest"
+              android:value="android.hardware.camera2.CameraDevice.CameraDeviceSetup#isSessionConfigurationSupported" />
         </activity>
 
         <activity android:name=".camera.webcam.WebcamTestActivity"
@@ -2949,10 +3070,34 @@
             <meta-data android:name="CddTest" android:value="9.8.13/C-1-3" />
         </activity>
 
+        <activity android:name=".media.SecurePlaybackTestActivity"
+                  android:label="@string/secure_playback_test"
+                  android:theme="@android:style/Theme.Holo.NoActionBar.Fullscreen"
+                  android:launchMode="singleTop"
+                  android:configChanges="keyboardHidden|screenSize|screenLayout"
+                  android:exported="true"
+                  android:screenOrientation="landscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.cts.intent.category.MANUAL_TEST" />
+            </intent-filter>
+            <meta-data android:name="test_category" android:value="@string/test_category_media" />
+            <meta-data android:name="test_required_configs" android:value="config_no_emulator"/>
+            <meta-data android:name="test_excluded_features"
+                       android:value="android.hardware.type.automotive"/>
+            <meta-data android:name="display_mode"
+                       android:value="multi_display_mode" />
+            <meta-data android:name="ApiTest"
+                       android:value="android.media.MediaCodec#queueSecureInputBuffer|
+                                     android.media.MediaDrm#getKeyRequest|
+                                     android.media.MediaDrm#provideKeyResponse|
+                                     android.media.MediaCrypto#MediaCrypto" />
+        </activity>
+
         <activity android:name=".usb.accessory.UsbAccessoryTestActivity"
                 android:label="@string/usb_accessory_test"
                 android:exported="true"
-                android:configChanges="keyboardHidden|orientation|screenSize">
+                android:configChanges="keyboard|keyboardHidden|orientation|screenSize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.cts.intent.category.MANUAL_TEST" />
@@ -3027,20 +3172,6 @@
                        android:value="android.hardware.type.television:android.software.leanback" />
         </activity>
 -->
-        <activity android:name=".p2p.P2pTestListActivity"
-                android:label="@string/p2p_test"
-                android:exported="true"
-                android:configChanges="keyboardHidden|orientation|screenSize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.cts.intent.category.MANUAL_TEST" />
-            </intent-filter>
-            <meta-data android:name="test_category" android:value="@string/test_category_networking" />
-            <meta-data android:name="test_required_features" android:value="android.hardware.wifi.direct" />
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="NonApiTest" android:value="Helper class. List test activities" />
-        </activity>
 
         <activity android:name=".managedprovisioning.RecentsRedactionActivity"
                 android:label="@string/provisioning_byod_recents" >
@@ -3055,19 +3186,6 @@
                 <action android:name="com.android.cts.verifier.managedprovisioning.RECENTS" />
                 <category android:name="android.intent.category.DEFAULT"></category>
             </intent-filter>
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-        </activity>
-        <activity android:name=".wifi.TestListActivity"
-                  android:label="@string/wifi_test"
-                  android:exported="true"
-                  android:configChanges="keyboardHidden|orientation|screenSize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.cts.intent.category.MANUAL_TEST" />
-            </intent-filter>
-            <meta-data android:name="test_category" android:value="@string/test_category_networking" />
-            <meta-data android:name="test_required_features" android:value="android.hardware.wifi" />
             <meta-data android:name="display_mode"
                        android:value="single_display_mode" />
         </activity>
@@ -3124,6 +3242,13 @@
                 android.service.notification.NotificationListenerService#cancelAllNotifications|
                 android.provider.Service#ACTION_CHANNEL_NOTIFICATION_SETTINGS|
                 android.provider.Service#EXTRA_CHANNEL_FILTER_LIST" />
+        </activity>
+
+        <activity android:name=".notifications.CarMultiTaskingHelperActivity"
+                  android:exported="false"
+                  android:label="Car Multi-Tasking Helper Activity">
+            <meta-data android:name="NonApiTest"
+                       android:value="Helper class. NotificationListenerVerifierActivity" />
         </activity>
 
         <activity android:name=".notifications.NotificationHidingVerifierActivity"
@@ -3609,501 +3734,6 @@
                     android.app.admin.DevicePolicyManager#setKeyPairCertificate" />
         </activity>
 
-        <activity android:name=".wifi.NetworkRequestSpecificNetworkSpecifierTestActivity"
-                  android:label="@string/wifi_test_network_request_specific"
-                  android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                       android:value="android.net.wifi.WifiNetworkSpecifier.Builder#build
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setSsidPattern
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setBssidPattern
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setWpa2Passphrase
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setWpa2Passphrase
-                       |android.net.NetworkRequest.Builder#setNetworkSpecifier
-                       |android.net.ConnectivityManager#requestNetwork" />
-        </activity>
-
-        <activity android:name=".wifi.NetworkRequestPatternNetworkSpecifierTestActivity"
-                  android:label="@string/wifi_test_network_request_pattern"
-                  android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                       android:value="android.net.wifi.WifiNetworkSpecifier.Builder#build
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setSsidPattern
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setBssidPattern
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setWpa2Passphrase
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setWpa2Passphrase
-                       |android.net.NetworkRequest.Builder#setNetworkSpecifier
-                       |android.net.ConnectivityManager#requestNetwork" />
-        </activity>
-
-        <activity android:name=".wifi.NetworkRequestUnavailableNetworkSpecifierTestActivity"
-                  android:label="@string/wifi_test_network_request_unavailable"
-                  android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                       android:value="android.net.wifi.WifiNetworkSpecifier.Builder#build
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setSsidPattern
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setBssidPattern
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setWpa2Passphrase
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setWpa2Passphrase
-                       |android.net.NetworkRequest.Builder#setNetworkSpecifier
-                       |android.net.ConnectivityManager#requestNetwork" />
-        </activity>
-
-        <activity android:name=".wifi.NetworkRequestInvalidCredentialNetworkSpecifierTestActivity"
-                  android:label="@string/wifi_test_network_request_invalid_credential"
-                  android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                       android:value="android.net.wifi.WifiNetworkSpecifier.Builder#build
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setSsid
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setBssid
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setWpa2Passphrase
-                       |android.net.wifi.WifiNetworkSpecifier.Builder#setWpa2Passphrase
-                       |android.net.NetworkRequest.Builder#setNetworkSpecifier
-                       |android.net.ConnectivityManager#requestNetwork" />
-        </activity>
-
-        <activity android:name=".wifi.NetworkSuggestionSsidTestActivity"
-                  android:label="@string/wifi_test_network_suggestion_ssid"
-                  android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                       android:value="android.net.wifi.WifiNetworkSuggestion.Builder#build
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setSsid
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setBssid
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setWpa2Passphrase
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setWpa3Passphrase
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setIsMetered
-                       |android.net.wifi.WifiManager#addNetworkSuggestions
-                       |android.net.wifi.WifiManager#addSuggestionUserApprovalStatusListener
-                       |android.net.wifi.WifiManager#getNetworkSuggestions
-                       |android.net.wifi.WifiManager#removeNetworkSuggestions
-                       |android.net.wifi.WifiManager#removeSuggestionConnectionStatusListener
-                       |android.net.wifi.WifiManager#addSuggestionConnectionStatusListener" />
-        </activity>
-
-        <activity android:name=".wifi.NetworkSuggestionSsidBssidTestActivity"
-                  android:label="@string/wifi_test_network_suggestion_ssid_bssid"
-                  android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                       android:value="android.net.wifi.WifiNetworkSuggestion.Builder#build
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setSsid
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setBssid
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setWpa2Passphrase
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setWpa3Passphrase
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setIsMetered
-                       |android.net.wifi.WifiManager#addNetworkSuggestions
-                       |android.net.wifi.WifiManager#addSuggestionUserApprovalStatusListener
-                       |android.net.wifi.WifiManager#getNetworkSuggestions
-                       |android.net.wifi.WifiManager#removeNetworkSuggestions
-                       |android.net.wifi.WifiManager#removeSuggestionConnectionStatusListener
-                       |android.net.wifi.WifiManager#addSuggestionConnectionStatusListener" />
-        </activity>
-
-        <activity android:name=".wifi.NetworkSuggestionSsidPostConnectTestActivity"
-                  android:label="@string/wifi_test_network_suggestion_ssid_post_connect"
-                  android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                       android:value="android.net.wifi.WifiNetworkSuggestion.Builder#build
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setSsid
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setBssid
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setWpa2Passphrase
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setWpa3Passphrase
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setIsMetered
-                       |android.net.wifi.WifiManager#addNetworkSuggestions
-                       |android.net.wifi.WifiManager#addSuggestionUserApprovalStatusListener
-                       |android.net.wifi.WifiManager#getNetworkSuggestions
-                       |android.net.wifi.WifiManager#removeNetworkSuggestions
-                       |android.net.wifi.WifiManager#removeSuggestionConnectionStatusListener
-                       |android.net.wifi.WifiManager#addSuggestionConnectionStatusListener" />
-        </activity>
-
-        <activity android:name=".wifi.NetworkSuggestionConnectionFailureTestActivity"
-                  android:label="@string/wifi_test_network_suggestion_connection_failure"
-                  android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                       android:value="android.net.wifi.WifiNetworkSuggestion.Builder#build
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setSsid
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setBssid
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setWpa2Passphrase
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setWpa3Passphrase
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setIsMetered
-                       |android.net.wifi.WifiManager#addNetworkSuggestions
-                       |android.net.wifi.WifiManager#addSuggestionUserApprovalStatusListener
-                       |android.net.wifi.WifiManager#getNetworkSuggestions
-                       |android.net.wifi.WifiManager#removeNetworkSuggestions
-                       |android.net.wifi.WifiManager#removeSuggestionConnectionStatusListener
-                       |android.net.wifi.WifiManager#addSuggestionConnectionStatusListener" />
-        </activity>
-
-        <activity android:name=".wifi.NetworkSuggestionModificationInPlaceTestActivity"
-                  android:label="@string/wifi_test_network_suggestion_modification_in_place"
-                  android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                       android:value="android.net.wifi.WifiNetworkSuggestion.Builder#build
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setSsid
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setBssid
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setWpa2Passphrase
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setWpa3Passphrase
-                       |android.net.wifi.WifiNetworkSuggestion.Builder#setIsMetered
-                       |android.net.wifi.WifiManager#addNetworkSuggestions
-                       |android.net.wifi.WifiManager#addSuggestionUserApprovalStatusListener
-                       |android.net.wifi.WifiManager#getNetworkSuggestions
-                       |android.net.wifi.WifiManager#removeNetworkSuggestions
-                       |android.net.wifi.WifiManager#removeSuggestionConnectionStatusListener
-                       |android.net.wifi.WifiManager#addSuggestionConnectionStatusListener" />
-        </activity>
-
-        <activity android:name=".p2p.GoNegRequesterTestListActivity"
-                android:label="@string/p2p_go_neg_requester"
-                android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="NonApiTest" android:value="Helper class. List test activities" />
-        </activity>
-
-        <activity android:name=".p2p.GoNegRequesterTestActivity"
-                android:label="@string/p2p_go_neg_requester"
-                android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                    android:value="android.net.wifi.p2p.WifiP2pManager#connect|android.net.wifi.p2p.WifiP2pManager#discoverPeers" />
-        </activity>
-
-        <activity android:name=".p2p.GoNegResponderTestActivity"
-                android:label="@string/p2p_go_neg_responder"
-                android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                    android:value="android.net.wifi.p2p.WifiP2pManager#discoverPeers" />
-        </activity>
-
-        <activity android:name=".p2p.P2pClientTestListActivity"
-                android:label="@string/p2p_join_go"
-                android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="NonApiTest" android:value="Helper class. List test activities" />
-        </activity>
-
-        <activity android:name=".p2p.P2pClientTestActivity"
-                android:label="@string/p2p_join_go"
-                android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                    android:value="android.net.wifi.p2p.WifiP2pManager#connect|android.net.wifi.p2p.WifiP2pManager#discoverPeers" />
-        </activity>
-
-        <activity android:name=".p2p.GoTestActivity"
-                android:label="@string/p2p_accept_client"
-                android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                    android:value="android.net.wifi.p2p.WifiP2pManager#createGroup|android.net.wifi.p2p.WifiP2pManager#removeGroup" />
-        </activity>
-
-        <activity android:name=".p2p.P2pClientWithConfigTestListActivity"
-                android:label="@string/p2p_join_go"
-                android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="NonApiTest" android:value="Helper class. List test activities" />
-        </activity>
-
-        <activity android:name=".p2p.P2pClientWithConfig2gBandTestListActivity"
-                android:label="@string/p2p_join_go"
-                android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="NonApiTest" android:value="Helper class. List test activities" />
-        </activity>
-
-        <activity android:name=".p2p.P2pClientWithConfigFixedFrequencyTestListActivity"
-                android:label="@string/p2p_join_go"
-                android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="NonApiTest" android:value="Helper class. List test activities" />
-        </activity>
-
-        <activity android:name=".p2p.P2pClientWithConfigTestActivity"
-                android:label="@string/p2p_join_go"
-                android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                    android:value="android.net.wifi.p2p.WifiP2pManager#connect|android.net.wifi.p2p.WifiP2pManager#discoverPeers" />
-        </activity>
-
-        <activity android:name=".p2p.P2pClientWithConfig2gBandTestActivity"
-                android:label="@string/p2p_join_go"
-                android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                    android:value="android.net.wifi.p2p.WifiP2pManager#connect|android.net.wifi.p2p.WifiP2pManager#discoverPeers" />
-        </activity>
-
-        <activity android:name=".p2p.P2pClientWithConfigFixedFrequencyTestActivity"
-                android:label="@string/p2p_join_go"
-                android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                    android:value="android.net.wifi.p2p.WifiP2pManager#connect|android.net.wifi.p2p.WifiP2pManager#discoverPeers" />
-        </activity>
-
-        <activity android:name=".p2p.GoWithConfigTestActivity"
-                android:label="@string/p2p_accept_client"
-                android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                    android:value="android.net.wifi.p2p.WifiP2pManager#createGroup|android.net.wifi.p2p.WifiP2pManager#removeGroup" />
-        </activity>
-
-        <activity android:name=".p2p.GoWithConfig2gBandTestActivity"
-                android:label="@string/p2p_accept_client"
-                android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                    android:value="android.net.wifi.p2p.WifiP2pManager#createGroup|android.net.wifi.p2p.WifiP2pManager#removeGroup" />
-        </activity>
-
-        <activity android:name=".p2p.GoWithConfigFixedFrequencyTestActivity"
-                android:label="@string/p2p_accept_client"
-                android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                    android:value="android.net.wifi.p2p.WifiP2pManager#createGroup|android.net.wifi.p2p.WifiP2pManager#removeGroup" />
-        </activity>
-
-        <activity android:name=".p2p.ServiceRequesterTestListActivity"
-                android:label="@string/p2p_service_discovery_requester"
-                android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="NonApiTest" android:value="Helper class. List test activities" />
-        </activity>
-
-        <activity android:name=".p2p.ServiceRequesterTestActivity"
-                android:label="@string/p2p_service_discovery_requester"
-                android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                    android:value="android.net.wifi.p2p.WifiP2pManager#discoverServices|android.net.wifi.p2p.WifiP2pManager#addServiceRequest|android.net.wifi.p2p.WifiP2pManager#setUpnpServiceResponseListener|android.net.wifi.p2p.WifiP2pManager#setDnsSdResponseListeners|android.net.wifi.p2p.WifiP2pManager#removeServiceRequest|android.net.wifi.p2p.WifiP2pManager#clearServiceRequests" />
-        </activity>
-
-        <activity android:name=".p2p.ServiceResponderTestActivity"
-                android:label="@string/p2p_service_discovery_responder"
-                android:configChanges="keyboardHidden|orientation|screenSize" >
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                    android:value="android.net.wifi.p2p.WifiP2pManager#addLocalService" />
-        </activity>
-
-        <!--            CTS Verifier Presence Test Top Screen -->
-        <activity
-            android:name=".presence.PresenceTestActivity"
-            android:configChanges="keyboardHidden|orientation|screenSize"
-            android:exported="true"
-            android:label="@string/presence_test" >
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-
-                <category android:name="android.cts.intent.category.MANUAL_TEST" />
-            </intent-filter>
-
-            <meta-data
-                android:name="test_category"
-                android:value="@string/test_category_networking" />
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-        </activity>
-
-        <!--
-           CTS Verifier BLE RSSI Precision Test Screen
-               test category : BLE
-               test parent : PresenceTestActivity
-       -->
-        <activity
-            android:name=".presence.BleRssiPrecisionActivity"
-            android:exported="true"
-            android:label="@string/ble_rssi_precision_name">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-
-                <category android:name="android.cts.intent.category.MANUAL_TEST" />
-            </intent-filter>
-
-            <meta-data
-                android:name="test_category"
-                android:value="@string/ble" />
-            <meta-data
-                android:name="test_parent"
-                android:value="com.android.cts.verifier.presence.PresenceTestActivity" />
-            <meta-data
-                android:name="test_required_features"
-                android:value="android.hardware.bluetooth_le" />
-            <meta-data
-                android:name="display_mode"
-                android:value="single_display_mode" />
-            <meta-data
-                android:name="CddTest"
-                android:value="7.4.3/C-7-1" />
-        </activity>
-
-        <!--
-           CTS Verifier BLE Rx/Tx Offset Precision Test Screen
-               test category : BLE
-               test parent : PresenceTestActivity
-        -->
-        <activity
-            android:name=".presence.BleRxTxOffsetPrecisionActivity"
-            android:exported="true"
-            android:label="@string/ble_rx_tx_offset_precision_name">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-
-                <category android:name="android.cts.intent.category.MANUAL_TEST" />
-            </intent-filter>
-
-            <meta-data
-                android:name="test_category"
-                android:value="@string/ble" />
-            <meta-data
-                android:name="test_parent"
-                android:value="com.android.cts.verifier.presence.PresenceTestActivity" />
-            <meta-data
-                android:name="test_required_features"
-                android:value="android.hardware.bluetooth_le" />
-            <meta-data
-                android:name="display_mode"
-                android:value="single_display_mode" />
-            <meta-data
-                android:name="CddTest"
-                android:value="7.4.3/C-10-3,C-10-4" />
-        </activity>
-
-        <!--
-           CTS Verifier NAN Precision Test Screen
-               test category : NAN
-               test parent : PresenceTestActivity
-       -->
-        <activity
-            android:name=".presence.NanAccuracyActivity"
-            android:exported="true"
-            android:label="@string/nan_accuracy_test_name">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-
-                <category android:name="android.cts.intent.category.MANUAL_TEST" />
-            </intent-filter>
-
-            <meta-data
-                android:name="test_category"
-                android:value="@string/wifi_nan" />
-            <meta-data
-                android:name="test_parent"
-                android:value="com.android.cts.verifier.presence.PresenceTestActivity" />
-            <meta-data
-                android:name="test_required_features"
-                android:value="android.hardware.wifi.aware:android.hardware.wifi.rtt" />
-            <meta-data
-                android:name="display_mode"
-                android:value="single_display_mode" />
-            <meta-data
-                android:name="CddTest"
-                android:value="7.4.2.5/H-1-1" />
-        </activity>
-
-        <!--
-           CTS Verifier Channel Sounding Precision Test Screen
-               test category : Channel Sounding
-               test parent : PresenceTestActivity
-       -->
-        <activity
-            android:name=".presence.BleCsAccuracyActivity"
-            android:exported="true"
-            android:label="@string/cs_accuracy_test_name">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-
-                <category android:name="android.cts.intent.category.MANUAL_TEST" />
-            </intent-filter>
-
-            <meta-data
-                android:name="test_category"
-                android:value="@string/ble_cs" />
-            <meta-data
-                android:name="test_parent"
-                android:value="com.android.cts.verifier.presence.PresenceTestActivity" />
-            <meta-data
-                android:name="test_required_features"
-                android:value="android.hardware.bluetooth_le.channel_sounding:android.hardware.bluetooth_le" />
-            <meta-data
-                android:name="display_mode"
-                android:value="single_display_mode" />
-            <meta-data
-                android:name="CddTest"
-                android:value="7.4.3/C-11-2" />
-        </activity>
-
-        <!--
-           CTS Verifier UWB Precision Test Screen
-               test category : UWB
-               test parent : PresenceTestActivity
-       -->
-        <activity
-            android:name=".presence.UwbAccuracyActivity"
-            android:exported="true"
-            android:label="@string/uwb_accuracy_test_name">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-
-                <category android:name="android.cts.intent.category.MANUAL_TEST" />
-            </intent-filter>
-
-            <meta-data
-                android:name="test_category"
-                android:value="@string/uwb" />
-            <meta-data
-                android:name="test_parent"
-                android:value="com.android.cts.verifier.presence.PresenceTestActivity" />
-            <meta-data
-                android:name="test_required_features"
-                android:value="android.hardware.uwb" />
-            <meta-data
-                android:name="display_mode"
-                android:value="single_display_mode" />
-            <meta-data
-                android:name="CddTest"
-                android:value="7.4.9/C-1-6,C-1-7" />
-        </activity>
-
         <activity-alias android:name=".CtsVerifierActivity"
                         android:targetActivity=".TestListActivity"
                         android:exported="true"
@@ -4203,6 +3833,21 @@
             <meta-data
                 android:name="NonApiTest"
                 android:value="Helper class. List host-side testcases." />
+        </activity>
+
+        <!-- TODO(b/507075732): Re-enable after fixing wide color gamut handling -->
+        <activity android:name=".features.EyeDropperTestActivity"
+                  android:label="@string/eyedropper_test"
+                  android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.cts.intent.category.MANUAL_TEST" />
+            </intent-filter>
+            <meta-data android:name="test_category" android:value="@string/test_category_features" />
+            <meta-data android:name="ApiTest"
+                       android:value="com.android.content.Intent#ACTION_OPEN_EYE_DROPPER" />
+            <meta-data android:name="test_excluded_features"
+                       android:value="android.hardware.type.watch:android.software.leanback:android.hardware.type.automotive" />
         </activity>
 
 <!-- TODO: enable when not requiring to tap the screen and timeouts are tuned -->
@@ -4497,18 +4142,6 @@
                        android:value="single_display_mode" />
         </activity>
 
-        <!-- b/340154320 Disabled while the teardown of the user is resulting in a crash -->
-<!--        <activity android:name=".managedprovisioning.ManagedUserPositiveTestActivity"-->
-<!--                 android:exported="true"-->
-<!--                  android:label="@string/managed_user_test">-->
-<!--            <intent-filter>-->
-<!--                <action android:name="android.intent.action.MAIN" />-->
-<!--                <action android:name="com.android.cts.verifier.managedprovisioning.action.CHECK_AFFILIATED_PROFILE_OWNER" />-->
-<!--                <category android:name="android.intent.category.DEFAULT" />-->
-<!--            </intent-filter>-->
-<!--            <meta-data android:name="display_mode"-->
-<!--                       android:value="single_display_mode" />-->
-<!--        </activity>-->
 
         <activity android:name=".managedprovisioning.DeviceOwnerRequestingBugreportTestActivity"
                 android:exported="true"
@@ -5175,9 +4808,11 @@
             </intent-filter>
             <meta-data android:name="test_category" android:value="@string/test_category_tv" />
             <meta-data android:name="test_required_features"
-                       android:value="android.software.leanback:android.hardware.microphone" />
+                       android:value="android.software.leanback" />
             <meta-data android:name="display_mode"
                        android:value="multi_display_mode" />
+            <meta-data android:name="ApiTest"
+                       android:value="android.view.InputDevice#hasMicrophone" />
         </activity>
 
         <activity android:name=".tv.display.HotplugTestActivity"
@@ -5227,7 +4862,7 @@
             </intent-filter>
             <meta-data android:name="test_category" android:value="@string/test_category_other" />
             <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive:android.software.xr.immersive" />
+                       android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive:android.software.xr.api.spatial" />
             <meta-data android:name="display_mode"
                        android:value="multi_display_mode" />
             <meta-data android:name="CddTest" android:value="3.8.8/C-1-2"/>
@@ -5253,7 +4888,9 @@
             <meta-data android:name="test_excluded_features"
                        android:value="android.software.leanback:android.hardware.type.automotive" />
             <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
+                       android:value="single_display_mode" />
+            <meta-data android:name="ApiTest"
+                       android:value="android.media.AudioManager#setRingerMode" />
         </activity>
 
         <!-- Audio Tests Start Here -->
@@ -5265,7 +4902,7 @@
                 <category android:name="android.cts.intent.category.MANUAL_TEST" />
             </intent-filter>
             <meta-data android:name="test_category" android:value="@string/test_category_audio" />
-            <meta-data android:name="display_mode" android:value="multi_display_mode" />
+            <meta-data android:name="display_mode" android:value="single_display_mode" />
             <meta-data android:name="CddTest" android:value="7.8.2.1/C-1-1,C-1-2,C-1-3,C-1-4,C-2-1" />
         </activity>
 
@@ -5279,10 +4916,23 @@
             <meta-data android:name="test_category" android:value="@string/test_category_audio" />
             <meta-data android:name="test_required_features" android:value="android.hardware.microphone:android.hardware.audio.output" />
             <meta-data android:name="display_mode" android:value="multi_display_mode" />
+            <meta-data android:name="CddTest" android:value="5.4.4/C-1-1,C-1-2" />
             <meta-data android:name="ApiTest" android:value="android.media.audiofx.AcousticEchoCanceler#isAvailable|
                 android.media.audiofx.AcousticEchoCanceler#create|
                 android.media.audiofx.AcousticEchoCanceler#release|
                 android.media.audiofx.AcousticEchoCanceler#getEnabled" />
+        </activity>
+
+        <activity android:name=".audio.AudioPlaybackParametersActivity"
+            android:exported="true"
+            android:label="@string/audio_playback_params_test">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.cts.intent.category.MANUAL_TEST" />
+            </intent-filter>
+            <meta-data android:name="test_category" android:value="@string/test_category_audio" />
+            <meta-data android:name="test_required_features" android:value="android.hardware.microphone:android.hardware.audio.output" />
+            <meta-data android:name="CddTest" android:value="5.5.5/C-1-1" />
         </activity>
 
         <activity android:name=".audio.AudioDisconnectActivity"
@@ -5296,7 +4946,7 @@
             <meta-data android:name="test_required_features" android:value="android.hardware.microphone:android.hardware.audio.output" />
             <meta-data android:name="test_excluded_features"
                 android:value="android.hardware.type.watch:android.hardware.type.television:android.hardware.type.automotive" />
-            <meta-data android:name="display_mode" android:value="multi_display_mode" />
+            <meta-data android:name="display_mode" android:value="single_display_mode" />
             <meta-data android:name="ApiTest" android:value="aaudio#AAudioStreamBuilder_setErrorCallback" />
         </activity>
 
@@ -5407,7 +5057,7 @@
             <meta-data android:name="test_category" android:value="@string/test_category_audio" />
             <meta-data android:name="test_required_features" android:value="android.hardware.microphone" />
             <meta-data android:name="test_excluded_features" android:value="android.hardware.type.watch:android.software.leanback" />
-            <meta-data android:name="display_mode" android:value="multi_display_mode" />
+            <meta-data android:name="display_mode" android:value="single_display_mode" />
             <meta-data android:name="ApiTest"
                 android:value="android.media.AudioManager#registerAudioDeviceCallback|
                 android.media.AudioDeviceCallback#onAudioDevicesAdded|
@@ -5424,7 +5074,7 @@
             <meta-data android:name="test_category" android:value="@string/test_category_audio" />
             <meta-data android:name="test_required_features" android:value="android.hardware.microphone" />
             <meta-data android:name="test_excluded_features" android:value="android.hardware.type.watch:android.software.leanback" />
-            <meta-data android:name="display_mode" android:value="multi_display_mode" />
+            <meta-data android:name="display_mode" android:value="single_display_mode" />
             <meta-data android:name="ApiTest"
                 android:value="android.media.AudioRecord#addOnRoutingChangedListener|
                 android.media.AudioRecord.OnRoutingChangedListener#onRoutingChanged" />
@@ -5456,7 +5106,7 @@
             </intent-filter>
             <meta-data android:name="test_category" android:value="@string/test_category_audio" />
             <meta-data android:name="test_required_features" android:value="android.hardware.microphone:android.hardware.audio.output:android.software.webview" />
-            <meta-data android:name="display_mode" android:value="multi_display_mode" />
+            <meta-data android:name="display_mode" android:value="single_display_mode" />
             <meta-data android:name="ApiTest"
                 android:value="android.media.AudioRecord#startRecording|
                     android.media.AudioRecord#stopRecording|
@@ -5498,6 +5148,42 @@
                     android.media.AudioTrack#stop" />
         </activity>
 
+        <activity android:name=".audio.AudioDataPathsUSBMultichannelActivity"
+            android:exported="true"
+            android:label="@string/audio_datapaths_USB_multichannel_test">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.cts.intent.category.MANUAL_TEST" />
+            </intent-filter>
+            <meta-data android:name="test_category" android:value="@string/test_category_audio" />
+            <meta-data android:name="test_required_features" android:value="android.hardware.microphone:android.hardware.audio.output:android.software.webview" />
+            <meta-data android:name="display_mode" android:value="multi_display_mode" />
+            <meta-data android:name="ApiTest"
+                android:value="android.media.AudioRecord#startRecording|
+                    android.media.AudioRecord#stopRecording|
+                    android.media.AudioTrack#play|
+                    android.media.AudioTrack#stop" />
+            <meta-data android:name="CddTest" android:value="5.6/H-1-10" />
+        </activity>
+
+        <activity android:name=".audio.AudioDataPathsUSBMultichannelInputActivity"
+            android:exported="true"
+            android:label="@string/audio_datapaths_usb_multichannel_input_test">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.cts.intent.category.MANUAL_TEST" />
+            </intent-filter>
+            <meta-data android:name="test_category" android:value="@string/test_category_audio" />
+            <meta-data android:name="test_required_features" android:value="android.hardware.microphone:android.hardware.audio.output:android.software.webview" />
+            <meta-data android:name="display_mode" android:value="multi_display_mode" />
+            <meta-data android:name="ApiTest"
+                android:value="android.media.AudioRecord#startRecording|
+                    android.media.AudioRecord#stopRecording|
+                    android.media.AudioTrack#play|
+                    android.media.AudioTrack#stop" />
+            <meta-data android:name="CddTest" android:value="5.6/H-1-11" />
+        </activity>
+
         <activity android:name=".audio.AudioLoopbackLatencyActivity"
             android:exported="true"
             android:label="@string/audio_loopback_latency_test">
@@ -5511,6 +5197,18 @@
                 android:value="android.hardware.type.watch:android.hardware.type.television:android.hardware.type.automotive" />
             <meta-data android:name="display_mode" android:value="multi_display_mode" />
             <meta-data android:name="CddTest" android:value="5.10/C-1-2,C-1-5|5.6/H-1-3" />
+        </activity>
+
+        <activity android:name=".audio.AudioMmapOffloadTestActivity"
+            android:exported="true"
+            android:label="@string/audio_mmap_offload_test">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.cts.intent.category.MANUAL_TEST" />
+            </intent-filter>
+            <meta-data android:name="test_category" android:value="@string/test_category_audio" />
+            <meta-data android:name="test_required_features" android:value="android.hardware.audio.output" />
+            <meta-data android:name="CddTest" android:value="5.5.4/C-1-1,C-1-2" />
         </activity>
 
         <activity android:name=".audio.AudioMultichannelMixdownActivity"
@@ -5554,7 +5252,7 @@
             <meta-data android:name="test_category" android:value="@string/test_category_audio" />
             <meta-data android:name="test_required_features" android:value="android.hardware.audio.output" />
             <meta-data android:name="test_excluded_features" android:value="android.hardware.type.watch:android.software.leanback" />
-            <meta-data android:name="display_mode" android:value="multi_display_mode" />
+            <meta-data android:name="display_mode" android:value="single_display_mode" />
             <meta-data android:name="ApiTest"
                 android:value="android.media.AudioManager#registerAudioDeviceCallback|
                     android.media.AudioDeviceCallback#onAudioDevicesAdded|
@@ -5571,7 +5269,7 @@
             <meta-data android:name="test_category" android:value="@string/test_category_audio" />
             <meta-data android:name="test_required_features" android:value="android.hardware.audio.output" />
             <meta-data android:name="test_excluded_features" android:value="android.hardware.type.watch:android.software.leanback" />
-            <meta-data android:name="display_mode" android:value="multi_display_mode" />
+            <meta-data android:name="display_mode" android:value="single_display_mode" />
             <meta-data android:name="ApiTest"
                 android:value="android.media.AudioTrack#addOnRoutingChangedListener|
                     android.media.AudioTrack.OnRoutingChangedListener#onRoutingChanged" />
@@ -5608,7 +5306,8 @@
         <activity android:name=".audio.HifiUltrasoundSpeakerTestActivity"
                 android:label="@string/hifi_ultrasound_speaker_test"
                 android:exported="true"
-                android:screenOrientation="locked">
+                android:screenOrientation="locked"
+                android:enableOnBackInvokedCallback="false">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.cts.intent.category.MANUAL_TEST" />
@@ -5678,7 +5377,7 @@
             <meta-data android:name="test_required_features" android:value="android.hardware.usb.host" />
             <meta-data android:name="test_excluded_features"
                        android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
-            <meta-data android:name="display_mode" android:value="multi_display_mode" />
+            <meta-data android:name="display_mode" android:value="single_display_mode" />
             <meta-data android:name="ApiTest"
                        android:value="android.media.AudioManager#getSupportedMixerAttributes|
                            android.media.AudioManager#setPreferredMixerAttributes|
@@ -5739,7 +5438,7 @@
             <meta-data android:name="test_required_features" android:value="android.hardware.usb.host" />
             <meta-data android:name="test_excluded_features"
                 android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
-            <meta-data android:name="display_mode" android:value="multi_display_mode" />
+            <meta-data android:name="display_mode" android:value="single_display_mode" />
             <meta-data android:name="CddTest" android:value="7.7.2/C-2-1,C-2-2" />
         </activity>
 
@@ -5754,7 +5453,7 @@
             <meta-data android:name="test_required_features" android:value="android.hardware.usb.host" />
             <meta-data android:name="test_excluded_features"
                        android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
-            <meta-data android:name="display_mode" android:value="multi_display_mode" />
+            <meta-data android:name="display_mode" android:value="single_display_mode" />
             <meta-data android:name="CddTest" android:value="7.8.2.2/H-1-2,H-2-1,H-3-1,H-4-2,H-4-3,H-4-4,H-4-5" />
             <meta-data android:name="ApiTest"
                 android:value="android.media.AudioManager#registerAudioDeviceCallback|
@@ -5789,7 +5488,7 @@
             <meta-data android:name="test_required_features" android:value="android.hardware.usb.host" />
             <meta-data android:name="test_excluded_features"
                        android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.watch:android.hardware.type.automotive" />
-            <meta-data android:name="display_mode" android:value="multi_display_mode" />
+            <meta-data android:name="display_mode" android:value="single_display_mode" />
             <meta-data android:name="ApiTest"
                 android:value="android.hardware.usb.UsbManager#getDeviceList|
                     android.hardware.usb.UsbManager#requestPermission"/>
@@ -5810,6 +5509,7 @@
         </activity>
 
         <activity android:name=".audio.ImmersiveAudioActivity"
+            android:launchMode="singleTask"
             android:exported="true"
             android:label="@string/immersive_audio_test">
             <intent-filter>
@@ -5818,9 +5518,22 @@
                 <category android:name="com.android.cts.verifier.audio.IMMERSIVE_AUDIO_RESULTS" />
             </intent-filter>
             <meta-data android:name="test_category" android:value="@string/test_category_audio" />
-            <meta-data android:name="display_mode" android:value="multi_display_mode" />
+            <meta-data android:name="display_mode" android:value="single_display_mode" />
             <meta-data android:name="CddTest" android:value="5.6/C-4-1" />
             <meta-data android:name="test_required_features" android:value="android.software.webview" />
+        </activity>
+
+        <activity
+            android:name=".audio.AudioWorkloadTestActivity"
+            android:label="@string/audio_workload_title"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.cts.intent.category.MANUAL_TEST" />
+            </intent-filter>
+            <meta-data android:name="test_category" android:value="@string/test_category_audio" />
+            <meta-data android:name="display_mode" android:value="single_display_mode" />
+            <meta-data android:name="CddTest" android:value="5.6/H-3-1" />
         </activity>
 
         <service android:name=".tv.MockTvInputService"
@@ -6179,145 +5892,6 @@
             </intent-filter>
         </service>
 
-        <activity
-            android:name=".telecom.EnablePhoneAccountTestActivity"
-                android:exported="true"
-            android:label="@string/telecom_enable_phone_account_test">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.cts.intent.category.MANUAL_TEST"/>
-            </intent-filter>
-
-            <meta-data
-                android:name="test_category"
-                android:value="@string/test_category_telecom"/>
-            <meta-data
-                android:name="test_required_features"
-                android:value="android.hardware.telephony"/>
-            <meta-data
-                android:name="test_required_configs"
-                android:value="config_voice_capable"/>
-            <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
-            <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.watch" />
-        </activity>
-
-        <activity
-            android:name=".telecom.OutgoingCallTestActivity"
-                android:exported="true"
-            android:label="@string/telecom_outgoing_call_test">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.cts.intent.category.MANUAL_TEST"/>
-            </intent-filter>
-
-            <meta-data
-                android:name="test_category"
-                android:value="@string/test_category_telecom"/>
-            <meta-data
-                android:name="test_required_features"
-                android:value="android.hardware.telephony"/>
-            <meta-data
-                android:name="test_required_configs"
-                android:value="config_voice_capable"/>
-            <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
-            <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.watch" />
-            </activity>
-
-        <activity
-            android:name=".telecom.SelfManagedIncomingCallTestActivity"
-                android:exported="true"
-            android:label="@string/telecom_incoming_self_mgd_test">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.cts.intent.category.MANUAL_TEST"/>
-            </intent-filter>
-
-            <meta-data
-                android:name="test_category"
-                android:value="@string/test_category_telecom"/>
-            <meta-data
-                android:name="test_required_features"
-                android:value="android.hardware.telephony"/>
-            <meta-data
-                android:name="test_required_configs"
-                android:value="config_voice_capable"/>
-            <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
-        </activity>
-
-        <activity
-            android:name=".telecom.IncomingCallTestActivity"
-                android:exported="true"
-            android:label="@string/telecom_incoming_call_test">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.cts.intent.category.MANUAL_TEST"/>
-            </intent-filter>
-
-            <meta-data
-                android:name="test_category"
-                android:value="@string/test_category_telecom"/>
-            <meta-data
-                android:name="test_required_features"
-                android:value="android.hardware.telephony"/>
-            <meta-data
-                android:name="test_required_configs"
-                android:value="config_voice_capable"/>
-            <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
-            <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.watch" />
-        </activity>
-
-        <activity android:name=".telecom.CallSwitchingAudioTestActivity"
-                  android:exported="true"
-                  android:label="@string/telecom_audio_call_test">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.cts.intent.category.MANUAL_TEST"/>
-            </intent-filter>
-            <meta-data android:name="ApiTest"
-                       android:value="android.telecom.Connection#setAudioModeIsVoip"/>
-            <meta-data
-                android:name="test_category"
-                android:value="@string/test_category_telecom"/>
-            <meta-data
-                android:name="test_required_features"
-                android:value="android.hardware.telephony.calling"/>
-            <meta-data
-                android:name="test_required_configs"
-                android:value="config_voice_capable"/>
-            <meta-data android:name="display_mode"
-                       android:value="multi_display_mode"/>
-            <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.watch"/>
-        </activity>
-
-        <activity android:name=".telecom.TelecomDefaultDialerTestActivity"
-                android:exported="true"
-                  android:label="@string/telecom_default_dialer_test_title">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.cts.intent.category.MANUAL_TEST" />
-            </intent-filter>
-
-            <meta-data
-                android:name="test_category"
-                android:value="@string/test_category_telecom"/>
-            <meta-data
-                android:name="test_required_features"
-                android:value="android.hardware.telephony"/>
-            <meta-data
-                android:name="test_required_configs"
-                android:value="config_voice_capable"/>
-            <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
-        </activity>
-
         <activity android:name=".telecom.CtsVerifierInCallUi"
                 android:exported="true"
                   android:label="@string/telecom_in_call_ui_label">
@@ -6327,7 +5901,7 @@
             </intent-filter>
             <meta-data
                 android:name="test_category"
-                android:value="@string/test_category_telecom"/>
+                android:value="@string/test_category_telephony"/>
             <meta-data
                 android:name="test_required_features"
                 android:value="android.hardware.telephony"/>
@@ -6366,46 +5940,7 @@
             </intent-filter>
         </service>
 
-        <activity android:name=".instantapps.NotificationTestActivity"
-                android:exported="true"
-                 android:label="@string/ia_notification">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.cts.intent.category.MANUAL_TEST" />
-            </intent-filter>
-            <meta-data android:name="test_category" android:value="@string/test_category_instant_apps" />
-            <meta-data android:name="test_excluded_features" android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.automotive:android.hardware.type.watch" />
-            <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
-            <meta-data android:name="CddTest" android:value="3.15/C-1-6" />
-        </activity>
-        <activity android:name=".instantapps.RecentAppsTestActivity"
-                android:exported="true"
-                 android:label="@string/ia_recents">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.cts.intent.category.MANUAL_TEST" />
-            </intent-filter>
-            <meta-data android:name="test_category" android:value="@string/test_category_instant_apps" />
-            <meta-data android:name="test_excluded_features" android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.automotive:android.hardware.type.watch" />
-            <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
-            <meta-data android:name="CddTest" android:value="3.15/C-1-7" />
-        </activity>
-        <activity android:name=".instantapps.AppInfoTestActivity"
-                android:exported="true"
-                 android:label="@string/ia_app_info">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.cts.intent.category.MANUAL_TEST" />
-            </intent-filter>
-            <meta-data android:name="test_category" android:value="@string/test_category_instant_apps" />
-            <meta-data android:name="test_excluded_features"
-                android:value="android.hardware.type.television:android.software.leanback:android.hardware.type.automotive:android.hardware.type.watch" />
-            <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
-            <meta-data android:name="CddTest" android:value="3.15/C-1-5" />
-        </activity>
+
 
         <activity android:name=".displaycutout.DisplayCutoutTestActivity"
             android:theme="@android:style/Theme.Holo.NoActionBar.Fullscreen"
@@ -6422,7 +5957,8 @@
           </activity>
         <activity android:name=".speech.tts.TtsTestActivity"
                   android:exported="true"
-                  android:label="@string/tts_test">
+                  android:label="@string/tts_test"
+                  android:enableOnBackInvokedCallback="false">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.cts.intent.category.MANUAL_TEST" />
@@ -6431,6 +5967,8 @@
             <meta-data android:name="test_excluded_features" android:value="android.hardware.type.watch" />
             <meta-data android:name="display_mode"
                        android:value="multi_display_mode" />
+            <meta-data android:name="ApiTest"
+                       android:value="android.speech.tts.TextToSpeech#speak|android.speech.tts.TextToSpeech#setLanguage|android.speech.tts.TextToSpeech#setPitch|android.speech.tts.TextToSpeech#setSpeechRate|android.speech.tts.TextToSpeech#isLanguageAvailable" />
         </activity>
 
         <activity android:name=".CtsInteractiveActivity" android:exported="true" android:label="CTSInteractive" />
@@ -6726,6 +6264,115 @@
                 android:value="android.hardware.type.watch" />
         </activity>
 
+        <activity android:name=".sharesheet.SharesheetInteractiveChooserActivity"
+            android:exported="true"
+            android:label="@string/sharesheet_interactive_chooser_test">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.cts.intent.category.MANUAL_TEST" />
+            </intent-filter>
+
+            <meta-data
+                android:name="test_category"
+                android:value="@string/category_sharesheet" />
+            <meta-data
+                android:name="ApiTest"
+                android:value="android.service.chooser.ChooserManager#startSession
+                |android.service.chooser.ChooserManager#getSession
+                |android.service.chooser.ChooserSession#addStateListener
+                |android.service.chooser.ChooserSession#endSession
+                |android.service.chooser.ChooserSession#getToken
+                |android.service.chooser.ChooserSession.StateListener#onStateChanged
+                |android.service.chooser.ChooserSession.StateListener#onBoundsChanged" />
+            <meta-data android:name="display_mode" android:value="single_display_mode" />
+            <meta-data android:name="test_excluded_features"
+                android:value="android.hardware.type.watch:android.hardware.type.television:android.hardware.type.automotive" />
+        </activity>
+
+        <!-- aliases -->
+        <!-- The six SharesheetInteractiveChooserActivity activity aliases below are used as a predictable set of Chooser targets
+         for the test (i.e. the package manager will return at least 6 targets for this action and category pair).
+         The number of targets is a heuristic (based on the AOSP implementation) to possibly make Chooser be scrollable up. -->
+        <activity-alias
+            android:name=".sharesheet.InteractiveTestTarget1"
+            android:targetActivity=".sharesheet.SharesheetInteractiveChooserActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:label="Target 1">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="com.android.cts.verifier.sharesheet.TEST_CATEGORY" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="test/interactive-chooser-boundary" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".sharesheet.InteractiveTestTarget2"
+            android:targetActivity=".sharesheet.SharesheetInteractiveChooserActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:label="Target 2">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="com.android.cts.verifier.sharesheet.TEST_CATEGORY" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="test/interactive-chooser-boundary" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".sharesheet.InteractiveTestTarget3"
+            android:targetActivity=".sharesheet.SharesheetInteractiveChooserActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:label="Target 3">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="com.android.cts.verifier.sharesheet.TEST_CATEGORY" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="test/interactive-chooser-boundary" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".sharesheet.InteractiveTestTarget4"
+            android:targetActivity=".sharesheet.SharesheetInteractiveChooserActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:label="Target 4">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="com.android.cts.verifier.sharesheet.TEST_CATEGORY" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="test/interactive-chooser-boundary" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".sharesheet.InteractiveTestTarget5"
+            android:targetActivity=".sharesheet.SharesheetInteractiveChooserActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:label="Target 5">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="com.android.cts.verifier.sharesheet.TEST_CATEGORY" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="test/interactive-chooser-boundary" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".sharesheet.InteractiveTestTarget6"
+            android:targetActivity=".sharesheet.SharesheetInteractiveChooserActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:label="Target 6">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="com.android.cts.verifier.sharesheet.TEST_CATEGORY" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="test/interactive-chooser-boundary" />
+            </intent-filter>
+        </activity-alias>
+        <!-- /aliases -->
+
         <provider
             android:authorities="com.android.cts.verifier.sharesheet.images"
             android:name=".sharesheet.SharesheetTestImageProvider"
@@ -6813,9 +6460,107 @@
                 android:resource="@xml/generated_previews_widget_info" />
         </receiver>
 
+        <activity android:name=".PermissionsRationaleActivity" android:exported="false">
+            <meta-data android:name="NonApiTest"
+                android:value="Helper class. Shows rationale for Health Connect permissions." />
+        </activity>
+
+        <!--
+          An activity that handles VIEW_PERMISSION_USAGE is required to grant health permissions
+          and prevent them from being revoked.
+        -->
+        <activity-alias
+            android:name=".ViewPermissionUsageActivity"
+            android:exported="true"
+            android:targetActivity=".PermissionsRationaleActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
+
         <activity android:name=".ManageSpaceActivity">
             <meta-data android:name="NonApiTest"
                 android:value="Helper class. Used to test location attack on camera intents." />
+        </activity>
+
+        <activity
+            android:name=".sysui.SelfMovableTaskTestActivity"
+            android:exported="true"
+            android:label="@string/sysui_smt_title">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.cts.intent.category.MANUAL_TEST" />
+            </intent-filter>
+
+            <!-- Needed to obtain the REPOSITION_SELF_WINDOWS permission. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+            </intent-filter>
+
+            <meta-data android:name="test_category" android:value="SysUI" />
+            <meta-data android:name="test_required_features" android:value="android.software.freeform_window_management" />
+            <meta-data android:name="display_mode"
+                       android:value="multi_display_mode" />
+            <meta-data android:name="CddTest" android:value="3.8.14/C-1-5" />
+        </activity>
+
+        <activity
+            android:name=".sysui.SampleActivity"
+            android:theme="@android:style/Theme.Holo.NoActionBar.Fullscreen">
+
+            <meta-data android:name="NonApiTest" android:value="Helper class" />
+        </activity>
+
+        <activity android:name=".sysui.PinnedLayerTestActivity"
+            android:label="@string/pinned_layer_test_title"
+            android:exported="true"
+            android:configChanges="keyboardHidden|orientation|screenSize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.cts.intent.category.MANUAL_TEST" />
+            </intent-filter>
+            <meta-data android:name="ApiTest"
+                android:value="android.app.ActivityManager.AppTask#requestWindowingLayer" />
+            <meta-data android:name="test_category" android:value="SysUI" />
+            <meta-data android:name="test_required_features" android:value="android.software.freeform_window_management" />
+            <meta-data android:name="display_mode"
+                android:value="multi_display_mode" />
+        </activity>
+
+        <activity
+            android:name=".sysui.PinnedSampleActivity"
+            android:theme="@android:style/Theme.Holo.NoActionBar.Fullscreen"
+            android:autoRemoveFromRecents="true">
+
+            <meta-data android:name="NonApiTest" android:value="Helper class" />
+        </activity>
+
+        <!-- Disable Automotive density scaling -->
+        <meta-data
+            android:name="android.software.car.display_compatibility"
+            android:value="false" />
+
+       <activity
+            android:name=".dragviewshadow.DragViewShadowActivity"
+            android:label="@string/drag_view_shadow_test_name"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.cts.intent.category.MANUAL_TEST" />
+            </intent-filter>
+            <meta-data android:name="test_category" android:value="@string/test_category_window_manager_tests" />
+            <meta-data android:name="test_required_features" android:value="android.software.xr.api.spatial" />
+            <meta-data android:name="display_mode" android:value="multi_display_mode" />
+            <meta-data android:name="ApiTest" android:value="android.view.View#startDragAndDrop" />
         </activity>
     </application>
 

@@ -58,6 +58,8 @@ import com.android.bedstead.multiuser.secondaryUser
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.nene.users.UserReference
 import com.android.bedstead.nene.users.UserType
+import com.android.bedstead.nene.utils.ShellCommand
+import com.android.bedstead.nene.utils.ShellCommandUtils
 import com.android.compatibility.common.util.SystemUtil
 import com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity
 import com.google.common.truth.Truth.assertThat
@@ -112,6 +114,16 @@ class PackageManagerShellCommandMultiUserTest {
         private const val EXTRA_MIME_GROUP = "EXTRA_MIME_GROUP"
         private const val EXTRA_MIME_TYPES = "EXTRA_MIME_TYPES"
         private const val MIME_GROUP = "mime_group"
+
+        /** A list of some user types (not necessarily all). */
+        private val SELECT_USER_TYPES = listOf(
+            UserManager.USER_TYPE_FULL_SYSTEM,
+            UserManager.USER_TYPE_FULL_SECONDARY,
+            UserManager.USER_TYPE_FULL_GUEST,
+            UserManager.USER_TYPE_PROFILE_MANAGED,
+            UserManager.USER_TYPE_PROFILE_CLONE,
+            UserManager.USER_TYPE_PROFILE_PRIVATE,
+        )
 
         @JvmField
         @ClassRule(order = 0)
@@ -894,7 +906,105 @@ class PackageManagerShellCommandMultiUserTest {
     }
 
     @Test
-    fun testDeleteSystemAppMultiuser() {
+    fun testDeleteSystemAppMultiuserWithRoot() {
+        assumeTrue(ShellCommandUtils.isRootAvailable())
+
+        var ctsShimPackageInfo: PackageInfo? = null
+        try {
+            ctsShimPackageInfo = context.packageManager.getPackageInfo(
+                CTS_SHIM_PACKAGE_NAME,
+                PackageInfoFlags.of((MATCH_SYSTEM_ONLY or MATCH_KNOWN_PACKAGES).toLong()))
+        } catch (e: PackageManager.NameNotFoundException) {
+        }
+        // Skip the test if CtsShim cannot be found
+        assumeTrue(ctsShimPackageInfo != null)
+        try {
+            runWithShellPermissionIdentity(
+                uiAutomation,
+                {
+                    // Delete the system package with DELETE_SYSTEM_APP on primary user. Since
+                    // device has multiple users, the package will be uninstalled for that user.
+                    ShellCommand.builderForUser(primaryUser, "pm uninstall")
+                        .asRoot(true)
+                        .addOperand(CTS_SHIM_PACKAGE_NAME)
+                        .execute()
+                    assertThat(PackageManagerTest.matchesInstalled(
+                        context.packageManager,
+                        CTS_SHIM_PACKAGE_NAME,
+                        primaryUser.id(),
+                        0
+                    )).isFalse()
+                    assertThat(PackageManagerTest.matchesInstalled(
+                        context.packageManager,
+                        CTS_SHIM_PACKAGE_NAME,
+                        primaryUser.id(),
+                        MATCH_DISABLED_COMPONENTS.toLong()
+                    )).isFalse()
+                    assertThat(PackageManagerTest.matchesInstalled(
+                        context.packageManager,
+                        CTS_SHIM_PACKAGE_NAME,
+                        primaryUser.id(),
+                        MATCH_DISABLED_UNTIL_USED_COMPONENTS.toLong()
+                    )).isFalse()
+                    assertThat(PackageManagerTest.matchesInstalled(
+                        context.packageManager,
+                        CTS_SHIM_PACKAGE_NAME,
+                        primaryUser.id(),
+                        MATCH_HIDDEN_UNTIL_INSTALLED_COMPONENTS.toLong()
+                    )).isTrue()
+                    assertThat(PackageManagerTest.matchesInstalled(
+                        context.packageManager,
+                        CTS_SHIM_PACKAGE_NAME,
+                        primaryUser.id(),
+                        MATCH_KNOWN_PACKAGES.toLong()
+                    )).isTrue()
+                    // Delete the system package with DELETE_SYSTEM_APP on secondary user
+                    ShellCommand.builderForUser(secondaryUser, "pm uninstall")
+                        .asRoot(true)
+                        .addOperand(CTS_SHIM_PACKAGE_NAME)
+                        .execute()
+                    assertThat(PackageManagerTest.matchesInstalled(
+                        context.packageManager,
+                        CTS_SHIM_PACKAGE_NAME,
+                        secondaryUser.id(),
+                        0
+                    )).isFalse()
+                    assertThat(PackageManagerTest.matchesInstalled(
+                        context.packageManager,
+                        CTS_SHIM_PACKAGE_NAME,
+                        secondaryUser.id(),
+                        MATCH_DISABLED_COMPONENTS.toLong()
+                    )).isFalse()
+                    assertThat(PackageManagerTest.matchesInstalled(
+                        context.packageManager,
+                        CTS_SHIM_PACKAGE_NAME,
+                        secondaryUser.id(),
+                        MATCH_DISABLED_UNTIL_USED_COMPONENTS.toLong()
+                    )).isFalse()
+                    assertThat(PackageManagerTest.matchesInstalled(
+                        context.packageManager,
+                        CTS_SHIM_PACKAGE_NAME,
+                        secondaryUser.id(),
+                        MATCH_HIDDEN_UNTIL_INSTALLED_COMPONENTS.toLong()
+                    )).isTrue()
+                    assertThat(PackageManagerTest.matchesInstalled(
+                        context.packageManager,
+                        CTS_SHIM_PACKAGE_NAME,
+                        secondaryUser.id(),
+                        MATCH_KNOWN_PACKAGES.toLong()
+                    )).isTrue()
+                },
+                Manifest.permission.INTERACT_ACROSS_USERS,
+                Manifest.permission.INTERACT_ACROSS_USERS_FULL
+            )
+        } finally {
+            installExistingPackageAsUser(CTS_SHIM_PACKAGE_NAME, primaryUser)
+            installExistingPackageAsUser(CTS_SHIM_PACKAGE_NAME, secondaryUser)
+        }
+    }
+
+    @Test
+    fun testDeleteSystemAppMultiuserWithoutRoot() {
         var ctsShimPackageInfo: PackageInfo? = null
         try {
             ctsShimPackageInfo = context.packageManager.getPackageInfo(
@@ -904,82 +1014,35 @@ class PackageManagerShellCommandMultiUserTest {
         }
         // Skip the test if CtsShim cannot be found
         assumeTrue(ctsShimPackageInfo != null)
-        try {
-            runWithShellPermissionIdentity(
-                    uiAutomation,
-                    {
-                        // Delete the system package with DELETE_SYSTEM_APP on primary user
-                        uninstallPackageAsUser(CTS_SHIM_PACKAGE_NAME, primaryUser)
-                        assertThat(PackageManagerTest.matchesInstalled(
-                                context.packageManager,
-                                CTS_SHIM_PACKAGE_NAME,
-                                primaryUser.id(),
-                                0
-                        )).isFalse()
-                        assertThat(PackageManagerTest.matchesInstalled(
-                                context.packageManager,
-                                CTS_SHIM_PACKAGE_NAME,
-                                primaryUser.id(),
-                                MATCH_DISABLED_COMPONENTS.toLong()
-                        )).isFalse()
-                        assertThat(PackageManagerTest.matchesInstalled(
-                                context.packageManager,
-                                CTS_SHIM_PACKAGE_NAME,
-                                primaryUser.id(),
-                                MATCH_DISABLED_UNTIL_USED_COMPONENTS.toLong()
-                        )).isFalse()
-                        assertThat(PackageManagerTest.matchesInstalled(
-                                context.packageManager,
-                                CTS_SHIM_PACKAGE_NAME,
-                                primaryUser.id(),
-                                MATCH_HIDDEN_UNTIL_INSTALLED_COMPONENTS.toLong()
-                        )).isTrue()
-                        assertThat(PackageManagerTest.matchesInstalled(
-                                context.packageManager,
-                                CTS_SHIM_PACKAGE_NAME,
-                                primaryUser.id(),
-                                MATCH_KNOWN_PACKAGES.toLong()
-                        )).isTrue()
-                        // Delete the system package with DELETE_SYSTEM_APP on secondary user
-                        uninstallPackageAsUser(CTS_SHIM_PACKAGE_NAME, secondaryUser)
-                        assertThat(PackageManagerTest.matchesInstalled(
-                                context.packageManager,
-                                CTS_SHIM_PACKAGE_NAME,
-                                secondaryUser.id(),
-                                0
-                        )).isFalse()
-                        assertThat(PackageManagerTest.matchesInstalled(
-                                context.packageManager,
-                                CTS_SHIM_PACKAGE_NAME,
-                                secondaryUser.id(),
-                                MATCH_DISABLED_COMPONENTS.toLong()
-                        )).isFalse()
-                        assertThat(PackageManagerTest.matchesInstalled(
-                                context.packageManager,
-                                CTS_SHIM_PACKAGE_NAME,
-                                secondaryUser.id(),
-                                MATCH_DISABLED_UNTIL_USED_COMPONENTS.toLong()
-                        )).isFalse()
-                        assertThat(PackageManagerTest.matchesInstalled(
-                                context.packageManager,
-                                CTS_SHIM_PACKAGE_NAME,
-                                secondaryUser.id(),
-                                MATCH_HIDDEN_UNTIL_INSTALLED_COMPONENTS.toLong()
-                        )).isTrue()
-                        assertThat(PackageManagerTest.matchesInstalled(
-                                context.packageManager,
-                                CTS_SHIM_PACKAGE_NAME,
-                                secondaryUser.id(),
-                                MATCH_KNOWN_PACKAGES.toLong()
-                        )).isTrue()
-                    },
-                    Manifest.permission.INTERACT_ACROSS_USERS,
-                    Manifest.permission.INTERACT_ACROSS_USERS_FULL
-            )
-        } finally {
-            installExistingPackageAsUser(CTS_SHIM_PACKAGE_NAME, primaryUser)
-            installExistingPackageAsUser(CTS_SHIM_PACKAGE_NAME, secondaryUser)
-        }
+        runWithShellPermissionIdentity(
+                uiAutomation,
+                {
+                    assertThat(
+                        SystemUtil.runShellCommand(
+                            "pm uninstall --user ${primaryUser.id()} $CTS_SHIM_PACKAGE_NAME"
+                        )
+                    ).contains("Failure")
+                    assertThat(PackageManagerTest.matchesInstalled(
+                            context.packageManager,
+                            CTS_SHIM_PACKAGE_NAME,
+                            primaryUser.id(),
+                            0
+                    )).isTrue()
+                    assertThat(
+                        SystemUtil.runShellCommand(
+                            "pm uninstall --user ${secondaryUser.id()} $CTS_SHIM_PACKAGE_NAME"
+                        )
+                    ).contains("Failure")
+                    assertThat(PackageManagerTest.matchesInstalled(
+                            context.packageManager,
+                            CTS_SHIM_PACKAGE_NAME,
+                            secondaryUser.id(),
+                            0
+                    )).isTrue()
+                },
+                Manifest.permission.INTERACT_ACROSS_USERS,
+                Manifest.permission.INTERACT_ACROSS_USERS_FULL
+        )
     }
 
     @Test
@@ -1067,6 +1130,9 @@ class PackageManagerShellCommandMultiUserTest {
                             0
                     )
                     try {
+                        // Clean the mime group first
+                        contextPrimaryUser.packageManager.setMimeGroup(MIME_GROUP, emptySet())
+
                         contextPrimaryUser.registerReceiver(
                                 changedBroadcastReceiverForPrimaryUser,
                                 intentFilter,
@@ -1120,6 +1186,7 @@ class PackageManagerShellCommandMultiUserTest {
                         contextSecondaryUser.unregisterReceiver(
                                 changedBroadcastReceiverForSecondaryUser
                         )
+                        contextPrimaryUser.packageManager.setMimeGroup(MIME_GROUP, emptySet())
                         backgroundThread.interrupt()
                     }
                 },
@@ -1167,6 +1234,9 @@ class PackageManagerShellCommandMultiUserTest {
                             0
                     )
                     try {
+                        // Clean the mime group first
+                        contextPrimaryUser.packageManager.setMimeGroup(MIME_GROUP, emptySet())
+
                         contextPrimaryUser.registerReceiver(
                                 changedBroadcastReceiverForPrimaryUser,
                                 intentFilter,
@@ -1232,6 +1302,7 @@ class PackageManagerShellCommandMultiUserTest {
                         contextSecondaryUser.unregisterReceiver(
                                 changedBroadcastReceiverForSecondaryUser
                         )
+                        contextPrimaryUser.packageManager.setMimeGroup(MIME_GROUP, emptySet())
                         backgroundThread.interrupt()
                     }
                 },
@@ -1323,6 +1394,48 @@ class PackageManagerShellCommandMultiUserTest {
                 },
                 Manifest.permission.INTERACT_ACROSS_USERS,
                 Manifest.permission.INTERACT_ACROSS_USERS_FULL
+        )
+    }
+
+    @Test
+    fun testGetMaxUsers() {
+        val userManager = context.getSystemService(UserManager::class.java)!!
+
+        runWithShellPermissionIdentity(
+            uiAutomation,
+            {
+            for (userType in SELECT_USER_TYPES) {
+                val expectedMaxUsers = userManager.getCurrentAllowedNumberOfUsers(userType)
+                val shellOutput = SystemUtil.runShellCommand(
+                    "pm get-max-users --user-type $userType"
+                ).trim()
+                assertThat(
+                    shellOutput
+                ).isEqualTo("Maximum supported users of type $userType: $expectedMaxUsers")
+            }
+        },
+            Manifest.permission.CREATE_USERS
+        )
+    }
+
+    @Test
+    fun testGetRemainingUserCount() {
+        val userManager = context.getSystemService(UserManager::class.java)!!
+
+        runWithShellPermissionIdentity(
+            uiAutomation,
+            {
+            for (userType in SELECT_USER_TYPES) {
+                val expectedRemainingCount = userManager.getRemainingCreatableUserCount(userType)
+                val shellOutput = SystemUtil.runShellCommand(
+                    "pm get-remaining-user-count --user-type $userType"
+                ).trim()
+                assertThat(
+                    shellOutput
+                ).isEqualTo("Remaining creatable users of type $userType: $expectedRemainingCount")
+            }
+        },
+            Manifest.permission.CREATE_USERS
         )
     }
 

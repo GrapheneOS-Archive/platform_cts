@@ -16,21 +16,28 @@
 
 package android.appsecurity.cts;
 
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
+import static android.appsecurity.cts.PackageInstallTestUtils.assertInstallOnDeviceFails;
+import static android.appsecurity.cts.PackageInstallTestUtils.assertInstallOnDeviceFromBuildFails;
+import static android.appsecurity.cts.PackageInstallTestUtils.assertInstallOnDeviceFromBuildSucceeds;
+import static android.appsecurity.cts.PackageInstallTestUtils.assertInstallOnDeviceSucceeds;
+import static android.appsecurity.cts.PackageInstallTestUtils.cleanUpFile;
+import static android.appsecurity.cts.PackageInstallTestUtils.getFileFromResource;
+import static android.appsecurity.cts.PackageInstallTestUtils.installPackageFromResourceOnDevice;
+
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
 
 import android.platform.test.annotations.AsbSecurityTest;
 import android.platform.test.annotations.Presubmit;
+import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.host.HostFlagsValueProvider;
+import android.security.Flags;
 
 import com.android.compatibility.common.tradefed.build.CompatibilityBuildHelper;
 import com.android.compatibility.common.util.CddTest;
 import com.android.tradefed.device.DeviceNotAvailableException;
 import com.android.tradefed.testtype.junit4.DeviceParameterizedRunner;
-import com.android.tradefed.util.FileUtil;
 
 import junitparams.Parameters;
 
@@ -40,12 +47,8 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import java.io.BufferedOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.stream.Stream;
@@ -91,14 +94,13 @@ public class PkgInstallSignatureVerificationTest extends BaseAppSecurityTest {
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule =
-            HostFlagsValueProvider.createCheckFlagsRule(this::getDevice);
+            HostFlagsValueProvider.createCheckFlagsRule(this::getDevice, this.getClass());
 
     @Before
     public void setUp() throws Exception {
         Utils.prepareSingleUser(getDevice());
         uninstallPackage();
         uninstallCompanionPackages();
-        installDeviceTestPkg();
     }
 
     @After
@@ -563,9 +565,9 @@ public class PkgInstallSignatureVerificationTest extends BaseAppSecurityTest {
 
     @Test
     public void testInstallEmpty() throws Exception {
-        assertInstallFailsWithError("empty-unsigned.apk", "Unknown failure");
-        assertInstallFailsWithError("v1-only-empty.apk", "Unknown failure");
-        assertInstallFailsWithError("v2-only-empty.apk", "Unknown failure");
+        assertInstallFailsWithError("empty-unsigned.apk", "INSTALL_PARSE_FAILED");
+        assertInstallFailsWithError("v1-only-empty.apk", "INSTALL_PARSE_FAILED");
+        assertInstallFailsWithError("v2-only-empty.apk", "INSTALL_PARSE_FAILED");
     }
 
     @AsbSecurityTest(cveBugId = 64211847)
@@ -574,7 +576,7 @@ public class PkgInstallSignatureVerificationTest extends BaseAppSecurityTest {
         // The APKs below are competely fine except they don't start with ZIP Local File Header
         // magic. Thus, these APKs will install just fine unless Package Manager requires that APKs
         // start with ZIP Local File Header magic.
-        String error = "Unknown failure";
+        String error = "INSTALL_PARSE_FAILED";
 
         // Obtained by modifying apksigner to output four unused 0x00 bytes at the start of the APK
         assertInstallFailsWithError("v1-only-starts-with-00000000-magic.apk", error);
@@ -1414,7 +1416,7 @@ public class PkgInstallSignatureVerificationTest extends BaseAppSecurityTest {
         // An app targeting SDK version >= 30 must have at least a V2 signature; this test verifies
         // that an app targeting SDK version 30 with both a V1 and V2 signature installs
         // successfully.
-        installApkFromBuild("v1v2-ec-p256-two-signers-targetSdk-30.apk");
+        assertInstallFromBuildSucceeds("v1v2-ec-p256-two-signers-targetSdk-30.apk");
     }
 
     @Test
@@ -1815,6 +1817,54 @@ public class PkgInstallSignatureVerificationTest extends BaseAppSecurityTest {
                 "verifySignatures_withRotation_succeeds");
     }
 
+    @CddTest(requirement = "4/C-0-2")
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_APK_PQC_HYBRID_SIGNING)
+    public void testInstallV2V3OneSignerMLDSA_noPlatformSupport_installFails() throws Exception {
+        // During the transition to PQC, the platform will only accept PQC signers as part of the
+        // new hybrid signature scheme. This test verifies an APK signed with an ML-DSA key in the
+        // v3 signature block fails to install. Note, this test will need to be device SDK gated
+        // once support is added for single PQC signers.
+        assertInstallFails("v2v3-with-mldsa-65.apk");
+        assertInstallFails("v2v3-with-mldsa-87.apk");
+    }
+
+    @CddTest(requirement = "4/C-0-2")
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_APK_PQC_HYBRID_SIGNING)
+    public void testInstallV2V3OneSignerMLDSA_invalidSignature_installFails() throws Exception {
+        // The following APKs had a bit flipped in the signature to verify the platform will
+        // detect the failure and block the install for these signature algorithms.
+        assertInstallFails("v2v3-with-mldsa-65-invalid-sig.apk");
+        assertInstallFails("v2v3-with-mldsa-87-invalid-sig.apk");
+    }
+
+    @CddTest(requirement = "4/C-0-2")
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_APK_PQC_HYBRID_SIGNING)
+    public void testInstallV31_mldsaTargets36Dev_installFails() throws Exception {
+        // This test is intended to verify that the platform supports two signers targeting the same
+        // SDK version when one of the signers is targeting the development release. However, since
+        // the signer targeting the development release is a PQC signer, the install should fail
+        // until single PQC signing is supported by the platform.
+        assertInstallFailsWithError(
+                "v31-rsa-2048_2-tgt-33-mldsa-65-tgt-36-dev.apk",
+                "The platform does not currently support single PQC signers");
+    }
+
+    @CddTest(requirement = "4/C-0-2")
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_APK_PQC_HYBRID_SIGNING)
+    public void testInstallV31_multipleSignersTargetingSameRelease_installFails() throws Exception {
+        // To support new signature algorithms targeting the same SDK version as the previous
+        // rotated signer, the V3 signature verification had to be updated to handle two signers
+        // targeting the same SDK version, one targeting the release and the other the development
+        // version. This test verifies that the install will still fail if there are multiple
+        // signers targeting the same release or dev versions.
+        assertInstallFails("v31-rsa-2048_2-tgt-36-rsa-2048_3-tgt-36.apk");
+        assertInstallFails("v31-rsa-2048_2-tgt-36-dev-rsa-2048_3-tgt-36-dev.apk");
+    }
+
     private boolean hasIncrementalFeature() throws Exception {
         return "true\n".equals(getDevice().executeShellCommand(
                 "pm has-feature android.software.incremental_delivery"));
@@ -1834,14 +1884,12 @@ public class PkgInstallSignatureVerificationTest extends BaseAppSecurityTest {
     }
 
     private void assertInstallSucceeds(String apkFilenameInResources) throws Exception {
-        String installResult = installPackageFromResource(apkFilenameInResources);
-        if (installResult != null) {
-            fail("Failed to install " + apkFilenameInResources + ": " + installResult);
-        }
+        assertInstallOnDeviceSucceeds(apkFilenameInResources, getDevice());
     }
 
     private void assertInstallEphemeralSucceeds(String apkFilenameInResources) throws Exception {
-        String installResult = installEphemeralPackageFromResource(apkFilenameInResources);
+        String installResult =
+                installPackageFromResourceOnDevice(apkFilenameInResources, true, getDevice());
         if (installResult != null) {
             fail("Failed to install " + apkFilenameInResources + ": " + installResult);
         }
@@ -1852,7 +1900,8 @@ public class PkgInstallSignatureVerificationTest extends BaseAppSecurityTest {
         for (String arg : args) {
             String apkFilenameInResources =
                     String.format(Locale.US, apkFilenamePatternInResources, arg);
-            String installResult = installPackageFromResource(apkFilenameInResources);
+            String installResult =
+                    installPackageFromResourceOnDevice(apkFilenameInResources, false, getDevice());
             if (installResult != null) {
                 fail("Failed to install " + apkFilenameInResources + ": " + installResult);
             }
@@ -1905,7 +1954,8 @@ public class PkgInstallSignatureVerificationTest extends BaseAppSecurityTest {
 
     private void assertInstallFailsWithError(
             String apkFilenameInResources, String errorSubstring) throws Exception {
-        String installResult = installPackageFromResource(apkFilenameInResources);
+        String installResult =
+                installPackageFromResourceOnDevice(apkFilenameInResources, false, getDevice());
         if (installResult == null) {
             fail("Install of " + apkFilenameInResources + " succeeded but was expected to fail"
                     + " with \"" + errorSubstring + "\"");
@@ -1918,7 +1968,8 @@ public class PkgInstallSignatureVerificationTest extends BaseAppSecurityTest {
 
     private void assertInstallEphemeralFailsWithError(
             String apkFilenameInResources, String errorSubstring) throws Exception {
-        String installResult = installEphemeralPackageFromResource(apkFilenameInResources);
+        String installResult =
+                installPackageFromResourceOnDevice(apkFilenameInResources, true, getDevice());
         if (installResult == null) {
             fail("Install of " + apkFilenameInResources + " succeeded but was expected to fail"
                     + " with \"" + errorSubstring + "\"");
@@ -1930,10 +1981,7 @@ public class PkgInstallSignatureVerificationTest extends BaseAppSecurityTest {
     }
 
     private void assertInstallFails(String apkFilenameInResources) throws Exception {
-        String installResult = installPackageFromResource(apkFilenameInResources);
-        if (installResult == null) {
-            fail("Install of " + apkFilenameInResources + " succeeded but was expected to fail");
-        }
+        assertInstallOnDeviceFails(apkFilenameInResources, getDevice());
     }
 
     private static void assertContains(String message, String expectedSubstring, String actual) {
@@ -1947,50 +1995,16 @@ public class PkgInstallSignatureVerificationTest extends BaseAppSecurityTest {
         }
     }
 
-    private void installDeviceTestPkg() throws Exception {
-        assertInstallFromBuildSucceeds(DEVICE_TESTS_APK);
-    }
+
+
+
 
     private void assertInstallFromBuildSucceeds(String apkName) throws Exception {
-        String result = installApkFromBuild(apkName);
-        assertNull("failed to install " + apkName + ", Reason: " + result, result);
+        assertInstallOnDeviceFromBuildSucceeds(apkName, getDevice(), getBuild());
     }
 
     private void assertInstallFromBuildFails(String apkName) throws Exception {
-        String result = installApkFromBuild(apkName);
-        assertNotNull("Successfully installed " + apkName + " when failure was expected", result);
-    }
-
-    private String installApkFromBuild(String apkName) throws Exception {
-        CompatibilityBuildHelper buildHelper = new CompatibilityBuildHelper(getBuild());
-        File apk = buildHelper.getTestFile(apkName);
-        try {
-            return getDevice().installPackage(apk, true, INSTALL_ARG_FORCE_QUERYABLE,
-                    INSTALL_ARG_BYPASS_LOW_TARGET_SDK_BLOCK);
-        } finally {
-            getDevice().deleteFile("/data/local/tmp/" + apk.getName());
-        }
-    }
-
-    private String installPackageFromResource(String apkFilenameInResources, boolean ephemeral)
-            throws IOException, DeviceNotAvailableException {
-        // ITestDevice.installPackage API requires the APK to be install to be a File. We thus
-        // copy the requested resource into a temporary file, attempt to install it, and delete the
-        // file during cleanup.
-        File apkFile = null;
-        try {
-            apkFile = getFileFromResource(apkFilenameInResources);
-            if (ephemeral) {
-                return getDevice().installPackage(apkFile, true, "--ephemeral",
-                        INSTALL_ARG_FORCE_QUERYABLE, INSTALL_ARG_BYPASS_LOW_TARGET_SDK_BLOCK);
-            } else {
-                return getDevice().installPackage(apkFile, true, INSTALL_ARG_FORCE_QUERYABLE,
-                        INSTALL_ARG_BYPASS_LOW_TARGET_SDK_BLOCK);
-            }
-        } finally {
-            cleanUpFile(apkFile);
-            getDevice().deleteFile("/data/local/tmp/" + apkFile.getName());
-        }
+        assertInstallOnDeviceFromBuildFails(apkName, getDevice(), getBuild());
     }
 
     private String installV4PackageFromResource(String apkFilenameInResources)
@@ -2049,46 +2063,6 @@ public class PkgInstallSignatureVerificationTest extends BaseAppSecurityTest {
             .runForResult();
     }
 
-    private File getFileFromResource(String filenameInResources)
-            throws IOException, IllegalArgumentException {
-        String fullResourceName = TEST_APK_RESOURCE_PREFIX + filenameInResources;
-        File tempDir = FileUtil.createTempDir("pkginstalltest");
-        File file = new File(tempDir, filenameInResources);
-        InputStream in = getClass().getResourceAsStream(fullResourceName);
-        if (in == null) {
-            throw new IllegalArgumentException("Resource not found: " + fullResourceName);
-        }
-        OutputStream out = new BufferedOutputStream(new FileOutputStream(file));
-        byte[] buf = new byte[65536];
-        int chunkSize;
-        while ((chunkSize = in.read(buf)) != -1) {
-            out.write(buf, 0, chunkSize);
-        }
-        out.close();
-        return file;
-    }
-
-    private void cleanUpFile(File file) {
-        if (file != null && file.exists()) {
-            file.delete();
-            // Delete the parent dir as well which is a temp dir
-            File parent = file.getParentFile();
-            if (parent.exists()) {
-                parent.delete();
-            }
-        }
-    }
-
-    private String installPackageFromResource(String apkFilenameInResources)
-            throws IOException, DeviceNotAvailableException {
-        return installPackageFromResource(apkFilenameInResources, false);
-    }
-
-    private String installEphemeralPackageFromResource(String apkFilenameInResources)
-            throws IOException, DeviceNotAvailableException {
-        return installPackageFromResource(apkFilenameInResources, true);
-    }
-
     private String uninstallPackage() throws DeviceNotAvailableException {
         String result1 = getDevice().uninstallPackage(TEST_PKG);
         String result2 = getDevice().uninstallPackage(TEST_PKG2);
@@ -2105,9 +2079,9 @@ public class PkgInstallSignatureVerificationTest extends BaseAppSecurityTest {
                 .orElse(null);
     }
 
-    private String uninstallDeviceTestPackage() throws DeviceNotAvailableException {
-        return getDevice().uninstallPackage(DEVICE_TESTS_PKG);
-    }
+
+
+
 
     private void uninstallServicePackages() throws DeviceNotAvailableException {
         getDevice().uninstallPackage(SERVICE_PKG);
@@ -2117,7 +2091,6 @@ public class PkgInstallSignatureVerificationTest extends BaseAppSecurityTest {
     private void uninstallPackages() throws DeviceNotAvailableException {
         uninstallPackage();
         uninstallCompanionPackages();
-        uninstallDeviceTestPackage();
         uninstallServicePackages();
     }
 

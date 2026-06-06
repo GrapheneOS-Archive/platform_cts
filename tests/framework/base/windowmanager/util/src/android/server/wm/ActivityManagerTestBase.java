@@ -77,7 +77,6 @@ import static android.server.wm.app.Components.BroadcastReceiverActivity.EXTRA_F
 import static android.server.wm.app.Components.BroadcastReceiverActivity.EXTRA_MOVE_BROADCAST_TO_BACK;
 import static android.server.wm.app.Components.PipActivity.ACTION_CHANGE_ASPECT_RATIO;
 import static android.server.wm.app.Components.PipActivity.ACTION_ENTER_PIP;
-import static android.server.wm.app.Components.PipActivity.ACTION_ENTER_PIP_AND_WAIT_FOR_UI_STATE;
 import static android.server.wm.app.Components.PipActivity.ACTION_EXPAND_PIP;
 import static android.server.wm.app.Components.PipActivity.ACTION_SET_REQUESTED_ORIENTATION;
 import static android.server.wm.app.Components.PipActivity.ACTION_UPDATE_PIP_STATE;
@@ -186,10 +185,9 @@ import com.android.compatibility.common.util.GestureNavSwitchHelper;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.UserHelper;
 
-import org.junit.After;
-import org.junit.Before;
 import org.junit.Rule;
 import org.junit.rules.ErrorCollector;
+import org.junit.rules.ExternalResource;
 import org.junit.rules.RuleChain;
 import org.junit.rules.TestRule;
 import org.junit.runner.Description;
@@ -276,16 +274,19 @@ public abstract class ActivityManagerTestBase {
     /** The last rule to handle all errors. */
     private final ErrorCollector mPostAssertionRule = new PostAssertionRule();
 
+    /**
+     * Test rule to collect tombstones from {@link
+     * android.server.wm.app.CrashUnresponsiveAppTestApplication} in case the test activity is
+     * unresponsive during test.
+     */
+    private final TombstoneCollectorRule mTombstoneCollectorRule = new TombstoneCollectorRule();
+
     /** The necessary procedures of set up and tear down. */
     @Rule
-    public final TestRule mBaseRule = RuleChain.outerRule(mPostAssertionRule)
-            .around(new WrapperRule(null /* before */, this::tearDownBase));
-
-    /**
-     * Whether to wait for the rotation to be stable state after testing. It can be set if the
-     * display rotation may be changed by test.
-     */
-    protected boolean mWaitForRotationOnTearDown;
+    public final TestRule mBaseRule =
+            RuleChain.outerRule(mPostAssertionRule)
+                    .around(mTombstoneCollectorRule)
+                    .around(new ActivityManagerBaseRule());
 
     /** Indicate to wait for all non-home activities to be destroyed when test finished. */
     protected boolean mShouldWaitForAllNonHomeActivitiesToDestroyed = false;
@@ -514,11 +515,6 @@ public abstract class ActivityManagerTestBase {
                     .putExtra(EXTRA_SET_PIP_STASHED, stashed));
         }
 
-        public void enterPipAndWaitForPipUiStateChange(RemoteCallback callback) {
-            mContext.sendBroadcast(createIntentWithAction(ACTION_ENTER_PIP_AND_WAIT_FOR_UI_STATE)
-                    .putExtra(EXTRA_SET_PIP_CALLBACK, callback));
-        }
-
         public void requestOrientationForPip(int orientation) {
             mContext.sendBroadcast(createIntentWithAction(ACTION_SET_REQUESTED_ORIENTATION)
                     .putExtra(EXTRA_PIP_ORIENTATION, String.valueOf(orientation)));
@@ -700,62 +696,69 @@ public abstract class ActivityManagerTestBase {
         }
     }
 
-    @Before
-    public void setUp() throws Exception {
-        UiDeviceUtils.wakeUpAndUnlock(mContext);
-        if (isKeyguardLocked()) {
-            unlockUnexpectedLockedKeyguard();
+    private class ActivityManagerBaseRule extends ExternalResource {
+        /**
+         * Always executes before {@link org.junit.Before}.
+         */
+        @Override public void before() throws Exception {
+            UiDeviceUtils.wakeUpAndUnlock(mContext);
+            if (isKeyguardLocked()) {
+                unlockUnexpectedLockedKeyguard();
+            }
+
+            launchHomeActivityNoWait();
+
+            finishAndRemoveCurrentTestActivityTasks();
+            // Stop any residual tasks from the test package.
+            forceStopAllTestPackages();
+
+            runWithShellPermission(() -> {
+                // TaskOrganizer ctor requires MANAGE_ACTIVITY_TASKS permission
+                mTaskOrganizer = new TestTaskOrganizer();
+                // Clear launch params for all test packages to make sure each test is run in a
+                // clean state.
+                mAtm.clearLaunchParamsForPackages(TEST_PACKAGES);
+            });
+            mSplitScreenActivityUtils = new SplitScreenActivityUtils(mWmState, mTaskOrganizer);
         }
 
-        launchHomeActivityNoWait();
+        /**
+         * Always executes after {@link org.junit.After}.
+         */
+        @Override
+        public void after() {
+            mObjectTracker.tearDown(mPostAssertionRule::addError);
 
-        finishAndRemoveCurrentTestActivityTasks();
-        // Stop any residual tasks from the test package.
-        forceStopAllTestPackages();
+            if (mTaskOrganizer != null) {
+                mTaskOrganizer.unregisterOrganizerIfNeeded();
+            }
 
-        runWithShellPermission(() -> {
-            // TaskOrganizer ctor requires MANAGE_ACTIVITY_TASKS permission
-            mTaskOrganizer = new TestTaskOrganizer();
-            // Clear launch params for all test packages to make sure each test is run in a clean
-            // state.
-            mAtm.clearLaunchParamsForPackages(TEST_PACKAGES);
-        });
-        mSplitScreenActivityUtils = new SplitScreenActivityUtils(mWmState, mTaskOrganizer);
+            UiDeviceUtils.wakeUpAndUnlock(mContext);
+            launchHomeActivityNoWait();
+
+            // Releases the wake lock after wakeUpAndUnlock wakes up the device.
+            mPartialWakeLockSession.close();
+
+            // Synchronous execution of finishAndRemoveCurrentTestActivityTasks() ensures that
+            // activity tasks associated with this test package are cleaned up at the end of each
+            // test. Am force stop shell commands might be asynchronous and could interrupt the task
+            // cleanup process if executed first.
+            finishAndRemoveCurrentTestActivityTasks();
+            forceStopAllTestPackages();
+
+            if (mShouldWaitForAllNonHomeActivitiesToDestroyed) {
+                mWmState.waitForAllNonHomeActivitiesToDestroyed();
+            }
+
+            if (!mWmState.waitForAppTransitionIdleOnDisplay(getMainDisplayId())) {
+                mPostAssertionRule.addError(
+                        new IllegalStateException("Shell transition left unfinished!"));
+            }
+        }
     }
 
-    /** It always executes after {@link org.junit.After}. */
-    private void tearDownBase() {
-        mObjectTracker.tearDown(mPostAssertionRule::addError);
-
-        if (mTaskOrganizer != null) {
-            mTaskOrganizer.unregisterOrganizerIfNeeded();
-        }
-
-        UiDeviceUtils.wakeUpAndUnlock(mContext);
-        launchHomeActivityNoWait();
-
-        // Releases the wake lock after wakeUpAndUnlock wakes up the device.
-        mPartialWakeLockSession.close();
-
-        // Synchronous execution of finishAndRemoveCurrentTestActivityTasks() ensures that activity
-        // tasks associated with this test package are cleaned up at the end of each test. Am force
-        // stop shell commands might be asynchronous and could interrupt the task cleanup process
-        // if executed first.
-        finishAndRemoveCurrentTestActivityTasks();
-        forceStopAllTestPackages();
-
-        if (mShouldWaitForAllNonHomeActivitiesToDestroyed) {
-            mWmState.waitForAllNonHomeActivitiesToDestroyed();
-        }
-
-        if (mWaitForRotationOnTearDown) {
-            mWmState.waitForDisplayUnfrozen();
-        }
-
-        if (!mWmState.waitForAppTransitionIdleOnDisplay(DEFAULT_DISPLAY)) {
-            mPostAssertionRule.addError(
-                    new IllegalStateException("Shell transition left unfinished!"));
-        }
+    /** @deprecated base setup is now done in ActivityManagerBaseRule */
+    public void setUp() throws Exception {
     }
 
     private void forceStopAllTestPackages() {
@@ -1534,7 +1537,6 @@ public abstract class ActivityManagerTestBase {
 
     /** @see ObjectTracker#manage(AutoCloseable) */
     protected RotationSession createManagedRotationSession() {
-        mWaitForRotationOnTearDown = true;
         return mObjectTracker.manage(new RotationSession(mWmState));
     }
 
@@ -1587,6 +1589,13 @@ public abstract class ActivityManagerTestBase {
     /** @see ObjectTracker#manage(AutoCloseable) */
     protected VirtualDisplaySession createManagedVirtualDisplaySession() {
         return mObjectTracker.manage(new VirtualDisplaySession());
+    }
+
+    /**
+     * @see ObjectTracker#manage(AutoCloseable)
+     */
+    protected NightModeSession createManagedNightModeSession() {
+        return mObjectTracker.manage(new NightModeSession());
     }
 
     /** Allows requesting orientation in case ignore_orientation_request is set to true. */
@@ -1885,6 +1894,28 @@ public abstract class ActivityManagerTestBase {
             pressUnlockButton();
         }
     }
+
+    protected class NightModeSession implements AutoCloseable {
+        private final UiModeManager mUiModeManager;
+        private final int mInitialNightMode;
+
+        NightModeSession() {
+            mUiModeManager = mContext.getSystemService(UiModeManager.class);
+            mInitialNightMode = mUiModeManager.getNightMode();
+        }
+
+        public void setNightMode(int mode) {
+            SystemUtil.runWithShellPermissionIdentity(
+                    () -> mUiModeManager.setNightMode(mode),
+                    Manifest.permission.MODIFY_DAY_NIGHT_MODE);
+        }
+
+        @Override
+        public void close() {
+            setNightMode(mInitialNightMode);
+        }
+    }
+
     /**
      * Returns whether the test device respects settings of locked user rotation mode.
      *
@@ -2059,84 +2090,20 @@ public abstract class ActivityManagerTestBase {
         mWmState.waitForAppTransitionIdleOnDisplay(DEFAULT_DISPLAY);
     }
 
-    public static class CountSpec<T> {
-        static final int DONT_CARE = Integer.MIN_VALUE;
-        public static final int EQUALS = 1;
-        public static final int GREATER_THAN = 2;
-        static final int LESS_THAN = 3;
-        public static final int GREATER_THAN_OR_EQUALS = 4;
-
-        final T mEvent;
-        final int mRule;
-        final int mCount;
-        final String mMessage;
-
-        CountSpec(T event, int rule, int count, String message) {
-            mEvent = event;
-            mRule = count == DONT_CARE ? DONT_CARE : rule;
-            mCount = count;
-            if (message != null) {
-                mMessage = message;
-            } else {
-                switch (rule) {
-                    case EQUALS:
-                        mMessage = event + " must equal to " + count;
-                        break;
-                    case GREATER_THAN:
-                        mMessage = event + " must be greater than " + count;
-                        break;
-                    case LESS_THAN:
-                        mMessage = event + " must be less than " + count;
-                        break;
-                    case GREATER_THAN_OR_EQUALS:
-                        mMessage = event + " must be greater than (or equals to) " + count;
-                        break;
-                    default:
-                        mMessage = "Don't care";
-                }
-            }
-        }
-
-        /** @return {@code true} if the given value is satisfied the condition. */
-        boolean validate(int value) {
-            switch (mRule) {
-                case DONT_CARE:
-                    return true;
-                case EQUALS:
-                    return value == mCount;
-                case GREATER_THAN:
-                    return value > mCount;
-                case LESS_THAN:
-                    return value < mCount;
-                case GREATER_THAN_OR_EQUALS:
-                    return value >= mCount;
-                default:
-            }
-            throw new RuntimeException("Unknown CountSpec rule");
-        }
-    }
-
-    static <T> CountSpec<T> countSpec(T event, int rule, int count, String message) {
-        return new CountSpec<>(event, rule, count, message);
-    }
-
-    public static <T> CountSpec<T> countSpec(T event, int rule, int count) {
-        return new CountSpec<>(event, rule, count, null /* message */);
-    }
-
     static void assertLifecycleCounts(ComponentName activityName, String message,
             int createCount, int startCount, int resumeCount, int pauseCount, int stopCount,
             int destroyCount, int configChangeCount) {
-        new ActivityLifecycleCounts(activityName).assertCountWithRetry(
-                message,
-                countSpec(ActivityCallback.ON_CREATE, CountSpec.EQUALS, createCount),
-                countSpec(ActivityCallback.ON_START, CountSpec.EQUALS, startCount),
-                countSpec(ActivityCallback.ON_RESUME, CountSpec.EQUALS, resumeCount),
-                countSpec(ActivityCallback.ON_PAUSE, CountSpec.EQUALS, pauseCount),
-                countSpec(ActivityCallback.ON_STOP, CountSpec.EQUALS, stopCount),
-                countSpec(ActivityCallback.ON_DESTROY, CountSpec.EQUALS, destroyCount),
-                countSpec(ActivityCallback.ON_CONFIGURATION_CHANGED, CountSpec.EQUALS,
-                        configChangeCount));
+        new ActivityLifecycleCounts(activityName)
+                .assertCountWithRetry(
+                        message,
+                        ActivityCallback.ON_CREATE.hasCountEquals(createCount),
+                        ActivityCallback.ON_START.hasCountEquals(startCount),
+                        ActivityCallback.ON_RESUME.hasCountEquals(resumeCount),
+                        ActivityCallback.ON_PAUSE.hasCountEquals(pauseCount),
+                        ActivityCallback.ON_STOP.hasCountEquals(stopCount),
+                        ActivityCallback.ON_DESTROY.hasCountEquals(destroyCount),
+                        ActivityCallback.ON_CONFIGURATION_CHANGED.hasCountEquals(
+                                configChangeCount));
     }
 
     public static void assertLifecycleCounts(
@@ -2154,35 +2121,55 @@ public abstract class ActivityManagerTestBase {
     }
 
     public static void assertSingleLaunch(ComponentName activityName) {
-        assertLifecycleCounts(activityName,
+        assertLifecycleCounts(
+                activityName,
                 "activity create, start, and resume",
-                1 /* createCount */, 1 /* startCount */, 1 /* resumeCount */,
-                0 /* pauseCount */, 0 /* stopCount */, 0 /* destroyCount */,
-                CountSpec.DONT_CARE /* configChangeCount */);
+                1 /* createCount */,
+                1 /* startCount */,
+                1 /* resumeCount */,
+                0 /* pauseCount */,
+                0 /* stopCount */,
+                0 /* destroyCount */,
+                CountSpec.DONT_CARE_COUNT /* configChangeCount */);
     }
 
     public static void assertSingleLaunchAndStop(ComponentName activityName) {
-        assertLifecycleCounts(activityName,
+        assertLifecycleCounts(
+                activityName,
                 "activity create, start, resume, pause, and stop",
-                1 /* createCount */, 1 /* startCount */, 1 /* resumeCount */,
-                1 /* pauseCount */, 1 /* stopCount */, 0 /* destroyCount */,
-                CountSpec.DONT_CARE /* configChangeCount */);
+                1 /* createCount */,
+                1 /* startCount */,
+                1 /* resumeCount */,
+                1 /* pauseCount */,
+                1 /* stopCount */,
+                0 /* destroyCount */,
+                CountSpec.DONT_CARE_COUNT /* configChangeCount */);
     }
 
     public static void assertSingleStartAndStop(ComponentName activityName) {
-        assertLifecycleCounts(activityName,
+        assertLifecycleCounts(
+                activityName,
                 "activity start, resume, pause, and stop",
-                0 /* createCount */, 1 /* startCount */, 1 /* resumeCount */,
-                1 /* pauseCount */, 1 /* stopCount */, 0 /* destroyCount */,
-                CountSpec.DONT_CARE /* configChangeCount */);
+                0 /* createCount */,
+                1 /* startCount */,
+                1 /* resumeCount */,
+                1 /* pauseCount */,
+                1 /* stopCount */,
+                0 /* destroyCount */,
+                CountSpec.DONT_CARE_COUNT /* configChangeCount */);
     }
 
     protected static void assertSingleStart(ComponentName activityName) {
-        assertLifecycleCounts(activityName,
+        assertLifecycleCounts(
+                activityName,
                 "activity start and resume",
-                0 /* createCount */, 1 /* startCount */, 1 /* resumeCount */,
-                0 /* pauseCount */, 0 /* stopCount */, 0 /* destroyCount */,
-                CountSpec.DONT_CARE /* configChangeCount */);
+                0 /* createCount */,
+                1 /* startCount */,
+                1 /* resumeCount */,
+                0 /* pauseCount */,
+                0 /* stopCount */,
+                0 /* destroyCount */,
+                CountSpec.DONT_CARE_COUNT /* configChangeCount */);
     }
 
     /** Assert the activity is either relaunched or received configuration changed. */
@@ -2215,34 +2202,37 @@ public abstract class ActivityManagerTestBase {
         final ActivityLifecycleCounts lifecycles = new ActivityLifecycleCounts(callbackHistory);
         if (relaunched) {
             return lifecycles.validateCount(
-                    countSpec(ActivityCallback.ON_DESTROY, CountSpec.GREATER_THAN, 0,
-                            name + " must have been destroyed."),
-                    countSpec(ActivityCallback.ON_CREATE, CountSpec.GREATER_THAN, 0,
-                            name + " must have been (re)created."));
+                    ActivityCallback.ON_DESTROY.hasCountGreaterThan(
+                            0, name + " must have been destroyed."),
+                    ActivityCallback.ON_CREATE.hasCountGreaterThan(
+                            0, name + " must have been (re)created."));
         }
         return lifecycles.validateCount(
-                countSpec(ActivityCallback.ON_DESTROY, CountSpec.LESS_THAN, 1,
-                        name + " must *NOT* have been destroyed."),
-                countSpec(ActivityCallback.ON_CREATE, CountSpec.LESS_THAN, 1,
-                        name + " must *NOT* have been (re)created."),
-                countSpec(ActivityCallback.ON_CONFIGURATION_CHANGED, CountSpec.GREATER_THAN, 0,
-                                name + " must have received configuration changed."));
+                ActivityCallback.ON_DESTROY.hasCountLessThan(
+                        1, name + " must *NOT* have been destroyed."),
+                ActivityCallback.ON_CREATE.hasCountLessThan(
+                        1, name + " must *NOT* have been (re)created."),
+                ActivityCallback.ON_CONFIGURATION_CHANGED.hasCountGreaterThan(
+                        0, name + " must have received configuration changed."));
     }
 
     public static void assertRelaunchOrConfigChanged(
             ComponentName activityName, int numRelaunch, int numConfigChange) {
-        new ActivityLifecycleCounts(activityName).assertCountWithRetry("relaunch or config changed",
-                countSpec(ActivityCallback.ON_DESTROY, CountSpec.EQUALS, numRelaunch),
-                countSpec(ActivityCallback.ON_CREATE, CountSpec.EQUALS, numRelaunch),
-                countSpec(ActivityCallback.ON_CONFIGURATION_CHANGED, CountSpec.EQUALS,
-                        numConfigChange));
+        new ActivityLifecycleCounts(activityName)
+                .assertCountWithRetry(
+                        "relaunch or config changed",
+                        ActivityCallback.ON_DESTROY.hasCountEquals(numRelaunch),
+                        ActivityCallback.ON_CREATE.hasCountEquals(numRelaunch),
+                        ActivityCallback.ON_CONFIGURATION_CHANGED.hasCountEquals(numConfigChange));
     }
 
     public static void assertActivityDestroyed(ComponentName activityName) {
-        new ActivityLifecycleCounts(activityName).assertCountWithRetry("activity destroyed",
-                countSpec(ActivityCallback.ON_DESTROY, CountSpec.EQUALS, 1),
-                countSpec(ActivityCallback.ON_CREATE, CountSpec.EQUALS, 0),
-                countSpec(ActivityCallback.ON_CONFIGURATION_CHANGED, CountSpec.EQUALS, 0));
+        new ActivityLifecycleCounts(activityName)
+                .assertCountWithRetry(
+                        "activity destroyed",
+                        ActivityCallback.ON_DESTROY.hasCountEquals(1),
+                        ActivityCallback.ON_CREATE.hasCountEquals(0),
+                        ActivityCallback.ON_CONFIGURATION_CHANGED.hasCountEquals(0));
     }
 
     public static void assertSecurityExceptionFromActivityLauncher() {
@@ -2301,8 +2291,10 @@ public abstract class ActivityManagerTestBase {
     /** Waits for at least one onMultiWindowModeChanged event. */
     public ActivityLifecycleCounts waitForOnMultiWindowModeChanged(ComponentName activityName) {
         final ActivityLifecycleCounts counts = new ActivityLifecycleCounts(activityName);
-        Condition.waitFor(counts.countWithRetry("waitForOnMultiWindowModeChanged", countSpec(
-                ActivityCallback.ON_MULTI_WINDOW_MODE_CHANGED, CountSpec.GREATER_THAN, 0)));
+        Condition.waitFor(
+                counts.countWithRetry(
+                        "waitForOnMultiWindowModeChanged",
+                        ActivityCallback.ON_MULTI_WINDOW_MODE_CHANGED.hasCountGreaterThan(0)));
         return counts;
     }
 
@@ -2389,12 +2381,12 @@ public abstract class ActivityManagerTestBase {
         final String validateCount(CountSpec<ActivityCallback>... countSpecs) {
             ArrayList<String> failedReasons = null;
             for (CountSpec<ActivityCallback> spec : countSpecs) {
-                final int realCount = mCounts[spec.mEvent.ordinal()];
+                final int realCount = mCounts[spec.getEvent().ordinal()];
                 if (!spec.validate(realCount)) {
                     if (failedReasons == null) {
                         failedReasons = new ArrayList<>();
                     }
-                    failedReasons.add(spec.mMessage + " (got " + realCount + ")");
+                    failedReasons.add(spec.getMessage() + " (got " + realCount + ")");
                 }
             }
             return failedReasons == null ? null : String.join("\n", failedReasons);
@@ -2416,40 +2408,7 @@ public abstract class ActivityManagerTestBase {
         return new ActivityScenarioRule<>(clazz, options.toBundle());
     }
 
-    /**
-     * The actions which wraps a test method. It is used to set necessary rules that cannot be
-     * overridden by subclasses. It executes in the outer scope of {@link Before} and {@link After}.
-     */
-    protected class WrapperRule implements TestRule {
-        private final Runnable mBefore;
-        private final Runnable mAfter;
 
-        protected WrapperRule(Runnable before, Runnable after) {
-            mBefore = before;
-            mAfter = after;
-        }
-
-        @Override
-        public Statement apply(final Statement base, final Description description) {
-            return new Statement() {
-                @Override
-                public void evaluate()  {
-                    if (mBefore != null) {
-                        mBefore.run();
-                    }
-                    try {
-                        base.evaluate();
-                    } catch (Throwable e) {
-                        mPostAssertionRule.addError(e);
-                    } finally {
-                        if (mAfter != null) {
-                            mAfter.run();
-                        }
-                    }
-                }
-            };
-        }
-    }
 
     /**
      * The post assertion to ensure all test methods don't violate the generic rule. It is also used

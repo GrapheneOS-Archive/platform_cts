@@ -18,6 +18,7 @@ package com.android.cts.encryptionapp;
 
 import static android.content.pm.PackageManager.MATCH_DIRECT_BOOT_AWARE;
 import static android.content.pm.PackageManager.MATCH_DIRECT_BOOT_UNAWARE;
+import static android.os.Process.myUserHandle;
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
@@ -520,7 +521,15 @@ public final class EncryptionAppTest extends InstrumentationTestCase {
     }
 
     private void awaitBroadcast(String action) throws Exception {
-        Log.v(TAG, "awaitBroadcast(" + action + ")");
+        Log.v(
+                TAG,
+                "awaitBroadcast(user="
+                        + myUserHandle()
+                        + ", action="
+                        + action
+                        + ", timeout="
+                        + BOOT_TIMEOUT_SECONDS
+                        + "s)");
         String fileName = getBootCount() + "." + action;
         Uri fileUri = FILE_INFO_URI.buildUpon().appendPath(fileName).build();
 

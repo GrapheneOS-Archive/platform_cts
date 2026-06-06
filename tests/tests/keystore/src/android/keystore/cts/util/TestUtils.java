@@ -27,6 +27,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.content.Context;
@@ -45,6 +46,11 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.internal.util.HexDump;
 
+import org.bouncycastle.asn1.ASN1EncodableVector;
+import org.bouncycastle.asn1.ASN1Encoding;
+import org.bouncycastle.asn1.ASN1Integer;
+import org.bouncycastle.asn1.DEROctetString;
+import org.bouncycastle.asn1.DERSequence;
 import org.junit.Assert;
 
 import java.io.ByteArrayOutputStream;
@@ -75,28 +81,42 @@ import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAKey;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
+import java.security.interfaces.XECPrivateKey;
+import java.security.interfaces.XECPublicKey;
 import java.security.spec.ECParameterSpec;
 import java.security.spec.EllipticCurve;
 import java.security.spec.InvalidKeySpecException;
+import java.security.spec.MGF1ParameterSpec;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
 import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.OAEPParameterSpec;
+import javax.crypto.spec.PSource;
 import javax.crypto.spec.SecretKeySpec;
 
 public class TestUtils {
 
+    private static final String TAG = "TestUtils";
     public static final String EXPECTED_CRYPTO_OP_PROVIDER_NAME = "AndroidKeyStoreBCWorkaround";
     public static final String EXPECTED_PROVIDER_NAME = "AndroidKeyStore";
 
     public static final long DAY_IN_MILLIS = 1000 * 60 * 60 * 24;
+
+    private static final int GSI_RKP_PROP_REQUIRED_VENDOR_API_LEVEL = 202604;
+
+    // Defined in RFC 8410.
+    private static final String ED25519_OID = "1.3.101.112";
 
     private TestUtils() {}
 
@@ -117,6 +137,24 @@ public class TestUtils {
                 packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE));
     }
 
+    /**
+     * b/453737684#comment5 Skip tests performing attestation on GSI before vendor-api-level 202604.
+     * ag/37165459 enables the vendors to configure rkp-properties from api-level 202604 onward.
+     */
+    public static void assumeVendorMaySetRkpProperties() {
+        String reason =
+                String.format(
+                        "Skipping test on GSI: Vendor API Level is %d. Requires %d (26Q2) or"
+                                + " higher. Vendor code cannot set appropriate RKP properties "
+                                + "prior to %d",
+                        getVendorApiLevel(),
+                        GSI_RKP_PROP_REQUIRED_VENDOR_API_LEVEL,
+                        GSI_RKP_PROP_REQUIRED_VENDOR_API_LEVEL);
+        assumeTrue(
+                reason,
+                !(isGsiImage() && getVendorApiLevel() < GSI_RKP_PROP_REQUIRED_VENDOR_API_LEVEL));
+    }
+
     static public enum KmType {
         TEE,
         SB
@@ -125,6 +163,14 @@ public class TestUtils {
     static public void assumeKmSupport(KmType kmType) {
         if (isStrongboxKeyMint(kmType)) {
             TestUtils.assumeStrongBox();
+        }
+    }
+
+    public static void assumeKmAlgorithmSupport(KmType kmType, String algorithm) {
+        assumeKmSupport(kmType);
+        // ML-DSA is only supported by TEE KeyMint >= v5.
+        if (algorithm.startsWith("ML-DSA")) {
+            assumeMlDsaSupported(isStrongboxKeyMint(kmType));
         }
     }
 
@@ -137,16 +183,6 @@ public class TestUtils {
 
     static public boolean isStrongboxKeyMint(KmType kmType) {
         return kmType == KmType.SB;
-    }
-
-    /**
-     * Returns 0 if not implemented. Otherwise returns the feature version.
-     */
-    public static int getFeatureVersionKeystore(Context appContext, boolean useStrongbox) {
-        if (useStrongbox) {
-            return getFeatureVersionKeystoreStrongBox(appContext);
-        }
-        return getFeatureVersionKeystore(appContext);
     }
 
     /**
@@ -163,42 +199,29 @@ public class TestUtils {
         return new String[]{DIGEST_NONE, DIGEST_SHA256, DIGEST_SHA512};
     }
 
-    // Returns 0 if not implemented. Otherwise returns the feature version.
-    //
-    public static int getFeatureVersionKeystore(Context appContext) {
+    /**
+     * Returns the version of the PackageManager feature for Android Keystore backed by a TEE (or
+     * StrongBox if <code>strongBox</code> is <code>true</code>), or 0 if the applicable feature is
+     * not available.
+     *
+     * @param appContext Application context.
+     * @param strongBox Whether the version of the StrongBox feature should be returned.
+     * @return Feature version, or 0 if the feature is not available.
+     */
+    public static int getFeatureVersionKeystore(Context appContext, boolean strongBox) {
+        String feature =
+                strongBox
+                        ? PackageManager.FEATURE_STRONGBOX_KEYSTORE
+                        : PackageManager.FEATURE_HARDWARE_KEYSTORE;
         PackageManager pm = appContext.getPackageManager();
 
         int featureVersionFromPm = 0;
-        if (pm.hasSystemFeature(PackageManager.FEATURE_HARDWARE_KEYSTORE)) {
+        if (pm.hasSystemFeature(feature)) {
             FeatureInfo info = null;
             FeatureInfo[] infos = pm.getSystemAvailableFeatures();
             for (int n = 0; n < infos.length; n++) {
                 FeatureInfo i = infos[n];
-                if (i.name.equals(PackageManager.FEATURE_HARDWARE_KEYSTORE)) {
-                    info = i;
-                    break;
-                }
-            }
-            if (info != null) {
-                featureVersionFromPm = info.version;
-            }
-        }
-
-        return featureVersionFromPm;
-    }
-
-    // Returns 0 if not implemented. Otherwise returns the feature version.
-    //
-    public static int getFeatureVersionKeystoreStrongBox(Context appContext) {
-        PackageManager pm = appContext.getPackageManager();
-
-        int featureVersionFromPm = 0;
-        if (pm.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)) {
-            FeatureInfo info = null;
-            FeatureInfo[] infos = pm.getSystemAvailableFeatures();
-            for (int n = 0; n < infos.length; n++) {
-                FeatureInfo i = infos[n];
-                if (i.name.equals(PackageManager.FEATURE_STRONGBOX_KEYSTORE)) {
+                if (i.name.equals(feature)) {
                     info = i;
                     break;
                 }
@@ -243,7 +266,7 @@ public class TestUtils {
         }
 
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        if (getFeatureVersionKeystore(context) >= version) {
+        if (getFeatureVersionKeystore(context, /* strongBox= */ false) >= version) {
             Assert.assertEquals(keyInfo.getSecurityLevel(), ecdsaSecurityLevel);
         } else {
             Assert.assertEquals(keyInfo.getSecurityLevel(),
@@ -258,6 +281,44 @@ public class TestUtils {
      */
     public static boolean supports3DES() {
         return "true".equals(SystemProperties.get("ro.hardware.keystore_desede"));
+    }
+
+    /**
+     * Skips the test if ML-DSA is not supported. Support is expected for TEE KeyMint v5+. Support
+     * is not expected for any StrongBox KeyMint version.
+     */
+    public static void assumeMlDsaSupported(boolean useStrongBox) {
+        assumeFalse("Only TEE KeyMint supports ML-DSA", useStrongBox);
+        assumeTrue("Only test when TEE KeyMint on DUT supports ML-DSA",
+                getFeatureVersionKeystore(getContext(), /* strongBox= */ false) >= 500);
+    }
+
+    /**
+     * Returns whether ML-DSA is exposed in the AndroidKeyStore provider.
+     *
+     * Note that just because the provider exposes ML-DSA, doesn't mean that the underlying KeyMint
+     * implementation supports it. This function therefore is only useful for tests that check which
+     * algorithms are registered in the provider.
+     */
+    public static boolean mlDsaExposedInProvider() {
+        return android.security.keystore2.Flags.mldsaSupport();
+    }
+
+    /** Returns whether ML-DSA is supported by TEE KeyMint on the DUT. */
+    public static boolean mlDsaSupportedByTeeKeyMint() {
+        return getFeatureVersionKeystore(getContext(), /* strongBox= */ false) >= 500;
+    }
+
+    /**
+     * Skips the test if there is no hardware-backed support for Curve25519. Support is expected for
+     * TEE KeyMint v2+. Support is not expected for any StrongBox KeyMint version. Note that
+     * Keystore provides software emulation support for Curve 25519 if the hardware-backed KeyMint
+     * implementation doesn't support it.
+     */
+    public static void assumeCurve25519HardwareSupport(boolean useStrongBox) {
+        assumeFalse("Only TEE KeyMint supports Curve25519", useStrongBox);
+        assumeTrue("Only test when TEE KeyMint on DUT supports Curve25519",
+                getFeatureVersionKeystore(getContext(), /* strongBox= */ false) >= 200);
     }
 
     /**
@@ -312,29 +373,31 @@ public class TestUtils {
             assertEquals("Private and public key must have the same RSA modulus",
                     ((RSAKey) publicKey).getModulus(), ((RSAKey) privateKey).getModulus());
         } else if ("XDH".equalsIgnoreCase(keyAlgorithm)) {
-            // TODO This block should verify that public and private keys are instance of
-            //  java.security.interfaces.XECKey, And below code should be uncommented once
-            //  com.android.org.conscrypt.OpenSSLX25519PublicKey implements XECKey (b/214203951)
-            /*assertTrue("XDH public key must be instance of XECKey: "
-                            + publicKey.getClass().getName(),
-                    publicKey instanceof XECKey);
-            assertTrue("XDH private key must be instance of XECKey: "
-                            + privateKey.getClass().getName(),
-                    privateKey instanceof XECKey);*/
-            assertFalse("XDH public key must not be instance of RSAKey: "
-                            + publicKey.getClass().getName(),
-                    publicKey instanceof RSAKey);
-            assertFalse("XDH private key must not be instance of RSAKey: "
-                            + privateKey.getClass().getName(),
-                    privateKey instanceof RSAKey);
-            assertFalse("XDH public key must not be instanceof ECKey: "
-                            + publicKey.getClass().getName(),
-                    publicKey instanceof ECKey);
-            assertFalse("XDH private key must not be instanceof ECKey: "
-                            + privateKey.getClass().getName(),
-                    privateKey instanceof ECKey);
+            // JEP 324 introduced a number of interfaces for XDH keys, including XECPublicKey and
+            // XECPrivateKey, both extending XECKey (which provides a `getParams()` method).
+            // However, only the AndroidKeyStore provider's XDH key classes implement these
+            // interfaces. Conscrypt's XDH key classes do not. Since `publicKey` is a Conscrypt key
+            // and `privateKey` is an Android Keystore key, there is no way to access the
+            // algorithm-specific parameters of `privateKey`, so there are no meaningful checks to
+            // perform.
+        } else if (ED25519_OID.equalsIgnoreCase(keyAlgorithm)) {
+            // Why compare with the Ed25519 OID? Conscrypt's EdDSA public keys return the OID from
+            // their `getAlgorithm()` method in order to be backwards-compatible with
+            // AndroidKeyStore provider implementations in the wild that use the OID and shipped
+            // prior to full Ed25519 support existing in Conscrypt (which was pushed to devices via
+            // mainline).
+            // JEP 339 introduced a number of interfaces for EdDSA keys: EdECPublicKey and
+            // EdECPrivateKey, both extending EdECKey (which provides a `getParams()` method).
+            // However, only the AndroidKeyStore provider's Ed25519 key classes implement these
+            // interfaces. Conscrypt's Ed25519 key classes do not. Since `publicKey` is a Conscrypt
+            // key and `privateKey` is an Android Keystore key, there is no way to access the
+            // algorithm-specific parameters of `privateKey`, so there are no meaningful checks to
+            // perform.
+        } else if ("ML-DSA".equalsIgnoreCase(keyAlgorithm)) {
+            // JEP 497 doesn't introduce any new ML-DSA classes or interfaces, so there are neither
+            // inheritance checks nor algorithm-specific parameter comparisons to do.
         } else {
-            fail("Unsuported key algorithm: " + keyAlgorithm);
+            fail("Unsupported key algorithm: " + keyAlgorithm);
         }
     }
 
@@ -343,6 +406,8 @@ public class TestUtils {
             return ((ECKey) key).getParams().getCurve().getField().getFieldSize();
         } else if (key instanceof RSAKey) {
             return ((RSAKey) key).getModulus().bitLength();
+        } else if (key.getAlgorithm().startsWith("ML-DSA")) {
+            return -1;
         } else {
             throw new IllegalArgumentException("Unsupported key type: " + key.getClass());
         }
@@ -360,7 +425,18 @@ public class TestUtils {
     public static void assertKeyStoreKeyPair(KeyStore keyStore, String alias, KeyPair keyPair) {
         assertKeyMaterialExportable(keyPair.getPublic());
         assertKeyMaterialNotExportable(keyPair.getPrivate());
-        assertTransparentKey(keyPair.getPublic());
+
+        PublicKey publicKey = keyPair.getPublic();
+        if (publicKey.getAlgorithm().equals("ML-DSA")) {
+            // There are no JCA classes or interfaces for ML-DSA keys, meaning there's no way for an
+            // ML-DSA (public or private) key object to expose any information that would enable
+            // reconstruction of its key material. As a result, both public and private ML-DSA keys
+            // are expected to be opaque.
+            assertOpaqueKey(publicKey);
+        } else {
+            assertTransparentKey(publicKey);
+        }
+
         assertOpaqueKey(keyPair.getPrivate());
 
         KeyStore.Entry entry;
@@ -432,10 +508,14 @@ public class TestUtils {
     }
 
     private static boolean isTransparentKey(Key key) {
-        if (key instanceof PrivateKey) {
+        if (key instanceof XECPrivateKey) {
+            return ((XECPrivateKey) key).getScalar().isPresent();
+        } else if (key instanceof PrivateKey) {
             return (key instanceof ECPrivateKey) || (key instanceof RSAPrivateKey);
         } else if (key instanceof PublicKey) {
-            return (key instanceof ECPublicKey) || (key instanceof RSAPublicKey);
+            return (key instanceof ECPublicKey)
+                    || (key instanceof RSAPublicKey)
+                    || (key instanceof XECPublicKey);
         } else if (key instanceof SecretKey) {
             return (key instanceof SecretKeySpec);
         } else {
@@ -608,7 +688,9 @@ public class TestUtils {
         }
         PKCS8EncodedKeySpec privateKeySpec = new PKCS8EncodedKeySpec(pkcs8EncodedForm);
 
-        String[] algorithms = new String[] {"EC", "RSA", "XDH"};
+        // TODO(b/395069350): Figure out why key generation fails with the ML-DSA test resources,
+        // then add ML-DSA to this list.
+        String[] algorithms = new String[] {"EC", "RSA", "XDH", "Ed25519"};
         for (String algo : algorithms) {
             try {
                 return KeyFactory.getInstance(algo).generatePrivate(privateKeySpec);
@@ -617,6 +699,46 @@ public class TestUtils {
         }
         throw new InvalidKeySpecException(
                 "The key should be one of " + Arrays.toString(algorithms));
+    }
+
+    // TODO(b/395069350): Delete this and use getRawResPrivateKey() once parsing of
+    // cts/tests/tests/keystore/res/raw/mldsa65_pkcs8.der works.
+    public static PrivateKey getMlDsa65PrivateKey()
+            throws NoSuchAlgorithmException, InvalidKeySpecException {
+        return getMlDsaPrivateKey("ML-DSA-65");
+    }
+
+    // TODO(b/395069350): Delete this and use getRawResPrivateKey() once parsing of
+    // cts/tests/tests/keystore/res/raw/mldsa87_pkcs8.der works.
+    public static PrivateKey getMlDsa87PrivateKey()
+            throws NoSuchAlgorithmException, InvalidKeySpecException {
+        return getMlDsaPrivateKey("ML-DSA-87");
+    }
+
+    // TODO(b/395069350): Delete this once ML-DSA test resources work.
+    private static PrivateKey getMlDsaPrivateKey(String algorithm)
+            throws NoSuchAlgorithmException, InvalidKeySpecException {
+        String privateKeyBase64;
+        switch (algorithm) {
+            case "ML-DSA-65":
+                // From RFC 9881 section C.1.2
+                privateKeyBase64 =
+                        "MDQCAQAwCwYJYIZIAWUDBAMSBCKAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f";
+                break;
+            case "ML-DSA-87":
+                // From RFC 9881 section C.1.3
+                privateKeyBase64 =
+                        "MDQCAQAwCwYJYIZIAWUDBAMTBCKAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f";
+                break;
+            default:
+                throw new IllegalArgumentException("Unsupported ML-DSA variant: " + algorithm);
+        }
+
+        byte[] pkcs8EncodedForm = Base64.getDecoder().decode(privateKeyBase64);
+        assertEquals(54, pkcs8EncodedForm.length);
+        PKCS8EncodedKeySpec privateKeySpec = new PKCS8EncodedKeySpec(pkcs8EncodedForm);
+        KeyFactory keyFactory = KeyFactory.getInstance("ML-DSA");
+        return keyFactory.generatePrivate(privateKeySpec);
     }
 
     public static X509Certificate getRawResX509Certificate(Context context, int resId) throws Exception {
@@ -656,10 +778,20 @@ public class TestUtils {
     public static ImportedKey importIntoAndroidKeyStore(
             String alias, Context context, int privateResId, int certResId, KeyProtection params)
                     throws Exception {
-        Certificate originalCert = TestUtils.getRawResX509Certificate(context, certResId);
-        PublicKey originalPublicKey = originalCert.getPublicKey();
-        PrivateKey originalPrivateKey = TestUtils.getRawResPrivateKey(context, privateResId);
+        Certificate cert = TestUtils.getRawResX509Certificate(context, certResId);
+        PublicKey publicKey = cert.getPublicKey();
+        PrivateKey privateKey = TestUtils.getRawResPrivateKey(context, privateResId);
+        return importIntoAndroidKeyStore(alias, cert, publicKey, privateKey, params);
+    }
 
+    // TODO(b/395069350): Collapse into importIntoAndroidKeyStore variant above that takes the
+    // resource IDs as input once ML-DSA test resources work.
+    public static ImportedKey importIntoAndroidKeyStore(
+            String alias,
+            Certificate originalCert,
+            PublicKey originalPublicKey,
+            PrivateKey originalPrivateKey,
+            KeyProtection params) throws Exception {
         // Check that the domain parameters match between the private key and the public key. This
         // is to catch accidental errors where a test provides the wrong resource ID as one of the
         // parameters.
@@ -975,6 +1107,10 @@ public class TestUtils {
 
     public static String getSignatureAlgorithmDigest(String algorithm) {
         String algorithmUpperCase = algorithm.toUpperCase(Locale.US);
+        if (algorithmUpperCase.startsWith("ML-DSA") || algorithmUpperCase.equals("ED25519")) {
+            return KeyProperties.DIGEST_NONE;
+        }
+
         int withIndex = algorithmUpperCase.indexOf("WITH");
         if (withIndex == -1) {
             throw new IllegalArgumentException("Unsupported algorithm: " + algorithm);
@@ -988,7 +1124,8 @@ public class TestUtils {
 
     public static String getSignatureAlgorithmPadding(String algorithm) {
         String algorithmUpperCase = algorithm.toUpperCase(Locale.US);
-        if (algorithmUpperCase.endsWith("WITHECDSA")) {
+        if (algorithmUpperCase.endsWith("WITHECDSA") || algorithmUpperCase.startsWith("ML-DSA")
+                || algorithmUpperCase.equals("ED25519")) {
             return null;
         } else if (algorithmUpperCase.endsWith("WITHRSA")) {
             return KeyProperties.SIGNATURE_PADDING_RSA_PKCS1;
@@ -1001,11 +1138,14 @@ public class TestUtils {
 
     public static String getSignatureAlgorithmKeyAlgorithm(String algorithm) {
         String algorithmUpperCase = algorithm.toUpperCase(Locale.US);
-        if (algorithmUpperCase.endsWith("WITHECDSA")) {
+        if (algorithmUpperCase.endsWith("WITHECDSA") || algorithmUpperCase.equals("ED25519")) {
             return KeyProperties.KEY_ALGORITHM_EC;
         } else if ((algorithmUpperCase.endsWith("WITHRSA"))
                 || (algorithmUpperCase.endsWith("WITHRSA/PSS"))) {
             return KeyProperties.KEY_ALGORITHM_RSA;
+        } else if (algorithmUpperCase.startsWith("ML-DSA")) {
+            // Don't strip away information about the parameter set.
+            return algorithmUpperCase;
         } else {
             throw new IllegalArgumentException("Unsupported algorithm: " + algorithm);
         }
@@ -1013,8 +1153,8 @@ public class TestUtils {
 
     public static boolean isKeyLongEnoughForSignatureAlgorithm(String algorithm, int keySizeBits) {
         String keyAlgorithm = getSignatureAlgorithmKeyAlgorithm(algorithm);
-        if (KeyProperties.KEY_ALGORITHM_EC.equalsIgnoreCase(keyAlgorithm)) {
-            // No length restrictions for ECDSA
+        if (KeyProperties.KEY_ALGORITHM_EC.equalsIgnoreCase(keyAlgorithm)
+                || keyAlgorithm.startsWith("ML-DSA")) {
             return true;
         } else if (KeyProperties.KEY_ALGORITHM_RSA.equalsIgnoreCase(keyAlgorithm)) {
             String digest = getSignatureAlgorithmDigest(algorithm);
@@ -1132,7 +1272,7 @@ public class TestUtils {
         return result;
     }
 
-    public static KeyProtection getMinimalWorkingImportParametersForSigningingWith(
+    public static KeyProtection getMinimalWorkingImportParametersForSigningWith(
             String signatureAlgorithm) {
         String keyAlgorithm = getSignatureAlgorithmKeyAlgorithm(signatureAlgorithm);
         String digest = getSignatureAlgorithmDigest(signatureAlgorithm);
@@ -1146,13 +1286,19 @@ public class TestUtils {
                     .setDigests(digest)
                     .setSignaturePaddings(padding)
                     .build();
+        } else if (keyAlgorithm.startsWith("ML-DSA")) {
+            // KeyProtection wasn't updated to automatically fill in DIGEST_NONE for ML-DSA, so we
+            // have to explicitly set it.
+            return new KeyProtection.Builder(KeyProperties.PURPOSE_SIGN)
+                    .setDigests(digest)
+                    .build();
         } else {
             throw new IllegalArgumentException(
                     "Unsupported signature algorithm: " + signatureAlgorithm);
         }
     }
 
-    public static KeyProtection getMinimalWorkingImportParametersWithLimitedUsageForSigningingWith(
+    public static KeyProtection getMinimalWorkingImportParametersWithLimitedUsageForSigningWith(
             String signatureAlgorithm, int maxUsageCount) {
         String keyAlgorithm = getSignatureAlgorithmKeyAlgorithm(signatureAlgorithm);
         String digest = getSignatureAlgorithmDigest(signatureAlgorithm);
@@ -1166,6 +1312,11 @@ public class TestUtils {
             return new KeyProtection.Builder(KeyProperties.PURPOSE_SIGN)
                     .setDigests(digest)
                     .setSignaturePaddings(padding)
+                    .setMaxUsageCount(maxUsageCount)
+                    .build();
+        } else if (keyAlgorithm.startsWith("ML-DSA")) {
+            return new KeyProtection.Builder(KeyProperties.PURPOSE_SIGN)
+                    .setDigests(digest)
                     .setMaxUsageCount(maxUsageCount)
                     .build();
         } else {
@@ -1284,16 +1435,6 @@ public class TestUtils {
     }
 
     /**
-     * Ed25519 algorithm name is added in Android V. So CTS using this algorithm
-     * name should check SDK_INT for Android V/preview.
-     * @return true if current SDK_INT is 34 and PREVIEW_SDK_INT >= 1 or SDK_INT >= 35
-     */
-    public static boolean isEd25519AlgorithmExpectedToSupport() {
-        return ((Build.VERSION.SDK_INT == 34 && Build.VERSION.PREVIEW_SDK_INT >= 1)
-                || Build.VERSION.SDK_INT >= 35);
-    }
-
-    /**
      * Returns whether the device has a StrongBox backed KeyStore or Hardware based Keystore
      * with provided version and newer.
      */
@@ -1305,5 +1446,71 @@ public class TestUtils {
         }
         return context.getPackageManager()
                 .hasSystemFeature(PackageManager.FEATURE_HARDWARE_KEYSTORE, version);
+    }
+
+    public static byte[] wrapKey(
+            PublicKey publicKey,
+            byte[] keyMaterial,
+            int keyFormat,
+            int wrappedFormatVersion,
+            int gcmTagSize,
+            DERSequence authorizationList,
+            boolean correctWrappingRequired,
+            SecureRandom random)
+            throws Exception {
+        // Build description
+        ASN1EncodableVector descriptionItems = new ASN1EncodableVector();
+        descriptionItems.add(new ASN1Integer(keyFormat));
+        descriptionItems.add(authorizationList);
+        DERSequence wrappedKeyDescription = new DERSequence(descriptionItems);
+
+        // Generate 12 byte initialization vector
+        byte[] iv = new byte[12];
+        random.nextBytes(iv);
+
+        // Generate 256 bit AES key. This is the ephemeral key used to encrypt the secure key.
+        byte[] aesKeyBytes = new byte[32];
+        random.nextBytes(aesKeyBytes);
+
+        // Encrypt ephemeral keys
+        OAEPParameterSpec spec =
+                new OAEPParameterSpec(
+                        "SHA-256", "MGF1", MGF1ParameterSpec.SHA1, PSource.PSpecified.DEFAULT);
+        Cipher pkCipher = Cipher.getInstance("RSA/ECB/OAEPPadding");
+        if (correctWrappingRequired) {
+            pkCipher.init(Cipher.ENCRYPT_MODE, publicKey, spec);
+        } else {
+            // Use incorrect OAEPParameters while initializing cipher. By default, main digest and
+            // MGF1 digest are SHA-1 here.
+            pkCipher.init(Cipher.ENCRYPT_MODE, publicKey);
+        }
+        byte[] encryptedEphemeralKeys = pkCipher.doFinal(aesKeyBytes);
+
+        // Encrypt secure key
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        SecretKeySpec secretKeySpec = new SecretKeySpec(aesKeyBytes, "AES");
+        GCMParameterSpec gcmParameterSpec = new GCMParameterSpec(gcmTagSize, iv);
+        cipher.init(Cipher.ENCRYPT_MODE, secretKeySpec, gcmParameterSpec);
+        byte[] aad = wrappedKeyDescription.getEncoded();
+
+        cipher.updateAAD(aad);
+        byte[] encryptedSecureKey = cipher.doFinal(keyMaterial);
+        // Get GCM tag. Java puts the tag at the end of the ciphertext data :(
+        int len = encryptedSecureKey.length;
+        int tagSize = (gcmTagSize / 8);
+        byte[] tag = Arrays.copyOfRange(encryptedSecureKey, len - tagSize, len);
+
+        // Remove GCM tag from end of output
+        encryptedSecureKey = Arrays.copyOfRange(encryptedSecureKey, 0, len - tagSize);
+
+        // Build ASN.1 encoded sequence WrappedKeyWrapper
+        ASN1EncodableVector items = new ASN1EncodableVector();
+        items.add(new ASN1Integer(wrappedFormatVersion));
+        items.add(new DEROctetString(encryptedEphemeralKeys));
+        items.add(new DEROctetString(iv));
+        items.add(wrappedKeyDescription);
+        items.add(new DEROctetString(encryptedSecureKey));
+        items.add(new DEROctetString(tag));
+        return new DERSequence(items).getEncoded(ASN1Encoding.DER);
     }
 }

@@ -22,6 +22,9 @@
 
     <uses-permission android:name="android.permission.COMPONENT_CALLER_HELPER_PATH_PROVIDER_READ_PERMISSION" />
 
+    <!-- For ComponentCallerTest, to test forceUriPermissions which can only be enabled by system components, e.g. MediaProvider -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+
     <application>
         <uses-library android:name="android.test.runner" />
 
@@ -43,13 +46,18 @@
             android:launchMode="singleInstance"/>
 
         <activity android:name=".ShareIdentityTest$ActivityResultGetCurrentCallerShareIdentityTestActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density"
             android:exported="true" />
 
         <activity android:name=".ShareIdentityTest$ActivityResultOverloadCallerShareIdentityTestActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density"
             android:exported="true" />
 
         <activity android:name=".ShareIdentityTest$ActivitySetResultSameUidShareIdentityTestActivity"
             android:exported="true" />
+
+        <activity android:name=".ShareIdentityTest$StartForResultTrampolineActivity"
+            android:exported="false" />
 
         <receiver android:name=".ShareIdentityTest$ShareIdentityTestReceiver"
                   android:exported="true">

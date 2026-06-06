@@ -220,7 +220,14 @@ public class ResourceManagerMultiTest {
         return argsList;
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}_{2}_{3}")
+    /**
+     * Parameter Map:
+     * 0: mCodecName
+     * 1: mMimeType
+     * 2: mWidth
+     * 3: mHeight
+     */
+    @Parameterized.Parameters(name = "{0}_{1}_{2}_{3}")
     public static Collection<Object[]> input() {
         return getAllVideoCodecParameters();
     }

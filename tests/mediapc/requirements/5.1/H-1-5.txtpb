@@ -12,235 +12,320 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "5.1/H-1-5"
+group: GROUP_MEDIA
 name: "Video Transcoding Instances"
+abbreviated_spec: "Advertise max instances"
 description: "Video transcoding instances"
-test_configs: {
-  key: "720p"
-  value: {
-    description: "Tests running at 720p"
-    proto_field_number: 13
+specification:
+  "MUST advertise the maximum number of hardware video encoder and decoder "
+  "sessions that can be run concurrently in any codec combination via the "
+  "`CodecCapabilities.getMaxSupportedInstances()` and "
+  "`VideoCapabilities.getSupportedPerformancePoints()` methods."
+specs {
+  key: 10
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_10
+    required_values {
+      key: "concurrent_sessions"
+      value {
+        int_value: 2
+      }
+    }
+    required_values {
+      key: "resolution"
+      value {
+        int_value: 720
+      }
+    }
+    variant_specs {
+      key: "AV1"
+      value {
+        required_values {
+          key: "resolution"
+          value {
+            int_value: 720
+          }
+        }
+      }
+    }
+    variant_specs {
+      key: "VP9"
+      value {
+        required_values {
+          key: "resolution"
+          value {
+            int_value: 720
+          }
+        }
+      }
+    }
+    test_config_id: "720p"
   }
 }
-test_configs: {
-  key: "1080p"
-  value: {
-    description: "Tests running at 1080p"
-    proto_field_number: 14
+specs {
+  key: 20
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_20
+    required_values {
+      key: "concurrent_sessions"
+      value {
+        int_value: 4
+      }
+    }
+    required_values {
+      key: "resolution"
+      value {
+        int_value: 720
+      }
+    }
+    variant_specs {
+      key: "AV1"
+      value {
+        required_values {
+          key: "resolution"
+          value {
+            int_value: 720
+          }
+        }
+      }
+    }
+    variant_specs {
+      key: "VP9"
+      value {
+        required_values {
+          key: "resolution"
+          value {
+            int_value: 720
+          }
+        }
+      }
+    }
+    test_config_id: "720p"
   }
 }
-test_configs: {
-  key: "4k"
-  value: {
-    description: "Tests running at 4k"
-    proto_field_number: 15
+specs {
+  key: 30
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_30
+    required_values {
+      key: "concurrent_sessions"
+      value {
+        int_value: 6
+      }
+    }
+    required_values {
+      key: "resolution"
+      value {
+        int_value: 720
+      }
+    }
+    variant_specs {
+      key: "AV1"
+      value {
+        required_values {
+          key: "resolution"
+          value {
+            int_value: 720
+          }
+        }
+      }
+    }
+    variant_specs {
+      key: "VP9"
+      value {
+        required_values {
+          key: "resolution"
+          value {
+            int_value: 720
+          }
+        }
+      }
+    }
+    test_config_id: "720p"
   }
 }
-variants: {
-  key: "VP9"
-  value: {
-    description: "When one of the codecs is VP9, variant used in 720p tests"
+specs {
+  key: 31
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_31
+    required_values {
+      key: "concurrent_sessions"
+      value {
+        int_value: 6
+      }
+    }
+    required_values {
+      key: "resolution"
+      value {
+        int_value: 720
+      }
+    }
+    variant_specs {
+      key: "AV1"
+      value {
+        required_values {
+          key: "concurrent_sessions"
+          value {
+            int_value: 6
+          }
+        }
+        required_values {
+          key: "resolution"
+          value {
+            int_value: 720
+          }
+        }
+      }
+    }
+    variant_specs {
+      key: "VP9"
+      value {
+        required_values {
+          key: "concurrent_sessions"
+          value {
+            int_value: 2
+          }
+        }
+        required_values {
+          key: "resolution"
+          value {
+            int_value: 720
+          }
+        }
+      }
+    }
+    test_config_id: "720p"
   }
 }
-variants: {
-  key: "AV1"
-  value: {
-    description: "When one of the codecs is AV1, variant used in 720p tests"
+specs {
+  key: 33
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_33
+    required_values {
+      key: "concurrent_sessions"
+      value {
+        int_value: 6
+      }
+    }
+    required_values {
+      key: "resolution"
+      value {
+        int_value: 1080
+      }
+    }
+    test_config_id: "1080p"
   }
 }
-measurements: {
+specs {
+  key: 34
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_34
+    required_values {
+      key: "concurrent_sessions"
+      value {
+        int_value: 6
+      }
+    }
+    required_values {
+      key: "resolution"
+      value {
+        int_value: 2160
+      }
+    }
+    test_config_id: "4k"
+  }
+}
+specs {
+  key: 35
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_35
+    required_values {
+      key: "concurrent_sessions"
+      value {
+        int_value: 6
+      }
+    }
+    required_values {
+      key: "resolution"
+      value {
+        int_value: 2160
+      }
+    }
+    test_config_id: "4k"
+  }
+}
+specs {
+  key: 37
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_37
+    required_values {
+      key: "concurrent_sessions"
+      value {
+        int_value: 6
+      }
+    }
+    required_values {
+      key: "resolution"
+      value {
+        int_value: 2160
+      }
+    }
+    test_config_id: "4k"
+  }
+}
+measurements {
   key: "concurrent_sessions"
-  value: {
+  value {
     description: "The number of concurrent sessions"
     measurement_type: MEASUREMENT_TYPE_INT
     comparison: COMPARISON_GREATER_THAN_OR_EQUAL
     proto_field_number: 3
   }
 }
-measurements: {
+measurements {
   key: "resolution"
-  value: {
+  value {
     description: "The resolution the test was run at"
     measurement_type: MEASUREMENT_TYPE_INT
     comparison: COMPARISON_CONFIG
     proto_field_number: 4
   }
 }
-specs {
-  key: 30
+test_configs {
+  key: "1080p"
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_11
-    specification: "MUST advertise the maximum number of hardware video encoder and decoder sessions that can be run concurrently in any codec combination via the CodecCapabilities.getMaxSupportedInstances() and VideoCapabilities.getSupportedPerformancePoints() methods."
-    test_config_id: "720p"
-    required_values: {
-      key: "concurrent_sessions"
-      value {
-        int_value: 6
-      }
-    }
-    required_values: {
-      key: "resolution"
-      value {
-        int_value: 720
-      }
-    }
-    variant_specs: {
-      key: "VP9"
-      value: {
-        required_values: {
-          key: "resolution"
-          value {
-            int_value: 720
-          }
-        }
-      }
-    }
-    variant_specs: {
-      key: "AV1"
-      value: {
-        required_values: {
-          key: "resolution"
-          value {
-            int_value: 720
-          }
-        }
-      }
-    }
+    description: "Tests running at 1080p"
+    proto_field_number: 14
   }
 }
-specs {
-  key: 31
+test_configs {
+  key: "4k"
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_12
-    specification: "same"
-    test_config_id: "720p"
-    required_values: {
-      key: "concurrent_sessions"
-      value {
-        int_value: 6
-      }
-    }
-    required_values: {
-      key: "resolution"
-      value {
-        int_value: 720
-      }
-    }
-    variant_specs: {
-      key: "VP9"
-      value: {
-        required_values: {
-          key: "concurrent_sessions"
-          value {
-            int_value: 2
-          }
-        }
-        required_values: {
-          key: "resolution"
-          value {
-            int_value: 720
-          }
-        }
-      }
-    }
-    variant_specs: {
-      key: "AV1"
-      value: {
-        required_values: {
-          key: "concurrent_sessions"
-          value {
-            int_value: 6
-          }
-        }
-        required_values: {
-          key: "resolution"
-          value {
-            int_value: 720
-          }
-        }
-      }
-    }
+    description: "Tests running at 4k"
+    proto_field_number: 15
   }
 }
-specs {
-  key: 33
+test_configs {
+  key: "720p"
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_13
-    specification: "same"
-    test_config_id: "1080p"
-    required_values: {
-      key: "concurrent_sessions"
-      value {
-        int_value: 6
-      }
-    }
-    required_values: {
-      key: "resolution"
-      value {
-        int_value: 1080
-      }
-    }
+    description: "Tests running at 720p"
+    proto_field_number: 13
   }
 }
-specs {
-  key: 34
+variants {
+  key: "AV1"
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_14
-    specification: "same"
-    test_config_id: "4k"
-    required_values: {
-      key: "concurrent_sessions"
-      value {
-        int_value: 6
-      }
-    }
-    required_values: {
-      key: "resolution"
-      value {
-        int_value: 2160
-      }
-    }
+    description: "When one of the codecs is AV1, variant used in 720p tests"
   }
 }
-specs {
-  key: 35
+variants {
+  key: "VP9"
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification: "same"
-    test_config_id: "4k"
-    required_values: {
-      key: "concurrent_sessions"
-      value {
-        int_value: 6
-      }
-    }
-    required_values: {
-      key: "resolution"
-      value {
-        int_value: 2160
-      }
-    }
-  }
-}
-specs {
-  key: 37
-  value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification: "same"
-    test_config_id: "4k"
-    required_values: {
-      key: "concurrent_sessions"
-      value {
-        int_value: 6
-      }
-    }
-    required_values: {
-      key: "resolution"
-      value {
-        int_value: 2160
-      }
-    }
+    description: "When one of the codecs is VP9, variant used in 720p tests"
   }
 }

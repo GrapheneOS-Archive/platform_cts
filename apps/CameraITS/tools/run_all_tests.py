@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import concurrent.futures
 import glob
 import json
 import logging
@@ -31,6 +32,8 @@ import image_processing_utils
 import its_device_utils
 import its_session_utils
 import lighting_control_utils
+from mobly.controllers import android_device
+from mobly.snippet import errors as mobly_errors
 import numpy as np
 import yaml
 
@@ -41,8 +44,10 @@ TEST_KEY_TABLET = 'tablet'
 TEST_KEY_SENSOR_FUSION = 'sensor_fusion'
 TEST_KEY_GEN2 = 'gen2'
 PLACEHOLDER_DEVICE_TEXT = '<device-id>'
+PLACEHOLDER_TABLET_TEXT = '<tablet-id>'
 ACTIVITY_START_WAIT = 1.5  # seconds
 MERGE_RESULTS_TIMEOUT = 3600  # seconds
+_RESULTSTORE_UPLOAD_TIMEOUT = 300  # seconds
 
 NUM_TRIES = 2
 RESULT_PASS = 'PASS'
@@ -50,6 +55,7 @@ RESULT_FAIL = 'FAIL'
 RESULT_NOT_EXECUTED = 'NOT_EXECUTED'
 RESULT_KEY = 'result'
 METRICS_KEY = 'mpc_metrics'
+FOLDED_STATE_KEY = 'folded_state'
 PERFORMANCE_KEY = 'performance_metrics'
 FEATURE_QUERY_KEY = 'feature_query_proto'
 FEATURE_QUERY_PATH_KEY = 'feature_query_proto_path'
@@ -81,12 +87,11 @@ _PROPERTIES_TO_MATCH = (
 _TABLET_SCENES = (
     'scene0', 'scene1_1', 'scene1_2', 'scene1_3', 'scene2_a', 'scene2_b',
     'scene2_c', 'scene2_d', 'scene2_e', 'scene2_f', 'scene2_g', 'scene3',
-    'scene4', 'scene6', 'scene7', 'scene8', 'scene9',
+    'scene4', 'scene6', 'scene8', 'scene9', 'scene_wide_gamut',
     os.path.join('scene_extensions', 'scene_hdr'),
     os.path.join('scene_extensions', 'scene_low_light'),
     os.path.join('scene_tele', 'scene6_tele'),
     os.path.join('scene_tele', 'scene7_tele'),
-    'scene_video',
 )
 
 # Scenes that use the 'sensor_fusion' test rig
@@ -102,6 +107,9 @@ _SENSOR_FUSION_RIG_SCENES = (
 
 # Scenes that have to be run manually regardless of configuration
 _MANUAL_SCENES = ('scene5',)
+
+# Scenes that uses wide gamut images
+_SCENES_WIDE_GAMUT = ('scene_wide_gamut',)
 
 # Scene extensions
 _EXTENSIONS_SCENES = (
@@ -154,8 +162,6 @@ _SCENE_REQ = types.MappingProxyType({
               'for more details',
     'scene6': 'A grid of ArUco markers on a white background. '
               'See tests/scene6/scene6.png',
-    'scene7': 'The picture with 4 different colors, slanted edge and'
-              '4 ArUco markers. See tests/scene7/scene7.png',
     'scene8': 'The picture with 4 faces in 4 different colors overlay.'
               'See tests/scene8/scene8.png',
     'scene9': 'A scene with high entropy consisting of random size and colored '
@@ -176,8 +182,8 @@ _SCENE_REQ = types.MappingProxyType({
         'See tests/scene_tele/scene6_tele/scene6_tele.png'
     ),
     os.path.join('scene_tele', 'scene7_tele'): (
-        'Identical to scene7, but for tele cameras. '
-        'See tests/scene_tele/scene7_tele/scene7_tele.png'
+        'The picture with 4 different colors, slanted edge and'
+        '4 ArUco markers. See tests/scene_tele/scene7_tele/scene7_tele.png'
     ),
     'sensor_fusion': 'A checkerboard pattern for phone to rotate in front of '
                      'in tests/sensor_fusion/checkerboard.pdf\n'
@@ -187,14 +193,14 @@ _SCENE_REQ = types.MappingProxyType({
     'feature_combination': 'The same scene as sensor_fusion, '
                            'separated for easier testing.',
     'scene_flash': 'A checkerboard pattern chart with lights off.',
-    'scene_video': 'A tablet displayed scene with a series of circles moving '
-                   'at different simulated frame rates. '
-                   'See tests/scene_video/scene_video.mp4',
     'scene_ip': 'A chart with features such as QR code, color checker chart, '
                 'dead leaf patch, dynamic range chart used to analyze metrics '
                 'such as brightness, sharpness, color accuracy.',
     'scene_gen2_chart': 'Same as scene_ip, '
-                        'but does not include image parity tests.'
+                        'but does not include image parity tests.',
+    'scene_wide_gamut': 'The picture with 4 different colors, slanted edge and'
+                        '4 ArUco markers. '
+                        'See tests/scene_wide_gamut/scene_wide_gamut.jpg'
 })
 
 # Made mutable to allow for test augmentation based on first API level
@@ -234,9 +240,6 @@ SUB_CAMERA_TESTS = {
     'scene_tele/scene7_tele': (
         'test_multi_camera_switch_tele',
     ),
-    'scene_video': (
-        'test_preview_frame_drop',
-    ),
     'sensor_fusion': (
         'test_sensor_fusion',
     ),
@@ -255,11 +258,12 @@ _EXTENSION_NAMES = (
     'hdr',
     'low_light',
 )
-
 _DST_SCENE_DIR = '/sdcard/Download/'
 _DST_ROOT_DIR = '/sdcard/'
 _SUB_CAMERA_LEVELS = 2
 MOBLY_TEST_SUMMARY_TXT_FILE = 'test_mobly_summary.txt'
+TEST_TIMES_DECIMAL_PLACES = 2
+TEST_TIMES_TXT_FILE = 'test_times.txt'
 
 
 def report_result(device_id, camera_id, tablet_name, results):
@@ -272,8 +276,57 @@ def report_result(device_id, camera_id, tablet_name, results):
    results: a dictionary contains all ITS scenes as key and result/summary of
             current ITS run. See test_report_result unit test for an example.
   """
+
+  results_sensor_fusion = {}
+  results_other = {}
+
+  for scene, result in results.items():
+    # This must match the scene list in SensorFusionTestActivity.java
+    if scene.startswith("feature_combination") or scene.startswith("sensor_fusion"):
+      results_sensor_fusion[scene] = result
+    else:
+      results_other[scene] = result
+
+  has_executed_sensor_fusion = any(
+      r[RESULT_KEY] != RESULT_NOT_EXECUTED for r in results_sensor_fusion.values()
+  )
+  has_executed_other = any(
+      r[RESULT_KEY] != RESULT_NOT_EXECUTED for r in results_other.values()
+  )
+
+  # Process the activity that had no executed tests first, to ensure the
+  # activity with executed tests remains visible at the end.
+  if has_executed_sensor_fusion and not has_executed_other:
+    if results_other:
+      report_result_subset(device_id, camera_id, tablet_name,
+                           results_other, its_device_utils.ITS_TEST_ACTIVITY)
+    if results_sensor_fusion:
+      report_result_subset(device_id, camera_id,
+                           tablet_name, results_sensor_fusion,
+                           its_device_utils.ITS_SENSOR_FUSION_ACTIVITY)
+  else:
+    if results_sensor_fusion:
+      report_result_subset(device_id, camera_id,
+                           tablet_name, results_sensor_fusion,
+                           its_device_utils.ITS_SENSOR_FUSION_ACTIVITY)
+    if results_other:
+      report_result_subset(device_id, camera_id, tablet_name,
+                           results_other, its_device_utils.ITS_TEST_ACTIVITY)
+
+def report_result_subset(device_id, camera_id, tablet_name, results, activity_name):
+  """Sends a pass/fail result to the device, via an intent.
+
+  Args:
+   device_id: The ID string of the device to report the results to.
+   camera_id: The ID string of the camera for which to report pass/fail.
+   tablet_name: The tablet name to identify model and build.
+   results: a dictionary contains all ITS scenes as key and result/summary of
+            current ITS run. See test_report_result unit test for an example.
+   activity_name: The name of the activity corresponding to the results
+  """
+
   adb = f'adb -s {device_id}'
-  its_device_utils.start_its_test_activity(device_id)
+  its_device_utils.start_its_test_activity_with_name(device_id, activity_name)
   time.sleep(ACTIVITY_START_WAIT)
 
   # Validate/process results argument
@@ -466,7 +519,8 @@ def get_device_serial_number(device, config_file_contents):
     device: String device label as specified in config file.dut/tablet
     config_file_contents: dict read from config.yml file
   """
-
+  tablet_device_id = None
+  dut_device_id = None
   for _, j in config_file_contents.items():
     for datadict in j:
       android_device_contents = datadict.get('Controllers')
@@ -617,6 +671,8 @@ def get_config_file_contents_for_scenes(config_file_contents, scenes):
   )
   requested_tablet_scenes = (
       set(scenes).intersection(set(_TABLET_SCENES)) or
+      set(scenes).intersection(set(['scene_extensions'])) or
+      set(scenes).intersection(set(['scene_tele'])) or
       scenes == ['<scene-name>'] or not scenes
   )
   testbed_index = None
@@ -670,6 +726,35 @@ def get_config_file_contents_for_scenes(config_file_contents, scenes):
   }
 
 
+def _upload_results_to_resultstore(scene, artifacts_path, output_logs_path):
+  """Upload results to ResultStore.
+
+  Args:
+    scene: Name of the scene being uploaded.
+    artifacts_path: Path to the artifacts directory.
+    output_logs_path: Path to the camera's mobly output logs directory.
+  Returns:
+    A tuple of (scene, url, output_logs_path).
+  """
+  url = 'Link not found'
+  try:
+    result = subprocess.run(
+        f'results_uploader {artifacts_path}', check=True, shell=True,
+        capture_output=True, text=True
+    )
+    logging.info('Uploaded results at %s to ResultStore.', artifacts_path)
+    match = re.search(r'(https://btx\.cloud\.google\.com/\S+)', result.stdout)
+    if match:
+      url = match.group(1)
+  except subprocess.CalledProcessError as e:
+    logging.error('Failed to upload results to ResultStore: %s', e)
+  except FileNotFoundError as e:
+    logging.error('Failed to upload results to ResultStore. '
+                  'Please check if results_uploader is in PATH. %s', e)
+
+  return scene, url, output_logs_path
+
+
 def main():
   """Run all the Camera ITS automated tests.
 
@@ -695,6 +780,8 @@ def main():
   camera_id_combos = []
   testbed_index = None
   num_testbeds = None
+  upload_futures = []
+  executor = concurrent.futures.ThreadPoolExecutor()
 
   # Override camera, scenes and testbed with cmd line values if available
   for s in list(sys.argv[1:]):
@@ -748,12 +835,22 @@ def main():
   # Get test parameters from config file
   test_params_content = get_test_params(config_file_contents)
   if not camera_id_combos:
-    camera_id_combos = str(test_params_content['camera']).split(',')
+    camera_id_combos = str(test_params_content.get('camera', '')).split(',')
+
+  if (not camera_id_combos or '<camera-id>' in camera_id_combos or
+      '' in camera_id_combos or 'None' in camera_id_combos):
+    raise ValueError('camera_id not specified. Please provide camera_id '
+                     'either via command line or in config.yml.')
+
   if not scenes:
     scenes = str(test_params_content['scene']).split(',')
     scenes = [_INT_STR_DICT.get(n, n) for n in scenes]  # recover '1_1' & '1_2'
 
   device_id = get_device_serial_number('dut', config_file_contents)
+  if not device_id or device_id == PLACEHOLDER_DEVICE_TEXT:
+    raise ValueError('dut device_id not specified. Please provide serial number '
+                     'in config.yml.')
+
   # Enable external storage on DUT to send summary report to CtsVerifier.apk
   enable_external_storage(device_id)
 
@@ -779,6 +876,9 @@ def main():
   logging.info('Saving %s output files to: %s', config_file_test_key, topdir)
   if TEST_KEY_TABLET in config_file_test_key:
     tablet_id = get_device_serial_number('tablet', config_file_contents)
+    if not tablet_id or tablet_id == PLACEHOLDER_TABLET_TEXT:
+      raise ValueError('tablet_id not specified. Please provide serial number '
+                       'of tablet in config.yml.')
     tablet_name_cmd = f'adb -s {tablet_id} shell getprop ro.product.device'
     raw_output = subprocess.check_output(
         tablet_name_cmd, stderr=subprocess.STDOUT, shell=True)
@@ -835,6 +935,7 @@ def main():
   for camera_id in camera_id_combos:
     test_params_content['camera'] = camera_id
     results = {}
+    test_times = {}
     unav_cameras = []
     # Get the list of unavailable cameras in current device state.
     # These camera_ids should not be tested in current device state.
@@ -894,6 +995,8 @@ def main():
         possible_scenes = _SCENE_GEN2_CHART
       elif 'gen2_scenes' in scenes:
         possible_scenes = _GEN2_RIG_SCENES
+      elif 'scene_wide_gamut' in scenes:
+        possible_scenes = _SCENES_WIDE_GAMUT
       else:
         possible_scenes = _TABLET_SCENES if auto_scene_switch else _ALL_SCENES
     if ('<scene-name>' in scenes or 'checkerboard' in scenes or
@@ -937,6 +1040,10 @@ def main():
         if not device_folded:
           raise AssertionError('Device should be folded during'
                                ' testing scenes with suffix "folded"')
+      if testing_folded_front_camera:
+        results[s][FOLDED_STATE_KEY] = 'folded'
+      else:
+        results[s][FOLDED_STATE_KEY] = 'unfolded'
 
     # A subdir in topdir will be created for each camera_id. All scene test
     # output logs for each camera id will be stored in this subdir.
@@ -953,6 +1060,9 @@ def main():
       results[s][PERFORMANCE_KEY] = []
       results[s][FEATURE_QUERY_KEY] = []
       results[s][FEATURE_QUERY_PATH_KEY] = []
+      requested_upload = (
+          test_params_content.get('resultstore_upload') == 'True'
+      )
 
       # unit is millisecond for execution time record in CtsVerifier
       scene_start_time = int(round(time.time() * 1000))
@@ -1009,9 +1119,27 @@ def main():
       # Run tests for scene
       logging.info('Running tests for %s with camera %s',
                    testing_scene, camera_id)
+      # Click on the Camera ITS app icon to bring it to foreground
+      # This is needed for aggregating test results in CtsVerifier
+      # Wrapped in try-except with retry to handle flaky RPC timeouts.
+      for setup_try in range(NUM_TRIES):
+        try:
+          dut = android_device.AndroidDevice(device_id)
+          its_device_utils.click_on_app_icon(dut, mobly_output_logs_path, testing_scene)
+          break
+        except (mobly_errors.Error, Exception) as e:
+          logging.warning('Try %d/%d: Failed to click on app icon: %s',
+                          setup_try + 1, NUM_TRIES, e)
+          if setup_try == NUM_TRIES - 1:
+            logging.error('Failed to click on app icon after %d tries. '
+                          'Continuing anyway...', NUM_TRIES)
+          else:
+            time.sleep(ACTIVITY_START_WAIT)
+
       num_pass = 0
       num_skip = 0
       num_not_mandated_fail = 0
+      num_marginal_passing = 0
       num_fail = 0
       for test in scene_test_list:
         # Handle repeated test
@@ -1039,6 +1167,9 @@ def main():
           with output.stdout, open(
               os.path.join(topdir, MOBLY_TEST_SUMMARY_TXT_FILE), 'wb'
           ) as file:
+            if not output.stdout:
+              logging.info('No output from test')
+              continue
             for line in iter(output.stdout.readline, b''):
               out = line.decode('utf-8').strip()
               if '<ENTER>' in out: print(out)
@@ -1051,6 +1182,7 @@ def main():
             test_code = output.returncode
             test_skipped = False
             test_not_yet_mandated = False
+            test_marginal_passing = False
             test_mpc_req = ''
             perf_test_metrics = ''
             hdr_mpc_req = ''
@@ -1104,6 +1236,21 @@ def main():
                 # each test can add multiple metrics
                 results[s][PERFORMANCE_KEY].append(perf_test_metrics)
 
+            # Parse test_log.DEBUG for execution time
+            if root_output_path:
+              test_log_path = os.path.join(root_output_path, 'test_log.DEBUG')
+              if os.path.exists(test_log_path):
+                with open(test_log_path, 'r') as log_file:
+                  log_content = log_file.read()
+                  time_match = re.search(
+                      r'Total time elapsed ([\d\.]+)s', log_content)
+                  if time_match:
+                    elapsed_time = float(time_match.group(1))
+                    if s not in test_times:
+                      test_times[s] = {}
+                    test_times[s][test] = round(
+                        elapsed_time, TEST_TIMES_DECIMAL_PLACES)
+
             if 'Test skipped' in content:
               return_string = 'SKIP '
               num_skip += 1
@@ -1116,7 +1263,14 @@ def main():
               test_not_yet_mandated = True
               break
 
-            if test_code == 0 and not test_skipped:
+            if its_session_utils.MARGINAL_PASSING_MESSAGE in content:
+              return_string = 'PASS*'
+              num_marginal_passing += 1
+              test_marginal_passing = True
+              break
+
+            if (test_code == 0 and not test_skipped and
+                not test_marginal_passing):
               return_string = 'PASS '
               num_pass += 1
               break
@@ -1151,6 +1305,8 @@ def main():
             not testing_flash_with_controller):
           print('Turn lights ON in rig and press <ENTER> to continue.')
 
+      if s in test_times:
+        print(f'{s} test time: {sum(test_times[s].values())}')
       # unit is millisecond for execution time record in CtsVerifier
       scene_end_time = int(round(time.time() * 1000))
       skip_string = ''
@@ -1170,6 +1326,10 @@ def main():
         logging.info('(*) %s not_yet_mandated tests failed',
                      num_not_mandated_fail)
 
+      if num_marginal_passing > 0:
+        logging.info('(*) Number of tests marginally passing: %s ',
+                     num_marginal_passing)
+
       tot_pass += num_pass
       logging.info('scene tests: %s, Total tests passed: %s', tot_tests,
                    tot_pass)
@@ -1184,12 +1344,41 @@ def main():
         results[s][SUMMARY_KEY] = scene_test_summary_path
         results[s][TIME_KEY_START] = scene_start_time
         results[s][TIME_KEY_END] = scene_end_time
+        if requested_upload:
+          logging.info('Uploading results to ResultStore for %s', s)
+          future = executor.submit(
+              _upload_results_to_resultstore,
+              s,
+              mobly_scene_output_logs_path,
+              mobly_output_logs_path
+          )
+          upload_futures.append(future)
       else:
         logging.info('%s compatibility score: 0/100\n')
 
       # Delete temporary yml file after scene run.
       new_yaml_file_path = os.path.join(YAML_FILE_DIR, new_yml_file_name)
       os.remove(new_yaml_file_path)
+
+    # Write test times summary
+    test_times_path = os.path.join(mobly_output_logs_path, TEST_TIMES_TXT_FILE)
+    with open(test_times_path, 'w') as f:
+      grand_total = 0.0
+      scenes_executed = []
+      for scene, tests in test_times.items():
+        scenes_executed.append(scene)
+        f.write(f'{scene}:\n')
+        scene_total = 0.0
+        for test_file, elapsed in tests.items():
+          f.write(f'{test_file}: {elapsed} seconds\n')
+          scene_total += elapsed
+        f.write(f'{scene} took {scene_total} seconds\n\n')
+        grand_total += scene_total
+
+      scenes_str = ', '.join(scenes_executed)
+      f.write(f'{scenes_str} took {grand_total} seconds\n')
+    print(f'All scenes took {grand_total} seconds\n')
+
     # Log results per camera
     if num_testbeds is None or testbed_index == _MAIN_TESTBED:
       logging.info('Reporting camera %s ITS results to CtsVerifier', camera_id)
@@ -1209,7 +1398,9 @@ def main():
   lighting_cntl = test_params_content.get('lighting_cntl', 'None')
   lighting_ch = test_params_content.get('lighting_ch', 'None')
   if lighting_cntl == gen2_rig_controller_utils.DEFAULT_GEN2_LIGHTS_NAME:
-    lights_port = gen2_rig_controller_utils.find_serial_port(lighting_cntl)
+    lights_port = gen2_rig_controller_utils.find_serial_port(
+        lighting_cntl, port=test_params_content.get('lights_port')
+    )
     if lights_port:
       lights_port.close()
   else:
@@ -1254,6 +1445,28 @@ def main():
     else:
       with open(f'testbed_{testbed_index}_completed.tmp', 'w') as _:
         pass
+
+  if upload_futures:
+    print('Waiting for background ResultStore uploads to complete...')
+    done, not_done = concurrent.futures.wait(
+        upload_futures, timeout=_RESULTSTORE_UPLOAD_TIMEOUT
+    )
+    for future in done:
+      try:
+        scene, url, path = future.result()
+        with open(os.path.join(path, 'resultstore_links.txt'), 'a') as f:
+          f.write(f'{scene}: {url}\n')
+      except concurrent.futures.CancelledError as e:
+        print(f'Upload task was cancelled: {e}')
+      except OSError as e:
+        print(f'Failed to write resultstore link to file: {e}')
+
+    if not_done:
+      print(
+          f'Timeout of {_RESULTSTORE_UPLOAD_TIMEOUT} seconds reached while '
+          'waiting for background uploads.'
+      )
+  executor.shutdown(wait=False)
 
 if __name__ == '__main__':
   main()

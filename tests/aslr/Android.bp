@@ -29,10 +29,6 @@ cc_test {
         },
     },
     srcs: ["src/AslrMallocTest.cpp"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     shared_libs: [
         "libbase",
         "libutils",
@@ -43,5 +39,6 @@ cc_test {
     test_suites: [
         "cts",
         "general-tests",
+        "cts-sdv",
     ],
 }

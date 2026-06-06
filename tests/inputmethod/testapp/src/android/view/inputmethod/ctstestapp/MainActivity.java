@@ -25,7 +25,6 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -39,6 +38,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
@@ -53,33 +53,20 @@ public final class MainActivity extends Activity {
     private BroadcastReceiver mBroadcastReceiver;
 
     @Nullable
-    private String getStringIntentExtra(String key) {
-        if (getPackageManager().isInstantApp()) {
-            final Uri uri = getIntent().getData();
-            if (uri == null || !uri.isHierarchical()) {
-                return null;
-            }
-            return uri.getQueryParameter(key);
-        }
+    private String getStringIntentExtra(@NonNull String key) {
         return getIntent().getStringExtra(key);
     }
 
-    private Integer getIntegerIntentExtra(String key) {
-        String value = getIntent().getStringExtra(key);
+    @Nullable
+    private Integer getIntegerIntentExtra(@NonNull String key) {
+        String value = getStringIntentExtra(key);
         if (value != null) {
             return Integer.parseInt(value);
         }
         return null;
     }
 
-    private boolean getBooleanIntentExtra(String key) {
-        if (getPackageManager().isInstantApp()) {
-            final Uri uri = getIntent().getData();
-            if (uri == null || !uri.isHierarchical()) {
-                return false;
-            }
-            return uri.getBooleanQueryParameter(key, false);
-        }
+    private boolean getBooleanIntentExtra(@NonNull String key) {
         return getIntent().getBooleanExtra(key, false) || "true".equals(
                 getIntent().getStringExtra(key));
     }
@@ -171,6 +158,10 @@ public final class MainActivity extends Activity {
 
                 if (extras.containsKey(MockTestActivityUtil.EXTRA_SHOW_SOFT_INPUT)) {
                     getSystemService(InputMethodManager.class).showSoftInput(mEditor, 0);
+                }
+
+                if (extras.containsKey(MockTestActivityUtil.EXTRA_FINISH)) {
+                    mHandler.postDelayed(() -> finish(), 100);
                 }
 
                 if (extras.getBoolean(MockTestActivityUtil.EXTRA_DISMISS_DIALOG, false)) {

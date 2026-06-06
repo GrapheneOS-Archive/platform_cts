@@ -56,6 +56,7 @@ import android.content.ServiceConnection;
 import android.content.flags.Flags;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
+import android.net.Uri;
 import android.os.Binder;
 import android.os.Bundle;
 import android.os.Handler;
@@ -86,6 +87,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.android.compatibility.common.util.DeviceConfigStateHelper;
 import com.android.compatibility.common.util.IBinderParcelable;
 import com.android.compatibility.common.util.SystemUtil;
+import com.android.server.am.UidTransitionPolicy;
 import com.android.server.am.nano.ActivityManagerServiceDumpProcessesProto;
 import com.android.server.am.nano.ProcessRecordProto;
 
@@ -101,12 +103,17 @@ import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Presubmit
 @RunWith(AndroidJUnit4.class)
@@ -122,6 +129,7 @@ public final class ServiceTest {
     private static final int STATE_UNBIND_ONLY = 6;
     private static final int STATE_STOP_SELF_SUCCESS_UNBIND = 6;
     private static final int DELAY = 5000;
+    private static final int BIND_ISOLATED_SERVICE_TIMEOUT_MINUTES = 1;
     private static final String EXIST_CONN_TO_RECEIVE_SERVICE =
             "existing connection to receive service";
     private static final String EXIST_CONN_TO_LOSE_SERVICE = "existing connection to lose service";
@@ -1726,6 +1734,86 @@ public final class ServiceTest {
         }
     }
 
+    private boolean kernelIsAtLeast(int major, int minor) {
+        String osVersion = System.getProperty("os.version");
+        if (osVersion == null) {
+            return false;
+        }
+        Matcher m = Pattern.compile("^(\\d+)\\.(\\d+)").matcher(osVersion);
+        if (m.find()) {
+            try {
+                int kMajor = Integer.parseInt(m.group(1));
+                int kMinor = Integer.parseInt(m.group(2));
+                return kMajor > major || (kMajor == major && kMinor >= minor);
+            } catch (NumberFormatException e) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /** Verify that many isolated services can be bound concurrently. */
+    @MediumTest
+    @Test
+    @RequiresFlagsEnabled(com.android.server.am.Flags.FLAG_USE_SAFESETID_UID_POLICY2)
+    public void testBindIsolatedServiceLimit() throws Exception {
+        // The safesetid policy file will only exist if the kernel was built with
+        // CONFIG_SECURITY_SAFESETID enabled. Currently only 6.18 kernels are
+        // guaranteed to have safesetid enabled.
+        // TODO(b:489238026) Remove this gate
+        if (!kernelIsAtLeast(6, 18)) {
+            Log.w(TAG, "Safesetid not enabled in the kernel. Skipping safesetid checks.");
+            return;
+        }
+
+        assumeTrue("Uid Transition Policy should be enabled", UidTransitionPolicy.isEnabled());
+        final int maxServiceCount = 200;
+        final CountDownLatch latch = new CountDownLatch(maxServiceCount);
+        final List<ServiceConnection> connections = new ArrayList<>();
+        final Set<IBinder> binders = Collections.synchronizedSet(new HashSet<>());
+
+        try {
+            for (int i = 0; i < maxServiceCount; i++) {
+                Intent intent = new Intent(mContext, IsolatedService.class);
+                // Use different data to ensure each binding is unique.
+                intent.setData(Uri.parse("test://" + i));
+
+                ServiceConnection connection =
+                        new ServiceConnection() {
+                            @Override
+                            public void onServiceConnected(ComponentName name, IBinder service) {
+                                binders.add(service);
+                                latch.countDown();
+                            }
+
+                            @Override
+                            public void onServiceDisconnected(ComponentName name) {}
+                        };
+                if (!mContext.bindIsolatedService(
+                        intent,
+                        Context.BIND_AUTO_CREATE,
+                        "test_instance" + i,
+                        mContextMainExecutor,
+                        connection)) {
+                    assertWithMessage("Failed to bind to service #" + i).fail();
+                }
+                connections.add(connection);
+            }
+
+            if (!latch.await(BIND_ISOLATED_SERVICE_TIMEOUT_MINUTES, TimeUnit.MINUTES)) {
+                assertWithMessage("Timeout waiting for services to connect").fail();
+            }
+
+            assertWithMessage("Expected to be connected to " + maxServiceCount + " unique services")
+                    .that(binders.size())
+                    .isEqualTo(maxServiceCount);
+        } finally {
+            for (ServiceConnection connection : connections) {
+                mContext.unbindService(connection);
+            }
+        }
+    }
+
     @MediumTest
     @Test
     public void testOnCreateCalledOnce_bindService() {
@@ -2627,6 +2715,166 @@ public final class ServiceTest {
         } catch (IllegalArgumentException e) {
             // expected
         }
+    }
+
+    /** Test rebindService(). */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_UPDATE_SERVICE_BINDINGS)
+    public void testRebindService() throws Exception {
+        long flags = Context.BIND_AUTO_CREATE | Context.BIND_WAIVE_PRIORITY;
+        final CountDownLatch latch = new CountDownLatch(1);
+        final LatchedConnection conn = new LatchedConnection(latch);
+        try {
+            assertThat(
+                            mContext.bindService(
+                                    mLocalService, conn, Context.BindServiceFlags.of(flags)))
+                    .isTrue();
+            assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
+
+            // BIND_IMPORTANT can be added.
+            // BIND_WAIVE_PRIORITY can be removed.
+            flags = Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT;
+            mContext.rebindService(conn, Context.BindServiceFlags.of(flags));
+
+            assertThat(findServiceFlags(flags)).isTrue();
+        } finally {
+            mContext.unbindService(conn);
+        }
+    }
+
+    /** Test rebindService() with invalid updated flags. */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_UPDATE_SERVICE_BINDINGS)
+    public void testRebindService_invalidFlags() throws Exception {
+        long flags = Context.BIND_AUTO_CREATE | Context.BIND_WAIVE_PRIORITY;
+        final CountDownLatch latch = new CountDownLatch(1);
+        final LatchedConnection conn = new LatchedConnection(latch);
+        try {
+            assertThat(
+                            mContext.bindService(
+                                    mLocalService, conn, Context.BindServiceFlags.of(flags)))
+                    .isTrue();
+            assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
+
+            // BIND_IMPORTANT can be added.
+            // BIND_WAIVE_PRIORITY can be removed.
+            // BIND_SHARED_ISOLATED_PROCESS cannot be added.
+            // BIND_AUTO_CREATE cannot be removed.
+            flags = Context.BIND_SHARED_ISOLATED_PROCESS | Context.BIND_IMPORTANT;
+            try {
+                mContext.rebindService(conn, Context.BindServiceFlags.of(flags));
+                assertWithMessage("No exception thrown on invalid flags").fail();
+            } catch (IllegalArgumentException e) {
+                // expected
+            }
+        } finally {
+            mContext.unbindService(conn);
+        }
+    }
+
+    /** Test getUpdateableFlags to validate no illegal updateable flags(). */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_UPDATE_SERVICE_BINDINGS)
+    public void testGetUpdateableFlags() throws Exception {
+        final Context.BindServiceFlags updateableFlags = mContext.getUpdateableFlags();
+        long expectedFlags =
+                Context.BIND_NOT_FOREGROUND
+                        | Context.BIND_ALLOW_OOM_MANAGEMENT
+                        | Context.BIND_WAIVE_PRIORITY
+                        | Context.BIND_IMPORTANT
+                        | Context.BIND_ADJUST_WITH_ACTIVITY
+                        | Context.BIND_NOT_PERCEPTIBLE;
+
+        assertThat(updateableFlags.getValue()).isEqualTo(expectedFlags);
+    }
+
+    /** Test UpdateBindingParams's getters when initialized as a rebind request. */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_UPDATE_SERVICE_BINDINGS)
+    public void testUpdateBindingParams_gettersAsRebindRequest() {
+        final LatchedConnection conn = new LatchedConnection(new CountDownLatch(1));
+        final long testFlags = Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT;
+        final Context.BindServiceFlags bindFlags = Context.BindServiceFlags.of(testFlags);
+
+        Context.UpdateBindingParams params =
+                new Context.UpdateBindingParams.Builder(conn, bindFlags).build();
+
+        assertThat(params.getConnection()).isEqualTo(conn);
+        assertThat(params.getFlags()).isNotNull();
+        assertThat(params.getFlags().getValue()).isEqualTo(testFlags);
+        assertThat(params.isRebind()).isTrue();
+        assertThat(params.isUnbind()).isFalse();
+    }
+
+    /** Test UpdateBindingParams's getters when initialized as an unbind request. */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_UPDATE_SERVICE_BINDINGS)
+    public void testUpdateBindingParams_gettersAsUnbindRequest() {
+        final LatchedConnection conn = new LatchedConnection(new CountDownLatch(1));
+
+        Context.UpdateBindingParams params = new Context.UpdateBindingParams.Builder(conn).build();
+
+        assertThat(params.getConnection()).isEqualTo(conn);
+        assertThat(params.getFlags()).isNull();
+        assertThat(params.isRebind()).isFalse();
+        assertThat(params.isUnbind()).isTrue();
+    }
+
+    /** Test UpdateBindingParams's getters after changing between rebind and unbind request. */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_UPDATE_SERVICE_BINDINGS)
+    public void testUpdateBindingParams_changingFromRebindToUnbindRequest() {
+        final LatchedConnection conn = new LatchedConnection(new CountDownLatch(1));
+        final long testFlags = Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT;
+        final Context.BindServiceFlags bindFlags = Context.BindServiceFlags.of(testFlags);
+
+        Context.UpdateBindingParams params =
+                new Context.UpdateBindingParams.Builder(conn, bindFlags).build();
+
+        assertThat(params.getConnection()).isEqualTo(conn);
+        assertThat(params.getFlags()).isNotNull();
+        assertThat(params.getFlags().getValue()).isEqualTo(testFlags);
+        assertThat(params.isRebind()).isTrue();
+        assertThat(params.isUnbind()).isFalse();
+
+        params.setUnbind();
+        assertThat(params.getFlags()).isNull();
+        assertThat(params.isRebind()).isFalse();
+        assertThat(params.isUnbind()).isTrue();
+
+        params.setRebind(bindFlags);
+        assertThat(params.getFlags()).isNotNull();
+        assertThat(params.getFlags().getValue()).isEqualTo(testFlags);
+        assertThat(params.isRebind()).isTrue();
+        assertThat(params.isUnbind()).isFalse();
+    }
+
+    /** Test that building multiple times from the same builder yields consistent results. */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_UPDATE_SERVICE_BINDINGS)
+    public void testUpdateBindingParamsBuilder_multipleBuilds() {
+        final LatchedConnection conn = new LatchedConnection(new CountDownLatch(1));
+        final long testFlags = Context.BIND_WAIVE_PRIORITY;
+        final Context.BindServiceFlags bindFlags = Context.BindServiceFlags.of(testFlags);
+
+        Context.UpdateBindingParams.Builder builder =
+                new Context.UpdateBindingParams.Builder(conn, bindFlags);
+
+        Context.UpdateBindingParams params1 = builder.build();
+        assertThat(params1.getConnection()).isEqualTo(conn);
+        assertThat(params1.getFlags()).isNotNull();
+        assertThat(params1.getFlags().getValue()).isEqualTo(testFlags);
+        assertThat(params1.isRebind()).isTrue();
+        assertThat(params1.isUnbind()).isFalse();
+
+        Context.UpdateBindingParams params2 = builder.build();
+        assertThat(params2.getConnection()).isEqualTo(conn);
+        assertThat(params2.getFlags()).isNotNull();
+        assertThat(params2.getFlags().getValue()).isEqualTo(testFlags);
+        assertThat(params2.isRebind()).isTrue();
+        assertThat(params2.isUnbind()).isFalse();
+
+        assertThat(params1).isNotSameInstanceAs(params2);
     }
 
     @Test

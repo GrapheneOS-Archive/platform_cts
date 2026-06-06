@@ -16,17 +16,33 @@
 
 package android.location.cts.gnss;
 
+import static android.location.flags.Flags.FLAG_ENABLE_PUBLIC_SATELLITE_PVT_API;
+
+import static org.junit.Assert.assertNotNull;
+
+import android.content.Context;
+import android.location.GnssCapabilities;
 import android.location.GnssMeasurement;
 import android.location.GnssMeasurementsEvent;
-import android.location.cts.common.GnssTestCase;
 import android.location.cts.common.SoftAssert;
 import android.location.cts.common.TestGnssMeasurementListener;
 import android.location.cts.common.TestGnssStatusCallback;
 import android.location.cts.common.TestLocationListener;
 import android.location.cts.common.TestLocationManager;
 import android.location.cts.common.TestMeasurementUtil;
-import android.platform.test.annotations.AppModeNonSdkSandbox;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
+
+import androidx.test.core.app.ApplicationProvider;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.junit.runners.JUnit4;
 
 import java.util.HashSet;
 import java.util.List;
@@ -35,7 +51,7 @@ import java.util.Set;
 /**
  * Test the {@link GnssMeasurement} values.
  *
- * Test steps:
+ * <p> Test steps:
  * 1. Register for location updates.
  * 2. Register a listener for {@link GnssMeasurementsEvent}s.
  * 3. Wait for {@link #LOCATION_TO_COLLECT_COUNT} locations.
@@ -46,26 +62,31 @@ import java.util.Set;
  * 5. Verify {@link GnssMeasurement}s (all mandatory fields), the test will fail if any of the
  *    mandatory fields is not populated or in the expected range.
  */
-public class GnssMeasurementValuesTest extends GnssTestCase {
+@RunWith(JUnit4.class)
+public class GnssMeasurementValuesTest {
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static final String TAG = "GnssMeasValuesTest";
     private static final int LOCATION_TO_COLLECT_COUNT = 20;
 
     private TestGnssMeasurementListener mMeasurementListener;
+    private TestLocationManager mTestLocationManager;
     private TestLocationListener mLocationListener;
+    private Context mContext;
     // Store list of Satellites including Gnss Band, constellation & SvId
     private Set<String> mGnssMeasSvStringIds;
 
-    @Override
-    protected void setUp() throws Exception {
-        super.setUp();
-
-        mTestLocationManager = new TestLocationManager(getContext());
+    @Before
+    public void setUp() throws Exception {
+        mContext = ApplicationProvider.getApplicationContext();
+        mTestLocationManager = new TestLocationManager(mContext);
         mGnssMeasSvStringIds = new HashSet<>();
     }
 
-    @Override
-    protected void tearDown() throws Exception {
+    @After
+    public void tearDown() throws Exception {
         // Unregister listeners
         if (mLocationListener != null) {
             mTestLocationManager.removeLocationUpdates(mLocationListener);
@@ -73,7 +94,6 @@ public class GnssMeasurementValuesTest extends GnssTestCase {
         if (mMeasurementListener != null) {
             mTestLocationManager.unregisterGnssMeasurementCallback(mMeasurementListener);
         }
-        super.tearDown();
     }
 
     /**
@@ -81,13 +101,13 @@ public class GnssMeasurementValuesTest extends GnssTestCase {
      * It only performs initial checks for the measurements received.
      * This tests uses actual data retrieved from GPS HAL.
      */
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have ACCESS_FINE_LOCATION permission")
+    @Test
     public void testListenForGnssMeasurements() throws Exception {
         // Checks if GPS hardware feature is present, skips test (pass) if not
         if (!TestMeasurementUtil.canTestRunOnCurrentDevice(mTestLocationManager, TAG)) {
             return;
         }
-        boolean isAutomotive = TestMeasurementUtil.isAutomotiveDevice(getContext());
+        boolean isAutomotive = TestMeasurementUtil.isAutomotiveDevice(mContext);
         boolean canTestRunOnAutomotiveDevice =
                 TestMeasurementUtil.canTestRunOnAutomotiveDevice(mTestLocationManager);
         if (isAutomotive && !canTestRunOnAutomotiveDevice) {
@@ -186,6 +206,74 @@ public class GnssMeasurementValuesTest extends GnssTestCase {
                 "Used Svs with no Meas: " + (svDiff.isEmpty() ? "None" : svDiff),
                 svDiff.size() <= 1);
 
+        softAssert.assertAll();
+    }
+
+    /**
+     * Tests that one can listen for {@link SatellitePvt} for collection purposes.
+     * It only performs initial checks for the measurements received.
+     * This tests uses actual data retrieved from GPS HAL.
+     */
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_PUBLIC_SATELLITE_PVT_API)
+    public void testListenForSatPvt() throws Exception {
+        // Checks if GPS hardware feature is present, skips test (pass) if not
+        if (!TestMeasurementUtil.canTestRunOnCurrentDevice(mTestLocationManager, TAG)) {
+            return;
+        }
+
+        if (TestMeasurementUtil.isAutomotiveDevice(mContext)) {
+            Log.i(TAG, "Test is being skipped because the system has the AUTOMOTIVE feature.");
+            return;
+        }
+
+        mLocationListener = new TestLocationListener(LOCATION_TO_COLLECT_COUNT);
+        mTestLocationManager.requestLocationUpdates(mLocationListener);
+
+        mMeasurementListener = new TestGnssMeasurementListener(TAG, /* eventsToCollect= */
+                0, /* filterByEventSize= */ false);
+        mTestLocationManager.registerGnssMeasurementCallback(mMeasurementListener);
+
+        SoftAssert softAssert = new SoftAssert(TAG);
+        boolean success = mLocationListener.await();
+        softAssert.assertTrue(
+                "Time elapsed without getting enough location fixes."
+                        + " Possibly, the test has been run deep indoors."
+                        + " Consider retrying test outdoors.",
+                success);
+
+        Log.i(TAG, "Location received = " + mLocationListener.isLocationReceived());
+
+        GnssCapabilities capabilities =
+                mTestLocationManager.getLocationManager().getGnssCapabilities();
+        if (capabilities.hasSatellitePvt()) {
+            boolean foundSatellitePvt = mMeasurementListener.awaitSatellitePvt();
+            softAssert.assertTrue(
+                    "SatellitPvt is supported. The test must find a measurement with SatellitePvt"
+                            + " within "
+                            + TestGnssMeasurementListener.MEAS_TIMEOUT_IN_SEC
+                            + " seconds.",
+                    foundSatellitePvt);
+        }
+
+        List<GnssMeasurementsEvent> events = mMeasurementListener.getEvents();
+        int eventCount = events.size();
+        Log.i(TAG, "Number of GnssMeasurement Event received = " + eventCount);
+
+        softAssert.assertTrue(
+                "GnssMeasurementEvent count", "X > 0",
+                String.valueOf(eventCount), eventCount > 0);
+
+        for (GnssMeasurementsEvent event : events) {
+            // Verify Gps Event optional fields are in required ranges
+            assertNotNull("GnssMeasurementEvent cannot be null.", event);
+            long timeInNs = event.getClock().getTimeNanos();
+            for (GnssMeasurement measurement : event.getMeasurements()) {
+                if (measurement.hasSatellitePvt()) {
+                    TestMeasurementUtil.verifySatellitePvt(measurement, softAssert, timeInNs);
+                }
+            }
+        }
         softAssert.assertAll();
     }
 }

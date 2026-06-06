@@ -27,10 +27,12 @@ import static org.junit.Assume.assumeTrue;
 import android.car.Car;
 import android.car.CarOccupantZoneManager;
 import android.car.CarOccupantZoneManager.OccupantZoneInfo;
+import android.car.cts.utils.ProtoDumpUtils;
 import android.car.hardware.power.CarPowerManager;
 import android.car.hardware.power.CarPowerPolicy;
 import android.car.hardware.power.CarPowerPolicyFilter;
 import android.car.hardware.power.PowerComponent;
+import com.android.car.power.CarPowerDumpProto;
 import android.car.test.PermissionsCheckerRule.EnsureHasPermission;
 import android.car.view.DisplayHelper;
 import android.platform.test.annotations.AppModeFull;
@@ -70,6 +72,7 @@ public final class CarPowerManagerTest extends AbstractCarTestCase {
     private CarPowerManager mCarPowerManager;
     private CarOccupantZoneManager mCarOccupantZoneManager;
     private String mInitialPowerPolicyId;
+    private boolean mAutoPowerSaving;
 
     @Before
     public void setUp() throws Exception {
@@ -77,6 +80,9 @@ public final class CarPowerManagerTest extends AbstractCarTestCase {
         mCarOccupantZoneManager = (CarOccupantZoneManager) getCar().getCarManager(
                 Car.CAR_OCCUPANT_ZONE_SERVICE);
         mInitialPowerPolicyId = mCarPowerManager.getCurrentPowerPolicy().getPolicyId();
+        mAutoPowerSaving = CarPowerDumpProto.parseFrom(
+                ProtoDumpUtils.executeProtoDumpShellCommand("CarPowerManagementService"))
+                .getScreenOffHandler().getIsAutoPowerSaving();
     }
 
     @After
@@ -114,6 +120,11 @@ public final class CarPowerManagerTest extends AbstractCarTestCase {
             "android.car.hardware.power.CarPowerPolicy#isComponentEnabled"})
     @EnsureHasPermission(Car.PERMISSION_CONTROL_CAR_POWER_POLICY)
     public void testApplyNewPowerPolicy() throws Exception {
+        // Apply a different power policy initially to ensure that when the test policy is applied
+        // later, it triggers the power policy change listeners.
+        String initialPolicyId = "audio_off_wifi_on";
+        definePowerPolicy(initialPolicyId, "WIFI", "AUDIO");
+        mCarPowerManager.applyPowerPolicy(initialPolicyId);
         PowerPolicyListenerImpl listenerAudioOne = new PowerPolicyListenerImpl();
         PowerPolicyListenerImpl listenerAudioTwo = new PowerPolicyListenerImpl();
         PowerPolicyListenerImpl listenerWifi = new PowerPolicyListenerImpl();
@@ -240,6 +251,7 @@ public final class CarPowerManagerTest extends AbstractCarTestCase {
     @EnsureHasPermission(Car.PERMISSION_CAR_POWER)
     public void testSetDisplayPowerState_passengerDisplays_modeOn() throws Exception {
         assumeTrue("No passenger zones", mCarOccupantZoneManager.hasPassengerZones());
+        assumeTrue("Passenger display auto-power saving is disabled", mAutoPowerSaving);
 
         updateDisplayPowerModeSetting(DISPLAY_POWER_MODE_ON);
 
@@ -277,6 +289,7 @@ public final class CarPowerManagerTest extends AbstractCarTestCase {
     @EnsureHasPermission(Car.PERMISSION_CAR_POWER)
     public void testSetDisplayPowerState_passengerDisplays_modeOff() throws Exception {
         assumeTrue("No passenger zones", mCarOccupantZoneManager.hasPassengerZones());
+        assumeTrue("Passenger display auto-power saving is disabled", mAutoPowerSaving);
 
         updateDisplayPowerModeSetting(DISPLAY_POWER_MODE_OFF);
 
@@ -314,6 +327,7 @@ public final class CarPowerManagerTest extends AbstractCarTestCase {
     @EnsureHasPermission(Car.PERMISSION_CAR_POWER)
     public void testSetDisplayPowerState_passengerDisplays_modeAlwaysOn() throws Exception {
         assumeTrue("No passenger zones", mCarOccupantZoneManager.hasPassengerZones());
+        assumeTrue("Passenger display auto-power saving is disabled", mAutoPowerSaving);
 
         updateDisplayPowerModeSetting(DISPLAY_POWER_MODE_ALWAYS_ON);
 
@@ -352,6 +366,11 @@ public final class CarPowerManagerTest extends AbstractCarTestCase {
         for (OccupantZoneInfo zoneInfo : mCarOccupantZoneManager.getAllOccupantZones()) {
             Display display = mCarOccupantZoneManager.getDisplayForOccupant(
                     zoneInfo, DISPLAY_TYPE_MAIN);
+
+            if (display == null) {
+                // Skip zones that do not have a main display.
+                continue;
+            }
             int displayPort = DisplayHelper.getPhysicalPort(display);
             if (displayPort == DisplayHelper.INVALID_PORT) {
                 continue;

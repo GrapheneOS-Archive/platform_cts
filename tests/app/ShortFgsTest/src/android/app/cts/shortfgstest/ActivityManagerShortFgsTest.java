@@ -144,13 +144,12 @@ public final class ActivityManagerShortFgsTest {
         updateDeviceConfig("top_to_fgs_grace_duration", TOP_TO_FGS_GRACE_PERIOD,
                 /* verify= */ true);
 
-        updateDeviceConfig("short_fgs_timeout_duration", SHORTENED_TIMEOUT, /* verify= */ false);
+        updateDeviceConfig("short_fgs_timeout_duration", SHORTENED_TIMEOUT, /* verify= */ true);
         updateDeviceConfig("short_fgs_proc_state_extra_wait_duration",
-                SHORTENED_PROCSTATE_GRACE_PERIOD, /* verify= */ false);
+                SHORTENED_PROCSTATE_GRACE_PERIOD, /* verify= */ true);
         updateDeviceConfig("short_fgs_anr_extra_wait_duration",
-                SHORTENED_PROCSTATE_GRACE_PERIOD + EXTENDED_ANR_GRACE_PERIOD, /* verify= */ false);
+                SHORTENED_PROCSTATE_GRACE_PERIOD + EXTENDED_ANR_GRACE_PERIOD, /* verify= */ true);
 
-        // Only verify the last change. (Skip for the other ones to speed up the test)
         updateDeviceConfig("service_start_foreground_timeout_ms",
                 SHORTENED_START_SERVICE_TIMEOUT, /* verify= */ true);
 

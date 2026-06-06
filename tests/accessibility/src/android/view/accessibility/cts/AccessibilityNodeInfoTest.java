@@ -19,6 +19,7 @@ package android.view.accessibility.cts;
 import static androidx.test.InstrumentationRegistry.getContext;
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -50,13 +51,16 @@ import android.text.style.ForegroundColorSpan;
 import android.text.style.ImageSpan;
 import android.text.style.ReplacementSpan;
 import android.util.ArrayMap;
+import android.util.TypedValue;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction;
 import android.view.accessibility.AccessibilityNodeInfo.CollectionInfo;
 import android.view.accessibility.AccessibilityNodeInfo.CollectionItemInfo;
+import android.view.accessibility.AccessibilityNodeInfo.ExtraRenderingInfo;
 import android.view.accessibility.AccessibilityNodeInfo.RangeInfo;
 import android.view.accessibility.AccessibilityNodeInfo.TouchDelegateInfo;
+import android.view.accessibility.AccessibilityNodeProvider;
 import android.view.accessibility.Flags;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -70,7 +74,6 @@ import org.junit.runner.RunWith;
 
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -89,6 +92,7 @@ public class AccessibilityNodeInfoTest {
 
     @SmallTest
     @Test
+    @ApiTest(apis = {"android.view.accessibility.AccessibilityNodeInfo#setExtraRenderingInfo"})
     public void testMarshaling() throws Exception {
         // fully populate the node info to marshal
         AccessibilityNodeInfo sentInfo = AccessibilityNodeInfo.obtain(new View(getContext()));
@@ -314,7 +318,10 @@ public class AccessibilityNodeInfoTest {
                 "android.view.accessibility.AccessibilityNodeInfo#Selection",
                 "android.view.accessibility.AccessibilityNodeInfo#SelectionPosition"
             })
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_SELECTION_API)
+    @RequiresFlagsEnabled({
+        android.view.accessibility.Flags.FLAG_A11Y_SELECTION_API,
+        android.view.accessibility.Flags.FLAG_A11Y_SELECTION_POSITION_OFFSET_TYPES
+    })
     public void selectionComesThroughParcel() {
         AccessibilityNodeInfo a = new AccessibilityNodeInfo();
         a.setText("a");
@@ -323,8 +330,14 @@ public class AccessibilityNodeInfoTest {
         AccessibilityNodeInfo info = new AccessibilityNodeInfo();
         AccessibilityNodeInfo.Selection selection =
                 new AccessibilityNodeInfo.Selection(
-                        new AccessibilityNodeInfo.SelectionPosition(a, 1),
-                        new AccessibilityNodeInfo.SelectionPosition(b, 2));
+                        new AccessibilityNodeInfo.SelectionPosition.Builder(a, 1)
+                                .setOffsetType(
+                                        AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_TEXT)
+                                .build(),
+                        new AccessibilityNodeInfo.SelectionPosition.Builder(b, 2)
+                                .setOffsetType(
+                                        AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_CHILD)
+                                .build());
         info.setSelection(selection);
         final Parcel parcel = Parcel.obtain();
         info.writeToParcel(parcel, 0);
@@ -333,6 +346,63 @@ public class AccessibilityNodeInfoTest {
                 AccessibilityNodeInfo.CREATOR.createFromParcel(parcel);
         final AccessibilityNodeInfo.Selection unparceledSelection = unparceledNode.getSelection();
         assertEquals(selection, unparceledSelection);
+
+        // Also verify offset types are preserved
+        assertEquals(
+                AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_TEXT,
+                unparceledSelection.getStart().getOffsetType());
+        assertEquals(
+                AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_CHILD,
+                unparceledSelection.getEnd().getOffsetType());
+    }
+
+    @SmallTest
+    @Test
+    @RequiresFlagsEnabled(
+            android.view.accessibility.Flags.FLAG_A11Y_SELECTION_POSITION_OFFSET_TYPES)
+    public void testSelectionPosition_defaultOffsetType() {
+        AccessibilityNodeInfo node = AccessibilityNodeInfo.obtain();
+        AccessibilityNodeInfo.SelectionPosition position =
+                new AccessibilityNodeInfo.SelectionPosition(node, 0);
+        assertEquals(
+                AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_TEXT, position.getOffsetType());
+    }
+
+    @SmallTest
+    @Test
+    @RequiresFlagsEnabled(
+            android.view.accessibility.Flags.FLAG_A11Y_SELECTION_POSITION_OFFSET_TYPES)
+    public void testSelectionPosition_builderSetsOffsetType() {
+        AccessibilityNodeInfo node = AccessibilityNodeInfo.obtain();
+        AccessibilityNodeInfo.SelectionPosition position =
+                new AccessibilityNodeInfo.SelectionPosition.Builder(node, 5)
+                        .setOffsetType(AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_CHILD)
+                        .build();
+        assertEquals(
+                AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_CHILD,
+                position.getOffsetType());
+    }
+
+    @SmallTest
+    @Test
+    @RequiresFlagsEnabled(
+            android.view.accessibility.Flags.FLAG_A11Y_SELECTION_POSITION_OFFSET_TYPES)
+    public void testSelectionPosition_builderWithView() {
+        final View view = new View(getContext());
+        AccessibilityNodeInfo.SelectionPosition position =
+                new AccessibilityNodeInfo.SelectionPosition.Builder(view, 5).build();
+        assertEquals(5, position.getOffset());
+        assertEquals(
+                AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_TEXT, position.getOffsetType());
+
+        AccessibilityNodeInfo.SelectionPosition positionWithDescendant =
+                new AccessibilityNodeInfo.SelectionPosition.Builder(view, 2, 10)
+                        .setOffsetType(AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_CHILD)
+                        .build();
+        assertEquals(10, positionWithDescendant.getOffset());
+        assertEquals(
+                AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_CHILD,
+                positionWithDescendant.getOffsetType());
     }
 
     @SmallTest
@@ -351,17 +421,70 @@ public class AccessibilityNodeInfoTest {
         AccessibilityNodeInfo b = new AccessibilityNodeInfo(new View(getContext()));
         b.setText("b");
         AccessibilityNodeInfo info = new AccessibilityNodeInfo(new View(getContext()));
+
         // Test null selection.
         assertThat(info.getTextSelectionStart()).isEqualTo(-1);
         assertThat(info.getTextSelectionEnd()).isEqualTo(-1);
+
         AccessibilityNodeInfo.Selection selection =
                 new AccessibilityNodeInfo.Selection(
                         new AccessibilityNodeInfo.SelectionPosition(a, 1),
                         new AccessibilityNodeInfo.SelectionPosition(b, 2));
         info.setSelection(selection);
+
         // Test multi node selection can not be converted to text selection.
         assertThat(info.getTextSelectionStart()).isEqualTo(-1);
         assertThat(info.getTextSelectionEnd()).isEqualTo(-1);
+    }
+
+    @SmallTest
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.accessibility.AccessibilityNodeInfo#getSelection",
+                "android.view.accessibility.AccessibilityNodeInfo#Selection",
+            })
+    @RequiresFlagsEnabled({Flags.FLAG_A11Y_SELECTION_API})
+    public void textSelectionInteropNullSelection() {
+        AccessibilityNodeInfo info = new AccessibilityNodeInfo(new View(getContext()));
+        info.setText("Hello World");
+
+        // Set invalid text selections.
+        info.setTextSelection(-1, -1);
+        assertThat(info.getSelection()).isNull();
+
+        info.setTextSelection(0, -1);
+        assertThat(info.getSelection()).isNull();
+
+        info.setTextSelection(-1, 0);
+        assertThat(info.getSelection()).isNull();
+    }
+
+    @SmallTest
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.accessibility.AccessibilityNodeInfo#getSelection",
+                "android.view.accessibility.AccessibilityNodeInfo#Selection",
+            })
+    @RequiresFlagsEnabled({Flags.FLAG_A11Y_SELECTION_API})
+    public void textSelectionInteropResetNullSelection() {
+        AccessibilityNodeInfo info = new AccessibilityNodeInfo(new View(getContext()));
+        info.setText("Hello World");
+        info.setTextSelection(0, 3);
+        assertThat(info.getSelection()).isNotNull();
+
+        // Selection should be set to null if setTextSelection is called with an invalid end index.
+        info.setTextSelection(0, -1);
+        assertThat(info.getSelection()).isNull();
+
+        info.setTextSelection(0, 3);
+        assertThat(info.getSelection()).isNotNull();
+
+        // Selection should be set to null if setTextSelection is called with an invalid start
+        // index.
+        info.setTextSelection(-1, 0);
+        assertThat(info.getSelection()).isNull();
     }
 
     @SmallTest
@@ -376,6 +499,7 @@ public class AccessibilityNodeInfoTest {
         AccessibilityNodeInfo info = new AccessibilityNodeInfo(new View(getContext()));
         info.setText("Hello World");
         info.setTextSelection(0, 3);
+
         assertThat(info.getSelection()).isNotNull();
         final AccessibilityNodeInfo.Selection selection = info.getSelection();
         assertThat(selection.getStart().getOffset()).isEqualTo(0);
@@ -407,7 +531,6 @@ public class AccessibilityNodeInfoTest {
     @ApiTest(apis = {
             "android.view.accessibility.AccessibilityNodeInfo#getChecked"
     })
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_TRI_STATE_CHECKED)
     public void testDefaultCheckedState() {
         final AccessibilityNodeInfo info = new AccessibilityNodeInfo();
         assertThat(info.getChecked()).isEqualTo(AccessibilityNodeInfo.CHECKED_STATE_FALSE);
@@ -420,7 +543,6 @@ public class AccessibilityNodeInfoTest {
             "android.view.accessibility.AccessibilityNodeInfo#setChecked",
             "android.view.accessibility.AccessibilityNodeInfo#isChecked"
     })
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_TRI_STATE_CHECKED)
     public void testCheckedState_setUsingTriStateAPI() {
         final AccessibilityNodeInfo info = new AccessibilityNodeInfo();
 
@@ -445,7 +567,6 @@ public class AccessibilityNodeInfoTest {
             "android.view.accessibility.AccessibilityNodeInfo#setChecked(int)",
             "android.view.accessibility.AccessibilityNodeInfo#isChecked"
     })
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_TRI_STATE_CHECKED)
     public void testCheckedState_setUsingBooleanAPI() {
         final AccessibilityNodeInfo info = new AccessibilityNodeInfo();
 
@@ -531,10 +652,11 @@ public class AccessibilityNodeInfoTest {
 
     @SmallTest
     @Test
-    @ApiTest(apis = {
-            "android.view.accessibility.AccessibilityNodeInfo.CollectionItemInfo#getSortDirection",
-            "android.view.accessibility.AccessibilityNodeInfo.CollectionItemInfo.Builder#setSortDirection"
-    })
+    @ApiTest(
+            apis = {
+                "android.view.accessibility.AccessibilityNodeInfo.CollectionItemInfo#getSortDirection",
+                "android.view.accessibility.AccessibilityNodeInfo.CollectionItemInfo.Builder#setSortDirection"
+            })
     @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_SORT_DIRECTION_API)
     public void testSortDirection_setInvalidExpectException() {
         CollectionItemInfo.Builder infoBuilder = new CollectionItemInfo.Builder();
@@ -543,6 +665,102 @@ public class AccessibilityNodeInfoTest {
                 () -> {
                     infoBuilder.setSortDirection(CollectionItemInfo.SORT_DIRECTION_OTHER + 1);
                 });
+    }
+
+    @SmallTest
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.accessibility.AccessibilityNodeInfo#setStructuredDataInfo",
+                "android.view.accessibility.AccessibilityNodeInfo#getStructuredDataInfo",
+                "android.view.accessibility.AccessibilityNodeInfo#MathInfo",
+            })
+    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_MATH_API)
+    public void testSetGetMathInfo() {
+        AccessibilityNodeInfo.MathInfo mathInfo =
+                new AccessibilityNodeInfo.MathInfo(
+                        AccessibilityNodeInfo.MathInfo.MATH_TAG_FRACTION);
+        mathInfo.putAttribute(AccessibilityNodeInfo.MathInfo.MATH_ATTRIBUTE_INTENT, "division");
+        assertThat(mathInfo.getTag()).isEqualTo(AccessibilityNodeInfo.MathInfo.MATH_TAG_FRACTION);
+        assertThat(mathInfo.getAttribute(AccessibilityNodeInfo.MathInfo.MATH_ATTRIBUTE_INTENT))
+                .isEqualTo("division");
+
+        AccessibilityNodeInfo node = new AccessibilityNodeInfo();
+        node.setStructuredDataInfo(mathInfo);
+        AccessibilityNodeInfo.MathInfo retrievedMathInfo =
+                (AccessibilityNodeInfo.MathInfo) node.getStructuredDataInfo();
+        assertThat(retrievedMathInfo).isEqualTo(mathInfo);
+
+        mathInfo.removeAttribute(AccessibilityNodeInfo.MathInfo.MATH_ATTRIBUTE_INTENT);
+        assertThat(mathInfo.getAttribute(AccessibilityNodeInfo.MathInfo.MATH_ATTRIBUTE_INTENT))
+                .isNull();
+    }
+
+    @SmallTest
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.accessibility.AccessibilityNodeInfo#setStructuredDataInfo",
+                "android.view.accessibility.AccessibilityNodeInfo#getStructuredDataInfo",
+                "android.view.accessibility.AccessibilityNodeInfo#MathInfo",
+            })
+    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_MATH_API)
+    public void testMathInfoParceling() {
+        AccessibilityNodeInfo.MathInfo mathInfo =
+                new AccessibilityNodeInfo.MathInfo(AccessibilityNodeInfo.MathInfo.MATH_TAG_ROOT);
+        mathInfo.putAttribute(AccessibilityNodeInfo.MathInfo.MATH_ATTRIBUTE_INTENT, "sqrt");
+
+        AccessibilityNodeInfo node = new AccessibilityNodeInfo();
+        node.setStructuredDataInfo(mathInfo);
+
+        Parcel parcel = Parcel.obtain();
+        node.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+        AccessibilityNodeInfo unparceledNode =
+                AccessibilityNodeInfo.CREATOR.createFromParcel(parcel);
+        parcel.recycle();
+
+        AccessibilityNodeInfo.MathInfo unparceledMathInfo =
+                (AccessibilityNodeInfo.MathInfo) unparceledNode.getStructuredDataInfo();
+        assertThat(unparceledMathInfo).isEqualTo(mathInfo);
+    }
+
+    @SmallTest
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.accessibility.AccessibilityNodeInfo.SelectionPosition#getView",
+                "android.view.accessibility.AccessibilityNodeInfo.SelectionPosition#getVirtualDescendantId",
+                "android.view.accessibility.AccessibilityNodeInfo.SelectionPosition#getNode"
+            })
+    @RequiresFlagsEnabled(
+            android.view.accessibility.Flags.FLAG_A11Y_SELECTION_POSITION_APP_GETTERS_API)
+    public void testSelectionPositionGetters_unsealedNode() {
+        final View view = new View(getContext());
+        final AccessibilityNodeInfo unsealedNode = new AccessibilityNodeInfo(view);
+        unsealedNode.setText("text");
+        unsealedNode.setSelection(
+                new AccessibilityNodeInfo.Selection(
+                        new AccessibilityNodeInfo.SelectionPosition(unsealedNode, 0),
+                        new AccessibilityNodeInfo.SelectionPosition(unsealedNode, 1)));
+        final AccessibilityNodeInfo.SelectionPosition unsealedPosition =
+                unsealedNode.getSelection().getStart();
+
+        final AccessibilityNodeInfo.SelectionPosition unattachedPosition =
+                new AccessibilityNodeInfo.SelectionPosition(view, 0);
+
+        assertThat(unsealedPosition.getView()).isNull();
+        assertThat(unsealedPosition.getVirtualDescendantId())
+                .isEqualTo(AccessibilityNodeProvider.HOST_VIEW_ID);
+        assertThrows(IllegalStateException.class, () -> unsealedPosition.getNode());
+
+        assertThat(unattachedPosition.getView()).isNull();
+        assertThat(unattachedPosition.getVirtualDescendantId())
+                .isEqualTo(AccessibilityNodeProvider.HOST_VIEW_ID);
+        assertThrows(IllegalStateException.class, () -> unattachedPosition.getNode());
+
+        // Sealed nodes and their selection positions, as well as unattached selection positions are
+        // tested in end to end tests.
     }
 
     /**
@@ -584,15 +802,15 @@ public class AccessibilityNodeInfoTest {
         info.setUniqueId("foo.bar:id/baz10");
         info.setContainerTitle("Container title");
         info.setDrawingOrder(5);
-        if (android.view.accessibility.Flags.a11yCharacterInWindowApi()) {
-            info.setAvailableExtraData(
-                      Arrays.asList(
-                      AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY,
-                      AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_IN_WINDOW_KEY));
-        } else {
-            info.setAvailableExtraData(
-                    Arrays.asList(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY));
+        final List<String> extraData = new ArrayList<>();
+        extraData.add(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY);
+        if (Flags.a11yCharacterInWindowApi()) {
+            extraData.add(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_IN_WINDOW_KEY);
         }
+        if (Flags.a11yLayoutBasedActionsApi()) {
+            extraData.add(AccessibilityNodeInfo.EXTRA_DATA_REQUEST_LAYOUT_BASED_ACTIONS_KEY);
+        }
+        info.setAvailableExtraData(extraData);
         info.setPaneTitle("Pane title");
         info.setError("Error text");
         info.setMaxTextLength(42);
@@ -600,7 +818,7 @@ public class AccessibilityNodeInfoTest {
         info.setTextSelection(3, 7);
         info.setLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
 
-        // Populate 11 fields
+        // Populate 12 fields
         Bundle extras = info.getExtras();
         extras.putBoolean("areCassowariesAwesome", true);
         info.setInputType(InputType.TYPE_CLASS_TEXT);
@@ -621,6 +839,13 @@ public class AccessibilityNodeInfoTest {
         info.setTraversalBefore(new View(getContext()));
         info.setTraversalAfter(new View(getContext()));
         info.setMinDurationBetweenContentChanges(Duration.ofMillis(200));
+        if (Flags.a11yMathApi()) {
+            AccessibilityNodeInfo.MathInfo mathInfo =
+                    new AccessibilityNodeInfo.MathInfo(
+                            AccessibilityNodeInfo.MathInfo.MATH_TAG_FRACTION);
+            mathInfo.putAttribute(AccessibilityNodeInfo.MathInfo.MATH_ATTRIBUTE_INTENT, "division");
+            info.setStructuredDataInfo(mathInfo);
+        }
 
         // Populate 4 fields
         info.setLabeledBy(new View(getContext()));
@@ -632,9 +857,7 @@ public class AccessibilityNodeInfoTest {
         populateTouchDelegateTargetMap(info);
 
         // Populate 1 int field
-        if (Flags.triStateChecked()) {
-            info.setChecked(AccessibilityNodeInfo.CHECKED_STATE_PARTIAL);
-        }
+        info.setChecked(AccessibilityNodeInfo.CHECKED_STATE_PARTIAL);
 
         // And Boolean properties are another field. Total is 38
 
@@ -685,6 +908,10 @@ public class AccessibilityNodeInfoTest {
 
         // Populate 1 field
         populateSelection(info);
+
+        if (Flags.a11yExtraRenderingInfoColorAdditions()) {
+            populateExtraRenderingInfo(info);
+        }
     }
 
     /**
@@ -719,6 +946,20 @@ public class AccessibilityNodeInfoTest {
         }
     }
 
+    private void populateExtraRenderingInfo(AccessibilityNodeInfo info) {
+        info.setExtraRenderingInfo(
+                new ExtraRenderingInfo.Builder()
+                        .setLayoutSize(100, 200)
+                        .setTextSizeInPx(20f)
+                        .setTextSizeUnit(TypedValue.COMPLEX_UNIT_SP)
+                        .setTextColor(Color.RED)
+                        .setHintTextColor(Color.BLUE)
+                        .setLinkTextColor(Color.GREEN)
+                        .setBackgroundColor(Color.YELLOW)
+                        .setAlpha(0.5f)
+                        .build());
+    }
+
     private static void assertEqualsTouchDelegateInfo(String message,
             AccessibilityNodeInfo.TouchDelegateInfo expected,
             AccessibilityNodeInfo.TouchDelegateInfo actual) {
@@ -737,6 +978,38 @@ public class AccessibilityNodeInfoTest {
                 }
             }
             assertTrue(message, matched);
+        }
+    }
+
+    private static void assertEqualsExtraRenderingInfo(
+            String message, ExtraRenderingInfo expected, ExtraRenderingInfo actual) {
+        if (expected == actual) return;
+        assertWithMessage(message, " layoutSize")
+                .that(actual.getLayoutSize())
+                .isEqualTo(expected.getLayoutSize());
+        assertWithMessage(message, " textSizeInPx")
+                .that(actual.getTextSizeInPx())
+                .isWithin(0.001f)
+                .of(expected.getTextSizeInPx());
+        assertWithMessage(message, " textSizeUnit")
+                .that(actual.getTextSizeUnit())
+                .isEqualTo(expected.getTextSizeUnit());
+        if (Flags.a11yExtraRenderingInfoColorAdditions()) {
+            assertWithMessage(message, " textColor")
+                    .that(actual.getTextColor())
+                    .isEqualTo(expected.getTextColor());
+            assertWithMessage(message, " hintTextColor")
+                    .that(actual.getHintTextColor())
+                    .isEqualTo(expected.getHintTextColor());
+            assertWithMessage(message, " linkTextColor")
+                    .that(actual.getLinkTextColor())
+                    .isEqualTo(expected.getLinkTextColor());
+            assertWithMessage(message, " backgroundColor")
+                    .that(actual.getBackgroundColor())
+                    .isEqualTo(expected.getBackgroundColor());
+            assertWithMessage(message, " alpha")
+                    .that(actual.getAlpha())
+                    .isEqualTo(expected.getAlpha());
         }
     }
 
@@ -827,7 +1100,7 @@ public class AccessibilityNodeInfoTest {
         assertEquals("InputType has incorrect value", expectedInfo.getInputType(),
                 receivedInfo.getInputType());
 
-        // Check 3 fields with sub-objects
+        // Check 4 fields with sub-objects
         RangeInfo expectedRange = expectedInfo.getRangeInfo();
         RangeInfo receivedRange = receivedInfo.getRangeInfo();
         assertEquals("Range info has incorrect value", (expectedRange != null),
@@ -885,16 +1158,29 @@ public class AccessibilityNodeInfoTest {
                     expectedItemInfo.getColumnTitle()).isEqualTo(receivedItemInfo.getColumnTitle());
         }
 
+        if (Flags.a11yMathApi()) {
+            AccessibilityNodeInfo.StructuredDataInfo expectedStructuredDataInfo =
+                    expectedInfo.getStructuredDataInfo();
+            AccessibilityNodeInfo.StructuredDataInfo receivedStructuredDataInfo =
+                    receivedInfo.getStructuredDataInfo();
+            assertThat(receivedStructuredDataInfo != null).isEqualTo(
+                    expectedStructuredDataInfo != null);
+            if (expectedStructuredDataInfo != null) {
+                assertThat(receivedStructuredDataInfo.getTag()).isEqualTo(
+                        expectedStructuredDataInfo.getTag());
+                assertThat(receivedStructuredDataInfo.getAttributes()).isEqualTo(
+                        expectedStructuredDataInfo.getAttributes());
+            }
+        }
+
         // Check 1 field
         assertEqualsTouchDelegateInfo("TouchDelegate target map has incorrect value",
                 expectedInfo.getTouchDelegateInfo(),
                 receivedInfo.getTouchDelegateInfo());
 
         // Check 1 int field
-        if (Flags.triStateChecked()) {
-            assertEquals("Checked state has incorrect value",
-                    expectedInfo.getChecked(), receivedInfo.getChecked());
-        }
+        assertEquals("Checked state has incorrect value",
+                expectedInfo.getChecked(), receivedInfo.getChecked());
 
         // And the boolean properties are another field, for a total of 28
         // Missing parent: Tested end-to-end in AccessibilityWindowTraversalTest#testObjectContract
@@ -999,6 +1285,11 @@ public class AccessibilityNodeInfoTest {
         if (Flags.a11ySelectionApi()) {
             assertEquals(expectedInfo.getSelection(), receivedInfo.getSelection());
         }
+
+        assertEqualsExtraRenderingInfo(
+                "Extra rendering info has incorrect value %s",
+                expectedInfo.getExtraRenderingInfo(),
+                receivedInfo.getExtraRenderingInfo());
     }
 
     /**

@@ -17,12 +17,14 @@
 package android.media.misc.cts;
 
 import static android.media.mediarecorder.Flags.apvRecordingSupport;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.content.Context;
@@ -42,7 +44,6 @@ import android.media.MediaCodecInfo.CodecProfileLevel;
 import android.media.MediaCodecList;
 import android.media.MediaFormat;
 import android.media.MediaRecorder;
-import android.platform.test.annotations.AppModeNonSdkSandbox;
 import android.util.Log;
 
 import androidx.test.InstrumentationRegistry;
@@ -50,8 +51,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.FrameworkSpecificTest;
-import com.android.compatibility.common.util.MediaUtils;
+import com.android.compatibility.common.util.UserHelper;
 
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -128,6 +130,13 @@ public class CamcorderProfileTest {
                 DynamicRangeProfiles.HDR10_PLUS);
         PROFILE_MAP.put(EncoderProfiles.VideoProfile.HDR_DOLBY_VISION,
                 DynamicRangeProfiles.DOLBY_VISION_10B_HDR_REF);
+    }
+
+    private UserHelper mUserHelper;
+
+    @Before
+    public void setUp() {
+        mUserHelper = new UserHelper();
     }
 
     // Uses get without id if cameraId == -1 and get with id otherwise.
@@ -442,6 +451,9 @@ public class CamcorderProfileTest {
     }
 
     private void checkGet(int cameraId) {
+        assumeFalse("Camera is not supported for visible background users",
+                mUserHelper.isVisibleBackgroundUser());
+
         Log.v(TAG, (cameraId == -1)
                    ? "Checking get without id"
                    : "Checking get with id = " + cameraId);
@@ -557,7 +569,6 @@ public class CamcorderProfileTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandbox does not have permission to use camera.")
     public void testGetFirstBackCamera() {
         /*
          * Device may not have rear camera for checkGet(-1).
@@ -576,7 +587,6 @@ public class CamcorderProfileTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandbox does not have permission to use camera.")
     public void testGetWithId() {
         int nCamera = Camera.getNumberOfCameras();
         Context context = InstrumentationRegistry.getContext();

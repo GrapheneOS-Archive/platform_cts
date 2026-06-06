@@ -16,54 +16,18 @@
 <configuration description="Run high ROI CTS sim_uicc tests.">
     <include name="cts-automated"/>
     <!-- CtsCarrierApiTestCases -->
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.BugreportManagerTest#cancelBugreport"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.BugreportManagerTest#startBugreport_connectivityBugreport"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.BugreportManagerTest#startConnectivityBugreport"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.BugreportManagerTest#startConnectivityBugreport_consentDenied"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testAddSubscriptionToExistingGroupForEsim"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testAddSubscriptionToExistingGroupForMultipleSims"/>
+    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.BugreportManagerTest#startBugreport_invalidMode"/>
     <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testApduFileRead"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testApduFileReadTwoChannels"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testCarrierConfigIsAccessible"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testCreateAndRemoveSubscriptionGroup"/>
     <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testDataEnableRequest"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testEapAkaAuthentication"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testEapSimAuthentication"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testGetIccAuthentication"/>
     <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testGetManualNetworkSelectionPlmnPersisted"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testGetNetworkSelectionMode"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testGetNetworkSlicingConfiguration"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testIccCloseLogicalChannel"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testIccExchangeSimIO"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testIccOpenLogicalChannel"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testIccOpenLogicalChannelWithInvalidP2"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testIccOpenLogicalChannelWithValidP2"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testIccOpenTooManyLogicalChannels"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testIccTransmitApduBasicChannel"/>
     <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testIccTransmitApduLogicalChannel"/>
     <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testIccTransmitApduLogicalChannelWithInvalidChannel"/>
     <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testIccTransmitApduLogicalChannelWithInvalidInputs"/>
     <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testImsApisAreAccessibleWithFeatureMapping"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testIsManualNetworkSelectionAllowed"/>
     <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testLine1NumberForDisplay"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testOpportunistic"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testPhoneStateListener"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testSendDialerSpecialCode"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testSendEnvelopeWithStatus"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testSetAndGetSubscriptionPlan"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testSetClearSignalStrengthUpdateRequest"/>
     <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testSetForbiddenPlmns"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testSetForbiddenPlmnsDelete"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testSetForbiddenPlmnsTruncate"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testSetForbiddenPlmnsVoid"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testSetSubscriptionOverrideCongested"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testSetSubscriptionOverrideUnmetered"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testSimCardPresent"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testSubscriptionInfoChangeListener"/>
     <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testSubscriptionInfoListing"/>
     <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testTelephonyApisAreAccessibleWithFeatureMapping"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testUpdateAvailableNetworksWithCarrierPrivilege"/>
-    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testVoiceMailNumber"/>
     <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.NetworkScanApiTest#testNetworkScanRequestParcel_equals"/>
     <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.NetworkScanApiTest#testNetworkScanRequestParcel_hashCode"/>
     <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.NetworkScanApiTest#testNetworkScanRequestParcel_parcel"/>

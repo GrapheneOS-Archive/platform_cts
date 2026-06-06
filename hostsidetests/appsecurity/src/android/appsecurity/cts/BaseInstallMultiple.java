@@ -232,23 +232,27 @@ public class BaseInstallMultiple<T extends BaseInstallMultiple<?>> {
     }
 
     void run(boolean expectingSuccess, String failure) throws DeviceNotAvailableException {
-        if (mUseIncremental) {
-            runIncremental(expectingSuccess, failure);
-        } else {
-            runNonIncremental(expectingSuccess, failure);
+        try {
+            if (mUseIncremental) {
+                runIncremental(expectingSuccess, failure);
+            } else {
+                runNonIncremental(expectingSuccess, failure);
+            }
+        } finally {
+            cleanupDeviceFiles();
         }
-        cleanupDeviceFiles();
     }
 
     String runForResult() throws DeviceNotAvailableException {
-        String result;
-        if (mUseIncremental) {
-            result = runIncrementalForResult();
-        } else {
-            result = runNonIncrementalForResult();
+        try {
+            if (mUseIncremental) {
+                return runIncrementalForResult();
+            } else {
+                return runNonIncrementalForResult();
+            }
+        } finally {
+            cleanupDeviceFiles();
         }
-        cleanupDeviceFiles();
-        return result;
     }
 
     private String runNonIncrementalForResult() throws DeviceNotAvailableException {

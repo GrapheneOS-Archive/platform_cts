@@ -98,7 +98,7 @@ public class PreSimpleSaveActivityTest
 
         // Make sure new activity is shown...
         WelcomeActivity.assertShowingDefaultMessage(mUiBot);
-        mUiBot.assertSaveNotShowing(SAVE_DATA_TYPE_PASSWORD);
+        mUiBot.assertSaveGone();
 
         // .. then do something to return to previous activity...
         switch (type) {
@@ -156,7 +156,7 @@ public class PreSimpleSaveActivityTest
 
         // Make sure new activity is shown...
         WelcomeActivity.assertShowingDefaultMessage(mUiBot);
-        mUiBot.assertSaveNotShowing(SAVE_DATA_TYPE_PASSWORD);
+        mUiBot.assertSaveGone();
 
         // Tap back to restore the Save UI...
         mUiBot.pressBack();
@@ -179,10 +179,13 @@ public class PreSimpleSaveActivityTest
                 assertTextAndValue(findNodeByResourceId(saveRequest.structure, ID_PRE_INPUT),
                         "108");
                 break;
+            case TAP_CLOSE_BUTTON:
+                mUiBot.clickSaveDialogClose();
+                break;
             default:
                 throw new IllegalArgumentException("invalid action: " + action);
         }
-        mUiBot.assertSaveNotShowing(SAVE_DATA_TYPE_PASSWORD);
+        mUiBot.assertSaveGone();
 
         // Make sure previous session was finished.
 
@@ -247,7 +250,7 @@ public class PreSimpleSaveActivityTest
 
         // Make sure linked activity is shown...
         WelcomeActivity.assertShowingDefaultMessage(mUiBot);
-        mUiBot.assertSaveNotShowing(SAVE_DATA_TYPE_PASSWORD);
+        mUiBot.assertSaveGone();
 
         switch (type) {
             case LAUNCH_PREVIOUS_ACTIVITY:
@@ -388,6 +391,6 @@ public class PreSimpleSaveActivityTest
 
         // Make sure new activity is shown...
         WelcomeActivity.assertShowingDefaultMessage(mUiBot);
-        mUiBot.assertSaveNotShowing(SAVE_DATA_TYPE_PASSWORD);
+        mUiBot.assertSaveGone();
     }
 }

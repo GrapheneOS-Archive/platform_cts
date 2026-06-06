@@ -22,6 +22,10 @@ import static android.app.ActivityManager.PROCESS_CAPABILITY_FOREGROUND_LOCATION
 import static android.app.ActivityManager.PROCESS_CAPABILITY_FOREGROUND_MICROPHONE;
 import static android.app.ActivityManager.PROCESS_CAPABILITY_POWER_RESTRICTED_NETWORK;
 import static android.app.ActivityManager.PROCESS_CAPABILITY_USER_RESTRICTED_NETWORK;
+import static android.app.ActivityManager.STOP_USER_ON_SWITCH_DEFAULT;
+import static android.app.ActivityManager.STOP_USER_ON_SWITCH_FALSE;
+import static android.app.ActivityManager.UidFrozenStateChangedCallback.UID_FROZEN_STATE_FROZEN;
+import static android.app.ActivityManager.UidFrozenStateChangedCallback.UID_FROZEN_STATE_UNFROZEN;
 import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
 import static android.app.usage.UsageStatsManager.STANDBY_BUCKET_RESTRICTED;
 import static android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN;
@@ -33,7 +37,10 @@ import static android.content.Intent.FLAG_ACTIVITY_NEW_TASK;
 import static android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
 import static android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
 import static android.content.pm.PackageManager.DONT_KILL_APP;
+import static android.content.pm.PackageManager.FLAG_PERMISSION_GRANTED_BY_ROLE;
+import static android.content.pm.PackageManager.FLAG_PERMISSION_USER_SET;
 import static android.content.pm.PackageManager.MATCH_DEFAULT_ONLY;
+import static android.provider.DeviceConfig.NAMESPACE_ACTIVITY_MANAGER_NATIVE_BOOT;
 
 import static com.android.compatibility.common.util.SystemUtil.callWithShellPermissionIdentity;
 import static com.android.compatibility.common.util.SystemUtil.runShellCommand;
@@ -46,6 +53,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.ActivityManager.OnUidImportanceListener;
@@ -54,7 +62,6 @@ import android.app.ActivityManager.RunningAppProcessInfo;
 import android.app.ActivityManager.RunningServiceInfo;
 import android.app.ActivityManager.RunningTaskInfo;
 import android.app.ActivityOptions;
-import android.app.Flags;
 import android.app.HomeVisibilityListener;
 import android.app.Instrumentation;
 import android.app.Instrumentation.ActivityMonitor;
@@ -71,6 +78,7 @@ import android.app.stubs.TestHomeActivity;
 import android.app.stubs.shared.CommandReceiver;
 import android.app.stubs.shared.LocalForegroundService;
 import android.app.tools.WatchUidRunner;
+import android.companion.virtual.VirtualDeviceManager;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
@@ -97,9 +105,9 @@ import android.os.Process;
 import android.os.RemoteCallback;
 import android.os.RemoteException;
 import android.os.SystemClock;
-import android.os.SystemProperties;
 import android.os.UserHandle;
 import android.os.UserManager;
+import android.permission.PermissionManager;
 import android.permission.cts.PermissionUtils;
 import android.platform.test.annotations.Presubmit;
 import android.platform.test.annotations.RequiresFlagsEnabled;
@@ -111,7 +119,6 @@ import android.provider.Settings;
 import android.server.wm.WindowManagerState;
 import android.server.wm.WindowManagerStateHelper;
 import android.server.wm.settings.SettingsSession;
-import android.text.TextUtils;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -125,8 +132,10 @@ import androidx.test.uiautomator.UiDevice;
 import com.android.compatibility.common.util.AmMonitor;
 import com.android.compatibility.common.util.AmUtils;
 import com.android.compatibility.common.util.AppStandbyUtils;
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.PropertyUtil;
 import com.android.compatibility.common.util.ShellIdentityUtils;
+import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.UserHelper;
 
 import com.google.errorprone.annotations.FormatMethod;
@@ -145,7 +154,6 @@ import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -190,12 +198,18 @@ public final class ActivityManagerTest {
 
     private static final String CANT_SAVE_STATE_1_PACKAGE_NAME = "com.android.test.cantsavestate1";
 
+    private static final String SELF_CLEARING_PACKAGE_NAME = "com.android.clearsself";
+    private static final String CLEAR_SELF_ACTIVITY = ".ClearSelfDataActivity";
+
+    private static final String KEY_FREEZE_DEBOUNCE_TIMEOUT = "freeze_debounce_timeout";
+
     private static final String[] HELPER_PACKAGES = {
             PACKAGE_NAME_APP1,
             PACKAGE_NAME_APP2,
             PACKAGE_NAME_APP3,
             PACKAGE_NAME_WEDGED_STARTUP,
-            CANT_SAVE_STATE_1_PACKAGE_NAME
+            CANT_SAVE_STATE_1_PACKAGE_NAME,
+            SELF_CLEARING_PACKAGE_NAME
     };
 
     private static final String MCC_TO_UPDATE = "987";
@@ -216,6 +230,7 @@ public final class ActivityManagerTest {
     private int mTestRunningUserId;
     private ActivityManager mActivityManager;
     private PackageManager mPackageManager;
+    private PermissionManager mPermissionManager;
     private Intent mIntent;
     private List<Activity> mStartedActivityList;
     private int mErrorProcessID;
@@ -242,6 +257,8 @@ public final class ActivityManagerTest {
         mTestRunningUserId = mTargetContext.getUserId();
         mActivityManager = mInstrumentation.getContext().getSystemService(ActivityManager.class);
         mPackageManager = mInstrumentation.getContext().getPackageManager();
+        mPermissionManager =
+                mInstrumentation.getContext().getSystemService(PermissionManager.class);
 
         mStartedActivityList = new ArrayList<>();
         mErrorProcessID = -1;
@@ -559,20 +576,6 @@ public final class ActivityManagerTest {
         return uiDevice.executeShellCommand(cmd).trim();
     }
 
-    private void setSystemProperty(String name, String value) throws IOException {
-        Log.d(TAG, "setSystemProperty(" + name + ", " + value + ")");
-
-        // TODO(b/294414609): should call SystemProperties.set() instead, but it's not visible
-        if (TextUtils.isEmpty(value)) {
-            // TODO(b/293132368): currently, it's not possible to pass empty value to Shell through
-            // UiAutomation
-            Log.w(TAG, "Cannot set system property " + name + " to empty value");
-            return;
-        }
-
-        executeAndLogShellCommand("setprop %s %s", name, value);
-    }
-
     private void setForcedAppStandby(String packageName, boolean enabled)
             throws IOException {
         String cmdBuilder =
@@ -611,9 +614,8 @@ public final class ActivityManagerTest {
                     .isTrue();
             assertWithMessage(
                             String.format(
-                                    "totalMem (%d) <= advertisedMem (%d)",
-                                    outInfo.totalMem, outInfo.advertisedMem))
-                    .that(outInfo.totalMem <= outInfo.advertisedMem)
+                                    "advertisedMem (%d) > 0", outInfo.advertisedMem))
+                    .that(outInfo.advertisedMem > 0)
                     .isTrue();
         }
     }
@@ -653,17 +655,23 @@ public final class ActivityManagerTest {
         mIntent = new Intent("android.app.REMOTESERVICE");
         mIntent.setPackage("android.app.stubs");
         mInstrumentation.getTargetContext().startService(mIntent);
-        SystemClock.sleep(WAITFOR_MSEC);
-
-        List<RunningAppProcessInfo> listNew = mActivityManager.getRunningAppProcesses();
-        mInstrumentation.getTargetContext().stopService(mIntent);
-
-        for (RunningAppProcessInfo ra : listNew) {
-            if (ra.processName.equals("android.app.stubs:remote")) {
-                return;
-            }
+        try {
+            PollingCheck.waitFor(
+                    WAITFOR_MSEC,
+                    () -> {
+                        List<RunningAppProcessInfo> currentList =
+                                mActivityManager.getRunningAppProcesses();
+                        return currentList != null
+                                && currentList.stream()
+                                        .anyMatch(
+                                                ra ->
+                                                        "android.app.stubs:remote"
+                                                                .equals(ra.processName));
+                    },
+                    "android.app.stubs:remote process should be available");
+        } finally {
+            mInstrumentation.getTargetContext().stopService(mIntent);
         }
-        assertWithMessage("android.app.stubs:remote process should be available").fail();
     }
 
     @Test
@@ -1107,7 +1115,6 @@ public final class ActivityManagerTest {
 
         // Wait until it finishes and end the receiver then.
         assertThat(appEndReceiver.getResult()).isEqualTo(RESULT_OK);
-        Log.e("SOSO", "Done waiting for activity exit");
 
         if (isCurrentHomeActivityFocused()) {
             // At this time the timerReceiver should not fire, even though the activity has shut
@@ -1297,7 +1304,11 @@ public final class ActivityManagerTest {
             final Intent intent = new Intent(Intent.ACTION_MAIN);
             intent.setClassName(SIMPLE_PACKAGE_NAME, SIMPLE_PACKAGE_NAME + SIMPLE_ACTIVITY);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            mTargetContext.startActivity(intent);
+            // Explicitly launch the app in fullscreen to ensure that it will be the top process
+            // even in default-freeform environments.
+            final ActivityOptions options = ActivityOptions.makeBasic();
+            options.setLaunchWindowingMode(WINDOWING_MODE_FULLSCREEN);
+            mTargetContext.startActivity(intent, options.toBundle());
             assertThat(appStartedReceiver.waitForActivity()).isEqualTo(RESULT_PASS);
 
             RunningAppProcessInfo proc = getRunningAppProcessInfo(SIMPLE_PACKAGE_NAME);
@@ -1401,12 +1412,13 @@ public final class ActivityManagerTest {
         }
     }
 
-    /**
-     * Verifies the system will kill app's child processes if they are using excessive cpu
-     */
+    /** Verifies the system will kill app's child processes if they are using excessive cpu */
     @LargeTest
     @Test
     public void testKillingAppChildProcess() throws Exception {
+        // Apps are always immediately killed once stopped on PC devices.
+        assumeFalse(mTargetContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_PC));
+
         final long powerCheckInterval = 5 * 1000;
         final long processGoneTimeout = powerCheckInterval * 4;
         final int waitForSec = 10 * 1000;
@@ -1424,6 +1436,15 @@ public final class ActivityManagerTest {
                 CtsAppTestUtils.allowBackgroundActivityLaunch(PACKAGE_NAME_APP1)) {
             // Shorten the power check intervals
             amSettings.set("power_check_interval=" + powerCheckInterval);
+
+            runWithShellPermissionIdentity(
+                    () -> {
+                        DeviceConfig.setProperty(
+                                NAMESPACE_ACTIVITY_MANAGER_NATIVE_BOOT,
+                                KEY_FREEZE_DEBOUNCE_TIMEOUT,
+                                Long.toString(processGoneTimeout),
+                                /* makeDefault= */ false);
+                    });
 
             // Keep the device awake
             toggleScreenOn(true);
@@ -1491,10 +1512,16 @@ public final class ActivityManagerTest {
         } finally {
             amSettings.close();
 
-            runWithShellPermissionIdentity(() -> {
-                // force stop test package, where the whole test process group will be killed.
-                mActivityManager.forceStopPackage(PACKAGE_NAME_APP1);
-            });
+            runWithShellPermissionIdentity(
+                    () -> {
+                        DeviceConfig.deleteProperty(
+                                NAMESPACE_ACTIVITY_MANAGER_NATIVE_BOOT,
+                                KEY_FREEZE_DEBOUNCE_TIMEOUT);
+
+                        // force stop test package, where the whole test process group will be
+                        // killed.
+                        mActivityManager.forceStopPackage(PACKAGE_NAME_APP1);
+                    });
 
             watcher.finish();
         }
@@ -2238,12 +2265,12 @@ public final class ActivityManagerTest {
         runWithShellPermissionIdentity(
                 () -> {
                     int currentUser = ActivityManager.getCurrentUser();
-                    var modeBefore = setStopBgUsersOnSwitchMode(StopBgUsersOnSwitchMode.DISABLED);
+                    mActivityManager.setStopUserOnSwitch(STOP_USER_ON_SWITCH_FALSE);
                     try {
                         assumeTrue(mActivityManager.switchUser(UserHandle.SYSTEM));
                         assertThat(switchUser(currentUser)).isTrue();
                     } finally {
-                        setStopBgUsersOnSwitchMode(modeBefore);
+                        mActivityManager.setStopUserOnSwitch(STOP_USER_ON_SWITCH_DEFAULT);
                     }
                 });
     }
@@ -2304,32 +2331,36 @@ public final class ActivityManagerTest {
                         latchHolder[0].countDown();
                     }
                 };
+        PermissionUtils.grantPermission(STUB_PACKAGE_NAME, Manifest.permission.PACKAGE_USAGE_STATS);
         try (AutoCloseable unused =
                 CtsAppTestUtils.allowBackgroundActivityLaunch(PACKAGE_NAME_APP1)) {
             // If we didn't specify the target UID, we should be able to listen on all UID events.
             mActivityManager.addOnUidImportanceListener(listener,
                     RunningAppProcessInfo.IMPORTANCE_FOREGROUND);
+            try {
+                latchHolder[0] = new CountDownLatch(1);
+                expectedUidHolder[0] = ai1.uid;
+                CommandReceiver.sendCommand(mTargetContext,
+                        CommandReceiver.COMMAND_START_ACTIVITY,
+                        PACKAGE_NAME_APP1, PACKAGE_NAME_APP1, 0, null);
+                assertWithMessage("Failed to receive the UID importance changes")
+                        .that(latchHolder[0].await(WAITFOR_MSEC * 2, TimeUnit.MILLISECONDS))
+                        .isTrue();
 
-            latchHolder[0] = new CountDownLatch(1);
-            expectedUidHolder[0] = ai1.uid;
-            CommandReceiver.sendCommand(mTargetContext,
-                    CommandReceiver.COMMAND_START_ACTIVITY,
-                    PACKAGE_NAME_APP1, PACKAGE_NAME_APP1, 0, null);
-            assertWithMessage("Failed to receive the UID importance changes")
-                    .that(latchHolder[0].await(WAITFOR_MSEC * 2, TimeUnit.MILLISECONDS))
-                    .isTrue();
-
-            latchHolder[0] = new CountDownLatch(1);
-            expectedUidHolder[0] = ai2.uid;
-            CommandReceiver.sendCommand(mTargetContext,
-                    CommandReceiver.COMMAND_START_ACTIVITY,
-                    PACKAGE_NAME_APP1, PACKAGE_NAME_APP2, 0, null);
-            assertWithMessage("Failed to receive the UID importance changes")
-                    .that(latchHolder[0].await(WAITFOR_MSEC * 2, TimeUnit.MILLISECONDS))
-                    .isTrue();
+                latchHolder[0] = new CountDownLatch(1);
+                expectedUidHolder[0] = ai2.uid;
+                CommandReceiver.sendCommand(mTargetContext,
+                        CommandReceiver.COMMAND_START_ACTIVITY,
+                        PACKAGE_NAME_APP1, PACKAGE_NAME_APP2, 0, null);
+                assertWithMessage("Failed to receive the UID importance changes")
+                        .that(latchHolder[0].await(WAITFOR_MSEC * 2, TimeUnit.MILLISECONDS))
+                        .isTrue();
+            } finally {
+                mActivityManager.removeOnUidImportanceListener(listener);
+            }
         } finally {
-            mActivityManager.removeOnUidImportanceListener(listener);
-
+            PermissionUtils.revokePermission(STUB_PACKAGE_NAME,
+                    Manifest.permission.PACKAGE_USAGE_STATS);
             runWithShellPermissionIdentity(
                     () -> {
                         // force stop test package; the whole test process group will be killed.
@@ -2339,7 +2370,88 @@ public final class ActivityManagerTest {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_UID_IMPORTANCE_LISTENER_FOR_UIDS)
+    @Test
+    public void testGetUidFrozenState() throws Exception {
+        PermissionUtils.grantPermission(STUB_PACKAGE_NAME, Manifest.permission.PACKAGE_USAGE_STATS);
+        final ApplicationInfo appInfo =
+                mTargetContext.getPackageManager().getApplicationInfo(PACKAGE_NAME_APP1, 0);
+        final int uid = appInfo.uid;
+        final WatchUidRunner watcher =
+                new WatchUidRunner(mInstrumentation, uid, WAITFOR_PROCSTAT_TIMEOUT_MSEC);
+
+        final CountDownLatch frozenLatch = new CountDownLatch(1);
+        final CountDownLatch unfrozenLatch = new CountDownLatch(1);
+        final ActivityManager.UidFrozenStateChangedCallback callback =
+                (uids, frozenStates) -> {
+                    for (int i = 0; i < uids.length; i++) {
+                        if (uids[i] == uid) {
+                            if (frozenStates[i] == UID_FROZEN_STATE_FROZEN) {
+                                frozenLatch.countDown();
+                            } else {
+                                unfrozenLatch.countDown();
+                            }
+                        }
+                    }
+                };
+        runWithShellPermissionIdentity(
+                () ->
+                        mActivityManager.registerUidFrozenStateChangedCallback(
+                                mTargetContext.getMainExecutor(), callback));
+
+        try {
+            // Start a foreground service to make sure the process is running.
+            runShellCommand(mInstrumentation, "cmd deviceidle whitelist +" + PACKAGE_NAME_APP1);
+            CommandReceiver.sendCommand(
+                    /* context= */ mTargetContext,
+                    /* command= */ CommandReceiver.COMMAND_START_FOREGROUND_SERVICE,
+                    /* sourcePackage= */ PACKAGE_NAME_APP1,
+                    /* targetPackage= */ PACKAGE_NAME_APP1,
+                    /* flags= */ 0,
+                    /* extras= */ null);
+            watcher.waitFor(
+                    /* cmd= */ WatchUidRunner.CMD_PROCSTATE,
+                    /* procState= */ WatchUidRunner.STATE_FG_SERVICE,
+                    /* capability= */ null);
+
+            // Wait for the broadcast to be idle.
+            // If we try to freeze the process while it's still working, it can get killed due to
+            // excessive binder traffic.
+            AmUtils.waitForBroadcastIdle();
+
+            // Freeze the process.
+            runShellCommand(mInstrumentation, "am freeze " + PACKAGE_NAME_APP1);
+
+            // Wait for the state to propagate.
+            assertWithMessage("Failed to wait for UID to be frozen")
+                    .that(frozenLatch.await(WAITFOR_PROCSTAT_TIMEOUT_MSEC, TimeUnit.MILLISECONDS))
+                    .isTrue();
+
+            // Verify the state is frozen.
+            final int[] uids = {uid};
+            int[] frozenState = mActivityManager.getUidFrozenState(uids);
+            assertThat(frozenState).asList().containsExactly(UID_FROZEN_STATE_FROZEN);
+
+            // Unfreeze the process.
+            runShellCommand(mInstrumentation, "am unfreeze " + PACKAGE_NAME_APP1);
+
+            // Wait for the state to propagate.
+            assertWithMessage("Failed to wait for UID to be unfrozen")
+                    .that(unfrozenLatch.await(WAITFOR_PROCSTAT_TIMEOUT_MSEC, TimeUnit.MILLISECONDS))
+                    .isTrue();
+            frozenState = mActivityManager.getUidFrozenState(uids);
+            assertThat(frozenState).asList().containsExactly(UID_FROZEN_STATE_UNFROZEN);
+        } finally {
+            runWithShellPermissionIdentity(
+                    () -> mActivityManager.unregisterUidFrozenStateChangedCallback(callback));
+            runShellCommand(mInstrumentation, "cmd deviceidle whitelist -" + PACKAGE_NAME_APP1);
+            watcher.finish();
+            PermissionUtils.revokePermission(
+                    STUB_PACKAGE_NAME, Manifest.permission.PACKAGE_USAGE_STATS);
+            runWithShellPermissionIdentity(
+                    () -> mActivityManager.forceStopPackage(PACKAGE_NAME_APP1));
+        }
+    }
+
     @Test
     public void testAddOnUidImportanceListener() throws Exception {
         final ApplicationInfo ai1 =
@@ -2354,32 +2466,36 @@ public final class ActivityManagerTest {
                         latchHolder[0].countDown();
                     }
                 };
+        PermissionUtils.grantPermission(STUB_PACKAGE_NAME, Manifest.permission.PACKAGE_USAGE_STATS);
         try (AutoCloseable unused =
                 CtsAppTestUtils.allowBackgroundActivityLaunch(PACKAGE_NAME_APP1)) {
             // Listen on the APP1's UID importance changes only.
             mActivityManager.addOnUidImportanceListener(listener,
                     RunningAppProcessInfo.IMPORTANCE_FOREGROUND, new int[] {ai1.uid});
+            try {
+                latchHolder[0] = new CountDownLatch(1);
+                expectedUidHolder[0] = ai1.uid;
+                CommandReceiver.sendCommand(mTargetContext,
+                        CommandReceiver.COMMAND_START_ACTIVITY,
+                        PACKAGE_NAME_APP1, PACKAGE_NAME_APP1, 0, null);
+                assertWithMessage("Failed to receive the UID importance changes")
+                        .that(latchHolder[0].await(WAITFOR_MSEC, TimeUnit.MILLISECONDS))
+                        .isTrue();
 
-            latchHolder[0] = new CountDownLatch(1);
-            expectedUidHolder[0] = ai1.uid;
-            CommandReceiver.sendCommand(mTargetContext,
-                    CommandReceiver.COMMAND_START_ACTIVITY,
-                    PACKAGE_NAME_APP1, PACKAGE_NAME_APP1, 0, null);
-            assertWithMessage("Failed to receive the UID importance changes")
-                    .that(latchHolder[0].await(WAITFOR_MSEC, TimeUnit.MILLISECONDS))
-                    .isTrue();
-
-            latchHolder[0] = new CountDownLatch(1);
-            expectedUidHolder[0] = ai2.uid;
-            CommandReceiver.sendCommand(mTargetContext,
-                    CommandReceiver.COMMAND_START_ACTIVITY,
-                    PACKAGE_NAME_APP1, PACKAGE_NAME_APP2, 0, null);
-            assertWithMessage("It should not receive the UID importance changes")
-                    .that(latchHolder[0].await(WAITFOR_MSEC, TimeUnit.MILLISECONDS))
-                    .isFalse();
+                latchHolder[0] = new CountDownLatch(1);
+                expectedUidHolder[0] = ai2.uid;
+                CommandReceiver.sendCommand(mTargetContext,
+                        CommandReceiver.COMMAND_START_ACTIVITY,
+                        PACKAGE_NAME_APP1, PACKAGE_NAME_APP2, 0, null);
+                assertWithMessage("It should not receive the UID importance changes")
+                        .that(latchHolder[0].await(WAITFOR_MSEC, TimeUnit.MILLISECONDS))
+                        .isFalse();
+            } finally {
+                mActivityManager.removeOnUidImportanceListener(listener);
+            }
         } finally {
-            mActivityManager.removeOnUidImportanceListener(listener);
-
+            PermissionUtils.revokePermission(STUB_PACKAGE_NAME,
+                    Manifest.permission.PACKAGE_USAGE_STATS);
             runWithShellPermissionIdentity(
                     () -> {
                         // force stop test package; the whole test process group will be killed.
@@ -2406,6 +2522,67 @@ public final class ActivityManagerTest {
 
         // Wait until it finishes and end the receiver then.
         assertThat(appEndReceiver.getResult()).isEqualTo(RESULT_OK);
+    }
+
+    // This test also serves as a proxy for the behavior of GRANTED_BY_DEFAULT permissions.
+    // However, a test cannot set that permission flag.
+    @Test
+    public void testClearApplicationUserDataDoesntResetGrantedByRolePermissions() throws Exception {
+        // Set the camera permission as granted by role and user denied. Set Record Audio as granted
+        runWithShellPermissionIdentity(
+                () -> {
+                    mPackageManager.revokeRuntimePermission(
+                            SELF_CLEARING_PACKAGE_NAME,
+                            Manifest.permission.CAMERA,
+                            Process.myUserHandle());
+                    mPackageManager.grantRuntimePermission(
+                            SELF_CLEARING_PACKAGE_NAME,
+                            Manifest.permission.RECORD_AUDIO,
+                            Process.myUserHandle());
+                    int flags = FLAG_PERMISSION_GRANTED_BY_ROLE | FLAG_PERMISSION_USER_SET;
+                    mPermissionManager.updatePermissionFlags(
+                            SELF_CLEARING_PACKAGE_NAME,
+                            Manifest.permission.RECORD_AUDIO,
+                            VirtualDeviceManager.PERSISTENT_DEVICE_ID_DEFAULT,
+                            FLAG_PERMISSION_USER_SET,
+                            FLAG_PERMISSION_USER_SET);
+                    mPermissionManager.updatePermissionFlags(
+                            SELF_CLEARING_PACKAGE_NAME,
+                            Manifest.permission.CAMERA,
+                            VirtualDeviceManager.PERSISTENT_DEVICE_ID_DEFAULT,
+                            flags,
+                            flags);
+                });
+        assertThat(
+                mPackageManager.checkPermission(
+                        Manifest.permission.RECORD_AUDIO, SELF_CLEARING_PACKAGE_NAME))
+                .isEqualTo(PackageManager.PERMISSION_GRANTED);
+        assertThat(
+                mPackageManager.checkPermission(
+                        Manifest.permission.CAMERA, SELF_CLEARING_PACKAGE_NAME))
+                .isEqualTo(PackageManager.PERMISSION_DENIED);
+
+        // Prepare to start an activity from another APK.
+        Intent intent = new Intent(Intent.ACTION_MAIN);
+        intent.setComponent(
+                new ComponentName(
+                        SELF_CLEARING_PACKAGE_NAME, STUB_PACKAGE_NAME + CLEAR_SELF_ACTIVITY));
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        mTargetContext.startActivity(intent);
+
+        // Wait for record audio to be denied. Camera should remain denied.
+        SystemUtil.eventually(
+                () -> {
+                    assertThat(
+                            mPackageManager.checkPermission(
+                                    Manifest.permission.RECORD_AUDIO,
+                                    SELF_CLEARING_PACKAGE_NAME))
+                            .isEqualTo(PackageManager.PERMISSION_DENIED);
+                    assertThat(
+                            mPackageManager.checkPermission(
+                                    Manifest.permission.CAMERA, SELF_CLEARING_PACKAGE_NAME))
+                            .isEqualTo(PackageManager.PERMISSION_DENIED);
+                });
     }
 
     private boolean switchUser(int userId) throws IOException {
@@ -2799,54 +2976,4 @@ public final class ActivityManagerTest {
             return result == null ? RESULT_TIMEOUT : result;
         }
     }
-
-    // TODO(b/427366258): move logic below to UserHelper or move test to host-side
-
-    private static final String SYS_PROP_STOP_BG_USERS_ON_SWITCH = "fw.stop_bg_users_on_switch";
-
-    enum StopBgUsersOnSwitchMode {
-        DEFAULT(""), // SystemProperty cannot be removed or set to null, but empty
-        ENABLED("1"),
-        DISABLED("0");
-
-        private final String mPropValue;
-
-        StopBgUsersOnSwitchMode(String propValue) {
-            mPropValue = propValue;
-        }
-    }
-
-    /**
-     * Overrides value of {@link #SYS_PROP_STOP_BG_USERS_ON_SWITCH}.
-     *
-     * @return current value
-     */
-    private StopBgUsersOnSwitchMode setStopBgUsersOnSwitchMode(StopBgUsersOnSwitchMode value)
-            throws IOException {
-        String newValue = value.mPropValue;
-        String currentValue = SystemProperties.get(SYS_PROP_STOP_BG_USERS_ON_SWITCH);
-        if (Objects.equals(newValue, currentValue)) {
-            Log.d(TAG, "setStopBgUsersOnSwitchMode(" + value + "): ignoring as value of "
-                    + SYS_PROP_STOP_BG_USERS_ON_SWITCH + " before it's already " + currentValue);
-            return value;
-        }
-
-        Log.d(TAG, "setStopBgUsersOnSwitchMode(" + value + "): changing value of "
-                + SYS_PROP_STOP_BG_USERS_ON_SWITCH + " from '" + currentValue + "' to '"
-                + newValue + "'");
-        setSystemProperty(SYS_PROP_STOP_BG_USERS_ON_SWITCH, newValue);
-
-        StopBgUsersOnSwitchMode returnValue;
-        if (TextUtils.isEmpty(currentValue)) {
-            returnValue = StopBgUsersOnSwitchMode.DEFAULT;
-        } else  if (currentValue.equals("1")) {
-            returnValue = StopBgUsersOnSwitchMode.ENABLED;
-        } else {
-            returnValue = StopBgUsersOnSwitchMode.DISABLED;
-        }
-
-        Log.d(TAG, "setStopBgUsersOnSwitchMode(" + value + "): returning " + returnValue);
-        return returnValue;
-    }
-
 }

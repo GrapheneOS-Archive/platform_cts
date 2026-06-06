@@ -27,10 +27,11 @@ java_defaults {
     // include both the 32 and 64 bit versions
     compile_multilib: "both",
     static_libs: [
-        "cts-media-common",
+        "ctsmediav2common",
         "ctstestrunner-axt",
         "hamcrest-library",
         "testng",
+        "com.android.media.mediadrm.flags-aconfig-java",
     ],
     aaptflags: [
         "--auto-add-overlay",
@@ -71,6 +72,7 @@ android_test {
     test_suites: [
         "cts",
         "general-tests",
+        "dts",
     ],
 }
 
@@ -83,6 +85,7 @@ android_test {
         "general-tests",
         "mcts-media",
         "mts-media",
+        "dts",
     ],
 }
 

@@ -12,50 +12,93 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "5.6/H-1-1"
+group: GROUP_MEDIA
 name: "Tap to Tone Latency"
+abbreviated_spec: "≤{{.native_latency_ms}}ms"
 description: "Tap to tone latency"
-is_non_cts_test: true
-test_configs: {
-  key: ""
-  value: {
-    description: "Default test config"
-    proto_field_number: 46
-  }
-}
-measurements: {
-  key: "native_latency_ms"
-  value: {
-    description: "Native latency in milliseconds"
-    measurement_type: MEASUREMENT_TYPE_DOUBLE
-    comparison: COMPARISON_LESS_THAN_OR_EQUAL
-    proto_field_number: 3
-  }
-}
-measurements: {
-  key: "java_latency_ms"
-  value: {
-    description: "Java latency in milliseconds"
-    measurement_type: MEASUREMENT_TYPE_DOUBLE
-    comparison: COMPARISON_LESS_THAN_OR_EQUAL
-    proto_field_number: 4
+specification:
+  "MUST have a tap-to-tone latency of {{.native_latency_ms}} milliseconds or "
+  "less using the CTS Verifier tap-to-tone test."
+specs {
+  key: 1
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_1
+    required_values {
+      key: "java_latency_ms"
+      value {
+        double_value: 140.0
+      }
+    }
+    required_values {
+      key: "native_latency_ms"
+      value {
+        double_value: 280.0
+      }
+    }
+    spec_values {
+      key: "native_latency_ms"
+      value {
+        double_value: 110.0
+      }
+    }
+    value_diff_explanation:
+      "The CDD text for MPC 1 specifies 110ms, even though the requirement is "
+      "relaxed to 280ms."
   }
 }
 specs {
-  key: 30
+  key: 10
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_11
-    specification: "MUST have a tap-to-tone latency of less than 100 milliseconds using the OboeTester tap-to-tone test or CTS Verifier tap-to-tone test."
+    mpc: MEDIA_PERFORMANCE_CLASS_10
+    required_values {
+      key: "java_latency_ms"
+      value {
+        double_value: 110.0
+      }
+    }
+    required_values {
+      key: "native_latency_ms"
+      value {
+        double_value: 110.0
+      }
+    }
+  }
+}
+specs {
+  key: 20
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_20
+    required_values {
+      key: "java_latency_ms"
+      value {
+        double_value: 100.0
+      }
+    }
     required_values {
       key: "native_latency_ms"
       value {
         double_value: 100.0
       }
     }
+  }
+}
+specs {
+  key: 30
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_30
     required_values {
       key: "java_latency_ms"
+      value {
+        double_value: 100.0
+      }
+    }
+    required_values {
+      key: "native_latency_ms"
       value {
         double_value: 100.0
       }
@@ -65,16 +108,15 @@ specs {
 specs {
   key: 31
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_12
-    specification: "same"
+    mpc: MEDIA_PERFORMANCE_CLASS_31
     required_values {
-      key: "native_latency_ms"
+      key: "java_latency_ms"
       value {
         double_value: 100.0
       }
     }
     required_values {
-      key: "java_latency_ms"
+      key: "native_latency_ms"
       value {
         double_value: 100.0
       }
@@ -84,16 +126,15 @@ specs {
 specs {
   key: 33
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_13
-    specification: "MUST have a tap-to-tone latency of 80 milliseconds or less using the OboeTester tap-to-tone test or CTS Verifier tap-to-tone test."
+    mpc: MEDIA_PERFORMANCE_CLASS_33
     required_values {
-      key: "native_latency_ms"
+      key: "java_latency_ms"
       value {
         double_value: 80.0
       }
     }
     required_values {
-      key: "java_latency_ms"
+      key: "native_latency_ms"
       value {
         double_value: 80.0
       }
@@ -103,16 +144,15 @@ specs {
 specs {
   key: 34
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_14
-    specification: "MUST have a tap-to-tone latency of 80 milliseconds or less using the CTS Verifier tap-to-tone test."
+    mpc: MEDIA_PERFORMANCE_CLASS_34
     required_values {
-      key: "native_latency_ms"
+      key: "java_latency_ms"
       value {
         double_value: 80.0
       }
     }
     required_values {
-      key: "java_latency_ms"
+      key: "native_latency_ms"
       value {
         double_value: 80.0
       }
@@ -122,16 +162,15 @@ specs {
 specs {
   key: 35
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification: "same"
+    mpc: MEDIA_PERFORMANCE_CLASS_35
     required_values {
-      key: "native_latency_ms"
+      key: "java_latency_ms"
       value {
         double_value: 80.0
       }
     }
     required_values {
-      key: "java_latency_ms"
+      key: "native_latency_ms"
       value {
         double_value: 80.0
       }
@@ -141,19 +180,44 @@ specs {
 specs {
   key: 37
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification: "same"
-    required_values {
-      key: "native_latency_ms"
-      value {
-        double_value: 80.0
-      }
-    }
+    mpc: MEDIA_PERFORMANCE_CLASS_37
     required_values {
       key: "java_latency_ms"
       value {
-        double_value: 80.0
+        double_value: 65.0
       }
     }
+    required_values {
+      key: "native_latency_ms"
+      value {
+        double_value: 65.0
+      }
+    }
+  }
+}
+measurements {
+  key: "java_latency_ms"
+  value {
+    description: "Java latency in milliseconds"
+    measurement_type: MEASUREMENT_TYPE_DOUBLE
+    comparison: COMPARISON_LESS_THAN_OR_EQUAL
+    proto_field_number: 4
+  }
+}
+measurements {
+  key: "native_latency_ms"
+  value {
+    description: "Native latency in milliseconds"
+    measurement_type: MEASUREMENT_TYPE_DOUBLE
+    comparison: COMPARISON_LESS_THAN_OR_EQUAL
+    proto_field_number: 3
+  }
+}
+is_non_cts_test: true
+test_configs {
+  key: ""
+  value {
+    description: "Default test config"
+    proto_field_number: 46
   }
 }

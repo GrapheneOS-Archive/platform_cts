@@ -47,6 +47,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.Executors;
 
 import javax.annotation.concurrent.GuardedBy;
@@ -83,6 +84,13 @@ public class StubMediaRoute2ProviderService extends MediaRoute2ProviderService {
     public static final String ROUTE_ID9_REMOTE = "route_id9_remote";
     public static final String ROUTE_NAME9 = "Sample Route 9 - Remote playback";
 
+    public static final String ROUTE_ID_REQ_NEARBY_PERM = "route_req_nearby_perm";
+    public static final String ROUTE_NAME_REQ_NEARBY_PERM = "Route Requiring Nearby Devices Perm";
+    public static final String ROUTE_ID_REQ_UNDECLARED_PERM = "route_req_undeclared_perm";
+    public static final String ROUTE_NAME_REQ_UNDECLARED_PERM = "Route Requiring Undeclared Perm";
+    public static final String ROUTE_ID_REQ_INTERNET_PERM = "route_req_internet_perm";
+    public static final String ROUTE_NAME_REQ_INTERNET_PERM = "Route Requiring Internet Perm";
+
     public static final int INITIAL_VOLUME = 30;
     public static final int VOLUME_MAX = 100;
     public static final int SESSION_VOLUME_MAX = 50;
@@ -95,6 +103,14 @@ public class StubMediaRoute2ProviderService extends MediaRoute2ProviderService {
 
     public static final String FEATURE_SAMPLE = "android.media.router.cts.FEATURE_SAMPLE";
     public static final String FEATURE_SPECIAL = "android.media.router.cts.FEATURE_SPECIAL";
+
+    public static final String VOLUME_ACCESSIBILITY_LABEL = "Volume";
+
+    public static final String ROUTE_ID_SPEAKER = "route_speaker";
+    public static final String ROUTE_NAME_SPEAKER = "Sample Route - Speaker";
+
+    public static final String ROUTE_ID_TV = "route_tv";
+    public static final String ROUTE_NAME_TV = "Sample Route - TV";
 
     public static final List<String> FEATURES_ALL = new ArrayList();
     public static final List<String> FEATURES_SPECIAL = new ArrayList();
@@ -185,6 +201,37 @@ public class StubMediaRoute2ProviderService extends MediaRoute2ProviderService {
                         .setVolumeMax(VOLUME_MAX)
                         .build();
 
+        MediaRoute2Info routeReqNearby =
+                new MediaRoute2Info.Builder(ROUTE_ID_REQ_NEARBY_PERM, ROUTE_NAME_REQ_NEARBY_PERM)
+                        .addFeature(FEATURE_SAMPLE)
+                        .setRequiredPermissions(
+                                Set.of(android.Manifest.permission.NEARBY_WIFI_DEVICES))
+                        .build();
+        MediaRoute2Info routeReqUndeclared =
+                new MediaRoute2Info.Builder(
+                                ROUTE_ID_REQ_UNDECLARED_PERM, ROUTE_NAME_REQ_UNDECLARED_PERM)
+                        .addFeature(FEATURE_SAMPLE)
+                        .setRequiredPermissions(Set.of("android.permission.UNDECLARED_PERMISSION"))
+                        .build();
+        MediaRoute2Info routeReqInternet =
+                new MediaRoute2Info.Builder(
+                                ROUTE_ID_REQ_INTERNET_PERM, ROUTE_NAME_REQ_INTERNET_PERM)
+                        .addFeature(FEATURE_SAMPLE)
+                        .setRequiredPermissions(Set.of(android.Manifest.permission.INTERNET))
+                        .build();
+
+        MediaRoute2Info routeSpeaker =
+                new MediaRoute2Info.Builder(ROUTE_ID_SPEAKER, ROUTE_NAME_SPEAKER)
+                        .addFeature(FEATURE_SAMPLE)
+                        .setType(MediaRoute2Info.TYPE_REMOTE_SPEAKER)
+                        .build();
+
+        MediaRoute2Info routeTv =
+                new MediaRoute2Info.Builder(ROUTE_ID_TV, ROUTE_NAME_TV)
+                        .addFeature(FEATURE_SAMPLE)
+                        .setType(MediaRoute2Info.TYPE_REMOTE_TV)
+                        .build();
+
         mRoutes.put(route1.getId(), route1);
         mRoutes.put(route2.getId(), route2);
         mRoutes.put(route3.getId(), route3);
@@ -197,6 +244,11 @@ public class StubMediaRoute2ProviderService extends MediaRoute2ProviderService {
         mRoutes.put(routeSpecial.getId(), routeSpecial);
         mRoutes.put(fixedVolumeRoute.getId(), fixedVolumeRoute);
         mRoutes.put(variableVolumeRoute.getId(), variableVolumeRoute);
+        mRoutes.put(routeReqNearby.getId(), routeReqNearby);
+        mRoutes.put(routeReqUndeclared.getId(), routeReqUndeclared);
+        mRoutes.put(routeReqInternet.getId(), routeReqInternet);
+        mRoutes.put(routeSpeaker.getId(), routeSpeaker);
+        mRoutes.put(routeTv.getId(), routeTv);
     }
 
     public static StubMediaRoute2ProviderService getInstance() {
@@ -243,6 +295,9 @@ public class StubMediaRoute2ProviderService extends MediaRoute2ProviderService {
 
     @Override
     public void onSetRouteVolume(long requestId, String routeId, int volume) {
+        if (mProxy != null && mProxy.onSetRouteVolume(requestId, routeId, volume)) {
+            return;
+        }
         MediaRoute2Info route = mRoutes.get(routeId);
         if (route == null) {
             return;
@@ -422,8 +477,7 @@ public class StubMediaRoute2ProviderService extends MediaRoute2ProviderService {
 
     @Override
     public void onTransferToRoute(long requestId, String sessionId, String routeId) {
-        Proxy proxy = mProxy;
-        if (proxy != null && proxy.onTransferToRoute(requestId, sessionId, routeId)) {
+        if (mProxy != null && mProxy.onTransferToRoute(requestId, sessionId, routeId)) {
             return;
         }
 
@@ -553,14 +607,19 @@ public class StubMediaRoute2ProviderService extends MediaRoute2ProviderService {
         public boolean onDiscoveryPreferenceChanged(RouteDiscoveryPreference preference) {
             return false;
         }
-        // TODO: Handle onSetRouteVolume() && onSetSessionVolume()
+
+        /** customizes StubMediaRoute2ProviderService#onSetRouteVolume behavior */
+        public boolean onSetRouteVolume(long requestId, String routeId, int volume) {
+            return false;
+        }
+        // TODO: b/475479699 - Handle onSetSessionVolume()
     }
 
     // This class can be used as a JUnit @Rule to initialize and get a reference to a running
     // StubMediaRoute2ProviderService instance that will remain valid until the end of the test, and
     // be cleaned up afterwards.
     public static class Setup extends ExternalResource {
-        private static final long TIMEOUT_MS = 5000;
+        private static final long TIMEOUT_MS = 15_000;
         private MediaRouter2 mRouter2;
         private MediaRouter2.RouteCallback mEmptyCallback;
         private StubMediaRoute2ProviderService mService;

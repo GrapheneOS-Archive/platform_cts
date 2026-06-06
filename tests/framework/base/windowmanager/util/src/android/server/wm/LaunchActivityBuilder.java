@@ -17,6 +17,7 @@
 package android.server.wm;
 
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_UNDEFINED;
+import static android.app.WindowConfiguration.WINDOWING_MODE_UNDEFINED;
 import static android.server.wm.ActivityLauncher.KEY_ACTIVITY_TYPE;
 import static android.server.wm.ActivityLauncher.KEY_DISPLAY_ID;
 import static android.server.wm.ActivityLauncher.KEY_INTENT_EXTRAS;
@@ -75,7 +76,7 @@ public class LaunchActivityBuilder implements CommandSession.LaunchProxy {
     private boolean mLaunchTaskBehind;
     private boolean mFinishBeforeLaunch;
     private int mDisplayId = INVALID_DISPLAY;
-    private int mWindowingMode = -1;
+    private int mWindowingMode = WINDOWING_MODE_UNDEFINED;
     private int mActivityType = ACTIVITY_TYPE_UNDEFINED;
 
     // A proxy activity that launches other activities including mTargetActivityName.
@@ -535,7 +536,7 @@ public class LaunchActivityBuilder implements CommandSession.LaunchProxy {
             // windowing mode of the target activity, so we need to launch launcher activity in
             // it.
             String amStartCmd =
-                    (mWindowingMode == -1 || mNewTask)
+                    (mWindowingMode == WINDOWING_MODE_UNDEFINED || mNewTask)
                             ? ActivityManagerTestBase.getAmStartCmd(mLaunchingActivity)
                             : ActivityManagerTestBase.getAmStartCmd(mLaunchingActivity, mDisplayId)
                                     + " --windowingMode " + mWindowingMode;
@@ -573,9 +574,6 @@ public class LaunchActivityBuilder implements CommandSession.LaunchProxy {
         }
         if (mDisplayId != INVALID_DISPLAY) {
             commandBuilder.append(" --ei " + KEY_DISPLAY_ID + " ").append(mDisplayId);
-        }
-        if (mWindowingMode != -1) {
-            commandBuilder.append(" --ei " + KEY_WINDOWING_MODE + " ").append(mWindowingMode);
         }
         if (mActivityType != ACTIVITY_TYPE_UNDEFINED) {
             commandBuilder.append(" --ei " + KEY_ACTIVITY_TYPE + " ").append(mActivityType);

@@ -27,8 +27,6 @@
 
     <option name="config-descriptor:metadata" key="parameter" value="no_foldable_states" />
 
-    <option name="config-descriptor:metadata" key="parameter" value="run_on_sdk_sandbox" />
-
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
         <option name="run-command" value="rm -rf /data/local/tmp/cts" />
         <option name="run-command" value="mkdir -p /data/local/tmp/cts/content" />
@@ -57,6 +55,7 @@
 
     <target_preparer class="com.android.compatibility.common.tradefed.targetprep.FilePusher">
         <option name="cleanup" value="true" />
+        <option name="push" value="CtsAppLockSupportedTestApp.apk->/data/local/tmp/cts/content/CtsAppLockSupportedTestApp.apk" />
         <option name="push" value="CtsPackageManagerTestCases.apk->/data/local/tmp/cts/content/CtsPackageManagerTestCases.apk" />
         <option name="push" value="CtsPackageManagerTestCases_hdpi-v4.apk->/data/local/tmp/cts/content/CtsPackageManagerTestCases_hdpi-v4.apk" />
         <option name="push" value="CtsPackageManagerTestCases_mdpi-v4.apk->/data/local/tmp/cts/content/CtsPackageManagerTestCases_mdpi-v4.apk" />
@@ -78,6 +77,7 @@
         <option name="push" value="CtsSyncAccountAccessStubs_mdpi-v4.apk->/data/local/tmp/cts/content/CtsSyncAccountAccessStubs_mdpi-v4.apk" />
         <option name="push" value="CtsContentLongUsesPermissionNameTestApp.apk->/data/local/tmp/cts/content/CtsContentLongUsesPermissionNameTestApp.apk" />
         <option name="push" value="CtsContentShellTestApp.apk->/data/local/tmp/cts/content/CtsContentShellTestApp.apk" />
+        <option name="push" value="CtsEmptyTestApp.apk->/data/local/tmp/cts/content/CtsEmptyTestApp.apk" />
         <option name="push" value="CtsDeviceAdminTestApp.apk->/data/local/tmp/cts/content/CtsDeviceAdminTestApp.apk" />
         <option name="push" value="CtsQueryPackagesTestApp.apk->/data/local/tmp/cts/content/CtsQueryPackagesTestApp.apk" />
         <option name="push" value="CtsContentDeclaringLibrary.apk->/data/local/tmp/cts/content/CtsContentDeclaringLibrary.apk" />
@@ -87,6 +87,7 @@
         <option name="push" value="CtsPackageChangedSharedUserIdTestApp.apk->/data/local/tmp/cts/content/CtsPackageChangedSharedUserIdTestApp.apk" />
         <option name="push" value="CtsIntentResolutionApplicationOverrideTestApp.apk->/data/local/tmp/cts/content/CtsIntentResolutionApplicationOverrideTestApp.apk" />
         <option name="push" value="CtsIntentResolutionComponentOverrideTestApp.apk->/data/local/tmp/cts/content/CtsIntentResolutionComponentOverrideTestApp.apk" />
+        <option name="push" value="CtsOnlyForLocationButtonApp.apk->/data/local/tmp/cts/content/CtsOnlyForLocationButtonApp.apk" />
     </target_preparer>
 
     <target_preparer class="com.android.tradefed.targetprep.PushFilePreparer">
@@ -124,6 +125,7 @@
         <option name="push-file" key="HelloWorldAppV1.apk" value="/data/local/tmp/cts/content/HelloWorldAppV1.apk" />
         <option name="push-file" key="HelloWorldAppV2.apk" value="/data/local/tmp/cts/content/HelloWorldAppV2.apk" />
         <option name="push-file" key="HelloWorldMimeGroup.apk" value="/data/local/tmp/cts/content/HelloWorldMimeGroup.apk" />
+        <option name="push-file" key="HelloWorldPcc.apk" value="/data/local/tmp/cts/content/HelloWorldPcc.apk" />
         <option name="push-file" key="HelloWorldSystem.apk" value="/data/local/tmp/cts/content/HelloWorldSystem.apk" />
         <option name="push-file" key="HelloWorldSystem.apk.idsig" value="/data/local/tmp/cts/content/HelloWorldSystem.apk.idsig" />
         <option name="push-file" key="HelloWorldSharedUid.apk" value="/data/local/tmp/cts/content/HelloWorldSharedUid.apk" />
@@ -230,7 +232,18 @@
         <option name="test-file-name" value="CtsContentNoApplicationTestApp.apk" />
         <option name="test-file-name" value="CtsIntentResolutionApplicationOverrideTestApp.apk" />
         <option name="test-file-name" value="CtsIntentResolutionComponentOverrideTestApp.apk" />
+        <option name="test-file-name" value="CtsAllowComponentAccessSourceAllow.apk" />
+        <option name="test-file-name" value="CtsAllowComponentAccessSourceNoTag.apk" />
+        <option name="test-file-name" value="CtsAllowComponentAccessSourceBlock.apk" />
+        <option name="test-file-name" value="CtsAllowComponentAccessTargetNoTag.apk" />
+        <option name="test-file-name" value="CtsAllowComponentAccessTargetBlock.apk" />
+        <option name="test-file-name" value="CtsAllowComponentAccessTargetAllow.apk" />
+        <option name="test-file-name" value="CtsAllowComponentAccessSourceBlockCertMissing.apk" />
+        <option name="test-file-name" value="CtsAllowComponentAccessSourceAllowCertAdditional.apk" />
+        <option name="test-file-name" value="CtsAllowComponentAccessSourceBlockCertWrong.apk" />
     </target_preparer>
+
+    <target_preparer class="com.android.tradefed.targetprep.AFlagsTargetPreparer" />
 
     <test class="com.android.tradefed.testtype.AndroidJUnitTest" >
         <option name="runner" value="androidx.test.runner.AndroidJUnitRunner" />

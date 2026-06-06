@@ -17,6 +17,7 @@
 package android.server.wm.jetpack.embedding;
 
 import static android.Manifest.permission.EMBED_ANY_APP_IN_UNTRUSTED_MODE;
+import static android.app.WindowConfiguration.WINDOWING_MODE_PINNED;
 import static android.server.wm.WindowManagerState.STATE_RESUMED;
 import static android.server.wm.jetpack.second.Components.ACTION_ENTER_PIP;
 import static android.server.wm.jetpack.second.Components.ACTION_EXIT_PIP;
@@ -33,6 +34,7 @@ import static android.server.wm.jetpack.utils.ActivityEmbeddingUtil.startActivit
 import static android.server.wm.jetpack.utils.ActivityEmbeddingUtil.waitAndAssertResumed;
 import static android.server.wm.jetpack.utils.ActivityEmbeddingUtil.waitForVisible;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -49,6 +51,7 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.NestedShellPermission;
+import android.server.wm.WindowManagerState;
 import android.server.wm.jetpack.utils.TestActivityWithId;
 import android.server.wm.jetpack.utils.TestConfigChangeHandlingActivity;
 import android.util.Pair;
@@ -395,11 +398,32 @@ public class ActivityEmbeddingCrossUidTests extends ActivityEmbeddingTestBase {
 
         mWmState.waitForActivityState(embeddedComponentName, STATE_RESUMED);
 
+        // Wait for the activity to have a visible non-starting window to ensure it has completed
+        // onCreate and registered its broadcast receivers, avoiding race conditions between
+        // server-side visibility and app-side lifecycle events.
+        assertTrue(
+                "Timed out waiting for activity to have a visible non-starting window",
+                mWmState.waitFor(
+                        "Activity to be fully ready with non-starting window",
+                        state -> {
+                            final WindowManagerState.Activity activity =
+                                    state.getActivity(embeddedComponentName);
+                            return activity != null && activity.hasShownSurface();
+                        }));
+
         mSplitInfoConsumer.clearQueue();
         // Request the second activity to enter pip
         mBroadcastActionTrigger.doAction(ACTION_ENTER_PIP);
 
         waitForEnterPipAnimationComplete(embeddedComponentName);
+
+        mWmState.computeState(embeddedComponentName);
+        final WindowManagerState.Activity activity = mWmState.getActivity(embeddedComponentName);
+        assertNotNull("Activity must exist", activity);
+        assertEquals(
+                "Activity must be in PINNED windowing mode",
+                WINDOWING_MODE_PINNED,
+                activity.getWindowingMode());
 
         // Request the second activity to exit pip
         mBroadcastActionTrigger.doAction(ACTION_EXIT_PIP);

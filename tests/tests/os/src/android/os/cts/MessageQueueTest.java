@@ -18,6 +18,7 @@ package android.os.cts;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -54,6 +55,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+
+import javax.annotation.concurrent.GuardedBy;
 
 @AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 @RunWith(AndroidJUnit4.class)
@@ -396,6 +399,68 @@ public class MessageQueueTest {
                     crasher.hasMessages(3));
         } finally {
             thread.quitAndRethrow();
+        }
+    }
+
+    /**
+     * Stress test to check that message fields are correctly cleared when messages are recycled.
+     * This test works by flooding a handler with messages with what = 1000, while continuously
+     * checking from other threads whether the handler's queue contains a message with what = 0. If
+     * message recycling races when clearing the 'what' field (or clears it when it shouldn't), a
+     * message with what = 0 will be in the queue.
+     */
+    @Test
+    public void testStressMessageFieldClears() throws Throwable {
+        int threadCount = Math.max(Runtime.getRuntime().availableProcessors() - 1, 1);
+
+        AssertableHandlerThread thread = new AssertableHandlerThread();
+        thread.start();
+
+        AssertableHandlerThread[] checkThreads = new AssertableHandlerThread[threadCount];
+
+        final int what = 1000;
+        final AtomicBoolean done = new AtomicBoolean();
+        try {
+            Handler h = new Handler(thread.getLooper());
+
+            for (int i = 0; i < threadCount; i++) {
+                checkThreads[i] = new AssertableHandlerThread();
+                checkThreads[i].start();
+                Handler checkHandler = new Handler(checkThreads[i].getLooper());
+                Message m =
+                        Message.obtain(
+                                checkHandler,
+                                () -> {
+                                    while (!done.get()) {
+                                        // Because we only enqueue messages with what = 1000, we
+                                        // should never find a message with what = 0 unless there is
+                                        // a race that caused the field to be cleared improperly.
+                                        assertFalse(h.hasMessages(0));
+                                    }
+                                });
+                m.what = what;
+                checkHandler.sendMessage(m);
+            }
+
+            for (int i = 0; i < 10_000; i++) {
+                Message m = Message.obtain();
+                m.what = what;
+                h.sendMessage(m);
+            }
+
+            Message stopMessage =
+                    Message.obtain(
+                            h,
+                            () -> {
+                                done.set(true);
+                            });
+            stopMessage.what = what;
+            h.sendMessage(stopMessage);
+        } finally {
+            thread.quitAndRethrow();
+            for (AssertableHandlerThread t : checkThreads) {
+                t.quitAndRethrow();
+            }
         }
     }
 
@@ -1240,6 +1305,87 @@ public class MessageQueueTest {
         }
     }
 
+    @Test
+    public void testBarrierWithEarlierSyncMessage() throws Throwable {
+        final CountDownLatch latch = new CountDownLatch(1);
+        AssertableHandlerThread thread = new AssertableHandlerThread();
+        thread.start();
+
+        Handler handler = new Handler(thread.getLooper());
+        MessageQueue queue = thread.getLooper().getQueue();
+
+        long now = SystemClock.uptimeMillis();
+        int token = queue.postSyncBarrier();
+        assertNotEquals(-1, token);
+        handler.postAtTime(
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        latch.countDown();
+                    }
+                },
+                now - 100);
+        assertTrue(latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+        thread.quitAndRethrow();
+    }
+
+    @Test
+    public void testBarrierWithEarlierSyncMessageAtFrontOfQueue() throws Throwable {
+        final CountDownLatch latch = new CountDownLatch(1);
+        AssertableHandlerThread thread = new AssertableHandlerThread();
+        thread.start();
+
+        Handler handler = new Handler(thread.getLooper());
+        MessageQueue queue = thread.getLooper().getQueue();
+
+        long now = SystemClock.uptimeMillis();
+        int token = queue.postSyncBarrier();
+        assertNotEquals(-1, token);
+        handler.postAtFrontOfQueue(
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        latch.countDown();
+                    }
+                });
+        assertTrue(latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+        thread.quitAndRethrow();
+    }
+
+    /*
+     * Ensure that submitting an async message while a barrier is in place and the looper
+     * thread is already sleeping on an earlier message doesn't throw the submit path into an
+     * infinite loop.
+     */
+    @Test
+    public void testBarrierWithAsyncMessages() throws Throwable {
+        final CountDownLatch latch = new CountDownLatch(1);
+        AssertableHandlerThread thread = new AssertableHandlerThread();
+        thread.start();
+
+        Handler handler = Handler.createAsync(thread.getLooper());
+        MessageQueue queue = thread.getLooper().getQueue();
+
+        syncWait(handler);
+
+        int token = queue.postSyncBarrier();
+        assertNotEquals(-1, token);
+
+        final int what = 1;
+        Message earlyAsyncMsg = handler.obtainMessage(what);
+        handler.sendMessageDelayed(earlyAsyncMsg, 10_000_000);
+
+        Thread.sleep(TIMEOUT);
+
+        Message asyncMsg = handler.obtainMessage(what);
+        handler.sendMessageDelayed(asyncMsg, 15_000_000);
+
+        queue.removeSyncBarrier(token);
+        handler.removeMessages(what);
+
+        thread.quitAndRethrow();
+    }
+
     private void syncWait(Handler handler) throws InterruptedException {
         final CountDownLatch latch = new CountDownLatch(1);
         handler.post(new Runnable() {
@@ -1286,10 +1432,17 @@ public class MessageQueueTest {
         Handler mHandler;
         int mLastMessage;
         int mCount;
-        private boolean mSuccess;
-        private RuntimeException mFailure;
-        private boolean mDone;
+
         private Looper mLooper;
+
+        // The following fields may be accessed from both the test thread and the looper thread,
+        // so they require synchronization.
+        @GuardedBy("this")
+        private boolean mSuccess;
+        @GuardedBy("this")
+        private boolean mDone;
+        @GuardedBy("this")
+        private RuntimeException mFailure;
 
         public void init() {
             mHandler = new Handler() {
@@ -1329,11 +1482,13 @@ public class MessageQueueTest {
 
             mLooper.quit();
 
-            if (!mDone) {
-                throw new RuntimeException("test timed out");
-            }
-            if (!mSuccess) {
-                throw mFailure;
+            synchronized (this) {
+                if (!mDone) {
+                    throw new RuntimeException("test timed out");
+                }
+                if (!mSuccess) {
+                    throw mFailure;
+                }
             }
         }
 
@@ -1460,6 +1615,50 @@ public class MessageQueueTest {
     private static final class ThreadState extends Exception {
         ThreadState(StackTraceElement[] stack) {
             setStackTrace(stack);
+        }
+    }
+
+    /**
+     * Test that the idle check in MessageQueue.next() is correct and doesn't run the idle handler
+     * if the queue is busy.
+     */
+    @Test
+    public void testLooperIsIdleCheck() throws Throwable {
+        final AtomicBoolean idleHandlerCalled = new AtomicBoolean(false);
+        final CountDownLatch latch = new CountDownLatch(1);
+        final AssertableHandlerThread thread = new AssertableHandlerThread();
+        thread.start();
+
+        try {
+            final Handler handler = new Handler(thread.getLooper());
+            final MessageQueue queue = thread.getLooper().getQueue();
+
+            // Add barrier. This will make our queue not-idle.
+            queue.postSyncBarrier();
+
+            // Add idle handler. It should never fire.
+            final IdleHandler idleHandler =
+                    () -> {
+                        idleHandlerCalled.set(true);
+                        return false;
+                    };
+            queue.addIdleHandler(idleHandler);
+
+            // Post an async message to ensure that the Looper has had a chance to check the idle
+            // state, and would have run the idle handler if the queue falsely thought it's idle.
+            final Message kick = Message.obtain();
+            kick.setAsynchronous(true);
+            assertTrue(handler.sendMessage(kick));
+
+            // Post a final message to end the test and make sure all prior messages
+            // were processed.
+            final Handler asyncHandler = Handler.createAsync(thread.getLooper());
+            asyncHandler.post(() -> latch.countDown());
+
+            assertTrue(latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+        } finally {
+            thread.quitAndRethrow();
+            assertFalse("IdleHandler#queueIdle was called unexpectedly", idleHandlerCalled.get());
         }
     }
 }

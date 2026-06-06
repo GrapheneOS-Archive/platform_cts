@@ -23,10 +23,12 @@ android_test {
     defaults: ["cts_defaults"],
     compile_multilib: "both",
     static_libs: [
+        "android.media.extractor.flags-aconfig-java",
         "compatibility-device-util-axt",
         "ctsmediav2common",
         "ctstestrunner-axt",
         "MediaPerformanceClassCommon",
+        "mediapc-auto-constants",
         "mediapc-requirements",
         "mpc_proto",
         "truth",
@@ -41,6 +43,7 @@ android_test {
     test_suites: [
         "cts",
         "general-tests",
+        "dts",
     ],
     min_sdk_version: "30",
 }

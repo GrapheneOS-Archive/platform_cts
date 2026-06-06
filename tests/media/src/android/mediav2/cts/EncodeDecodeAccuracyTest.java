@@ -30,13 +30,13 @@ import static org.junit.Assume.assumeTrue;
 
 import android.media.MediaCodec;
 import android.media.MediaFormat;
+import android.media.cts.InputSurface;
+import android.media.cts.OutputSurface;
 import android.mediav2.common.cts.CodecAsyncHandler;
 import android.mediav2.common.cts.CodecDecoderTestBase;
 import android.mediav2.common.cts.CodecTestBase;
 import android.mediav2.common.cts.EncoderConfigParams;
-import android.mediav2.common.cts.InputSurface;
 import android.mediav2.common.cts.OutputManager;
-import android.mediav2.common.cts.OutputSurface;
 import android.opengl.GLES20;
 import android.opengl.GLES30;
 import android.util.Log;
@@ -210,7 +210,13 @@ public class EncodeDecodeAccuracyTest extends CodecDecoderTestBase {
         return foreman.build();
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}_{3}")
+    /**
+     * Parameter Map:
+     * 0: encoder
+     * 1: mediaType
+     * 3: testLabel
+     */
+    @Parameterized.Parameters(name = "{0}_{1}_{3}")
     public static Collection<Object[]> input() {
         final boolean isEncoder = true;
         final boolean needAudio = false;

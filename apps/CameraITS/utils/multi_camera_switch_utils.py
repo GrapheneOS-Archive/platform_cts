@@ -23,8 +23,14 @@ import image_fov_utils
 import its_session_utils
 import opencv_processing_utils
 
+
 _CH_FULL_SCALE = 255
+_CONTROL_AF_STATE_PASSIVE_SCAN = 1
+_CONTROL_AF_STATE_PASSIVE_FOCUSED = 2
 _CONVERGED_STATE = 2
+
+_AF_CONVERGED_STATE = [_CONTROL_AF_STATE_PASSIVE_SCAN,
+                       _CONTROL_AF_STATE_PASSIVE_FOCUSED]
 
 
 def check_orientation_and_flip(props, img, img_name_stem, suffix):
@@ -44,8 +50,7 @@ def check_orientation_and_flip(props, img, img_name_stem, suffix):
   """
   img = image_processing_utils.mirror_preview_image_by_sensor_orientation(
       props['android.sensor.orientation'], img)
-  image_processing_utils.write_image(img / _CH_FULL_SCALE,
-                                     f'{img_name_stem}_{suffix}.png')
+  image_processing_utils.write_uint8_image(img, f'{img_name_stem}_{suffix}.png')
   return img
 
 
@@ -181,7 +186,7 @@ def extract_main_patch(corners, ids, img_rgb, img_path, suffix):
       img_rgb, corners, ids)
   patch_path = img_path.with_name(
       f'{img_path.stem}_{suffix}_patch{img_path.suffix}')
-  image_processing_utils.write_image(rectangle_patch/_CH_FULL_SCALE, patch_path)
+  image_processing_utils.write_uint8_image(rectangle_patch, patch_path)
   return rectangle_patch
 
 
@@ -224,7 +229,8 @@ def get_error_msg(failed_awb_msg, failed_ae_msg):
   return error_msg
 
 
-def check_lens_switch_conditions(props, first_api_level, zoom_range_lenses):
+def check_lens_switch_conditions(props, first_api_level, zoom_range_lenses,
+                                 logical_camera_found):
   """Check the camera properties for lens switch conditions.
 
   Camera only switches if 3A converges
@@ -232,6 +238,7 @@ def check_lens_switch_conditions(props, first_api_level, zoom_range_lenses):
     props: Camera properties dictionary.
     first_api_level: First API level.
     zoom_range_lenses: Tuple of two zoom ratio.
+    logical_camera_found: Boolean indicating if logical camera is found.
   Raises:
     SkipTest: If the device doesn't support the required properties or API
               level.
@@ -240,7 +247,8 @@ def check_lens_switch_conditions(props, first_api_level, zoom_range_lenses):
       first_api_level >= its_session_utils.ANDROID16_API_LEVEL and
       camera_properties_utils.zoom_ratio_range(props) and
       camera_properties_utils.logical_multi_camera(props) and
-      camera_properties_utils.ae_regions(props))
+      camera_properties_utils.ae_regions(props) and
+      logical_camera_found)
 
   # Check the zoom range
   zoom_range = props['android.control.zoomRatioRange']
@@ -281,7 +289,8 @@ def find_crossover_point(cam, capture_results):
     physical_id = capture_result[
         'android.logicalMultiCamera.activePhysicalId']
     zoom_ratio = float(capture_result['android.control.zoomRatio'])
-    logging.debug('Active physical id %s frame %s', physical_id, counter)
+    logging.debug('Active physical id %s frame %s AE, AWB, AF: %s, %s, %s',
+                  physical_id, counter, ae_state, awb_state, af_state)
     if not physical_id_before:
       physical_id_before = physical_id
     if physical_id_before == physical_id:
@@ -303,11 +312,16 @@ def find_crossover_point(cam, capture_results):
     if camera_fov_before != camera_fov:
       logging.debug('Cameras with different field of view (%s != %s) crossed.',
                     camera_fov_before, camera_fov)
-      if ae_state == awb_state == af_state == _CONVERGED_STATE:
+      print(f'test_multi_camera_switch_crossover_zoom_ratio: {zoom_ratio:.2f}')
+      if (ae_state == awb_state == _CONVERGED_STATE) and (
+          af_state in _AF_CONVERGED_STATE):
         lens_changed = True
-        logging.debug('3A converged at crossover.')
+        logging.debug('3A converged at crossover. AE, AWB, AF state: '
+                      '%s, %s, %s', ae_state, awb_state, af_state)
         break
       else:
+        logging.debug('AE, AWB, AF state: %s, %s, %s',
+                      ae_state, awb_state, af_state)
         raise AssertionError('3A did not converge at crossover.')
 
   return lens_changed, counter

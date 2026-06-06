@@ -15,7 +15,7 @@ package android.accessibilityservice.cts;
 
 import static android.app.AppOpsManager.OPSTR_BIND_ACCESSIBILITY_SERVICE;
 
-import static junit.framework.Assert.assertTrue;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import android.accessibility.cts.common.AccessibilityDumpOnFailureRule;
 import android.content.Context;
@@ -50,7 +50,10 @@ public class AccessibilityLoggingTest {
 
         // There are accessibility services defined in this test package, and this fact must be
         // logged.
-        assertTrue("Accessibility service was bound, but this wasn't logged by app ops",
-                AppOpsUtils.allowedOperationLogged(packageName, OPSTR_BIND_ACCESSIBILITY_SERVICE));
+        assertWithMessage("Accessibility service was bound, but this wasn't logged by app ops")
+                .that(
+                        AppOpsUtils.allowedOperationLogged(
+                                packageName, OPSTR_BIND_ACCESSIBILITY_SERVICE))
+                .isTrue();
     }
 }

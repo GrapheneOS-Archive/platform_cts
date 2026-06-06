@@ -17,13 +17,13 @@
 package android.virtualdevice.cts.common;
 
 import static android.content.pm.PackageManager.FEATURE_ACTIVITIES_ON_SECONDARY_DISPLAYS;
-import static android.content.pm.PackageManager.FEATURE_PC;
 
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
+import static com.android.compatibility.common.util.SystemUtil.runShellCommandOrThrow;
+
 import static com.google.common.truth.Truth.assertThat;
 
-import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeNotNull;
 import static org.junit.Assume.assumeTrue;
 
@@ -37,16 +37,22 @@ import android.companion.virtual.VirtualDeviceParams;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.hardware.display.VirtualDisplayConfig;
 import android.media.ImageReader;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.UserHandle;
+import android.os.UserManager;
+import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.server.wm.BuildUtils;
 import android.server.wm.Condition;
 import android.server.wm.WindowManagerState;
 import android.server.wm.WindowManagerStateHelper;
+import android.util.ArraySet;
 import android.view.Display;
 import android.view.Surface;
 
@@ -57,6 +63,7 @@ import androidx.test.filters.SdkSuppress;
 
 import com.android.compatibility.common.util.AdoptShellPermissionsRule;
 import com.android.compatibility.common.util.FeatureUtil;
+import com.android.compatibility.common.util.PollingCheck;
 
 import org.junit.rules.ExternalResource;
 import org.junit.rules.RuleChain;
@@ -66,6 +73,7 @@ import org.junit.runners.model.Statement;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -92,17 +100,21 @@ import java.util.stream.Stream;
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM, codeName = "VanillaIceCream")
 public class VirtualDeviceRule implements TestRule {
 
+    private static final long CAR_ASSIGN_EXTRA_DISPLAY_TIMEOUT =
+            TimeUnit.SECONDS.toMillis(5) * BuildUtils.HW_TIMEOUT_MULTIPLIER;
+
     /** General permissions needed for creating virtual devices and displays. */
     private static final String[] REQUIRED_PERMISSIONS =
             new String[] {
-                    Manifest.permission.CREATE_VIRTUAL_DEVICE,
-                    Manifest.permission.ADD_TRUSTED_DISPLAY,
-                    Manifest.permission.ADD_ALWAYS_UNLOCKED_DISPLAY,
-                    Manifest.permission.ADD_MIRROR_DISPLAY,
-                    Manifest.permission.ASSOCIATE_COMPANION_DEVICES,
-                    Manifest.permission.MANAGE_ROLE_HOLDERS,
-                    Manifest.permission.BYPASS_ROLE_QUALIFICATION,
-                    "android.permission.MANAGE_COMPANION_DEVICES",
+                Manifest.permission.CREATE_VIRTUAL_DEVICE,
+                Manifest.permission.ADD_TRUSTED_DISPLAY,
+                Manifest.permission.ADD_ALWAYS_UNLOCKED_DISPLAY,
+                Manifest.permission.ADD_MIRROR_DISPLAY,
+                Manifest.permission.ASSOCIATE_COMPANION_DEVICES,
+                Manifest.permission.MANAGE_ROLE_HOLDERS,
+                Manifest.permission.BYPASS_ROLE_QUALIFICATION,
+                Manifest.permission.DISABLE_KEYGUARD,
+                "android.permission.MANAGE_COMPANION_DEVICES",
             };
 
     public static final VirtualDeviceParams DEFAULT_VIRTUAL_DEVICE_PARAMS =
@@ -123,10 +135,12 @@ public class VirtualDeviceRule implements TestRule {
     private final Context mContext = getInstrumentation().getTargetContext();
     private final VirtualDeviceManager mVirtualDeviceManager =
             mContext.getSystemService(VirtualDeviceManager.class);
-    private final WindowManagerStateHelper mWmState = new WindowManagerStateHelper();
+    private final UserManager mUserManager = mContext.getSystemService(UserManager.class);
 
-    /** A default virtual device for tests that only use the rule to access VDM functionality. */
-    private VirtualDevice mDefaultVirtualDevice = null;
+    private final WindowManagerStateHelper mWmState = new WindowManagerStateHelper();
+    // Public to prevent lint errors
+    public final CheckFlagsRule mCheckFlagsRule =
+            DeviceFlagsValueProvider.createCheckFlagsRule();
 
     /** Creates a rule with the required permissions for creating virtual devices and displays. */
     public static VirtualDeviceRule createDefault() {
@@ -148,22 +162,12 @@ public class VirtualDeviceRule implements TestRule {
     public Statement apply(final Statement base, final Description description) {
         assumeNotNull(mVirtualDeviceManager);
         return RuleChain
-                .outerRule(DeviceFlagsValueProvider.createCheckFlagsRule())
+                .outerRule(mCheckFlagsRule)
                 .around(new AdoptShellPermissionsRule(
                         getInstrumentation().getUiAutomation(), mPermissions))
                 .around(mFakeAssociationRule)
                 .around(mTrackerRule)
                 .apply(base, description);
-    }
-
-    /**
-     * Returns a default virtual device.
-     */
-    public VirtualDevice getDefaultVirtualDevice() {
-        if (mDefaultVirtualDevice == null) {
-            mDefaultVirtualDevice = createManagedVirtualDevice();
-        }
-        return mDefaultVirtualDevice;
     }
 
     /**
@@ -193,8 +197,18 @@ public class VirtualDeviceRule implements TestRule {
      */
     @NonNull
     public VirtualDevice createManagedVirtualDevice(@NonNull VirtualDeviceParams params) {
-        final VirtualDevice virtualDevice = mVirtualDeviceManager.createVirtualDevice(
-                mFakeAssociationRule.getAssociationInfo().getId(), params);
+        return createManagedVirtualDevice(params, mFakeAssociationRule.getAssociationInfo());
+    }
+
+    /**
+     * Creates a virtual device with the given params and association info that will be
+     * automatically closed when the test is torn down.
+     */
+    @NonNull
+    public VirtualDevice createManagedVirtualDevice(
+            @NonNull VirtualDeviceParams params, @NonNull AssociationInfo associationInfo) {
+        final VirtualDevice virtualDevice =
+                mVirtualDeviceManager.createVirtualDevice(associationInfo.getId(), params);
         mTrackerRule.mVirtualDevices.add(virtualDevice);
         return virtualDevice;
     }
@@ -243,11 +257,34 @@ public class VirtualDeviceRule implements TestRule {
         final VirtualDisplay virtualDisplay = virtualDevice.createVirtualDisplay(
                 builder.setSurface(surface).build(), Runnable::run, callback);
         if (virtualDisplay != null) {
-            assertDisplayExists(virtualDisplay.getDisplay().getDisplayId());
+            final int displayId = virtualDisplay.getDisplay().getDisplayId();
+            assertDisplayExists(displayId);
+            if (isAutomotiveMultiUserMultiDisplay()) {
+                assignTestUserToCarExtraDisplay(displayId);
+            }
             // There's no need to track managed virtual displays to have them released on tear-down
             // because they will be released automatically when the VirtualDevice is closed.
         }
         return virtualDisplay;
+    }
+
+    private boolean isAutomotiveMultiUserMultiDisplay() {
+        return FeatureUtil.hasSystemFeature((PackageManager.FEATURE_AUTOMOTIVE))
+                && mUserManager.isVisibleBackgroundUsersSupported();
+    }
+
+    private void assignTestUserToCarExtraDisplay(final int displayId) {
+        final int userId = UserHandle.myUserId();
+        runShellCommandOrThrow("cmd car_service assign-extra-display " + userId + " " + displayId);
+        PollingCheck.waitFor(
+                CAR_ASSIGN_EXTRA_DISPLAY_TIMEOUT,
+                () -> {
+                    final String output =
+                            runShellCommandOrThrow(
+                                    "cmd car_service get-user-by-display " + displayId);
+                    return output.contains(Integer.toString(userId));
+                });
+        mTrackerRule.mCarAssignedDisplayIds.add(displayId);
     }
 
     /**
@@ -282,8 +319,12 @@ public class VirtualDeviceRule implements TestRule {
                 mContext.getSystemService(DisplayManager.class).createVirtualDisplay(
                         builder.setSurface(surface).build());
         if (virtualDisplay != null) {
-            assertDisplayExists(virtualDisplay.getDisplay().getDisplayId());
+            final int displayId = virtualDisplay.getDisplay().getDisplayId();
+            assertDisplayExists(displayId);
             mTrackerRule.mVirtualDisplays.add(virtualDisplay);
+            if (isAutomotiveMultiUserMultiDisplay()) {
+                assignTestUserToCarExtraDisplay(displayId);
+            }
         }
         return virtualDisplay;
     }
@@ -388,6 +429,41 @@ public class VirtualDeviceRule implements TestRule {
     }
 
     /**
+     * Temporarily assumes the additional given permissions and executes the given supplier. Reverts
+     * the additional permissions currently held after the execution.
+     */
+    public <T> T runWithAdditionalTemporaryPermissions(
+            Supplier<T> supplier, String... permissions) {
+        String[] temporaryPermissions =
+                Stream.concat(Arrays.stream(mPermissions), Arrays.stream(permissions))
+                        .toArray(String[]::new);
+        getInstrumentation().getUiAutomation().adoptShellPermissionIdentity(temporaryPermissions);
+        try {
+            return supplier.get();
+        } finally {
+            // Revert the permissions needed for the test again.
+            acquireNecessaryPermissions();
+        }
+    }
+
+    /**
+     * Temporarily assumes the additional given permissions and executes the given runnable. Reverts
+     * the additional permissions currently held after the execution.
+     */
+    public void runWithAdditionalTemporaryPermissions(Runnable runnable, String... permissions) {
+        String[] temporaryPermissions =
+                Stream.concat(Arrays.stream(mPermissions), Arrays.stream(permissions))
+                        .toArray(String[]::new);
+        getInstrumentation().getUiAutomation().adoptShellPermissionIdentity(temporaryPermissions);
+        try {
+            runnable.run();
+        } finally {
+            // Revert the permissions needed for the test again.
+            acquireNecessaryPermissions();
+        }
+    }
+
+    /**
      * Temporarily drops any permissions and executes the given supplier. Reverts any permissions
      * currently held after the execution.
      */
@@ -463,9 +539,18 @@ public class VirtualDeviceRule implements TestRule {
      * successfully launched there. The activity will be finished after the test run.
      */
     public <T extends Activity> T startActivityOnDisplaySync(int displayId, Intent intent) {
+        return startActivityOnDisplaySync(displayId, intent, createActivityOptions(displayId));
+    }
+
+    /**
+     * Starts the activity for the given intent with the given options on the given display and
+     * blocks until it is successfully launched there. The activity will be finished after the test
+     * run.
+     */
+    public <T extends Activity> T startActivityOnDisplaySync(
+            int displayId, Intent intent, Bundle options) {
         assumeActivityLaunchSupported(displayId);
-        T activity = (T) getInstrumentation()
-                .startActivitySync(intent, createActivityOptions(displayId));
+        T activity = (T) getInstrumentation().startActivitySync(intent, options);
         mTrackerRule.mActivities.add(activity);
         return activity;
     }
@@ -550,6 +635,7 @@ public class VirtualDeviceRule implements TestRule {
         final ArrayList<VirtualDisplay> mVirtualDisplays = new ArrayList<>();
         final ArrayList<Activity> mActivities = new ArrayList<>();
         final ArrayList<ImageReader> mImageReaders = new ArrayList<>();
+        final ArraySet<Integer> mCarAssignedDisplayIds = new ArraySet<>();
 
         @Override
         protected void after() {
@@ -569,8 +655,19 @@ public class VirtualDeviceRule implements TestRule {
             for (ImageReader imageReader : mImageReaders) {
                 imageReader.close();
             }
+            mCarAssignedDisplayIds.forEach(
+                    displayId -> unassignTestUserToCarExtraDisplay(displayId));
+            mCarAssignedDisplayIds.clear();
             mImageReaders.clear();
             super.after();
         }
+    }
+
+    private static void unassignTestUserToCarExtraDisplay(int displayId) {
+        runShellCommandOrThrow(
+                "cmd car_service unassign-extra-display "
+                        + UserHandle.myUserId()
+                        + " "
+                        + displayId);
     }
 }

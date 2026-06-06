@@ -53,9 +53,11 @@ java_defaults {
         "cts_backported_fixes",
         "surfaceflinger_flags_java_lib",
         "ravenwood-junit",
-        "HarrierCommonAndroid",
         "bedstead-enterprise",
+        "TestParameterInjector",
     ],
+
+    javacflags: ["-parameters"],
 }
 
 android_test {
@@ -69,7 +71,6 @@ android_test {
     // Adding the test SurfaceFlingerTest to CTS downstreaming to be run in GTS
     test_suites: [
         "cts",
-        "gts",
         "general-tests",
     ],
 
@@ -110,4 +111,16 @@ android_ravenwood_test {
     ravenizer: {
         strip_mockito: true,
     },
+}
+
+test_module_config {
+    name: "CtsSurfaceControlTests_input_related",
+    base: "CtsSurfaceControlTests",
+    test_suites: ["general-tests"],
+    include_filters: [
+        "android.view.surfacecontrol.cts.ASurfaceControlInputReceiverTest",
+        "android.view.surfacecontrol.cts.SetTouchableRegionTest",
+        "android.view.surfacecontrol.cts.SurfaceControlInputReceiverTests",
+        "android.view.surfacecontrol.cts.SurfaceControlViewHostTests",
+    ],
 }

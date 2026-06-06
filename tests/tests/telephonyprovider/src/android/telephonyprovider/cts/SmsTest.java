@@ -18,10 +18,11 @@ package android.telephonyprovider.cts;
 
 import static android.Manifest.permission.RECEIVE_SENSITIVE_NOTIFICATIONS;
 import static android.provider.Telephony.Sms.CONTAINS_OTP;
-import static android.provider.Telephony.Sms.OTP_TYPE_CONTAINS_OTP;
 import static android.provider.Telephony.Sms.OTP_TYPE_NONE;
 import static android.telephony.cts.util.DefaultSmsAppHelper.assumeMessaging;
 import static android.telephony.cts.util.DefaultSmsAppHelper.assumeTelephony;
+import static android.view.flags.Flags.FLAG_REDACT_OTP_APP_COMPAT_API;
+import static android.view.flags.Flags.FLAG_REDACT_WEB_OTP_SMS_API;
 
 import static androidx.test.InstrumentationRegistry.getContext;
 import static androidx.test.InstrumentationRegistry.getInstrumentation;
@@ -29,12 +30,12 @@ import static androidx.test.InstrumentationRegistry.getInstrumentation;
 import static com.android.compatibility.common.util.ShellUtils.runShellCommand;
 import static com.android.compatibility.common.util.SystemUtil.callWithShellPermissionIdentity;
 import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
-import static com.android.internal.telephony.flags.Flags.FLAG_LIMIT_RAW_TABLE_VISIBILITY;
+import static com.android.internal.telephony.flags.Flags.FLAG_MESSAGE_PROMOTION;
 import static com.android.internal.telephony.flags.Flags.FLAG_REDACT_OTP_SMS;
 import static com.android.internal.telephony.flags.Flags.FLAG_REDACT_OTP_SMS_API;
+import static com.android.internal.telephony.flags.Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES;
 
 import static com.google.common.truth.Truth.assertThat;
-import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -45,13 +46,11 @@ import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.annotation.SuppressLint;
-import android.app.PendingIntent;
+import android.app.ActivityManager;
 import android.app.role.RoleManager;
-import android.content.BroadcastReceiver;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
-import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
@@ -60,51 +59,63 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Telephony;
-import android.telephony.SmsManager;
+import android.provider.Telephony.ReadRestriction;
 import android.telephony.SubscriptionManager;
 import android.telephony.cts.util.DefaultSmsAppHelper;
 import android.util.Log;
 
 import androidx.test.filters.SmallTest;
 
+import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner;
+import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.annotations.AfterClass;
+import com.android.bedstead.harrier.annotations.BeforeClass;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CarrierPrivilegeUtils;
 import com.android.compatibility.common.util.SystemUtil;
 
-import org.junit.AfterClass;
 import org.junit.Before;
-import org.junit.BeforeClass;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.runner.RunWith;
 
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 @SmallTest
+@RunWith(BedsteadJUnit4.class)
 public class SmsTest {
     private static final String TAG = "SmsTest";
     private static final String TEST_SMS_BODY = "TEST_SMS_BODY";
-    private static final String TEST_OTP_SMS_BODY = "Your one time code is 12345";
-    private static final String TEST_NOT_OTP_SMS_BODY = "Your account number is 12345";
     private static final String TEST_ADDRESS = "+19998880001";
     private static final int TEST_THREAD_ID_1 = 101;
     private static final long OTP_HIDING_TIME_MS = TimeUnit.HOURS.toMillis(3);
+    private static final long FILTER_GENERIC_OTP_CHANGE_ID = 437043173L;
     private Context mContext;
     private ContentResolver mContentResolver;
     private RoleManager mRoleManager;
     private SmsTestHelper mSmsTestHelper;
-    private BroadcastReceiver mSmsRetrieverReceiver;
+    private SmsOtpTestHelper mSmsOtpTestHelper;
+    private ActivityManager mActivityManager;
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @BeforeClass
     public static void ensureDefaultSmsApp() {
+        SmsTestHelper.changeSmsAppComponentsState(getInstrumentation().getContext(), true);
         DefaultSmsAppHelper.ensureDefaultSmsApp();
     }
 
+    private static void stopBeingDefaultSmsApp() {
+        SmsTestHelper.changeSmsAppComponentsState(getInstrumentation().getContext(), false);
+        DefaultSmsAppHelper.stopBeingDefaultSmsApp();
+    }
+
     @AfterClass
+    // This cleanup method is invoked by other methods and also by the JUnit framework.
     public static void cleanup() {
         ContentResolver contentResolver = getInstrumentation().getContext().getContentResolver();
         contentResolver.delete(Telephony.Sms.CONTENT_URI, null, null);
@@ -112,7 +123,10 @@ public class SmsTest {
     }
 
     @AfterClass
-    public static void stopBeingDefaultSmsApp() {
+    // This cleanup method is intended to be invoked only by the JUnit framework, not by other
+    // methods.
+    public static void restoreSmsAppConfiguration() {
+        SmsTestHelper.changeSmsAppComponentsState(getInstrumentation().getContext(), true);
         DefaultSmsAppHelper.stopBeingDefaultSmsApp();
     }
 
@@ -125,13 +139,8 @@ public class SmsTest {
         mContentResolver = mContext.getContentResolver();
         mRoleManager = mContext.getSystemService(RoleManager.class);
         mSmsTestHelper = new SmsTestHelper();
-
-        mSmsRetrieverReceiver = new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                // Ignored, as it's never called in this test
-            }
-        };
+        mSmsOtpTestHelper = new SmsOtpTestHelper();
+        mActivityManager = mContext.getSystemService(ActivityManager.class);
     }
 
     /**
@@ -601,7 +610,6 @@ public class SmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_LIMIT_RAW_TABLE_VISIBILITY)
     public void query_rawTable_cantQuery() {
         Uri rawUri = Uri.withAppendedPath(Telephony.Sms.CONTENT_URI, "raw");
         try {
@@ -614,23 +622,40 @@ public class SmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API})
+    @RequiresFlagsEnabled({
+            FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API, FLAG_REDACT_OTP_APP_COMPAT_API})
+    @EnsureHasNoDeviceOwner
     public void testOtpSms_defaultSmsAppCanRead() {
-        final String message = getSmsRetrieverOtpMessage();
-        Uri inserted = mSmsTestHelper.insertTestOtpSmsAndWaitForOtpDetection(TEST_ADDRESS,
-                message, System.currentTimeMillis());
-        assertSmsPresence(inserted, message, true);
+        final String message = mSmsOtpTestHelper.getSmsRetrieverOtpMessage();
+        Uri inserted =
+                mSmsTestHelper.insertTestOtpSmsAndWaitForOtpDetection(
+                        TEST_ADDRESS,
+                        message,
+                        System.currentTimeMillis(),
+                        SmsOtpTestHelper.CONTAINS_SMS_RETRIEVER_OTP,
+                        -1);
+        mSmsOtpTestHelper.assertSmsPresence(inserted, message, true);
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API})
+    @RequiresFlagsEnabled({
+            FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API, FLAG_REDACT_OTP_APP_COMPAT_API})
+    @EnsureHasNoDeviceOwner
     public void testOtpSms_roleHoldingAppCanRead() throws Exception {
-        final String message = getSmsRetrieverOtpMessage();
+        assumeTrue("Skipping test: Not a Voice Capable Device",
+            mContext.getPackageManager()
+                .hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+
+        final String message = mSmsOtpTestHelper.getSmsRetrieverOtpMessage();
         List<String> smsOtpReadingRoles =
                 List.of(RoleManager.ROLE_ASSISTANT, RoleManager.ROLE_DIALER);
         Uri inserted =
                 mSmsTestHelper.insertTestOtpSmsAndWaitForOtpDetection(
-                        TEST_ADDRESS, message, System.currentTimeMillis());
+                        TEST_ADDRESS,
+                        message,
+                        System.currentTimeMillis(),
+                        SmsOtpTestHelper.CONTAINS_SMS_RETRIEVER_OTP,
+                        -1);
         for (String roleName : smsOtpReadingRoles) {
             List<String> oldRoleHolders =
                     callWithShellPermissionIdentity(
@@ -639,7 +664,7 @@ public class SmsTest {
                                             roleName, Process.myUserHandle()));
             try {
                 addRoleHolder(roleName, mContext.getPackageName());
-                assertSmsPresence(inserted, message, true);
+                mSmsOtpTestHelper.assertSmsPresence(inserted, message, true);
             } finally {
                 removeRoleHolder(roleName, mContext.getPackageName());
                 for (String oldHolder : oldRoleHolders) {
@@ -650,10 +675,17 @@ public class SmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API})
+    @RequiresFlagsEnabled({
+            FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API, FLAG_REDACT_OTP_APP_COMPAT_API})
+    @EnsureHasNoDeviceOwner
     public void testOtpSms_defaultSmsAppCantUpdate() {
-        Uri inserted = mSmsTestHelper.insertTestOtpSmsAndWaitForOtpDetection(TEST_ADDRESS,
-                getSmsRetrieverOtpMessage(), System.currentTimeMillis());
+        Uri inserted =
+                mSmsTestHelper.insertTestOtpSmsAndWaitForOtpDetection(
+                        TEST_ADDRESS,
+                        mSmsOtpTestHelper.getSmsRetrieverOtpMessage(),
+                        System.currentTimeMillis(),
+                        SmsOtpTestHelper.CONTAINS_SMS_RETRIEVER_OTP,
+                        -1);
         ContentValues values = new ContentValues();
         values.put(CONTAINS_OTP, OTP_TYPE_NONE);
         try {
@@ -666,49 +698,93 @@ public class SmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API})
+    @RequiresFlagsEnabled({
+            FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API, FLAG_REDACT_OTP_APP_COMPAT_API})
+    @EnsureHasNoDeviceOwner
     public void testOtpSms_standardAppCantRead() {
-        final String message = getSmsRetrieverOtpMessage();
+        final String message = mSmsOtpTestHelper.getSmsRetrieverOtpMessage();
         Uri inserted =
                 mSmsTestHelper.insertTestOtpSmsAndWaitForOtpDetection(
-                        TEST_ADDRESS, message, System.currentTimeMillis(), TEST_THREAD_ID_1);
+                        TEST_ADDRESS,
+                        message,
+                        System.currentTimeMillis(),
+                        SmsOtpTestHelper.CONTAINS_SMS_RETRIEVER_OTP,
+                        TEST_THREAD_ID_1);
         try {
             stopBeingDefaultSmsApp();
             // Message should be inaccessible when querying directly, or by conversation ID
-            assertSmsPresence(inserted, message, /* canRead */ false);
+            mSmsOtpTestHelper.assertSmsPresence(inserted, message, /* canRead */ false);
             Uri threadUri = Uri.parse(Telephony.Sms.CONTENT_URI + "/conversations");
-            assertSmsPresence(threadUri, message, /* canRead */ false);
+            mSmsOtpTestHelper.assertSmsPresence(threadUri, message, /* canRead */ false);
         } finally {
             ensureDefaultSmsApp();
         }
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API})
-    public void testOtpSms_standardAppCanReadAfterOtpHidingTimeExpires() {
-        final String message = getSmsRetrieverOtpMessage();
-        long expiredOtpHidingTime =
-                System.currentTimeMillis() - OTP_HIDING_TIME_MS - TimeUnit.SECONDS.toMillis(1);
-        Uri inserted = mSmsTestHelper.insertTestOtpSmsAndWaitForOtpDetection(TEST_ADDRESS,
-                message, expiredOtpHidingTime);
+    @RequiresFlagsEnabled({
+            FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API, FLAG_REDACT_OTP_APP_COMPAT_API})
+    @EnsureHasNoDeviceOwner
+    public void testOtpSms_retrieverHashOwningAppCanRead() {
+        final String message =
+                SmsOtpTestHelper.TEST_OTP_SMS_BODY
+                        + " "
+                        + mSmsOtpTestHelper.getSelfSmsRetrieverHash();
+        Uri inserted =
+                mSmsTestHelper.insertTestOtpSmsAndWaitForOtpDetection(
+                        TEST_ADDRESS,
+                        message,
+                        System.currentTimeMillis(),
+                        SmsOtpTestHelper.CONTAINS_SMS_RETRIEVER_OTP,
+                        -1);
         try {
             stopBeingDefaultSmsApp();
-            assertSmsPresence(inserted, message, true);
+            mSmsOtpTestHelper.assertSmsPresence(inserted, message, true);
         } finally {
             ensureDefaultSmsApp();
         }
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API})
+    @RequiresFlagsEnabled({
+            FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API, FLAG_REDACT_OTP_APP_COMPAT_API})
+    @EnsureHasNoDeviceOwner
+    public void testOtpSms_standardAppCanReadAfterOtpHidingTimeExpires() {
+        final String message = mSmsOtpTestHelper.getSmsRetrieverOtpMessage();
+        long expiredOtpHidingTime =
+                System.currentTimeMillis() - OTP_HIDING_TIME_MS - TimeUnit.MINUTES.toMillis(1);
+        Uri inserted =
+                mSmsTestHelper.insertTestOtpSmsAndWaitForOtpDetection(
+                        TEST_ADDRESS,
+                        message,
+                        expiredOtpHidingTime,
+                        OTP_TYPE_NONE,
+                        -1);
+        try {
+            stopBeingDefaultSmsApp();
+            mSmsOtpTestHelper.assertSmsPresence(inserted, message, true);
+        } finally {
+            ensureDefaultSmsApp();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled({
+            FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API, FLAG_REDACT_OTP_APP_COMPAT_API})
+    @EnsureHasNoDeviceOwner
     public void testOtpSms_appWithReadSensitiveNotificationsCanRead() {
-        final String message = getSmsRetrieverOtpMessage();
-        Uri inserted = mSmsTestHelper.insertTestOtpSmsAndWaitForOtpDetection(TEST_ADDRESS,
-                message, System.currentTimeMillis());
+        final String message = mSmsOtpTestHelper.getSmsRetrieverOtpMessage();
+        Uri inserted =
+                mSmsTestHelper.insertTestOtpSmsAndWaitForOtpDetection(
+                        TEST_ADDRESS,
+                        message,
+                        System.currentTimeMillis(),
+                        SmsOtpTestHelper.CONTAINS_SMS_RETRIEVER_OTP,
+                        -1);
         try {
             stopBeingDefaultSmsApp();
             SystemUtil.runWithShellPermissionIdentity(
-                    () -> assertSmsPresence(inserted, message, true),
+                    () -> mSmsOtpTestHelper.assertSmsPresence(inserted, message, true),
                     RECEIVE_SENSITIVE_NOTIFICATIONS);
         } finally {
             ensureDefaultSmsApp();
@@ -716,16 +792,22 @@ public class SmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API})
+    @RequiresFlagsEnabled({
+            FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API, FLAG_REDACT_OTP_APP_COMPAT_API})
+    @EnsureHasNoDeviceOwner
     public void testOtpSms_appWithCdmAssociationCanRead() {
-        final String message = getSmsRetrieverOtpMessage();
+        final String message = mSmsOtpTestHelper.getSmsRetrieverOtpMessage();
         Uri inserted =
                 mSmsTestHelper.insertTestOtpSmsAndWaitForOtpDetection(
-                        TEST_ADDRESS, message, System.currentTimeMillis());
+                        TEST_ADDRESS,
+                        message,
+                        System.currentTimeMillis(),
+                        SmsOtpTestHelper.CONTAINS_SMS_RETRIEVER_OTP,
+                        -1);
         associateCdm();
         try {
             stopBeingDefaultSmsApp();
-            assertSmsPresence(inserted, message, true);
+            mSmsOtpTestHelper.assertSmsPresence(inserted, message, true);
         } finally {
             disassociateCdm();
             ensureDefaultSmsApp();
@@ -733,21 +815,32 @@ public class SmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API})
+    @RequiresFlagsEnabled({
+            FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API, FLAG_REDACT_OTP_APP_COMPAT_API})
+    @EnsureHasNoDeviceOwner
     public void testOtpSms_appWithCarrierPrivilegeCanRead() throws Exception {
-        final String message = getSmsRetrieverOtpMessage();
+        assumeTrue(
+                "Skipping test: No valid default subscription ID found.",
+                SubscriptionManager.isValidSubscriptionId(
+                        SubscriptionManager.getDefaultSubscriptionId()));
+
+        final String message = mSmsOtpTestHelper.getSmsRetrieverOtpMessage();
         assumeTrue(
                 mContext.getPackageManager()
                         .hasSystemFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
         Uri inserted =
                 mSmsTestHelper.insertTestOtpSmsAndWaitForOtpDetection(
-                        TEST_ADDRESS, message, System.currentTimeMillis());
+                        TEST_ADDRESS,
+                        message,
+                        System.currentTimeMillis(),
+                        SmsOtpTestHelper.CONTAINS_SMS_RETRIEVER_OTP,
+                        -1);
         try {
             stopBeingDefaultSmsApp();
             CarrierPrivilegeUtils.withCarrierPrivileges(
                     getContext(),
                     SubscriptionManager.getDefaultSubscriptionId(),
-                    () -> assertSmsPresence(inserted, message, true));
+                    () -> mSmsOtpTestHelper.assertSmsPresence(inserted, message, true));
         } finally {
             disassociateCdm();
             ensureDefaultSmsApp();
@@ -755,59 +848,300 @@ public class SmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API})
+    @RequiresFlagsEnabled({
+            FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API, FLAG_REDACT_OTP_APP_COMPAT_API})
+    @EnsureHasNoDeviceOwner
     public void testOtpSms_updatesFromOtpPending() {
-        Uri inserted = mSmsTestHelper.insertTestSms(TEST_ADDRESS, getSmsRetrieverOtpMessage());
-        SystemUtil.eventually(() -> assertSmsOtpColumn(inserted, OTP_TYPE_CONTAINS_OTP));
+        Uri inserted =
+                mSmsTestHelper.insertTestSms(
+                        TEST_ADDRESS, mSmsOtpTestHelper.getSmsRetrieverOtpMessage());
+        SystemUtil.eventually(
+                () ->
+                        mSmsOtpTestHelper.assertSmsOtpColumn(
+                                inserted, SmsOtpTestHelper.CONTAINS_SMS_RETRIEVER_OTP));
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API})
+    @RequiresFlagsEnabled({
+            FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API, FLAG_REDACT_OTP_APP_COMPAT_API})
+    @EnsureHasDeviceOwner
+    public void testOtpSms_standardAppCanRead_ifOwnedDevice() {
+        final String message = mSmsOtpTestHelper.getSmsRetrieverOtpMessage();
+        Uri inserted =
+                mSmsTestHelper.insertTestOtpSmsAndWaitForOtpDetection(
+                        TEST_ADDRESS, message, System.currentTimeMillis(), OTP_TYPE_NONE, -1);
+        mSmsOtpTestHelper.assertSmsPresence(inserted, message, true);
+    }
+
+    @Test
+    @RequiresFlagsEnabled({
+            FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API, FLAG_REDACT_OTP_APP_COMPAT_API})
+    @EnsureHasNoDeviceOwner
     public void testOtpSms_otpFalsePositive() {
-        Uri inserted = mSmsTestHelper.insertTestSms(TEST_ADDRESS, TEST_NOT_OTP_SMS_BODY);
-        SystemUtil.eventually(() -> assertSmsOtpColumn(inserted, OTP_TYPE_NONE));
+        Uri inserted =
+                mSmsTestHelper.insertTestSms(TEST_ADDRESS, SmsOtpTestHelper.TEST_NOT_OTP_SMS_BODY);
+        SystemUtil.eventually(() -> mSmsOtpTestHelper.assertSmsOtpColumn(inserted, OTP_TYPE_NONE));
     }
 
-    private String getSmsRetrieverHash() {
-        Context context = getInstrumentation().getContext();
-        Intent intent = new Intent("android.telephony.cts.action.SMS_RETRIEVED")
-                .setPackage(context.getPackageName());
-        PendingIntent pIntent = PendingIntent.getBroadcast(context, 0, intent,
-                PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_MUTABLE_UNAUDITED);
-        return SmsManager.getDefault().createAppSpecificSmsTokenWithPackageInfo(
-                "testprefix1,testprefix2", pIntent);
+    @Test
+    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void insertUnrestrictedSms_verifyRestrictedBitIsUnset() {
+        Uri inserted = mSmsTestHelper.insertTestSmsWithThread(TEST_ADDRESS, TEST_SMS_BODY,
+                TEST_THREAD_ID_1, /* isRestricted= */ false);
+
+        mSmsTestHelper.assertSmsColumnEquals(ReadRestriction.RESTRICTED, inserted,
+                String.valueOf(0));
     }
 
-    private String getSmsRetrieverOtpMessage() {
-        return TEST_OTP_SMS_BODY + " " + getSmsRetrieverHash();
+    @Test
+    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void insertRestrictedSms_verifyRestrictedBitIsSet() {
+        Uri inserted = mSmsTestHelper.insertTestSmsWithThread(TEST_ADDRESS, TEST_SMS_BODY,
+                TEST_THREAD_ID_1, /* isRestricted= */ true);
+
+        mSmsTestHelper.assertSmsColumnEquals(ReadRestriction.RESTRICTED, inserted,
+                String.valueOf(1));
     }
 
-    private void assertSmsPresence(Uri uri, String smsBody, boolean canRead) {
-        Cursor cursor = mContentResolver.query(uri, null, null, null);
-        if (!canRead) {
-            assertThat(cursor.getCount()).isEqualTo(0);
-            return;
+    @Test
+    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void updateRestrictedSms_toUnrestricted_verifyRestrictionBitIsUnset() {
+        Uri inserted = mSmsTestHelper.insertTestSmsWithThread(TEST_ADDRESS, TEST_SMS_BODY,
+                TEST_THREAD_ID_1, /* isRestricted= */ true);
+
+        ContentValues values = new ContentValues();
+        values.put(ReadRestriction.RESTRICTED, false);
+        mContentResolver.update(inserted, values, null, null);
+
+        mSmsTestHelper.assertSmsColumnEquals(ReadRestriction.RESTRICTED, inserted,
+                String.valueOf(0));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void updateRestrictedSms_toUnrestricted_moreThanOneRowAtOnce_throwsException() {
+        mSmsTestHelper.insertTestSmsWithThread(TEST_ADDRESS, TEST_SMS_BODY, TEST_THREAD_ID_1,
+                /* isRestricted= */ true);
+        mSmsTestHelper.insertTestSmsWithThread(TEST_ADDRESS, TEST_SMS_BODY, TEST_THREAD_ID_1,
+                /* isRestricted= */ true);
+
+        ContentValues values = new ContentValues();
+        values.put(ReadRestriction.RESTRICTED, false);
+        assertThrows(UnsupportedOperationException.class,
+               () -> mContentResolver.update(Telephony.Sms.CONTENT_URI, values, null, null));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void updateUnRestrictedSms_toRestricted_failsWithUnsupportedOperation() {
+        Uri inserted = mSmsTestHelper.insertTestSmsWithThread(TEST_ADDRESS, TEST_SMS_BODY,
+                TEST_THREAD_ID_1, /* isRestricted= */ false);
+
+        ContentValues values = new ContentValues();
+        values.put(ReadRestriction.RESTRICTED, true);
+
+        assertThrows(UnsupportedOperationException.class, () -> mContentResolver.update(
+                inserted, values, null, null));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void insertSms_messageRestricted_verifyRestrictionBitIsSet() {
+        Uri inserted = mSmsTestHelper.insertTestSmsWithThread(TEST_ADDRESS, TEST_SMS_BODY,
+                TEST_THREAD_ID_1, /* isRestricted= */ true);
+
+        mSmsTestHelper.assertSmsColumnEquals(ReadRestriction.RESTRICTED, inserted,
+                String.valueOf(1));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void queryRestrictedSms_byNonDefaultSmsApp_returnsEmptyCursor() {
+        Uri inserted = mSmsTestHelper.insertTestSmsWithThread(TEST_ADDRESS, TEST_SMS_BODY,
+                TEST_THREAD_ID_1, /* isRestricted= */ true);
+
+        try {
+            stopBeingDefaultSmsApp();
+            mSmsOtpTestHelper.assertSmsPresence(inserted, TEST_SMS_BODY, /* canRead= */ false);
+        } finally {
+            ensureDefaultSmsApp();
         }
-        assertWithMessage("Expected to get a query result")
-                .that(cursor.getCount())
-                .isGreaterThan(0);
+    }
 
-        while (cursor.moveToNext()) {
-            String actualSmsBody = cursor.getString(cursor.getColumnIndex(Telephony.Sms.BODY));
-            if (canRead) {
-                assertThat(actualSmsBody).isEqualTo(smsBody);
-            } else {
-                assertThat(actualSmsBody).isNotEqualTo(smsBody);
-            }
+    @Test
+    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void queryRestrictedSms_byDefaultSmsApp_returnsTheMessage() {
+        Uri inserted = mSmsTestHelper.insertTestSmsWithThread(TEST_ADDRESS, TEST_SMS_BODY,
+                TEST_THREAD_ID_1, /* isRestricted= */ true);
+
+        mSmsOtpTestHelper.assertSmsPresence(inserted, TEST_SMS_BODY, /* canRead= */ true);
+    }
+
+    @Test
+    @RequiresFlagsEnabled({
+            FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API, FLAG_REDACT_WEB_OTP_SMS_API,
+            FLAG_REDACT_OTP_APP_COMPAT_API})
+    @EnsureHasNoDeviceOwner
+    public void testWebOtpSms_defaultSmsApp_handlesWebOtpSuccessfully() {
+        // This test inserts a Web OTP message.
+        // The TextClassifier should correctly classifies it as a Web OTP message.
+        // Default SMS app is considered a trusted package.
+        // Hence a Web OTP message should be visible to a default SMS app.
+        final String message = mSmsOtpTestHelper.getWebOtpMessage();
+        Uri inserted =
+                mSmsTestHelper.insertTestOtpSmsAndWaitForOtpDetection(
+                        TEST_ADDRESS,
+                        message,
+                        System.currentTimeMillis(),
+                        SmsOtpTestHelper.CONTAINS_WEB_OTP,
+                        -1);
+        mSmsOtpTestHelper.assertSmsPresence(inserted, message, true);
+    }
+
+    @Test
+    @RequiresFlagsEnabled({
+            FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API, FLAG_REDACT_WEB_OTP_SMS_API,
+            FLAG_REDACT_OTP_APP_COMPAT_API})
+    @EnsureHasNoDeviceOwner
+    public void testWebOtpSms_standardApp_protectsWebOtpSuccessfully() {
+        // This test inserts a Web OTP message.
+        // The TextClassifier should correctly classifies it as a Web OTP message.
+        // A standard app is considered not a trusted package by default (unless by exception).
+        // Hence a Web OTP message should not be visible to a standard app.
+        try {
+            // Deny this package from being a verified domain owner of TEST_DOMAIN.
+            runShellCommand("pm set-app-links --package " + getContext().getPackageName()
+                    + " 3 " + SmsOtpTestHelper.TEST_DOMAIN);
+
+            final String message = mSmsOtpTestHelper.getWebOtpMessage();
+            Uri inserted =
+                    mSmsTestHelper.insertTestOtpSmsAndWaitForOtpDetection(
+                            TEST_ADDRESS,
+                            message,
+                            System.currentTimeMillis(),
+                            SmsOtpTestHelper.CONTAINS_WEB_OTP,
+                            TEST_THREAD_ID_1);
+            stopBeingDefaultSmsApp();
+            // Message should be inaccessible when querying directly, or by conversation ID
+            mSmsOtpTestHelper.assertSmsPresence(inserted, message, /* canRead */ false);
+            Uri threadUri = Uri.parse(Telephony.Sms.CONTENT_URI + "/conversations");
+            mSmsOtpTestHelper.assertSmsPresence(threadUri, message, /* canRead */ false);
+        } finally {
+            ensureDefaultSmsApp();
+            // Reset domain verification status of TEST_DOMAIN for this package.
+            runShellCommand("pm set-app-links --package " + getContext().getPackageName()
+                    + " 0 " + SmsOtpTestHelper.TEST_DOMAIN);
         }
     }
 
-    private void assertSmsOtpColumn(Uri uri, int expectedOtpColumn) {
-        Cursor cursor = mContentResolver.query(uri, null, null, null);
+    @Test
+    @RequiresFlagsEnabled({
+            FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API, FLAG_REDACT_WEB_OTP_SMS_API,
+            FLAG_REDACT_OTP_APP_COMPAT_API})
+    @EnsureHasNoDeviceOwner
+    public void testWebOtpSms_verifiedDomainOwnerCanRead() {
+        try {
+            // Set this package to be a verified domain owner of TEST_DOMAIN.
+            runShellCommand("pm set-app-links --package " + getContext().getPackageName()
+                    + " 1 " + SmsOtpTestHelper.TEST_DOMAIN);
+
+            final String message = mSmsOtpTestHelper.getWebOtpMessage();
+            Uri inserted =
+                    mSmsTestHelper.insertTestOtpSmsAndWaitForOtpDetection(
+                            TEST_ADDRESS,
+                            message,
+                            System.currentTimeMillis(),
+                            SmsOtpTestHelper.CONTAINS_WEB_OTP,
+                            TEST_THREAD_ID_1);
+
+            // A verified domain owner should be able to read the Web OTP message.
+            stopBeingDefaultSmsApp();
+            mSmsOtpTestHelper.assertSmsPresence(inserted, message, /* canRead */ true);
+        } finally {
+            ensureDefaultSmsApp();
+            // Reset domain verification status of TEST_DOMAIN for this package.
+            runShellCommand("pm set-app-links --package " + getContext().getPackageName()
+                    + " 0 " + SmsOtpTestHelper.TEST_DOMAIN);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled({
+            FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API, FLAG_REDACT_OTP_APP_COMPAT_API})
+    @EnsureHasNoDeviceOwner
+    public void testGenericOtpSms_defaultSmsApp_handlesGenericOtpSuccessfully() {
+        // In this test, a Generic OTP message is inserted.
+        // The TextClassifier should correctly classifies the message as a Generic OTP.
+        // The default SMS app is considered a trusted package.
+        // Hence, the Generic OTP should be visible to the trusted package.
+        String message = mSmsOtpTestHelper.getGenericOtpMessage();
+        Uri inserted =
+                mSmsTestHelper.insertTestOtpSmsAndWaitForOtpDetection(
+                        TEST_ADDRESS,
+                        message,
+                        System.currentTimeMillis(),
+                        SmsOtpTestHelper.CONTAINS_GENERIC_OTP,
+                        -1);
+        mSmsOtpTestHelper.assertSmsPresence(inserted, message, true);
+    }
+
+    @Test
+    @RequiresFlagsEnabled({
+            FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API, FLAG_REDACT_OTP_APP_COMPAT_API})
+    @EnsureHasNoDeviceOwner
+    public void testGenericOtpSms_filterGenericOtpEnabled_protectsGenericOtpSuccessfully() {
+        // If a standard app targets SDK 37 or above, generic OTP protection is strictly enabled.
+        // This means, a standard app should not be able to view the generic OTP.
+        try {
+            runShellCommand("am compat enable --no-kill "
+                    + FILTER_GENERIC_OTP_CHANGE_ID + " " + getContext().getPackageName());
+            final String message = mSmsOtpTestHelper.getGenericOtpMessage();
+            Uri inserted =
+                    mSmsTestHelper.insertTestOtpSmsAndWaitForOtpDetection(
+                            TEST_ADDRESS,
+                            message,
+                            System.currentTimeMillis(),
+                            SmsOtpTestHelper.CONTAINS_GENERIC_OTP,
+                            TEST_THREAD_ID_1);
+            stopBeingDefaultSmsApp();
+            // Message should be inaccessible when querying directly, or by conversation ID
+            mSmsOtpTestHelper.assertSmsPresence(inserted, message, /* canRead */ false);
+            Uri threadUri = Uri.parse(Telephony.Sms.CONTENT_URI + "/conversations");
+            mSmsOtpTestHelper.assertSmsPresence(threadUri, message, /* canRead */ false);
+        } finally {
+            ensureDefaultSmsApp();
+            runShellCommand("am compat reset --no-kill "
+                    + FILTER_GENERIC_OTP_CHANGE_ID + " " + getContext().getPackageName());
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void querySms_byDefaultSmsApp_readRestrictionColumnIsHidden() {
+        Uri inserted = mSmsTestHelper.insertTestSmsWithThread(TEST_ADDRESS, TEST_SMS_BODY,
+                TEST_THREAD_ID_1, /* isRestricted= */ true);
+
+        Cursor cursor = mContentResolver.query(Telephony.Sms.CONTENT_URI, null, null, null);
         cursor.moveToNext();
+        assertThat(cursor.getColumnIndex(ReadRestriction.READ_RESTRICTION_COLUMN_NAME))
+                .isEqualTo(-1);
+    }
 
-        int actualSmsOtpColumn = cursor.getInt(cursor.getColumnIndex(CONTAINS_OTP));
-        assertThat(actualSmsOtpColumn).isEqualTo(expectedOtpColumn);
+    @Test
+    @RequiresFlagsEnabled(FLAG_MESSAGE_PROMOTION)
+    public void testInsertSms_withoutTransactionId() {
+        Uri inserted = mSmsTestHelper.insertTestSms(TEST_ADDRESS, TEST_SMS_BODY);
+        mSmsTestHelper.assertSmsColumnEquals(Telephony.Sms.TRANSACTION_ID, inserted, null);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_MESSAGE_PROMOTION)
+    public void testInsertSms_withTransactionId() {
+        String transactionId = "TEST_SMS_TR_ID";
+        Uri inserted =
+                mSmsTestHelper.insertTestSmsWithTransactionId(
+                        TEST_ADDRESS, TEST_SMS_BODY, transactionId);
+        mSmsTestHelper.assertSmsColumnEquals(Telephony.Sms.TRANSACTION_ID, inserted, transactionId);
     }
 
     private String getDefaultSmsApp() {
@@ -823,15 +1157,29 @@ public class SmsTest {
     }
 
     private void associateCdm() {
-        runShellCommand(
-                "cmd companiondevice associate %s %s 00:00:00:00:00:AA",
-                android.os.Process.myUserHandle().getIdentifier(), getContext().getPackageName());
+        if (android.companion.Flags.cmdOptions()) {
+            runShellCommand(
+                    "cmd companiondevice associate %s %s --mac-address 00:00:00:00:00:AA",
+                    android.os.Process.myUserHandle().getIdentifier(),
+                    getContext().getPackageName());
+        } else {
+            runShellCommand(
+                    "cmd companiondevice associate %s %s 00:00:00:00:00:AA",
+                    android.os.Process.myUserHandle().getIdentifier(),
+                    getContext().getPackageName());
+        }
     }
 
     private void disassociateCdm() {
-        runShellCommand(
-                "cmd companiondevice disassociate %s %s 00:00:00:00:00:AA",
-                android.os.Process.myUserHandle().getIdentifier(), mContext.getPackageName());
+        if (android.companion.Flags.cmdOptions()) {
+            runShellCommand(
+                    "cmd companiondevice disassociate %s %s --mac-address 00:00:00:00:00:AA",
+                    android.os.Process.myUserHandle().getIdentifier(), mContext.getPackageName());
+        } else {
+            runShellCommand(
+                    "cmd companiondevice disassociate %s %s 00:00:00:00:00:AA",
+                    android.os.Process.myUserHandle().getIdentifier(), mContext.getPackageName());
+        }
     }
 
     @SuppressLint("MissingPermission")

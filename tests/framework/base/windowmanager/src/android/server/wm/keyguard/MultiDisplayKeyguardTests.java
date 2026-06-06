@@ -138,7 +138,7 @@ public class MultiDisplayKeyguardTests extends MultiDisplayTestBase {
         mWmState.waitAndAssertKeyguardShownOnSecondaryDisplay(publicDisplay.mId);
 
         // Unlock then lock again, to ensure the display metrics has updated.
-        lockScreenSession.wakeUpDevice().unlockDevice();
+        lockScreenSession.unlock();
         // Overriding the display metrics on the default display should not affect Keyguard to show
         // on secondary display.
         final ReportedDisplayMetrics originalDisplayMetrics =
@@ -195,8 +195,7 @@ public class MultiDisplayKeyguardTests extends MultiDisplayTestBase {
         mWmState.waitAndAssertKeyguardShownOnSecondaryDisplay(secondDisplayId);
 
         // Unlock device. Keyguard should be dismissed on the second display
-        lockScreenSession.unlockDevice();
-        lockScreenSession.enterAndConfirmLockCredential();
+        lockScreenSession.unlock();
         mWmState.waitAndAssertKeyguardGone();
         mWmState.waitAndAssertKeyguardGoneOnSecondaryDisplay(secondDisplayId);
     }
@@ -205,8 +204,6 @@ public class MultiDisplayKeyguardTests extends MultiDisplayTestBase {
     public void testUnlockScreen_decoredSystemDisplayChanged_dismissesKeyguardOnUnlock() {
         final LockScreenSession lockScreenSession = createManagedLockScreenSession();
         final VirtualDisplaySession virtualDisplaySession = createManagedVirtualDisplaySession();
-        lockScreenSession.setLockCredential();
-
         // Create decored system screen
         // We choose virtual display here, so inject key code won't be blocked by Overlay display.
         final DisplayContent decoredSystemDisplay = virtualDisplaySession
@@ -215,6 +212,7 @@ public class MultiDisplayKeyguardTests extends MultiDisplayTestBase {
                 .createDisplay();
         final int decoredSystemDisplayId = decoredSystemDisplay.mId;
 
+        lockScreenSession.setLockCredential();
         // Lock screen. Keyguard should be shown on the decored system display
         lockScreenSession.gotoKeyguard();
         mWmState.assertKeyguardShowingAndNotOccluded();
@@ -235,8 +233,7 @@ public class MultiDisplayKeyguardTests extends MultiDisplayTestBase {
         mWmState.waitAndAssertKeyguardShownOnSecondaryDisplay(decoredSystemDisplayId);
 
         // Unlock device. Keyguard should be dismissed on the decored system display
-        lockScreenSession.unlockDevice();
-        lockScreenSession.enterAndConfirmLockCredential();
+        lockScreenSession.unlock();
         mWmState.waitAndAssertKeyguardGone();
         mWmState.waitAndAssertKeyguardGoneOnSecondaryDisplay(decoredSystemDisplayId);
     }

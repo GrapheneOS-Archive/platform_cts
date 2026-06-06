@@ -56,6 +56,7 @@ class AppOpsDeviceAwareTest {
             Manifest.permission.REVOKE_RUNTIME_PERMISSIONS,
             Manifest.permission.GET_APP_OPS_STATS,
             Manifest.permission.MANAGE_APPOPS,
+            Manifest.permission.INTERACT_ACROSS_USERS_FULL,
         )
 
     @Before
@@ -111,10 +112,13 @@ class AppOpsDeviceAwareTest {
     )
     @Test
     fun getUidMode_shouldBeInferredFromPermissionState() {
+        val otherPackageName = "android.app.appops.cts.appthatusesappops"
+        val otherUid = context.packageManager.getPackageUid(otherPackageName, 0)
+
         val attributionSource =
-            AttributionSource.Builder(Process.myUid())
-                .setPackageName(context.opPackageName)
-                .setAttributionTag(context.attributionTag)
+            AttributionSource.Builder(otherUid)
+                .setPackageName(otherPackageName)
+                .setAttributionTag("testAttribution")
                 .setDeviceId(virtualDevice.deviceId)
                 .build()
 
@@ -127,7 +131,7 @@ class AppOpsDeviceAwareTest {
         // Grant permission to the default device, expect it will not affect app op mode for the
         // external device.
         permissionManager.grantRuntimePermission(
-            context.opPackageName,
+            otherPackageName,
             Manifest.permission.CAMERA,
             VirtualDeviceManager.PERSISTENT_DEVICE_ID_DEFAULT
         )
@@ -139,7 +143,7 @@ class AppOpsDeviceAwareTest {
 
         // Grant permission to the external device, expect the app op mode is affected
         permissionManager.grantRuntimePermission(
-            context.opPackageName,
+            otherPackageName,
             Manifest.permission.CAMERA,
             virtualDevice.persistentDeviceId!!
         )
@@ -293,13 +297,20 @@ class AppOpsDeviceAwareTest {
         assertThat(AppOpsManager.MODE_ALLOWED).isEqualTo(mode)
 
         val groupUsage = appOpsManager.getPermissionGroupUsageForPrivacyIndicator(false)
+                .filter { it.packageName == context.opPackageName }
         assertThat(groupUsage.size).isEqualTo(1)
 
         val permGroupUsage = groupUsage[0]
         assertThat(permGroupUsage.persistentDeviceId).isEqualTo(virtualDevice.persistentDeviceId)
         assertThat(permGroupUsage.packageName).isEqualTo(context.opPackageName)
+        assertThat(permGroupUsage.uid).isEqualTo(Process.myUid())
         assertThat(permGroupUsage.permissionGroupName).isEqualTo(Manifest.permission_group.CAMERA)
+        assertThat(permGroupUsage.isActive).isTrue()
+        assertThat(permGroupUsage.isPhoneCall).isFalse()
         assertThat(permGroupUsage.lastAccessTimeMillis).isAtLeast(startTimeMillis)
         assertThat(permGroupUsage.lastAccessTimeMillis).isAtMost(endTimeMillis)
+        assertThat(permGroupUsage.proxyLabel).isNull()
+        assertThat(permGroupUsage.attributionLabel).isNull()
+        assertThat(permGroupUsage.attributionTag).isNull()
     }
 }

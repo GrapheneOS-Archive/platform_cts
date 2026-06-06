@@ -2,5 +2,7 @@
 patb@google.com
 include platform/frameworks/base:/PACKAGE_MANAGER_OWNERS
 
-suprabh@google.com
-varunshah@google.com
+per-file tests/src/android/suspendapps/cts/SpeedbumpTest.java = samuelmclean@google.com, diegovar@google.com, vadimg@google.com
+
+suprabh@google.com #{LAST_RESORT_SUGGESTION}
+rajekumar@google.com #{LAST_RESORT_SUGGESTION}

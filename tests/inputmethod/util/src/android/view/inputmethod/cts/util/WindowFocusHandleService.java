@@ -51,6 +51,7 @@ import com.android.compatibility.common.util.UserHelper;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -62,7 +63,7 @@ public class WindowFocusHandleService extends Service {
     private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(5);
     private static final String TAG = WindowFocusHandleService.class.getSimpleName();
 
-    private EditText mPopupTextView;
+    private volatile EditText mPopupTextView;
     private Handler mThreadHandler;
     private CountDownLatch mUiThreadSignal;
 
@@ -164,6 +165,17 @@ public class WindowFocusHandleService extends Service {
         final Display display = getSystemService(DisplayManager.class).getDisplay(displayId);
         return createDisplayContext(display).createWindowContext(TYPE_APPLICATION_OVERLAY,
                 null /* options */);
+    }
+
+    /**
+     * Waits until the popup text view is created.
+     *
+     * @throws TimeoutException if the popup is not created within the timeout.
+     */
+    @AnyThread
+    public void waitForPopup() throws TimeoutException {
+        TestUtils.waitOnMainUntil(
+                () -> mPopupTextView != null, TIMEOUT, "PopupTextView should be created");
     }
 
     @AnyThread

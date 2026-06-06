@@ -17,9 +17,9 @@
 package android.telephony.ims.cts;
 
 import static junit.framework.Assert.assertNotNull;
-import static junit.framework.Assert.assertTrue;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Instrumentation;
 import android.app.UiAutomation;
@@ -66,9 +66,13 @@ public class ImsCallingBase {
     protected static final String PACKAGE_CTS_DIALER = "android.telephony.cts";
     protected static final String COMMAND_SET_DEFAULT_DIALER = "telecom set-default-dialer ";
     protected static final String COMMAND_GET_DEFAULT_DIALER = "telecom get-default-dialer";
+
     protected static final String TEST_EMERGENCY_NUMBER = "5553637";
+    protected static final String TEST_HANGUP_IN_CALL_MMI_CODE = "1";
     protected static final Uri TEST_EMERGENCY_URI =
             Uri.fromParts("tel", TEST_EMERGENCY_NUMBER, null);
+            protected static final Uri TEST_HANG_UP_IN_CALL_MMI_URI =
+            Uri.fromParts("tel", TEST_HANGUP_IN_CALL_MMI_CODE, null);
     protected static final String INCALL_COMPONENT =
             "android.telephony.cts/.InCallServiceStateValidator";
 
@@ -325,7 +329,7 @@ public class ImsCallingBase {
     public void bindImsServiceForCapabilities(int radioTech, MmTelCapabilities capabilities)
             throws Exception {
         // Connect to the ImsService with the MmTel feature.
-        assertTrue(
+        assertTrue("Failed to connect to carrier ImsService",
                 sServiceConnector.connectCarrierImsService(
                         new ImsFeatureConfiguration.Builder()
                                 .addFeature(sTestSlot, ImsFeature.FEATURE_MMTEL)
@@ -381,9 +385,33 @@ public class ImsCallingBase {
                 "Service Unbound");
     }
 
+    /**
+     * Wait for the call to be terminated or throw an exception.
+     *
+     * @param callSession The call session to poll
+     */
+    public void isCallSessionTerminated(TestImsCallSessionImpl callSession) {
+        assertNotNull("Unable to get callSession, its null", callSession);
+        waitUntilConditionIsTrueOrTimeout(
+                new Condition() {
+                    @Override
+                    public Object expected() {
+                        return true;
+                    }
+
+                    @Override
+                    public Object actual() {
+                        return callSession.isInTerminated();
+                    }
+                },
+                WAIT_FOR_CONDITION,
+                "ImsCallSession Terminated");
+    }
+
     public void isCallActive(Call call, TestImsCallSessionImpl callsession) {
         if (call.getDetails().getState() != Call.STATE_ACTIVE) {
-            assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_ACTIVE, WAIT_FOR_CALL_STATE));
+            assertTrue("Timed out waiting for call state to be Active",
+                    callingTestLatchCountdown(LATCH_IS_CALL_ACTIVE, WAIT_FOR_CALL_STATE));
         }
         assertNotNull("Unable to get callSession, its null", callsession);
 
@@ -396,10 +424,8 @@ public class ImsCallingBase {
 
                     @Override
                     public Object actual() {
-                        return (callsession.isInCall()
-                                        && call.getDetails().getState() == Call.STATE_ACTIVE)
-                                ? true
-                                : false;
+                        return callsession.isInCall()
+                                && call.getDetails().getState() == Call.STATE_ACTIVE;
                     }
                 },
                 WAIT_FOR_CONDITION,
@@ -407,7 +433,8 @@ public class ImsCallingBase {
     }
 
     public void isCallDisconnected(Call call, TestImsCallSessionImpl callsession) {
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTED, WAIT_FOR_CALL_STATE));
+        assertTrue("Timed out waiting for call state to be Disconnected",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTED, WAIT_FOR_CALL_STATE));
         assertNotNull("Unable to get callSession, its null", callsession);
 
         waitUntilConditionIsTrueOrTimeout(
@@ -419,18 +446,21 @@ public class ImsCallingBase {
 
                     @Override
                     public Object actual() {
-                        return (callsession.isInTerminated()
-                                        && call.getDetails().getState() == Call.STATE_DISCONNECTED)
-                                ? true
-                                : false;
+                        return callsession.isInTerminated()
+                                && call.getDetails().getState() == Call.STATE_DISCONNECTED;
                     }
-                }, WAIT_FOR_CONDITION,
-                "session " + callsession.getState() + ", call "
-                        + call.getDetails().getState() + ", Call Disconnected");
+                },
+                WAIT_FOR_CONDITION,
+                "session "
+                        + callsession.getState()
+                        + ", call "
+                        + call.getDetails().getState()
+                        + ", Call Disconnected");
     }
 
     public void isCallHolding(Call call, TestImsCallSessionImpl callsession) {
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_HOLDING, WAIT_FOR_CALL_STATE));
+        assertTrue("Timed out waiting for call state to be Holding",
+                callingTestLatchCountdown(LATCH_IS_CALL_HOLDING, WAIT_FOR_CALL_STATE));
         assertNotNull("Unable to get callSession, its null", callsession);
         waitUntilConditionIsTrueOrTimeout(
                 new Condition() {
@@ -441,11 +471,12 @@ public class ImsCallingBase {
 
                     @Override
                     public Object actual() {
-                        return (callsession.isSessionOnHold()
-                                && call.getDetails().getState() == Call.STATE_HOLDING) ? true
-                                : false;
+                        return callsession.isSessionOnHold()
+                                && call.getDetails().getState() == Call.STATE_HOLDING;
                     }
-                }, WAIT_FOR_CONDITION, "Call Holding");
+                },
+                WAIT_FOR_CONDITION,
+                "Call Holding");
     }
 
     protected void setCallID(String callid) {

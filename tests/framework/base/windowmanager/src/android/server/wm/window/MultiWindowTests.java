@@ -48,6 +48,10 @@ import android.app.ActivityManager;
 import android.content.ComponentName;
 import android.content.res.Resources;
 import android.platform.test.annotations.Presubmit;
+import android.platform.test.annotations.RequiresFlagsDisabled;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.ActivityManagerTestBase;
 import android.server.wm.CommandSession.ActivityCallback;
 import android.server.wm.LaunchActivityBuilder;
@@ -58,8 +62,11 @@ import android.view.WindowManager;
 import android.window.WindowContainerToken;
 import android.window.WindowContainerTransaction;
 
+import com.android.window.flags.Flags;
+
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 
 /**
@@ -69,6 +76,9 @@ import org.junit.Test;
 @Presubmit
 @android.server.wm.annotation.Group2
 public class MultiWindowTests extends ActivityManagerTestBase {
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     @Override
@@ -477,7 +487,7 @@ public class MultiWindowTests extends ActivityManagerTestBase {
     }
 
     @Test
-    public void testDisallowReparentOperationWhenInLockedTask() {
+    public void testDisallowReparentOperationToLeafTask() {
         launchActivity(TEST_ACTIVITY, WINDOWING_MODE_FULLSCREEN);
         launchActivity(LAUNCHING_ACTIVITY, WINDOWING_MODE_MULTI_WINDOW);
         final int fullscreenTaskId = getTopFullscreenTaskId();
@@ -486,27 +496,24 @@ public class MultiWindowTests extends ActivityManagerTestBase {
                         .getTopTask()
                         .getTaskId();
 
-        // Lock the task
-        try (SystemLockTaskModeSession ignored = new SystemLockTaskModeSession(fullscreenTaskId)) {
-            // Fetch tokens of testing task and multi-window root.
-            final WindowContainerToken multiWindowRoot = getTaskInfo(rootTaskId).getToken();
-            final WindowContainerToken testChild = getTaskInfo(fullscreenTaskId).getToken();
+        // Fetch tokens of testing task and multi-window root.
+        final WindowContainerToken multiWindowRoot = getTaskInfo(rootTaskId).getToken();
+        final WindowContainerToken testChild = getTaskInfo(fullscreenTaskId).getToken();
 
-            final WindowContainerTransaction wct = new WindowContainerTransaction();
-            wct.reparent(testChild, multiWindowRoot, true /* onTop */);
-            runWithShellPermission(() -> mTaskOrganizer.applyTransaction(wct));
+        final WindowContainerTransaction wct = new WindowContainerTransaction();
+        wct.reparent(testChild, multiWindowRoot, true /* onTop */);
+        runWithShellPermission(() -> mTaskOrganizer.applyTransaction(wct));
 
-            // Verify performing reparent operation is no operation.
-            assertThrows(
-                    "Not allowed to perform hierarchy operation while in locked task mode.",
-                    AssertionError.class,
-                    () ->
-                            waitForOrFail(
-                                    "Fail to reparent",
-                                    () ->
-                                            getTaskInfo(fullscreenTaskId).getParentTaskId()
-                                                    == rootTaskId));
-        }
+        // Verify performing reparent operation is no operation.
+        assertThrows(
+                "Not allowed to reparent into a leaf task.",
+                AssertionError.class,
+                () ->
+                        waitForOrFail(
+                                "Fail to reparent",
+                                () ->
+                                        getTaskInfo(fullscreenTaskId).getParentTaskId()
+                                                == rootTaskId));
     }
 
     /**

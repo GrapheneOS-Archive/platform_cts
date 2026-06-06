@@ -32,9 +32,9 @@ import static android.accessibilityservice.cts.utils.CtsTestUtils.DEFAULT_GLOBAL
 import static android.accessibilityservice.cts.utils.CtsTestUtils.DEFAULT_IDLE_TIMEOUT_MS;
 import static android.accessibilityservice.cts.utils.CtsTestUtils.isAutomotive;
 import static android.accessibilityservice.cts.utils.CtsTestUtils.isTv;
+import static android.accessibilityservice.cts.utils.CtsTestUtils.supportsTouch;
 import static android.accessibilityservice.cts.utils.GestureUtils.click;
 import static android.accessibilityservice.cts.utils.GestureUtils.dispatchGesture;
-import static android.accessibilityservice.cts.utils.CtsTestUtils.supportsTouch;
 import static android.accessibilityservice.cts.utils.RunOnMainUtils.getOnMain;
 import static android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES;
 import static android.view.MotionEvent.ACTION_DOWN;
@@ -46,6 +46,7 @@ import static android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_S
 import static android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_HIDE_TOOLTIP;
 import static android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_IN_DIRECTION;
 import static android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_TOOLTIP;
+import static android.view.accessibility.AccessibilityNodeInfo.EXTRA_DATA_RENDERING_INFO_KEY;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -94,6 +95,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.content.res.Resources;
+import android.graphics.Color;
 import android.graphics.PointF;
 import android.graphics.Rect;
 import android.graphics.Region;
@@ -111,15 +113,18 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.TouchDelegate;
 import android.view.View;
+import android.view.ViewGroup.LayoutParams;
 import android.view.Window;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityNodeInfo.ExtraRenderingInfo;
 import android.view.accessibility.AccessibilityNodeProvider;
 import android.view.accessibility.AccessibilityWindowInfo;
 import android.view.accessibility.Flags;
@@ -141,7 +146,6 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.CtsMouseUtil;
-import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.TestUtils;
 import com.android.sts.common.util.StsExtraBusinessLogicTestCase;
@@ -162,6 +166,9 @@ import java.util.Arrays;
 import java.util.Deque;
 import java.util.Iterator;
 import java.util.List;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -1279,6 +1286,7 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
         final Resources resources = sInstrumentation.getTargetContext().getResources();
         final String buttonResourceName = resources.getResourceName(R.id.button);
         final Button button = mActivity.findViewById(R.id.button);
+        scrollToView(mActivity.findViewById(R.id.scrollParent), button);
         final int[] buttonLocation = new int[2];
         button.getLocationOnScreen(buttonLocation);
         final int buttonX = button.getWidth() / 2;
@@ -1360,13 +1368,7 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
         final Resources resources = sInstrumentation.getTargetContext().getResources();
         final String buttonResourceName = resources.getResourceName(R.id.buttonTarget);
         final Button buttonTarget = mActivity.findViewById(R.id.buttonTarget);
-        final ScrollView scrollView = mActivity.findViewById(R.id.scrollParent);
-        // disable scrollView animation to make the test less flaky
-        scrollView.setSmoothScrollingEnabled(false);
-        mActivity.runOnUiThread(() -> scrollView.scrollToDescendant(buttonTarget));
-        sUiAutomation.waitForIdle(
-                /* idleTimeoutMillis= */ 100, /* globalTimeoutMillis= */ DEFAULT_TIMEOUT_MS);
-
+        scrollToView(mActivity.findViewById(R.id.scrollParent), buttonTarget);
         final int[] buttonLocation = new int[2];
         buttonTarget.getLocationOnScreen(buttonLocation);
         final int buttonY = buttonTarget.getHeight() / 2;
@@ -1400,13 +1402,7 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
         final Resources resources = sInstrumentation.getTargetContext().getResources();
         final String buttonResourceName = resources.getResourceName(R.id.buttonTarget);
         final Button buttonTarget = mActivity.findViewById(R.id.buttonTarget);
-        final ScrollView scrollView = mActivity.findViewById(R.id.scrollParent);
-        // disable scrollView animation to make the test less flaky
-        scrollView.setSmoothScrollingEnabled(false);
-        mActivity.runOnUiThread(() -> scrollView.scrollToDescendant(buttonTarget));
-        sUiAutomation.waitForIdle(
-                /* idleTimeoutMillis= */ 100, /* globalTimeoutMillis= */ DEFAULT_TIMEOUT_MS);
-
+        scrollToView(mActivity.findViewById(R.id.scrollParent), buttonTarget);
         final int[] buttonLocation = new int[2];
         buttonTarget.getLocationOnScreen(buttonLocation);
         final int buttonY = buttonTarget.getHeight() / 2;
@@ -1602,8 +1598,10 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
 
             // Set up initial focus on the ADS view.
             toolService.setEventFilter(filterForEventType(TYPE_VIEW_ACCESSIBILITY_FOCUSED));
-            assertThat(mActivity.findViewById(R.id.adsView).performAccessibilityAction(
-                    ACTION_ACCESSIBILITY_FOCUS, null)).isTrue();
+            sInstrumentation.runOnMainSync(() -> {
+                assertThat(mActivity.findViewById(R.id.adsView).performAccessibilityAction(
+                        ACTION_ACCESSIBILITY_FOCUS, null)).isTrue();
+            });
             toolService.waitOnEvent(DEFAULT_TIMEOUT_MS,
                     "Expected TYPE_VIEW_ACCESSIBILITY_FOCUSED event");
 
@@ -2334,7 +2332,8 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
     @Test
     @ApiTest(apis = {"android.accessibilityservice.AccessibilityService#onMotionEvent"})
     @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_MOTION_EVENT_OBSERVING)
-    public void testOnMotionEvent_interceptsEventFromRequestedSource_observesMotionEvents() {
+    public void testOnMotionEvent_interceptsEventFromRequestedSource_observesMotionEvents()
+            throws Exception {
         // Don't run this test on systems without a touchscreen.
         PackageManager pm = sInstrumentation.getTargetContext().getPackageManager();
         assumeTrue(pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN));
@@ -2363,6 +2362,7 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
 
         // Simulate a tap on the center of the button.
         final Button button = (Button) mActivity.findViewById(R.id.button);
+        scrollToView(mActivity.findViewById(R.id.scrollParent), button);
         final EventCapturingMotionEventListener listener = new EventCapturingMotionEventListener();
         button.setOnTouchListener(listener);
         int[] buttonLocation = new int[2];
@@ -2876,22 +2876,107 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
         assertNotNull("Did not receive expected event: " + expected, awaitedEvent);
     }
 
+    @MediumTest
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_IGNORE_UNIMPORTANT_ROOT)
-    public void testRootNodeImportance_notImportant_returnsNull() {
-        View rootView = mActivity.findViewById(android.R.id.content).getRootView();
+    @ApiTest(
+            apis = {
+                "android.view.accessibility.AccessibilityNodeInfo#getExtraRenderingInfo",
+                "android.view.accessibility.AccessibilityNodeInfo#getAvailableExtraData",
+                "android.view.accessibility.AccessibilityNodeInfo.ExtraRenderingInfo#getLayoutSize",
+                "android.view.accessibility.AccessibilityNodeInfo.ExtraRenderingInfo#getTextSizeInPx",
+                "android.view.accessibility.AccessibilityNodeInfo.ExtraRenderingInfo#getTextSizeUnit",
+                "android.view.accessibility.AccessibilityNodeInfo.ExtraRenderingInfo#getBackgroundColor",
+                "android.view.accessibility.AccessibilityNodeInfo.ExtraRenderingInfo#getTextColor",
+                "android.view.accessibility.AccessibilityNodeInfo.ExtraRenderingInfo#getHintTextColor",
+                "android.view.accessibility.AccessibilityNodeInfo.ExtraRenderingInfo#getLinkTextColor",
+                "android.view.accessibility.AccessibilityNodeInfo.ExtraRenderingInfo#getAlpha"
+            })
+    @RequiresFlagsEnabled(
+            android.view.accessibility.Flags.FLAG_A11Y_EXTRA_RENDERING_INFO_COLOR_ADDITIONS)
+    public void testExtraRenderingInfoReportedToAccessibility() throws Exception {
+        final TextView textView =
+                (TextView) getOnMain(sInstrumentation, () -> mActivity.findViewById(R.id.text));
+        mActivity.runOnUiThread(
+                () -> {
+                    textView.setBackgroundColor(Color.GREEN);
+                    textView.setTextColor(Color.RED);
+                    textView.setHintTextColor(Color.BLUE);
+                    textView.setLinkTextColor(Color.YELLOW);
+                    textView.setAlpha(0.5f);
+                });
+        sUiAutomation.waitForIdle(DEFAULT_IDLE_TIMEOUT_MS, DEFAULT_GLOBAL_TIMEOUT_MS);
 
-        rootView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        PollingCheck.waitFor(()-> sUiAutomation.getRootInActiveWindow() == null);
+        // Make sure the TextView was populated properly from xml
+        final float textViewTextSize = getOnMain(sInstrumentation, textView::getTextSize);
+        final int textViewTextSizeUnit = getOnMain(sInstrumentation, textView::getTextSizeUnit);
+        final LayoutParams layoutParams = getOnMain(sInstrumentation, textView::getLayoutParams);
+        assertThat(textViewTextSizeUnit).isEqualTo(TypedValue.COMPLEX_UNIT_SP);
+        assertThat(layoutParams.width).isEqualTo(LayoutParams.MATCH_PARENT);
+        assertThat(layoutParams.height).isEqualTo(LayoutParams.WRAP_CONTENT);
+
+        // ExtraRenderingInfo is initially null but available.
+        final AccessibilityNodeInfo textViewNode =
+                sUiAutomation
+                        .getRootInActiveWindow()
+                        .findAccessibilityNodeInfosByViewId(
+                                "android.accessibilityservice.cts:id/text")
+                        .get(0);
+        ExtraRenderingInfo extraRenderingInfo = textViewNode.getExtraRenderingInfo();
+        assertThat(extraRenderingInfo).isNull();
+        assertThat(textViewNode.getAvailableExtraData()).contains(EXTRA_DATA_RENDERING_INFO_KEY);
+
+        // Refresh with ExtraRenderingInfo has expected values.
+        assertThat(textViewNode.refreshWithExtraData(EXTRA_DATA_RENDERING_INFO_KEY, new Bundle()))
+                .isTrue();
+        extraRenderingInfo = textViewNode.getExtraRenderingInfo();
+        assertThat(extraRenderingInfo).isNotNull();
+        assertThat(extraRenderingInfo.getTextSizeInPx()).isEqualTo(textViewTextSize);
+        assertThat(extraRenderingInfo.getTextSizeUnit()).isEqualTo(textViewTextSizeUnit);
+        assertThat(extraRenderingInfo.getLayoutSize().getWidth()).isEqualTo(layoutParams.width);
+        assertThat(extraRenderingInfo.getLayoutSize().getHeight()).isEqualTo(layoutParams.height);
+        assertThat(extraRenderingInfo.getBackgroundColor()).isEqualTo(Color.GREEN);
+        assertThat(extraRenderingInfo.getTextColor()).isEqualTo(Color.RED);
+        assertThat(extraRenderingInfo.getHintTextColor()).isEqualTo(Color.BLUE);
+        assertThat(extraRenderingInfo.getLinkTextColor()).isEqualTo(Color.YELLOW);
+        assertThat(extraRenderingInfo.getAlpha()).isWithin(0.001f).of(0.5f);;
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_IGNORE_UNIMPORTANT_ROOT)
-    public void testRootNodeImportance_important_returnsNotNull() {
-        View rootView = mActivity.findViewById(android.R.id.content).getRootView();
+    @ApiTest(
+            apis = {
+                "android.view.accessibility.AccessibilityNodeInfo#setStructuredDataInfo",
+                "android.view.accessibility.AccessibilityNodeInfo#getStructuredDataInfo",
+                "android.view.accessibility.AccessibilityNodeInfo#MathInfo",
+            })
+    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_MATH_API)
+    public void testMathInfo() {
+        AccessibilityNodeInfo.MathInfo mathInfo =
+                new AccessibilityNodeInfo.MathInfo(
+                        AccessibilityNodeInfo.MathInfo.MATH_TAG_FRACTION);
+        mathInfo.putAttribute(AccessibilityNodeInfo.MathInfo.MATH_ATTRIBUTE_INTENT, "division");
 
-        rootView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        PollingCheck.waitFor(()-> sUiAutomation.getRootInActiveWindow() != null);
+        final View mathView = mActivity.findViewById(R.id.mathView);
+
+        mathView.setAccessibilityDelegate(
+                new View.AccessibilityDelegate() {
+                    @Override
+                    public void onInitializeAccessibilityNodeInfo(
+                            View host, AccessibilityNodeInfo info) {
+                        super.onInitializeAccessibilityNodeInfo(host, info);
+                        info.setStructuredDataInfo(mathInfo);
+                    }
+                });
+
+        AccessibilityNodeInfo foundInfo =
+                sUiAutomation
+                        .getRootInActiveWindow()
+                        .findAccessibilityNodeInfosByViewId(
+                                mActivity.getResources().getResourceName(R.id.mathView))
+                        .get(0);
+        AccessibilityNodeInfo.MathInfo foundMathInfo =
+                (AccessibilityNodeInfo.MathInfo) foundInfo.getStructuredDataInfo();
+
+        assertThat(foundMathInfo).isEqualTo(mathInfo);
     }
 
     private static class LabelNodeProviderTest extends AccessibilityNodeProvider {
@@ -3029,7 +3114,7 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
         MotionEvent event = MotionEvent.obtain(downTime, eventTime, MotionEvent.ACTION_HOVER_MOVE,
                 xOnScreen, yOnScreen, 0);
         event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
-        sInstrumentation.sendPointerSync(event);
+        sUiAutomation.injectInputEvent(event, true);
         event.recycle();
     }
 
@@ -3037,7 +3122,7 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
         MotionEvent event = MotionEvent.obtain(eventTime, eventTime, MotionEvent.ACTION_HOVER_EXIT,
                 xOnScreen, yOnScreen, 0);
         event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
-        sInstrumentation.sendPointerSync(event);
+        sUiAutomation.injectInputEvent(event, true);
         event.recycle();
     }
 
@@ -3149,6 +3234,13 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
         });
     }
 
+    private void scrollToView(ScrollView parent, View child) throws Exception {
+        // Scroll so the child is entirely on screen, with no animation to help with flakiness
+        parent.setSmoothScrollingEnabled(false);
+        mActivity.runOnUiThread(() -> parent.scrollToDescendant(child));
+        sUiAutomation.waitForIdle(DEFAULT_IDLE_TIMEOUT_MS, DEFAULT_GLOBAL_TIMEOUT_MS);
+    }
+
     private void awaitDispatchGesture(
             InstrumentedAccessibilityService service,
             @Nullable Runnable reset,
@@ -3179,5 +3271,538 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
 
     private static int getCurrentUser() {
         return android.os.Process.myUserHandle().getIdentifier();
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.accessibility.AccessibilityNodeInfo.SelectionPosition#getVirtualDescendantId"
+            })
+    @RequiresFlagsEnabled({
+        android.view.accessibility.Flags.FLAG_A11Y_SELECTION_API,
+        android.view.accessibility.Flags.FLAG_A11Y_SELECTION_POSITION_APP_GETTERS_API,
+        android.view.accessibility.Flags.FLAG_A11Y_SELECTION_POSITION_OFFSET_TYPES
+    })
+    public void testExtendedSelection_performActionOnServiceSide() throws Exception {
+        final int startVirtualId = 1;
+        final int endVirtualId = 2;
+        final int startOffset = 5;
+        final int endOffset = 10;
+        final String viewWithProviderContentDescription = "view with provider";
+        final BlockingQueue<AccessibilityNodeInfo.Selection> receivedSelections =
+                new LinkedBlockingQueue<>();
+        final AtomicReference<SelectionProviderView> viewRef = new AtomicReference<>();
+
+        sUiAutomation.executeAndWaitForEvent(
+                () ->
+                        sInstrumentation.runOnMainSync(
+                                () -> {
+                                    final SelectionProviderView viewWithProvider =
+                                            new SelectionProviderView(
+                                                    mActivity, receivedSelections);
+                                    viewWithProvider.setId(View.generateViewId());
+                                    viewWithProvider.setContentDescription(
+                                            viewWithProviderContentDescription);
+                                    ((LinearLayout) mActivity.findViewById(R.id.containerView))
+                                            .addView(viewWithProvider);
+                                    viewRef.set(viewWithProvider);
+                                }),
+                filterForEventType(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED),
+                DEFAULT_TIMEOUT_MS);
+        final SelectionProviderView viewWithProvider = viewRef.get();
+
+        // A11yService side: find the node, then perform action to send Selection
+        // to the app-side node provider.
+        final AccessibilityNodeInfo.SelectionPosition startPos =
+                new AccessibilityNodeInfo.SelectionPosition(
+                        viewWithProvider, startVirtualId, startOffset);
+        final AccessibilityNodeInfo.SelectionPosition endPos =
+                new AccessibilityNodeInfo.SelectionPosition(
+                        viewWithProvider, endVirtualId, endOffset);
+        final AccessibilityNodeInfo.Selection selection =
+                new AccessibilityNodeInfo.Selection(startPos, endPos);
+        final Bundle args = new Bundle();
+        args.putParcelable(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_PARCELABLE, selection);
+
+        final List<AccessibilityNodeInfo> nodes =
+                sUiAutomation
+                        .getRootInActiveWindow()
+                        .findAccessibilityNodeInfosByText(viewWithProviderContentDescription);
+        assertThat(nodes).hasSize(1);
+        final AccessibilityNodeInfo viewNodeInServiceProcess = nodes.get(0);
+
+        viewNodeInServiceProcess.performAction(
+                AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_EXTENDED_SELECTION.getId(),
+                args);
+
+        // App side: node provider receives the perform action request and inspects
+        // the request contents.
+        final AccessibilityNodeInfo.Selection selectionInAppProcess =
+                receivedSelections.poll(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+
+        assertThat(selectionInAppProcess).isNotNull();
+        final AccessibilityNodeInfo.SelectionPosition receivedStart =
+                selectionInAppProcess.getStart();
+        final AccessibilityNodeInfo.SelectionPosition receivedEnd = selectionInAppProcess.getEnd();
+
+        assertThat(receivedStart.getOffset()).isEqualTo(startOffset);
+        assertThat(receivedEnd.getOffset()).isEqualTo(endOffset);
+        assertThat(receivedStart.getOffsetType())
+                .isEqualTo(AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_TEXT);
+        assertThat(receivedEnd.getOffsetType())
+                .isEqualTo(AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_TEXT);
+        assertThat(receivedStart.getVirtualDescendantId()).isEqualTo(startVirtualId);
+        assertThat(receivedEnd.getVirtualDescendantId()).isEqualTo(endVirtualId);
+        assertThat(receivedStart.getView()).isEqualTo(viewWithProvider);
+        assertThat(receivedEnd.getView()).isEqualTo(viewWithProvider);
+        assertThrows(IllegalStateException.class, () -> receivedStart.getNode());
+        assertThrows(IllegalStateException.class, () -> receivedEnd.getNode());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+            com.android.server.accessibility.Flags.FLAG_TYPE_SPEECH_STATE_CHANGE_ALLOWED)
+    public void testSpeechStateChangeEvent_serviceInterestedAllEvent_eventReceived()
+            throws Exception {
+        AccessibilityServiceInfo info = sUiAutomation.getServiceInfo();
+        info.eventTypes = AccessibilityEvent.TYPES_ALL_MASK;
+        sUiAutomation.setServiceInfo(info);
+
+        final String expectedText = "EndToEnd Test";
+        final int expectedChangeType = AccessibilityEvent.SPEECH_STATE_SPEAKING_START;
+        final AccessibilityEvent event =
+                AccessibilityEvent.obtain(AccessibilityEvent.TYPE_SPEECH_STATE_CHANGE);
+        event.setSpeechStateChangeTypes(expectedChangeType);
+        event.getText().add(expectedText);
+
+        AccessibilityManager manager =
+                sInstrumentation.getContext().getSystemService(AccessibilityManager.class);
+
+        AccessibilityEvent receivedEvent =
+                sUiAutomation.executeAndWaitForEvent(
+                        () -> manager.sendAccessibilityEvent(event),
+                        (e) -> e.getEventType() == AccessibilityEvent.TYPE_SPEECH_STATE_CHANGE,
+                        5000);
+
+        assertThat(receivedEvent.getSpeechStateChangeTypes()).isEqualTo(expectedChangeType);
+        assertThat(receivedEvent.getText()).contains(expectedText);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+            com.android.server.accessibility.Flags.FLAG_TYPE_SPEECH_STATE_CHANGE_ALLOWED)
+    public void testSpeechStateChangeEvent_serviceNotInterested_eventBlocked() {
+        AccessibilityManager manager =
+                sInstrumentation.getContext().getSystemService(AccessibilityManager.class);
+        AccessibilityServiceInfo originalInfo = sUiAutomation.getServiceInfo();
+
+        try {
+            // Configure the service to listen to a DIFFERENT event type only.
+            AccessibilityServiceInfo filteredInfo = sUiAutomation.getServiceInfo();
+            filteredInfo.eventTypes = AccessibilityEvent.TYPE_VIEW_CLICKED;
+            sUiAutomation.setServiceInfo(filteredInfo);
+
+            final AccessibilityEvent event =
+                    AccessibilityEvent.obtain(AccessibilityEvent.TYPE_SPEECH_STATE_CHANGE);
+            event.setSpeechStateChangeTypes(AccessibilityEvent.SPEECH_STATE_SPEAKING_START);
+
+            // Verify that waiting for the event results in a TimeoutException.
+            // This implies the event was correctly filtered out.
+            assertThrows(
+                    "TYPE_SPEECH_STATE_CHANGE should be blocked when service does not request it.",
+                    TimeoutException.class,
+                    () ->
+                            sUiAutomation.executeAndWaitForEvent(
+                                    () -> manager.sendAccessibilityEvent(event),
+                                    (e) ->
+                                            e.getEventType()
+                                                    == AccessibilityEvent.TYPE_SPEECH_STATE_CHANGE,
+                                    1000));
+        } finally {
+            sUiAutomation.setServiceInfo(originalInfo);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+            com.android.server.accessibility.Flags.FLAG_TYPE_SPEECH_STATE_CHANGE_ALLOWED)
+    public void testSpeechStateChangeEvent_serviceInterested_eventReceived() throws Exception {
+        AccessibilityManager manager =
+                sInstrumentation.getContext().getSystemService(AccessibilityManager.class);
+        AccessibilityServiceInfo originalInfo = sUiAutomation.getServiceInfo();
+
+        try {
+            // Configure the service to explicitly request TYPE_SPEECH_STATE_CHANGE
+            AccessibilityServiceInfo interestedInfo = sUiAutomation.getServiceInfo();
+            interestedInfo.eventTypes = AccessibilityEvent.TYPE_SPEECH_STATE_CHANGE;
+            sUiAutomation.setServiceInfo(interestedInfo);
+
+            final String expectedText = "Interested Service Test";
+            final int expectedChangeType = AccessibilityEvent.SPEECH_STATE_SPEAKING_START;
+
+            final AccessibilityEvent event =
+                    AccessibilityEvent.obtain(AccessibilityEvent.TYPE_SPEECH_STATE_CHANGE);
+            event.setSpeechStateChangeTypes(expectedChangeType);
+            event.getText().add(expectedText);
+
+            AccessibilityEvent receivedEvent =
+                    sUiAutomation.executeAndWaitForEvent(
+                            () -> manager.sendAccessibilityEvent(event),
+                            (e) -> e.getEventType() == AccessibilityEvent.TYPE_SPEECH_STATE_CHANGE,
+                            5000);
+
+            assertThat(receivedEvent.getSpeechStateChangeTypes()).isEqualTo(expectedChangeType);
+            assertThat(receivedEvent.getText()).contains(expectedText);
+
+        } finally {
+            sUiAutomation.setServiceInfo(originalInfo);
+        }
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.accessibility.AccessibilityNodeInfo.SelectionPosition.Builder#Builder"
+            })
+    @RequiresFlagsEnabled({
+        android.view.accessibility.Flags.FLAG_A11Y_SELECTION_API,
+        android.view.accessibility.Flags.FLAG_A11Y_SELECTION_POSITION_APP_GETTERS_API,
+        android.view.accessibility.Flags.FLAG_A11Y_SELECTION_POSITION_OFFSET_TYPES
+    })
+    public void testExtendedSelection_usingAllBuilders() throws Exception {
+        final String viewWithProviderContentDescription = "view with provider all builders";
+        final BlockingQueue<AccessibilityNodeInfo.Selection> receivedSelections =
+                new LinkedBlockingQueue<>();
+        final AtomicReference<SelectionProviderView> viewRef = new AtomicReference<>();
+
+        sUiAutomation.executeAndWaitForEvent(
+                () ->
+                        sInstrumentation.runOnMainSync(
+                                () -> {
+                                    final SelectionProviderView viewWithProvider =
+                                            new SelectionProviderView(
+                                                    mActivity,
+                                                    receivedSelections, /* setInitialSelection */
+                                                    true);
+                                    viewWithProvider.setId(View.generateViewId());
+                                    viewWithProvider.setContentDescription(
+                                            viewWithProviderContentDescription);
+                                    ((LinearLayout) mActivity.findViewById(R.id.containerView))
+                                            .addView(viewWithProvider);
+                                    viewRef.set(viewWithProvider);
+                                }),
+                filterForEventType(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED),
+                DEFAULT_TIMEOUT_MS);
+        final SelectionProviderView viewWithProvider = viewRef.get();
+
+        // Verify initial selection set by app using View builders (read on service side).
+        final List<AccessibilityNodeInfo> nodes =
+                sUiAutomation
+                        .getRootInActiveWindow()
+                        .findAccessibilityNodeInfosByText(viewWithProviderContentDescription);
+        assertThat(nodes).hasSize(1);
+        final AccessibilityNodeInfo hostNode = nodes.get(0);
+
+        final AccessibilityNodeInfo.Selection initialSelection = hostNode.getSelection();
+        assertThat(initialSelection).isNotNull();
+        assertThat(initialSelection.getStart().getOffset()).isEqualTo(0);
+        assertThat(initialSelection.getEnd().getOffset()).isEqualTo(5);
+        assertThat(initialSelection.getStart().getOffsetType())
+                .isEqualTo(AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_TEXT);
+        assertThat(initialSelection.getEnd().getOffsetType())
+                .isEqualTo(AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_CHILD);
+        assertThat(initialSelection.getStart().getNode()).isEqualTo(hostNode);
+
+        // Service side: create new selection using builder.
+        final AccessibilityNodeInfo.SelectionPosition newStart =
+                new AccessibilityNodeInfo.SelectionPosition.Builder(hostNode, 2)
+                        .setOffsetType(AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_CHILD)
+                        .build();
+        final AccessibilityNodeInfo.SelectionPosition newEnd =
+                new AccessibilityNodeInfo.SelectionPosition.Builder(hostNode, 4).build();
+        final AccessibilityNodeInfo.Selection newSelection =
+                new AccessibilityNodeInfo.Selection(newStart, newEnd);
+
+        final Bundle args = new Bundle();
+        args.putParcelable(
+                AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_PARCELABLE, newSelection);
+
+        hostNode.performAction(
+                AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_EXTENDED_SELECTION.getId(),
+                args);
+
+        // App side verifies received selection.
+        final AccessibilityNodeInfo.Selection selectionInAppProcess =
+                receivedSelections.poll(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+
+        assertThat(selectionInAppProcess).isNotNull();
+        final AccessibilityNodeInfo.SelectionPosition receivedStart =
+                selectionInAppProcess.getStart();
+        final AccessibilityNodeInfo.SelectionPosition receivedEnd = selectionInAppProcess.getEnd();
+
+        assertThat(receivedStart.getOffset()).isEqualTo(2);
+        assertThat(receivedEnd.getOffset()).isEqualTo(4);
+        assertThat(receivedStart.getOffsetType())
+                .isEqualTo(AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_CHILD);
+        assertThat(receivedEnd.getOffsetType())
+                .isEqualTo(AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_TEXT);
+        assertThat(receivedStart.getVirtualDescendantId())
+                .isEqualTo(AccessibilityNodeProvider.HOST_VIEW_ID);
+        assertThat(receivedEnd.getVirtualDescendantId())
+                .isEqualTo(AccessibilityNodeProvider.HOST_VIEW_ID);
+        assertThat(receivedStart.getView()).isEqualTo(viewWithProvider);
+        assertThat(receivedEnd.getView()).isEqualTo(viewWithProvider);
+    }
+
+    @ApiTest(
+            apis = {
+                "android.view.accessibility.AccessibilityNodeInfo#setSelection",
+                "android.view.accessibility.AccessibilityNodeInfo#getSelection",
+            })
+    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_SELECTION_API)
+    @Test
+    public void testExtendedSelection_clearing() throws Exception {
+        final String viewWithProviderContentDescription = "view with provider clearing";
+        final BlockingQueue<AccessibilityNodeInfo.Selection> receivedSelections =
+                new LinkedBlockingQueue<>();
+        final AtomicReference<SelectionProviderView> viewRef = new AtomicReference<>();
+
+        sUiAutomation.executeAndWaitForEvent(
+                () ->
+                        sInstrumentation.runOnMainSync(
+                                () -> {
+                                    final SelectionProviderView viewWithProvider =
+                                            new SelectionProviderView(
+                                                    mActivity,
+                                                    receivedSelections,
+                                                    true); // initial selection non-null
+                                    viewWithProvider.setId(View.generateViewId());
+                                    viewWithProvider.setContentDescription(
+                                            viewWithProviderContentDescription);
+                                    ((LinearLayout) mActivity.findViewById(R.id.containerView))
+                                            .addView(viewWithProvider);
+                                    viewRef.set(viewWithProvider);
+                                }),
+                filterForEventType(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED),
+                DEFAULT_TIMEOUT_MS);
+        final SelectionProviderView viewWithProvider = viewRef.get();
+
+        // Verify initial selection is non-null.
+        List<AccessibilityNodeInfo> nodes =
+                sUiAutomation
+                        .getRootInActiveWindow()
+                        .findAccessibilityNodeInfosByText(viewWithProviderContentDescription);
+        assertThat(nodes).hasSize(1);
+        AccessibilityNodeInfo hostNode = nodes.get(0);
+        assertThat(hostNode.getSelection()).isNotNull();
+
+        // Update provider to return null selection.
+        sInstrumentation.runOnMainSync(
+                () -> {
+                    viewWithProvider.getSelectionNodeProvider().setSelection(null);
+                });
+
+        // Send content change event to clear cache.
+        sUiAutomation.executeAndWaitForEvent(
+                () ->
+                        sInstrumentation.runOnMainSync(
+                                () -> {
+                                    viewWithProvider.sendAccessibilityEvent(
+                                            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+                                }),
+                filterForEventType(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED),
+                DEFAULT_TIMEOUT_MS);
+
+        // Refresh the node and verify it is now null.
+        assertThat(hostNode.refresh()).isTrue();
+        assertThat(hostNode.getSelection()).isNull();
+
+        // Also verify a new query returns null.
+        List<AccessibilityNodeInfo> nodes2 =
+                sUiAutomation
+                        .getRootInActiveWindow()
+                        .findAccessibilityNodeInfosByText(viewWithProviderContentDescription);
+        assertThat(nodes2).hasSize(1);
+        assertThat(nodes2.get(0).getSelection()).isNull();
+    }
+
+    @ApiTest(
+            apis = {
+                "android.view.accessibility.AccessibilityNodeInfo#setStructuredDataInfo",
+                "android.view.accessibility.AccessibilityNodeInfo#getStructuredDataInfo",
+                "android.view.accessibility.AccessibilityNodeInfo.MathInfo#MathInfo",
+            })
+    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_MATH_API)
+    @Test
+    public void testMathInfo_clearing() throws Exception {
+        final AccessibilityNodeInfo.MathInfo mathInfo =
+                new AccessibilityNodeInfo.MathInfo(
+                        AccessibilityNodeInfo.MathInfo.MATH_TAG_FRACTION);
+        mathInfo.putAttribute(AccessibilityNodeInfo.MathInfo.MATH_ATTRIBUTE_INTENT, "division");
+
+        final View mathView = mActivity.findViewById(R.id.mathView);
+        final AtomicReference<AccessibilityNodeInfo.MathInfo> mathInfoRef =
+                new AtomicReference<>(mathInfo);
+
+        mathView.setAccessibilityDelegate(
+                new View.AccessibilityDelegate() {
+                    @Override
+                    public void onInitializeAccessibilityNodeInfo(
+                            View host, AccessibilityNodeInfo info) {
+                        super.onInitializeAccessibilityNodeInfo(host, info);
+                        info.setStructuredDataInfo(mathInfoRef.get());
+                    }
+                });
+
+        // Verify initial math info is present.
+        AccessibilityNodeInfo foundInfo =
+                sUiAutomation
+                        .getRootInActiveWindow()
+                        .findAccessibilityNodeInfosByViewId(
+                                mActivity.getResources().getResourceName(R.id.mathView))
+                        .get(0);
+        AccessibilityNodeInfo.MathInfo foundMathInfo =
+                (AccessibilityNodeInfo.MathInfo) foundInfo.getStructuredDataInfo();
+        assertThat(foundMathInfo).isEqualTo(mathInfo);
+
+        // Clear math info (set to null in delegate state).
+        mathInfoRef.set(null);
+
+        // Send content change event to clear cache.
+        sUiAutomation.executeAndWaitForEvent(
+                () ->
+                        sInstrumentation.runOnMainSync(
+                                () -> {
+                                    mathView.sendAccessibilityEvent(
+                                            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+                                }),
+                filterForEventType(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED),
+                DEFAULT_TIMEOUT_MS);
+
+        // Refresh the node and verify it is now null.
+        assertThat(foundInfo.refresh()).isTrue();
+        assertThat(foundInfo.getStructuredDataInfo()).isNull();
+
+        // Also verify a new query returns null.
+        AccessibilityNodeInfo foundInfo2 =
+                sUiAutomation
+                        .getRootInActiveWindow()
+                        .findAccessibilityNodeInfosByViewId(
+                                mActivity.getResources().getResourceName(R.id.mathView))
+                        .get(0);
+        assertThat(foundInfo2.getStructuredDataInfo()).isNull();
+    }
+
+    private static class SelectionProviderView extends View {
+        private final SelectionNodeProvider mProvider;
+
+        SelectionProviderView(
+                Context context, BlockingQueue<AccessibilityNodeInfo.Selection> queue) {
+            this(context, queue, false);
+        }
+
+        SelectionProviderView(
+                Context context,
+                BlockingQueue<AccessibilityNodeInfo.Selection> queue,
+                boolean setInitialSelection) {
+            super(context);
+            mProvider = new SelectionNodeProvider(this, queue, setInitialSelection);
+        }
+
+        @Override
+        public AccessibilityNodeProvider getAccessibilityNodeProvider() {
+            return mProvider;
+        }
+
+        SelectionNodeProvider getSelectionNodeProvider() {
+            return mProvider;
+        }
+    }
+
+    private static class SelectionNodeProvider extends AccessibilityNodeProvider {
+        private final View mHostView;
+        private final BlockingQueue<AccessibilityNodeInfo.Selection> mQueue;
+        private AccessibilityNodeInfo.Selection mSelection = null;
+        private static final int VIRTUAL_VIEW_ID_1 = 1;
+        private static final int VIRTUAL_VIEW_ID_2 = 2;
+
+        SelectionNodeProvider(View hostView, BlockingQueue<AccessibilityNodeInfo.Selection> queue) {
+            this(hostView, queue, false);
+        }
+
+        SelectionNodeProvider(
+                View hostView,
+                BlockingQueue<AccessibilityNodeInfo.Selection> queue,
+                boolean setInitialSelection) {
+            mHostView = hostView;
+            mQueue = queue;
+            if (setInitialSelection) {
+                final AccessibilityNodeInfo.SelectionPosition startPos =
+                        new AccessibilityNodeInfo.SelectionPosition.Builder(mHostView, 0).build();
+                final AccessibilityNodeInfo.SelectionPosition endPos =
+                        new AccessibilityNodeInfo.SelectionPosition.Builder(
+                                        mHostView, VIRTUAL_VIEW_ID_1, 5)
+                                .setOffsetType(
+                                        AccessibilityNodeInfo.SelectionPosition.OFFSET_TYPE_CHILD)
+                                .build();
+                mSelection = new AccessibilityNodeInfo.Selection(startPos, endPos);
+            }
+        }
+
+        void setSelection(AccessibilityNodeInfo.Selection selection) {
+            mSelection = selection;
+        }
+
+        @Override
+        public AccessibilityNodeInfo createAccessibilityNodeInfo(int virtualViewId) {
+            if (virtualViewId == HOST_VIEW_ID) {
+                final AccessibilityNodeInfo hostNode = AccessibilityNodeInfo.obtain(mHostView);
+                hostNode.setSource(mHostView);
+                hostNode.addAction(
+                        AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_EXTENDED_SELECTION);
+                hostNode.addChild(mHostView, VIRTUAL_VIEW_ID_1);
+                hostNode.addChild(mHostView, VIRTUAL_VIEW_ID_2);
+                if (mSelection != null) {
+                    hostNode.setSelection(mSelection);
+                }
+                return hostNode;
+            } else if (virtualViewId == VIRTUAL_VIEW_ID_1 || virtualViewId == VIRTUAL_VIEW_ID_2) {
+                final AccessibilityNodeInfo node = AccessibilityNodeInfo.obtain();
+                node.setSource(mHostView, virtualViewId);
+                node.setParent(mHostView);
+                node.setText("Virtual view " + virtualViewId);
+                node.setBoundsInParent(new Rect(0, 0, 100, 100));
+                return node;
+            }
+            return null;
+        }
+
+        @Override
+        public boolean performAction(int virtualViewId, int action, Bundle arguments) {
+            if (virtualViewId == HOST_VIEW_ID
+                    && action
+                            == AccessibilityNodeInfo.AccessibilityAction
+                                    .ACTION_SET_EXTENDED_SELECTION
+                                    .getId()) {
+                mQueue.offer(
+                        arguments.getParcelable(
+                                AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_PARCELABLE,
+                                AccessibilityNodeInfo.Selection.class));
+                return true;
+            }
+            return false;
+        }
+
+        @Override
+        public List<AccessibilityNodeInfo> findAccessibilityNodeInfosByText(
+                String text, int virtualViewId) {
+            if (virtualViewId == HOST_VIEW_ID
+                    && TextUtils.equals(text, mHostView.getContentDescription())) {
+                List<AccessibilityNodeInfo> result = new ArrayList<>();
+                result.add(createAccessibilityNodeInfo(HOST_VIEW_ID));
+                return result;
+            }
+            return null;
+        }
     }
 }

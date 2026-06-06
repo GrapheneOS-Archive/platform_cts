@@ -49,6 +49,7 @@ import androidx.annotation.ChecksSdkIntAtLeast;
 
 import com.android.ex.camera2.blocking.BlockingCameraManager;
 import com.android.ex.camera2.blocking.BlockingStateCallback;
+import com.android.internal.camera.flags.Flags;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -140,6 +141,11 @@ public class ItsUtils {
     public static Size[] getRaw12OutputSizes(CameraCharacteristics ccs)
             throws ItsException {
         return getOutputSizes(ccs, ImageFormat.RAW12, false);
+    }
+
+    public static Size[] getRaw14OutputSizes(CameraCharacteristics ccs)
+            throws ItsException {
+        return getOutputSizes(ccs, ImageFormat.RAW14, false);
     }
 
     public static Size[] getJpegOutputSizes(CameraCharacteristics ccs)
@@ -300,7 +306,7 @@ public class ItsUtils {
             return data;
         } else if (format == ImageFormat.YUV_420_888 || format == ImageFormat.RAW_SENSOR
                 || format == ImageFormat.RAW10 || format == ImageFormat.RAW12
-                || format == ImageFormat.Y8) {
+                || format == ImageFormat.RAW14 || format == ImageFormat.Y8) {
             int offset = 0;
             int dataSize = width * height * ImageFormat.getBitsPerPixel(format) / 8;
             if (quota != null) {
@@ -386,6 +392,7 @@ public class ItsUtils {
             case ImageFormat.RAW_SENSOR:
             case ImageFormat.RAW10:
             case ImageFormat.RAW12:
+            case ImageFormat.RAW14:
             case ImageFormat.JPEG:
             case ImageFormat.JPEG_R:
             case ImageFormat.HEIC_ULTRAHDR:
@@ -459,8 +466,19 @@ public class ItsUtils {
                     // Skip LEGACY and EXTERNAL devices
                     continue;
                 }
+
+                // Skip devices that are VIRTUAL
+                if (Flags.cameraDeviceTypeApi()) {
+                    int deviceType = characteristics.get(CameraCharacteristics.INFO_DEVICE_TYPE);
+                    if (deviceType == CameraCharacteristics.INFO_DEVICE_TYPE_VIRTUAL) {
+                        continue;
+                    }
+                }
+
+                // Add logical / regular camera IDs to list
                 outList.mCameraIds.add(id);
                 outList.mCameraIdCombos.add(id);
+
 
                 // Only add hidden physical cameras for multi-camera.
                 if (!isMultiCamera) continue;
@@ -493,6 +511,15 @@ public class ItsUtils {
                     if (!physicalHaveBC) {
                         continue;
                     }
+                    // Skip physical devices that are VIRTUAL
+                    if (Flags.cameraDeviceTypeApi()) {
+                        int deviceType =
+                                characteristics.get(CameraCharacteristics.INFO_DEVICE_TYPE);
+                        if (deviceType == CameraCharacteristics.INFO_DEVICE_TYPE_VIRTUAL) {
+                            continue;
+                        }
+                    }
+
                     // To reduce duplicate tests, only additionally test hidden physical cameras
                     // with different focal length compared to the default focal length of the
                     // logical camera.
@@ -550,6 +577,12 @@ public class ItsUtils {
         public MediaCodecListener(MediaMuxer mediaMuxer, Object condition) {
             mMediaMuxer = mediaMuxer;
             mCondition = condition;
+        }
+
+        public boolean isRecordingDone() {
+            synchronized (mCondition) {
+                return mEndOfStream;
+            }
         }
 
         @Override

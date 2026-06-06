@@ -67,23 +67,28 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import android.platform.test.annotations.RequiresFlagsDisabled;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.platform.test.flag.junit.CheckFlagsRule;
 import androidx.annotation.NonNull;
 import androidx.test.rule.ActivityTestRule;
 
 import com.android.compatibility.common.util.ActivitiesWatcher.ActivityWatcher;
 import com.android.compatibility.common.util.DoubleVisitor;
 
+import java.util.List;
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
-
-import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 @AppModeFull(reason = "BlankWithTitleActivityTest is enough")
 public class LoginActivityTest
         extends AbstractContentCaptureIntegrationAutoActivityLaunchTest<LoginActivity> {
+
 
     private static final String TAG = LoginActivityTest.class.getSimpleName();
 
@@ -101,6 +106,9 @@ public class LoginActivityTest
         return sActivityRule;
     }
 
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     @Before
     @After
     public void resetActivityStaticState() {
@@ -109,7 +117,7 @@ public class LoginActivityTest
 
     @Test
     public void testSimpleLifecycle_defaultSession() throws Exception {
-        final CtsContentCaptureService service = enableService();
+        CtsContentCaptureService service = enableService();
         final ActivityWatcher watcher = startWatcher();
 
         final LoginActivity activity = launchActivity();
@@ -119,7 +127,10 @@ public class LoginActivityTest
         activity.finish();
         watcher.waitFor(DESTROYED);
 
-        final Session session = service.getOnlyFinishedSession();
+        final Session session =
+                CtsContentCaptureService.getServiceWatcher()
+                        .getCurrentServiceInstance()
+                        .getOnlyFinishedSession();
         Log.v(TAG, "session id: " + session.id);
 
         activity.assertDefaultEvents(session);
@@ -289,7 +300,7 @@ public class LoginActivityTest
 
     @Test
     public void testSimpleLifecycle_changeContextAfterCreate() throws Exception {
-        final CtsContentCaptureService service = enableService();
+        enableService();
         final ActivityWatcher watcher = startWatcher();
 
         final LoginActivity activity = launchActivity();
@@ -311,7 +322,10 @@ public class LoginActivityTest
         activity.finish();
         watcher.waitFor(DESTROYED);
 
-        final Session session = service.getOnlyFinishedSession();
+        final Session session =
+                CtsContentCaptureService.getServiceWatcher()
+                        .getCurrentServiceInstance()
+                        .getOnlyFinishedSession();
         Log.v(TAG, "session id: " + session.id);
 
         final EventsAssertor assertor = activity.assertInitialViewsAppeared(session);
@@ -331,7 +345,7 @@ public class LoginActivityTest
 
     @Test
     public void testSimpleLifecycle_changeContextOnCreate() throws Exception {
-        final CtsContentCaptureService service = enableService();
+        enableService();
         final ActivityWatcher watcher = startWatcher();
 
         final ContentCaptureContext newContext = newContentCaptureContext();
@@ -349,7 +363,10 @@ public class LoginActivityTest
         activity.finish();
         watcher.waitFor(DESTROYED);
 
-        final Session session = service.getOnlyFinishedSession();
+        final Session session =
+                CtsContentCaptureService.getServiceWatcher()
+                        .getCurrentServiceInstance()
+                        .getOnlyFinishedSession();
         Log.v(TAG, "session id: " + session.id);
         final ContentCaptureSessionId sessionId = session.id;
         assertRightActivity(session, sessionId, activity);
@@ -391,7 +408,7 @@ public class LoginActivityTest
 
     @Test
     public void testTextChanged() throws Exception {
-        final CtsContentCaptureService service = enableService();
+        enableService();
         final ActivityWatcher watcher = startWatcher();
 
         LoginActivity.onRootView((activity, rootView) -> ((LoginActivity) activity).mUsername
@@ -410,7 +427,10 @@ public class LoginActivityTest
         activity.finish();
         watcher.waitFor(DESTROYED);
 
-        final Session session = service.getOnlyFinishedSession();
+        final Session session =
+                CtsContentCaptureService.getServiceWatcher()
+                        .getCurrentServiceInstance()
+                        .getOnlyFinishedSession();
 
         final EventsAssertor assertor = activity.assertInitialViewsAppeared(session);
 
@@ -478,7 +498,7 @@ public class LoginActivityTest
 
     @Test
     public void testComposingSpan_mergedEvent() throws Exception {
-        final CtsContentCaptureService service = enableService();
+        enableService();
         final ActivityWatcher watcher = startWatcher();
 
         LoginActivity.onRootView((activity, rootView) -> ((LoginActivity) activity).mUsername
@@ -503,7 +523,10 @@ public class LoginActivityTest
         activity.finish();
         watcher.waitFor(DESTROYED);
 
-        final Session session = service.getOnlyFinishedSession();
+        final Session session =
+                CtsContentCaptureService.getServiceWatcher()
+                        .getCurrentServiceInstance()
+                        .getOnlyFinishedSession();
 
         final EventsAssertor assertor = activity.assertInitialViewsAppeared(session);
 
@@ -515,7 +538,7 @@ public class LoginActivityTest
 
     @Test
     public void testComposingSpan_notMergedWithoutComposing() throws Exception {
-        final CtsContentCaptureService service = enableService();
+        enableService();
         final ActivityWatcher watcher = startWatcher();
 
         LoginActivity.onRootView((activity, rootView) -> ((LoginActivity) activity).mUsername
@@ -544,7 +567,10 @@ public class LoginActivityTest
         activity.finish();
         watcher.waitFor(DESTROYED);
 
-        final Session session = service.getOnlyFinishedSession();
+        final Session session =
+                CtsContentCaptureService.getServiceWatcher()
+                        .getCurrentServiceInstance()
+                        .getOnlyFinishedSession();
 
         final EventsAssertor assertor = activity.assertInitialViewsAppeared(session);
 
@@ -560,7 +586,7 @@ public class LoginActivityTest
 
     @Test
     public void testComposingSpan_differentEditText() throws Exception {
-        final CtsContentCaptureService service = enableService();
+        enableService();
         final ActivityWatcher watcher = startWatcher();
 
         LoginActivity.onRootView((activity, rootView) -> ((LoginActivity) activity).mUsername
@@ -584,7 +610,10 @@ public class LoginActivityTest
         activity.finish();
         watcher.waitFor(DESTROYED);
 
-        final Session session = service.getOnlyFinishedSession();
+        final Session session =
+                CtsContentCaptureService.getServiceWatcher()
+                        .getCurrentServiceInstance()
+                        .getOnlyFinishedSession();
 
         final EventsAssertor assertor = activity.assertInitialViewsAppeared(session);
 
@@ -597,7 +626,7 @@ public class LoginActivityTest
 
     @Test
     public void testComposingSpan_eventsForSpanChanges() throws Exception {
-        final CtsContentCaptureService service = enableService();
+        enableService();
         final ActivityWatcher watcher = startWatcher();
 
         LoginActivity.onRootView((activity, rootView) -> ((LoginActivity) activity).mUsername
@@ -625,7 +654,10 @@ public class LoginActivityTest
         activity.finish();
         watcher.waitFor(DESTROYED);
 
-        final Session session = service.getOnlyFinishedSession();
+        final Session session =
+                CtsContentCaptureService.getServiceWatcher()
+                        .getCurrentServiceInstance()
+                        .getOnlyFinishedSession();
 
         final EventsAssertor assertor = activity.assertInitialViewsAppeared(session);
 
@@ -660,7 +692,7 @@ public class LoginActivityTest
 
     @Test
     public void testDisabledByFlagSecure() throws Exception {
-        final CtsContentCaptureService service = enableService();
+        enableService();
         final ActivityWatcher watcher = startWatcher();
 
         LoginActivity.onRootView((activity, rootView) -> activity.getWindow()
@@ -672,7 +704,10 @@ public class LoginActivityTest
         activity.finish();
         watcher.waitFor(DESTROYED);
 
-        final Session session = service.getOnlyFinishedSession();
+        final Session session =
+                CtsContentCaptureService.getServiceWatcher()
+                        .getCurrentServiceInstance()
+                        .getOnlyFinishedSession();
         assertThat((session.context.getFlags()
                 & ContentCaptureContext.FLAG_DISABLED_BY_FLAG_SECURE) != 0).isTrue();
         final ContentCaptureSessionId sessionId = session.id;
@@ -685,8 +720,9 @@ public class LoginActivityTest
     }
 
     @Test
+    @RequiresFlagsDisabled("android.view.contentcapture.flags.deprecate_set_content_capture_enabled")
     public void testDisabledByApp() throws Exception {
-        final CtsContentCaptureService service = enableService();
+        enableService();
         final ActivityWatcher watcher = startWatcher();
 
         LoginActivity.onRootView((activity, rootView) -> activity.getContentCaptureManager()
@@ -702,7 +738,10 @@ public class LoginActivityTest
         activity.finish();
         watcher.waitFor(DESTROYED);
 
-        final Session session = service.getOnlyFinishedSession();
+        final Session session =
+                CtsContentCaptureService.getServiceWatcher()
+                        .getCurrentServiceInstance()
+                        .getOnlyFinishedSession();
         assertThat((session.context.getFlags()
                 & ContentCaptureContext.FLAG_DISABLED_BY_APP) != 0).isTrue();
         final ContentCaptureSessionId sessionId = session.id;
@@ -715,8 +754,79 @@ public class LoginActivityTest
     }
 
     @Test
+    @RequiresFlagsEnabled("android.view.contentcapture.flags.deprecate_set_content_capture_enabled")
+    public void testSetContentCaptureEnabledFalseIsNoOp() throws Exception {
+        enableService();
+        final ActivityWatcher watcher = startWatcher();
+
+        LoginActivity.onRootView((activity, rootView) -> {
+            activity.getContentCaptureManager().setContentCaptureEnabled(false);
+            assertThat(activity.getContentCaptureManager().isContentCaptureEnabled()).isTrue();
+        });
+
+        final LoginActivity activity = launchActivity();
+        watcher.waitFor(RESUMED);
+
+        activity.syncRunOnUiThread(() -> activity.mUsername.setText("D'OH"));
+        sleep();
+
+        activity.finish();
+        watcher.waitFor(DESTROYED);
+
+        final Session session =
+                CtsContentCaptureService.getServiceWatcher()
+                        .getCurrentServiceInstance()
+                        .getOnlyFinishedSession();
+        assertThat((session.context.getFlags()
+                & ContentCaptureContext.FLAG_DISABLED_BY_APP) == 0).isTrue();
+        final ContentCaptureSessionId sessionId = session.id;
+        Log.v(TAG, "session id: " + sessionId);
+
+        assertRightActivity(session, sessionId, activity);
+
+        final EventsAssertor assertor = activity.assertInitialViewsAppeared(session);
+        assertor.assertViewTextChanged(activity.mUsername.getAutofillId(), "D'OH");
+    }
+
+    @Test
+    @RequiresFlagsEnabled("android.view.contentcapture.flags.deprecate_set_content_capture_enabled")
+    public void testSetContentCaptureEnabledTrueIsNoOp() throws Exception {
+        enableService();
+        final ActivityWatcher watcher = startWatcher();
+
+        LoginActivity.onRootView((activity, rootView) -> {
+            activity.getContentCaptureManager().setContentCaptureEnabled(true);
+            assertThat(activity.getContentCaptureManager().isContentCaptureEnabled()).isTrue();
+        });
+
+        final LoginActivity activity = launchActivity();
+        watcher.waitFor(RESUMED);
+
+        activity.syncRunOnUiThread(() -> activity.mUsername.setText("D'OH"));
+        sleep();
+
+        activity.finish();
+        watcher.waitFor(DESTROYED);
+
+        final Session session =
+                CtsContentCaptureService.getServiceWatcher()
+                        .getCurrentServiceInstance()
+                        .getOnlyFinishedSession();
+        assertThat((session.context.getFlags()
+                & ContentCaptureContext.FLAG_DISABLED_BY_APP) == 0).isTrue();
+        final ContentCaptureSessionId sessionId = session.id;
+        Log.v(TAG, "session id: " + sessionId);
+
+        assertRightActivity(session, sessionId, activity);
+
+        final EventsAssertor assertor = activity.assertInitialViewsAppeared(session);
+        assertor.assertViewTextChanged(activity.mUsername.getAutofillId(), "D'OH");
+    }
+
+    @Test
+    @RequiresFlagsDisabled("android.view.contentcapture.flags.deprecate_set_content_capture_enabled")
     public void testDisabledFlagSecureAndByApp() throws Exception {
-        final CtsContentCaptureService service = enableService();
+        enableService();
         final ActivityWatcher watcher = startWatcher();
 
         LoginActivity.onRootView((activity, rootView) -> {
@@ -733,9 +843,49 @@ public class LoginActivityTest
         activity.finish();
         watcher.waitFor(DESTROYED);
 
-        final Session session = service.getOnlyFinishedSession();
+        final Session session =
+                CtsContentCaptureService.getServiceWatcher()
+                        .getCurrentServiceInstance()
+                        .getOnlyFinishedSession();
         assertThat((session.context.getFlags()
                 & ContentCaptureContext.FLAG_DISABLED_BY_APP) != 0).isTrue();
+        assertThat((session.context.getFlags()
+                & ContentCaptureContext.FLAG_DISABLED_BY_FLAG_SECURE) != 0).isTrue();
+        final ContentCaptureSessionId sessionId = session.id;
+        Log.v(TAG, "session id: " + sessionId);
+
+        assertRightActivity(session, sessionId, activity);
+
+        final List<ContentCaptureEvent> events = session.getEvents();
+        assertThat(events).isEmpty();
+    }
+
+    @Test
+    @RequiresFlagsEnabled("android.view.contentcapture.flags.deprecate_set_content_capture_enabled")
+    public void testSetContentCaptureEnabledIsNoOp_withFlagSecure() throws Exception {
+        enableService();
+        final ActivityWatcher watcher = startWatcher();
+
+        LoginActivity.onRootView((activity, rootView) -> {
+            activity.getContentCaptureManager().setContentCaptureEnabled(false);
+            activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        });
+
+        final LoginActivity activity = launchActivity();
+        watcher.waitFor(RESUMED);
+
+        assertThat(activity.getContentCaptureManager().isContentCaptureEnabled()).isFalse();
+        activity.syncRunOnUiThread(() -> activity.mUsername.setText("D'OH"));
+
+        activity.finish();
+        watcher.waitFor(DESTROYED);
+
+        final Session session =
+                CtsContentCaptureService.getServiceWatcher()
+                        .getCurrentServiceInstance()
+                        .getOnlyFinishedSession();
+        assertThat((session.context.getFlags()
+                & ContentCaptureContext.FLAG_DISABLED_BY_APP) != 0).isFalse();
         assertThat((session.context.getFlags()
                 & ContentCaptureContext.FLAG_DISABLED_BY_FLAG_SECURE) != 0).isTrue();
         final ContentCaptureSessionId sessionId = session.id;
@@ -839,7 +989,7 @@ public class LoginActivityTest
 
     @Test
     public void testAddChildren_rightAway() throws Exception {
-        final CtsContentCaptureService service = enableService();
+        enableService();
         final ActivityWatcher watcher = startWatcher();
         final View[] children = new View[2];
 
@@ -862,7 +1012,10 @@ public class LoginActivityTest
         activity.finish();
         watcher.waitFor(DESTROYED);
 
-        final Session session = service.getOnlyFinishedSession();
+        final Session session =
+                CtsContentCaptureService.getServiceWatcher()
+                        .getCurrentServiceInstance()
+                        .getOnlyFinishedSession();
         Log.v(TAG, "session id: " + session.id);
 
         final ContentCaptureSessionId sessionId = session.id;
@@ -881,7 +1034,7 @@ public class LoginActivityTest
 
     @Test
     public void testViewAppeared_withNewContext() throws Exception {
-        final CtsContentCaptureService service = enableService();
+        enableService();
         final ActivityWatcher watcher = startWatcher();
 
         final LoginActivity activity = launchActivity();
@@ -898,7 +1051,10 @@ public class LoginActivityTest
         activity.finish();
         watcher.waitFor(DESTROYED);
 
-        final Session session = service.getOnlyFinishedSession();
+        final Session session =
+                CtsContentCaptureService.getServiceWatcher()
+                        .getCurrentServiceInstance()
+                        .getOnlyFinishedSession();
         final ContentCaptureSessionId sessionId = session.id;
         Log.v(TAG, "session id: " + sessionId);
         final AutofillId rootId = activity.getRootView().getAutofillId();
@@ -913,7 +1069,7 @@ public class LoginActivityTest
 
     @Test
     public void testAddChildren_afterAnimation() throws Exception {
-        final CtsContentCaptureService service = enableService();
+        enableService();
         final ActivityWatcher watcher = startWatcher();
         final View[] children = new View[2];
 
@@ -939,7 +1095,10 @@ public class LoginActivityTest
         activity.finish();
         watcher.waitFor(DESTROYED);
 
-        final Session session = service.getOnlyFinishedSession();
+        final Session session =
+                CtsContentCaptureService.getServiceWatcher()
+                        .getCurrentServiceInstance()
+                        .getOnlyFinishedSession();
         Log.v(TAG, "session id: " + session.id);
         final ContentCaptureSessionId sessionId = session.id;
         final View decorView = activity.getDecorView();

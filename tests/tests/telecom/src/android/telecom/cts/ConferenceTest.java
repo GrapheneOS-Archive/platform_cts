@@ -20,6 +20,7 @@ import static android.telecom.cts.TestUtils.*;
 
 import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
 
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.telecom.Call;
@@ -38,7 +39,6 @@ import android.telecom.VideoProfile;
 import androidx.test.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.ApiTest;
-import com.android.server.telecom.flags.Flags;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -114,9 +114,12 @@ public class ConferenceTest extends BaseTelecomTestWithMockServices {
         }
         assertTrue(mConferenceObject.getConnections().contains(mConnection1));
 
+        assertNotNull(mConferenceObject.getTelecomCallId());
+
         assertConnectionState(mConferenceObject.getConnections().get(0), Connection.STATE_ACTIVE);
         assertConnectionState(mConferenceObject.getConnections().get(1), Connection.STATE_ACTIVE);
         assertConferenceState(mConferenceObject, Connection.STATE_ACTIVE);
+        assertNotNull(connectionService.getAllConferences());
 
         LinkedBlockingQueue<Connection> queue = new LinkedBlockingQueue(1);
         runWithShellPermissionIdentity(() ->
@@ -147,6 +150,11 @@ public class ConferenceTest extends BaseTelecomTestWithMockServices {
         if ((mCall1.getParent() == conf) || (conf.getChildren().contains(mCall1))) {
             fail("Call 1 should not be still conferenced");
         }
+        // 🤫 It turns out this API, which was added in the original version of Telecom, has NEVER
+        // been called by the Telecom framework. The separate operation relies upon the API
+        // Conference#onSeparate(connection).
+        mConnection1.onSeparate();
+
         assertFalse(mConferenceObject.getConnections().contains(mConnection1));
     }
 
@@ -197,6 +205,87 @@ public class ConferenceTest extends BaseTelecomTestWithMockServices {
 
     }
 
+    public void testConferenceMergeFail() {
+        if (!mShouldTestTelecom) {
+            return;
+        }
+        final Call conf = mInCallService.getLastConferenceCall();
+        assertCallState(conf, Call.STATE_ACTIVE);
+        mConferenceObject.notifyConferenceMergeFailed();
+        mOnConnectionEventCounter.waitForCount(1, WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
+        String event = (String) (mOnConnectionEventCounter.getArgs(0)[1]);
+        Bundle extras = (Bundle) (mOnConnectionEventCounter.getArgs(0)[2]);
+        assertEquals(Connection.EVENT_CALL_MERGE_FAILED, event);
+        assertNull(extras);
+    }
+
+    public void testAddExistingConnectionToConference() {
+        if (!mShouldTestTelecom) {
+            return;
+        }
+
+        // We already have a base conference ready to go from the setup method
+        final Call originalConf = mInCallService.getLastConferenceCall();
+        assertCallState(originalConf, Call.STATE_ACTIVE);
+
+        final MockInCallService.InCallServiceCallbacks callbacks = createCallbacks();
+        MockInCallService.addCallbacks(callbacks);
+
+        final MockConnection connection = new MockConnection();
+        connection.setOnHold();
+        CtsConnectionService.addExistingConnectionToConference(
+                TEST_PHONE_ACCOUNT_HANDLE, connection, mConferenceObject);
+
+        Call addedCall = null;
+        try {
+            addedCall = mAddedCalls.poll(WAIT_FOR_STATE_CHANGE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            fail("Expected new exsisting connection to be added");
+        }
+
+        assertNotNull(
+                "Expected existing call to be added as part of a conf", addedCall.getParent());
+    }
+
+    public void testMergeConnectionToConference() {
+        if (!mShouldTestTelecom) {
+            return;
+        }
+
+        // We already have a base conference ready to go from the setup method
+        final Call originalConf = mInCallService.getLastConferenceCall();
+        assertCallState(originalConf, Call.STATE_ACTIVE);
+
+        // Make another standalone call.
+        // Create the standalone call which will be converted into the second conference:
+        placeAndVerifyCall();
+        mConnection3 = verifyConnectionForOutgoingCall(2);
+        mCall3 = mInCallService.getLastCall();
+        assertCallState(mCall3, Call.STATE_DIALING);
+        mConnection3.setActive();
+        assertCallState(mCall3, Call.STATE_ACTIVE);
+
+        // Setup linked blocking queue to observe offered connection.
+        LinkedBlockingQueue<Conferenceable> onMergeQueue = new LinkedBlockingQueue<>();
+        mConferenceVerificationObject.setOnMergeQueue(onMergeQueue);
+
+        // Now, request to merge the new call with the existing conference.
+        originalConf.conference(mCall3);
+
+        // Ensure we got offered the connection.
+        Connection mergedConnection = null;
+        try {
+            mergedConnection =
+                    (Connection)
+                            onMergeQueue.poll(
+                                    WAIT_FOR_STATE_CHANGE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            fail("Expected to be offered connection");
+        }
+
+        assertEquals("Expected to get a connection merged.", mConnection3, mergedConnection);
+    }
+
     /**
      * Verifies the ability to merge two conference calls together and the utility methods that
      * surround that process.
@@ -211,7 +300,7 @@ public class ConferenceTest extends BaseTelecomTestWithMockServices {
         if (!mShouldTestTelecom) {
             return;
         }
-        if (!Flags.multiPartyAnchorConf()) {
+        if (!android.telecom.flags.Flags.multiPartyAnchorConf()) {
             // We have a dependency on this 26Q2 flag.
             return;
         }
@@ -248,6 +337,8 @@ public class ConferenceTest extends BaseTelecomTestWithMockServices {
             conferenceables.add(newConference);
             mConferenceObject.setConferenceables(conferenceables);
             assertEquals(conferenceables, mConferenceObject.getConferenceables());
+            // Just a conference, so should be 0.
+            assertEquals(0, mConferenceObject.getConferenceableConnections().size());
 
             // Verify this propagated up to the InCallService as expected.
             ArrayList<Call> expectedCalls = new ArrayList();
@@ -255,7 +346,7 @@ public class ConferenceTest extends BaseTelecomTestWithMockServices {
             assertCallConferenceableList(originalConf, expectedCalls);
 
             // Setup a linked blocking queue that will have the requested merge pushed onto it.
-            LinkedBlockingQueue<Conference> onMergeQueue = new LinkedBlockingQueue<>();
+            LinkedBlockingQueue<Conferenceable> onMergeQueue = new LinkedBlockingQueue<>();
             newConference.setOnMergeQueue(onMergeQueue);
 
             // Now merge the two conferences together.
@@ -265,7 +356,9 @@ public class ConferenceTest extends BaseTelecomTestWithMockServices {
             Conference onMergeRequest = null;
             try {
                 onMergeRequest =
-                        onMergeQueue.poll(WAIT_FOR_STATE_CHANGE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+                        (Conference)
+                                onMergeQueue.poll(
+                                        WAIT_FOR_STATE_CHANGE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
                 assertNotNull("Expected conferences to be merged together.", onMergeRequest);
             } catch (InterruptedException e) {
                 fail("Expected conferences to be merged together.");
@@ -308,6 +401,11 @@ public class ConferenceTest extends BaseTelecomTestWithMockServices {
         // through public APIs.
         mConferenceObject.setConnectionTime(0);
         mConferenceObject.setConnectionStartElapsedRealtimeMillis(0);
+        assertEquals(0, mConferenceObject.getConnectionTime());
+        assertEquals(0, mConferenceObject.getConnectTimeMillis());
+        assertEquals(0, mConferenceObject.getConnectionStartElapsedRealtimeMillis());
+        mConferenceObject.setConnectionStartElapsedRealTime(0);
+        mConferenceObject.setConnectTimeMillis(0);
 
         Bundle extras = new Bundle();
         extras.putString(TelecomManager.EXTRA_CALL_DISCONNECT_MESSAGE, "Test");
@@ -321,9 +419,18 @@ public class ConferenceTest extends BaseTelecomTestWithMockServices {
         mConferenceObject.setStatusHints(hints);
         assertCallStatusHints(conf, hints);
 
+        LinkedBlockingQueue<Connection> connectionQueue = new LinkedBlockingQueue<>();
+        mConferenceVerificationObject.setOnConnectionAddedQueue(connectionQueue);
         assertFalse(conf.getChildren().contains(newCall));
         mConferenceObject.addConnection(newConnection);
         assertCallChildrenContains(conf, newCall, true);
+        Connection found = null;
+        try {
+            found = connectionQueue.poll(WAIT_FOR_STATE_CHANGE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            fail("Expected onConnectionAdded to be called");
+        }
+        assertEquals(newConnection, found);
 
         assertTrue(conf.getChildren().contains(newCall));
         mConferenceObject.removeConnection(newConnection);
@@ -346,6 +453,8 @@ public class ConferenceTest extends BaseTelecomTestWithMockServices {
 
         mConferenceObject.setActive();
         assertCallState(conf, Call.STATE_ACTIVE);
+
+        mConferenceObject.getAudioState();
 
         mConferenceObject.setAddress(CONF_HANDLE, TelecomManager.PRESENTATION_ALLOWED);
         assertCallHandle(conf, CONF_HANDLE);
@@ -373,15 +482,24 @@ public class ConferenceTest extends BaseTelecomTestWithMockServices {
         // Expect no change; not calling withe correct permission.
         mConferenceObject.setConferenceState(false);
         assertCallProperties(conf, Call.Details.PROPERTY_CONFERENCE);
+        assertEquals(false, mConferenceObject.isMultiparty());
 
         InstrumentationRegistry.getInstrumentation().getUiAutomation()
                 .adoptShellPermissionIdentity("android.permission.MODIFY_PHONE_STATE");
         try {
             mConferenceObject.setConferenceState(false);
             assertDoesNotHaveCallProperties(conf, Call.Details.PROPERTY_CONFERENCE);
+            assertEquals(false, mConferenceObject.isMultiparty());
+
+            // The direction of a conference is only applicable when setConferenceState is false.
+            mConferenceObject.setCallDirection(Call.Details.DIRECTION_OUTGOING);
+            assertCallDirection(conf, Call.Details.DIRECTION_OUTGOING);
+            mConferenceObject.setCallDirection(Call.Details.DIRECTION_INCOMING);
+            assertCallDirection(conf, Call.Details.DIRECTION_INCOMING);
 
             mConferenceObject.setConferenceState(true);
             assertCallProperties(conf, Call.Details.PROPERTY_CONFERENCE);
+            assertEquals(true, mConferenceObject.isMultiparty());
         } finally {
             InstrumentationRegistry.getInstrumentation().getUiAutomation()
                     .dropShellPermissionIdentity();
@@ -608,13 +726,59 @@ public class ConferenceTest extends BaseTelecomTestWithMockServices {
         assertEquals(endpoint, mConferenceObject.getCurrentCallEndpoint());
     }
 
-    @ApiTest(apis = {"android.telecom.ConnectionService#addConferenceFromConnection"})
-    public void testAddConferenceFromConnection() {
+    /**
+     * Verifies mute changes reported from an {@link android.telecom.InCallService} are reported to
+     * the conference.
+     */
+    public void testOnMuteStateChanged() throws Exception {
         if (!mShouldTestTelecom) {
             return;
         }
-        if (!Flags.reuseOriginalConnRemoteConfApi() &&
-                !com.android.internal.telephony.flags.Flags.reuseOriginalConnRemoteConfBehavior()) {
+        LinkedBlockingQueue<Boolean> muteQueue = new LinkedBlockingQueue<>();
+        mConferenceVerificationObject.setOnMuteSateChangedQueue(muteQueue);
+
+        AudioManager audioManager = mContext.getSystemService(AudioManager.class);
+        boolean newMuteState = !audioManager.isMicrophoneMute();
+        mInCallService.setMuted(newMuteState);
+
+        Boolean changedMuteState = null;
+
+        // The mute state is reported as the initial state, so wait for it to become the desired.
+        assertEquals(
+                newMuteState,
+                waitForCondition(
+                        new Condition() {
+                            @Override
+                            public Object expected() {
+                                return newMuteState;
+                            }
+
+                            @Override
+                            public Object actual() {
+                                try {
+                                    return muteQueue
+                                            .poll(
+                                                    WAIT_FOR_STATE_CHANGE_TIMEOUT_MS,
+                                                    TimeUnit.MILLISECONDS)
+                                            .booleanValue();
+                                } catch (InterruptedException ie) {
+                                    fail("Expected mute change");
+                                    return false;
+                                }
+                            }
+                        },
+                        WAIT_FOR_STATE_CHANGE_TIMEOUT_MS));
+
+        assertEquals(newMuteState, mConferenceObject.getAudioState().isMuted());
+        assertEquals(newMuteState, mConferenceObject.getCallAudioState().isMuted());
+
+        // Revert it back.
+        mInCallService.setMuted(!newMuteState);
+    }
+
+    @ApiTest(apis = {"android.telecom.ConnectionService#addConferenceFromConnection"})
+    public void testAddConferenceFromConnection() {
+        if (!mShouldTestTelecom) {
             return;
         }
 
@@ -672,6 +836,7 @@ public class ConferenceTest extends BaseTelecomTestWithMockServices {
     private void verifyConferenceObject(Conference mConferenceObject, MockConnection connection1,
             MockConnection connection2) {
         assertTrue(mConferenceObject.getConferenceables().isEmpty());
+        assertTrue(mConferenceObject.getConferenceableConnections().isEmpty());
         assertEquals(connection1.getConnectionCapabilities(),
                 mConferenceObject.getConnectionCapabilities());
         assertEquals(connection1.getState(), mConferenceObject.getState());

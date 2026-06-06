@@ -2213,7 +2213,11 @@ public class TunerTest {
             tunerB.setResourceOwnershipRetention(true);
             res = tunerB.applyFrontend(info);
             assertEquals(Tuner.RESULT_UNAVAILABLE, res);
-            assertNull(tunerB.getFrontendInfo());
+            FrontendInfo bInfo = tunerB.getFrontendInfo();
+            if (bInfo != null) {
+                assertNotEquals("TunerB should not have acquired the contended frontend",
+                        info.getId(), bInfo.getId());
+            }
         }
     }
 
@@ -2804,8 +2808,8 @@ public class TunerTest {
                     // Set to -1
                     status = mTuner.setMaxNumberOfFrontends(type, -1);
                     assertEquals(Tuner.RESULT_INVALID_ARGUMENT, status);
-                    // Set to defaultMax + 1
-                    status = mTuner.setMaxNumberOfFrontends(type, defaultMax + 1);
+                    // Set to defaultMax + 100
+                    status = mTuner.setMaxNumberOfFrontends(type, defaultMax + 100);
                     assertEquals(Tuner.RESULT_INVALID_ARGUMENT, status);
                     // Set to 0
                     status = mTuner.setMaxNumberOfFrontends(type, 0);

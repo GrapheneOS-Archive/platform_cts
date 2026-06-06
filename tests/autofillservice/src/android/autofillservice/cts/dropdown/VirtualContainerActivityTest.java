@@ -54,6 +54,7 @@ import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.Presubmit;
 import android.service.autofill.SaveInfo;
 import android.text.InputType;
+import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.autofill.AutofillManager;
@@ -82,6 +83,7 @@ public class VirtualContainerActivityTest
     private final boolean mCompatMode;
     private UiDevice mUiDevice;
     private int mBottomInset;
+    private int mActivityBottomCoordinate;
     private AutofillActivityTestRule<VirtualContainerActivity> mActivityRule;
     protected VirtualContainerActivity mActivity;
 
@@ -121,19 +123,10 @@ public class VirtualContainerActivityTest
                                     new AutofillOptions(
                                             /*logginLevel=AutofillManager.NO_LOGGING*/
                                             0, mCompatMode));
-                            WindowInsets insets =
-                                    mActivity
-                                            .getWindow()
-                                            .getDecorView()
-                                            .getRootView()
-                                            .getRootWindowInsets();
-                            if (insets != null) {
-                                mBottomInset =
-                                        insets.getInsets(
-                                                        WindowInsets.Type.systemBars()
-                                                                | WindowInsets.Type.displayCutout())
-                                                .bottom;
-                            }
+                            View rootView = mActivity.getWindow().getDecorView().getRootView();
+                            mBottomInset = getBottomInsetHeight(rootView);
+                            mActivityBottomCoordinate = getActivityBottomCoordinate(rootView);
+
                             postActivityLaunched();
                         }
                     };
@@ -204,6 +197,15 @@ public class VirtualContainerActivityTest
         // TODO should use waitForWindowChange() if we can filter out event of app Activity itself.
         mActivityRule.runOnUiThread(() -> mActivity.mPassword.changeFocus(true));
     }
+
+    void setUsername(String username) throws TimeoutException{
+        mActivity.syncRunOnUiThread(() -> mActivity.mUsername.setText(username));
+    }
+
+    void setPassword(String password) throws TimeoutException {
+        mActivity.syncRunOnUiThread(() -> mActivity.mPassword.setText(password));
+    }
+
 
     /**
      * Tests autofilling the virtual views, using the sync / async version of ViewStructure.addChild
@@ -315,6 +317,24 @@ public class VirtualContainerActivityTest
         for (int i = 0; i < viewNode.getChildCount(); ++i) {
             assertBoundsSet(viewNode.getChildAt(i));
         }
+    }
+
+    private int getBottomInsetHeight(View rootView) {
+        WindowInsets insets = rootView.getRootWindowInsets();
+        return insets == null
+                ? 0
+                : insets.getInsets(
+                                WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout())
+                        .bottom;
+    }
+
+    private int getActivityBottomCoordinate(View rootView) {
+        // Calculate bottom coordinate of activity
+        int[] location = new int[2];
+        rootView.getLocationOnScreen(location);
+        int appTopY = location[1];
+        int appHeight = rootView.getHeight();
+        return appTopY + appHeight;
     }
 
     @Test
@@ -629,14 +649,14 @@ public class VirtualContainerActivityTest
         focusToUsernameExpectNoWindowEvent();
         sReplier.getNextFillRequest();
         // Fill in some stuff
-        mActivity.mUsername.setText("foo");
+        setUsername("foo");
 
         // Add a delay to prevent fill request triggers when focusing on
         // password field
         mUiBot.waitForIdleSync();
 
         focusToPasswordExpectNoWindowEvent();
-        mActivity.mPassword.setText("bar");
+        setPassword("bar");
 
         // Add a delay to prevent save trigger happens too fast
         mUiBot.waitForIdleSync();
@@ -678,6 +698,12 @@ public class VirtualContainerActivityTest
     }
 
     protected void setViewsInvisible(VisibilityIntegrationMode mode) {
+        mActivity.syncRunOnUiThread(
+                () -> setViewsInvisibleInternal(mode)
+        );
+    }
+
+    private void setViewsInvisibleInternal(VisibilityIntegrationMode mode) {
         mActivity.mUsername.setVisibilityIntegrationMode(mode);
         mActivity.mPassword.setVisibilityIntegrationMode(mode);
         mActivity.mUsername.changeVisibility(false);
@@ -714,8 +740,8 @@ public class VirtualContainerActivityTest
     @AppModeFull(reason = "testSaveNotShown_noUserInput() is enough")
     public void testSaveNotShown_initialValues_noUserInput() throws Throwable {
         // Prepare activitiy.
-        mActivity.mUsername.setText("foo");
-        mActivity.mPassword.setText("bar");
+        setUsername("foo");
+        setPassword("bar");
 
         // Set service.
         enableService();
@@ -739,8 +765,8 @@ public class VirtualContainerActivityTest
     @AppModeFull(reason = "testSaveNotShown_noUserInput() is enough")
     public void testSaveNotShown_initialValues_noUserInput_serviceDatasets() throws Throwable {
         // Prepare activitiy.
-        mActivity.mUsername.setText("foo");
-        mActivity.mPassword.setText("bar");
+        setUsername("foo");
+        setPassword("bar");
 
         // Set service.
         enableService();
@@ -770,8 +796,8 @@ public class VirtualContainerActivityTest
     @AppModeFull(reason = "testSaveNotShown_noUserInput() is enough")
     public void testSaveNotShown_userInputMatchesDatasets() throws Throwable {
         // Prepare activitiy.
-        mActivity.mUsername.setText("foo");
-        mActivity.mPassword.setText("bar");
+        setUsername("foo");
+        setPassword("bar");
 
         // Set service.
         enableService();
@@ -830,24 +856,24 @@ public class VirtualContainerActivityTest
         assertDatasetShown(mActivity.mUsername, aa, ab, b);
 
         // Only two datasets start with 'a'
-        mActivity.mUsername.setText("a");
+        setUsername("a");
         assertDatasetShown(mActivity.mUsername, aa, ab);
 
         // Only one dataset start with 'aa'
-        mActivity.mUsername.setText("aa");
+        setUsername("aa");
         assertDatasetShown(mActivity.mUsername, aa);
 
         // Only two datasets start with 'a'
-        mActivity.mUsername.setText("a");
+        setUsername("a");
         assertDatasetShown(mActivity.mUsername, aa, ab);
 
         // With no filter text all datasets should be shown
-        mActivity.mUsername.setText("");
+        setUsername("");
         assertDatasetShown(mActivity.mUsername, aa, ab, b);
 
         // No dataset start with 'aaa'
         final MyAutofillCallback callback = mActivity.registerCallback();
-        mActivity.mUsername.setText("aaa");
+        setUsername("aaa");
         callback.assertUiHiddenEvent(mActivity.mCustomView, mActivity.mUsername.text.id);
         mUiBot.assertNoDatasets();
     }
@@ -864,7 +890,8 @@ public class VirtualContainerActivityTest
         if (autofillViewBoundsMatches) {
             // On scaled or smaller vertical screens with large system bars, if the picker bounds
             // reach the bottom of the screen it may not align with the field bounds
-            if ((mUiDevice.getDisplayHeight() - mBottomInset) != pickerBounds.bottom) {
+            if ((mActivityBottomCoordinate - mBottomInset) != pickerBounds.bottom) {
+
                 assertWithMessage(
                                 "vertical coordinates don't match; picker=%s, field=%s",
                                 pickerBounds, fieldBounds)

@@ -16,10 +16,14 @@
 
 package android.telephony.cts;
 
+import static android.Manifest.permission.INTERACT_ACROSS_USERS;
 import static android.Manifest.permission.MANAGE_COMPANION_DEVICES;
+import static android.Manifest.permission.MANAGE_PROFILE_AND_DEVICE_OWNERS;
 import static android.Manifest.permission.MANAGE_ROLE_HOLDERS;
 import static android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE;
 import static android.Manifest.permission.RECEIVE_SENSITIVE_NOTIFICATIONS;
+import static android.service.messaging.AlternativeMessageTransportService.UPGRADE_STATUS_ACCEPTED;
+import static android.service.messaging.AlternativeMessageTransportService.UPGRADE_STATUS_REJECTED;
 
 import static androidx.test.InstrumentationRegistry.getContext;
 import static androidx.test.InstrumentationRegistry.getInstrumentation;
@@ -29,6 +33,8 @@ import static com.android.compatibility.common.util.BlockedNumberUtil.insertBloc
 import static com.android.compatibility.common.util.ShellUtils.runShellCommand;
 import static com.android.compatibility.common.util.SystemUtil.callWithShellPermissionIdentity;
 import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
+import static com.android.internal.telephony.flags.Flags.FLAG_MESSAGE_PROMOTION;
+import static com.android.internal.telephony.flags.Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES;
 import static com.android.internal.telephony.flags.Flags.FLAG_REDACT_OTP_SMS;
 import static com.android.internal.telephony.flags.Flags.FLAG_REDACT_OTP_SMS_API;
 
@@ -44,6 +50,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeNoException;
 import static org.junit.Assume.assumeTrue;
 
@@ -72,6 +79,7 @@ import android.os.ParcelFileDescriptor;
 import android.os.Process;
 import android.os.RemoteCallback;
 import android.os.SystemClock;
+import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -89,15 +97,21 @@ import android.util.Log;
 
 import androidx.test.InstrumentationRegistry;
 
+import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner;
+import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner;
+import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CarrierPrivilegeUtils;
 import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.compatibility.common.util.SystemUtil;
+import com.android.internal.telephony.flags.Flags;
 
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.runner.RunWith;
 
 import java.io.BufferedReader;
 import java.io.FileInputStream;
@@ -106,6 +120,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Set;
@@ -113,21 +128,36 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Tests for {@link android.telephony.SmsManager}.
  *
- * Structured so tests can be reused to test {@link android.telephony.gsm.SmsManager}
+ * <p>Structured so tests can be reused to test {@link android.telephony.gsm.SmsManager}
  */
+@SuppressLint("MissingPermission")
+@RunWith(BedsteadJUnit4.class)
 public class SmsManagerTest {
 
     private static final String TAG = "SmsManagerTest";
     private static final String LONG_TEXT =
-        "This is a very long text. This text should be broken into three " +
-        "separate messages.This is a very long text. This text should be broken into " +
-        "three separate messages.This is a very long text. This text should be broken " +
-        "into three separate messages.This is a very long text. This text should be " +
-        "broken into three separate messages.";;
+            "This is a very long text. This text should be broken into three separate messages.This"
+                    + " is a very long text. This text should be broken into three separate"
+                    + " messages.This is a very long text. This text should be broken into three"
+                    + " separate messages.This is a very long text. This text should be broken into"
+                    + " three separate messages.";
+
+    private static final String TEXT_UPGRADE_ACCEPTED_SUCCESS =
+            "TEST_UPGRADE:delay=1000;status="
+                    + UPGRADE_STATUS_ACCEPTED
+                    + ";messageState="
+                    + MessageUpgradeUtils.MessageState.SENT_AND_DELIVERED;
+    private static final String LONG_TEXT_UPGRADE_ACCEPTED_SUCCESS =
+            TEXT_UPGRADE_ACCEPTED_SUCCESS + ";text=" + LONG_TEXT;
+    private static final String TEXT_UPGRADE_REJECTED =
+            "TEST_UPGRADE:delay=1000;status=" + UPGRADE_STATUS_REJECTED;
+    private static final String LONG_TEXT_UPGRADE_REJECTED =
+            TEXT_UPGRADE_REJECTED + ";text=" + LONG_TEXT;
     private static final String LONG_TEXT_WITH_32BIT_CHARS =
         "Long dkkshsh jdjsusj kbsksbdf jfkhcu hhdiwoqiwyrygrvn?*?*!\";:'/,."
         + "__?9#9292736&4;\"$+$+((]\\[\\℅©℅™^®°¥°¥=¢£}}£∆~¶~÷|√×."
@@ -141,10 +171,15 @@ public class SmsManagerTest {
             "CTS_SMS_DELIVERY_ACTION_DEFAULT_APP";
     public static final String LEGACY_SMS_APP = "android.telephony.cts.sms23";
     public static final String MODERN_SMS_APP = "android.telephony.cts.sms";
+    public static final String MESSAGE_UPGRADE_APP = "android.telephony.cts.msgupgrade";
     private static final String SMS_RETRIEVER_APP = "android.telephony.cts.smsretriever";
     private static final String SMS_RETRIEVER_ACTION = "CTS_SMS_RETRIEVER_ACTION";
     private static final String FINANCIAL_SMS_APP = "android.telephony.cts.financialsms";
     private static final String OTP_SMS_TEXT = "Your one time code is 11111";
+    private static final String ACTION_MESSAGE_UPGRADE_RECEIVED =
+            "android.telephony.cts.msgupgrade.ACTION_MESSAGE_UPGRADE_RECEIVED";
+    private static final String EXTRA_UPGRADE_STATUS =
+            "android.telephony.cts.msgupgrade.EXTRA_UPGRADE_STATUS";
 
     private static final int SYSTEM_APP_FLAGS =
             PackageManager.MATCH_SYSTEM_ONLY
@@ -154,12 +189,10 @@ public class SmsManagerTest {
                     | PackageManager.MATCH_DIRECT_BOOT_AWARE
                     | PackageManager.MATCH_DIRECT_BOOT_UNAWARE;
 
-    private static final List<String> SMS_OTP_READING_ROLES =
-            List.of(RoleManager.ROLE_SMS, RoleManager.ROLE_ASSISTANT, RoleManager.ROLE_DIALER);
-
     private TelephonyManager mTelephonyManager;
     private SubscriptionManager mSubscriptionManager;
     private RoleManager mRoleManager;
+    private AppOpsManager mAppOpsManager;
     private ActivityManager mActivityManager;
     private String mDestAddr;
     private String mText;
@@ -170,6 +203,7 @@ public class SmsManagerTest {
     private SmsBroadcastReceiver mSmsDeliverReceiver;
     private SmsBroadcastReceiver mSmsReceivedReceiver;
     private SmsBroadcastReceiver mSmsRetrieverReceiver;
+    private MessageUpgradeBroadcastReceiver mMessageUpgradeReceiver;
     private PendingIntent mSentIntent;
     private PendingIntent mDeliveredIntent;
     private Intent mSendIntent;
@@ -186,9 +220,24 @@ public class SmsManagerTest {
     private String mOriginalDefaultSmsApp;
     private static boolean sHasShellPermissionIdentity = false;
     private static long sMessageId = 0L;
+    private static List<String> sSmsOtpReadingRoles;
 
     private static final int TIME_OUT = 1000 * 60 * 10;
+    private static final int SHORT_TIME_OUT = 1000 * 5; // 5 seconds
     private static final int NO_CALLS_TIMEOUT_MILLIS = 1000; // 1 second
+    // TODO(b/492408141): Remove this delay once DMA broadcasts are deterministic.
+    private static final int DMA_CHANGE_PROPAGATION_DELAY = 100;
+    private static final List<String> TRUSTED_SMS_PERMISSIONS =
+            List.of(
+                    READ_PRIVILEGED_PHONE_STATE,
+                    MANAGE_COMPANION_DEVICES,
+                    MANAGE_ROLE_HOLDERS,
+                    INTERACT_ACROSS_USERS,
+                    MANAGE_PROFILE_AND_DEVICE_OWNERS);
+
+    // Stores Uri of all the messages which are inserted into the DB during the tests and used to
+    // clean up these messages after tests.
+    private List<Uri> mInsertedMessageUris = new ArrayList<>();
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -197,13 +246,20 @@ public class SmsManagerTest {
     public void setUp() throws Exception {
         mContext = getContext();
         mPackageManager = mContext.getPackageManager();
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_MESSAGING",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING));
         mSelfPackageName = mContext.getPackageName();
         mTelephonyManager = mContext.getSystemService(TelephonyManager.class);
         mSubscriptionManager = mContext.getSystemService(SubscriptionManager.class);
         mActivityManager = mContext.getSystemService(ActivityManager.class);
         mRoleManager = mContext.getSystemService(RoleManager.class);
+        mAppOpsManager = mContext.getSystemService(AppOpsManager.class);
         mText = "This is a test message";
+
+        sSmsOtpReadingRoles = (mTelephonyManager.isDeviceVoiceCapable()) ?
+                List.of(RoleManager.ROLE_SMS, RoleManager.ROLE_ASSISTANT, RoleManager.ROLE_DIALER)
+                : List.of(RoleManager.ROLE_SMS, RoleManager.ROLE_ASSISTANT);
 
         executeWithShellPermissionIdentity(() -> {
             mDestAddr = mSubscriptionManager.getPhoneNumber(mTelephonyManager.getSubscriptionId());
@@ -224,6 +280,7 @@ public class SmsManagerTest {
         IntentFilter smsReceivedIntentFilter =
                 new IntentFilter(Telephony.Sms.Intents.SMS_RECEIVED_ACTION);
         IntentFilter smsRetrieverIntentFilter = new IntentFilter(SMS_RETRIEVER_ACTION);
+        IntentFilter messageUpgradeIntentFilter = new IntentFilter(ACTION_MESSAGE_UPGRADE_RECEIVED);
         dataSmsReceivedIntentFilter.addDataScheme("sms");
         dataSmsReceivedIntentFilter.addDataAuthority("localhost", "19989");
 
@@ -233,6 +290,8 @@ public class SmsManagerTest {
         mSmsDeliverReceiver = new SmsBroadcastReceiver(SMS_DELIVER_DEFAULT_APP_ACTION);
         mSmsReceivedReceiver = new SmsBroadcastReceiver(Telephony.Sms.Intents.SMS_RECEIVED_ACTION);
         mSmsRetrieverReceiver = new SmsBroadcastReceiver(SMS_RETRIEVER_ACTION);
+        mMessageUpgradeReceiver =
+                new MessageUpgradeBroadcastReceiver(ACTION_MESSAGE_UPGRADE_RECEIVED);
 
         mContext.registerReceiver(mSendReceiver, sendIntentFilter,
                 Context.RECEIVER_EXPORTED_UNAUDITED);
@@ -244,6 +303,10 @@ public class SmsManagerTest {
                 Context.RECEIVER_EXPORTED_UNAUDITED);
         mContext.registerReceiver(mSmsReceivedReceiver, smsReceivedIntentFilter);
         mContext.registerReceiver(mSmsRetrieverReceiver, smsRetrieverIntentFilter,
+                Context.RECEIVER_EXPORTED_UNAUDITED);
+        mContext.registerReceiver(
+                mMessageUpgradeReceiver,
+                messageUpgradeIntentFilter,
                 Context.RECEIVER_EXPORTED_UNAUDITED);
 
         mOriginalDefaultSmsApp = DefaultSmsAppHelper.getDefaultSmsApp(getContext());
@@ -279,34 +342,50 @@ public class SmsManagerTest {
         if (mSmsRetrieverReceiver != null) {
             mContext.unregisterReceiver(mSmsRetrieverReceiver);
         }
+        if (mMessageUpgradeReceiver != null) {
+            mContext.unregisterReceiver(mMessageUpgradeReceiver);
+        }
         if (!TextUtils.isEmpty(mOriginalDefaultSmsApp)) {
-            assertTrue(DefaultSmsAppHelper.setDefaultSmsApp(getContext(), mOriginalDefaultSmsApp));
+            assertTrue(
+                    "Failed to restore original default SMS app",
+                    DefaultSmsAppHelper.setDefaultSmsApp(getContext(), mOriginalDefaultSmsApp));
+        }
+        if (!mInsertedMessageUris.isEmpty()) {
+            cleanupMessages(mInsertedMessageUris);
         }
     }
 
     @Test
     public void testDivideMessage() {
         ArrayList<String> dividedMessages = divideMessage(LONG_TEXT);
-        assertNotNull(dividedMessages);
+        assertNotNull("dividedMessages should not be null", dividedMessages);
         if (TelephonyUtils.isSkt(mTelephonyManager)) {
-            assertTrue(isComplete(dividedMessages, 5, LONG_TEXT)
-                    || isComplete(dividedMessages, 3, LONG_TEXT));
+            assertTrue(
+                    "dividedMessages are incorrectly",
+                    isComplete(dividedMessages, 5, LONG_TEXT)
+                            || isComplete(dividedMessages, 3, LONG_TEXT));
         } else if (TelephonyUtils.isKt(mTelephonyManager)) {
-            assertTrue(isComplete(dividedMessages, 4, LONG_TEXT)
-                    || isComplete(dividedMessages, 3, LONG_TEXT));
+            assertTrue(
+                    "dividedMessages incorrectly",
+                    isComplete(dividedMessages, 4, LONG_TEXT)
+                            || isComplete(dividedMessages, 3, LONG_TEXT));
         } else {
-            assertTrue(isComplete(dividedMessages, 3, LONG_TEXT));
+            assertTrue(
+                    "dividedMessages are incorrectly", isComplete(dividedMessages, 3, LONG_TEXT));
         }
     }
 
     @Test
     public void testDivideUnicodeMessage() {
         ArrayList<String> dividedMessages = divideMessage(LONG_TEXT_WITH_32BIT_CHARS);
-        assertNotNull(dividedMessages);
-        assertTrue(isComplete(dividedMessages, 3, LONG_TEXT_WITH_32BIT_CHARS));
+        assertNotNull("dividedMessages should not be null", dividedMessages);
+        assertTrue(
+                "dividedMessages incorrectly",
+                isComplete(dividedMessages, 3, LONG_TEXT_WITH_32BIT_CHARS));
         for (String messagePiece : dividedMessages) {
-            assertFalse(Character.isHighSurrogate(
-                    messagePiece.charAt(messagePiece.length() - 1)));
+            assertFalse(
+                    "messagePiece ends with high surrogate",
+                    Character.isHighSurrogate(messagePiece.charAt(messagePiece.length() - 1)));
         }
     }
 
@@ -328,12 +407,14 @@ public class SmsManagerTest {
                 mActivityManager.forceStopPackage(SMS_RETRIEVER_APP)
         );
 
-        assertFalse("[RERUN] SIM card does not provide phone number. Use a suitable SIM Card.",
+        assumeFalse("SIM card does not provide phone number. Use a suitable SIM Card.",
                 TextUtils.isEmpty(mDestAddr));
 
         String mccmnc = mTelephonyManager.getSimOperator();
         int carrierId = mTelephonyManager.getSimCarrierId();
-        assertFalse("[RERUN] Carrier [carrier-id: " + carrierId + "] does not support "
+        assumeFalse("Carrier [carrier-id: "
+                        + carrierId
+                        + "] does not support "
                         + "loop back messages. Use another carrier.",
                 CarrierCapability.UNSUPPORT_LOOP_BACK_MESSAGES.contains(carrierId));
 
@@ -348,7 +429,7 @@ public class SmsManagerTest {
         Bundle bundle = callbackResult.get(200, TimeUnit.SECONDS);
         String token = bundle.getString("token");
         assertThat(bundle.getString("class"), startsWith(SMS_RETRIEVER_APP));
-        assertNotNull(token);
+        assertNotNull("Token should not be null", token);
 
         return token;
     }
@@ -365,68 +446,135 @@ public class SmsManagerTest {
                 mSmsRetrieverReceiver.waitForCalls(1, TIME_OUT));
     }
 
-    private void sendAndReceiveSms(boolean addMessageId, boolean defaultSmsApp) throws Exception {
-        // send single text sms
+    private void sendAndReceiveSms(boolean addMessageId, String text, Integer expectedUpgradeStatus)
+            throws Exception {
+        Log.d(TAG, "sendAndReceiveSms");
         init();
         if (addMessageId) {
             long fakeMessageId = 19812L;
-            sendTextMessageWithMessageId(mDestAddr,
-                    String.valueOf(SystemClock.elapsedRealtimeNanos()), mSentIntent,
-                    mDeliveredIntent, fakeMessageId);
+            sendTextMessageWithMessageId(
+                    mDestAddr, text, mSentIntent, mDeliveredIntent, fakeMessageId);
         } else {
-            sendTextMessage(mDestAddr, String.valueOf(SystemClock.elapsedRealtimeNanos()),
-                    mSentIntent, mDeliveredIntent);
-        }
-        assertTrue("[RERUN] Could not send SMS. Check signal.",
-                mSendReceiver.waitForCalls(1, TIME_OUT));
-        if (mDeliveryReportSupported) {
-            assertTrue("[RERUN] SMS message delivery notification not received. Check signal.",
-                    mDeliveryReceiver.waitForCalls(1, TIME_OUT));
+            sendTextMessage(mDestAddr, text, mSentIntent, mDeliveredIntent);
         }
 
-        assertTrue(mSmsReceivedReceiver.waitForCalls(1, TIME_OUT));
-        // Received SMS should always contain a generated messageId
-        assertNotEquals(0L, sMessageId);
+        verifySendAndDeliveryIntents(1, expectedUpgradeStatus);
+        verifySmsReceipt(expectedUpgradeStatus);
+    }
 
-        if (defaultSmsApp) {
-            // default app should receive SMS_DELIVER_ACTION
-            assertTrue(mSmsDeliverReceiver.waitForCalls(1, TIME_OUT));
+    private void sendAndReceiveMultipartSms(
+            String mccmnc, boolean addMessageId, String text, Integer expectedUpgradeStatus)
+            throws Exception {
+        Log.d(TAG, "sendAndReceiveMultipartSms");
+        sMessageId = 0L;
+        int numPartsSent = sendMultipartTextMessageIfSupported(mccmnc, text, addMessageId);
+
+        if (numPartsSent > 0) {
+            verifySendAndDeliveryIntents(numPartsSent, expectedUpgradeStatus);
+            verifySmsReceipt(expectedUpgradeStatus);
+        }
+        // else: GSM network doesn't support Multipart SMS message. Skip the test.
+    }
+
+    /**
+     * Verifies that the appropriate send and delivery intents are fired for a message.
+     *
+     * <p>The behavior depends on whether the message is a "Legacy SMS" or an "Upgraded Message"
+     * (RCS):
+     *
+     * <ul>
+     *   <li><b>Upgraded:</b> Verifies the upgrade broadcast, the upgrade status, and the specific
+     *       upgrade send/delivery intents.
+     *   <li><b>Legacy:</b> Verifies standard SMS send intents and (if supported) delivery reports.
+     * </ul>
+     *
+     * @param numParts The number of message parts expected.
+     * @param expectedUpgradeStatus The expected RCS upgrade status, or {@code null} if testing
+     *     legacy SMS.
+     */
+    private void verifySendAndDeliveryIntents(int numParts, Integer expectedUpgradeStatus)
+            throws Exception {
+        boolean isUpgrade = (expectedUpgradeStatus != null);
+
+        if (isUpgrade) {
+            assertTrue(
+                    "Message upgrade broadcast not received.",
+                    mMessageUpgradeReceiver.waitForUpgrade(SHORT_TIME_OUT));
+
+            assertEquals(
+                    "Incorrect message upgrade status received: "
+                            + mMessageUpgradeReceiver.mUpgradeStatus,
+                    (int) expectedUpgradeStatus,
+                    mMessageUpgradeReceiver.mUpgradeStatus.get());
+
+            assertTrue(
+                    "Message upgrade sent intent(s) did not fire.",
+                    mSendReceiver.waitForCalls(numParts, TIME_OUT));
+
+            if (expectedUpgradeStatus != UPGRADE_STATUS_REJECTED || mDeliveryReportSupported) {
+                assertTrue(
+                        "Message upgrade delivery intent(s) did not fire.",
+                        mDeliveryReceiver.waitForCalls(numParts, TIME_OUT));
+            }
+
         } else {
-            // non-default app should receive only SMS_RECEIVED_ACTION
-            assertTrue(mSmsDeliverReceiver.verifyNoCalls(NO_CALLS_TIMEOUT_MILLIS));
+            assertTrue(
+                    "[RERUN] Could not send SMS. Check signal.",
+                    mSendReceiver.waitForCalls(numParts, TIME_OUT));
+
+            if (mDeliveryReportSupported) {
+                assertTrue(
+                        "[RERUN] SMS message delivery notification not received. Check signal.",
+                        mDeliveryReceiver.waitForCalls(numParts, TIME_OUT));
+            }
         }
     }
 
-    private void sendAndReceiveMultipartSms(String mccmnc, boolean addMessageId,
-            boolean defaultSmsApp) throws Exception {
-        sMessageId = 0L;
-        int numPartsSent = sendMultipartTextMessageIfSupported(mccmnc, addMessageId);
-        if (numPartsSent > 0) {
-            assertTrue("[RERUN] Could not send multi part SMS. Check signal.",
-                    mSendReceiver.waitForCalls(numPartsSent, TIME_OUT));
-            if (mDeliveryReportSupported) {
-                assertTrue("[RERUN] Multi part SMS message delivery notification not received. "
-                        + "Check signal.", mDeliveryReceiver.waitForCalls(numPartsSent, TIME_OUT));
-            }
+    /**
+     * Verifies the receipt of an SMS on the device.
+     *
+     * <p>Logic Breakdown:
+     *
+     * <ul>
+     *   <li>If a message is <b>successfully upgraded</b> (Accepted), standard SMS receivers should
+     *       not trigger.
+     *   <li>If it's a <b>Legacy SMS</b>, both the 'Received' and 'Deliver' (Default App) intents
+     *       should fire.
+     *   <li>If an <b>upgrade was rejected/failed</b>, the 'Received' intent fires as a fallback,
+     *       but the 'Deliver' intent is suppressed for non-default apps.
+     * </ul>
+     *
+     * @param expectedUpgradeStatus The RCS upgrade status, or {@code null} for legacy SMS.
+     */
+    private void verifySmsReceipt(Integer expectedUpgradeStatus) throws Exception {
+        boolean isUpgrade = (expectedUpgradeStatus != null);
 
-            assertTrue(mSmsReceivedReceiver.waitForCalls(1, TIME_OUT));
-            // Received SMS should contain a generated messageId
-            assertNotEquals(0L, sMessageId);
+        // The message is handled via RCS protocols; standard SMS receipt is skipped.
+        if (isUpgrade && expectedUpgradeStatus == UPGRADE_STATUS_ACCEPTED) {
+            return;
+        }
 
-            if (defaultSmsApp) {
-                // default app should receive SMS_DELIVER_ACTION
-                assertTrue(mSmsDeliverReceiver.waitForCalls(1, TIME_OUT));
-            } else {
-                // non-default app should receive only SMS_RECEIVED_ACTION
-                assertTrue(mSmsDeliverReceiver.verifyNoCalls(NO_CALLS_TIMEOUT_MILLIS));
-            }
+        assertTrue(
+                "SMS_RECEIVED_ACTION not received.",
+                mSmsReceivedReceiver.waitForCalls(1, TIME_OUT));
+        assertNotEquals("Received SMS should contain a generated messageId", 0L, sMessageId);
+
+        if (isUpgrade) {
+            // Rejected Upgrade: The system falls back to SMS, but since the test app
+            // isn't the default SMS app, it should NOT see the DELIVER_ACTION.
+            assertTrue(
+                    "Non-default app received SMS_DELIVER_ACTION unexpectedly on upgrade fallback.",
+                    mSmsDeliverReceiver.verifyNoCalls(NO_CALLS_TIMEOUT_MILLIS));
         } else {
-            // This GSM network doesn't support Multipart SMS message.
-            // Skip the test.
+            // The default SMS app must receive the DELIVER_ACTION.
+            assertTrue(
+                    "Default app did not receive SMS_DELIVER_ACTION.",
+                    mSmsDeliverReceiver.waitForCalls(1, TIME_OUT));
         }
     }
 
     private void sendDataSms(String mccmnc) throws Exception {
+        Log.d(TAG, "sendDataSms");
         if (sendDataMessageIfSupported(mccmnc)) {
             assertTrue("[RERUN] Could not send data SMS. Check signal.",
                     mSendReceiver.waitForCalls(1, TIME_OUT));
@@ -449,44 +597,259 @@ public class SmsManagerTest {
             "android.telephony.SmsManager#sendDataMessage",
             "android.telephony.SmsManager#sendMultipartTextMessage"})
     public void testSendAndReceiveMessages() throws Exception {
-        // Test non-default SMS app
-        testSendAndReceiveMessages(false);
-
-        // Test default SMS app
+        // Test upgrade not supported
         try {
             DefaultSmsAppHelper.ensureDefaultSmsApp();
-            testSendAndReceiveMessages(true);
+            testSendAndReceiveMessages_UpgradeNotSupported();
         } finally {
             DefaultSmsAppHelper.stopBeingDefaultSmsApp();
         }
+
+        // Test upgrade supported
+        Assume.assumeTrue("Skipping message upgrade: Flag is OFF", Flags.messagePromotion());
+        try {
+            DefaultSmsAppHelper.setDefaultSmsApp(mContext, MESSAGE_UPGRADE_APP);
+            SystemClock.sleep(DMA_CHANGE_PROPAGATION_DELAY);
+
+            testSendAndReceiveMessages_UpgradeSupported();
+        } finally {
+            DefaultSmsAppHelper.removeDefaultSmsAppRole(MESSAGE_UPGRADE_APP);
+        }
     }
 
-    private void testSendAndReceiveMessages(boolean defaultSmsApp) throws Exception {
-        assertFalse("[RERUN] SIM card does not provide phone number. Use a suitable SIM Card.",
-                TextUtils.isEmpty(mDestAddr));
-
-        String mccmnc = mTelephonyManager.getSimOperator();
-        int carrierId = mTelephonyManager.getSimCarrierId();
-        assertFalse("[RERUN] Carrier [carrier-id: " + carrierId + "] does not support "
-                        + "loop back messages. Use another carrier.",
-                CarrierCapability.UNSUPPORT_LOOP_BACK_MESSAGES.contains(carrierId));
+    private void testSendAndReceiveMessages_UpgradeNotSupported() throws Exception {
+        Log.d(TAG, "testSendAndReceiveMessages_UpgradeNotSupported");
+        String mccmnc = assumeCarrierSupportsLoopback();
 
         // send/receive single text sms with and without messageId
-        sendAndReceiveSms(/* addMessageId= */ true, defaultSmsApp);
-        sendAndReceiveSms(/* addMessageId= */ false, defaultSmsApp);
-
+        sendAndReceiveSms(/* addMessageId= */ true, mText, null);
+        sendAndReceiveSms(/* addMessageId= */ false, mText, null);
 
         if (mTelephonyManager.getPhoneType() == TelephonyManager.PHONE_TYPE_CDMA) {
             // TODO: temp workaround, OCTET encoding for EMS not properly supported
+            Log.d(TAG, "Phone type is CDMA, skipping data & multipart");
             return;
         }
 
         // send/receive data sms
         sendDataSms(mccmnc);
 
-        // send/receive multi part text sms with and without messageId
-        sendAndReceiveMultipartSms(mccmnc, /* addMessageId= */ true, defaultSmsApp);
-        sendAndReceiveMultipartSms(mccmnc, /* addMessageId= */ false, defaultSmsApp);
+        // send/receive multipart text sms with and without messageId
+        sendAndReceiveMultipartSms(mccmnc, /* addMessageId= */ true, LONG_TEXT, null);
+        sendAndReceiveMultipartSms(mccmnc, /* addMessageId= */ false, LONG_TEXT, null);
+    }
+
+    private void testSendAndReceiveMessages_UpgradeSupported() throws Exception {
+        Log.d(TAG, "testSendAndReceiveMessages_UpgradeSupported");
+        String mccmnc = assumeCarrierSupportsLoopback();
+
+        // send/receive single text sms with and without messageId
+        sendAndReceiveSms(
+                /* addMessageId= */ true, TEXT_UPGRADE_ACCEPTED_SUCCESS, UPGRADE_STATUS_ACCEPTED);
+        sendAndReceiveSms(
+                /* addMessageId= */ false, TEXT_UPGRADE_REJECTED, UPGRADE_STATUS_REJECTED);
+
+        if (mTelephonyManager.getPhoneType() == TelephonyManager.PHONE_TYPE_CDMA) {
+            // TODO: temp workaround, OCTET encoding for EMS not properly supported
+            Log.d(TAG, "Phone type is CDMA, skipping multipart");
+            return;
+        }
+
+        // send/receive multipart text sms with and without messageId
+        sendAndReceiveMultipartSms(
+                mccmnc,
+                /* addMessageId= */ true,
+                LONG_TEXT_UPGRADE_ACCEPTED_SUCCESS,
+                UPGRADE_STATUS_ACCEPTED);
+        sendAndReceiveMultipartSms(
+                mccmnc,
+                /* addMessageId= */ false,
+                LONG_TEXT_UPGRADE_REJECTED,
+                UPGRADE_STATUS_REJECTED);
+    }
+
+    private String assumeCarrierSupportsLoopback() {
+        assumeFalse(
+                "SIM card does not provide phone number. Use a suitable SIM Card.",
+                TextUtils.isEmpty(mDestAddr));
+
+        String mccmnc = mTelephonyManager.getSimOperator();
+        int carrierId = mTelephonyManager.getSimCarrierId();
+
+        assumeFalse(
+                "Carrier [carrier-id: "
+                        + carrierId
+                        + "] does not support "
+                        + "loop back messages. Use another carrier.",
+                CarrierCapability.UNSUPPORT_LOOP_BACK_MESSAGES.contains(carrierId));
+        return mccmnc;
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_MESSAGE_PROMOTION)
+    public void testSendStoredTextMessage() throws Exception {
+        SmsManager smsManager = mContext.getSystemService(SmsManager.class);
+        assertNotNull("smsManager cannot be null", smsManager);
+
+        // Test upgrade non supported
+        testSendStoredTextMessage_UpgradeNotSupported(smsManager);
+
+        // Test upgrade supported, message promoted
+        testSendStoredTextMessage_UpgradeSupported(
+                smsManager, TEXT_UPGRADE_ACCEPTED_SUCCESS, UPGRADE_STATUS_ACCEPTED);
+
+        // Test upgrade supported, message not promoted
+        testSendStoredTextMessage_UpgradeSupported(
+                smsManager, TEXT_UPGRADE_REJECTED, UPGRADE_STATUS_REJECTED);
+    }
+
+    private void testSendStoredTextMessage_UpgradeNotSupported(SmsManager smsManager)
+            throws Exception {
+        Log.d(TAG, "Upgrade NOT supported");
+        init();
+        Uri messageUri = insertTextMessage(mText);
+
+        try {
+            DefaultSmsAppHelper.ensureDefaultSmsApp();
+            smsManager.sendStoredTextMessage(messageUri, mSentIntent, mDeliveredIntent);
+
+            verifySendAndDeliveryIntents(1, null);
+        } finally {
+            DefaultSmsAppHelper.stopBeingDefaultSmsApp();
+        }
+    }
+
+    private void testSendStoredTextMessage_UpgradeSupported(
+            SmsManager smsManager, String messageText, int expectedUpgradeStatus) throws Exception {
+        Log.d(TAG, "Upgrade supported");
+        init();
+        Uri messageUri = insertTextMessage(messageText);
+        try {
+            DefaultSmsAppHelper.setDefaultSmsApp(mContext, MESSAGE_UPGRADE_APP);
+            SystemClock.sleep(DMA_CHANGE_PROPAGATION_DELAY);
+
+            smsManager.sendStoredTextMessage(messageUri, mSentIntent, mDeliveredIntent);
+
+            assertTrue(
+                    "Message upgrade broadcast not received.",
+                    mMessageUpgradeReceiver.waitForUpgrade(SHORT_TIME_OUT));
+            assertEquals(
+                    "Incorrect message upgrade received: " + mMessageUpgradeReceiver.mUpgradeStatus,
+                    expectedUpgradeStatus,
+                    mMessageUpgradeReceiver.mUpgradeStatus.get());
+
+            verifySendAndDeliveryIntents(1, expectedUpgradeStatus);
+        } finally {
+            DefaultSmsAppHelper.removeDefaultSmsAppRole(MESSAGE_UPGRADE_APP);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_MESSAGE_PROMOTION)
+    public void testSendStoredMultipartTextMessage() throws Exception {
+        SmsManager smsManager = mContext.getSystemService(SmsManager.class);
+        assertNotNull("smsManager cannot be null", smsManager);
+
+        // Test upgrade not supported
+        testSendStoredMultipartTextMessage_UpgradeNotSupported(smsManager);
+
+        // Test upgrade supported, message promoted
+        testSendStoredMultipartTextMessage_UpgradeSupported(
+                smsManager, LONG_TEXT_UPGRADE_ACCEPTED_SUCCESS, UPGRADE_STATUS_ACCEPTED);
+
+        // Test upgrade supported, message not promoted
+        testSendStoredMultipartTextMessage_UpgradeSupported(
+                smsManager, LONG_TEXT_UPGRADE_REJECTED, UPGRADE_STATUS_REJECTED);
+    }
+
+    private List<PendingIntent> createIntents(int count, Intent baseIntent, int flags) {
+        List<PendingIntent> intents = new ArrayList<>();
+
+        for (int i = 0; i < count; i++) {
+            intents.add(PendingIntent.getBroadcast(mContext, 0, baseIntent, flags));
+        }
+        return intents;
+    }
+
+    private void testSendStoredMultipartTextMessage_UpgradeNotSupported(SmsManager smsManager)
+            throws Exception {
+        Log.d(TAG, "Upgrade NOT supported");
+        Uri messageUri = insertTextMessage(LONG_TEXT);
+        init();
+        List<String> parts = divideMessage(LONG_TEXT);
+        List<PendingIntent> sentIntents =
+                createIntents(parts.size(), mSendIntent, PendingIntent.FLAG_MUTABLE_UNAUDITED);
+        List<PendingIntent> deliveryIntents =
+                createIntents(parts.size(), mDeliveryIntent, PendingIntent.FLAG_MUTABLE_UNAUDITED);
+
+        try {
+            DefaultSmsAppHelper.ensureDefaultSmsApp();
+            smsManager.sendStoredMultipartTextMessage(messageUri, sentIntents, deliveryIntents);
+
+            verifySendAndDeliveryIntents(parts.size(), null);
+        } finally {
+            DefaultSmsAppHelper.stopBeingDefaultSmsApp();
+        }
+    }
+
+    private void testSendStoredMultipartTextMessage_UpgradeSupported(
+            SmsManager smsManager, String messageText, int expectedUpgradeStatus) throws Exception {
+        Log.d(TAG, "Upgrade supported");
+        Uri messageUri = insertTextMessage(messageText);
+        init();
+        List<String> parts = divideMessage(messageText);
+        List<PendingIntent> sentIntents =
+                createIntents(parts.size(), mSendIntent, PendingIntent.FLAG_MUTABLE_UNAUDITED);
+        List<PendingIntent> deliveryIntents =
+                createIntents(parts.size(), mDeliveryIntent, PendingIntent.FLAG_MUTABLE_UNAUDITED);
+
+        try {
+            DefaultSmsAppHelper.setDefaultSmsApp(mContext, MESSAGE_UPGRADE_APP);
+            SystemClock.sleep(DMA_CHANGE_PROPAGATION_DELAY);
+
+            smsManager.sendStoredMultipartTextMessage(messageUri, sentIntents, deliveryIntents);
+
+            verifySendAndDeliveryIntents(parts.size(), expectedUpgradeStatus);
+        } finally {
+            DefaultSmsAppHelper.removeDefaultSmsAppRole(MESSAGE_UPGRADE_APP);
+        }
+    }
+
+    private Uri insertTextMessage(String text) {
+        try {
+            // Set default SMS app so that we can write the message to the DB.
+            DefaultSmsAppHelper.ensureDefaultSmsApp();
+            ContentValues values = new ContentValues();
+            values.put(Telephony.Sms.ADDRESS, mDestAddr);
+            values.put(Telephony.Sms.BODY, text);
+            Uri messageUri =
+                    mContext.getContentResolver().insert(Telephony.Sms.Draft.CONTENT_URI, values);
+            assertNotNull("Failed to insert SMS into provider", messageUri);
+            mInsertedMessageUris.add(messageUri);
+            return messageUri;
+        } finally {
+            // Remove SMS role after attempting to write the message to the draft folder.
+            DefaultSmsAppHelper.stopBeingDefaultSmsApp();
+        }
+    }
+
+    private void cleanupMessages(List<Uri> messageUris) {
+        try {
+            // Set default SMS app so that we can delete the messages from the DB.
+            DefaultSmsAppHelper.ensureDefaultSmsApp();
+            ContentResolver contentResolver = mContext.getContentResolver();
+            int deletedRows = 0;
+            for (Uri messageUri : messageUris) {
+                deletedRows += contentResolver.delete(messageUri, null, null);
+            }
+            if (deletedRows != messageUris.size()) {
+                Log.e(TAG, "Failed to delete " + (messageUris.size() - deletedRows) + " messages");
+            }
+        } finally {
+            // Remove SMS role after deleting the messages from the db.
+            DefaultSmsAppHelper.stopBeingDefaultSmsApp();
+            messageUris.clear();
+        }
     }
 
     @Test
@@ -529,7 +892,8 @@ public class SmsManagerTest {
         }
 
         // multi-part SMS blocking
-        int numPartsSent = sendMultipartTextMessageIfSupported(mccmnc, /* addMessageId= */ false);
+        int numPartsSent =
+                sendMultipartTextMessageIfSupported(mccmnc, LONG_TEXT, /* addMessageId= */ false);
         if (numPartsSent > 0) {
             assertTrue("[RERUN] Could not send multi part SMS. Check signal.",
                     mSendReceiver.waitForCalls(numPartsSent, TIME_OUT));
@@ -546,6 +910,7 @@ public class SmsManagerTest {
 
     @Test
     @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API})
+    @EnsureHasNoDeviceOwner
     public void testOtpSmsBroadcastReceivedByDefaultSmsApp() throws Exception {
         init();
         try {
@@ -564,11 +929,10 @@ public class SmsManagerTest {
 
     @Test
     @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API})
+    @EnsureHasNoDeviceOwner
     public void testOtpSmsBroadcastReceivedByDefaultTrustedRoleHolders() throws Exception {
         init();
-        List<String> smsOtpReadingRoles =
-                List.of(RoleManager.ROLE_SMS, RoleManager.ROLE_ASSISTANT, RoleManager.ROLE_DIALER);
-        for (String roleName : smsOtpReadingRoles) {
+        for (String roleName : sSmsOtpReadingRoles) {
             List<String> oldRoleHolders =
                     callWithShellPermissionIdentity(
                             () ->
@@ -591,6 +955,7 @@ public class SmsManagerTest {
 
     @Test
     @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API})
+    @EnsureHasNoDeviceOwner
     public void testOtpSmsBroadcastReceivedByReceiveSensitiveApps() throws Exception {
         init();
         String message = OTP_SMS_TEXT + " " + getSmsRetrieverHash();
@@ -608,6 +973,7 @@ public class SmsManagerTest {
 
     @Test
     @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API})
+    @EnsureHasNoDeviceOwner
     public void testOtpSmsBroadcastReceivedByCdmApps() throws Exception {
         init();
         associateCdm();
@@ -643,6 +1009,7 @@ public class SmsManagerTest {
 
     @Test
     @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API})
+    @EnsureHasNoDeviceOwner
     public void testOtpSmsBroadcastNotReceivedByStandardApps() throws Exception {
         init();
         sendSmsRetrieverOtpMessage();
@@ -653,8 +1020,18 @@ public class SmsManagerTest {
 
     @Test
     @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API})
+    @EnsureHasNoDeviceOwner
     public void testOtpSmsBroadcastReceivedByRetrieverApp() throws Exception {
         init();
+
+        assumeFalse("SIM card does not provide phone number. Use a suitable SIM Card.",
+                TextUtils.isEmpty(mDestAddr));
+        int carrierId = mTelephonyManager.getSimCarrierId();
+        assumeFalse("Carrier [carrier-id: "
+                        + carrierId
+                        + "] does not support "
+                        + "loop back messages. Use another carrier.",
+                CarrierCapability.UNSUPPORT_LOOP_BACK_MESSAGES.contains(carrierId));
 
         // Get app hash belong to the test app: android.telephony.cts
         Context context = getInstrumentation().getContext();
@@ -669,6 +1046,17 @@ public class SmsManagerTest {
         assertTrue(
                 "App to which the SMS retriever hash was matched should get SMS_RECEIVED "
                         + "for OTP calls",
+                mSmsReceivedReceiver.waitForCalls(1, TIME_OUT));
+    }
+
+    @Test
+    @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API})
+    @EnsureHasDeviceOwner
+    public void testOtpSmsBroadcastReceivedByStandardApps_whenDeviceManaged() throws Exception {
+        init();
+        sendSmsRetrieverOtpMessage();
+        assertTrue(
+                "Standard apps should get SMS_RECEIVED for OTP calls",
                 mSmsReceivedReceiver.waitForCalls(1, TIME_OUT));
     }
 
@@ -741,6 +1129,7 @@ public class SmsManagerTest {
     }
 
     @Test
+    @RequiresFlagsDisabled({FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES})
     public void testContentProviderAccessRestriction() throws Exception {
         Uri dummySmsUri = null;
         Context context = getInstrumentation().getContext();
@@ -826,20 +1215,26 @@ public class SmsManagerTest {
     }
 
     private void setSmsApp(String pkg) throws Exception {
-        executeWithShellPermissionIdentity(() -> {
-            Context context = getInstrumentation().getContext();
-            RoleManager roleManager = context.getSystemService(RoleManager.class);
-            CompletableFuture<Boolean> result = new CompletableFuture<>();
-            if (roleManager.getRoleHoldersAsUser(RoleManager.ROLE_SMS,
-                    context.getUser()).contains(pkg)) {
-                result.complete(true);
-            } else {
-                roleManager.addRoleHolderAsUser(RoleManager.ROLE_SMS, pkg,
-                        RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP, context.getUser(),
-                        AsyncTask.THREAD_POOL_EXECUTOR, result::complete);
-            }
-            assertTrue(result.get(5, TimeUnit.SECONDS));
-        });
+        executeWithShellPermissionIdentity(
+                () -> {
+                    Context context = getInstrumentation().getContext();
+                    RoleManager roleManager = context.getSystemService(RoleManager.class);
+                    CompletableFuture<Boolean> result = new CompletableFuture<>();
+                    if (roleManager
+                            .getRoleHoldersAsUser(RoleManager.ROLE_SMS, context.getUser())
+                            .contains(pkg)) {
+                        result.complete(true);
+                    } else {
+                        roleManager.addRoleHolderAsUser(
+                                RoleManager.ROLE_SMS,
+                                pkg,
+                                RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP,
+                                context.getUser(),
+                                AsyncTask.THREAD_POOL_EXECUTOR,
+                                result::complete);
+                    }
+                    assertTrue("Failed to set SMS app", result.get(5, TimeUnit.SECONDS));
+                });
     }
 
     private <T> T executeWithShellPermissionIdentity(Callable<T> callable) throws Exception {
@@ -891,23 +1286,33 @@ public class SmsManagerTest {
         mSmsDeliverReceiver.reset();
         mSmsReceivedReceiver.reset();
         mSmsRetrieverReceiver.reset();
+        mMessageUpgradeReceiver.reset();
         mReceivedDataSms = false;
         sMessageId = 0L;
-        mSentIntent = PendingIntent.getBroadcast(mContext, 0, mSendIntent,
-                PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_MUTABLE_UNAUDITED);
-        mDeliveredIntent = PendingIntent.getBroadcast(mContext, 0, mDeliveryIntent,
-                PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_MUTABLE_UNAUDITED);
+        mSentIntent =
+                PendingIntent.getBroadcast(
+                        mContext,
+                        0,
+                        mSendIntent,
+                        PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_MUTABLE_UNAUDITED);
+        mDeliveredIntent =
+                PendingIntent.getBroadcast(
+                        mContext,
+                        0,
+                        mDeliveryIntent,
+                        PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_MUTABLE_UNAUDITED);
     }
 
     /**
-     * Returns the number of parts sent in the message. If Multi-part SMS is not supported,
-     * returns 0.
+     * Returns the number of parts sent in the message. If Multi-part SMS is not supported, returns
+     * 0.
      */
-    private int sendMultipartTextMessageIfSupported(String mccmnc, boolean addMessageId) {
+    private int sendMultipartTextMessageIfSupported(
+            String mccmnc, String text, boolean addMessageId) {
         int numPartsSent = 0;
         if (!CarrierCapability.UNSUPPORT_MULTIPART_SMS_MESSAGES.contains(mccmnc)) {
             init();
-            ArrayList<String> parts = divideMessage(LONG_TEXT);
+            ArrayList<String> parts = divideMessage(text);
             numPartsSent = parts.size();
             ArrayList<PendingIntent> sentIntents = new ArrayList<PendingIntent>();
             ArrayList<PendingIntent> deliveryIntents = new ArrayList<PendingIntent>();
@@ -934,7 +1339,7 @@ public class SmsManagerTest {
 
     @Test
     public void testGetDefault() {
-        assertNotNull(getSmsManager());
+        assertNotNull("Default SmsManager is null", getSmsManager());
     }
 
     @Test
@@ -1123,6 +1528,7 @@ public class SmsManagerTest {
 
     @Test
     @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS_API})
+    @EnsureHasNoDeviceOwner
     public void testGetSmsOtpTrustedAppIds_systemApps() throws Exception {
         Set<String> trustedAppIds =
                 callWithShellPermissionIdentity(
@@ -1139,14 +1545,12 @@ public class SmsManagerTest {
 
     @Test
     @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS_API})
+    @EnsureHasNoDeviceOwner
     public void testGetSmsOtpTrustedAppIds_receiveSensitiveHoldingApps() throws Exception {
         // Running the call with RECEIVE_SENSITIVE_NOTIFICATIONS, this uid should be trusted
         Set<String> newTrustedAppIds =
-                callWithShellPermissionIdentity(
+                callWithTrustedSmsReadPermissions(
                         () -> SmsManager.getSmsOtpTrustedPackages(mContext, null),
-                        READ_PRIVILEGED_PHONE_STATE,
-                        MANAGE_COMPANION_DEVICES,
-                        MANAGE_ROLE_HOLDERS,
                         RECEIVE_SENSITIVE_NOTIFICATIONS);
         assertTrue(
                 "Expected permission holding package "
@@ -1157,6 +1561,7 @@ public class SmsManagerTest {
 
     @Test
     @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS_API})
+    @EnsureHasNoDeviceOwner
     public void testGetSmsOtpTrustedAppIds_cdmAssociation() throws Exception {
         try {
             associateCdm();
@@ -1172,8 +1577,12 @@ public class SmsManagerTest {
     }
 
     @Test
+    @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS_API})
+    @EnsureHasNoDeviceOwner
     public void testGetSmsOtpTrustedAppIds_carrierPrivilegedAppTrusted() throws Exception {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
         CarrierPrivilegeUtils.withCarrierPrivileges(
                 getContext(),
                 SubscriptionManager.getDefaultSubscriptionId(),
@@ -1188,9 +1597,10 @@ public class SmsManagerTest {
     }
 
     @Test
-    @SuppressLint("MissingPermission")
+    @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS_API})
+    @EnsureHasNoDeviceOwner
     public void testGetSmsOtpTrustedAppIds_rolesTrusted() throws Exception {
-        for (String roleName : SMS_OTP_READING_ROLES) {
+        for (String roleName : sSmsOtpReadingRoles) {
             List<String> oldRoleHolders =
                     callWithShellPermissionIdentity(
                             () ->
@@ -1215,6 +1625,27 @@ public class SmsManagerTest {
 
     @Test
     @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS_API})
+    @EnsureHasNoDeviceOwner
+    public void testGetSmsOtpTrustedAppIds_appWithReadOtpSmsTrusted() throws Exception {
+        try {
+            setReadSmsOtpAppOp(AppOpsManager.MODE_ALLOWED);
+            Set<String> newTrustedAppIds =
+                    callWithTrustedSmsReadPermissions(
+                            () -> SmsManager.getSmsOtpTrustedPackages(mContext, null));
+            assertTrue(
+                    "Expected app with "
+                            + AppOpsManager.OPSTR_READ_OTP_SMS
+                            + " app op to be in trusted list",
+                    newTrustedAppIds.contains(mSelfPackageName));
+
+        } finally {
+            setReadSmsOtpAppOp(AppOpsManager.MODE_DEFAULT);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS_API})
+    @EnsureHasNoDeviceOwner
     public void testGetSmsOtpTrustedAppIds_standardAppNotIncluded() throws Exception {
         Set<String> trustedAppIds =
                 callWithTrustedSmsReadPermissions(
@@ -1226,6 +1657,7 @@ public class SmsManagerTest {
 
     @Test
     @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS_API})
+    @EnsureHasNoDeviceOwner
     public void testIsAppTrustedForSmsOtp_systemApps() throws Exception {
         List<PackageInfo> systemPkgs =
                 callWithShellPermissionIdentity(
@@ -1242,21 +1674,32 @@ public class SmsManagerTest {
 
     @Test
     @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS_API})
+    @EnsureHasNoDeviceOwner
     public void testIsAppTrustedForSmsOtp_receiveSensitiveHoldingApps() throws Exception {
         assertTrue(
                 "Expected permission holding app to be trusted",
-                callWithShellPermissionIdentity(
+                callWithTrustedSmsReadPermissions(
                         () ->
                                 SmsManager.isAppTrustedForSmsOtp(
                                         mContext, mSelfPackageName, mSelfUid),
-                        READ_PRIVILEGED_PHONE_STATE,
-                        MANAGE_COMPANION_DEVICES,
-                        MANAGE_ROLE_HOLDERS,
                         RECEIVE_SENSITIVE_NOTIFICATIONS));
     }
 
     @Test
     @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS_API})
+    @EnsureHasDeviceOwner
+    public void testIsAppTrustedForSmsOtp_trueIfDeviceManaged() throws Exception {
+        assertTrue(
+                "Expected isAppTrustedForSmsOtp to be true when device is managed",
+                callWithTrustedSmsReadPermissions(
+                        () ->
+                                SmsManager.isAppTrustedForSmsOtp(
+                                        mContext, mSelfPackageName, mSelfUid)));
+    }
+
+    @Test
+    @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS_API})
+    @EnsureHasNoDeviceOwner
     public void testIsAppTrustedForSmsOtp_cdmAssociation() throws Exception {
         try {
             associateCdm();
@@ -1272,8 +1715,12 @@ public class SmsManagerTest {
     }
 
     @Test
+    @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS_API})
+    @EnsureHasNoDeviceOwner
     public void testIsAppTrustedForSmsOtp_carrierPrivilegedAppTrusted() throws Exception {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
         CarrierPrivilegeUtils.withCarrierPrivileges(
                 getContext(),
                 SubscriptionManager.getDefaultSubscriptionId(),
@@ -1288,9 +1735,10 @@ public class SmsManagerTest {
     }
 
     @Test
-    @SuppressLint("MissingPermission")
+    @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS_API})
+    @EnsureHasNoDeviceOwner
     public void testIsAppTrustedForSmsOtp_rolesTrusted() throws Exception {
-        for (String roleName : SMS_OTP_READING_ROLES) {
+        for (String roleName : sSmsOtpReadingRoles) {
             List<String> oldRoleHolders =
                     callWithShellPermissionIdentity(
                             () ->
@@ -1315,6 +1763,27 @@ public class SmsManagerTest {
 
     @Test
     @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS_API})
+    @EnsureHasNoDeviceOwner
+    public void testIsAppTrustedForSmsOtp_appWithReadOtpSmsTrusted() throws Exception {
+        try {
+            setReadSmsOtpAppOp(AppOpsManager.MODE_ALLOWED);
+            assertTrue(
+                    "Expected app with "
+                            + AppOpsManager.OPSTR_READ_OTP_SMS
+                            + " app op to be trusted",
+                    callWithTrustedSmsReadPermissions(
+                            () ->
+                                    SmsManager.isAppTrustedForSmsOtp(
+                                            mContext, mSelfPackageName, mSelfUid)));
+
+        } finally {
+            setReadSmsOtpAppOp(AppOpsManager.MODE_DEFAULT);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled({FLAG_REDACT_OTP_SMS_API})
+    @EnsureHasNoDeviceOwner
     public void testIsAppTrustedForSmsOtp_standardAppNotTrusted() throws Exception {
         assertFalse(
                 "Expected a standard app to be untrusted",
@@ -1442,12 +1911,19 @@ public class SmsManagerTest {
                     }
                 }
                 mReceivedDataSms = true;
-                mReceivedText=sb.toString();
+                mReceivedText = sb.toString();
             }
             if (mAction.equals(Telephony.Sms.Intents.SMS_RECEIVED_ACTION)) {
                 sMessageId = intent.getLongExtra("messageId", 0L);
             }
-            Log.i(TAG, "onReceive " + intent.getAction() + ", mAction " + mAction);
+            Log.i(
+                    TAG,
+                    "onReceive "
+                            + intent.getAction()
+                            + ", mAction "
+                            + mAction
+                            + ", mCalls "
+                            + mCalls);
             if (intent.getAction().equals(mAction)) {
                 synchronized (mLock) {
                     mCalls += 1;
@@ -1473,11 +1949,45 @@ public class SmsManagerTest {
                     if (waitTime > 0) {
                         mLock.wait(waitTime);
                     } else {
-                        return false;  // timed out
+                        return false; // timed out
                     }
                 }
-                return true;  // success
+                return true; // success
             }
+        }
+    }
+
+    private static class MessageUpgradeBroadcastReceiver extends BroadcastReceiver {
+        private CountDownLatch mLatch = new CountDownLatch(1);
+        private final String mAction;
+        private final AtomicInteger mUpgradeStatus = new AtomicInteger(-1);
+
+        MessageUpgradeBroadcastReceiver(String action) {
+            mAction = action;
+        }
+
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            String action = intent.getAction();
+            if (mAction.equals(action)) {
+                int status = intent.getIntExtra(EXTRA_UPGRADE_STATUS, -1);
+                Log.i(TAG, "onReceive: " + action + ", status: " + status);
+                mUpgradeStatus.set(status);
+                mLatch.countDown();
+            }
+        }
+
+        private boolean waitForUpgrade(long timeoutMs) {
+            try {
+                return mLatch.await(timeoutMs, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException e) {
+                Log.e(TAG, "Interrupted while waiting for upgrade", e);
+                return false;
+            }
+        }
+
+        private void reset() {
+            mLatch = new CountDownLatch(1);
         }
     }
 
@@ -1498,35 +2008,51 @@ public class SmsManagerTest {
     }
 
     private void associateCdm() {
-        runShellCommand(
-                "cmd companiondevice associate %s %s 00:00:00:00:00:AA",
-                Process.myUserHandle().getIdentifier(), mContext.getPackageName());
+        if (android.companion.Flags.cmdOptions()) {
+            runShellCommand(
+                    "cmd companiondevice associate %s %s --mac-address 00:00:00:00:00:AA",
+                    Process.myUserHandle().getIdentifier(), mContext.getPackageName());
+        } else {
+            runShellCommand(
+                    "cmd companiondevice associate %s %s 00:00:00:00:00:AA",
+                    Process.myUserHandle().getIdentifier(), mContext.getPackageName());
+        }
     }
 
     private void disassociateCdm() {
-        runShellCommand(
-                "cmd companiondevice disassociate %s %s 00:00:00:00:00:AA",
-                Process.myUserHandle().getIdentifier(), mContext.getPackageName());
+        if (android.companion.Flags.cmdOptions()) {
+            runShellCommand(
+                    "cmd companiondevice disassociate %s %s --mac-address 00:00:00:00:00:AA",
+                    Process.myUserHandle().getIdentifier(), mContext.getPackageName());
+        } else {
+            runShellCommand(
+                    "cmd companiondevice disassociate %s %s 00:00:00:00:00:AA",
+                    Process.myUserHandle().getIdentifier(), mContext.getPackageName());
+        }
     }
 
     @SuppressLint("MissingPermission")
     private void addRoleHolder(String roleName, String packageName) throws Exception {
-        CountDownLatch latch = new CountDownLatch(1);
+        CompletableFuture<Boolean> future = new CompletableFuture<>();
+        runWithShellPermissionIdentity(() ->
+            mRoleManager.addRoleHolderAsUser(
+                roleName,
+                packageName,
+                0,
+                android.os.Process.myUserHandle(),
+                getContext().getMainExecutor(),
+                success -> future.complete(success)));
+        boolean success = future.get();
+        assertTrue("Failed to set role " + roleName + " to " + packageName, success);
+    }
+
+    private void setReadSmsOtpAppOp(int mode) {
         runWithShellPermissionIdentity(
-                () ->
-                        mRoleManager.addRoleHolderAsUser(
-                                roleName,
-                                packageName,
-                                0,
-                                android.os.Process.myUserHandle(),
-                                getContext().getMainExecutor(),
-                                success -> {
-                                    assertTrue(
-                                            "Failed to set role " + roleName + " to " + packageName,
-                                            success);
-                                    latch.countDown();
-                                }));
-        latch.await();
+                () -> mAppOpsManager.setUidMode(AppOpsManager.OP_READ_OTP_SMS, mSelfUid, mode));
+        int newMode =
+                mAppOpsManager.checkOpNoThrow(
+                        AppOpsManager.OPSTR_READ_OTP_SMS, mSelfUid, mSelfPackageName);
+        assertEquals("Expected mode to be " + mode + ", was " + newMode, mode, newMode);
     }
 
     @SuppressLint("MissingPermission")
@@ -1552,12 +2078,42 @@ public class SmsManagerTest {
         latch.await();
     }
 
-    private <T> T callWithTrustedSmsReadPermissions(@NonNull Callable<T> callable)
-            throws Exception {
-        return callWithShellPermissionIdentity(
-                callable,
-                READ_PRIVILEGED_PHONE_STATE,
-                MANAGE_COMPANION_DEVICES,
-                MANAGE_ROLE_HOLDERS);
+    private <T> T callWithTrustedSmsReadPermissions(
+            @NonNull Callable<T> callable, String... additionalPermissions) throws Exception {
+        List<String> permissions = new ArrayList<>();
+        permissions.addAll(TRUSTED_SMS_PERMISSIONS);
+        permissions.addAll(Arrays.asList(additionalPermissions));
+        return callWithShellPermissionIdentity(callable, permissions.toArray(new String[0]));
+    }
+
+    @Test
+    public void testCreateAppSpecificSmsToken_nullIntent() {
+        if (!mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING)) {
+            return;
+        }
+        SmsManager smsManager = mContext.getSystemService(SmsManager.class);
+        assertNotNull("smsManager cannot be null", smsManager);
+        try {
+            smsManager.createAppSpecificSmsToken(null);
+            fail("Expected NullPointerException for null intent in createAppSpecificSmsToken");
+        } catch (NullPointerException expected) {
+            // Pass
+        }
+    }
+
+    @Test
+    public void testCreateAppSpecificSmsTokenWithPackageInfo_nullIntent() {
+        if (!mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING)) {
+            return;
+        }
+        SmsManager smsManager = mContext.getSystemService(SmsManager.class);
+        assertNotNull("smsManager cannot be null", smsManager);
+        try {
+            smsManager.createAppSpecificSmsTokenWithPackageInfo("prefix", null);
+            fail("Expected NullPointerException for null intent in "
+                    + "createAppSpecificSmsTokenWithPackageInfo");
+        } catch (NullPointerException expected) {
+            // Pass
+        }
     }
 }

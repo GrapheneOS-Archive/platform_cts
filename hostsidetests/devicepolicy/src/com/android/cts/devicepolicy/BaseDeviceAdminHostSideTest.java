@@ -55,7 +55,7 @@ public abstract class BaseDeviceAdminHostSideTest extends BaseDevicePolicyTest {
     public void setUp() throws Exception {
         super.setUp();
 
-        mUserId = getMainUser();
+        mUserId = getInitialCurrentUserId();
 
         installAppAsUser(getDeviceAdminApkFileName(), mUserId);
         setDeviceAdmin(getAdminReceiverComponent(), mUserId);

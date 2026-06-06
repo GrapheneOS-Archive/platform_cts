@@ -86,6 +86,9 @@ android.service.autofill.CompositeUserData
 android.service.autofill.CustomDescription
 android.service.autofill.InternalTransformation
 android.service.autofill.UserData
+android.service.personalcontext.hint.PublishedContextHint
+android.service.personalcontext.hint.PublishedContextHintWrapper
+android.service.personalcontext.hint.HintFilter
 android.service.voice.AlwaysOnHotwordDetector.EventPayload.Builder
 android.telephony.TelephonyManager
 android.text.MeasuredParagraph
@@ -101,3 +104,7 @@ android.widget.inline.InlineContentView
 android.widget.inline.InlineContentView.SurfacePackageUpdater
 android.window.WindowInfosListenerForTest
 com.android.server.devicepolicy.MostRecent<V>
+android.text.Layout
+android.companion.virtual.VirtualDeviceParams.Builder
+android.service.personalcontext.refiner.HintFilter
+android.view.inspector.InspectableProperty

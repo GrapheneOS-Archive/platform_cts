@@ -28,7 +28,6 @@ import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
 import android.content.Intent;
-import android.graphics.Bitmap;
 import android.inputmethodservice.InputMethodService;
 import android.inputmethodservice.cts.DeviceEvent;
 import android.inputmethodservice.cts.common.DeviceEventConstants.DeviceEventType;
@@ -40,13 +39,9 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
-import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-
-import java.util.function.Consumer;
 
 /**
  * Base class to create test {@link InputMethodService}.
@@ -84,7 +79,7 @@ public abstract class CtsBaseInputMethod extends InputMethodService implements I
         mImeCommandReceiver.register(this /* ime */);
     }
 
-    protected View createInputViewInternal(Watermark watermark) {
+    protected View createInputViewInternal() {
         final FrameLayout layout = new FrameLayout(this);
         layout.setForegroundGravity(Gravity.CENTER);
 
@@ -96,11 +91,6 @@ public abstract class CtsBaseInputMethod extends InputMethodService implements I
         textView.setBackgroundColor(0xffffaa99);
         layout.addView(textView);
 
-        final ImageView imageView = new ImageView(this);
-        final Bitmap bitmap = watermark.toBitmap();
-        imageView.setImageBitmap(bitmap);
-        layout.addView(imageView, new FrameLayout.LayoutParams(
-                bitmap.getWidth(), bitmap.getHeight(), Gravity.CENTER));
         return layout;
     }
 
@@ -216,30 +206,8 @@ public abstract class CtsBaseInputMethod extends InputMethodService implements I
     //
 
     @Override
-    public void commandCommitText(CharSequence text, int newCursorPosition) {
-        executeOnInputConnection(ic -> {
-            // TODO: Log the return value of {@link InputConnection#commitText(CharSequence,int)}.
-            ic.commitText(text, newCursorPosition);
-        });
-    }
-
-    @Override
     public void commandSwitchInputMethod(String imeId) {
         switchInputMethod(imeId);
-    }
-
-    @Override
-    public void commandRequestHideSelf(int flags) {
-        requestHideSelf(flags);
-    }
-
-    private void executeOnInputConnection(Consumer<InputConnection> consumer) {
-        final InputConnection ic = getCurrentInputConnection();
-        // TODO: Check and log whether {@code ic} is null or equals to
-        // {@link #getCurrentInputBindin().getConnection()}.
-        if (ic != null) {
-            consumer.accept(ic);
-        }
     }
 
     private void sendEvent(DeviceEventType type, Object... args) {

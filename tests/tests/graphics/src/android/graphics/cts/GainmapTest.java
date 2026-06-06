@@ -50,8 +50,10 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.graphics.hwui.flags.Flags;
 
-import junitparams.JUnitParamsRunner;
-import junitparams.Parameters;
+import com.google.common.collect.ImmutableList;
+import com.google.testing.junit.testparameterinjector.TestParameter;
+import com.google.testing.junit.testparameterinjector.TestParameterInjector;
+import com.google.testing.junit.testparameterinjector.TestParameterValuesProvider;
 
 import org.junit.Assert;
 import org.junit.BeforeClass;
@@ -65,7 +67,7 @@ import java.io.InputStream;
 import java.util.function.Function;
 
 @SmallTest
-@RunWith(JUnitParamsRunner.class)
+@RunWith(TestParameterInjector.class)
 @DisabledOnRavenwood(blockedBy = Gainmap.class)
 public class GainmapTest {
     private static final float EPSILON = 0.002f;
@@ -286,68 +288,70 @@ public class GainmapTest {
 
     }
 
-    interface DecoderVariation {
+    enum DecoderVariation {
+        IMAGE_DECODER_SW((id) -> ImageDecoder.decodeBitmap(
+                ImageDecoder.createSource(sContext.getResources(), id),
+                (decoder, info, source) -> decoder.setAllocator(
+                        ImageDecoder.ALLOCATOR_SOFTWARE))),
+        IMAGE_DECODER_HW((id) -> ImageDecoder.decodeBitmap(
+                ImageDecoder.createSource(sContext.getResources(), id))),
+        IMAGE_DECODER_SAMPLE_2((id) -> ImageDecoder.decodeBitmap(
+                ImageDecoder.createSource(sContext.getResources(), id),
+                (decoder, info, source) -> decoder.setTargetSampleSize(2))),
+        BITMAP_FACTORY_SW((id) -> BitmapFactory.decodeResource(sContext.getResources(), id)),
+        BITMAP_FACTORY_HW((id) -> {
+            final BitmapFactory.Options hardwareOptions = new BitmapFactory.Options();
+            hardwareOptions.inPreferredConfig = Bitmap.Config.HARDWARE;
+            return BitmapFactory.decodeResource(sContext.getResources(), id, hardwareOptions);
+        });
+
+        private final DecoderVariationInterface mDecoder;
+
+        DecoderVariation(DecoderVariationInterface decoder) {
+            mDecoder = decoder;
+        }
+
+        public Bitmap decode(int id) throws Exception {
+            return mDecoder.decode(id);
+        }
+    }
+
+    interface DecoderVariationInterface {
         Bitmap decode(int id) throws Exception;
     }
 
-    static DecoderVariation[] getGainmapDecodeVariations() {
-        final BitmapFactory.Options hardwareOptions = new BitmapFactory.Options();
-        hardwareOptions.inPreferredConfig = Bitmap.Config.HARDWARE;
-        DecoderVariation[] callables = new DecoderVariation[] {
-                (id) -> ImageDecoder.decodeBitmap(
-                        ImageDecoder.createSource(sContext.getResources(), id),
-                        (decoder, info, source) -> decoder.setAllocator(
-                                ImageDecoder.ALLOCATOR_SOFTWARE)),
-
-                (id) -> ImageDecoder.decodeBitmap(
-                        ImageDecoder.createSource(sContext.getResources(), id)),
-
-                (id) -> ImageDecoder.decodeBitmap(
-                        ImageDecoder.createSource(sContext.getResources(), id),
-                        (decoder, info, source) -> decoder.setTargetSampleSize(2)),
-
-                (id) -> BitmapFactory.decodeResource(sContext.getResources(), id),
-
-                (id) -> BitmapFactory.decodeResource(sContext.getResources(), id,
-                        hardwareOptions),
-        };
-        return callables;
-    }
-
-    static CompressFormat[] getCompressFormats() {
-        return new CompressFormat[] {
-                CompressFormat.JPEG,
-                CompressFormat.PNG,
-        };
+    public static final class CompressFormatProvider extends TestParameterValuesProvider {
+        @Override
+        public ImmutableList<CompressFormat> provideValues(Context context) {
+            return ImmutableList.of(CompressFormat.JPEG, CompressFormat.PNG);
+        }
     }
 
     @Test
-    @Parameters(method = "getGainmapDecodeVariations")
-    public void testDecodeGainmap(DecoderVariation provider) throws Exception {
+    public void testDecodeGainmap(@TestParameter DecoderVariation provider) throws Exception {
         checkGainmap(provider.decode(R.raw.gainmap));
     }
 
     @Test
-    @Parameters(method = "getGainmapDecodeVariations")
-    public void testDecodeFountainGainmap(DecoderVariation provider) throws Exception {
+    public void testDecodeFountainGainmap(@TestParameter DecoderVariation provider)
+            throws Exception {
         checkFountainGainmap(provider.decode(R.raw.fountain_night));
     }
 
     @Test
-    @Parameters(method = "getGainmapDecodeVariations")
-    public void testDecodeIsoJpegGainmap(DecoderVariation provider) throws Exception {
+    public void testDecodeIsoJpegGainmap(@TestParameter DecoderVariation provider)
+            throws Exception {
         checkIsoGainmap(provider.decode(R.raw.gainmap_iso21496_1), false);
     }
 
     @Test
-    @Parameters(method = "getGainmapDecodeVariations")
-    public void testDecodeIsoPngGainmap(DecoderVariation provider) throws Exception {
+    public void testDecodeIsoPngGainmap(@TestParameter DecoderVariation provider) throws Exception {
         checkIsoGainmap(provider.decode(R.raw.png_gainmap), true);
     }
 
     @Test
-    @Parameters(method = "getGainmapDecodeVariations")
-    public void testDecodeInvalidPngGainmaps(DecoderVariation provider) throws Exception {
+    public void testDecodeInvalidPngGainmaps(@TestParameter DecoderVariation provider)
+            throws Exception {
         checkInvalidGaimap(provider.decode(R.raw.gainmap_no_gdat));
         checkInvalidGaimap(provider.decode(R.raw.gainmap_gdat_no_gmap));
     }
@@ -503,7 +507,6 @@ public class GainmapTest {
         assertBitmapQuadColor(gainmap, Color.RED, Color.GREEN, Color.BLUE, Color.BLACK, threshold);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_RESAMPLE_GAINMAP_REGIONS)
     @Test
     public void testDecodeGainmapBitmapRegionDecoderWithInSampleSizeDoesNotInset()
             throws Exception {
@@ -678,9 +681,10 @@ public class GainmapTest {
         }
     }
 
-    @Parameters(method = "getCompressFormats")
     @Test
-    public void testCompress8888(CompressFormat format) throws Exception {
+    public void testCompress8888(
+            @TestParameter(valuesProvider = CompressFormatProvider.class) CompressFormat format)
+            throws Exception {
         ByteArrayOutputStream stream = new ByteArrayOutputStream();
         assertTrue(sScalingRed8888.compress(format, 100, stream));
         byte[] data = stream.toByteArray();
@@ -701,9 +705,10 @@ public class GainmapTest {
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_ISO_GAINMAP_APIS)
-    @Parameters(method = "getCompressFormats")
     @Test
-    public void testISOCompress8888(CompressFormat format) throws Exception {
+    public void testISOCompress8888(
+            @TestParameter(valuesProvider = CompressFormatProvider.class) CompressFormat format)
+            throws Exception {
         ByteArrayOutputStream stream = new ByteArrayOutputStream();
         assertTrue(sScalingRedHLG8888.compress(format, 100, stream));
         byte[] data = stream.toByteArray();
@@ -726,9 +731,10 @@ public class GainmapTest {
         }
     }
 
-    @Parameters(method = "getCompressFormats")
     @Test
-    public void testCompressA8ByImageDecoder(CompressFormat format) throws Exception {
+    public void testCompressA8ByImageDecoder(
+            @TestParameter(valuesProvider = CompressFormatProvider.class) CompressFormat format)
+            throws Exception {
         ByteArrayOutputStream stream = new ByteArrayOutputStream();
         assertTrue(sScalingRedA8.compress(format, 100, stream));
         byte[] data = stream.toByteArray();
@@ -748,7 +754,6 @@ public class GainmapTest {
         }
     }
 
-    @Parameters(method = "getCompressFormats")
     @Test
     @Ignore("Skip it until BitmapRegionDecoder have Alpha8 gainmap support")
     public void testCompressA8ByBitmapRegionDecoder() throws Exception {
@@ -769,9 +774,10 @@ public class GainmapTest {
         }
     }
 
-    @Parameters(method = "getCompressFormats")
     @Test
-    public void testCompressA8ByBitmapFactory(CompressFormat format) throws Exception {
+    public void testCompressA8ByBitmapFactory(
+            @TestParameter(valuesProvider = CompressFormatProvider.class) CompressFormat format)
+            throws Exception {
         ByteArrayOutputStream stream = new ByteArrayOutputStream();
         assertTrue(sScalingRedA8.compress(format, 100, stream));
         byte[] data = stream.toByteArray();

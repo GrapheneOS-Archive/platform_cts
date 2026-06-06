@@ -19,10 +19,13 @@ package android.mediav2.cts;
 import static android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatYUVP010;
 import static android.media.codec.Flags.FLAG_NULL_OUTPUT_SURFACE;
 import static android.media.codec.Flags.apvSupport;
+import static android.media.codec.Flags.vvcSupport;
+import static android.mediav2.cts.DolbyVisionDecoderParamPreparer.getDvTestParams;
 
 import static com.android.media.extractor.flags.Flags.extractorMp4EnableApv;
+import static com.android.media.extractor.flags.Flags.extractorMp4EnableVvc;
 
-import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -38,6 +41,8 @@ import android.mediav2.common.cts.OutputManager;
 import android.os.Build;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 import android.util.Pair;
 import android.view.Surface;
@@ -50,6 +55,7 @@ import com.android.compatibility.common.util.ApiTest;
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -111,6 +117,9 @@ public class CodecDecoderDetachedSurfaceTest extends CodecDecoderTestBase {
         mBurstLength = burstLength;
     }
 
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     @Parameterized.Parameters(name = "{index}_{0}_{1}_{3}")
     public static Collection<Object[]> input() {
         final boolean isEncoder = false;
@@ -140,11 +149,21 @@ public class CodecDecoderDetachedSurfaceTest extends CodecDecoderTestBase {
                     {MediaFormat.MIMETYPE_VIDEO_AV1, "cosmat_520x390_24fps_768kbps_av1_10bit.mkv"},
             }));
         }
-        if (IS_AT_LEAST_B && apvSupport() && extractorMp4EnableApv()) {
-            args.addAll(Arrays.asList(new Object[][] {
+        if (IS_AT_LEAST_B) {
+            if (apvSupport() && extractorMp4EnableApv()) {
+                args.addAll(Arrays.asList(new Object[][] {
                     {MediaFormat.MIMETYPE_VIDEO_APV, "pattern_640x480_30fps_16mbps_apv_10bit.mp4"},
-            }));
+                }));
+            }
         }
+        if (IS_AFTER_B) {
+            if (vvcSupport() && extractorMp4EnableVvc()) {
+                args.addAll(Arrays.asList(new Object[][] {
+                    {MediaFormat.MIMETYPE_VIDEO_VVC, "bbb_640x360_600kbps_24fps_vvc.mp4"},
+                }));
+            }
+        }
+        args.addAll(getDvTestParams(CodecDecoderDetachedSurfaceTest.class));
         for (Object[] arg : args) {
             for (int burstLength : BURST_LENGTHS) {
                 Object[] testArgs = new Object[arg.length + 1];
@@ -182,9 +201,9 @@ public class CodecDecoderDetachedSurfaceTest extends CodecDecoderTestBase {
     public void tearDown() {
         mSurfaces.clear();
         for (ImageSurface imgSurface : mImageSurfaces) {
-            assertFalse("All buffers are accounted for, but image surface indicates that"
-                            + " some frames were dropped. \n" + mTestConfig + mTestEnv,
-                    imgSurface.hasQueueOverflowed());
+            assertEquals("All buffers are accounted for, but image surface indicates that"
+                             + " some images are yet unprocessed. \n" + mTestConfig + mTestEnv,
+                    0, imgSurface.getAvailableImageCount());
             imgSurface.release();
         }
         mImageSurfaces.clear();
@@ -274,16 +293,17 @@ public class CodecDecoderDetachedSurfaceTest extends CodecDecoderTestBase {
         boolean hasImage;
         int framesReceived = 0;
         do {
+            hasImage = false;
             try (Image image = mImageSurfaces.get(surfaceId).getImage(WAIT_FOR_IMAGE_TIMEOUT_MS)) {
                 onFrameReceived(new ImageSurface.ImageAndAttributes(image, surfaceId));
                 if (image != null) {
                     hasImage = true;
                     framesReceived++;
-                } else {
-                    hasImage = false;
                 }
             } catch (InterruptedException e) {
                 throw new RuntimeException(e);
+            } finally {
+                if (hasImage) mImageSurfaces.get(surfaceId).pop();
             }
         } while (hasImage && framesReceived < targetFrames);
     }
@@ -371,8 +391,7 @@ public class CodecDecoderDetachedSurfaceTest extends CodecDecoderTestBase {
      * This is continued till end of sequence. The test checks if the number of frames rendered
      * to each surface at the end of session is as expected.
      */
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM, codeName =
-            "VanillaIceCream")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @RequiresFlagsEnabled(FLAG_NULL_OUTPUT_SURFACE)
     @ApiTest(apis = {"android.media.MediaCodecInfo.CodecCapabilities#FEATURE_DetachedSurface",
             "android.media.MediaCodec#detachOutputSurface",
@@ -435,8 +454,7 @@ public class CodecDecoderDetachedSurfaceTest extends CodecDecoderTestBase {
      * detachOutputSurface() must work as documented. Additionally, after detaching output
      * surface, the application releases the surface and expects normal decode functionality.
      */
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM, codeName =
-            "VanillaIceCream")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @RequiresFlagsEnabled(FLAG_NULL_OUTPUT_SURFACE)
     @ApiTest(apis = {"android.media.MediaCodecInfo.CodecCapabilities#FEATURE_DetachedSurface",
             "android.media.MediaCodec#CONFIGURE_FLAG_DETACHED_SURFACE"})

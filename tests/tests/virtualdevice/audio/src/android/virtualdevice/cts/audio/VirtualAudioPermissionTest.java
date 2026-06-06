@@ -44,6 +44,7 @@ import android.app.Activity;
 import android.companion.virtual.VirtualDeviceManager.VirtualDevice;
 import android.companion.virtual.VirtualDeviceParams;
 import android.companion.virtual.audio.VirtualAudioDevice;
+import android.companion.virtualdevice.flags.Flags;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -60,15 +61,19 @@ import android.media.audiopolicy.AudioMixingRule;
 import android.media.audiopolicy.AudioPolicy;
 import android.os.Bundle;
 import android.os.RemoteCallback;
-import android.os.SystemClock;
 import android.os.UserHandle;
 import android.permission.PermissionManager;
 import android.platform.test.annotations.AppModeFull;
+import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.view.Display;
+import android.virtualdevice.cts.common.AudioInjector;
 import android.virtualdevice.cts.common.VirtualDeviceRule;
 
+import androidx.test.platform.app.InstrumentationRegistry;
+
 import com.android.compatibility.common.util.FeatureUtil;
+import com.android.media.mediatestutils.PermissionUpdateBarrierRule;
 
 import junitparams.JUnitParamsRunner;
 import junitparams.Parameters;
@@ -76,7 +81,6 @@ import junitparams.naming.TestCaseName;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -97,16 +101,20 @@ import java.util.concurrent.TimeoutException;
 @RunWith(JUnitParamsRunner.class)
 @AppModeFull(reason = "VirtualDeviceManager cannot be accessed by instant apps")
 public class VirtualAudioPermissionTest {
-
-    private static final int AUDIO_PERMISSIONS_PROPAGATION_TIME_MS = 80;
     private static final long ACTIVITY_RESULT_RECEIVER_TIMEOUT_MILLIS =
             TimeUnit.SECONDS.toMillis(5);
     private static final long AUDIO_DEVICES_INITIALIZED_TIMEOUT_MILLIS =
             TimeUnit.SECONDS.toMillis(3);
 
-    @Rule
-    public VirtualDeviceRule mVirtualDeviceRule = VirtualDeviceRule.withAdditionalPermissions(
-            MODIFY_AUDIO_ROUTING, GRANT_RUNTIME_PERMISSIONS, REVOKE_RUNTIME_PERMISSIONS);
+    @Rule(order = 1)
+    public VirtualDeviceRule mVirtualDeviceRule =
+            VirtualDeviceRule.withAdditionalPermissions(
+                    MODIFY_AUDIO_ROUTING, GRANT_RUNTIME_PERMISSIONS, REVOKE_RUNTIME_PERMISSIONS);
+
+    @Rule(order = 2)
+    public final PermissionUpdateBarrierRule mBarrierRule =
+            new PermissionUpdateBarrierRule(
+                    InstrumentationRegistry.getInstrumentation().getContext());
 
     @Mock
     VirtualAudioDevice.AudioConfigurationChangeCallback mAudioConfigurationChangeCallback;
@@ -149,10 +157,6 @@ public class VirtualAudioPermissionTest {
         }
     }
 
-    @RequiresFlagsEnabled({
-            android.media.audiopolicy.Flags.FLAG_RECORD_AUDIO_DEVICE_AWARE_PERMISSION,
-            android.permission.flags.Flags.FLAG_DEVICE_AWARE_PERMISSION_APIS_ENABLED,
-            android.permission.flags.Flags.FLAG_DEVICE_AWARE_PERMISSIONS_ENABLED})
     @Test
     public void audioInjection_defaultDevice_works() {
         PermissionActivity permissionActivity = launchPermissionActivity(Display.DEFAULT_DISPLAY);
@@ -161,12 +165,10 @@ public class VirtualAudioPermissionTest {
         permissionActivity.recordAudio();
     }
 
-    @RequiresFlagsEnabled({
-            android.media.audiopolicy.Flags.FLAG_RECORD_AUDIO_DEVICE_AWARE_PERMISSION,
-            android.permission.flags.Flags.FLAG_DEVICE_AWARE_PERMISSION_APIS_ENABLED,
-            android.permission.flags.Flags.FLAG_DEVICE_AWARE_PERMISSIONS_ENABLED})
     @Test
-    public void audioInjection_virtualDevice_permissionNotGranted() throws Exception {
+    @RequiresFlagsDisabled(Flags.FLAG_VIRTUAL_DEVICE_OWNER_SELF_PERMISSIONS)
+    public void audioInjection_virtualDevice_permissionNotGranted_withoutOwnerSelfPermissions()
+            throws Exception {
         setupVirtualDevice(VirtualDeviceParams.DEVICE_POLICY_CUSTOM);
         setupVirtualAudioDevice();
         PermissionActivity permissionActivity = launchPermissionActivity(mVirtualDisplayId);
@@ -176,10 +178,19 @@ public class VirtualAudioPermissionTest {
         assertThrows(IllegalStateException.class, permissionActivity::recordAudio);
     }
 
-    @RequiresFlagsEnabled({
-            android.media.audiopolicy.Flags.FLAG_RECORD_AUDIO_DEVICE_AWARE_PERMISSION,
-            android.permission.flags.Flags.FLAG_DEVICE_AWARE_PERMISSION_APIS_ENABLED,
-            android.permission.flags.Flags.FLAG_DEVICE_AWARE_PERMISSIONS_ENABLED})
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_DEVICE_OWNER_SELF_PERMISSIONS)
+    public void audioInjection_virtualDevice_permissionGranted_withOwnerSelfPermissions()
+            throws Exception {
+        setupVirtualDevice(VirtualDeviceParams.DEVICE_POLICY_CUSTOM);
+        setupVirtualAudioDevice();
+        PermissionActivity permissionActivity = launchPermissionActivity(mVirtualDisplayId);
+
+        assertThat(permissionActivity.checkSelfPermission(RECORD_AUDIO))
+                .isEqualTo(PackageManager.PERMISSION_GRANTED);
+        permissionActivity.recordAudio();
+    }
+
     @Test
     public void audioInjection_virtualDeviceWithMicrophone_permissionGranted() throws Exception {
         setupVirtualDevice(VirtualDeviceParams.DEVICE_POLICY_CUSTOM);
@@ -193,10 +204,6 @@ public class VirtualAudioPermissionTest {
         permissionActivity.recordAudio();
     }
 
-    @RequiresFlagsEnabled({
-            android.media.audiopolicy.Flags.FLAG_RECORD_AUDIO_DEVICE_AWARE_PERMISSION,
-            android.permission.flags.Flags.FLAG_DEVICE_AWARE_PERMISSION_APIS_ENABLED,
-            android.permission.flags.Flags.FLAG_DEVICE_AWARE_PERMISSIONS_ENABLED})
     @Test
     public void audioInjection_virtualDeviceWithoutMicrophone_permissionGrantedOnlyOnDefaultDevice() {
         // The POLICY_TYPE_AUDIO for the VirtualDevice is set to DEVICE_POLICY_DEFAULT.
@@ -213,28 +220,42 @@ public class VirtualAudioPermissionTest {
         permissionActivity.recordAudio();
     }
 
-    @RequiresFlagsEnabled({
-            android.media.audiopolicy.Flags.FLAG_RECORD_AUDIO_DEVICE_AWARE_PERMISSION,
-            android.permission.flags.Flags.FLAG_DEVICE_AWARE_PERMISSION_APIS_ENABLED,
-            android.permission.flags.Flags.FLAG_DEVICE_AWARE_PERMISSIONS_ENABLED})
     @Test
-    public void audioInjection_virtualDeviceWithManualAudioPolicy_permissionGrantedOnlyOnDefaultDevice() {
+    public void audioInjection_virtualDeviceWithDefaultAudioPolicy_permissionOnBothDevices() {
         // Automotive has its own audio policies that don't play well with the VDM-created ones.
         assumeFalse(FeatureUtil.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE));
 
         // The POLICY_TYPE_AUDIO for the VirtualDevice is set to DEVICE_POLICY_DEFAULT.
-        // Thus device-awareness for the RECORD_AUDIO permission is disabled and falls back to the
-        // default device.
+        // The device aware RECORD_AUDIO permission falls back to the default device permission for
+        // both the default and virtual devices.
         setupVirtualDevice(VirtualDeviceParams.DEVICE_POLICY_DEFAULT);
         PermissionActivity permissionActivity = launchPermissionActivity(Display.DEFAULT_DISPLAY);
         setupAudioPolicy(permissionActivity.getAttributionSource().getUid());
-
-        // TODO: b/383048413 - use PermissionUpdateBarrierRule
-        // Account for the intentional delay until the audio permissions are propagated
-        SystemClock.sleep(AUDIO_PERMISSIONS_PROPAGATION_TIME_MS);
-
         assertThat(permissionActivity.checkSelfPermission(RECORD_AUDIO))
                 .isEqualTo(PackageManager.PERMISSION_GRANTED);
+
+        permissionActivity = launchPermissionActivity(mVirtualDisplayId);
+        assertThat(permissionActivity.checkSelfPermission(RECORD_AUDIO))
+                .isEqualTo(PackageManager.PERMISSION_GRANTED);
+        permissionActivity.recordAudio();
+    }
+
+    @Test
+    @RequiresFlagsDisabled(Flags.FLAG_VIRTUAL_DEVICE_OWNER_SELF_PERMISSIONS)
+    public void audioInjection_virtualDeviceWithCustomAudioPolicy_permissionOnlyOnDefaultDevice() {
+        // Automotive has its own audio policies that don't play well with the VDM-created ones.
+        assumeFalse(FeatureUtil.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE));
+
+        // The POLICY_TYPE_AUDIO for the VirtualDevice is set to DEVICE_POLICY_CUSTOM.
+        // The device aware RECORD_AUDIO permission is granted by default on the default device
+        // (by test runner) and not on the virtual device.
+        setupVirtualDevice(VirtualDeviceParams.DEVICE_POLICY_CUSTOM);
+        PermissionActivity permissionActivity = launchPermissionActivity(Display.DEFAULT_DISPLAY);
+        setupAudioPolicy(permissionActivity.getAttributionSource().getUid());
+        assertThat(permissionActivity.checkSelfPermission(RECORD_AUDIO))
+                .isEqualTo(PackageManager.PERMISSION_GRANTED);
+
+        // virtual device aware permission check
         permissionActivity = launchPermissionActivity(mVirtualDisplayId);
         assertThat(permissionActivity.checkSelfPermission(RECORD_AUDIO))
                 .isEqualTo(PackageManager.PERMISSION_DENIED);
@@ -246,11 +267,6 @@ public class VirtualAudioPermissionTest {
         permissionActivity.recordAudio();
     }
 
-    @RequiresFlagsEnabled({
-            android.media.audiopolicy.Flags.FLAG_RECORD_AUDIO_DEVICE_AWARE_PERMISSION,
-            android.permission.flags.Flags.FLAG_DEVICE_AWARE_PERMISSION_APIS_ENABLED,
-            android.permission.flags.Flags.FLAG_DEVICE_AWARE_PERMISSIONS_ENABLED
-    })
     @Parameters(method = "allPermissionCombinations")
     @Test
     @TestCaseName("customAudioPolicy_localPermission_{0}_remotePermission_{1}_runningLocally_{2}")
@@ -271,11 +287,6 @@ public class VirtualAudioPermissionTest {
                 /* useService= */ false);
     }
 
-    @RequiresFlagsEnabled({
-            android.media.audiopolicy.Flags.FLAG_RECORD_AUDIO_DEVICE_AWARE_PERMISSION,
-            android.permission.flags.Flags.FLAG_DEVICE_AWARE_PERMISSION_APIS_ENABLED,
-            android.permission.flags.Flags.FLAG_DEVICE_AWARE_PERMISSIONS_ENABLED
-    })
     @Parameters(method = "allPermissionCombinations")
     @Test
     @TestCaseName("defaultAudioPolicy_localPermission_{0}_remotePermission_{1}_runningLocally_{2}")
@@ -298,12 +309,6 @@ public class VirtualAudioPermissionTest {
                 /* useService= */ false);
     }
 
-    @Ignore("b/402139346") // TODO - enable after 25Q2 release
-    @RequiresFlagsEnabled({
-            android.media.audiopolicy.Flags.FLAG_RECORD_AUDIO_DEVICE_AWARE_PERMISSION,
-            android.permission.flags.Flags.FLAG_DEVICE_AWARE_PERMISSION_APIS_ENABLED,
-            android.permission.flags.Flags.FLAG_DEVICE_AWARE_PERMISSIONS_ENABLED
-    })
     @Parameters(method = "allPermissionCombinations")
     @Test
     @TestCaseName("recordAudioService_localPermission_{0}_remotePermission_{1}_runningLocally_{2}")

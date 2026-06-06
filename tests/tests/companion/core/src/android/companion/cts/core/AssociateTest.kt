@@ -16,9 +16,14 @@
 
 package android.companion.cts.core
 
+import android.Manifest.permission.REQUEST_COMPANION_SELF_MANAGED
 import android.companion.AssociationRequest
+import android.companion.AssociationRequest.DEVICE_PROFILE_COMPUTER
+import android.companion.AssociationRequest.PERMISSION_GROUP_NEARBY
 import android.companion.CompanionDeviceManager.FLAG_CALL_METADATA
+import android.companion.CompanionDeviceManager.FLAG_UNIVERSAL_CLIPBOARD
 import android.companion.DeviceId
+import android.companion.Flags
 import android.companion.cts.common.CUSTOM_ID_A
 import android.companion.cts.common.CUSTOM_ID_B
 import android.companion.cts.common.CUSTOM_ID_INVALID
@@ -28,14 +33,20 @@ import android.companion.cts.common.RecordingCallback
 import android.companion.cts.common.RecordingCallback.OnAssociationPending
 import android.companion.cts.common.SIMPLE_EXECUTOR
 import android.companion.cts.common.getAssociationForPackage
+import android.content.pm.PackageManager
 import android.net.MacAddress
 import android.platform.test.annotations.AppModeFull
+import android.platform.test.annotations.RequiresFlagsEnabled
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.compatibility.common.util.FeatureUtil
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import org.junit.Assume.assumeFalse
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -49,6 +60,9 @@ import org.junit.runner.RunWith
 @AppModeFull(reason = "CompanionDeviceManager APIs are not available to the instant apps.")
 @RunWith(AndroidJUnit4::class)
 class AssociateTest : CoreTestBase() {
+    @get:Rule
+    val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
+
     @Test
     fun test_associate() {
         assumeFalse(FeatureUtil.isWatch())
@@ -86,6 +100,50 @@ class AssociateTest : CoreTestBase() {
         cdm.disableSystemDataSyncForTypes(associations[0].id, FLAG_CALL_METADATA)
         associations = cdm.myAssociations
         assertEquals(0, associations[0].systemDataSyncFlags and FLAG_CALL_METADATA)
+    }
+
+    @Test
+    fun test_systemDataSyncForTypes_requiresPermissionForRestrictedTypes() = with(targetApp) {
+        associate(MAC_ADDRESS_A)
+
+        fun association() = cdm.myAssociations[0]
+
+        // Attempts to interact with restricted flags without the
+        // REQUEST_COMPANION_SELF_MANAGED permission should lead to a
+        // SecurityException being thrown.
+        assertFailsWith(SecurityException::class) {
+            cdm.enableSystemDataSyncForTypes(association().id, FLAG_UNIVERSAL_CLIPBOARD)
+        }
+        assertEquals(
+            0,
+            association().systemDataSyncFlags and FLAG_UNIVERSAL_CLIPBOARD
+        )
+
+        // Same call with the REQUEST_COMPANION_SELF_MANAGED permissions should succeed.
+        withShellPermissionIdentity(REQUEST_COMPANION_SELF_MANAGED) {
+            cdm.enableSystemDataSyncForTypes(association().id, FLAG_UNIVERSAL_CLIPBOARD)
+        }
+        assertEquals(
+            FLAG_UNIVERSAL_CLIPBOARD,
+            association().systemDataSyncFlags and FLAG_UNIVERSAL_CLIPBOARD
+        )
+
+        // Repeat for disabling the restricted flag.
+        assertFailsWith(SecurityException::class) {
+            cdm.disableSystemDataSyncForTypes(association().id, FLAG_UNIVERSAL_CLIPBOARD)
+        }
+        assertEquals(
+            FLAG_UNIVERSAL_CLIPBOARD,
+            association().systemDataSyncFlags and FLAG_UNIVERSAL_CLIPBOARD
+        )
+
+        withShellPermissionIdentity(REQUEST_COMPANION_SELF_MANAGED) {
+            cdm.disableSystemDataSyncForTypes(association().id, FLAG_UNIVERSAL_CLIPBOARD)
+        }
+        assertEquals(
+            0,
+            association().systemDataSyncFlags and FLAG_UNIVERSAL_CLIPBOARD
+        )
     }
 
     @Test
@@ -220,6 +278,102 @@ class AssociateTest : CoreTestBase() {
             expected = MAC_ADDRESS_A,
             actual = deviceIdC.macAddress
         )
+    }
+
+    @Test
+    fun test_associate_profileNull_grantsExtraPermission() = with (testApp) {
+        withShellPermissionIdentity {
+            nearbyPerms.forEach { p ->
+                uiAutomation.revokeRuntimePermission(packageName, p)
+            }
+        }
+
+        nearbyPerms.forEach { p ->
+            assertEquals(
+                PackageManager.PERMISSION_DENIED,
+                pm.checkPermission(p, packageName)
+            )
+        }
+
+        associate(MAC_ADDRESS_A, permissions = PERMISSION_GROUP_NEARBY)
+
+        nearbyPerms.forEach { p ->
+            assertEquals(
+                PackageManager.PERMISSION_GRANTED,
+                pm.checkPermission(p, packageName)
+            )
+        }
+    }
+
+    @Test
+    fun test_associate_profileNotNull_doesNotGrantsExtraPermission() = with (testApp) {
+        withShellPermissionIdentity {
+            nearbyPerms.forEach { p ->
+                uiAutomation.revokeRuntimePermission(packageName, p)
+            }
+        }
+
+        nearbyPerms.forEach { p ->
+            assertEquals(
+                PackageManager.PERMISSION_DENIED,
+                pm.checkPermission(p, packageName)
+            )
+        }
+
+        associate(MAC_ADDRESS_A, DEVICE_PROFILE_COMPUTER, PERMISSION_GROUP_NEARBY)
+
+        nearbyPerms.forEach { p ->
+            assertEquals(
+                PackageManager.PERMISSION_DENIED,
+                pm.checkPermission(p, packageName)
+            )
+        }
+    }
+
+    @Test
+    fun test_disassociate_profileNull_revokesExtraPermission() = with(testApp) {
+        associate(MAC_ADDRESS_A, permissions = PERMISSION_GROUP_NEARBY)
+
+        nearbyPerms.forEach { p ->
+            assertEquals(
+                PackageManager.PERMISSION_GRANTED,
+                pm.checkPermission(p, packageName)
+            )
+        }
+
+        associate(MAC_ADDRESS_B, permissions = PERMISSION_GROUP_NEARBY)
+
+        disassociate(MAC_ADDRESS_A)
+
+        nearbyPerms.forEach { p ->
+            assertEquals(
+                PackageManager.PERMISSION_GRANTED,
+                pm.checkPermission(p, packageName)
+            )
+        }
+
+        disassociate(MAC_ADDRESS_B)
+
+        nearbyPerms.forEach { p ->
+            assertEquals(
+                PackageManager.PERMISSION_DENIED,
+                pm.checkPermission(p, packageName)
+            )
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_AI_AGENT)
+    fun test_associate_support_ai_agent() = with(targetApp) {
+        associate(MAC_ADDRESS_A)
+        var associations = cdm.myAssociations
+        assertFalse(associations[0].isRemoteAiAgentSupported)
+
+        disassociate(MAC_ADDRESS_A)
+
+        associate(MAC_ADDRESS_A, isRemoteAiAgentSupported = true)
+        associations = cdm.myAssociations
+        assertTrue(associations[0].isRemoteAiAgentSupported)
     }
 
     private fun createDeviceId(id: String?, macAddress: MacAddress?): DeviceId {

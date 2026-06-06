@@ -20,13 +20,18 @@ import static android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420F
 import static android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420PackedPlanar;
 import static android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar;
 import static android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar;
+import static android.media.audio.Flags.iamfDefinitionsApi;
 import static android.media.codec.Flags.apvSupport;
+import static android.media.codec.Flags.vvcSupport;
 import static android.media.tv.flags.Flags.FLAG_APPLY_PICTURE_PROFILES;
 import static android.media.tv.flags.Flags.FLAG_MEDIA_QUALITY_FW;
 import static android.mediav2.common.cts.CodecTestBase.SupportClass.CODEC_ALL;
 import static android.mediav2.common.cts.CodecTestBase.SupportClass.CODEC_OPTIONAL;
+import static android.mediav2.cts.DolbyVisionDecoderParamPreparer.getDvTestParams;
 
 import static com.android.media.extractor.flags.Flags.extractorMp4EnableApv;
+import static com.android.media.extractor.flags.Flags.extractorMp4EnableIamf;
+import static com.android.media.extractor.flags.Flags.extractorMp4EnableVvc;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -45,6 +50,8 @@ import android.mediav2.common.cts.OutputManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 import android.view.Surface;
 
@@ -54,10 +61,12 @@ import androidx.test.filters.SmallTest;
 
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CddTest;
+import com.android.compatibility.common.util.MediaUtils;
 import com.android.compatibility.common.util.Preconditions;
 
 import org.junit.Assume;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -116,6 +125,9 @@ public class CodecDecoderTest extends CodecDecoderTestBase {
     static {
         System.loadLibrary("ctsmediav2codecdec_jni");
     }
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     public CodecDecoderTest(String decoder, String mediaType, String testFile, String refFile,
             float rmsError, long refCRC, SupportClass supportRequirements, String allTestParams) {
@@ -223,13 +235,19 @@ public class CodecDecoderTest extends CodecDecoderTestBase {
                         4122701060L, CODEC_ALL},
                 {MediaFormat.MIMETYPE_VIDEO_AV1, "bbb_340x280_768kbps_30fps_av1.mp4", null, -1.0f,
                         400672933L, CODEC_ALL},
-                {MediaFormat.MIMETYPE_AUDIO_AC3, "audio/ac3_510_48kHz_256.mp4", null, -1.0f, -1L,
-                        CODEC_OPTIONAL},
-                {MediaFormat.MIMETYPE_AUDIO_AC4, "audio/ac4_510_48kHz_256.mp4", null, -1.0f, -1L,
-                        CODEC_OPTIONAL},
-                {MediaFormat.MIMETYPE_AUDIO_EAC3, "audio/eac3_510_48kHz_256.mp4", null, -1.0f, -1L,
-                        CODEC_OPTIONAL},
         }));
+
+        if (BOARD_SDK_IS_AT_LEAST_202604) {
+            exhaustiveArgsList.addAll(Arrays.asList(new Object[][]{
+                    {MediaFormat.MIMETYPE_AUDIO_AC3, "audio/ac3_510_48kHz_256.mp4", null, -1.0f,
+                            -1L, CODEC_OPTIONAL},
+                    {MediaFormat.MIMETYPE_AUDIO_AC4, "audio/ac4_510_48kHz_256.mp4", null, -1.0f,
+                            -1L, CODEC_OPTIONAL},
+                    {MediaFormat.MIMETYPE_AUDIO_EAC3, "audio/eac3_510_48kHz_256.mp4", null, -1.0f,
+                            -1L, CODEC_OPTIONAL},
+            }));
+        }
+
         // Framework P010 support added with android T.
         // These codecs are not required to support P010, but if they advertise support,
         // we are going to test it.
@@ -252,12 +270,41 @@ public class CodecDecoderTest extends CodecDecoderTestBase {
                             null, -1.0f, 1021109556L, CODEC_ALL},
             }));
         }
-        if (IS_AT_LEAST_B && apvSupport() && extractorMp4EnableApv()) {
-            exhaustiveArgsList.addAll(Arrays.asList(new Object[][] {
+        if (IS_AT_LEAST_B) {
+            if (apvSupport() && extractorMp4EnableApv()) {
+                exhaustiveArgsList.addAll(Arrays.asList(new Object[][] {
                     {MediaFormat.MIMETYPE_VIDEO_APV, "pattern_640x480_30fps_16mbps_apv_10bit.mp4",
                             null, -1.0f, -1L, CODEC_OPTIONAL},
-            }));
+                }));
+            }
         }
+        // iamf
+        if (IS_AT_LEAST_C) {
+            boolean isRequired = MediaUtils.isIamfRequired();
+            exhaustiveArgsList.add(new Object[] {MediaFormat.MIMETYPE_AUDIO_IAMF,
+                    "audio/7_1_4_Opus_no_video.mp4", null, -1.0f, -1L,
+                    isRequired ? CODEC_ALL : CODEC_OPTIONAL});
+        } else if (IS_B) {
+            if (iamfDefinitionsApi() && extractorMp4EnableIamf()) {
+                exhaustiveArgsList.add(new Object[] {MediaFormat.MIMETYPE_AUDIO_IAMF,
+                        "audio/7_1_4_Opus_no_video.mp4", null, -1.0f, -1L,
+                        CODEC_OPTIONAL});
+            }
+        }
+        if (IS_AFTER_B) {
+            if (vvcSupport() && extractorMp4EnableVvc()) {
+                exhaustiveArgsList.addAll(Arrays.asList(new Object[][]{
+                    {MediaFormat.MIMETYPE_VIDEO_VVC,
+                            "bbb_640x360_600kbps_24fps_vvc.mp4", null, -1.0f, 1846548890L,
+                            CODEC_OPTIONAL},
+                    {MediaFormat.MIMETYPE_VIDEO_VVC,
+                            "bbb_640x360_600kbps_24fps_vvc_10bit.mp4", null, -1.0f, 3202511735L,
+                            CODEC_OPTIONAL},
+                }));
+            }
+        }
+
+        exhaustiveArgsList.addAll(getDvTestParams(CodecDecoderTest.class));
         return prepareParamList(exhaustiveArgsList, isEncoder, needAudio, needVideo, true);
     }
 
@@ -795,7 +842,7 @@ public class CodecDecoderTest extends CodecDecoderTestBase {
      * Test setting PictureProfile instance as a parameter using MediaCodec.setParameter().
      */
     /*
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
     @RequiresFlagsEnabled({FLAG_APPLY_PICTURE_PROFILES, FLAG_MEDIA_QUALITY_FW})
     @ApiTest(apis = {"android.media.MediaFormat#KEY_PICTURE_PROFILE_INSTANCE"})
     @Test

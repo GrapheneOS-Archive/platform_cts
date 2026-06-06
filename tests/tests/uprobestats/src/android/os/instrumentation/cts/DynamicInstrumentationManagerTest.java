@@ -19,18 +19,27 @@ import static android.Manifest.permission.DYNAMIC_INSTRUMENTATION;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.junit.Assume.assumeTrue;
+
+import android.annotation.SuppressLint;
+import android.content.ComponentName;
 import android.os.Build;
 import android.os.Process;
+import android.platform.test.annotations.RequiresFlagsDisabled;
+import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.service.uprobestats.DynamicInstrumentationManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.SdkSuppress;
 
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
+import com.android.compatibility.common.util.CpuFeatures;
 
 import org.junit.ClassRule;
 import org.junit.Rule;
@@ -40,6 +49,7 @@ import org.junit.rules.TestRule;
 import org.junit.runner.RunWith;
 
 @RunWith(BedsteadJUnit4.class)
+@SuppressLint("MissingCheckFlagsRule") // TODO: b/463342925 - remove once fixed
 public class DynamicInstrumentationManagerTest {
     private static final String SYSTEM_SERVER = "system_server";
     private static final String FQCN_IN_ART_PROFILE =
@@ -102,11 +112,24 @@ public class DynamicInstrumentationManagerTest {
     @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
     @EnsureHasPermission(DYNAMIC_INSTRUMENTATION)
+    @RequiresFlagsDisabled(com.android.art.rw.flags.Flags.FLAG_DYNAMIC_INSTRUMENTATION_METHOD_ENTRY_HOOK)
     public void jitCompiled_null() {
         OffsetsWithStatusCode result = getOffsetsWithStatusCode(
                 FQCN_NOT_IN_ART_PROFILE, METHOD_NOT_IN_ART_PROFILE, PARAMS_NOT_IN_ART_PROFILE);
         assertThat(result.statusCode).isEqualTo(0);
         assertThat(result.offsets).isNull();
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
+    @EnsureHasPermission(DYNAMIC_INSTRUMENTATION)
+    @RequiresFlagsEnabled(com.android.art.rw.flags.Flags.FLAG_DYNAMIC_INSTRUMENTATION_METHOD_ENTRY_HOOK)
+    public void jitCompiled() {
+        assumeTrue(CpuFeatures.isArm64Cpu() && !CpuFeatures.isNativeBridgedCpu());
+        OffsetsWithStatusCode result = getOffsetsWithStatusCode(
+                FQCN_NOT_IN_ART_PROFILE, METHOD_NOT_IN_ART_PROFILE, PARAMS_NOT_IN_ART_PROFILE);
+        assertThat(result.statusCode).isEqualTo(0);
+        assertThat(result.offsets).isNotNull();
     }
 
     @Test
@@ -136,6 +159,25 @@ public class DynamicInstrumentationManagerTest {
         OffsetsWithStatusCode result = getOffsetsWithStatusCode("", "", new String[]{});
         assertThat(result.statusCode).isEqualTo(-3);
         assertThat(result.offsets).isNull();
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
+    @EnsureHasPermission(DYNAMIC_INSTRUMENTATION)
+    public void setDynamicInstrumentationEventConsumer() {
+        DynamicInstrumentationManager dynamicInstrumentationManager =
+                InstrumentationRegistry.getInstrumentation()
+                        .getContext()
+                        .getSystemService(DynamicInstrumentationManager.class);
+        try {
+            ComponentName original = ComponentName.createRelative("package", "class");
+            dynamicInstrumentationManager.setDynamicInstrumentationEventConsumer(original);
+            ComponentName result =
+                    dynamicInstrumentationManager.getDynamicInstrumentationEventConsumer();
+            assertThat(result).isEqualTo(original);
+        } finally {
+            dynamicInstrumentationManager.setDynamicInstrumentationEventConsumer(null);
+        }
     }
 
     private static OffsetsWithStatusCode getOffsetsWithStatusCode(String fqcn, String methodName,

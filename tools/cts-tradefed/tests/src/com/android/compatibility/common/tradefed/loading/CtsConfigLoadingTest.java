@@ -87,7 +87,7 @@ public class CtsConfigLoadingTest {
                             "mocking",
                             "networking",
                             "neuralnetworks",
-                            "nfc",
+                            "npumanager",
                             "packagemanager",
                             "permissions",
                             "print",
@@ -97,11 +97,11 @@ public class CtsConfigLoadingTest {
                             "systems",
                             "sysui",
                             "telecom",
-                            "threadnetwork",
                             "tv",
                             "uitoolkit",
                             "uwb",
                             "vr",
+                            "webapp",
                             "webview",
                             "wifi"));
     private static final Set<String> KNOWN_MISC_MODULES =

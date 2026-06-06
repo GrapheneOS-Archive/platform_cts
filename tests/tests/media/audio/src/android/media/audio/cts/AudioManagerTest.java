@@ -42,6 +42,7 @@ import static android.media.AudioManager.VIBRATE_SETTING_ON;
 import static android.media.AudioManager.VIBRATE_SETTING_ONLY_SILENT;
 import static android.media.AudioManager.VIBRATE_TYPE_NOTIFICATION;
 import static android.media.AudioManager.VIBRATE_TYPE_RINGER;
+import static android.media.AudioTrack.WRITE_NON_BLOCKING;
 import static android.media.audio.Flags.FLAG_SCO_MANAGED_BY_AUDIO;
 import static android.media.audio.cts.AudioTestUtil.resetVolumeIndex;
 import static android.media.audio.cts.AudioVolumeTestRule.INIT_VOL;
@@ -52,6 +53,7 @@ import static android.provider.Settings.System.SOUND_EFFECTS_ENABLED;
 
 import static com.android.media.mediatestutils.TestUtils.getFutureForIntent;
 import static com.android.media.mediatestutils.TestUtils.getFutureForListener;
+import static com.android.systemui.shared.Flags.notificationSoundEnabledPreference;
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
@@ -87,23 +89,28 @@ import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
 import android.media.AudioHalVersionInfo;
 import android.media.AudioManager;
+import android.media.AudioManager.AudioPlaybackCallback;
 import android.media.AudioMixerAttributes;
+import android.media.AudioPlaybackConfiguration;
 import android.media.AudioProfile;
 import android.media.AudioTrack;
 import android.media.BluetoothProfileConnectionInfo;
+import android.media.IVolumeController;
 import android.media.MediaPlayer;
 import android.media.MediaRecorder;
 import android.media.MicrophoneInfo;
 import android.media.audio.Flags;
 import android.media.audiopolicy.AudioProductStrategy;
 import android.media.audiopolicy.AudioVolumeGroup;
+import android.media.cts.AudioHelper;
 import android.media.cts.Utils;
 import android.os.Build;
+import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.SystemClock;
 import android.os.Vibrator;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.AppModeSdkSandbox;
+import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -122,6 +129,7 @@ import com.android.compatibility.common.util.ApiLevelUtil;
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.FrameworkSpecificTest;
 import com.android.compatibility.common.util.MediaUtils;
+import com.android.compatibility.common.util.PropertyUtil;
 import com.android.compatibility.common.util.SettingsStateKeeperRule;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.UserHelper;
@@ -147,6 +155,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
@@ -157,15 +166,18 @@ import java.util.stream.IntStream;
 @FrameworkSpecificTest
 @AppModeFull(reason = "Waiting for volume/zen mode changes requires receiving intents. " +
         "Several API calls require MODIFY_AUDIO_SETTINGS.")
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 @RunWith(AndroidJUnit4.class)
 public class AudioManagerTest {
     private static final String TAG = "AudioManagerTest";
+    private static final String CONFIG_SHOW_NOTIFICATION_SOUND_PREFERENCE =
+            "config_showNotificationSoundPreference";
 
     private static final int MP3_TO_PLAY = R.raw.testmp3; // ~ 5 second mp3
-    private static final long POLL_TIME_PLAY_MUSIC = 2000;
-    private static final long TIME_TO_PLAY = 2000;
-    private static final long TIME_TO_WAIT_CALLBACK_MS = 1000;
+    private static final int TOLERANCE_FACTOR = AudioHelper.isRelaxedTimingDevice() ? 5 : 1;
+    private static final int SOFT_TOLERANCE_FACTOR = AudioHelper.isRelaxedTimingDevice() ? 2 : 1;
+    private static final long POLL_TIME_PLAY_MUSIC = 2000 * TOLERANCE_FACTOR;
+    private static final long TIME_TO_PLAY = 2000 * SOFT_TOLERANCE_FACTOR;
+    private static final long TIME_TO_WAIT_CALLBACK_MS = 1000 * TOLERANCE_FACTOR;
     private static final String APPOPS_OP_STR = "android:write_settings";
     private static final Set<Integer> ALL_KNOWN_ENCAPSULATION_TYPES = Set.of(
             AudioProfile.AUDIO_ENCAPSULATION_TYPE_IEC61937,
@@ -204,9 +216,11 @@ public class AudioManagerTest {
     private boolean mHasVibrator;
     private boolean mUseFixedVolume;
     private boolean mIsTelevision;
+    private boolean mIsWatch;
     private boolean mIsSingleVolume;
     private boolean mSkipRingerTests;
     private boolean mSkipAutoVolumeTests = false;
+    private boolean mSkipAssistantDealiasedTests = false;
     // From N onwards, ringer mode adjustments that toggle DND are not allowed unless
     // package has DND access. Many tests in this package toggle DND access in order
     // to get device out of the DND state for the test to proceed correctly.
@@ -247,7 +261,7 @@ public class AudioManagerTest {
     public void setUp() throws Exception {
         mContext = getInstrumentation().getContext();
         Utils.enableAppOps(mContext.getPackageName(), APPOPS_OP_STR, getInstrumentation());
-        mAudioManager = (AudioManager) mContext.getSystemService(Context.AUDIO_SERVICE);
+        mAudioManager = mContext.getSystemService(AudioManager.class);
         Vibrator vibrator = (Vibrator) mContext.getSystemService(Context.VIBRATOR_SERVICE);
         mNm = (NotificationManager) mContext.getSystemService(Context.NOTIFICATION_SERVICE);
         mAppsBypassingDnd = NotificationManager.getService().areChannelsBypassingDnd();
@@ -255,11 +269,17 @@ public class AudioManagerTest {
         mUseFixedVolume = mContext.getResources().getBoolean(
                 Resources.getSystem().getIdentifier("config_useFixedVolume", "bool", "android"));
         PackageManager packageManager = mContext.getPackageManager();
-        mIsTelevision = packageManager != null
-                && (packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
-                        || packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION));
+        mIsTelevision =
+                packageManager != null
+                        && (packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+                                || packageManager.hasSystemFeature(
+                                        PackageManager.FEATURE_TELEVISION));
+        mIsWatch =
+                packageManager != null
+                        && packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH);
         mIsSingleVolume = mContext.getResources().getBoolean(
                 Resources.getSystem().getIdentifier("config_single_volume", "bool", "android"));
+
         mSkipRingerTests = mUseFixedVolume || mIsTelevision || mIsSingleVolume;
         if (mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)) {
             // setRingerMode is a no-op
@@ -267,6 +287,7 @@ public class AudioManagerTest {
             // volume SDK APIs are no-ops
             mSkipAutoVolumeTests = true;
         }
+        mSkipAssistantDealiasedTests = mSkipRingerTests || mIsWatch;
 
         mUserHelper = new UserHelper(mContext);
 
@@ -516,11 +537,13 @@ public class AudioManagerTest {
                 getInstrumentation()
                         .getUiAutomation()
                         .adoptShellPermissionIdentity(
-                                Manifest.permission.MODIFY_AUDIO_SETTINGS_PRIVILEGED);
+                                Manifest.permission.MODIFY_AUDIO_SETTINGS_PRIVILEGED,
+                                Manifest.permission.MANAGE_ASSISTANT_AUDIO);
                 mAudioManager.setMode(MODE_ASSISTANT_CONVERSATION);
 
                 assertEquals(MODE_ASSISTANT_CONVERSATION, mAudioManager.getMode());
             } finally {
+                mAudioManager.setMode(MODE_NORMAL);
                 getInstrumentation().getUiAutomation().dropShellPermissionIdentity();
             }
         }
@@ -753,16 +776,27 @@ public class AudioManagerTest {
         assertEquals(RINGER_MODE_NORMAL, mAudioManager.getRingerMode());
 
         mAudioManager.setRingerMode(RINGER_MODE_SILENT);
-        // AudioService#setRingerMode() has:
-        // if (isTelevision) return;
-        if (mSkipRingerTests) {
+
+        int showNotificationSoundPrefResId =
+                Resources.getSystem()
+                        .getIdentifier(
+                                CONFIG_SHOW_NOTIFICATION_SOUND_PREFERENCE, "bool", "android");
+        boolean showNotificationSoundPreferenceOverlay =
+                showNotificationSoundPrefResId > 0
+                        && mContext.getResources().getBoolean(showNotificationSoundPrefResId);
+        boolean showNotificationSoundPreference =
+                notificationSoundEnabledPreference() && showNotificationSoundPreferenceOverlay;
+
+        boolean bypassSkip = mIsSingleVolume && showNotificationSoundPreference;
+
+        if (mSkipRingerTests && !bypassSkip) {
             assertEquals(RINGER_MODE_NORMAL, mAudioManager.getRingerMode());
         } else {
             assertEquals(RINGER_MODE_SILENT, mAudioManager.getRingerMode());
         }
 
         mAudioManager.setRingerMode(RINGER_MODE_VIBRATE);
-        if (mSkipRingerTests) {
+        if (mSkipRingerTests && !bypassSkip) {
             assertEquals(RINGER_MODE_NORMAL, mAudioManager.getRingerMode());
         } else {
             assertEquals(mHasVibrator ? RINGER_MODE_VIBRATE : RINGER_MODE_SILENT,
@@ -1233,37 +1267,342 @@ public class AudioManagerTest {
                 "Setting accessibility vol requires perms");
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_ASSISTANT_VOLUME_CONTROL)
+    @RequiresFlagsEnabled({
+        Flags.FLAG_ASSISTANT_VOLUME_CONTROL,
+        com.android.media.audio.Flags.FLAG_STREAM_ASSISTANT_NOT_ALIASED_TO_MUSIC
+    })
+    @RequiresFlagsDisabled(Flags.FLAG_MANAGE_ASSISTANT_AUDIO_PERMISSION)
     @Test
-    public void testAssistantVolume() throws Exception {
+    public void testAssistantVolume_withModifyAudioSettings() throws Exception {
+        testAssistantVolume(
+                Manifest.permission.MODIFY_AUDIO_SETTINGS_PRIVILEGED,
+                Manifest.permission.MODIFY_AUDIO_ROUTING);
+    }
+
+    @RequiresFlagsEnabled({
+        Flags.FLAG_ASSISTANT_VOLUME_CONTROL,
+        Flags.FLAG_MANAGE_ASSISTANT_AUDIO_PERMISSION,
+        com.android.media.audio.Flags.FLAG_STREAM_ASSISTANT_NOT_ALIASED_TO_MUSIC
+    })
+    @CddTest(requirements = {"3.20.1/C-0-1"})
+    @Test
+    public void testAssistantVolume_withManageAssistantAudio() throws Exception {
+        testAssistantVolume(Manifest.permission.MANAGE_ASSISTANT_AUDIO);
+    }
+
+    private void testAssistantVolume(String... permissions) throws Exception {
+        assumeFalse("AudioManagerTest testAssistantVolume() skipped", mSkipAssistantDealiasedTests);
+
+        final int originalMode = mAudioManager.getMode();
+        try (PermissionContext ignored = TestApis.permissions().withPermission(permissions)) {
+            int originalAssistantVolume = mAudioManager.getStreamVolume(STREAM_ASSISTANT);
+            mAudioManager.setStreamVolume(
+                    STREAM_ASSISTANT, mAudioManager.getStreamMaxVolume(STREAM_ASSISTANT), 0);
+            setModeAndWaitForHandler(MODE_ASSISTANT_CONVERSATION);
+
+            assertCallChangesStreamVolume(
+                    () ->
+                            mAudioManager.adjustSuggestedStreamVolume(
+                                    ADJUST_LOWER, USE_DEFAULT_STREAM_TYPE, 0),
+                    STREAM_ASSISTANT,
+                    mAudioManager.getStreamVolume(STREAM_ASSISTANT)
+                            - getVolumeDelta(STREAM_ASSISTANT),
+                    "Adjusting default stream should change STREAM_ASSISTANT");
+
+            setModeAndWaitForHandler(originalMode);
+            mAudioManager.setStreamVolume(STREAM_ASSISTANT, originalAssistantVolume, 0);
+        } finally {
+            setModeAndWaitForHandler(originalMode);
+        }
+    }
+
+    @RequiresFlagsEnabled(com.android.media.audio.Flags.FLAG_STREAM_ASSISTANT_NOT_ALIASED_TO_MUSIC)
+    @CddTest(requirements = {"3.20.1/C-1-1"})
+    @Test
+    public void testDecoupledStreamAssistant() throws Exception {
         assumeFalse(
-                "AudioManagerTest testAssistantVolume() skipped: fixed volume", mUseFixedVolume);
+                "AudioManagerTest testDecoupledStreamAssistant() skipped",
+                mSkipAssistantDealiasedTests);
+
+        try (PermissionContext ignored =
+                TestApis.permissions()
+                        .withPermission(Manifest.permission.MODIFY_AUDIO_SETTINGS_PRIVILEGED)) {
+            assertTrue(
+                    "STREAM_ASSISTANT is not an independent stream type",
+                    mAudioManager.getIndependentStreamTypes().contains(STREAM_ASSISTANT));
+        }
+    }
+
+    @RequiresFlagsEnabled(com.android.media.audio.Flags.FLAG_STREAM_ASSISTANT_NOT_ALIASED_TO_MUSIC)
+    @CddTest(requirements = {"3.20.1/C-1-2"})
+    @Test
+    public void testUsageAssistant_controlledByStreamAssistant() throws Exception {
         assumeFalse(
-                "AudioManagerTest testAssistantVolume() skipping volume test on automotive",
-                mSkipAutoVolumeTests);
+                "AudioManagerTest testUsageAssistant_controlledByStreamAssistant() skipped",
+                mSkipAssistantDealiasedTests);
 
-        getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity(
-                        Manifest.permission.MODIFY_AUDIO_SETTINGS_PRIVILEGED,
-                        Manifest.permission.MODIFY_AUDIO_ROUTING);
-        int originalAssistantVolume = mAudioManager.getStreamVolume(STREAM_ASSISTANT);
-        mAudioManager.setStreamVolume(
-                STREAM_ASSISTANT, mAudioManager.getStreamMaxVolume(STREAM_ASSISTANT), 0);
-        mAudioManager.setMode(MODE_ASSISTANT_CONVERSATION);
+        assumeTrue(
+                "AudioManagerTest testUsageAssistant_controlledByStreamAssistant() skipped due to"
+                        + " VSR API level < 202604",
+                PropertyUtil.getVsrApiLevel() >= 202604);
 
-        assertCallChangesStreamVolume(
-                () ->
-                        mAudioManager.adjustSuggestedStreamVolume(
-                                ADJUST_LOWER, USE_DEFAULT_STREAM_TYPE, 0),
-                STREAM_ASSISTANT,
-                mAudioManager.getStreamVolume(STREAM_ASSISTANT) - getVolumeDelta(STREAM_ASSISTANT),
-                "Adjusting default stream should change STREAM_ASSISTANT");
+        assumeTrue(
+                "AudioManagerTest testUsageAssistant_controlledByStreamAssistant() skipped due to"
+                        + " assistant min volume != 0",
+                mAudioManager.getStreamMinVolume(AudioManager.STREAM_ASSISTANT) == 0);
 
-        mAudioManager.setMode(MODE_NORMAL);
+        try (PermissionContext ignored =
+                TestApis.permissions()
+                        .withPermission(
+                                Manifest.permission.MANAGE_ASSISTANT_AUDIO,
+                                Manifest.permission.MODIFY_AUDIO_ROUTING)) {
+            final int[] contentTypes =
+                    new int[] {
+                        AudioAttributes.CONTENT_TYPE_UNKNOWN,
+                        AudioAttributes.CONTENT_TYPE_SPEECH,
+                        AudioAttributes.CONTENT_TYPE_MUSIC,
+                        AudioAttributes.CONTENT_TYPE_MOVIE,
+                        AudioAttributes.CONTENT_TYPE_SONIFICATION
+                    };
+            final List<AudioTrack> tracks = new ArrayList<>();
+            final Set<Integer> mutedTracksId = new HashSet<>();
 
-        mAudioManager.setStreamVolume(STREAM_ASSISTANT, originalAssistantVolume, 0);
-        getInstrumentation().getUiAutomation().dropShellPermissionIdentity();
+            for (int contentType : contentTypes) {
+                int testId = mAudioManager.generateAudioSessionId();
+                mutedTracksId.add(testId);
+
+                AudioTrack track =
+                        new AudioTrack.Builder()
+                                .setAudioAttributes(
+                                        new AudioAttributes.Builder()
+                                                .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                                                .setContentType(contentType)
+                                                .setTestId(testId)
+                                                .build())
+                                .setAudioFormat(
+                                        new AudioFormat.Builder()
+                                                .setSampleRate(48000)
+                                                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                                                .build())
+                                .build();
+                tracks.add(track);
+            }
+
+            final CompletableFuture<Boolean> allMutedFuture = new CompletableFuture<>();
+            final AudioPlaybackCallback callback =
+                    new AudioPlaybackCallback() {
+                        @Override
+                        public synchronized void onPlaybackConfigChanged(
+                                List<AudioPlaybackConfiguration> configs) {
+                            for (AudioPlaybackConfiguration config : configs) {
+                                int id = (int) config.getAudioAttributes().getTestId();
+                                if (mutedTracksId.contains(id) && config.isMuted()) {
+                                    mutedTracksId.remove(id);
+                                }
+                            }
+                            if (mutedTracksId.isEmpty()) {
+                                allMutedFuture.complete(true);
+                            }
+                        }
+                    };
+
+            mAudioManager.registerAudioPlaybackCallback(
+                    callback, new Handler(android.os.Looper.getMainLooper()));
+
+            final boolean wasMuted = mAudioManager.isStreamMute(AudioManager.STREAM_ASSISTANT);
+            if (wasMuted) {
+                mAudioManager.adjustStreamVolume(
+                        AudioManager.STREAM_ASSISTANT, AudioManager.ADJUST_UNMUTE, 0);
+            }
+            try {
+                byte[] data = new byte[FUTURE_WAIT_SECS * 48000];
+
+                for (AudioTrack track : tracks) {
+                    track.play();
+                    // Write data to keep the track in the playback thread and trigger the mute
+                    // event
+                    track.write(data, 0, data.length, WRITE_NON_BLOCKING);
+                }
+
+                final Map<Integer, MuteStateTransition> muteAssistantTransition =
+                        Map.of(STREAM_ASSISTANT, new MuteStateTransition(false, true));
+                assertStreamMuteStateChange(
+                        () ->
+                                mAudioManager.adjustStreamVolume(
+                                        STREAM_ASSISTANT, AudioManager.ADJUST_MUTE, 0),
+                        muteAssistantTransition,
+                        "ASSISTANT should be muted");
+                assertTrue(
+                        "AudioPlaybackConfiguration should be muted by STREAM_ASSISTANT",
+                        allMutedFuture.get(FUTURE_WAIT_SECS, TimeUnit.SECONDS));
+            } finally {
+                mAudioManager.unregisterAudioPlaybackCallback(callback);
+                for (AudioTrack track : tracks) {
+                    track.stop();
+                    track.release();
+                }
+                mAudioManager.adjustStreamVolume(
+                        AudioManager.STREAM_ASSISTANT,
+                        wasMuted ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE,
+                        0);
+            }
+        }
+    }
+
+    @RequiresFlagsEnabled(com.android.media.audio.Flags.FLAG_STREAM_ASSISTANT_NOT_ALIASED_TO_MUSIC)
+    @CddTest(requirements = {"3.20.1/C-1-4"})
+    @Test
+    public void testStreamChangeInModeAssistant_noChangeOnStreamAssistant() throws Exception {
+        assumeFalse(
+                "AudioManagerTest testStreamChangeInModeAssistant_noChangeOnStreamAssistant() "
+                        + "skipped",
+                mSkipAssistantDealiasedTests);
+
+        final int originalMode = mAudioManager.getMode();
+        try (PermissionContext ignored =
+                TestApis.permissions()
+                        .withPermission(
+                                Manifest.permission.MANAGE_ASSISTANT_AUDIO,
+                                Manifest.permission.MODIFY_AUDIO_SETTINGS_PRIVILEGED)) {
+            setModeAndWaitForHandler(MODE_ASSISTANT_CONVERSATION);
+
+            try {
+                final int initialAssistantVol =
+                        mAudioManager.getStreamVolume(AudioManager.STREAM_ASSISTANT);
+                for (int stream : mAudioManager.getIndependentStreamTypes()) {
+                    if (stream == AudioManager.STREAM_ASSISTANT
+                            || stream == AudioManager.STREAM_BLUETOOTH_SCO) {
+                        continue;
+                    }
+
+                    final int maxVol = mAudioManager.getStreamMaxVolume(stream);
+                    final int minVol = mAudioManager.getStreamMinVolume(stream);
+                    final int currentVol = mAudioManager.getStreamVolume(stream);
+
+                    int targetVol = (currentVol == maxVol) ? Math.max(minVol, maxVol - 1) : maxVol;
+
+                    mAudioManager.setStreamVolume(stream, targetVol, 0);
+
+                    assertEquals(
+                            "Changing volume of stream "
+                                    + stream
+                                    + " should not affect STREAM_ASSISTANT in Assistant Mode",
+                            initialAssistantVol,
+                            mAudioManager.getStreamVolume(AudioManager.STREAM_ASSISTANT));
+                }
+            } finally {
+                setModeAndWaitForHandler(originalMode);
+            }
+        }
+    }
+
+    @RequiresFlagsEnabled(com.android.media.audio.Flags.FLAG_STREAM_ASSISTANT_NOT_ALIASED_TO_MUSIC)
+    @CddTest(requirements = {"3.20.1/C-1-5"})
+    @Test
+    public void testModeAssistantVolumeChange_triggersAssistantVolumeChange() throws Exception {
+        assumeFalse(
+                "AudioManagerTest testModeAssistantVolumeChange_triggersAssistantVolumeChange() "
+                        + "skipped",
+                mSkipAssistantDealiasedTests);
+
+        final int originalMode = mAudioManager.getMode();
+        try (PermissionContext ignored =
+                TestApis.permissions().withPermission(Manifest.permission.MANAGE_ASSISTANT_AUDIO)) {
+            setModeAndWaitForHandler(MODE_ASSISTANT_CONVERSATION);
+
+            try {
+                final int maxVol = mAudioManager.getStreamMaxVolume(AudioManager.STREAM_ASSISTANT);
+                final int currentVol = mAudioManager.getStreamVolume(AudioManager.STREAM_ASSISTANT);
+
+                // Determine direction to ensure we can change the volume
+                final int direction =
+                        (currentVol >= maxVol)
+                                ? AudioManager.ADJUST_LOWER
+                                : AudioManager.ADJUST_RAISE;
+                final int expectedVol =
+                        (direction == AudioManager.ADJUST_LOWER)
+                                ? currentVol - getVolumeDelta(currentVol)
+                                : currentVol + getVolumeDelta(currentVol);
+
+                assertCallChangesStreamVolume(
+                        () ->
+                                mAudioManager.adjustSuggestedStreamVolume(
+                                        direction, AudioManager.USE_DEFAULT_STREAM_TYPE, 0),
+                        AudioManager.STREAM_ASSISTANT,
+                        expectedVol,
+                        "Adjusting suggested stream in Assistant Mode should change "
+                                + "STREAM_ASSISTANT");
+            } finally {
+                setModeAndWaitForHandler(originalMode);
+            }
+        }
+    }
+
+    @RequiresFlagsEnabled(com.android.media.audio.Flags.FLAG_STREAM_ASSISTANT_NOT_ALIASED_TO_MUSIC)
+    @CddTest(requirements = {"3.20.1/C-1-6"})
+    @Test
+    public void testAssistantVolChange_triggersUiChange() throws Exception {
+        assumeFalse(
+                "AudioManagerTest testAssistantVolChange_triggersUiChange() skipped",
+                mSkipAssistantDealiasedTests);
+
+        try (PermissionContext ignored =
+                TestApis.permissions()
+                        .withPermission(
+                                Manifest.permission.STATUS_BAR_SERVICE,
+                                Manifest.permission.MODIFY_AUDIO_SETTINGS_PRIVILEGED)) {
+            IVolumeController originalController = mAudioManager.getVolumeController();
+            try {
+                final CompletableFuture<Boolean> volumeChangedFuture = new CompletableFuture<>();
+                IVolumeController testController =
+                        new IVolumeController.Stub() {
+                            @Override
+                            public void displaySafeVolumeWarning(int flags)
+                                    throws android.os.RemoteException {}
+
+                            @Override
+                            public void volumeChanged(int streamType, int flags)
+                                    throws android.os.RemoteException {
+                                if (streamType == AudioManager.STREAM_ASSISTANT) {
+                                    volumeChangedFuture.complete(true);
+                                }
+                            }
+
+                            @Override
+                            public void masterMuteChanged(int flags)
+                                    throws android.os.RemoteException {}
+
+                            @Override
+                            public void setLayoutDirection(int layoutDirection)
+                                    throws android.os.RemoteException {}
+
+                            @Override
+                            public void dismiss() throws android.os.RemoteException {}
+
+                            @Override
+                            public void setA11yMode(int mode) throws android.os.RemoteException {}
+
+                            @Override
+                            public void displayCsdWarning(int warning, int displayDurationMs)
+                                    throws android.os.RemoteException {}
+                        };
+
+                mAudioManager.setVolumeController(testController);
+
+                // Adjust volume to trigger the controller
+                mAudioManager.adjustStreamVolume(
+                        AudioManager.STREAM_ASSISTANT,
+                        AudioManager.ADJUST_RAISE,
+                        AudioManager.FLAG_SHOW_UI);
+
+                assertTrue(
+                        "Volume change for STREAM_ASSISTANT should trigger UI",
+                        volumeChangedFuture.get(FUTURE_WAIT_SECS, TimeUnit.SECONDS));
+            } finally {
+                mAudioManager.setVolumeController(originalController);
+            }
+        }
     }
 
     @Test
@@ -2672,6 +3011,13 @@ public class AudioManagerTest {
                     // Following compatibility test will ensure API are dispatched
                     continue;
                 }
+                int zoneId =
+                        getZoneIdForVolumeGroupIdAndAttributes(
+                                audioVolumeGroup, audioVolumeGroup.getAudioAttributes().getFirst());
+                if (zoneId != DEFAULT_ZONE_ID) {
+                    // Filter zone id since it requires user id to zone mapping
+                    continue;
+                }
                 int indexMax = mAudioManager.getVolumeGroupMaxVolumeIndex(volumeGroupId);
                 int indexMin = mAudioManager.getVolumeGroupMinVolumeIndex(volumeGroupId);
                 boolean isMutable = (indexMin == 0) || (volumeGroupId == voiceCallVolumeGroup);
@@ -2957,28 +3303,29 @@ public class AudioManagerTest {
                     callbackHelper, workerThread.getThreadHandler());
             callbackHelper.waitForDevicesAdded();
 
-            // Test disconnect device.
-            callbackHelper.expectDevicesRemoved();
-            mAudioManager.setWiredDeviceConnectionState(
-                    device, AudioManager.DEVICE_CONNECTION_STATE_DISCONNECTED);
-            callbackHelper.waitForDevicesRemoved();
+            try {
+                // Test disconnect device.
+                callbackHelper.expectDevicesRemoved();
+                mAudioManager.setWiredDeviceConnectionState(
+                        device, AudioManager.DEVICE_CONNECTION_STATE_DISCONNECTED);
+                callbackHelper.waitForDevicesRemoved();
 
-            assertFalse(
-                    Arrays.asList(mAudioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS))
-                            .stream()
-                            .anyMatch(d -> d.getType() == device.getType()));
+                assertFalse(
+                        Arrays.asList(mAudioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS))
+                                .stream()
+                                .anyMatch(d -> d.getType() == device.getType()));
+            } finally {
+                // Test connect device.
+                callbackHelper.expectDevicesAdded();
+                mAudioManager.setWiredDeviceConnectionState(
+                        device, AudioManager.DEVICE_CONNECTION_STATE_CONNECTED);
+                callbackHelper.waitForDevicesAdded();
 
-            // Test connect device.
-            callbackHelper.expectDevicesAdded();
-            mAudioManager.setWiredDeviceConnectionState(
-                    device, AudioManager.DEVICE_CONNECTION_STATE_CONNECTED);
-            callbackHelper.waitForDevicesAdded();
-
-            assertTrue(
-                    Arrays.asList(mAudioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS))
-                            .stream()
-                            .anyMatch(d -> d.getType() == device.getType()));
-
+                assertTrue(
+                        Arrays.asList(mAudioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS))
+                                .stream()
+                                .anyMatch(d -> d.getType() == device.getType()));
+            }
         } finally {
             mAudioManager.unregisterAudioDeviceCallback(callbackHelper);
             workerThread.quit();
@@ -3094,21 +3441,31 @@ public class AudioManagerTest {
             var volumeGroups = AudioManager.getAudioVolumeGroups();
             for (var volumeGroup : volumeGroups) {
                 for (var attributes : volumeGroup.getAudioAttributes()) {
+                    int zoneId = getZoneIdForVolumeGroupIdAndAttributes(volumeGroup, attributes);
                     var productStrategy =
                             AudioProductStrategy.getAudioProductStrategyForAudioAttributes(
-                                    attributes, DEFAULT_ZONE_ID, /* fallbackOnDefault= */ true);
-                    assertWithMessage("Product strategy volume group for audio attribute %s in "
-                            + "default zone with fallback on default", attributes)
-                            .that(AudioProductStrategy.getVolumeGroupIdForAudioAttributes(
-                                    attributes, DEFAULT_ZONE_ID, /* fallbackOnDefault= */ true))
+                                    attributes, zoneId, /* fallbackOnDefault= */ true);
+                    assertWithMessage(
+                                    "Product strategy volume group for audio attribute %s in "
+                                            + "default zone with fallback on default",
+                                    attributes)
+                            .that(
+                                    AudioProductStrategy.getVolumeGroupIdForAudioAttributes(
+                                            attributes, zoneId, /* fallbackOnDefault= */ true))
                             .isEqualTo(volumeGroup.getId());
-                    assertWithMessage("Volume group for audio attribute %s in default zone",
-                            attributes).that(mAudioManager.getVolumeGroupIdForAttributes(
-                                    attributes, DEFAULT_ZONE_ID)).isEqualTo(volumeGroup.getId());
-                    assertWithMessage("Product strategy volume group for audio attribute %s in "
-                                    + "default zone", attributes)
-                            .that(productStrategy.getVolumeGroupIdForAudioAttributes(
-                                    attributes, DEFAULT_ZONE_ID)).isEqualTo(volumeGroup.getId());
+                    assertWithMessage(
+                                    "Volume group for audio attribute %s in default zone",
+                                    attributes)
+                            .that(mAudioManager.getVolumeGroupIdForAttributes(attributes, zoneId))
+                            .isEqualTo(volumeGroup.getId());
+                    assertWithMessage(
+                                    "Product strategy volume group for audio attribute %s in "
+                                            + "default zone",
+                                    attributes)
+                            .that(
+                                    productStrategy.getVolumeGroupIdForAudioAttributes(
+                                            attributes, zoneId))
+                            .isEqualTo(volumeGroup.getId());
                 }
             }
         }
@@ -3123,17 +3480,22 @@ public class AudioManagerTest {
             var volumeGroups = AudioManager.getAudioVolumeGroups();
             for (var volumeGroup : volumeGroups) {
                 for (var attributes : volumeGroup.getAudioAttributes()) {
+                    int zoneId = getZoneIdForVolumeGroupIdAndAttributes(volumeGroup, attributes);
                     var productStrategy =
                             AudioProductStrategy.getAudioProductStrategyForAudioAttributes(
-                                    attributes, DEFAULT_ZONE_ID, /* fallbackOnDefault= */ true);
+                                    attributes, zoneId, /* fallbackOnDefault= */ true);
                     assertWithMessage("Product strategy zone id")
-                            .that(productStrategy.getZoneId()).isEqualTo(DEFAULT_ZONE_ID);
+                            .that(productStrategy.getZoneId())
+                            .isEqualTo(zoneId);
                     assertWithMessage("Audio attributes for strategy %s", attributes)
                             .that(productStrategy.supportsAudioAttributes(attributes)).isTrue();
-                    assertWithMessage("Product strategy zone id for volume group %s",
-                            volumeGroup.getId())
-                            .that(AudioProductStrategy.getZoneIdForAudioVolumeGroupId(
-                                    volumeGroup.getId())).isEqualTo(DEFAULT_ZONE_ID);
+                    assertWithMessage(
+                                    "Product strategy zone id for volume group %s",
+                                    volumeGroup.getId())
+                            .that(
+                                    AudioProductStrategy.getZoneIdForAudioVolumeGroupId(
+                                            volumeGroup.getId()))
+                            .isEqualTo(zoneId);
                 }
             }
         }
@@ -3151,6 +3513,23 @@ public class AudioManagerTest {
         } finally {
             getInstrumentation().getUiAutomation().dropShellPermissionIdentity();
         }
+    }
+
+    private int getZoneIdForVolumeGroupIdAndAttributes(
+            AudioVolumeGroup volumeGroup, AudioAttributes attributes) {
+        int audioZone = AudioProductStrategy.INVALID_ZONE_ID;
+        List<AudioProductStrategy> strategies = AudioManager.getAudioProductStrategies();
+        for (var strategy : strategies) {
+            int groupId = strategy.getVolumeGroupIdForAudioAttributes(attributes);
+            if (groupId == volumeGroup.getId()) {
+                audioZone = strategy.getZoneId();
+                break;
+            }
+        }
+        assertWithMessage("Audio zone id for group %s and attributes %s", volumeGroup, attributes)
+                .that(audioZone)
+                .isAtLeast(DEFAULT_ZONE_ID);
+        return audioZone;
     }
 
     private AudioDeviceAttributes findDetachableOutputDevice() {
@@ -3184,6 +3563,45 @@ public class AudioManagerTest {
         }
 
         return null;
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_TELECOM_MAINLINE_API)
+    public void testSetRttEnabled_noCrash() throws Exception {
+
+        if (!mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
+            return;
+        }
+
+        // Gaining permission
+        getInstrumentation().getUiAutomation()
+               .adoptShellPermissionIdentity(Manifest.permission.MODIFY_PHONE_STATE);
+
+        try {
+            mAudioManager.setRttEnabled(true);
+            mAudioManager.setRttEnabled(false);
+        } finally {
+            getInstrumentation().getUiAutomation().dropShellPermissionIdentity();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_TELECOM_MAINLINE_API)
+    public void testSetRttEnabled_noPermission_throwsException() {
+
+        if (!mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
+            return;
+        }
+
+        // Without permissions
+        getInstrumentation().getUiAutomation().dropShellPermissionIdentity();
+
+        try {
+            mAudioManager.setRttEnabled(true);
+            fail("Should have thrown SecurityException without MODIFY_PHONE_STATE");
+        } catch (SecurityException e) {
+            // Expected
+        }
     }
 
     private void waitForMixerAttrChanged(ListenableFuture<Void> future)
@@ -3226,12 +3644,28 @@ public class AudioManagerTest {
             .that(initVol)
             .isNotEqualTo(expectedVolume);
 
-        var future = mCancelRule.registerFuture(getFutureForIntent(
-                            mContext,
-                            AudioManager.ACTION_VOLUME_CHANGED,
-                            i -> (i != null)
-                                && i.getIntExtra(AudioManager.EXTRA_VOLUME_STREAM_TYPE, -1)
-                                        == stream));
+        // MODIFY_AUDIO_SETTINGS_PRIVILEGED is needed for getStreamTypeAlias().
+        int aliasStream = stream;
+        try (PermissionContext ignored =
+                TestApis.permissions()
+                        .withPermission(Manifest.permission.MODIFY_AUDIO_SETTINGS_PRIVILEGED)) {
+            aliasStream = mAudioManager.getStreamTypeAlias(stream);
+        }
+
+        final int finalAliasStream = aliasStream;
+        // The ACTION_VOLUME_CHANGED intent will be sent with the aliasStream in extra.
+        var future =
+                mCancelRule.registerFuture(
+                        getFutureForIntent(
+                                mContext,
+                                AudioManager.ACTION_VOLUME_CHANGED,
+                                i ->
+                                        (i != null)
+                                                && i.getIntExtra(
+                                                                AudioManager
+                                                                        .EXTRA_VOLUME_STREAM_TYPE,
+                                                                -1)
+                                                        == finalAliasStream));
         r.run();
         var intent = future.get(FUTURE_WAIT_SECS, TimeUnit.SECONDS);
         String assertMessage = "Unexpected volume for stream " + stream + ". "
@@ -3244,7 +3678,12 @@ public class AudioManagerTest {
         */
         assertWithMessage(assertMessage)
                 .that(intent.getIntExtra(AudioManager.EXTRA_VOLUME_STREAM_VALUE, -1))
-                .isEqualTo(expectedVolume);
+                .isEqualTo(mAudioManager.getStreamVolume(finalAliasStream));
+        if (finalAliasStream == stream) {
+            assertWithMessage(assertMessage)
+                    .that(intent.getIntExtra(AudioManager.EXTRA_VOLUME_STREAM_VALUE, -1))
+                    .isEqualTo(expectedVolume);
+        }
         assertWithMessage(assertMessage)
                 .that(mAudioManager.getStreamVolume(stream))
                 .isEqualTo(expectedVolume);
@@ -3390,13 +3829,15 @@ public class AudioManagerTest {
         boolean actualIsMusicActive = mAudioManager.isMusicActive();
         while (SystemClock.uptimeMillis() - startPoll < POLL_TIME_PLAY_MUSIC
                 && expectedIsMusicActive != actualIsMusicActive) {
+            SystemClock.sleep(REPEATED_CHECK_POLL_PERIOD_MS);
             actualIsMusicActive = mAudioManager.isMusicActive();
         }
-        assertEquals(actualIsMusicActive, actualIsMusicActive);
+        assertEquals("Music active state mismatch", expectedIsMusicActive, actualIsMusicActive);
     }
 
-    private static final long REPEATED_CHECK_POLL_PERIOD_MS = 100; // 100ms
-    private static final long DEFAULT_ASYNC_CALL_TIMEOUT_MS = 5 * REPEATED_CHECK_POLL_PERIOD_MS;
+    private static final long REPEATED_CHECK_POLL_PERIOD_MS = 100;
+    private static final long DEFAULT_ASYNC_CALL_TIMEOUT_MS = 5 * REPEATED_CHECK_POLL_PERIOD_MS
+            * TOLERANCE_FACTOR;
 
     /**
      * Makes multiple attempts over a given timeout period to test the predicate on an AudioManager
@@ -3419,6 +3860,11 @@ public class AudioManagerTest {
             Thread.sleep(REPEATED_CHECK_POLL_PERIOD_MS);
         }
         assertTrue(errorString, result);
+    }
+
+    private void setModeAndWaitForHandler(int mode) {
+        mAudioManager.setMode(mode);
+        mAudioManager.waitForAudioHandlerBarrier();
     }
 
     private boolean isAutomotive() {

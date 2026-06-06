@@ -42,13 +42,7 @@ android_test_helper_app {
         enabled: false,
     },
     sdk_version: "current",
-    min_sdk_version: "19",
-    // tag this module as a cts test artifact
-    test_suites: [
-        "cts",
-        "vts10",
-        "general-tests",
-    ],
+    min_sdk_version: "23",
     static_libs: [
         "androidx.annotation_annotation",
         "CtsMockSpellCheckerLib",

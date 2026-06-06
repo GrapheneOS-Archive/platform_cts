@@ -34,6 +34,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * This class encapsulates information about the availability of a generic media codec resource
@@ -78,8 +79,11 @@ public class CodecResource {
     @NonNull
     @Override
     public String toString() {
-        return String.format(Locale.getDefault(), "Resource id %s, Capacity 0x%x, Available 0x%x",
-                mResourceId, mCapacity, mAvailable);
+        return String.format(Locale.getDefault(), "Resource id : %s, Capacity : %s, Available : %s",
+                mResourceId,
+                mCapacity == CodecResourceUtils.CAPACITY_UNKNOWN ? "UNKNOWN"
+                                                                 : Long.toHexString(mCapacity),
+                Long.toHexString(mAvailable));
     }
 
 }
@@ -87,13 +91,14 @@ public class CodecResource {
 /**
  * This class provides utility functions for managing and comparing codec resources
  */
-@SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
+@SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
 class CodecResourceUtils {
-    private static final long CAPACITY_UNKNOWN = -1L;
+    public static final long CAPACITY_UNKNOWN = -1L;
     public static final int RESOURCE_EQ = 0;
     public static final int LHS_RESOURCE_GE = 1;
     public static final int RHS_RESOURCE_GE = 2;
     public static final int RESOURCE_COMPARISON_UNKNOWN = -1;
+    public static List<String> RESOURCE_IDS_LIST = null;
 
     public enum CodecState {
         UNINITIALIZED,
@@ -126,6 +131,15 @@ class CodecResourceUtils {
         }
     }
 
+    // Normalize store prefixes to "default" for cross-API consistency:
+    // - getGloballyAvailableResources() -> always "default-<id>"
+    // - getRequiredResources()          -> "default-<id>" or "default8-<id>" or "<token>-<id>"
+    // Result: All IDs are converted to "default-<id>" for uniform handling.
+    private static String normalizeResourceName(String name) {
+        // resource name = "componentStoreName-id"
+        return "default-" + name.split("-")[1];
+    }
+
     public static void addResources(List<MediaCodec.InstanceResourceInfo> from,
             List<CodecResource> to, boolean addNewEntry) {
         Map<String, CodecResource> toMap = new HashMap<>();
@@ -135,12 +149,12 @@ class CodecResourceUtils {
 
         for (MediaCodec.InstanceResourceInfo fromResource : from) {
             long amount = fromResource.getStaticCount();
-            CodecResource toResource = toMap.get(fromResource.getName());
+            String resId = normalizeResourceName(fromResource.getName());
+            CodecResource toResource = toMap.get(resId);
             if (toResource != null) {
                 toResource.addAvailable(amount);
             } else if (addNewEntry) {
-                CodecResource entry =
-                        new CodecResource(fromResource.getName(), CAPACITY_UNKNOWN, amount);
+                CodecResource entry = new CodecResource(resId, CAPACITY_UNKNOWN, amount);
                 to.add(entry);
                 toMap.put(entry.getResourceId(), entry);
             }
@@ -149,6 +163,9 @@ class CodecResourceUtils {
 
     public static int compareResources(List<CodecResource> lhs, List<CodecResource> rhs,
             StringBuilder errorLogs) {
+        if (errorLogs != null) {
+            errorLogs.setLength(0); // reset logs for current comparison
+        }
         if (lhs.size() != rhs.size()) {
             if (errorLogs != null) {
                 errorLogs.append(String.format(Locale.getDefault(),
@@ -224,6 +241,28 @@ class CodecResourceUtils {
         return currentGlobalResources;
     }
 
+    public static List<CodecResource> getCodecRequiredResources(MediaCodec codec) {
+        List<CodecResource> resources = new ArrayList<>();
+        addResources(codec.getRequiredResources(), resources, true);
+        // If a resource is not required for the operation of the current instance, then
+        // getRequiredResources() list may not contain this resource item altogether. In that case
+        // add a mock entry with requirement set to 0. This is helpful for comparison of required
+        // resources across instances.
+        if (RESOURCE_IDS_LIST == null) {
+            // cache all the resource Ids available
+            RESOURCE_IDS_LIST = new ArrayList<>();
+            MediaCodec.getGloballyAvailableResources()
+                    .forEach(res -> RESOURCE_IDS_LIST.add(res.getName()));
+        }
+        Set<String> existingIds =
+                resources.stream().map(CodecResource::getResourceId).collect(Collectors.toSet());
+        RESOURCE_IDS_LIST.stream()
+                .filter(resId -> !existingIds.contains(resId))
+                .map(resId -> new CodecResource(resId, CAPACITY_UNKNOWN, 0))
+                .forEach(resources::add);
+        return resources;
+    }
+
     /**
      * This function computes the sum of current globally available resources and current active
      * codec instance(s) consumed resources and matches them with system's globally available
@@ -250,19 +289,20 @@ class CodecResourceUtils {
                     || codecAndState.second == CodecState.RELEASED);
             Assert.assertEquals(msg, shouldThrowException, seenException);
         }
-        if (!shouldThrowException) {
-            List<CodecResource> currAvblResources = getCurrentGlobalCodecResources();
-            StringBuilder logs = new StringBuilder();
-            for (Pair<MediaCodec, CodecState> codecAndState : codecsAndStates) {
-                if (codecAndState.second != CodecState.CONFIGURED) {
-                    List<MediaCodec.InstanceResourceInfo> instanceResources =
-                            codecAndState.first.getRequiredResources();
-                    addResources(instanceResources, currAvblResources, false);
-                }
+        List<CodecResource> currAvblResources = getCurrentGlobalCodecResources();
+        StringBuilder logs = new StringBuilder();
+        // add resources used by the codec(s) in executing state to the globally available resources
+        for (Pair<MediaCodec, CodecState> codecAndState : codecsAndStates) {
+            if (codecAndState.second == CodecState.FLUSHED
+                    || codecAndState.second == CodecState.RUNNING
+                    || codecAndState.second == CodecState.EOS) {
+                List<MediaCodec.InstanceResourceInfo> instanceResources =
+                        codecAndState.first.getRequiredResources();
+                addResources(instanceResources, currAvblResources, false);
             }
-            int result = compareResources(refResources, currAvblResources, logs);
-            Assert.assertEquals(logs.toString(), RESOURCE_EQ, result);
         }
+        int result = compareResources(refResources, currAvblResources, logs);
+        Assert.assertEquals(logs.toString(), RESOURCE_EQ, result);
     }
 
     /**

@@ -161,7 +161,7 @@ def calc_expected_circle_image_ratio(ref_fov, img_w, img_h):
   """Determine the circle image area ratio in percentage for a given image size.
 
   Cropping happens either horizontally or vertically. In both cases crop results
-  in the visble area reduced by a ratio r (r < 1) and the circle will in turn
+  in the visible area reduced by a ratio r (r < 1) and the circle will in turn
   occupy ref_pct/r (percent) on the target image size.
 
   Args:
@@ -267,11 +267,11 @@ def find_fov_reference(cam, req, props, raw_bool, ref_img_name_stem):
   # Get image size.
   w = size[1]
   h = size[0]
-  img_name = f'{ref_img_name_stem}_{fmt_type}_w{w}_h{h}.png'
-  image_processing_utils.write_image(img, img_name, True)
+  img_name = f'{ref_img_name_stem}_{fmt_type}_w{w}_h{h}.jpg'
+  img = (img * 255).astype(np.uint8)
+  image_processing_utils.write_uint8_image(img, img_name, apply_gamma=True)
 
   # Find circle.
-  img *= 255  # cv2 needs images between [0,255].
   circle = opencv_processing_utils.find_circle(
       img, img_name, CIRCLE_MIN_AREA, CIRCLE_COLOR)
   opencv_processing_utils.append_circle_center_to_img(circle, img, img_name)

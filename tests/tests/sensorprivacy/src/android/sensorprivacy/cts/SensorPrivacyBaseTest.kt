@@ -33,6 +33,7 @@ import android.hardware.SensorPrivacyManager.TOGGLE_TYPE_SOFTWARE
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CameraMetadata
+import android.media.AudioManager
 import android.os.PowerManager
 import android.platform.test.annotations.AppModeFull
 import android.platform.test.annotations.AsbSecurityTest
@@ -42,7 +43,7 @@ import android.view.KeyEvent
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
-import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsers
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersNotSupported
 import com.android.compatibility.common.util.SystemUtil
 import com.android.compatibility.common.util.SystemUtil.callWithShellPermissionIdentity
 import com.android.compatibility.common.util.SystemUtil.eventually
@@ -336,7 +337,7 @@ abstract class SensorPrivacyBaseTest(
     }
 
     // TODO(b/371636626): Re-enable once per-display interactiveness is supported.
-    @RequireNotVisibleBackgroundUsers(
+    @RequireVisibleBackgroundUsersNotSupported(
         reason = "This test relies on turning screen off and on " +
         "to bring up keyguard. This test has to be skipped on devices with visible background " +
         "users enabled (primarily Automotive Multi Display) because currently on such devices " +
@@ -401,6 +402,13 @@ abstract class SensorPrivacyBaseTest(
                 "android:id/button1"
             }
 
+    private fun getDialogNegativeButtonId() =
+            if (packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) {
+                "com.android.systemui:id/bottom_sheet_negative_button"
+            } else {
+                "android:id/button2"
+            }
+
     @Test
     @AppModeFull(reason = "Uses secondary app, instant apps have no visibility")
     fun testOpNotRunningWhileSensorPrivacyEnabled() {
@@ -452,9 +460,8 @@ abstract class SensorPrivacyBaseTest(
         // Retry camera connection because external cameras are disconnected
         // if sensor privacy is enabled (b/182204067)
         startTestApp(true)
-        UiAutomatorUtils.waitFindObject(By.text(
-                Pattern.compile("Cancel", Pattern.CASE_INSENSITIVE)
-        )).click()
+        val buttonResId = getDialogNegativeButtonId()
+        UiAutomatorUtils.waitFindObject(By.res(buttonResId)).click()
         val before = System.currentTimeMillis()
         setSensor(false)
         eventually {
@@ -546,6 +553,21 @@ abstract class SensorPrivacyBaseTest(
     protected fun assumeSensorToggleSupport() {
         assumeTrue(spm.supportsSensorToggle(sensor))
         assumeTrue(spm.supportsSensorToggle(TOGGLE_TYPE_SOFTWARE, sensor))
+
+        if (sensor == MICROPHONE) {
+            assumeTrue(packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE))
+            val audioManager = context.getSystemService(AudioManager::class.java)!!
+            assumeTrue(audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS).isNotEmpty())
+        } else if (sensor == CAMERA) {
+            assumeTrue(packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY))
+            val cameraManager = context.getSystemService(CameraManager::class.java)!!
+            val hasCamera = try {
+                cameraManager.cameraIdList.isNotEmpty()
+            } catch (e: Exception) {
+                false
+            }
+            assumeTrue(hasCamera)
+        }
     }
 
     private fun startTestApp() {

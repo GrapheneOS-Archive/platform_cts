@@ -29,10 +29,12 @@ import static android.telecom.cts.apps.TelecomTestApp.MANAGED_CLONE_APP_ID;
 
 import static junit.framework.Assert.assertNotNull;
 
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.app.Instrumentation;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
@@ -83,6 +85,7 @@ public class BaseAppVerifier {
     public static final boolean S_IS_TEST_DISABLED = true;
     public boolean mShouldTestTelecom = true;
     public boolean mSupportsManagedCalls = false;
+    public boolean mIsAutomotive = false;
     private BaseAppVerifierImpl mBaseAppVerifierImpl;
     private TelecomManager mTelecomManager;
     protected Context mContext = null;
@@ -97,7 +100,7 @@ public class BaseAppVerifier {
     public static final PhoneAccountHandle MANAGED_HANDLE_1 =
             new PhoneAccountHandle(MANAGED_APP_CN, MANAGED_APP_ID);
 
-    private static final PhoneAccount MANAGED_DEFAULT_ACCOUNT_1 =
+    public static final PhoneAccount MANAGED_DEFAULT_ACCOUNT_1 =
             PhoneAccount.builder(MANAGED_HANDLE_1, MANAGED_APP_LABEL)
                     .setAddress(Uri.parse(MANAGED_ADDRESS))
                     .setSubscriptionAddress(Uri.parse(MANAGED_ADDRESS))
@@ -106,7 +109,9 @@ public class BaseAppVerifier {
                                     /* needed in order to be default sub */
                                     | PhoneAccount.CAPABILITY_CALL_PROVIDER
                                     /* needed to place ECC */
-                                    | PhoneAccount.CAPABILITY_PLACE_EMERGENCY_CALLS)
+                                    | PhoneAccount.CAPABILITY_PLACE_EMERGENCY_CALLS
+                                    /* needed for supporting holding ECC */
+                                    | PhoneAccount.CAPABILITY_SIM_SUBSCRIPTION)
                     .setHighlightColor(Color.RED)
                     .addSupportedUriScheme(PhoneAccount.SCHEME_SIP)
                     .addSupportedUriScheme(PhoneAccount.SCHEME_TEL)
@@ -140,7 +145,9 @@ public class BaseAppVerifier {
                                     /* needed in order to be default sub */
                                     | PhoneAccount.CAPABILITY_CALL_PROVIDER
                                     /* needed to place ECC */
-                                    | PhoneAccount.CAPABILITY_PLACE_EMERGENCY_CALLS)
+                                    | PhoneAccount.CAPABILITY_PLACE_EMERGENCY_CALLS
+                                    /* needed for supporting holding ECC */
+                                    | PhoneAccount.CAPABILITY_SIM_SUBSCRIPTION)
                     .setHighlightColor(Color.RED)
                     .addSupportedUriScheme(PhoneAccount.SCHEME_SIP)
                     .addSupportedUriScheme(PhoneAccount.SCHEME_TEL)
@@ -163,6 +170,8 @@ public class BaseAppVerifier {
         mShouldTestTelecom = BaseAppVerifierImpl.shouldTestTelecom(mContext);
         mSupportsManagedCalls = TestUtils.hasDialerRole(mContext)
                 && TestUtils.hasTelephonyFeature(mContext);
+        mIsAutomotive =
+                mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE);
         assumeTrue(mShouldTestTelecom);
         mBaseAppVerifierImpl =
                 new BaseAppVerifierImpl(
@@ -187,6 +196,11 @@ public class BaseAppVerifier {
                             }
 
                             @Override
+                            public Bundle getLastAddedCallExtrasAtStart() {
+                                return CujInCallService.getLastAddedCallExtrasAtStart();
+                            }
+
+                            @Override
                             public int getCurrentCallCount() {
                                 return CujInCallService.getCurrentCallCount();
                             }
@@ -197,9 +211,9 @@ public class BaseAppVerifier {
                             }
 
                             @Override
-                            public boolean waitOnExpectedEvent(String callId) {
+                            public boolean waitOnExpectedEvent(String callId, long timeout) {
                                 return CujInCallService.getCallbackForCall(callId)
-                                        .waitOnExpectedEvent();
+                                        .waitOnExpectedEvent(timeout);
                             }
                         });
         mBaseAppVerifierImpl.setUp();
@@ -222,6 +236,12 @@ public class BaseAppVerifier {
      * not part of the test application's direct UI.
      */
     protected void dismissErrorDialogIfPresent() {
+        // This method is designed to tear down child test classes. In case mInstrumentation is null
+        // or mShouldTestTelecom is false, we should skip this step to avoid NPE or any other error.
+        if (!mShouldTestTelecom || mInstrumentation == null) {
+            return;
+        }
+
         // The ErrorDialogActivity is part of the Telecom package. We create a selector
         // to find the "OK" button specifically within that package's context.
         // The button text is determined by android.R.string.ok.
@@ -306,6 +326,11 @@ public class BaseAppVerifier {
     public void setConnectionProperties(AppControlWrapper appControl, String callId, int properties)
         throws Exception {
         mBaseAppVerifierImpl.setConnectionPropertiesOnCall(appControl, callId, properties);
+    }
+
+    public int getAudioProcessingUseCase(AppControlWrapper appControl, String callId)
+        throws Exception {
+        return mBaseAppVerifierImpl.getAudioProcessingUseCase(appControl, callId);
     }
 
     public String addOutgoingCallAndVerify(AppControlWrapper appControl)
@@ -394,16 +419,12 @@ public class BaseAppVerifier {
         return mBaseAppVerifierImpl.addAndGetNewCall(appControl, attributes, idToExclude, consumer);
     }
 
-    public void addOutgoingCallAndVerifyFailure(AppControlWrapper appControl) throws Exception {
+    public void addOutgoingCallAndVerifyFailure(AppControlWrapper appControl, Bundle extras)
+            throws Exception {
         CallAttributes outgoingAttributes =
                 mBaseAppVerifierImpl.getRandomAttributes(
                         appControl.getTelecomApps(), true /*isOutgoing*/, true /* isHoldable */);
-        mBaseAppVerifierImpl.addCallAndVerifyFailure(appControl, outgoingAttributes);
-    }
-
-    public void addOutgoingCallAndVerifyFailure(
-            AppControlWrapper appControl, CallAttributes attributes) throws Exception {
-        mBaseAppVerifierImpl.addCallAndVerifyFailure(appControl, attributes);
+        mBaseAppVerifierImpl.addCallAndVerifyFailure(appControl, outgoingAttributes, extras);
     }
 
     public void addFailedCallWithCreateConnectionVerify(
@@ -419,8 +440,8 @@ public class BaseAppVerifier {
         mBaseAppVerifierImpl.setExpectedEvent(callId, event);
     }
 
-    public boolean waitOnExpectedEvent(String callId) {
-        return mBaseAppVerifierImpl.waitOnExpectedEvent(callId);
+    public boolean waitOnExpectedEvent(String callId, long timeout) {
+        return mBaseAppVerifierImpl.waitOnExpectedEvent(callId, timeout);
     }
 
     public void setCallState(AppControlWrapper appControl, String id, int callState)
@@ -491,6 +512,10 @@ public class BaseAppVerifier {
         return mBaseAppVerifierImpl.isCallHoldable(id);
     }
 
+    public int getCallState(String id) {
+        return mBaseAppVerifierImpl.getCallState(id);
+    }
+
     public CallException setCallStateButExpectOnError(AppControlWrapper appControl,
                                                       String id,
                                                       int targetCallState)
@@ -509,6 +534,18 @@ public class BaseAppVerifier {
 
     public void verifyCallIsInState(String id, int state) throws Exception {
         mBaseAppVerifierImpl.verifyCallIsInState(id, state);
+    }
+
+    /**
+     * For the last added call in the `CujInCallService`, returns the {@link
+     * Call.Details#getExtras()} that the ICS saw when {@link
+     * android.telecom.InCallService#onCallAdded(Call)} was called. This is important for verifying
+     * that the BluetoothICS gets the correct DND status at the start of a call
+     *
+     * @return The extras of the last added call when the call is first added.
+     */
+    public Bundle getLastAddedCallExtrasAtStart() {
+        return mBaseAppVerifierImpl.getLastAddedCallExtrasAtStart();
     }
 
     public void verifyCallExtraPresent(String id, String extraToVerify, boolean expected)
@@ -703,5 +740,10 @@ public class BaseAppVerifier {
             return;
         }
         mBaseAppVerifierImpl.tearDownEmergencyCalling();
+    }
+
+    /** Skip tests on Automotive devices. */
+    public void assumeNotAutomotive() {
+        assumeFalse("Audio focus tests are skipped on Automotive devices", mIsAutomotive);
     }
 }

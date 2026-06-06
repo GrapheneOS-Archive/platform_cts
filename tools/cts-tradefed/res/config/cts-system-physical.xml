@@ -37,7 +37,50 @@
   <option name="compatibility:include-filter" value="CtsKeystoreTestCases"/>
   <option name="compatibility:include-filter" value="CtsMediaAudioTestCases"/>
   <option name="compatibility:include-filter" value="CtsUwbMultiDeviceTestCase_UwbManagerTests"/>
+  <option name="compatibility:include-filter" value="CtsAlarmAtomHostTestCases"/>
   <option name="compatibility:include-filter" value="CtsStatsdAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsTelecomAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsAppcompatStateAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsAppExitAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsAppFunctionsAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsAppHibernationAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsAppOpsAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsAppStartAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsBackportedFixesAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsBatteryCycleAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsBatteryStatsAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsBinderStatsAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsBluetoothAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsCoreGraphicsAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsCpuAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsCredentialsAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsDevicePowerAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsDeviceStateAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsDisplayAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsGameManagerAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsGnssAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsHardwareHealthAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsJobSchedulerAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsMediaAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsMemoryAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsMemorySafetyAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsNetAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsNotificationAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsPerfAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsPerfettoAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsPerformanceHintManagerAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsPermissionStateAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsPowerAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsPowerManagerAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsSettingsStatsAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsSizeCompatRestartButtonAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsTelephonyAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsTlsAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsUsbAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsUsersAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsVibratorAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsVoiceInteractionAtomHostTestCases"/>
+  <option name="compatibility:include-filter" value="CtsWifiAtomHostTestCases"/>
   <option name="compatibility:include-filter" value="CtsHostsideNetworkTests"/>
   <option name="compatibility:include-filter" value="CtsMediaCodecTestCases"/>
   <option name="compatibility:include-filter" value="CtsKeystorePerformanceTestCases"/>
@@ -134,12 +177,8 @@
   <option name="compatibility:include-filter" value="CtsTelephony2TestCases"/>
   <option name="compatibility:include-filter" value="CtsSliceTestCases"/>
   <option name="compatibility:include-filter" value="CtsVrTestCases"/>
-  <option name="compatibility:include-filter" value="CtsSandboxedFledgeManagerTests"/>
   <option name="compatibility:include-filter" value="CtsUiAutomationTestCases"/>
-  <option name="compatibility:include-filter" value="CtsSandboxedAppSetIdManagerTests"/>
-  <option name="compatibility:include-filter" value="CtsSandboxedMeasurementManagerTests"/>
   <option name="compatibility:include-filter" value="CtsProtoTestCases"/>
-  <option name="compatibility:include-filter" value="CtsSandboxedAdIdManagerTests"/>
   <option name="compatibility:include-filter" value="CtsLocationCoarseTestCases"/>
   <option name="compatibility:include-filter" value="CtsNfcTestCases"/>
   <option name="compatibility:include-filter" value="CtsClasspathDeviceInfoTestCases"/>
@@ -154,7 +193,6 @@
   <option name="compatibility:include-filter" value="CtsAppSetIdEndToEndTest"/>
   <option name="compatibility:include-filter" value="CtsSettingsTestCases"/>
   <option name="compatibility:include-filter" value="CtsNNAPIJavaTestCases"/>
-  <option name="compatibility:include-filter" value="CtsAdServicesPermissionsNoPermEndToEndTests"/>
   <option name="compatibility:include-filter" value="CtsWifiBroadcastsHostTestCases"/>
   <option name="compatibility:include-filter" value="CtsApacheHttpLegacyCurrentApiSignatureTestCases"/>
   <option name="compatibility:include-filter" value="CtsAccelerationTestCases"/>
@@ -208,7 +246,6 @@
   <option name="compatibility:include-filter" value="CtsTelephonyProviderHostCases"/>
   <option name="compatibility:include-filter" value="CtsSampleHostTestCases"/>
   <option name="compatibility:include-filter" value="CtsUidIsolationTestCases"/>
-  <option name="compatibility:include-filter" value="CtsAdServicesNotInAllowListEndToEndTests"/>
   <option name="compatibility:include-filter" value="CtsGpuProfilingDataTestCases"/>
   <option name="compatibility:include-filter" value="CtsNativeNetDnsTestCases"/>
   <option name="compatibility:include-filter" value="CtsNetSecConfigInvalidPinTestCases"/>
@@ -342,8 +379,6 @@
   <option name="compatibility:include-filter" value="CtsAccessibilityServiceTestCases android.accessibilityservice.cts.TouchExplorerTest#testSecondFingerDoubleTapNotTouchExploring_performsClick"/>
   <option name="compatibility:include-filter" value="CtsAccessibilityServiceTestCases android.accessibilityservice.cts.TouchExplorerTest#testSecondFingerDoubleTapTouchExploring_performsClick"/>
   <option name="compatibility:include-filter" value="CtsActivityRecognitionTestCases android.activityrecognition.cts.RenouncedPermissionsTest#testActivityRecognitionAttributionTagBlaming"/>
-  <option name="compatibility:include-filter" value="CtsAdServicesDebuggableDeviceTestCases android.adservices.debuggablects.FledgeCtsDebuggableTest#testFledgeAuctionSelectionFlow_overall_Success"/>
-  <option name="compatibility:include-filter" value="CtsAdServicesDebuggableDeviceTestCases android.adservices.debuggablects.GetAdSelectionDataShellCommandCtsTest#testRunSeller_withCustomAudiencesAndSignals_happyPath"/>
   <option name="compatibility:include-filter" value="CtsAlarmManagerTestCases android.alarmmanager.cts.AppStandbyTests#testFrequentQuota"/>
   <option name="compatibility:include-filter" value="CtsAlarmManagerTestCases android.alarmmanager.cts.AppStandbyTests#testNeverQuota"/>
   <option name="compatibility:include-filter" value="CtsAlarmManagerTestCases android.alarmmanager.cts.AppStandbyTests#testRareQuota"/>
@@ -512,7 +547,6 @@
   <option name="compatibility:include-filter" value="CtsContactsProviderTestCases android.provider.cts.contacts.ContactsContract_SettingsTest#testSetDefaultAccount_returnedByGetDefaultAccount"/>
   <option name="compatibility:include-filter" value="CtsContactsProviderTestCases android.provider.cts.contacts.ContactsContract_SimContactTest#testAddSimAccount_returnedByGetSimAccounts"/>
   <option name="compatibility:include-filter" value="CtsDevicePolicyManagerTestCases com.android.cts.devicepolicy.DeviceOwnerTest#testBluetoothRestriction"/>
-  <option name="compatibility:include-filter" value="CtsDevicePolicyManagerTestCases com.android.cts.devicepolicy.DeviceOwnerTest#testCreateAndManageUser_LeaveAllSystemApps"/>
   <option name="compatibility:include-filter" value="CtsDevicePolicyManagerTestCases com.android.cts.devicepolicy.DeviceOwnerTest#testCreateAndManageUser_RemoveRestrictionSet"/>
   <option name="compatibility:include-filter" value="CtsDevicePolicyManagerTestCases com.android.cts.devicepolicy.DeviceOwnerTest#testDevicePolicySafetyCheckerIntegration_unsafeStateException"/>
   <option name="compatibility:include-filter" value="CtsDevicePolicyManagerTestCases com.android.cts.devicepolicy.DeviceOwnerTest#testUserAddedOrRemovedBroadcasts"/>
@@ -783,7 +817,6 @@
   <option name="compatibility:include-filter" value="CtsHibernationTestCases android.hibernation.cts.AutoRevokeTest#testPermissionEventCleanupService_scrubsEvents"/>
   <option name="compatibility:include-filter" value="CtsHibernationTestCases android.hibernation.cts.AutoRevokeTest#testUnusedApp_getsPermissionRevoked"/>
   <option name="compatibility:include-filter" value="CtsHibernationTestCases android.hibernation.cts.AutoRevokeTest#testUnusedApp_uninstallApp"/>
-  <option name="compatibility:include-filter" value="CtsHostsideWebViewTests com.android.cts.webkit.WebViewHostSideMultipleProfileTest#testSecondaryUser"/>
   <option name="compatibility:include-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.KeyboardVisibilityControlTest#testImeState_Visible_EditorDialogLostFocusAfterUnlocked"/>
   <option name="compatibility:include-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.NavigationBarColorTest#testDimmingWindow"/>
   <option name="compatibility:include-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.NavigationBarColorTest#testLightNavigationBar"/>
@@ -999,6 +1032,8 @@
   <option name="compatibility:include-filter" value="CtsOsTestCases android.os.cts.PowerManagerTest#testPowerManager_setDynamicPowerSavings"/>
   <option name="compatibility:include-filter" value="CtsOsTestCases android.os.cts.PowerManagerTest#testPowerManager_batteryDischargePrediction"/>
   <option name="compatibility:include-filter" value="CtsUtilTestCases android.util.cts.ArrayMapTest#testDuplicateKeys"/>
+  <option name="compatibility:include-filter" value="CtsWebkitMultiuserTestCases android.webkitmultiuser.cts.MultipleProfileTest#testSecondaryUser"/>
+
   //Args with regular expressions
   <option name="compatibility:exclude-filter" value="CtsSecurityHostTestCases android.security.cts.SELinuxNeverallowRulesTest#testNeverallowRules.*"/>
   <option name="compatibility:module-arg" value="CtsDeqpTestCases:include-filter:dEQP-EGL.*" />

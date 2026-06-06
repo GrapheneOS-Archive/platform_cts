@@ -19,15 +19,17 @@ package android.view.inputmethod.cts;
 import static android.view.inputmethod.cts.util.TestUtils.getOnMainSync;
 import static android.view.inputmethod.cts.util.TestUtils.runOnMainSync;
 
+import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
+
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import android.Manifest;
+import android.app.UiAutomation;
 import android.content.ComponentName;
 import android.content.Context;
 import android.graphics.Color;
 import android.os.UserHandle;
-import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.AppModeSdkSandbox;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
@@ -44,10 +46,13 @@ import androidx.annotation.NonNull;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.bedstead.harrier.DeviceState;
 import com.android.compatibility.common.util.PollingCheck;
-import com.android.compatibility.common.util.SystemUtil;
 
 import org.junit.After;
+import org.junit.Before;
+import org.junit.ClassRule;
+import org.junit.Rule;
 import org.junit.Test;
 
 import java.util.concurrent.CountDownLatch;
@@ -56,22 +61,57 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 @SmallTest
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 public final class InProcessImeTest extends EndToEndImeTestBase {
+
+    @ClassRule
+    @Rule
+    public static final DeviceState sDeviceState = new DeviceState();
+
+    private static final String[] IME_TEST_API_PERMISSIONS = {
+        Manifest.permission.INTERACT_ACROSS_USERS_FULL,
+        Manifest.permission.TEST_INPUT_METHOD,
+        Manifest.permission.WRITE_SECURE_SETTINGS
+    };
+
     private static final long TIMEOUT = TimeUnit.MINUTES.toMillis(1);
 
-    private void enableInProcIme() {
-        final int userId = UserHandle.myUserId();
-        final String inProcImeId = new ComponentName(
-                InstrumentationRegistry.getInstrumentation().getContext().getPackageName(),
-                InProcIme.class.getName()).flattenToShortString();
-        SystemUtil.runShellCommandOrThrow("ime enable --user " + userId + " " + inProcImeId);
-        SystemUtil.runShellCommandOrThrow("ime set --user " + userId + " " + inProcImeId);
+    private InputMethodManager mInputMethodManager;
+    private UiAutomation mUiAutomation;
+    private Context mContext;
+    private int mUserId;
+
+    @Before
+    public void setup() {
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        mContext = instrumentation.getContext();
+        mUiAutomation = instrumentation.getUiAutomation();
+        mInputMethodManager = mContext.getSystemService(InputMethodManager.class);
+        mUserId = UserHandle.myUserId();
     }
 
     @After
-    public final void resetIme() {
-        SystemUtil.runShellCommandOrThrow("ime reset --user " + UserHandle.myUserId());
+    public void resetIme() {
+        if (mUiAutomation == null || mInputMethodManager == null) {
+            return;
+        }
+        runWithShellPermissionIdentity(
+                mUiAutomation,
+                () -> {
+                    mInputMethodManager.resetInputMethodsForTesting(mUserId);
+                },
+                IME_TEST_API_PERMISSIONS);
+    }
+
+    private void enableInProcIme() {
+        final String inProcImeId =
+                new ComponentName(mContext, InProcIme.class).flattenToShortString();
+        runWithShellPermissionIdentity(
+                mUiAutomation,
+                () -> {
+                    mInputMethodManager.enableInputMethodForTesting(inProcImeId, mUserId);
+                    mInputMethodManager.setInputMethodForTesting(inProcImeId, mUserId);
+                },
+                IME_TEST_API_PERMISSIONS);
     }
 
     /**
@@ -100,7 +140,6 @@ public final class InProcessImeTest extends EndToEndImeTestBase {
      * {@link android.inputmethodservice.InputMethodService#onUpdateSelection(int, int, int, int,
      * int, int)}, which can cause an infinite-loop.
      */
-    @AppModeFull(reason = "No need to consider instant apps that host IME")
     @Test
     public void testOnUpdateSelectionForInProcessIme() throws Exception {
         PollingCheck.check("Make sure InProcIme is not running in the initial state.", TIMEOUT,

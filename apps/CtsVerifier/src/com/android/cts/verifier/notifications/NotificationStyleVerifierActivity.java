@@ -16,18 +16,26 @@
 
 package com.android.cts.verifier.notifications;
 
+import static android.app.Notification.SEMANTIC_STYLE_CAUTION;
+import static android.app.Notification.SEMANTIC_STYLE_DANGER;
+import static android.app.Notification.SEMANTIC_STYLE_INFO;
+import static android.app.Notification.SEMANTIC_STYLE_SAFE;
 import static android.app.NotificationManager.IMPORTANCE_DEFAULT;
 import static android.app.NotificationManager.IMPORTANCE_HIGH;
 
 import android.annotation.DrawableRes;
+import android.annotation.FlaggedApi;
 import android.annotation.StringRes;
 import android.app.Flags;
 import android.app.Notification;
+import android.app.Notification.Metric;
+import android.app.Notification.Metric.TimeDifference;
 import android.app.NotificationChannel;
 import android.content.res.Resources;
 import android.graphics.Color;
 import android.graphics.drawable.Icon;
 import android.net.Uri;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.RemoteViews;
@@ -65,17 +73,24 @@ public class NotificationStyleVerifierActivity extends InteractiveVerifierActivi
         testItems.add(new CustomBigContentViewTest());
         testItems.add(new CustomHeadsUpContentViewTest());
 
-        if (Flags.apiRichOngoing()) {
-            testItems.add(new ProgressStyleIndeterminateTest());
-            testItems.add(new ProgressStyleProgressTest());
-            testItems.add(new ProgressStyleMultipleSegmentsTest());
-            testItems.add(new ProgressStyleMultiplePointsTest());
-            testItems.add(new ProgressStyleStartAndEndIconsTest());
-            testItems.add(new ProgressStyleProgressTrackerIconTest());
-            testItems.add(new ProgressStyleLargeIconTest());
-            testItems.add(new ProgressStyleNotStyledByProgressTest());
-            testItems.add(new ProgressStyleManySegmentsSameColor());
-            testItems.add(new ProgressStyleRTLTest());
+        testItems.add(new ProgressStyleIndeterminateTest());
+        testItems.add(new ProgressStyleProgressTest());
+        testItems.add(new ProgressStyleMultipleSegmentsTest());
+        testItems.add(new ProgressStyleMultiplePointsTest());
+        testItems.add(new ProgressStyleStartAndEndIconsTest());
+        testItems.add(new ProgressStyleProgressTrackerIconTest());
+        testItems.add(new ProgressStyleLargeIconTest());
+        testItems.add(new ProgressStyleNotStyledByProgressTest());
+        testItems.add(new ProgressStyleManySegmentsSameColorTest());
+        testItems.add(new ProgressStyleRTLTest());
+        if (Flags.apiNotificationSemanticStyle()) {
+            testItems.add(new ProgressStyleSemanticColorTest());
+        }
+
+        if (Flags.apiMetricStyle()) {
+            testItems.add(new MetricStyleChronometerTest());
+            testItems.add(new MetricStyleTwoMetricsTest());
+            testItems.add(new MetricStyleManyMetricsTest());
         }
 
         return Collections.unmodifiableList(testItems);
@@ -280,8 +295,9 @@ public class NotificationStyleVerifierActivity extends InteractiveVerifierActivi
         private static final String CHANNEL_ID = "NPSVA.IndeterminateTest";
 
         ProgressStyleIndeterminateTest() {
-            super(R.string.progress_style_indeterminate,
-                    R.drawable.progress_style_indeterminate);
+            super(
+                    R.string.notification_progress_style_indeterminate,
+                    R.drawable.notification_progress_style_indeterminate);
         }
 
         @Override
@@ -310,8 +326,9 @@ public class NotificationStyleVerifierActivity extends InteractiveVerifierActivi
         private static final String CHANNEL_ID = "NPSVA.ProgressTest";
 
         ProgressStyleProgressTest() {
-            super(R.string.progress_style_progress,
-                    R.drawable.progress_style_progress);
+            super(
+                    R.string.notification_progress_style_progress,
+                    R.drawable.notification_progress_style_progress);
         }
 
         @Override
@@ -341,8 +358,9 @@ public class NotificationStyleVerifierActivity extends InteractiveVerifierActivi
         private static final String CHANNEL_ID = "NPSVA.MultipleSegmentsTest";
 
         ProgressStyleMultipleSegmentsTest() {
-            super(R.string.progress_style_multiple_segments,
-                    R.drawable.progress_style_multiple_segments);
+            super(
+                    R.string.notification_progress_style_multiple_segments,
+                    R.drawable.notification_progress_style_multiple_segments);
         }
 
 
@@ -378,8 +396,9 @@ public class NotificationStyleVerifierActivity extends InteractiveVerifierActivi
         private static final String CHANNEL_ID = "NPSVA.MultiplePointsTest";
 
         ProgressStyleMultiplePointsTest() {
-            super(R.string.progress_style_multiple_points,
-                    R.drawable.progress_style_multiple_points);
+            super(
+                    R.string.notification_progress_style_multiple_points,
+                    R.drawable.notification_progress_style_multiple_points);
         }
 
         @Override
@@ -417,8 +436,9 @@ public class NotificationStyleVerifierActivity extends InteractiveVerifierActivi
         private static final String CHANNEL_ID = "NPSVA.StartAndEndIconsTest";
 
         ProgressStyleStartAndEndIconsTest() {
-            super(R.string.progress_style_start_and_end_icons,
-                    R.drawable.progress_style_start_and_end_icons);
+            super(
+                    R.string.notification_progress_style_start_and_end_icons,
+                    R.drawable.notification_progress_style_start_and_end_icons);
         }
 
         @Override
@@ -461,8 +481,9 @@ public class NotificationStyleVerifierActivity extends InteractiveVerifierActivi
         private static final String CHANNEL_ID = "NPSVA.ProgressTrackerIconTest";
 
         ProgressStyleProgressTrackerIconTest() {
-            super(R.string.progress_style_progress_tracker_icon,
-                    R.drawable.progress_style_progress_tracker_icon);
+            super(
+                    R.string.notification_progress_style_progress_tracker_icon,
+                    R.drawable.notification_progress_style_progress_tracker_icon);
         }
 
         @Override
@@ -499,8 +520,9 @@ public class NotificationStyleVerifierActivity extends InteractiveVerifierActivi
         private static final String CHANNEL_ID = "NPSVA.LargeIconTest";
 
         ProgressStyleLargeIconTest() {
-            super(R.string.progress_style_large_icon,
-                    R.drawable.progress_style_large_icon);
+            super(
+                    R.string.notification_progress_style_large_icon,
+                    R.drawable.notification_progress_style_large_icon);
         }
 
         @Override
@@ -534,8 +556,9 @@ public class NotificationStyleVerifierActivity extends InteractiveVerifierActivi
         private static final String CHANNEL_ID = "NPSVA.NotStyledByProgressTest";
 
         ProgressStyleNotStyledByProgressTest() {
-            super(R.string.progress_style_not_styled_by_progress,
-                    R.drawable.progress_style_not_styled_by_progress);
+            super(
+                    R.string.notification_progress_style_not_styled_by_progress,
+                    R.drawable.notification_progress_style_not_styled_by_progress);
         }
 
         @Override
@@ -585,8 +608,9 @@ public class NotificationStyleVerifierActivity extends InteractiveVerifierActivi
         private static final String CHANNEL_ID = "NPSVA.RTLTest";
 
         ProgressStyleRTLTest() {
-            super(R.string.progress_style_rtl_enabled,
-                    R.drawable.progress_style_rtl_enabled);
+            super(
+                    R.string.notification_progress_style_rtl_enabled,
+                    R.drawable.notification_progress_style_rtl_enabled);
         }
 
         @Override
@@ -638,13 +662,13 @@ public class NotificationStyleVerifierActivity extends InteractiveVerifierActivi
         }
     }
 
-    private class ProgressStyleManySegmentsSameColor extends NotifyTestCase {
+    private class ProgressStyleManySegmentsSameColorTest extends NotifyTestCase {
         private static final String CHANNEL_ID = "NPSVA.ManySegmentsWithSameColor";
 
-        ProgressStyleManySegmentsSameColor() {
+        ProgressStyleManySegmentsSameColorTest() {
             super(
-                    R.string.progress_style_many_segments_with_same_color,
-                    R.drawable.progress_style_many_segments_with_same_color);
+                    R.string.notification_progress_style_many_segments_with_same_color,
+                    R.drawable.notification_progress_style_many_segments_with_same_color);
         }
 
         @Override
@@ -666,6 +690,150 @@ public class NotificationStyleVerifierActivity extends InteractiveVerifierActivi
                     .setContentTitle("Arrive 10:08 AM")
                     .setContentText("Dominique Ansel Bakery Soho")
                     .setStyle(progressStyle)
+                    .build();
+        }
+    }
+
+    @FlaggedApi(Flags.FLAG_API_NOTIFICATION_SEMANTIC_STYLE)
+    private class ProgressStyleSemanticColorTest extends NotifyTestCase {
+        private static final String CHANNEL_ID = "NSVA.ProgressStyleSemanticColorTest";
+
+        ProgressStyleSemanticColorTest() {
+            super(
+                    R.string.notification_progress_style_semantic_color,
+                    R.drawable.notification_progress_style_semantic_color);
+        }
+
+        @Override
+        protected NotificationChannel getChannel() {
+            return new NotificationChannel(CHANNEL_ID, CHANNEL_ID, IMPORTANCE_DEFAULT);
+        }
+
+        @Override
+        protected Notification getNotification() {
+            return new Notification.Builder(mContext, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_stat_alice)
+                    .setStyle(
+                            new Notification.ProgressStyle()
+                                    .addProgressSegment(
+                                            new Notification.ProgressStyle.Segment(33)
+                                                    .setSemanticStyle(SEMANTIC_STYLE_SAFE))
+                                    .addProgressPoint(
+                                            new Notification.ProgressStyle.Point(33)
+                                                    .setSemanticStyle(SEMANTIC_STYLE_INFO))
+                                    .addProgressSegment(
+                                            new Notification.ProgressStyle.Segment(33)
+                                                    .setSemanticStyle(SEMANTIC_STYLE_CAUTION))
+                                    .addProgressPoint(
+                                            new Notification.ProgressStyle.Point(66)
+                                                    .setSemanticStyle(SEMANTIC_STYLE_INFO))
+                                    .addProgressSegment(
+                                            new Notification.ProgressStyle.Segment(34)
+                                                    .setSemanticStyle(SEMANTIC_STYLE_DANGER))
+                                    .setProgress(100))
+                    .build();
+        }
+    }
+
+    @FlaggedApi(Flags.FLAG_API_METRIC_STYLE)
+    private class MetricStyleChronometerTest extends NotifyTestCase {
+        private static final String CHANNEL_ID = "NSVA.MetricStyleChronometerTest";
+
+        private MetricStyleChronometerTest() {
+            super(
+                    R.string.notification_metric_style_one_chronometer,
+                    R.drawable.notification_metric_style_one_chronometer);
+        }
+
+        @Override
+        protected NotificationChannel getChannel() {
+            return new NotificationChannel(CHANNEL_ID, CHANNEL_ID, IMPORTANCE_DEFAULT);
+        }
+
+        @Override
+        protected Notification getNotification() {
+            return new Notification.Builder(mContext, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_stat_alice)
+                    .setContentTitle("Clock")
+                    .setContentText("ContentText - SHOULD NOT APPEAR!")
+                    .setStyle(
+                            new Notification.MetricStyle()
+                                    .addMetric(
+                                            new Metric(
+                                                    TimeDifference.forStopwatch(
+                                                            SystemClock.elapsedRealtime(),
+                                                            TimeDifference.FORMAT_CHRONOMETER),
+                                                    "Stopwatch")))
+                    .build();
+        }
+    }
+
+    @FlaggedApi(Flags.FLAG_API_METRIC_STYLE)
+    private class MetricStyleTwoMetricsTest extends NotifyTestCase {
+        private static final String CHANNEL_ID = "NSVA.MetricStyleTwoMetricsTest";
+
+        private MetricStyleTwoMetricsTest() {
+            super(
+                    R.string.notification_metric_style_two_metrics,
+                    R.drawable.notification_metric_style_two_metrics);
+        }
+
+        @Override
+        protected NotificationChannel getChannel() {
+            return new NotificationChannel(CHANNEL_ID, CHANNEL_ID, IMPORTANCE_DEFAULT);
+        }
+
+        @Override
+        protected Notification getNotification() {
+            return new Notification.Builder(mContext, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_stat_bob)
+                    .setContentTitle("Clock")
+                    .setContentText("ContentText - SHOULD NOT APPEAR!")
+                    .setStyle(
+                            new Notification.MetricStyle()
+                                    .addMetric(
+                                            new Metric(
+                                                    TimeDifference.forStopwatch(
+                                                            SystemClock.elapsedRealtime(),
+                                                            TimeDifference.FORMAT_CHRONOMETER),
+                                                    "Elapsed"))
+                                    .addMetric(new Metric(new Metric.FixedInt(2), "Laps")))
+                    .build();
+        }
+    }
+
+    @FlaggedApi(Flags.FLAG_API_METRIC_STYLE)
+    private class MetricStyleManyMetricsTest extends NotifyTestCase {
+        private static final String CHANNEL_ID = "NSVA.MetricStyleManyMetricsTest";
+
+        private MetricStyleManyMetricsTest() {
+            super(
+                    R.string.notification_metric_style_three_metrics,
+                    R.drawable.notification_metric_style_three_metrics);
+        }
+
+        @Override
+        protected NotificationChannel getChannel() {
+            return new NotificationChannel(CHANNEL_ID, CHANNEL_ID, IMPORTANCE_DEFAULT);
+        }
+
+        @Override
+        protected Notification getNotification() {
+            // Actually create a Notification with FOUR metrics, to validate that only the first
+            // three are shown.
+            return new Notification.Builder(mContext, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_stat_charlie)
+                    .setContentTitle("Fun")
+                    .setContentText("ContentText - SHOULD NOT APPEAR!")
+                    .setStyle(
+                            new Notification.MetricStyle()
+                                    .addMetric(new Metric(new Metric.FixedText("1-1"), "Level"))
+                                    .addMetric(new Metric(new Metric.FixedInt(2300), "Score"))
+                                    .addMetric(new Metric(new Metric.FixedText("🌞"), "Weather"))
+                                    .addMetric(
+                                            new Metric(
+                                                    new Metric.FixedText("SHOULD NOT APPEAR"),
+                                                    "SHOULD NOT APPEAR")))
                     .build();
         }
     }

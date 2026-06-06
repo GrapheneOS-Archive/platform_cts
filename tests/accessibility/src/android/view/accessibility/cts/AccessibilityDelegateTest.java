@@ -16,14 +16,15 @@
 
 package android.view.accessibility.cts;
 
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.core.IsEqual.equalTo;
-import static org.junit.Assert.assertThat;
+import static com.google.common.truth.Truth.assertThat;
+
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 import android.accessibility.cts.common.AccessibilityDumpOnFailureRule;
 import android.os.Bundle;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.view.View;
 import android.view.View.AccessibilityDelegate;
 import android.view.accessibility.AccessibilityEvent;
@@ -61,6 +62,9 @@ public class AccessibilityDelegateTest {
             // Inner rule capture failure and dump data before finishing activity
             .around(mDumpOnFailureRule);
 
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     @Before
     public void setUp() throws Exception {
         mActivityRule
@@ -80,7 +84,7 @@ public class AccessibilityDelegateTest {
     public void testAccessibilityDelegateGetAndSet() {
         AccessibilityDelegate delegate = new AccessibilityDelegate();
         mParentView.setAccessibilityDelegate(delegate);
-        assertThat(mParentView.getAccessibilityDelegate(), is(equalTo(delegate)));
+        assertThat(mParentView.getAccessibilityDelegate()).isEqualTo(delegate);
     }
 
     @Test
@@ -120,5 +124,19 @@ public class AccessibilityDelegateTest {
                 AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, bundle);
         verify(mockDelegate).performAccessibilityAction(
                 mParentView, AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, bundle);
+    }
+
+    @Test
+    public void testAddExtraDataToAccessibilityNodeInfo_delegatesToAccessibilityDelegate() {
+        AccessibilityDelegate mockDelegate = mock(AccessibilityDelegate.class);
+        mParentView.setAccessibilityDelegate(mockDelegate);
+        final AccessibilityNodeInfo info = AccessibilityNodeInfo.obtain();
+        final String extraDataKey = "TEST_KEY";
+        final Bundle bundle = new Bundle();
+
+        mParentView.addExtraDataToAccessibilityNodeInfo(info, extraDataKey, bundle);
+
+        verify(mockDelegate)
+                .addExtraDataToAccessibilityNodeInfo(mParentView, info, extraDataKey, bundle);
     }
 }

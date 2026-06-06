@@ -16,6 +16,8 @@
 
 package com.android.bedstead.permissions;
 
+import static com.android.bedstead.permissions.CommonPermissions.QUERY_ALL_PACKAGES;
+
 import android.util.Log;
 
 import com.android.bedstead.nene.TestApis;
@@ -181,6 +183,14 @@ public final class PermissionContextImpl implements PermissionContextModifier {
                 close();
                 throw new NeneException(
                         permission + " cannot be required to be both granted and denied");
+            }
+
+            if (QUERY_ALL_PACKAGES.equals(permission)) {
+                mPermissions.clearPermissions();
+                close();
+                throw new NeneException(
+                        permission + " cannot be dropped. Package visibility is determined " +
+                                "at installation and cannot be dynamically revoked.");
             }
         }
 

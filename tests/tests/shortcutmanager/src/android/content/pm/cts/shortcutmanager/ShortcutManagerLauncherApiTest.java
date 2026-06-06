@@ -20,30 +20,58 @@ import static android.content.pm.LauncherApps.ShortcutQuery.FLAG_GET_PERSISTED_D
 import static android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC;
 import static android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST;
 import static android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED;
+import static android.content.pm.cts.util.PackageTestUtils.setPackageAppLockEnabledScoped;
+
+import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
 import static com.android.server.pm.shortcutmanagertest.ShortcutManagerTestUtils.assertWith;
 import static com.android.server.pm.shortcutmanagertest.ShortcutManagerTestUtils.list;
 import static com.android.server.pm.shortcutmanagertest.ShortcutManagerTestUtils.retryUntil;
 import static com.android.server.pm.shortcutmanagertest.ShortcutManagerTestUtils.setDefaultLauncher;
 
+import static com.google.common.truth.Truth.assertThat;
+
+import static org.junit.Assert.assertTrue;
+
 import android.content.Intent;
 import android.content.LocusId;
 import android.content.pm.Capability;
 import android.content.pm.CapabilityParams;
+import android.content.pm.PackageManager;
 import android.content.pm.ShortcutInfo;
 import android.content.pm.ShortcutManager;
+import android.content.pm.cts.util.AppLockSupportRule;
+import android.content.pm.cts.util.RequiresAppLockSupported;
 import android.graphics.BitmapFactory;
 import android.graphics.drawable.Icon;
+import android.platform.test.annotations.DisabledOnRavenwood;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.filters.SmallTest;
+import androidx.test.runner.AndroidJUnit4;
 
+import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.SystemUtil;
+import com.android.sts.common.LockSettingsUtil;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
 
 import java.util.List;
 
 @SmallTest
+@RunWith(AndroidJUnit4.class)
 public class ShortcutManagerLauncherApiTest extends ShortcutManagerCtsTestsBase {
+    @Rule
+    public final AppLockSupportRule mAppLockSupportRule = new AppLockSupportRule();
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     @Override
     protected String getOverrideConfig() {
         return "max_icon_dimension_dp=96,"
@@ -52,6 +80,7 @@ public class ShortcutManagerLauncherApiTest extends ShortcutManagerCtsTestsBase 
                 + "icon_quality=100";
     }
 
+    @Test
     public void testPinShortcuts() {
         runWithCallerWithStrictMode(mPackageContext1, () -> {
             enableManifestActivity("Launcher_manifest_1", true);
@@ -148,6 +177,7 @@ public class ShortcutManagerLauncherApiTest extends ShortcutManagerCtsTestsBase 
         });
     }
 
+    @Test
     public void testGetShortcuts() throws Exception {
 
         testPinShortcuts();
@@ -341,6 +371,66 @@ public class ShortcutManagerLauncherApiTest extends ShortcutManagerCtsTestsBase 
         });
     }
 
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresAppLockSupported
+    @RequiresFlagsEnabled({
+        android.security.Flags.FLAG_APP_LOCK_APIS,
+        android.security.Flags.FLAG_APP_LOCK_CORE,
+        android.content.pm.Flags.FLAG_APP_LOCK_SHORTCUT_REMOVAL
+    })
+    @ApiTest(apis = {"android.content.pm.LauncherApps#getShortcuts"})
+    public void testGetShortcutsAsLauncher_withAppLockStateChanges() throws Exception {
+        runWithCallerWithStrictMode(mPackageContext1, () -> {
+            enableManifestActivity("Launcher_manifest_1", true);
+
+            retryUntil(() -> getManager().getManifestShortcuts().size() == 1,
+                    "Manifest shortcut didn't show up");
+
+            assertThat(getManager().setDynamicShortcuts(list(makeShortcut("s1"),
+                    makeShortcut("s2")))).isTrue();
+        });
+        setDefaultLauncher(getInstrumentation(), mLauncherContext1);
+
+        runWithCallerWithStrictMode(mLauncherContext1, () -> {
+            getLauncherApps().pinShortcuts(
+                    mPackageContext1.getPackageName(),
+                    list("s1", "ms1"), getUserHandle());
+        });
+
+        // Initially, without App Lock enabled, LauncherApps#getShortcuts returns full list of
+        // shortcuts.
+        final int allFlags = FLAG_MATCH_DYNAMIC | FLAG_MATCH_PINNED | FLAG_MATCH_MANIFEST;
+        runWithCallerWithStrictMode(mLauncherContext1, () -> {
+            assertWith(getShortcutsAsLauncher(allFlags, mPackageContext1.getPackageName(),
+                    null, 0, list(), list()))
+                    .haveIds("s1", "s2", "ms1")
+                    .areAllEnabled();
+        });
+
+        // Test LauncherApps#getShortcuts with App Lock enabled.
+        try (AutoCloseable withLockScreen = new LockSettingsUtil(getTestContext()).withLockScreen();
+                AutoCloseable withAppLockEnabled = setPackageAppLockEnabledScoped(
+                        mPackageContext1.getPackageName(), getTestContext().getPackageManager())) {
+            // Assert that LauncherApps#getShortcuts returns an empty list with App Lock enabled.
+            runWithCallerWithStrictMode(mLauncherContext1, () -> {
+                assertWith(getShortcutsAsLauncher(allFlags, mPackageContext1.getPackageName(),
+                        null, 0, list(), list()))
+                        .isEmpty();
+            });
+        }
+
+        // Assert that LauncherApps#getShortcuts reflects the full list of shortcuts after App Lock
+        // state changes to disabled.
+        runWithCallerWithStrictMode(mLauncherContext1, () -> {
+            assertWith(getShortcutsAsLauncher(allFlags, mPackageContext1.getPackageName(),
+                    null, 0, list(), list()))
+                    .haveIds("s1", "s2", "ms1")
+                    .areAllEnabled();
+        });
+    }
+
+    @Test
     public void testGetShortcutIcon() throws Exception {
         final Icon icon1 = Icon.createWithBitmap(BitmapFactory.decodeResource(
                 getTestContext().getResources(), R.drawable.black_16x64));
@@ -390,7 +480,9 @@ public class ShortcutManagerLauncherApiTest extends ShortcutManagerCtsTestsBase 
         assertIconDimensions(icon5, getIconAsLauncher(
                 mLauncherContext1, mPackageContext1.getPackageName(), "ms21", false));
     }
+
     @CddTest(requirement="3.8.1/C-1-2")
+    @Test
     public void testGetShortcutIconAdaptive() throws Exception {
         final Icon icon1 = Icon.createWithAdaptiveBitmap(BitmapFactory.decodeResource(
             getTestContext().getResources(), R.drawable.black_16x64));

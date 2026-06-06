@@ -16,11 +16,16 @@
 
 package android.os.cts;
 
+import static androidx.test.core.app.ApplicationProvider.getApplicationContext;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import android.content.pm.PackageManager;
+import android.mediapc.cts.common.AutoConstants;
 import android.os.Build;
 import android.os.SystemProperties;
 import android.platform.test.annotations.AppModeSdkSandbox;
@@ -73,6 +78,7 @@ public class BuildTest {
     static final String DEVICE = "ro.product.device";
     static final String MANUFACTURER = "ro.product.manufacturer";
     static final String MODEL = "ro.product.model";
+    static final String DEFAULT_STRONGBOX_PROP_VALUE = "unsupported";
 
     /**
      * Check if minimal properties are set (note that these might come from either
@@ -221,6 +227,10 @@ public class BuildTest {
         Pattern.compile("^([0-9A-Za-z]{6,20})$");
     private static final Pattern SKU_PATTERN =
         Pattern.compile("^([0-9A-Za-z.,_-]+)$");
+    private static final Pattern STRONGBOX_MANUFACTURER_PATTERN =
+            Pattern.compile("^([0-9A-Za-z ]+)$");
+    private static final Pattern STRONGBOX_MODEL_PATTERN =
+            Pattern.compile("^([0-9A-Za-z ._/+-]+)$");
     private static final Pattern TAGS_PATTERN =
         Pattern.compile("^([0-9A-Za-z.,_-]+)$");
     private static final Pattern TYPE_PATTERN =
@@ -304,6 +314,28 @@ public class BuildTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(android.os.Flags.FLAG_STRONGBOX_PROPERTIES_API)
+    public void testStrongboxConstants() {
+        boolean supportsStrongbox =
+                getApplicationContext()
+                        .getPackageManager()
+                        .hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE);
+        if (supportsStrongbox) {
+            assertEquals(Build.STRONGBOX_MANUFACTURER, Build.STRONGBOX_MANUFACTURER.trim());
+            assertTrue(
+                    STRONGBOX_MANUFACTURER_PATTERN.matcher(Build.STRONGBOX_MANUFACTURER).matches());
+            assertNotEquals(Build.STRONGBOX_MANUFACTURER, DEFAULT_STRONGBOX_PROP_VALUE);
+
+            assertEquals(Build.STRONGBOX_MODEL, Build.STRONGBOX_MODEL.trim());
+            assertTrue(STRONGBOX_MODEL_PATTERN.matcher(Build.STRONGBOX_MODEL).matches());
+            assertNotEquals(Build.STRONGBOX_MODEL, DEFAULT_STRONGBOX_PROP_VALUE);
+        } else {
+            assertEquals(Build.STRONGBOX_MANUFACTURER, DEFAULT_STRONGBOX_PROP_VALUE);
+            assertEquals(Build.STRONGBOX_MODEL, DEFAULT_STRONGBOX_PROP_VALUE);
+        }
+    }
+
+    @Test
     @RequiresFlagsEnabled(android.os.Flags.FLAG_API_FOR_BACKPORTED_FIXES)
     public void getBackportedFixStatus_alwaysFixed() {
         // Known issue 350037023 has an alias of 1
@@ -378,11 +410,10 @@ public class BuildTest {
         }
 
         Truth.assertWithMessage(
-                "Build.VERSION.MEDIA_PERFORMANCE_CLASS must be one of the values defined in the "
-                        + "CDD for Media Performance Class.").that(
-                Build.VERSION.MEDIA_PERFORMANCE_CLASS).isAnyOf(
-                        // TODO: b/374814872 autogenerate this list.
-                        30, 31, 33, 34, 35);
+                        "Build.VERSION.MEDIA_PERFORMANCE_CLASS must be one of the values defined in"
+                                + " the CDD for Media Performance Class.")
+                .that(Build.VERSION.MEDIA_PERFORMANCE_CLASS)
+                .isIn(AutoConstants.ALL_MPC_LEVELS);
     }
 
     private void assertNotEmpty(String value) {

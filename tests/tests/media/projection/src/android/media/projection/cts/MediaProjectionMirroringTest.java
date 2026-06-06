@@ -32,6 +32,7 @@ import android.app.Activity;
 import android.app.ActivityOptions;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.hardware.display.VirtualDisplay;
@@ -52,7 +53,6 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.FrameworkSpecificTest;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -82,11 +82,6 @@ public class MediaProjectionMirroringTest {
     @Rule public MediaProjectionRule mMediaProjectionRule = new MediaProjectionRule();
 
     private final WindowManagerStateHelper mWmState = new WindowManagerStateHelper();
-    /**
-     * Whether to wait for the rotation to be stable state after testing. It can be set if the
-     * display rotation may be changed by test.
-     */
-    private boolean mWaitForRotationOnTearDown;
 
     @Before
     public void setUp() {
@@ -97,13 +92,6 @@ public class MediaProjectionMirroringTest {
                     android.Manifest.permission.SYSTEM_ALERT_WINDOW,
                     new UserHandle(mContext.getUserId()));
         });
-    }
-
-    @After
-    public void tearDown() {
-        if (mWaitForRotationOnTearDown) {
-            mWmState.waitForDisplayUnfrozen();
-        }
     }
 
     // Validate that the mirrored hierarchy is the expected size.
@@ -160,7 +148,7 @@ public class MediaProjectionMirroringTest {
 
         try (ActivityScenario<TestRotationActivity> activityScenario =
                         ActivityScenario.launch(testActivityIntent);
-                RotationSession rotationSession = createManagedRotationSession(); ) {
+                RotationSession rotationSession = new RotationSession(mWmState); ) {
             rotateDeviceAndWaitForActivity(rotationSession, initialRotation);
             // Re-fetch the activity since reference may have been modified during rotation.
             activityScenario.onActivity(
@@ -200,24 +188,53 @@ public class MediaProjectionMirroringTest {
                     activity -> {
                         final WindowMetrics maxWindowMetrics =
                                 activity.getWindowManager().getMaximumWindowMetrics();
+                        final WindowMetrics currentWindowMetrics =
+                                activity.getWindowManager().getCurrentWindowMetrics();
+
+                        // On Android Automotive, single app capture often needs to include
+                        // additional system UI elements that wrap the app window, such as a
+                        // caption bar. To ensure these elements are part of the capture,
+                        // maxWindowMetrics is used to define the VirtualDisplay bounds,
+                        // potentially capturing a larger area.
+                        // On other devices (e.g., Freeform), currentWindowMetrics is typically
+                        // used as the system mirrors just the app's Task window.
+                        final WindowMetrics containerMetrics =
+                                isAutomotive() ? maxWindowMetrics : currentWindowMetrics;
 
                         // Get the bounds of the activity on screen - use getGlobalVisibleRect to
                         // account
                         // for possible insets caused by DisplayCutout
                         final Rect activityRect = new Rect();
                         activity.getWindow().getDecorView().getGlobalVisibleRect(activityRect);
+                        Log.d(
+                                TAG,
+                                "Source Activity: ContainerMetrics="
+                                        + containerMetrics.getBounds()
+                                        + " VisibleRect="
+                                        + activityRect);
 
                         try {
                             // Start capture of the single app.
+                            // Create a virtual display that matches the container size to ensure
+                            // a 1:1 mirror factor by default.
                             VirtualDisplay virtualDisplay =
                                     mMediaProjectionRule.createVirtualDisplay(
-                                            maxWindowMetrics.getBounds().width(),
-                                            maxWindowMetrics.getBounds().height());
+                                            containerMetrics.getBounds().width(),
+                                            containerMetrics.getBounds().height());
+                            Log.d(
+                                    TAG,
+                                    "Virtual Display created with size: "
+                                            + virtualDisplay.getSurface().getDefaultSize());
 
+                            final Point mirroredSize =
+                                    calculateScaledMirroredActivitySize(
+                                            containerMetrics,
+                                            virtualDisplay,
+                                            new Point(activityRect.width(), activityRect.height()));
                             validateMirroredHierarchy(
                                     activity,
                                     virtualDisplay.getDisplay().getDisplayId(),
-                                    new Point(activityRect.width(), activityRect.height()));
+                                    mirroredSize);
                         } catch (Exception e) {
                             throw new RuntimeException(e);
                         }
@@ -253,54 +270,44 @@ public class MediaProjectionMirroringTest {
     }
 
     /**
-     * Calculate the size of the activity, scaled to fit on the VirtualDisplay.
+     * Calculates the expected size of a mirrored activity on a VirtualDisplay.
      *
-     * @param currentWindowMetrics The size of the source activity, before it is mirrored
-     * @param virtualDisplay       The VirtualDisplay the mirrored content is sent to and scaled to
-     *                             fit
-     * @return The expected size of the mirrored activity on the VirtualDisplay
+     * <p>In "Single App" capture, the system mirrors the entire Task container. This container is
+     * scaled to fit the VirtualDisplay using a "fit-center" approach, preserving aspect ratio. The
+     * scale factor is determined by the ratio between the container's bounds and the
+     * VirtualDisplay's surface size.
+     *
+     * @param containerMetrics The metrics of the container being mirrored (usually the Task).
+     * @param virtualDisplay The VirtualDisplay where the content is mirrored and scaled.
+     * @param activitySize The original size of the activity being mirrored. If null, the
+     *     container's size is used.
+     * @return The expected size of the mirrored activity on the VirtualDisplay.
      */
     private static Point calculateScaledMirroredActivitySize(
-            @NonNull WindowMetrics currentWindowMetrics,
-            @NonNull VirtualDisplay virtualDisplay, @Nullable Point visibleBounds) {
-        // Calculate the aspect ratio of the original activity.
-        final Point currentBounds = new Point(currentWindowMetrics.getBounds().width(),
-                currentWindowMetrics.getBounds().height());
-        final float aspectRatio = currentBounds.x * 1f / currentBounds.y;
+            @NonNull WindowMetrics containerMetrics,
+            @NonNull VirtualDisplay virtualDisplay,
+            @Nullable Point activitySize) {
+        // The container being scaled is defined by containerMetrics.
+        final Rect containerBounds = containerMetrics.getBounds();
+
         // Find the size of the surface we are mirroring to.
         final Point surfaceSize = virtualDisplay.getSurface().getDefaultSize();
-        int mirroredWidth;
-        int mirroredHeight;
 
-        // Calculate any width & height deltas caused by DisplayCutout insets
-        Point sizeDifference = new Point();
-        if (visibleBounds != null) {
-            int widthDifference = currentBounds.x - visibleBounds.x;
-            int heightDifference = currentBounds.y - visibleBounds.y;
-            sizeDifference.set(widthDifference, heightDifference);
-        }
+        // System scaling logic: scale = min(target_width / source_width, target_height /
+        // source_height)
+        float scaleX = (float) surfaceSize.x / containerBounds.width();
+        float scaleY = (float) surfaceSize.y / containerBounds.height();
+        float scale = Math.min(scaleX, scaleY);
 
-        if (surfaceSize.x < surfaceSize.y) {
-            // Output surface is portrait, so its width constrains. The mirrored activity is
-            // scaled down to fill the width entirely, and will have horizontal black bars at the
-            // top and bottom.
-            // Also apply scaled insets, to handle case where device has a display cutout which
-            // shifts the content horizontally when landscape.
-            int adjustedHorizontalInsets = Math.round(sizeDifference.x / aspectRatio);
-            int adjustedVerticalInsets = Math.round(sizeDifference.y / aspectRatio);
-            mirroredWidth = surfaceSize.x - adjustedHorizontalInsets;
-            mirroredHeight = Math.round(surfaceSize.x / aspectRatio) - adjustedVerticalInsets;
-        } else {
-            // Output surface is landscape, so its height constrains. The mirrored activity is
-            // scaled down to fill the height entirely, and will have horizontal black bars on the
-            // left and right.
-            // Also apply scaled insets, to handle case where device has a display cutout which
-            // shifts the content vertically when portrait.
-            int adjustedHorizontalInsets = Math.round(sizeDifference.x * aspectRatio);
-            int adjustedVerticalInsets = Math.round(sizeDifference.y * aspectRatio);
-            mirroredWidth = Math.round(surfaceSize.y * aspectRatio) - adjustedHorizontalInsets;
-            mirroredHeight = surfaceSize.y - adjustedVerticalInsets;
-        }
+        // The activity size to be scaled.
+        final Point sourceSize =
+                activitySize != null
+                        ? activitySize
+                        : new Point(containerBounds.width(), containerBounds.height());
+
+        int mirroredWidth = Math.round(sourceSize.x * scale);
+        int mirroredHeight = Math.round(sourceSize.y * scale);
+
         return new Point(mirroredWidth, mirroredHeight);
     }
 
@@ -317,11 +324,25 @@ public class MediaProjectionMirroringTest {
     private static void validateMirroredHierarchy(
             Activity activity, int virtualDisplayId,
             @NonNull Point expectedWindowSize) {
-        Predicate<WindowInfo> hasExpectedDimensions = windowInfo -> {
-            int widthDiff = Math.abs(windowInfo.bounds.width() - expectedWindowSize.x);
-            int heightDiff = Math.abs(windowInfo.bounds.height() - expectedWindowSize.y);
-            return widthDiff <= TOLERANCE && heightDiff <= TOLERANCE;
-        };
+        Predicate<WindowInfo> hasExpectedDimensions =
+                windowInfo -> {
+                    int widthDiff = Math.abs(windowInfo.bounds.width() - expectedWindowSize.x);
+                    int heightDiff = Math.abs(windowInfo.bounds.height() - expectedWindowSize.y);
+                    Log.d(
+                            TAG,
+                            "Checking Window: "
+                                    + windowInfo
+                                    + " RawBounds="
+                                    + windowInfo.bounds
+                                    + " Expected="
+                                    + expectedWindowSize
+                                    + " Diff=("
+                                    + widthDiff
+                                    + ","
+                                    + heightDiff
+                                    + ")");
+                    return widthDiff <= TOLERANCE && heightDiff <= TOLERANCE;
+                };
         Supplier<IBinder> taskWindowTokenSupplier =
                 activity.getWindow().getDecorView()::getWindowToken;
         try {
@@ -334,11 +355,6 @@ public class MediaProjectionMirroringTest {
         } catch (InterruptedException e) {
             throw new RuntimeException(e);
         }
-    }
-
-    private RotationSession createManagedRotationSession() {
-        mWaitForRotationOnTearDown = true;
-        return new RotationSession(mWmState);
     }
 
     /**
@@ -357,6 +373,10 @@ public class MediaProjectionMirroringTest {
     protected boolean hasDeviceFeature(final String requiredFeature) {
         return mContext.getPackageManager()
                 .hasSystemFeature(requiredFeature);
+    }
+
+    private boolean isAutomotive() {
+        return mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE);
     }
 
     /**

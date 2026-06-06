@@ -23,6 +23,8 @@ import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.view.View;
 import android.view.View.OnClickListener;
@@ -31,47 +33,62 @@ import android.view.ViewGroup.LayoutParams;
 import android.webkit.WebView;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
 import com.android.cts.verifier.audio.audiolib.AudioSystemFlags;
 import com.android.cts.verifier.audio.audiolib.WaveScopeView;
 
-// MegaAudio
 import org.hyphonate.megaaudio.common.BuilderBase;
 import org.hyphonate.megaaudio.duplex.DuplexAudioManager;
 import org.hyphonate.megaaudio.player.AudioSourceProvider;
 import org.hyphonate.megaaudio.player.sources.SparseChannelAudioSourceProvider;
-import org.hyphonate.megaaudio.recorder.AudioSinkProvider;
-import org.hyphonate.megaaudio.recorder.sinks.AppCallback;
-import org.hyphonate.megaaudio.recorder.sinks.AppCallbackAudioSinkProvider;
+import com.android.cts.verifier.audio.calibration.AudioCalibrationManager;
+
+import java.util.ArrayList;
+import java.util.List;
 
 class AudioLoopbackCalibrationDialog extends Dialog
-        implements OnClickListener, AppCallback, AdapterView.OnItemSelectedListener {
+        implements OnClickListener, AdapterView.OnItemSelectedListener {
     public static final String TAG = "AudioLoopbackCalibrationDialog";
+
+    private static final int PLAY_DURATION_MS = 1000;
 
     private Context mContext;
     private AudioManager mAudioManager;
 
     private AudioDeviceConnectionCallback mConnectionListener;
 
-    private DuplexAudioManager mDuplexAudioManager;
-
-    private AudioSourceProvider mLeftSineSourceProvider;
-    private AudioSourceProvider mRightSineSourceProvider;
-
-    private AudioSinkProvider mAudioSinkProvider;
-    private AppCallback mAudioCallbackHandler;
-
-    private boolean mPlaying;
-    private int mNumDisplayChannels;
+    private int mInputChannels = 2;
+    private int mActualInputChannels = 2;
+    private int mOutputChannels = 2;
+    private int mOutputChannelMask = 0;
     private WaveScopeView mWaveView = null;
+    private TextView mStatusText;
+
+    private AudioCalibrationManager mCalibrationManager;
+
+    public void setOutputChannelMask(int mask) {
+        mOutputChannelMask = mask;
+        mOutputChannels = Integer.bitCount(mask);
+        mCalibrationManager.setOutputChannelMask(mask);
+    }
+
+    public void setConfig(int sampleRate, int encoding) {
+        mCalibrationManager.setConfig(sampleRate, encoding);
+    }
 
     Spinner mInputsSpinner;
     Spinner mOutputsSpinner;
+
+    Spinner mChannelSpinner;
+    Button mStartButton;
+    private List<Integer> mChannelIndices = new ArrayList<>();
 
     AudioDeviceInfo[] mInputDevices;
     AudioDeviceInfo[] mOutputDevices;
@@ -79,23 +96,34 @@ class AudioLoopbackCalibrationDialog extends Dialog
     AudioDeviceInfo mSelectedInputDevice;
     AudioDeviceInfo mSelectedOutputDevice;
 
+    private AudioDeviceInfo mPreselectedInputDevice;
+    private AudioDeviceInfo mPreselectedOutputDevice;
+
+    public void setInputDevice(AudioDeviceInfo device) {
+        mPreselectedInputDevice = device;
+    }
+
+    public void setOutputDevice(AudioDeviceInfo device) {
+        mPreselectedOutputDevice = device;
+    }
+
     AudioLoopbackCalibrationDialog(Context context) {
+        this(context, 2, 2);
+    }
+
+    AudioLoopbackCalibrationDialog(Context context, int inputChannels, int outputChannels) {
         super(context);
 
         mContext = context;
+        mInputChannels = inputChannels;
+        mOutputChannels = outputChannels;
 
         mAudioManager = context.getSystemService(AudioManager.class);
 
-        mAudioCallbackHandler = this;
-
-        mLeftSineSourceProvider = new SparseChannelAudioSourceProvider(
-                SparseChannelAudioSourceProvider.CHANNELMASK_LEFT);
-        mRightSineSourceProvider = new SparseChannelAudioSourceProvider(
-                SparseChannelAudioSourceProvider.CHANNELMASK_RIGHT);
-        mAudioSinkProvider =
-                new AppCallbackAudioSinkProvider(mAudioCallbackHandler);
-
-        mDuplexAudioManager = new DuplexAudioManager(null, null);
+        mCalibrationManager = new AudioCalibrationManager(context);
+        mCalibrationManager.addListener(createCalibrationListener());
+        updateActualInputChannels();
+        mCalibrationManager.setOutputChannels(mOutputChannels);
     }
 
     @Override
@@ -114,9 +142,48 @@ class AudioLoopbackCalibrationDialog extends Dialog
         mWaveView.setDisplayLimits(true);
         mWaveView.setDisplayZero(true);
 
-        findViewById(R.id.audio_calibration_left).setOnClickListener(this);
-        findViewById(R.id.audio_calibration_right).setOnClickListener(this);
+        mStatusText = (TextView) findViewById(R.id.audio_calibration_status);
+
+        mChannelSpinner = (Spinner) findViewById(R.id.audio_calibration_channel_spinner);
+        mChannelSpinner.setOnItemSelectedListener(this);
+        mStartButton = (Button) findViewById(R.id.audio_calibration_start);
+        mStartButton.setOnClickListener(this);
+
+        ArrayAdapter<String> channelAdapter =
+                new ArrayAdapter<>(mContext, android.R.layout.simple_spinner_item);
+        channelAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+
+        mChannelIndices.clear();
+        if (mOutputChannelMask != 0) {
+            int[] orderedMaskBits = AudioLoopbackUtilitiesHandler.getOrderedMaskBits();
+            for (int maskBit : orderedMaskBits) {
+                if ((mOutputChannelMask & maskBit) != 0) {
+                    channelAdapter.add(AudioLoopbackUtilitiesHandler.getLabelForMaskBit(maskBit));
+                    mChannelIndices.add(Integer.bitCount(mOutputChannelMask & (maskBit - 1)));
+                }
+            }
+        } else {
+            for (int i = 0; i < mOutputChannels; i++) {
+                String label;
+                if (mOutputChannels == 1) {
+                    label = "Mono";
+                } else if (mOutputChannels == 2) {
+                    label =
+                            i == 0
+                                    ? mContext.getString(R.string.audio_general_left)
+                                    : mContext.getString(R.string.audio_general_right);
+                } else {
+                    label = "Channel" + (i + 1);
+                }
+                channelAdapter.add(label);
+                mChannelIndices.add(i);
+            }
+        }
+        mChannelSpinner.setAdapter(channelAdapter);
+        mCalibrationManager.setChannelIndices(mChannelIndices);
+
         findViewById(R.id.audio_calibration_stop).setOnClickListener(this);
+        findViewById(R.id.audio_calibration_auto).setOnClickListener(this);
         findViewById(R.id.audio_calibration_done).setOnClickListener(this);
 
         // Setup the Devices spinners
@@ -158,7 +225,7 @@ class AudioLoopbackCalibrationDialog extends Dialog
 
     @Override
     public void onStop() {
-        stopAudio();
+        mCalibrationManager.teardown();
         mAudioManager.unregisterAudioDeviceCallback(mConnectionListener);
         super.onStop();
     }
@@ -185,94 +252,63 @@ class AudioLoopbackCalibrationDialog extends Dialog
         return arrayAdapter;
     }
 
-    private static final int CHANNEL_LEFT = 0;
-    private static final int CHANNEL_RIGHT = 1;
-
-    void startAudio(int channel) {
-        stopAudio();
-
-        AudioSourceProvider sourceProvider =
-                channel == CHANNEL_LEFT ? mLeftSineSourceProvider : mRightSineSourceProvider;
-
-        // Player
-        mDuplexAudioManager.setSources(sourceProvider, mAudioSinkProvider);
-        mDuplexAudioManager.setPlayerRouteDevice(mSelectedOutputDevice);
-        mDuplexAudioManager.setNumPlayerChannels(2);
-
-        // Recorder
-        mDuplexAudioManager.setRecorderRouteDevice(mSelectedInputDevice);
-        mNumDisplayChannels = 2;
-        if (mSelectedInputDevice != null && AudioDeviceUtils.isMicDevice(mSelectedInputDevice)) {
-            mNumDisplayChannels = 1;
-        }
-        Log.d(TAG, "mNumDisplayChannels:" + mNumDisplayChannels);
-        mWaveView.setNumChannels(mNumDisplayChannels);
-        mDuplexAudioManager.setNumRecorderChannels(mNumDisplayChannels);
-
-        // Open the streams.
-        // Note AudioSources and AudioSinks get allocated at this point
-        // check for success for both input and output.
-        int buildStatus =
-                mDuplexAudioManager.buildStreams(BuilderBase.TYPE_OBOE, BuilderBase.TYPE_OBOE);
-        if (buildStatus != DuplexAudioManager.DUPLEX_SUCCESS) {
-            Log.e(TAG, "Bad Duplex Build. buildStatus:0x" + Integer.toHexString(buildStatus));
-            // TODO - Provide more failure information for this
-            mPlaying = false;
-        } else {
-            int startStatus = mDuplexAudioManager.start();
-
-            if (startStatus != DuplexAudioManager.DUPLEX_SUCCESS) {
-                Log.e(TAG, "Bad Duplex Start. startStatus:0x" + Integer.toHexString(startStatus));
-                // TODO - Provide more failure information for this
-                mPlaying = false;
-            } else {
-                mPlaying = true;
-            }
-        }
+    private void updateComponentStatus(View component, boolean enabled) {
+        component.setEnabled(enabled);
+        component.setAlpha(enabled ? 1.0f : 0.5f);
     }
 
-    void stopAudio() {
-        if (mPlaying) {
-            mDuplexAudioManager.unwind();
-            mPlaying = false;
-        }
+    private void updateButtons() {
+        boolean isPlaying = mCalibrationManager.isPlaying();
+        mStartButton.setEnabled(!isPlaying);
+        findViewById(R.id.audio_calibration_stop).setEnabled(isPlaying);
+        updateComponentStatus(mInputsSpinner, !isPlaying);
+        updateComponentStatus(mOutputsSpinner, !isPlaying);
     }
 
     //
     // OnClickListener
     //
     public void onClick(View v) {
-        if (v.getId() == R.id.audio_calibration_left) {
-            startAudio(CHANNEL_LEFT);
-        } else if (v.getId() == R.id.audio_calibration_right) {
-            startAudio(CHANNEL_RIGHT);
+        if (v.getId() == R.id.audio_calibration_start) {
+            int position = mChannelSpinner.getSelectedItemPosition();
+            if (position != AdapterView.INVALID_POSITION) {
+                mCalibrationManager.startManualCalibration(mChannelIndices.get(position));
+            }
         } else if (v.getId() == R.id.audio_calibration_stop) {
-            stopAudio();
+            mCalibrationManager.stopCalibration();
+        } else if (v.getId() == R.id.audio_calibration_auto) {
+            mCalibrationManager.startAutoCalibration();
         } else if (v.getId() == R.id.audio_calibration_done) {
             dismiss();
         }
     }
 
     //
-    // MegaAudio AppCallback overrides
-    //
-    @Override
-    public void onDataReady(float[] audioData, int numFrames) {
-        mWaveView.setPCMFloatBuff(audioData, mNumDisplayChannels, numFrames);
-    }
-
-    //
     // AudioDeviceCallback overrides
     //
     private class AudioDeviceConnectionCallback extends AudioDeviceCallback {
+        private void setDeviceSelection(Spinner spinner, AudioDeviceInfo[] devices,
+                                        AudioDeviceInfo preselectedDevice) {
+            if (preselectedDevice != null) {
+                for (int i = 0; i < devices.length; i++) {
+                    if (devices[i].getId() == preselectedDevice.getId()) {
+                        spinner.setSelection(i + 1);
+                        break;
+                    }
+                }
+            }
+        }
+
         void stateChangeHandler() {
-            stopAudio();
+            mCalibrationManager.stopCalibration();
 
             mInputDevices = mAudioManager.getDevices(AudioManager.GET_DEVICES_INPUTS);
             mInputsSpinner.setAdapter(fillAdapter(mInputDevices));
+            setDeviceSelection(mInputsSpinner, mInputDevices, mPreselectedInputDevice);
 
             mOutputDevices = mAudioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
             mOutputsSpinner.setAdapter(fillAdapter(mOutputDevices));
+            setDeviceSelection(mOutputsSpinner, mOutputDevices, mPreselectedOutputDevice);
         }
 
         @Override
@@ -286,29 +322,106 @@ class AudioLoopbackCalibrationDialog extends Dialog
         }
     }
 
+    private void updateActualInputChannels() {
+        mActualInputChannels = mInputChannels;
+        if (mSelectedInputDevice != null && AudioDeviceUtils.isMicDevice(mSelectedInputDevice)
+                && mInputChannels <= 2) {
+            mActualInputChannels = 1;
+        }
+        mCalibrationManager.setInputChannels(mActualInputChannels);
+    }
+
     //
     // AdapterView.OnItemSelectedListener overrides
     //
     @Override
     public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-        stopAudio();
-        if (parent.getId() == R.id.input_devices_spinner) {
-            if (position == 0) {
-                mSelectedInputDevice = null;
-            } else {
-                mSelectedInputDevice = mInputDevices[position - 1];
+        if (parent.getId() == R.id.audio_calibration_channel_spinner) {
+            int newChannelIndex = mChannelIndices.get(position);
+            if (mCalibrationManager.isPlaying() && newChannelIndex != mCalibrationManager.getActiveChannelIndex()) {
+                mChannelSpinner.setEnabled(false);
+                mCalibrationManager.startManualCalibration(newChannelIndex);
             }
-        } else {
-            if (position == 0) {
-                mSelectedOutputDevice = null;
-            } else {
-                mSelectedOutputDevice = mOutputDevices[position - 1];
-            }
+            return;
         }
+
+        mCalibrationManager.stopCalibration();
+        if (parent.getId() == R.id.input_devices_spinner) {
+            mSelectedInputDevice = (position == 0) ? null : mInputDevices[position - 1];
+            updateActualInputChannels();
+        } else {
+            mSelectedOutputDevice = (position == 0) ? null : mOutputDevices[position - 1];
+        }
+        mCalibrationManager.setDevices(mSelectedInputDevice, mSelectedOutputDevice);
     }
 
     @Override
     public void onNothingSelected(AdapterView<?> parent) {
         // NOP
     }
+
+    private AudioCalibrationManager.CalibrationListener createCalibrationListener() {
+        return new AudioCalibrationManager.CalibrationListener() {
+            @Override
+            public void onAudioPlaybackStarting() {
+                mStatusText.setText(R.string.audio_loopback_starting);
+            }
+
+            @Override
+            public void onAudioPlaybackPlaying() {
+                mStatusText.setText(R.string.audio_loopback_playing);
+            }
+
+            @Override
+            public void onAudioPlaybackStopping() {
+                mStatusText.setText(R.string.audio_loopback_stopping);
+            }
+
+            @Override
+            public void onAudioPlaybackStopped() {
+                mStatusText.setText("");
+            }
+
+            @Override
+            public void onAudioPlaybackError(String error) {
+                mStatusText.setText(error);
+            }
+
+            @Override
+            public void onDataReady(float[] audioData, int numFrames) {
+                mWaveView.setPCMFloatBuff(audioData, mActualInputChannels, numFrames);
+            }
+
+            @Override
+            public void onManualCalibrationStart() {
+                updateComponentStatus(mChannelSpinner, true);
+                updateButtons();
+            }
+
+            @Override
+            public void onManualCalibrationEnd() {
+                updateComponentStatus(mChannelSpinner, true);
+                updateButtons();
+            }
+
+            @Override
+            public void onAutoCalibrationStart() {
+                updateComponentStatus(mChannelSpinner, false);
+                updateComponentStatus(mInputsSpinner, false);
+                updateComponentStatus(mOutputsSpinner, false);
+                findViewById(R.id.audio_calibration_stop).setEnabled(true);
+                mStartButton.setEnabled(false);
+                Toast.makeText(mContext, "Starting Automatic Volume Calibration...", Toast.LENGTH_SHORT)
+                        .show();
+            }
+
+            @Override
+            public void onAutoCalibrationEnd(boolean success, String message, int calibratedVolume) {
+                updateComponentStatus(mChannelSpinner, true);
+                updateButtons();
+                Toast.makeText(mContext, message, Toast.LENGTH_LONG).show();
+            }
+        };
+    }
+
 }

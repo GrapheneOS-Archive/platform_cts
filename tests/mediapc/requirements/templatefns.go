@@ -16,10 +16,12 @@
 package templatefns
 
 import (
+	"bytes"
 	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"text/template"
@@ -36,13 +38,16 @@ func Funcs() template.FuncMap {
 		// go/keep-sorted start
 		"Dict":                 dict,
 		"HasConfigVariant":     HasConfigVariant,
+		"HasTemplate":          HasTemplate,
 		"KebabCase":            kebabCase,
 		"LowerCamelCase":       lowerCamelCase,
 		"LowerCase":            strings.ToLower,
-		"SafeReqID":            safeReqID,
-		"SafeTestConfigID":     safeTestConfigID,
+		"Render":               Render,
+		"SafeReqID":            SafeReqID,
+		"SafeTestConfigID":     SafeTestConfigID,
 		"SnakeCase":            snakeCase,
 		"SortRequirementsByID": SortRequirementsByID,
+		"TemplateVariables":    TemplateVariables,
 		"TitleCase":            titleCase,
 		"UpperCamelCase":       upperCamelCase,
 		"UpperCase":            strings.ToUpper,
@@ -123,16 +128,16 @@ func lowerCamelCase(s string) string {
 	return string(unicode.ToLower(runes[0])) + string(runes[1:])
 }
 
-// safeReqID converts a Media Performance Class (MPC) requirement id to a variable name safe string.
-func safeReqID(s string) string {
+// SafeReqID converts a Media Performance Class (MPC) requirement id to a variable name safe string.
+func SafeReqID(s string) string {
 	f := func(a, b, c string) string {
 		return strings.Replace(a, b, c, -1)
 	}
 	return "r" + strings.ToLower(f(f(f(s, "/", "__"), ".", "_"), "-", "_"))
 }
 
-// safeTestConfigID converts a group name to a variable name safe string to append onto a requirement id.
-func safeTestConfigID(s string) string {
+// SafeTestConfigID converts a group name to a variable name safe string to append onto a requirement id.
+func SafeTestConfigID(s string) string {
 	if s == "" {
 		return ""
 	}
@@ -222,4 +227,38 @@ func compareReqIds(reqID1, reqID2 string) int {
 
 	// If all parts are equal so far, the shorter ID comes first
 	return cmp.Compare(len(parts1), len(parts2))
+}
+
+// Render parses and executes a Go template string with the provided data.
+func Render(tmpl string, data any) (string, error) {
+	t, err := template.New("render").Funcs(Funcs()).Parse(tmpl)
+	if err != nil {
+		return "", err
+	}
+	var buf bytes.Buffer
+	if err := t.Execute(&buf, data); err != nil {
+		return "", err
+	}
+	return buf.String(), nil
+}
+
+// HasTemplate checks if a string contains Go template delimiters.
+func HasTemplate(s string) bool {
+	return strings.Contains(s, "{{")
+}
+
+// TemplateVariables returns a list of keys from the data map that are referenced in the template string.
+func TemplateVariables(tmpl string, data map[string]any) []string {
+	var vars []string
+	for k := range data {
+		if k == "variant" {
+			continue
+		}
+		// Simple check for {{.key}} or {{ .key }}
+		if strings.Contains(tmpl, "."+k) {
+			vars = append(vars, k)
+		}
+	}
+	sort.Strings(vars)
+	return vars
 }

@@ -57,15 +57,17 @@ import android.media.MediaRecorder;
 import android.media.audiopolicy.AudioMix;
 import android.media.audiopolicy.AudioMixingRule;
 import android.media.audiopolicy.AudioPolicy;
-import android.os.SystemClock;
 import android.os.UserHandle;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.virtualdevice.cts.common.AudioInjector;
+import android.virtualdevice.cts.common.SignalObserver;
 import android.virtualdevice.cts.common.VirtualDeviceRule;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.FeatureUtil;
+import com.android.media.mediatestutils.PermissionUpdateBarrierRule;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -85,10 +87,8 @@ import java.util.Set;
 @AppModeFull(reason = "VirtualDeviceManager cannot be accessed by instant apps")
 public class VirtualAudioTest {
 
-    public static final int FREQUENCY = 264;
     public static final int SAMPLE_RATE = 44100;
     private static final Duration TIMEOUT = Duration.ofMillis(5000);
-    private static final int AUDIO_PERMISSIONS_PROPAGATION_TIME_MS = 80;
 
     private static final AudioFormat CAPTURE_FORMAT = new AudioFormat.Builder()
             .setSampleRate(SAMPLE_RATE)
@@ -101,9 +101,15 @@ public class VirtualAudioTest {
             .setChannelMask(CHANNEL_IN_MONO)
             .build();
 
-    @Rule
-    public VirtualDeviceRule mVirtualDeviceRule = VirtualDeviceRule.withAdditionalPermissions(
-            MODIFY_AUDIO_ROUTING, CAPTURE_AUDIO_OUTPUT, GRANT_RUNTIME_PERMISSIONS);
+    @Rule(order = 1)
+    public VirtualDeviceRule mVirtualDeviceRule =
+            VirtualDeviceRule.withAdditionalPermissions(
+                    MODIFY_AUDIO_ROUTING, CAPTURE_AUDIO_OUTPUT, GRANT_RUNTIME_PERMISSIONS);
+
+    @Rule(order = 2)
+    public final PermissionUpdateBarrierRule mBarrierRule =
+            new PermissionUpdateBarrierRule(
+                    InstrumentationRegistry.getInstrumentation().getContext());
 
     private VirtualDevice mVirtualDevice;
     private VirtualDisplay mVirtualDisplay;
@@ -128,16 +134,9 @@ public class VirtualAudioTest {
         mVirtualAudioDevice = mVirtualDevice.createVirtualAudioDevice(
                 mVirtualDisplay, Runnable::run, mAudioConfigurationChangeCallback);
         grantRecordAudioPermission(mVirtualDevice.getDeviceId());
-
-        // TODO - b/383048413 - use PermissionUpdateBarrierRule
-        // Account for the intentional delay until the audio permissions are propagated
-        SystemClock.sleep(AUDIO_PERMISSIONS_PROPAGATION_TIME_MS);
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        android.media.audiopolicy.Flags.FLAG_RECORD_AUDIO_DEVICE_AWARE_PERMISSION
-    })
     public void virtualDevice_hasAudioInput_withoutMicrophoneAndCustomPolicy() {
         // mVirtualDevice is created with CUSTOM policy
         android.companion.virtual.VirtualDevice virtualDevice = mVirtualDeviceRule.getVirtualDevice(
@@ -147,9 +146,6 @@ public class VirtualAudioTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        android.media.audiopolicy.Flags.FLAG_RECORD_AUDIO_DEVICE_AWARE_PERMISSION
-    })
     public void virtualDevice_hasAudioInput_withMicrophone_isTrue() {
         mVirtualAudioDevice.startAudioInjection(INJECTION_FORMAT);
 
@@ -163,9 +159,6 @@ public class VirtualAudioTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        android.media.audiopolicy.Flags.FLAG_RECORD_AUDIO_DEVICE_AWARE_PERMISSION
-    })
     public void multipleVirtualDevices_hasAudioInput_microphoneCapabilitiesOrCustomPolicy() {
         VirtualDeviceParams params = new VirtualDeviceParams.Builder().setDevicePolicy(
                 VirtualDeviceParams.POLICY_TYPE_AUDIO,
@@ -191,9 +184,6 @@ public class VirtualAudioTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        android.media.audiopolicy.Flags.FLAG_RECORD_AUDIO_DEVICE_AWARE_PERMISSION
-    })
     public void virtualDevice_hasAudioInput_withDefaultAudioPolicy_manualAudioPolicy() {
         VirtualDeviceParams params = new VirtualDeviceParams.Builder().setDevicePolicy(
                 VirtualDeviceParams.POLICY_TYPE_AUDIO,
@@ -222,16 +212,15 @@ public class VirtualAudioTest {
 
             android.companion.virtual.VirtualDevice deviceTwo = mVirtualDeviceRule.getVirtualDevice(
                     secondDevice.getDeviceId());
-            assertThat(deviceTwo.hasCustomAudioInputSupport()).isTrue();
+            // Since the audio policy is DEVICE_POLICY_DEFAULT, the AudioMixes fallback
+            // to default ownership so the device shouldn't report having custom audio input
+            assertThat(deviceTwo.hasCustomAudioInputSupport()).isFalse();
         } finally {
             audioManager.unregisterAudioPolicy(audioPolicy);
         }
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        android.media.audiopolicy.Flags.FLAG_RECORD_AUDIO_DEVICE_AWARE_PERMISSION
-    })
     public void virtualDevice_noAudioInput_withDefaultAudioPolicy_isFalse() {
         VirtualDeviceParams params = new VirtualDeviceParams.Builder().setDevicePolicy(
                 VirtualDeviceParams.POLICY_TYPE_AUDIO,
@@ -312,14 +301,15 @@ public class VirtualAudioTest {
 
         AudioCapture audioCapture = mVirtualAudioDevice.startAudioCapture(CAPTURE_FORMAT);
 
-        try (SignalObserver signalObserver = new SignalObserver(audioCapture, Set.of(FREQUENCY))) {
+        try (SignalObserver signalObserver =
+                new SignalObserver(audioCapture, Set.of(SignalObserver.FREQUENCY))) {
             signalObserver.registerSignalChangeListener(mSignalChangeListener);
 
             AudioActivity activity = startAudioActivity();
             AudioTrack audioTrack = activity.playAudio();
 
-            verify(mSignalChangeListener, timeout(TIMEOUT.toMillis()).atLeastOnce()).onSignalChange(
-                    Set.of(FREQUENCY));
+            verify(mSignalChangeListener, timeout(TIMEOUT.toMillis()).atLeastOnce())
+                    .onSignalChange(Set.of(SignalObserver.FREQUENCY));
 
             audioTrack.stop();
             activity.finish();
@@ -339,8 +329,8 @@ public class VirtualAudioTest {
             AudioActivity audioActivity = startAudioActivity();
             audioActivity.recordAudio(mSignalChangeListener);
 
-            verify(mSignalChangeListener, timeout(TIMEOUT.toMillis()).atLeastOnce()).onSignalChange(
-                    Set.of(FREQUENCY));
+            verify(mSignalChangeListener, timeout(TIMEOUT.toMillis()).atLeastOnce())
+                    .onSignalChange(Set.of(SignalObserver.FREQUENCY));
         }
     }
 
@@ -354,6 +344,8 @@ public class VirtualAudioTest {
                 .createDeviceContext(deviceId);
         deviceContext.getPackageManager().grantRuntimePermission("android.virtualdevice.cts.audio",
                 RECORD_AUDIO, UserHandle.of(deviceContext.getUserId()));
+
+        deviceContext.getSystemService(AudioManager.class).permissionUpdateBarrier();
     }
 
     public static class AudioActivity extends Activity {
@@ -381,7 +373,7 @@ public class VirtualAudioTest {
                 mSignalObserver.close();
             }
 
-            mSignalObserver = new SignalObserver(audioRecord, Set.of(FREQUENCY));
+            mSignalObserver = new SignalObserver(audioRecord, Set.of(SignalObserver.FREQUENCY));
             mSignalObserver.registerSignalChangeListener(signalChangeListener);
         }
 

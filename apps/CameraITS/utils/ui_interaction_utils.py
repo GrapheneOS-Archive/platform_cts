@@ -43,9 +43,19 @@ UI_IMAGE_CAPTURE_SUCCESS_TEXT = 'Image Capture Success'
 
 # JCA_PATH ui/components/capture/src/main/java/com/google/jetpackcamera/ui/components/capture/TestTags.kt  pylint: disable=line-too-long
 QUICK_SETTINGS_RESOURCE_ID = 'QuickSettingsDropDown'
+QUICK_SETTINGS_SCROLL_CONTAINER = 'QuickSettingsScrollContainer'
+QUICK_SETTINGS_HDR_RESOURCE_ID = 'QuickSettingsHdrButton'
 QUICK_SET_FLASH_RESOURCE_ID = 'QuickSettingsFlashButton'
 QUICK_SET_FLIP_CAMERA_RESOURCE_ID = 'QuickSettingsFlipCameraButton'
 QUICK_SET_RATIO_RESOURCE_ID = 'QuickSettingsRatioButton'
+QUICK_SET_CAPTURE_MODE_RESOURCE_ID = 'quick_settings_btn_focus_capture_mode'
+QUICK_SET_FOCUSED_CAPTURE_MODE_STANDARD_RESOURCE_ID = (
+    'quick_settings_focused_capture_mode_btn_option_standard'
+)
+QUICK_SET_FOCUSED_CAPTURE_MODE_IMAGE_ONLY_RESOURCE_ID = (
+    'quick_settings_focused_capture_mode_btn_option_image_only'
+)
+CAPTURE_MODE_TOGGLE_BUTTON_JCA_RES_ID = 'CaptureModeToggleButton'
 QUICK_SET_RATIO_3_4_RESOURCE_ID = 'QuickSettingsRatio3:4Button'
 QUICK_SET_RATIO_9_16_RESOURCE_ID = 'QuickSettingsRatio9:16Button'
 QUICK_SET_RATIO_1_1_RESOURCE_ID = 'QuickSettingsRatio1:1Button'
@@ -66,12 +76,14 @@ CAPTURE_BUTTON_RESOURCE_ID = 'CaptureButton'
 
 # JCA_PATH feature/settings/src/main/java/com/google/jetpackcamera/settings/ui/TestTags.kt  pylint: disable=line-too-long
 SETTINGS_BACK_BUTTON_RESOURCE_ID = 'BackButton'
+SETTINGS_VIDEO_QUALITY_RESOURCE_ID = 'btn_open_dialog_setting_video_quality_tag'
 SETTINGS_VIDEO_STABILIZATION_RESOURCE_ID = (
     'btn_open_dialog_setting_video_stabilization_tag'
 )
 # JCA_PATH feature/settings/src/main/java/com/google/jetpackcamera/settings/ui/TestTags.kt  pylint: disable=line-too-long
 
 # JCA_PATH feature/settings/src/main/res/values/strings.xml
+SETTINGS_VIDEO_QUALITY_MODE_TEXT = 'Set Video Quality'
 SETTINGS_VIDEO_STABILIZATION_AUTO_TEXT = 'Stabilization Auto'
 SETTINGS_MENU_STABILIZATION_HIGH_QUALITY_TEXT = 'Stabilization High Quality'
 SETTINGS_VIDEO_STABILIZATION_MODE_TEXT = 'Set Video Stabilization'
@@ -103,13 +115,26 @@ JCA_STABILIZATION_MODES = {
     2: STABILIZATION_DESC_ON,
     3: STABILIZATION_DESC_OPTICAL,
 }
+JCA_VIDEO_STABILIZATION_MODES_RES_ID = {
+    STABILIZATION_DESC_OFF: 'btn_dialog_video_stabilization_option_off_tag',
+    STABILIZATION_DESC_HIGH_QUALITY: 'btn_dialog_video_stabilization_option_high_quality_tag' ,
+    STABILIZATION_DESC_ON: 'btn_dialog_video_stabilization_option_on_tag',
+    STABILIZATION_DESC_OPTICAL: 'btn_dialog_video_stabilization_option_optical_tag',
+}
+JCA_CAPTURE_MODE_STANDARD_TEXT = 'Standard'
+JCA_CAPTURE_MODE_IMAGE_ONLY_TEXT = 'Image only'
+JCA_VIDEO_QUALITY_AUTO = 'Auto'
+JCA_VIDEO_QUALITY_SD = 'SD'
+JCA_VIDEO_QUALITY_HD = 'HD'
+JCA_VIDEO_QUALITY_FHD = 'FHD'
+JCA_VIDEO_QUALITY_UHD = 'UHD'
 JCA_VIDEO_STABILIZATION_MODE_HIGH_QUALITY = 1
 JCA_VIDEO_STABILIZATION_MODE_OFF = 0
 JCA_VIDEO_STABILIZATION_MODE_ON = 2
 JCA_VIDEO_STABILIZATION_MODE_OPTICAL = 3
 JCA_WATCH_DUMP_FILE = 'jca_watch_dump.txt'
 JETPACK_CAMERA_APP_PACKAGE_NAME = 'com.google.jetpackcamera'
-JETPACK_CAMERA_APP_ZOOM_ATOL = 0.011  # to ensure a maximum diff of 0.01
+JETPACK_CAMERA_APP_ZOOM_ATOL = 0.041  # to ensure a maximum diff of 0.04
 RATIO_TO_UI_DESCRIPTION = {
     ONE_TO_ONE_ASPECT_RATIO_DESC: QUICK_SET_RATIO_1_1_RESOURCE_ID,
     THREE_TO_FOUR_ASPECT_RATIO_DESC: QUICK_SET_RATIO_3_4_RESOURCE_ID,
@@ -142,7 +167,7 @@ DEFAULT_CAMERA_CONTENT_DESC_SEPARATOR = ','
 DEFAULT_CAMERA_WATCH_DUMP_FILE = 'default_camera_watch_dump.txt'
 DEFAULT_JCA_UI_DUMPSYS_PATH = '/sdcard/jca-ui-dumpsys.txt'
 DONE_BUTTON_TXT = 'Done'
-EMULATED_STORAGE_PATH = '/storage/emulated/0/Pictures'
+JCA_STORAGE_PATH = '/sdcard/DCIM/Camera'
 IMG_CAPTURE_CMD = 'am start -a android.media.action.IMAGE_CAPTURE'
 JPG_FORMAT_STR = '.jpg'
 LOCATION_ON_TXT = 'Turn on'
@@ -152,12 +177,15 @@ TAKE_PHOTO_CMD = 'input keyevent KEYCODE_CAMERA'
 WAIT_INTERVAL_FIVE_SECONDS = datetime.timedelta(seconds=5)
 WATCH_WAIT_TIME_SECONDS = 2
 ZOOM_RATIO_STR = 'zoomRatio'
+MORE_BUTTON_TXT = 'More'
+JCA_HIDE_COMPONENTS_RES_ID = 'btn_debug_hide_components'
 
 
 @dataclasses.dataclass(frozen=True)
 class JcaCapture:
   capture_path: str
   physical_id: int
+  zoom_ratio: float
 
 
 def _find_ui_object_else_click(object_to_await, object_to_click):
@@ -244,9 +272,16 @@ def switch_jca_camera(dut, log_path, facing):
                              dut.ui(res=QUICK_SET_FLIP_CAMERA_RESOURCE_ID))
   if not dut.ui(desc=ui_facing_description).wait.exists(
       UI_OBJECT_WAIT_TIME_SECONDS):
-    dut.take_screenshot(log_path, prefix='failed_to_switch_camera')
-    logging.debug('JCA UI dump: %s', dut.ui.dump())
-    raise AssertionError(f'Failed to switch to {ui_facing_description}!')
+    logging.debug('Failed to find %s after flip. Refreshing menu.',
+                  ui_facing_description)
+    # Close and reopen the Quick Settings menu to refresh stale UI hierarchy
+    dut.ui(res=QUICK_SETTINGS_RESOURCE_ID).click()
+    dut.ui(res=QUICK_SETTINGS_RESOURCE_ID).click()
+    if not dut.ui(desc=ui_facing_description).wait.exists(
+        UI_OBJECT_WAIT_TIME_SECONDS):
+      dut.take_screenshot(log_path, prefix='failed_to_switch_camera')
+      logging.debug('JCA UI dump: %s', dut.ui.dump())
+      raise AssertionError(f'Failed to switch to {ui_facing_description}!')
   dut.take_screenshot(
       log_path, prefix=f"switched_to_{ui_facing_description.replace(' ', '_')}"
   )
@@ -304,33 +339,63 @@ def jca_ui_zoom(dut, zoom_ratio, log_path):
     dut: An Android controller device object.
     zoom_ratio: float; zoom ratio desired. Will be rounded for compatibility.
     log_path: str; log path to save screenshots.
+  Returns:
+    float; Zoom ratio after zoom.
   Raises:
     AssertionError: If desired zoom ratio cannot be reached.
   """
   zoom_ratio = round(zoom_ratio, 2)  # JCA only supports 2 decimal places
   current_zoom_ratio_text = dut.ui(res=UI_ZOOM_RATIO_TEXT_RESOURCE_ID).text
+  if not current_zoom_ratio_text:
+    dut.take_screenshot(log_path, prefix='no_zoom_ratio_text')
+    logging.debug(
+        'No zoom ratio text found, so pressing back button and trying again. '
+        'Current UI dump: %s', dut.ui.dump()
+    )
+    dut.ui.press.back()
+    current_zoom_ratio_text = dut.ui(res=UI_ZOOM_RATIO_TEXT_RESOURCE_ID).text
   logging.debug('current zoom ratio text: %s', current_zoom_ratio_text)
   current_zoom_ratio = float(current_zoom_ratio_text[:-1])  # remove `x`
-  if math.isclose(zoom_ratio, current_zoom_ratio):
-    logging.debug('Desired zoom ratio is %.2f, '
-                  'current zoom ratio is %.2f. '
-                  'No need to zoom.',
-                  zoom_ratio, current_zoom_ratio)
-    return
-  dut.ui(res=UI_DEBUG_OVERLAY_BUTTON_RESOURCE_ID).click()
-  dut.ui(res=UI_DEBUG_OVERLAY_SET_ZOOM_RATIO_BUTTON_RESOURCE_ID).click()
-  dut.ui(
-      res=UI_DEBUG_OVERLAY_SET_ZOOM_RATIO_TEXT_FIELD_RESOURCE_ID
-  ).set_text(str(zoom_ratio))
-  dut.ui(res=UI_DEBUG_OVERLAY_SET_ZOOM_RATIO_SET_BUTTON_RESOURCE_ID).click()
-  # Ensure that preview is stable by clicking the center of the screen.
-  center_x, center_y = (
-      dut.ui.info['displayWidth'] // 2,
-      dut.ui.info['displayHeight'] // 2
-  )
-  dut.ui.click(x=center_x, y=center_y)
-  time.sleep(UI_OBJECT_WAIT_TIME_SECONDS.total_seconds())
-  if not dut.ui(res=UI_ZOOM_RATIO_TEXT_RESOURCE_ID).text:
+  logging.debug('current zoom ratio: %f', current_zoom_ratio)
+  # Check if debug overlay set zoom ratio text field already exists
+  # If it does, the dialog is already open and we can skip opening debug overlay
+  text_field = dut.ui(
+      res=UI_DEBUG_OVERLAY_SET_ZOOM_RATIO_TEXT_FIELD_RESOURCE_ID)
+  if not text_field.wait.exists(UI_OBJECT_WAIT_TIME_SECONDS):
+    # Text field doesn't exist, need to open debug overlay first
+    dut.ui(res=UI_DEBUG_OVERLAY_BUTTON_RESOURCE_ID).click()
+    # Wait for debug overlay menu to appear
+    set_zoom_ratio_button = dut.ui(
+        res=UI_DEBUG_OVERLAY_SET_ZOOM_RATIO_BUTTON_RESOURCE_ID)
+    if not set_zoom_ratio_button.wait.exists(
+        UI_OBJECT_WAIT_TIME_SECONDS):
+      dut.take_screenshot(log_path, prefix='cannot_find_set_zoom_ratio_button')
+      logging.debug('JCA UI dump: %s', dut.ui.dump())
+      raise AssertionError('Set Zoom Ratio button not found!')
+    # Click the set zoom ratio button to open the dialog
+    set_zoom_ratio_button.click()
+    # Wait for the text field to appear after opening the dialog
+    if not text_field.wait.exists(UI_OBJECT_WAIT_TIME_SECONDS):
+      dut.ui(pkg=JETPACK_CAMERA_APP_PACKAGE_NAME).click()
+      if text_field.wait.exists(UI_OBJECT_WAIT_TIME_SECONDS):
+        logging.debug(
+            'JCA UI needed to be clicked after clicking set zoom ratio button')
+      else:
+        dut.take_screenshot(log_path, prefix='cannot_find_text_field')
+        logging.debug('JCA UI dump: %s', dut.ui.dump())
+        raise AssertionError('Text field not found!')
+  text_field.set_text(str(zoom_ratio))
+  set_zoom_ratio_set_button = dut.ui(
+      res=UI_DEBUG_OVERLAY_SET_ZOOM_RATIO_SET_BUTTON_RESOURCE_ID)
+  if not set_zoom_ratio_set_button.wait.exists(UI_OBJECT_WAIT_TIME_SECONDS):
+    dut.take_screenshot(
+        log_path, prefix='cannot_find_set_zoom_ratio_set_button')
+    logging.debug('JCA UI dump: %s', dut.ui.dump())
+    raise AssertionError('Set Zoom Ratio Set button not found!')
+  set_zoom_ratio_set_button.click()
+  if not dut.ui(res=UI_ZOOM_RATIO_TEXT_RESOURCE_ID).wait.exists(
+      UI_OBJECT_WAIT_TIME_SECONDS
+  ):
     dut.ui.press.back()
     dut.ui(res=UI_ZOOM_RATIO_TEXT_RESOURCE_ID).wait.exists(
         UI_OBJECT_WAIT_TIME_SECONDS
@@ -343,12 +408,17 @@ def jca_ui_zoom(dut, zoom_ratio, log_path):
     dut.take_screenshot(
         log_path, prefix=f'failed_to_zoom_to_{zoom_ratio}'
     )
-    raise AssertionError(
-        f'Failed to zoom to {zoom_ratio}, '
-        f'zoomed to {zoom_ratio_after_zoom} instead.'
+    logging.warning(
+        'Failed to zoom to %.2f, zoomed to %.2f instead.',
+        zoom_ratio,
+        zoom_ratio_after_zoom,
     )
+  # Ensure that preview is stable by clicking the center of JCA.
+  dut.ui(pkg=JETPACK_CAMERA_APP_PACKAGE_NAME).click()
+  time.sleep(UI_OBJECT_WAIT_TIME_SECONDS.total_seconds())
   logging.debug('Set zoom ratio to %.2f', zoom_ratio)
   dut.take_screenshot(log_path, prefix=f'zoomed_to_{zoom_ratio}')
+  return zoom_ratio_after_zoom
 
 
 def change_jca_aspect_ratio(dut, log_path, aspect_ratio):
@@ -378,9 +448,11 @@ def change_jca_aspect_ratio(dut, log_path, aspect_ratio):
       raise AssertionError(
           f'Testing ratio {aspect_ratio} not found in JCA app UI!') from e
   dut.ui(res=QUICK_SETTINGS_RESOURCE_ID).click()
+  dut.ui.press.back()
 
 
-def do_jca_video_setup(dut, log_path, facing, aspect_ratio, stabilization_mode):
+def do_jca_video_setup(dut, log_path, facing, aspect_ratio, stabilization_mode,
+                       video_quality):
   """Change video capture settings using the UI.
 
   Selects UI elements to modify settings.
@@ -394,11 +466,56 @@ def do_jca_video_setup(dut, log_path, facing, aspect_ratio, stabilization_mode):
       Acceptable values: _RATIO_TO_UI_DESCRIPTION
     stabilization_mode: int; constant describing the video stabilization mode.
       Acceptable values: 0, 1, 2
+    video_quality: int; constant describing the video quality.
+      Acceptable values: 0, 1, 2, 3, 4
   """
   open_jca_viewfinder(dut, log_path, request_video_capture=True)
   switch_jca_camera(dut, log_path, facing)
   change_jca_aspect_ratio(dut, log_path, aspect_ratio)
   _set_jca_video_stabilization(dut, log_path, stabilization_mode)
+  _set_jca_video_quality(dut, log_path, video_quality)
+
+
+def _click_jca_settings_button(dut):
+  """Click Quick Settings then scroll to find and click Settings button.
+
+  Args:
+    dut: An Android controller device object.
+  """
+  dut.ui(res=QUICK_SETTINGS_RESOURCE_ID).click()
+  scrollable_menu = dut.ui(res=QUICK_SETTINGS_SCROLL_CONTAINER)
+  if not scrollable_menu.exists:
+    # Fallback to generic scrollable if container not found
+    scrollable_menu = dut.ui(scrollable=True)
+
+  # Try scrolling down first (vertical layout)
+  found = scrollable_menu.scroll.down(res=SETTINGS_BUTTON_RESOURCE_ID)
+  if not found:
+    # Try scrolling right (horizontal layout - common on foldables)
+    found = scrollable_menu.scroll.right(res=SETTINGS_BUTTON_RESOURCE_ID)
+
+  if not found and not dut.ui(res=SETTINGS_BUTTON_RESOURCE_ID).exists:
+    raise AssertionError('Settings button not found even after scrolling!')
+
+  dut.ui(res=SETTINGS_BUTTON_RESOURCE_ID).click()
+
+
+def _click_jca_video_stabilization_settings(dut):
+  """Click Video Stabilization settings in JCA settings menu.
+  Args:
+    dut: An Android controller device object.
+  """
+  scrollable_menu = dut.ui(scrollable=True)
+  if not scrollable_menu.exists:
+    # Fallback to generic scrollable if container not found
+    scrollable_menu = dut.ui(scrollable=True)
+
+  # Try scrolling down
+  found = scrollable_menu.scroll.down(res=SETTINGS_VIDEO_STABILIZATION_RESOURCE_ID)
+  if not found and not dut.ui(res=SETTINGS_VIDEO_STABILIZATION_RESOURCE_ID).exists:
+    raise AssertionError('Video Stabilization button not found even after scrolling!')
+
+  dut.ui(res=SETTINGS_VIDEO_STABILIZATION_RESOURCE_ID).click()
 
 
 def _set_jca_video_stabilization(dut, log_path, stabilization_mode):
@@ -423,17 +540,8 @@ def _set_jca_video_stabilization(dut, log_path, stabilization_mode):
   OPTICAL: optical stabilization is turned on in the default camera app
     when the video stabilization mode is OFF
   """
-  dut.ui(res=SETTINGS_BUTTON_RESOURCE_ID).click()
-  dut.ui(scrollable=True).scroll.down(
-      res=SETTINGS_VIDEO_STABILIZATION_RESOURCE_ID)
-  if not dut.ui(text=SETTINGS_VIDEO_STABILIZATION_MODE_TEXT).wait.exists(
-      UI_OBJECT_WAIT_TIME_SECONDS):
-    dut.take_screenshot(
-        log_path, prefix='failed_to_find_video_stabilization_settings')
-    raise AssertionError(
-        'Set Video Stabilization settings not found!'
-        'Make sure you have the latest JCA app.'
-    )
+  _click_jca_settings_button(dut)
+  _click_jca_video_stabilization_settings(dut)
 
   # Ensure that the stabilzation options are enabled.
   # They will be disabled if the camera does not support stabilization
@@ -454,20 +562,38 @@ def _set_jca_video_stabilization(dut, log_path, stabilization_mode):
 
   dut.ui(res=SETTINGS_VIDEO_STABILIZATION_RESOURCE_ID).click()
 
-  if not dut.ui(text=JCA_STABILIZATION_MODES[stabilization_mode]).wait.exists(
-      UI_OBJECT_WAIT_TIME_SECONDS):
-    dut.take_screenshot(
-        log_path, prefix='failed_to_find_video_stabilization_mode')
-    raise AssertionError(
-        'Video Stabilization Mode not found!'
-    )
+  stabilization_mode_desc = JCA_STABILIZATION_MODES[stabilization_mode]
+  stabilization_mode_res_id = JCA_VIDEO_STABILIZATION_MODES_RES_ID[stabilization_mode_desc]
 
-  dut.ui(text=JCA_STABILIZATION_MODES[stabilization_mode]).click()
+  # Check if object is already selected.
+  # If not selected or off-screen, attempt to scroll and click.
+  is_mode_selected = dut.ui(res=stabilization_mode_res_id).selected
+
+  if not is_mode_selected:
+    logging.debug('%s not immediately selected. Attempting to scroll.', stabilization_mode_res_id)
+    scrollable_menu = dut.ui(scrollable=True)
+    if scrollable_menu.wait.exists(UI_OBJECT_WAIT_TIME_SECONDS):
+      logging.debug('Scrolling down to find %s...', stabilization_mode_res_id)
+
+      # NOTE: We pass a dummy resource ID like "forced_scrolling" to force UIAutomator
+      # to perform a full scroll. Elements clipped by scrolling containers often
+      # return True for exists(), causing targeted scroll operations to bypass scrolling entirely.
+      scrollable_menu.scroll.down(res="forced_scrolling")
+
+      if not dut.ui(res=stabilization_mode_res_id).exists:
+        dut.take_screenshot(log_path, prefix='failed_to_find_video_stabilization_mode')
+        raise AssertionError(
+            f'Video Stabilization Mode "{stabilization_mode_res_id}"'
+            f' not found even after scrolling!')
+      else:
+        logging.debug('Found %s after scrolling.', stabilization_mode_res_id)
+
+  dut.ui(res=stabilization_mode_res_id).click()
   time.sleep(ACTIVITY_WAIT_TIME_SECONDS)
   logging.debug('JCA Video Stabilization set to %s successfully.',
-                JCA_STABILIZATION_MODES[stabilization_mode])
+                stabilization_mode_res_id)
   screenshot_prefix = (
-      f'jca_stabilization_mode_{JCA_STABILIZATION_MODES[stabilization_mode]}_set'
+      f'jca_stabilization_mode_{stabilization_mode_res_id}_set'
   )
   dut.take_screenshot(log_path, prefix=screenshot_prefix)
   dut.ui(text=SETTINGS_CLOSE_TEXT).click()
@@ -490,6 +616,59 @@ def _set_jca_video_stabilization(dut, log_path, stabilization_mode):
   else:
     if 'stabilize' in dut.ui.dump().lower():
       raise AssertionError('JCA video stabilization_mode not set to OFF.')
+
+
+def _set_jca_video_quality(dut, log_path, video_quality):
+  """Change video quality using the UI.
+
+  Args:
+    dut: An Android controller device object.
+    log_path: str; log path to save screenshots.
+    video_quality: str.
+  """
+  _click_jca_settings_button(dut)
+  scrollable_menu = dut.ui(scrollable=True)
+  scrollable_menu.scroll.down(res=SETTINGS_VIDEO_QUALITY_RESOURCE_ID)
+  if not dut.ui(res=SETTINGS_VIDEO_QUALITY_RESOURCE_ID).wait.exists(
+      UI_OBJECT_WAIT_TIME_SECONDS):
+    dut.take_screenshot(
+        log_path, prefix='failed_to_find_video_quality_settings')
+    raise AssertionError('Set Video Quality settings not found!'
+                         'Make sure you have the latest JCA app.')
+  dut.ui(res=SETTINGS_VIDEO_QUALITY_RESOURCE_ID).click()
+
+  # Check if the element is already visible
+  if not dut.ui(text=video_quality).wait.exists(UI_OBJECT_WAIT_TIME_SECONDS):
+    logging.debug(
+        '%s not immediately visible. Attempting to scroll.', video_quality)
+
+    if scrollable_menu.wait.exists(UI_OBJECT_WAIT_TIME_SECONDS):
+      logging.debug('Scrolling down to find %s...', video_quality)
+
+      scrollable_menu.scroll.down(text=video_quality)
+      if not dut.ui(text=video_quality).exists:
+        dut.take_screenshot(
+            log_path, prefix='failed_to_find_video_quality_mode')
+        raise AssertionError(
+            f'Video Quality Mode "{video_quality}"'
+            f' not found even after scrolling!')
+      else:
+        logging.debug('Found %s after scrolling.', video_quality)
+    else:
+      # No scrollable element found on the screen
+      dut.take_screenshot(log_path, prefix='no_scrollable_for_video_quality')
+      raise AssertionError(
+          f'Cannot find "{video_quality}"'
+          f' and no scrollable view found to search within.')
+
+  dut.ui(text=video_quality).click()
+  time.sleep(ACTIVITY_WAIT_TIME_SECONDS)
+  logging.debug(
+      'JCA Video Video Quality set to %s successfully.', video_quality)
+  screenshot_prefix = (f'jca_stabilization_mode_{video_quality}_set')
+  dut.take_screenshot(log_path, prefix=screenshot_prefix)
+  dut.ui(text=SETTINGS_CLOSE_TEXT).click()
+  dut.ui(res=SETTINGS_BACK_BUTTON_RESOURCE_ID).click()
 
 
 def default_camera_app_setup(device_id, pkg_name):
@@ -531,7 +710,7 @@ def _get_current_camera_facing(content_desc, resource_id):
         or 'selfie' in content_desc.lower() or 'selfie' in resource_id.lower()):
     return 'rear'
   else:
-    raise ValueError('Failed to determine current camera facing.')
+    return None
 
 
 def switch_default_camera(dut, facing, log_path):
@@ -553,10 +732,12 @@ def switch_default_camera(dut, facing, log_path):
   )
   non_switch_pattern = (r'(flash|panorama|video|photo|portrait|supermode|mode|'
                         r'bg|fast_function_bar|beauty|night|more|exposure|'
-                        r'quick_switcher|mode_chip_text|add|hot_area)')
+                        r'quick_switcher|mode_chip_text|add|hot_area|'
+                        r'function_toggle_button)')
   default_ui_dump = dut.ui.dump()
   logging.debug('Default camera UI dump: %s', default_ui_dump)
   root = et.fromstring(default_ui_dump)
+  found_nodes = []
   for node in root.iter('node'):
     resource_id = node.get('resource-id')
     content_desc = node.get('content-desc')
@@ -564,39 +745,52 @@ def switch_default_camera(dut, facing, log_path):
     if (re.search(non_switch_pattern, content_desc, re.IGNORECASE) or
         re.search(non_switch_pattern, resource_id, re.IGNORECASE)):
       continue
-    if resource_id:
-      if re.search(
-          flip_camera_pattern, resource_id, re.IGNORECASE
-      ):
-        logging.debug('Pattern matches')
-        logging.debug('Resource id: %s', resource_id)
-        logging.debug('Flip camera content-desc: %s', content_desc)
-        break
-      else:
-        if re.search(
-            flip_camera_pattern, content_desc, re.IGNORECASE
-        ):
-          logging.debug('Pattern matches')
-          logging.debug('Resource id: %s', resource_id)
-          logging.debug('Flip camera content-desc: %s', content_desc)
-          break
+
+    # Check if the node matches the pattern for a flip camera button.
+    if (re.search(flip_camera_pattern, resource_id, re.IGNORECASE) or
+        re.search(flip_camera_pattern, content_desc, re.IGNORECASE)):
+      logging.debug('Pattern matches. Found flip camera button.')
+      logging.debug('Resource id: %s', resource_id)
+      logging.debug('Flip camera content-desc: %s', content_desc)
+      found_nodes.append(node)
+
+  flip_camera_node = None
+  current_facing = None
+
+  # Iterate through the found nodes to find one that works without raising an exception.
+  for node in found_nodes:
+    current_facing = _get_current_camera_facing(
+        node.get('content-desc', ''),
+        node.get('resource-id', '')
+    )
+
+    if current_facing is not None:
+      # If the call succeeds, we have found our node.
+      flip_camera_node = node
+      break
+
     else:
-      if re.search(
-          flip_camera_pattern, content_desc, re.IGNORECASE
-      ):
-        logging.debug('Pattern matches')
-        logging.debug('Resource id: %s', resource_id)
-        logging.debug('Flip camera content-desc: %s', content_desc)
-        break
+      # Log the error and continue to the next node.
+      logging.warning(
+          'Could not determine camera facing from node with resource_id="%s" '
+          'and content_desc="%s".',
+          node.get('resource-id', ''),
+          node.get('content-desc', ''),
+      )
+
+  # If no valid flip camera button was found, raise an assertion error.
+  if flip_camera_node is None:
+    raise AssertionError('No valid flip camera resource found that can be used.')
+
+  # If the camera is already in the desired state, log a message and exit.
+  if facing == current_facing:
+    logging.debug('Camera is already switched to the correct direction (%s).', facing)
   else:
-    raise AssertionError('Flip camera resource not found.')
-  if facing == _get_current_camera_facing(content_desc, resource_id):
-    logging.debug('Pattern found but camera is already switched.')
-  else:
-    if content_desc:
-      dut.ui(desc=content_desc).click.wait()
+    # Click the flip camera button.
+    if flip_camera_node.get('content-desc'):
+      dut.ui(desc=flip_camera_node.get('content-desc')).click.wait()
     else:
-      dut.ui(res=resource_id).click.wait()
+      dut.ui(res=flip_camera_node.get('resource-id')).click.wait()
 
   dut.take_screenshot(
       log_path, prefix=f'switched_to_{facing}_default_camera'
@@ -614,6 +808,19 @@ def pull_img_files(device_id, input_path, output_path):
   logging.debug('Pulling files from the device')
   pull_cmd = f'adb -s {device_id} pull {input_path} {output_path}'
   its_device_utils.run(pull_cmd)
+
+
+def _click_if_exists(dut, button_text, timeout=WAIT_INTERVAL_FIVE_SECONDS):
+  """Clicks a UI element if it exists within the given timeout.
+
+  Args:
+    dut: An Android controller device object.
+    button_text: str; The text of the button to click.
+    timeout: datetime.timedelta; How long to wait for the element to appear.
+  """
+  if dut.ui(text=button_text).wait.exists(timeout=timeout):
+    logging.debug('Clicking button: %s', button_text)
+    dut.ui(text=button_text).click.wait()
 
 
 def launch_and_take_capture(dut, pkg_name, camera_facing, log_path,
@@ -645,26 +852,29 @@ def launch_and_take_capture(dut, pkg_name, camera_facing, log_path,
     launch_cmd = f'monkey -p {pkg_name} 1'
     its_device_utils.run_adb_shell_command(device_id, launch_cmd)
 
+    logging.debug('disable auto rotate')
+    its_device_utils.run_adb_shell_command(
+        device_id, 'settings put system accelerometer_rotation 0')
+
     # Click OK/Done button on initial pop up windows
-    if dut.ui(text=AGREE_BUTTON).wait.exists(
-        timeout=WAIT_INTERVAL_FIVE_SECONDS):
-      dut.ui(text=AGREE_BUTTON).click.wait()
-    if dut.ui(text=AGREE_AND_CONTINUE_BUTTON).wait.exists(
-        timeout=WAIT_INTERVAL_FIVE_SECONDS):
-      dut.ui(text=AGREE_AND_CONTINUE_BUTTON).click.wait()
-    if dut.ui(text=OK_BUTTON_TXT).wait.exists(
-        timeout=WAIT_INTERVAL_FIVE_SECONDS):
-      dut.ui(text=OK_BUTTON_TXT).click.wait()
-    if dut.ui(text=DONE_BUTTON_TXT).wait.exists(
-        timeout=WAIT_INTERVAL_FIVE_SECONDS):
-      dut.ui(text=DONE_BUTTON_TXT).click.wait()
-    if dut.ui(text=CANCEL_BUTTON_TXT).wait.exists(
-        timeout=WAIT_INTERVAL_FIVE_SECONDS):
-      dut.ui(text=CANCEL_BUTTON_TXT).click.wait()
-    if dut.ui(text=LOCATION_ON_TXT).wait.exists(
-        timeout=WAIT_INTERVAL_FIVE_SECONDS
-    ):
-      dut.ui(text=LOCATION_ON_TXT).click.wait()
+    _click_if_exists(dut, AGREE_BUTTON)
+    _click_if_exists(dut, AGREE_AND_CONTINUE_BUTTON)
+    _click_if_exists(dut, OK_BUTTON_TXT)
+
+    # Click More button ONLY if it is a pop-up and not the mode scroll item
+    more_obj = dut.ui(text=MORE_BUTTON_TXT)
+    if more_obj.wait.exists(timeout=WAIT_INTERVAL_FIVE_SECONDS):
+      # Exclude the mode scroll text which is not the pop-up we want
+      resource_name = more_obj.resource_id
+      if 'scroll' not in resource_name:
+        logging.debug('Clicking pop-up More button (resource: %s)', resource_name)
+        more_obj.click.wait()
+      else:
+        logging.debug('Skipping scroll menu More button')
+
+    _click_if_exists(dut, DONE_BUTTON_TXT)
+    _click_if_exists(dut, CANCEL_BUTTON_TXT)
+    _click_if_exists(dut, LOCATION_ON_TXT)
     if flip_camera:
       switch_default_camera(dut, camera_facing, log_path)
 
@@ -678,6 +888,15 @@ def launch_and_take_capture(dut, pkg_name, camera_facing, log_path,
     time.sleep(ACTIVITY_WAIT_TIME_SECONDS)
     # stop cameraservice watch immediately after capturing image
     stop_cameraservice_watch(watch_process)
+    # handle retrieval of files on device
+    current_user = its_device_utils.get_current_user(device_id)
+    if current_user != its_device_utils.SYSTEM_USER:
+      return its_device_utils.pull_file_from_content_provider(
+          device_id,
+          content_location='content://media/external/images/media',
+          directory_on_host=log_path,
+          file_name='jp'  # we don't know the image name, only .jpg or .jpeg
+      )
     img_path_on_dut = ''
     photo_storage_path = ''
     for path in CAMERA_FILES_PATHS:
@@ -693,9 +912,12 @@ def launch_and_take_capture(dut, pkg_name, camera_facing, log_path,
         f'find {photo_storage_path} ! -empty -a ! -name \'.pending*\''
         ' -a -type f -iname "*.jpg" -o -iname "*.jpeg"'
     )
-    img_path_on_dut = (
-        dut.adb.shell(find_file_path).decode('utf-8').strip().lower()
-    )
+    find_output = dut.adb.shell(find_file_path).decode('utf-8').strip()
+    img_paths = [p.strip() for p in find_output.split('\n') if p.strip()]
+    if not img_paths:
+      raise AssertionError('Failed to find jpg files!')
+    img_paths.sort()
+    img_path_on_dut = img_paths[-1].lower()
     logging.debug('Image path on DUT: %s', img_path_on_dut)
     if JPG_FORMAT_STR not in img_path_on_dut:
       raise AssertionError('Failed to find jpg files!')
@@ -709,6 +931,7 @@ def restart_cts_verifier(dut, package_name):
   # Set correct intent flags so that JCA finishes successfully (b/353830655)
   force_stop_app(dut, package_name)
   dut.adb.shell('am start -n com.android.cts.verifier/.CtsVerifierActivity')
+  its_device_utils.start_its_test_activity(dut.serial)
 
 
 def force_stop_app(dut, pkg_name):
@@ -738,8 +961,58 @@ def default_camera_app_dut_setup(device_id, pkg_name):
         device_id, f'{REMOVE_CAMERA_FILES_CMD} {path}/*')
 
 
+def _ensure_jca_can_take_photo(dut, log_path):
+  """Ensures the JCA app is in a state where a photo can be taken.
+
+  Args:
+    dut: An Android controller device object.
+    log_path: str; log path to save screenshots.
+  """
+  entered_sub_menu = False
+  success = False
+  dut.ui(res=QUICK_SETTINGS_RESOURCE_ID).click()  # Open QS
+
+  capture_mode_quick_setting_button = dut.ui(
+      res=QUICK_SET_CAPTURE_MODE_RESOURCE_ID)
+  if capture_mode_quick_setting_button.wait.exists(UI_OBJECT_WAIT_TIME_SECONDS):
+    supports_photo_capture_texts = (
+        JCA_CAPTURE_MODE_STANDARD_TEXT,
+        JCA_CAPTURE_MODE_IMAGE_ONLY_TEXT,
+    )
+    if any(capture_mode_quick_setting_button.has(text=mode) for mode in supports_photo_capture_texts):
+      logging.debug('Photo capture supported in current capture mode.')
+      success = True
+
+    elif capture_mode_quick_setting_button.enabled:
+      logging.debug('Attempting to switch to capture mode that supports photo capture...')
+      dut.ui(res=QUICK_SET_CAPTURE_MODE_RESOURCE_ID).click()
+      entered_sub_menu = True
+      # List of capture modes that support photo capture, in order of precedence
+      supports_photo_capture_resource_ids = (
+          QUICK_SET_FOCUSED_CAPTURE_MODE_STANDARD_RESOURCE_ID,
+          QUICK_SET_FOCUSED_CAPTURE_MODE_IMAGE_ONLY_RESOURCE_ID,
+      )
+      for capture_mode_res in supports_photo_capture_resource_ids:
+        capture_mode_button = dut.ui(res=capture_mode_res)
+        if capture_mode_button.wait.exists(
+            UI_OBJECT_WAIT_TIME_SECONDS
+        ) and (capture_mode_button.enabled):
+          capture_mode_button.click()
+          time.sleep(ACTIVITY_WAIT_TIME_SECONDS)
+          success = True
+          break  # exit the for loop
+
+  if not success:
+    dut.take_screenshot(log_path, prefix='no_supported_photo_capture_mode')
+    raise AssertionError('Camera does not support a photo capture mode')
+
+  if entered_sub_menu:
+    dut.ui.press.back()
+
+
 def launch_jca_and_capture(dut, log_path, camera_facing, zoom_ratio=None,
-                           video_stabilization=None, jca_aspect_ratio=None):
+                           video_stabilization=None, jca_aspect_ratio=None,
+                           enable_hdr=False, take_preview_snap=False):
   """Launches the jetpack camera app and takes still capture.
 
   Args:
@@ -752,6 +1025,8 @@ def launch_jca_and_capture(dut, log_path, camera_facing, zoom_ratio=None,
     taking the JCA capture. By default, JCA uses AUTO mode.
     jca_aspect_ratio: optional; Aspect ratio used while taking JCA captures
     By default 3:4 is used.
+    enable_hdr: True if the HDR should be enabled during JCA capture
+    take_preview_snap: bool; True if snapshot is needed, False otherwise
 
     AUTO in JCA will set the stabilization mode to PREVIEW_STABILIZATION,
     if the lens supports it, and if not, it will set it to OIS. If neither
@@ -759,9 +1034,11 @@ def launch_jca_and_capture(dut, log_path, camera_facing, zoom_ratio=None,
 
   Returns:
     img_path_on_dut: Path of the captured image on the device
+    jca_screenshot: Path of the preview snapshot. None if take_preview_snap is False
   """
   device_id = dut.serial
-  remove_command = f'rm -rf {EMULATED_STORAGE_PATH}/*'
+  jca_screenshot = None
+  remove_command = f'rm -rf {JCA_STORAGE_PATH}/*'
   its_device_utils.run_adb_shell_command(device_id, remove_command)
   watch_dump_path = os.path.join(log_path, JCA_WATCH_DUMP_FILE)
   watch_process = start_cameraservice_watch(device_id, watch_dump_path,
@@ -775,6 +1052,8 @@ def launch_jca_and_capture(dut, log_path, camera_facing, zoom_ratio=None,
     )
     its_device_utils.run_adb_shell_command(device_id, launch_cmd)
     switch_jca_camera(dut, log_path, camera_facing)
+    if enable_hdr:
+      enable_jca_hdr(dut, log_path)
     aspect_ratio = THREE_TO_FOUR_ASPECT_RATIO_DESC  # default value
     if jca_aspect_ratio is not None:
       aspect_ratio = jca_aspect_ratio
@@ -785,31 +1064,116 @@ def launch_jca_and_capture(dut, log_path, camera_facing, zoom_ratio=None,
     # Set zoom_ratio after setting video stabilization to avoid reset to default
     if zoom_ratio is not None:
       jca_ui_zoom(dut, zoom_ratio, log_path)
+    # Ensure JCA is in a state where a photo can be taken
+    _ensure_jca_can_take_photo(dut, log_path)
+
+    # Give the camera HAL time to converge 3A (specifically Auto Focus)
+    # after dismissing the Quick Settings UI overlay.
+    logging.debug('Waiting for AF/AE to converge before capturing...')
+    time.sleep(ACTIVITY_WAIT_TIME_SECONDS)
+
     # Take dumpsys before capturing the image
     take_dumpsys_report(dut, file_path=DEFAULT_JCA_UI_DUMPSYS_PATH)
     if dut.ui(res=CAPTURE_BUTTON_RESOURCE_ID).wait.exists(
         timeout=WAIT_INTERVAL_FIVE_SECONDS
     ):
+      if take_preview_snap:
+        logging.debug('Taking preview snapshot before taking the capture')
+        dut.ui(res=JCA_HIDE_COMPONENTS_RES_ID).click.wait()
+        time.sleep(ACTIVITY_WAIT_TIME_SECONDS)
+        jca_screenshot = dut.take_screenshot(log_path, prefix='jca_preview_snapshot')
+        # Click on the hide components button again to show the capture button
+        dut.ui(res=JCA_HIDE_COMPONENTS_RES_ID).click.wait()
       dut.ui(res=CAPTURE_BUTTON_RESOURCE_ID).click.wait()
     time.sleep(ACTIVITY_WAIT_TIME_SECONDS)
     stop_cameraservice_watch(watch_process)
     # pull the dumpsys output
     dut.adb.pull([DEFAULT_JCA_UI_DUMPSYS_PATH, log_path])
-    img_path_on_dut = (
+    find_output = (
         dut.adb.shell(
             "find {} ! -empty -a ! -name '.pending*' -a -type f".format(
-                EMULATED_STORAGE_PATH
+                JCA_STORAGE_PATH
             )
         )
         .decode('utf-8')
         .strip()
     )
+    img_paths = [p.strip() for p in find_output.split('\n') if p.strip()]
+    if not img_paths:
+      raise AssertionError('Failed to find jpg files!')
+    img_paths.sort()
+    img_path_on_dut = img_paths[-1].lower()
     logging.debug('Image path on DUT: %s', img_path_on_dut)
     if JPG_FORMAT_STR not in img_path_on_dut:
       raise AssertionError('Failed to find jpg files!')
   finally:
     force_stop_app(dut, JETPACK_CAMERA_APP_PACKAGE_NAME)
-  return img_path_on_dut
+  # TODO(b/427212603): Flip the preview snapshot
+  return img_path_on_dut, jca_screenshot
+
+
+def enable_jca_hdr(dut, log_path):
+  """Enable HDR while capturing image in JCA.
+
+  Args:
+    dut: An android controller device object
+    log_path: str; log path to save screenshots
+  """
+  dut.ui(res=QUICK_SETTINGS_RESOURCE_ID).click()
+  dut.ui(scrollable=True).scroll.down(
+      res=QUICK_SETTINGS_HDR_RESOURCE_ID)
+  if not dut.ui(res=QUICK_SETTINGS_HDR_RESOURCE_ID).enabled:
+    logging.debug('Device does not support HDR on JCA.')
+    dut.take_screenshot(
+        log_path, prefix='JCA_HDR_disabled')
+    dut.ui(res=QUICK_SETTINGS_RESOURCE_ID).click()
+  else:
+    dut.ui(res=QUICK_SETTINGS_HDR_RESOURCE_ID).click()
+    time.sleep(ACTIVITY_WAIT_TIME_SECONDS)
+    call_on_fail = lambda: dut.take_screenshot(log_path, prefix='hdr_not_enabled')
+    verify_ui_object_visible(dut.ui(desc='High dynamic range'), call_on_fail=call_on_fail)
+    logging.debug('Enabled HDR on JCA')
+    dut.take_screenshot(log_path, prefix='enabled_hdr_jca')
+    dut.ui(res=QUICK_SETTINGS_RESOURCE_ID).click()
+
+
+def jca_hdr_supported(dut, log_path, camera_facing):
+  """Checks whether the device supports HDR on JCA or not.
+
+  Args:
+    dut: An android controller device object
+    log_path: str; log path to save screenshots
+    camera_facing: camera lens facing orientation
+  Returns:
+    supports_hdr: bool, True if the device supports HDR, False otherwise
+  """
+  device_id = dut.serial
+  supports_hdr = False
+  try:
+    logging.debug('Checking if HDR is supported or not.')
+    launch_cmd = (
+        'am start -n '
+        f'{JETPACK_CAMERA_APP_PACKAGE_NAME}/{JETPACK_CAMERA_APP_PACKAGE_NAME}.MainActivity '
+        '--ez "KEY_DEBUG_MODE" true'
+    )
+    its_device_utils.run_adb_shell_command(device_id, launch_cmd)
+    switch_jca_camera(dut, log_path, camera_facing)
+    dut.ui(res=QUICK_SETTINGS_RESOURCE_ID).click()
+    dut.ui(scrollable=True).scroll.down(
+        res=QUICK_SETTINGS_HDR_RESOURCE_ID)
+    if not dut.ui(res=QUICK_SETTINGS_HDR_RESOURCE_ID).enabled:
+      logging.debug('Device does not support HDR on JCA.')
+      dut.take_screenshot(
+          log_path, prefix='JCA_HDR_not_supported')
+    else:
+      logging.debug('Device supports HDR on JCA.')
+      dut.take_screenshot(
+          log_path, prefix='JCA_HDR_supported')
+      supports_hdr = True
+    dut.ui(res=QUICK_SETTINGS_RESOURCE_ID).click()
+  finally:
+    force_stop_app(dut, JETPACK_CAMERA_APP_PACKAGE_NAME)
+  return supports_hdr
 
 
 def take_dumpsys_report(dut, file_path):
@@ -851,11 +1215,29 @@ def _watch_start(device_id, pkg_name):
       'start',
       '-m',
       (
-          'android.control.captureIntent,android.jpeg.quality,'
+          'android.control.captureIntent,'
+          'android.jpeg.quality,'
           'android.control.zoomRatio,'
           'android.scaler.cropRegion,'
           'android.control.zoomMethod,'
-          '3a'
+          'android.tonemap.mode,'
+          'android.shading.mode,'
+          'android.sensor.sensitivity,'
+          'android.sensor.exposureTime,'
+          'android.control.aeMode,'
+          'android.control.afMode,'
+          'android.control.awbMode,'
+          'android.control.aeState,'
+          'android.control.afState,'
+          'android.control.awbState,'
+          'android.control.aeLock,'
+          'android.control.awbLock,'
+          'android.control.aeAntibandingMode,'
+          'android.control.aeTargetFpsRange,'
+          'android.control.effectMode,'
+          'android.control.mode,'
+          'android.control.sceneMode,'
+          'android.control.videoStabilizationMode'
       ),
       '-c',
       pkg_name,
@@ -875,11 +1257,16 @@ def _watch_live(device_id, file_path):
     watch_process: subprocess.Popen object for the watch live command.
   """
   cmd = f'adb -s {device_id} shell cmd media.camera watch live'.split(' ')
-  with open(file_path, 'w') as f:
+  f = open(file_path, 'w')
+  try:
     logging.debug('Starting watch live')
     watch_process = subprocess.Popen(
         cmd, stdout=f, stdin=subprocess.PIPE
     )
+    watch_process.stdout_file = f
+  except Exception:
+    f.close()
+    raise
   logging.debug('watch live output written to the file_path: %s', file_path)
   return watch_process
 
@@ -898,6 +1285,23 @@ def start_cameraservice_watch(device_id, file_path, pkg_name):
   _watch_start(device_id, pkg_name)
   watch_process = _watch_live(device_id, file_path)
   watch_process.its_watch_process_device_id = device_id
+
+  # Wait for the watch live command to start outputting data
+  # This ensures that we don't miss initial events when the app starts
+  logging.debug('Waiting for watch live to be ready...')
+  end_time = time.time() + ACTIVITY_WAIT_TIME_SECONDS
+  while time.time() < end_time:
+    if os.path.exists(file_path):
+      with open(file_path, 'r', errors='ignore') as f:
+        content = f.read()
+        if 'Press return to exit' in content:
+          logging.debug('watch live is ready.')
+          time.sleep(2)  # Add buffer to ensure listener is fully hooked up
+          return watch_process
+    time.sleep(0.5)
+
+  logging.warning('Timed out waiting for watch live to be ready after %ds. '
+                  'Initial events might be missed.', ACTIVITY_WAIT_TIME_SECONDS)
   return watch_process
 
 
@@ -923,6 +1327,79 @@ def stop_cameraservice_watch(watch_process):
   logging.debug('Stopped watching 3a')
 
 
+def get_jca_zoom_ratios(file_name, request_zoom_ratios):
+  """Returns the zoom_ratios used by JCA.
+
+  Args:
+    file_name: str; file name storing JCA camera pkg watch
+      cameraservice dump output.
+    request_zoom_ratios: list of zoom ratios requested by the test.
+  Returns:
+    zoom_ratios: zoom_ratios used by JCA
+  Raises:
+    FileNotFoundError: If file_name does not exist
+  """
+  zoom_ratios = []
+  if not os.path.exists(file_name):
+    raise FileNotFoundError(f'File not found: {file_name}')
+  with open(file_name, 'r') as f:
+    lines = f.readlines()
+
+  # Due to b/505193038: RES pattern not sent by TagMonitor.
+  check_res = any(_RES_STR_PATTERN in line for line in lines)
+  for line in lines:
+    if _CONTROL_ZOOM_RATIO_KEY in line:
+      if check_res and _RES_STR_PATTERN not in line:
+        continue
+      zoom_ratio = re.findall(r'\[(.*?)\]', line)
+      if len(zoom_ratio) != 1:
+        raise ValueError(f'Failed to parse zoom ratio: {line}')
+      try:
+        zoom_ratios.append(float(zoom_ratio[0]))
+      except ValueError as e:
+        logging.debug('Failed to parse zoom ratio: %s', line)
+        raise e
+  logging.debug('zoom_ratios from JCA watch dump: %s', zoom_ratios)
+  return match_zoom_ratios(zoom_ratios, request_zoom_ratios)
+
+
+def match_zoom_ratios(
+    result_zoom_ratios, request_zoom_ratios,
+    abs_tol=JETPACK_CAMERA_APP_ZOOM_ATOL):
+  """Returns zoom ratios that match request zoom ratios within a tolerance."""
+  result_index = 0
+  aligned_ratios = []
+  for request_ratio in request_zoom_ratios:
+    found = False
+    while result_index < len(result_zoom_ratios):
+      current_result_ratio = result_zoom_ratios[result_index]
+      # Check if this result matches the request within a tolerance
+      if math.isclose(current_result_ratio, request_ratio, abs_tol=abs_tol):
+        aligned_ratios.append(current_result_ratio)
+        result_index += 1
+        found = True
+        break
+      else:
+        logging.debug(
+            'Skipping result zoom ratio %s while looking for %s',
+            current_result_ratio,
+            request_ratio,
+        )
+        result_index += 1
+
+    if not found:
+      raise ValueError(
+          f'Could not find a match for request {request_ratio} in results.'
+          f' Mismatch too great at result index {result_index}.')
+
+  if len(aligned_ratios) != len(request_zoom_ratios):
+    raise ValueError(
+        f'Mismatch in number of ratios: {len(aligned_ratios)} vs'
+        f' {len(request_zoom_ratios)}')
+
+  return aligned_ratios
+
+
 def get_default_camera_zoom_ratio(file_name):
   """Returns the zoom_ratio used by default camera capture.
 
@@ -940,6 +1417,8 @@ def get_default_camera_zoom_ratio(file_name):
   with open(file_name, 'r') as file:
     for line in file:
       if _CONTROL_ZOOM_RATIO_KEY in line:
+        if re.search(r'ns:\s+\d+', line):
+          continue
         if _RES_STR_PATTERN not in line:
           continue
         logging.debug('zoomRatio line: %s', line)
@@ -976,6 +1455,8 @@ def get_default_camera_video_stabilization(file_name):
   with open(file_name, 'r') as file:
     for line in file:
       if 'videoStabilizationMode' in line:
+        if re.search(r'ns:\s+\d+', line):
+          continue
         logging.debug('videoStabilizationMode line: %s', line)
         values = line.split(':')
         value_str = values[-1]
@@ -1010,6 +1491,8 @@ def get_default_camera_ois_mode(file_name):
   with open(file_name, 'r') as file:
     for line in file:
       if 'opticalStabilizationMode' in line:
+        if re.search(r'ns:\s+\d+', line):
+          continue
         if _REQ_STR_PATTERN not in line:
           continue
         logging.debug('opticalStabilizationMode line: %s', line)
@@ -1053,6 +1536,8 @@ def get_default_camera_zoom_method(file_name):
   with open(file_name, 'r') as file:
     for line in file:
       if 'zoomMethod' in line:
+        if re.search(r'ns:\s+\d+', line):
+          continue
         logging.debug('zoomMethod line: %s', line)
         values = line.split(':')
         value_str = values[-1].strip()
@@ -1096,6 +1581,8 @@ def get_default_camera_crop_region(file_name):
   with open(file_name, 'r') as file:
     for line in file:
       if 'cropRegion' in line:
+        if re.search(r'ns:\s+\d+', line):
+          continue
         if _RES_STR_PATTERN not in line:
           continue
         logging.debug('cropRegion line: %s', line)

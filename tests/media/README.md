@@ -11,7 +11,7 @@ The test suite aims to:
 
 ## Test Vectors
 
-Android TestFramework automatically downloads and copies the required resources from [url](https://dl.google.com/android/xts/cts/tests/media/CtsMediaV2TestCases-5.11.zip) while running the tests. Manual download and copy is also supported. This can be done by running the script `copy_media.sh`. All Big Buck Bunny (bbb) test vectors used by this suite are derived from [Blender Foundation](https://peach.blender.org/download/). All Cosmos Laundromat (cosmat) test vectors used by this suite are derived from [xiph.org](https://media.xiph.org/). All Dolby vision (ChromaPulseCts*, video_dovi*) test vectors used by this suite are shared by [dolby](https://www.dolby.com/) group
+Android TestFramework automatically downloads and copies the required resources from [url](https://dl.google.com/android/xts/cts/tests/media/CtsMediaV2TestCases-6.5.zip) while running the tests. Manual download and copy is also supported. This can be done by running the script `copy_media.sh`. All Big Buck Bunny test vectors (`bbb_*`) used by this test suite are derived from `bbb_sunflower_1080p_30fps_normal.mp4`. The original can be downloaded from the [Blender Foundation](https://peach.blender.org/download/). All Cosmos Laundromat test vectors (`cosmat_*`) used by this test suite are derived from resources at [xiph.org](https://media.xiph.org/cosmoslaundromat/). `stefan_*` is downloaded from [xiph.org](https://media.xiph.org/video/derf/). The original resource is transcoded and/or resized using FFmpeg as per test's needs. Test vectors `ChromaPulseCTS*`, `video_dovi*` are shared by Dolby for testing Dolby decoders. Test vectors `pattern_*` is shared by Samsung for testing APV decoders.
 
 ## Test Organization
 
@@ -92,31 +92,47 @@ atest MctsMediaV2TestCases:VideoEncoderTest -- --module-arg MctsMediaV2TestCases
 atest MctsMediaV2TestCases -- --module-arg MctsMediaV2TestCases:instrumentation-arg:codec-filter:="^.*\.encoder$" --module-arg MctsMediaV2TestCases:instrumentation-arg:media-type-prefix:=audio
 ```
 
+### Using media3 vs framework extractor
+
+The test suite supports testing using media3 extractor and platform extractor. To select between the two use `extractor-type-sel`. If this argument is not provided, the test suite defaults to platform extractor.
+
+```
+# Use media3 extractor
+atest MctsMediaV2TestCases -- --module-arg MctsMediaV2TestCases:instrumentation-arg:extractor-type-sel:=media3
+
+# Use platform extractor
+atest MctsMediaV2TestCases -- --module-arg MctsMediaV2TestCases:instrumentation-arg:extractor-type-sel:=framework
+```
+
 ## `media-type-sel` identifiers list
 
 | Identifier | Full Media Type |
-|------------|-----------------|
-| vp8 | video/x-vnd.on2.vp8 |
-| vp9 | video/x-vnd.on2.vp9 |
-| av1 | video/av01 |
-| apv | video/apv |
-| avc | video/avc |
-| hevc | video/hevc |
-| mpeg4 | video/mp4v-es |
-| h263 | video/3gpp |
-| mpeg2 | video/mpeg2 |
-| vraw | video/raw |
+|:-------------|:--------------------|
 | amrnb | audio/3gpp |
-| amrwb | audio/amr-wb |
-| mp3 | audio/mpeg |
-| aac | audio/mp4a-latm |
-| vorbis | audio/vorbis |
-| opus | audio/opus |
-| g711alaw | audio/g711-alaw |
-| g711mlaw | audio/g711-mlaw |
-| araw | audio/raw |
-| flac | audio/flac |
-| gsm | audio/gsm |
 | ac3 | audio/ac3 |
 | ac4 | audio/ac4 |
+| amrwb | audio/amr-wb |
 | eac3 | audio/eac3 |
+| flac | audio/flac |
+| g711alaw | audio/g711-alaw |
+| g711mlaw | audio/g711-mlaw |
+| gsm | audio/gsm |
+| iamf | audio/iamf |
+| aac | audio/mp4a-latm |
+| mp3 | audio/mpeg |
+| opus | audio/opus |
+| araw | audio/raw |
+| vorbis | audio/vorbis |
+| h263 | video/3gpp |
+| apv | video/apv |
+| av1 | video/av01 |
+| avc | video/avc |
+| dolbyvision | video/dolby-vision |
+| hevc | video/hevc |
+| mpeg4 | video/mp4v-es |
+| mpeg2 | video/mpeg2 |
+| vraw | video/raw |
+| vvc | video/vvc |
+| vp8 | video/x-vnd.on2.vp8 |
+| vp9 | video/x-vnd.on2.vp9 |
+

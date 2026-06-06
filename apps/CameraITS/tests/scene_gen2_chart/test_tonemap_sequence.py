@@ -22,10 +22,12 @@ from matplotlib import pyplot as plt
 from mobly import test_runner
 
 import its_base_test
+import its_device_utils
 import camera_properties_utils
 import capture_request_utils
 import image_processing_utils
 import its_session_utils
+import gen2_rig_controller_utils
 
 _BLUE = 'blue'
 _BRIGHTNESS_INCREASE_THRESHOLD = 0.08  # 8%
@@ -44,7 +46,6 @@ _METADATA = 'metadata'
 _MODE = 'mode'
 _NAME = os.path.splitext(os.path.basename(__file__))[0]
 _NONUNIFORM = 'nonuniform'
-_NUM_CAPTURES = 3
 _NUM_FRAMES_PER_CAPTURE = 8
 _PATCH_H = 0.2  # center 20%
 _PATCH_W = 0.2  # center 20%
@@ -170,6 +171,7 @@ def _do_brightness_check(
     - brightness_diff: A float representing the brightness difference.
   """
   e_msg = None
+  marginal_pass_msg = None
 
   # Check the R channel brightness as it is most sensitive
   brightness_1st = image_processing_utils.compute_image_means(patch_1st)
@@ -187,6 +189,13 @@ def _do_brightness_check(
           f'Actual: {brightness_diff:.3f}, '
           f'Expected to be >= {threshold:.2f}')
       logging.debug(e_msg)
+    elif (brightness_diff <= (
+        threshold * its_session_utils.MARGINAL_PASS_FACTOR_FLASH)):
+      marginal_pass_msg = (
+          f'Marginally passing brightness check between {tonemap_1st} and '
+          f'{tonemap_2nd}. Actual: {brightness_diff:.2f}, '
+          f'Expected: {threshold:.1f}. '
+      )
   elif comparison_type == '<=':
     if brightness_diff > threshold:
       e_msg = (
@@ -194,10 +203,17 @@ def _do_brightness_check(
           f'{tonemap_2nd} for greyscale cells exceeds the threshold. '
           f'Actual: {brightness_diff:.3f}, '
           f'Expected: {threshold:.2f}')
+    elif (brightness_diff >= (
+        threshold * its_session_utils.MARGINAL_PASS_FACTOR)):
+      marginal_pass_msg = (
+          f'Marginally passing brightness check between {tonemap_1st} and '
+          f'{tonemap_2nd}. Actual: {brightness_diff:.2f}, '
+          f'Expected: {threshold:.1f}. '
+      )
   else:
     e_msg = f'Invalid comparison type: {comparison_type}'
     logging.debug(e_msg)
-  return e_msg, brightness_diff
+  return e_msg, marginal_pass_msg, brightness_diff
 
 
 def _do_captures_and_extract_patch(
@@ -217,13 +233,11 @@ def _do_captures_and_extract_patch(
     - last_cap: The last capture metadata.
     - patch: image patch of center 20% of image.
   """
-  last_cap = None
-  for i in range(_NUM_CAPTURES):
-    cap = cam.do_capture([req]*num_frames_per_cap, fmt)
-    last_cap = cap[-1]
-    img = image_processing_utils.convert_capture_to_rgb_image(cap[-1])
-    patch = image_processing_utils.get_image_patch(
-        img, _PATCH_X, _PATCH_Y, _PATCH_W, _PATCH_H)
+  cap = cam.do_capture([req]*num_frames_per_cap, fmt)
+  last_cap = cap[-1]
+  img = image_processing_utils.convert_capture_to_rgb_image(last_cap)
+  patch = image_processing_utils.get_image_patch(
+      img, _PATCH_X, _PATCH_Y, _PATCH_W, _PATCH_H)
   image_processing_utils.write_image(
       img, f'{os.path.join(log_path, _NAME)}_{tonemap}.jpg')
   return last_cap, patch
@@ -242,7 +256,7 @@ def _extract_xy(data_list):
   y_values = data_list[1::2]
   return x_values, y_values
 
-# TODO: b/438764039 - configure gen2 rig before the test runs
+
 class TonemapSequence(its_base_test.ItsBaseTest):
   """Test tonemap curves with default, linear, exponential & nonuniform pins."""
 
@@ -259,14 +273,23 @@ class TonemapSequence(its_base_test.ItsBaseTest):
       first_api_level = its_session_utils.get_first_api_level(self.dut.serial)
       max_curve_points = props['android.tonemap.maxCurvePoints']
       logging.debug('Max curve points: %s', max_curve_points)
+      is_dut_tablet_or_desktop = its_device_utils.is_dut_tablet_or_desktop(
+          self.dut.serial)
 
       camera_properties_utils.skip_unless(
+          not is_dut_tablet_or_desktop and
           first_api_level >= its_session_utils.ANDROID17_API_LEVEL and
           camera_properties_utils.tonemap_mode(props, _FAST) and
           camera_properties_utils.tonemap_contrast_curve(props) and
           camera_properties_utils.max_curve_points(props)
       )
       log_path = self.log_path
+
+      # Initialize rotation rig
+      if self.rotator_cntl == 'None' or self.lighting_cntl == 'None':
+        logging.debug('Gen2 rig is not available.')
+      else:
+        gen2_rig_controller_utils.setup_gen2_rig_with_cam(self, cam)
 
       # Define formats
       largest_yuv = capture_request_utils.get_largest_format('yuv', props)
@@ -338,8 +361,9 @@ class TonemapSequence(its_base_test.ItsBaseTest):
       )
 
       for tm1, tm2, threshold, comparison_type in _BRIGHTNESS_CHECK:
+        marginal_pass_message = []
         if tm1 in tonemap_results and tm2 in tonemap_results:
-          e_msg, diff = _do_brightness_check(
+          e_msg, marginal_pass_msg, diff = _do_brightness_check(
               tonemap_results[tm1]['patch'], tonemap_results[tm2]['patch'],
               tm1, tm2, threshold, comparison_type
           )
@@ -347,6 +371,8 @@ class TonemapSequence(its_base_test.ItsBaseTest):
           logging.debug('%s_%s_mean_brightness_diff: %.3f', tm1, tm2, diff)
           if e_msg:
             assertion_errors.append(e_msg)
+          if marginal_pass_msg:
+            marginal_pass_message.append(marginal_pass_msg)
         else:
           error_msg = f'Data not available for {tm1} vs {tm2}.'
           logging.error(error_msg)
@@ -354,6 +380,9 @@ class TonemapSequence(its_base_test.ItsBaseTest):
 
       if assertion_errors:
         raise AssertionError('\n'.join(assertion_errors))
+      elif marginal_pass_message:
+        logging.warning('%s\n %s', its_session_utils.MARGINAL_PASSING_MESSAGE,
+                        marginal_pass_message)
 
 if __name__ == '__main__':
   test_runner.main()

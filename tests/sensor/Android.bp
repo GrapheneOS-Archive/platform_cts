@@ -54,12 +54,6 @@ java_library {
 cc_library_shared {
     name: "libcts-sensors-ndk-jni",
 
-    cflags: [
-        "-Werror",
-        "-Wall",
-        "-Wextra",
-    ],
-
     srcs: [
         "jni/SensorTest.cpp",
         "jni/SensorTestCases.cpp",
@@ -92,6 +86,9 @@ android_test {
     // Tag this module as a cts test artifact
     test_suites: [
         "cts",
+        // In order for your CTS test cases to be included in ALPE or AVS,
+        // you will need to ensure that it's part of the `dts` `test_suites`
+        "dts",
         "general-tests",
     ],
 
@@ -102,10 +99,6 @@ android_test {
         "compatibility-device-util-axt",
         "ctstestrunner-axt",
         "cts-sensors-tests",
-    ],
-
-    flags_packages: [
-        "android.permission.flags-aconfig",
     ],
 
     jni_libs: ["libcts-sensors-ndk-jni"],

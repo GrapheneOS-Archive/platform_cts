@@ -18,8 +18,8 @@ package android.autofillservice.cts.commontests;
 
 import static android.autofillservice.cts.testcore.Helper.DEVICE_CONFIG_AUTOFILL_DIALOG_HINTS;
 import static android.autofillservice.cts.testcore.Helper.getContext;
-import static android.autofillservice.cts.testcore.InstrumentedAutoFillService.SERVICE_NAME;
 import static android.autofillservice.cts.testcore.InstrumentedAutoFillService.SERVICE_CLASS;
+import static android.autofillservice.cts.testcore.InstrumentedAutoFillService.SERVICE_NAME;
 import static android.content.Context.CLIPBOARD_SERVICE;
 
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
@@ -33,6 +33,7 @@ import android.autofillservice.cts.R;
 import android.autofillservice.cts.activities.AbstractAutoFillActivity;
 import android.autofillservice.cts.activities.AugmentedAuthActivity;
 import android.autofillservice.cts.activities.AuthenticationActivity;
+import android.autofillservice.cts.activities.CustomPasswordViewLoginActivity;
 import android.autofillservice.cts.activities.LoginActivity;
 import android.autofillservice.cts.activities.LoginImportantForCredentialManagerActivity;
 import android.autofillservice.cts.activities.LoginMixedImportantForCredentialManagerActivity;
@@ -217,6 +218,17 @@ public final class AutoFillServiceTestCase {
             return PreSimpleSaveActivity.getInstance();
         }
 
+        protected CustomPasswordViewLoginActivity startCustomPasswordViewLoginActivity()
+                throws Exception {
+            final Intent intent =
+                    new Intent(mContext, CustomPasswordViewLoginActivity.class)
+                            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            mContext.startActivity(intent);
+            mUiBot.waitForIdleSync();
+            mUiBot.assertShownByRelativeId(Helper.ID_USERNAME_LABEL);
+            return CustomPasswordViewLoginActivity.getCurrentActivity();
+        }
+
         protected LoginActivity startLoginActivity() throws Exception {
             final Intent intent = new Intent(mContext, LoginActivity.class)
                     .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -307,6 +319,23 @@ public final class AutoFillServiceTestCase {
                 DeviceFlagsValueProvider.createCheckFlagsRule();
 
         private final AutofillLoggingTestRule mLoggingRule = new AutofillLoggingTestRule(TAG);
+
+        @Rule(order = Integer.MIN_VALUE)
+        // Clear global autofill options before any other rule runs to prevent state leakage.
+        public final TestRule mClearOptionsRule =
+                new TestRule() {
+                    @Override
+                    public Statement apply(Statement base, Description description) {
+                        return new Statement() {
+                            @Override
+                            public void evaluate() throws Throwable {
+                                Log.v(TAG, "mClearOptionsRule: clearing options");
+                                Helper.clearApplicationAutofillOptions(sContext);
+                                base.evaluate();
+                            }
+                        };
+                    }
+                };
 
         protected final SafeCleanerRule mSafeCleanerRule = new SafeCleanerRule()
                 .setDumper(mLoggingRule)
@@ -451,14 +480,19 @@ public final class AutoFillServiceTestCase {
                 .around(new RequiredFeatureRule(PackageManager.FEATURE_INPUT_METHODS));
 
         public BaseTestCase() {
-            mPackageName = mContext.getPackageName();
-            mUiBot = sDefaultUiBot;
+            this(sDefaultUiBot);
         }
 
         private BaseTestCase(@NonNull UiBot uiBot) {
             mPackageName = mContext.getPackageName();
             mUiBot = uiBot;
             mUiBot.reset();
+            // Context#getDisplayId() always returns the default display ID, even if it is called
+            // from an app running as a visible background user (b/356478691).
+            // To work around it, let's set the correct display ID manually.
+            if (mContext.getDisplayId() != mUiBot.getDisplayId()) {
+                mContext.updateDisplay(mUiBot.getDisplayId());
+            }
         }
 
         protected int getSmartSuggestionMode() {

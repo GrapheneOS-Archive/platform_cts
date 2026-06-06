@@ -19,6 +19,7 @@ package android.app.stubs.shared;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.NotificationRule;
 import android.os.Bundle;
 import android.os.ConditionVariable;
 import android.service.notification.Adjustment;
@@ -55,8 +56,19 @@ public class TestNotificationAssistant extends NotificationAssistantService {
     public ArrayList<CharSequence> mSmartReplies = null;
     private NotificationManager mNotificationManager;
 
+    public List<Adjustment> mSystemAdjustments = new ArrayList<>();
+    private CountDownLatch mSystemAdjustmentsLatch = null;
+
     public Map<String, Integer> mRemoved = new HashMap<>();
     private CountDownLatch mAllowedAdjustmentsLatch = null;
+
+    // Map: rule id -> NotificationRule object
+    public Map<Integer, NotificationRule> mNotificationRules = new HashMap<>();
+    private CountDownLatch mNotificationRulesLatch = null;
+
+    // List of all StatusBarNotifications seen
+    public ArrayList<StatusBarNotification> mPosted = new ArrayList<>();
+    private CountDownLatch mPostedLatch = null;
 
     /**
      * This controls whether there is a listener connected or not. Depending on the method, if the
@@ -86,6 +98,12 @@ public class TestNotificationAssistant extends NotificationAssistantService {
         mSnoozedKey = null;
         mSnoozedUntilContext = null;
         mRemoved.clear();
+        mSystemAdjustments.clear();
+        mSystemAdjustmentsLatch = null;
+        mNotificationRules.clear();
+        mNotificationRulesLatch = null;
+        mPosted.clear();
+        mPostedLatch = null;
     }
 
     @Override
@@ -194,7 +212,12 @@ public class TestNotificationAssistant extends NotificationAssistantService {
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
-
+        if (sbn == null) {
+            return;
+        }
+        Log.d(TAG, "onNotificationPosted: sbn=" + sbn);
+        mPosted.add(sbn);
+        maybeUpdateLatch(mPostedLatch);
     }
 
     @Override
@@ -214,9 +237,50 @@ public class TestNotificationAssistant extends NotificationAssistantService {
         mRemoved.put(sbn.getKey(), reason);
     }
 
+    @Override
+    public void onSystemAdjustmentsReceived(List<Adjustment> adjustments) {
+        mSystemAdjustments.addAll(adjustments);
+        if (mSystemAdjustmentsLatch != null) {
+            mSystemAdjustmentsLatch.countDown();
+        }
+    }
+
+    @Override
+    public void onNotificationRuleAdded(NotificationRule rule) {
+        mNotificationRules.put(rule.getId(), rule);
+        maybeUpdateLatch(mNotificationRulesLatch);
+    }
+
+    @Override
+    public void onNotificationRuleModified(NotificationRule rule) {
+        mNotificationRules.replace(rule.getId(), rule);
+        maybeUpdateLatch(mNotificationRulesLatch);
+    }
+
+    @Override
+    public void onNotificationRuleRemoved(int ruleId) {
+        mNotificationRules.remove(ruleId);
+        maybeUpdateLatch(mNotificationRulesLatch);
+    }
+
+    public CountDownLatch setSystemAdjustmentsLatch(int count) {
+        mSystemAdjustmentsLatch = new CountDownLatch(count);
+        return mSystemAdjustmentsLatch;
+    }
+
     public CountDownLatch setAllowedAdjustmentCountdown(int countDownNumber) {
         mAllowedAdjustmentsLatch = new CountDownLatch(countDownNumber);
         return mAllowedAdjustmentsLatch;
+    }
+
+    public CountDownLatch setNotificationRulesLatch(int count) {
+        mNotificationRulesLatch = new CountDownLatch(count);
+        return mNotificationRulesLatch;
+    }
+
+    public CountDownLatch setPostedLatch(int count) {
+        mPostedLatch = new CountDownLatch(count);
+        return mPostedLatch;
     }
 
     private void maybeUpdateLatch(CountDownLatch latch) {

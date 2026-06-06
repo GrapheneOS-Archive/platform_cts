@@ -16,8 +16,6 @@
 
 package com.android.cts.rollback;
 
-import static android.crashrecovery.flags.Flags.FLAG_ENABLE_CRASHRECOVERY;
-
 import static com.android.cts.rollback.lib.RollbackInfoSubject.assertThat;
 import static com.android.cts.rollback.lib.RollbackUtils.getRollbackManager;
 
@@ -858,7 +856,6 @@ public class RollbackManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_CRASHRECOVERY)
     public void testImpactLevelInRollback_withGetRollbackImpactAsSystemApi() throws Exception {
         Install.single(TestApp.A1).commit();
         Install.single(TestApp.A2).setEnableRollback().setRollbackImpactLevel(1).commit();
@@ -870,7 +867,6 @@ public class RollbackManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_CRASHRECOVERY)
     public void testImpactLevelInRollbackDefault_withGetRollbackImpactAsSystemApi()
             throws Exception {
         Install.single(TestApp.A1).commit();

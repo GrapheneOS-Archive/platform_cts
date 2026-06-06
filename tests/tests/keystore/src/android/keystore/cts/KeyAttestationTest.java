@@ -34,17 +34,21 @@ import static android.security.keymaster.KeymasterDefs.KM_PURPOSE_DECRYPT;
 import static android.security.keymaster.KeymasterDefs.KM_PURPOSE_ENCRYPT;
 import static android.security.keymaster.KeymasterDefs.KM_PURPOSE_SIGN;
 import static android.security.keymaster.KeymasterDefs.KM_PURPOSE_VERIFY;
+import static android.security.keymaster.KeymasterDefs.KM_PURPOSE_WRAP;
 import static android.security.keystore.KeyProperties.DIGEST_SHA256;
 import static android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE;
 import static android.security.keystore.KeyProperties.ENCRYPTION_PADDING_RSA_OAEP;
 import static android.security.keystore.KeyProperties.ENCRYPTION_PADDING_RSA_PKCS1;
 import static android.security.keystore.KeyProperties.KEY_ALGORITHM_EC;
+import static android.security.keystore.KeyProperties.KEY_ALGORITHM_ML_DSA_65;
+import static android.security.keystore.KeyProperties.KEY_ALGORITHM_ML_DSA_87;
 import static android.security.keystore.KeyProperties.KEY_ALGORITHM_RSA;
 import static android.security.keystore.KeyProperties.PURPOSE_AGREE_KEY;
 import static android.security.keystore.KeyProperties.PURPOSE_DECRYPT;
 import static android.security.keystore.KeyProperties.PURPOSE_ENCRYPT;
 import static android.security.keystore.KeyProperties.PURPOSE_SIGN;
 import static android.security.keystore.KeyProperties.PURPOSE_VERIFY;
+import static android.security.keystore.KeyProperties.PURPOSE_WRAP_KEY;
 import static android.security.keystore.KeyProperties.SIGNATURE_PADDING_RSA_PKCS1;
 import static android.security.keystore.KeyProperties.SIGNATURE_PADDING_RSA_PSS;
 
@@ -90,6 +94,7 @@ import androidx.test.runner.AndroidJUnit4;
 
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.permissions.PermissionContext;
+import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.PropertyUtil;
 
@@ -97,6 +102,7 @@ import com.google.common.collect.ImmutableSet;
 
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateHolder;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -115,7 +121,7 @@ import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
 import java.security.cert.CertificateParsingException;
 import java.security.cert.X509Certificate;
-import java.security.interfaces.ECPublicKey;
+import java.security.interfaces.ECKey;
 import java.security.interfaces.RSAPublicKey;
 import java.security.spec.ECGenParameterSpec;
 import java.security.spec.ECParameterSpec;
@@ -183,6 +189,11 @@ public class KeyAttestationTest {
         return InstrumentationRegistry.getInstrumentation().getTargetContext();
     }
 
+    @Before
+    public void setUp() throws Exception {
+        TestUtils.assumeVendorMaySetRkpProperties();
+    }
+
     @Test
     public void testSupplementaryAttestationInfoAbsence() throws Exception {
         // Valid tag IDs that have no supplementary info.
@@ -233,12 +244,14 @@ public class KeyAttestationTest {
 
     @RequiresDevice
     @Test
+    @ApiTest(apis = {"android.os.Build#VBMETA_PUBLIC_KEY_DIGEST"})
     public void testEcAttestation() throws Exception {
         testEcAttestation(false);
     }
 
     @RequiresDevice
     @Test
+    @ApiTest(apis = {"android.os.Build#VBMETA_PUBLIC_KEY_DIGEST"})
     public void testEcAttestation_StrongBox() throws Exception {
         assumeTrue("This test is only applicable to devices with StrongBox",
                 TestUtils.hasStrongBox(getContext()));
@@ -489,6 +502,7 @@ public class KeyAttestationTest {
     @RequiresDevice
     @Test
     @CddTest(requirements = {"9.10/C-0-1", "9.10/C-1-3"})
+    @ApiTest(apis = {"android.os.Build#VBMETA_PUBLIC_KEY_DIGEST"})
     public void testEcAttestation_DeviceLocked() throws Exception {
         testEcAttestation_DeviceLocked(false /* expectStrongBox */);
     }
@@ -497,6 +511,7 @@ public class KeyAttestationTest {
     @RequiresDevice
     @Test
     @CddTest(requirements = {"9.10/C-0-1", "9.10/C-1-3"})
+    @ApiTest(apis = {"android.os.Build#VBMETA_PUBLIC_KEY_DIGEST"})
     public void testEcAttestation_DeviceLockedStrongbox() throws Exception {
         if (!TestUtils.hasStrongBox(getContext())) {
             return;
@@ -522,7 +537,7 @@ public class KeyAttestationTest {
         assumeTrue("Device does not support attestation", TestUtils.isAttestationSupported());
 
         int keyStoreFeatureVersionStrongBox =
-                TestUtils.getFeatureVersionKeystoreStrongBox(getContext());
+                TestUtils.getFeatureVersionKeystore(getContext(), /* strongBox= */ true);
 
         if (!TestUtils.hasStrongBox(getContext())) {
             // If there's no StrongBox, ensure there's no feature version for it.
@@ -561,15 +576,9 @@ public class KeyAttestationTest {
             X509Certificate attestationCert = (X509Certificate) certificates[0];
             Attestation attestation = Attestation.loadFromCertificate(attestationCert);
             int kmVersionFromAttestation = attestation.keymasterVersion;
-            int keyStoreFeatureVersion;
+            int keyStoreFeatureVersion =
+                    TestUtils.getFeatureVersionKeystore(getContext(), isStrongBox);
 
-            if (isStrongBox) {
-                keyStoreFeatureVersion =
-                        TestUtils.getFeatureVersionKeystoreStrongBox(getContext());
-            } else {
-                keyStoreFeatureVersion =
-                        TestUtils.getFeatureVersionKeystore(getContext());
-            }
             // Feature Version is required on devices launching with Android 12 (API Level
             // 31) but may be reported on devices launching with an earlier version. If it's
             // present, it must match what is reported in attestation.
@@ -577,7 +586,14 @@ public class KeyAttestationTest {
                 assertNotEquals(0, keyStoreFeatureVersion);
             }
             if (keyStoreFeatureVersion != 0) {
-                assertEquals(kmVersionFromAttestation, keyStoreFeatureVersion);
+                assertEquals(
+                        "KeyMint version in attestation ("
+                                + kmVersionFromAttestation
+                                + ") should match PackageManager value ("
+                                + keyStoreFeatureVersion
+                                + ")",
+                        keyStoreFeatureVersion,
+                        kmVersionFromAttestation);
             }
         } finally {
             keyStore.deleteEntry(keystoreAlias);
@@ -693,12 +709,164 @@ public class KeyAttestationTest {
 
     @RequiresDevice
     @Test
+    @ApiTest(apis = {"android.os.Build#VBMETA_PUBLIC_KEY_DIGEST"})
+    public void testMlDsaAttestation() throws Exception {
+        TestUtils.assumeMlDsaSupported(/* useStrongBox= */ false);
+        if (!TestUtils.isAttestationSupported()) {
+            return;
+        }
+        if (getContext().getPackageManager().hasSystemFeature(PackageManager.FEATURE_PC)) {
+            return;
+        }
+
+        final @KeyProperties.PurposeEnum int[] purposes = {
+            PURPOSE_SIGN, PURPOSE_VERIFY, PURPOSE_SIGN | PURPOSE_VERIFY
+        };
+        final boolean[] devicePropertiesAttestationValues = {true, false};
+        final boolean[] includeValidityDatesValues = {true, false};
+        final String[] variants = new String[] {KEY_ALGORITHM_ML_DSA_65, KEY_ALGORITHM_ML_DSA_87};
+        final byte[][] challenges =
+                new byte[][] {
+                    new byte[0], // empty challenge
+                    "challenge".getBytes(), // short challenge
+                    new byte[128], // long challenge
+                };
+
+        for (int variantIndex = 0; variantIndex < variants.length; ++variantIndex) {
+            for (int challengeIndex = 0; challengeIndex < challenges.length; ++challengeIndex) {
+                for (int purposeIndex = 0; purposeIndex < purposes.length; ++purposeIndex) {
+                    for (boolean includeValidityDates : includeValidityDatesValues) {
+                        for (boolean devicePropertiesAttestation :
+                                devicePropertiesAttestationValues) {
+                            try {
+                                testMlDsaAttestation(
+                                        challenges[challengeIndex],
+                                        includeValidityDates,
+                                        variants[variantIndex],
+                                        purposes[purposeIndex],
+                                        devicePropertiesAttestation);
+                            } catch (Throwable e) {
+                                if (devicePropertiesAttestation
+                                        && isIgnorableIdAttestationFailure(e)) {
+                                    continue;
+                                }
+                                throw new Exception(
+                                        "Failed on variant "
+                                                + variantIndex
+                                                + " challenge "
+                                                + challengeIndex
+                                                + " purpose "
+                                                + purposeIndex
+                                                + " includeValidityDates "
+                                                + includeValidityDates
+                                                + " and devicePropertiesAttestation "
+                                                + devicePropertiesAttestation,
+                                        e);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private void testMlDsaAttestation(
+            byte[] challenge,
+            boolean includeValidityDates,
+            String variant,
+            @KeyProperties.PurposeEnum int purposes,
+            boolean devicePropertiesAttestation)
+            throws Exception {
+        Log.i(
+                TAG,
+                "ML-DSA key attestation with: challenge "
+                        + Arrays.toString(challenge)
+                        + " / includeValidityDates "
+                        + includeValidityDates
+                        + " / variant "
+                        + variant
+                        + " / purposes "
+                        + purposes
+                        + " / devicePropertiesAttestation "
+                        + devicePropertiesAttestation);
+
+        String keystoreAlias = "test_key";
+        Date startTime = new Date();
+        Date originationEnd = new Date(startTime.getTime() + ORIGINATION_TIME_OFFSET);
+        Date consumptionEnd = new Date(startTime.getTime() + CONSUMPTION_TIME_OFFSET);
+        KeyGenParameterSpec.Builder builder =
+                new KeyGenParameterSpec.Builder(keystoreAlias, purposes)
+                        .setAttestationChallenge(challenge)
+                        .setDevicePropertiesAttestationIncluded(devicePropertiesAttestation);
+
+        if (includeValidityDates) {
+            builder.setKeyValidityStart(startTime)
+                    .setKeyValidityForOriginationEnd(originationEnd)
+                    .setKeyValidityForConsumptionEnd(consumptionEnd);
+        }
+
+        generateKeyPair(variant, builder.build());
+
+        KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
+        keyStore.load(null);
+        try {
+            Certificate[] certificates = keyStore.getCertificateChain(keystoreAlias);
+            verifyCertificateChain(certificates, /* expectStrongBox= */ false);
+
+            X509Certificate attestationCert = (X509Certificate) certificates[0];
+            Attestation attestation = Attestation.loadFromCertificate(attestationCert);
+
+            checkMlDsaKeyDetails(attestationCert, attestation, variant);
+            checkKeyUsage(attestationCert, purposes, /* isStrongBox= */ false);
+            Set digests = ImmutableSet.of(KM_DIGEST_NONE);
+            checkKeyIndependentAttestationInfo(
+                    challenge,
+                    purposes,
+                    digests,
+                    startTime,
+                    includeValidityDates,
+                    devicePropertiesAttestation,
+                    attestation);
+        } finally {
+            keyStore.deleteEntry(keystoreAlias);
+        }
+    }
+
+    private void checkMlDsaKeyDetails(
+            X509Certificate attestationCert, Attestation attestation, String variant) {
+        // Note that getAlgorithm() returns "ML-DSA" regardless of variant.
+        assertThat(attestationCert.getPublicKey().getAlgorithm(), is("ML-DSA"));
+        AuthorizationList keyDetailsList;
+        AuthorizationList nonKeyDetailsList;
+        if (attestation.getKeymasterSecurityLevel() == KM_SECURITY_LEVEL_TRUSTED_ENVIRONMENT
+                || attestation.getKeymasterSecurityLevel() == KM_SECURITY_LEVEL_STRONG_BOX) {
+            keyDetailsList = attestation.getTeeEnforced();
+            nonKeyDetailsList = attestation.getSoftwareEnforced();
+        } else {
+            keyDetailsList = attestation.getSoftwareEnforced();
+            nonKeyDetailsList = attestation.getTeeEnforced();
+        }
+        assertNull(nonKeyDetailsList.getAlgorithm());
+        assertEquals(variant, keyDetailsList.mlDsaVariantAsString());
+
+        assertNull(keyDetailsList.getEcCurve());
+        assertNull(nonKeyDetailsList.getEcCurve());
+        assertNull(keyDetailsList.getRsaPublicExponent());
+        assertNull(nonKeyDetailsList.getRsaPublicExponent());
+        assertNull(keyDetailsList.getPaddingModes());
+        assertNull(nonKeyDetailsList.getPaddingModes());
+    }
+
+    @RequiresDevice
+    @Test
+    @ApiTest(apis = {"android.os.Build#VBMETA_PUBLIC_KEY_DIGEST"})
     public void testRsaAttestation() throws Exception {
         testRsaAttestation(false);
     }
 
     @RequiresDevice
     @Test
+    @ApiTest(apis = {"android.os.Build#VBMETA_PUBLIC_KEY_DIGEST"})
     public void testRsaAttestation_StrongBox() throws Exception {
         assumeTrue("This test is only applicable to devices with StrongBox",
                 TestUtils.hasStrongBox(getContext()));
@@ -719,21 +887,20 @@ public class KeyAttestationTest {
         }
 
         final @KeyProperties.PurposeEnum int[] purposes = {
-                PURPOSE_SIGN | PURPOSE_VERIFY,
-                PURPOSE_ENCRYPT | PURPOSE_DECRYPT,
+            PURPOSE_SIGN | PURPOSE_VERIFY, PURPOSE_ENCRYPT | PURPOSE_DECRYPT, PURPOSE_WRAP_KEY
         };
         final String[][] signaturePaddingModes = {
-                {
-                        SIGNATURE_PADDING_RSA_PKCS1,
-                },
-                {
-                        SIGNATURE_PADDING_RSA_PSS,
-                },
-                {
-                        SIGNATURE_PADDING_RSA_PKCS1,
-                        SIGNATURE_PADDING_RSA_PSS,
-                },
+            {
+                SIGNATURE_PADDING_RSA_PKCS1,
+            },
+            {
+                SIGNATURE_PADDING_RSA_PSS,
+            },
+            {
+                SIGNATURE_PADDING_RSA_PKCS1, SIGNATURE_PADDING_RSA_PSS,
+            },
         };
+        final String[][] wrappingPaddingModes = {{ENCRYPTION_PADDING_RSA_OAEP}};
         final boolean[] devicePropertiesAttestationValues = {true, false};
         final int[] keySizes;
         final byte[][] challenges;
@@ -791,6 +958,14 @@ public class KeyAttestationTest {
                         if (isEncryptionPurpose(purpose)) {
                             testRsaAttestations(keySize, challenge, purpose, encryptionPaddingModes,
                                     devicePropertiesAttestation, isStrongBox);
+                        } else if (isWrappingKeyPurpose(purpose)) {
+                            testRsaAttestations(
+                                    keySize,
+                                    challenge,
+                                    purpose,
+                                    wrappingPaddingModes,
+                                    devicePropertiesAttestation,
+                                    isStrongBox);
                         } else {
                             testRsaAttestations(keySize, challenge, purpose, signaturePaddingModes,
                                     devicePropertiesAttestation, isStrongBox);
@@ -923,6 +1098,7 @@ public class KeyAttestationTest {
     @RequiresDevice  // Emulators have no place to store the needed key
     @Test
     @CddTest(requirements = {"9.10/C-0-1", "9.10/C-1-3"})
+    @ApiTest(apis = {"android.os.Build#VBMETA_PUBLIC_KEY_DIGEST"})
     public void testRsaAttestation_DeviceLocked() throws Exception {
         testRsaAttestation_DeviceLocked(false /* expectStrongbox */);
     }
@@ -931,6 +1107,7 @@ public class KeyAttestationTest {
     @RequiresDevice  // Emulators have no place to store the needed key
     @Test
     @CddTest(requirements = {"9.10/C-0-1", "9.10/C-1-3"})
+    @ApiTest(apis = {"android.os.Build#VBMETA_PUBLIC_KEY_DIGEST"})
     public void testRsaAttestation_DeviceLockedStrongbox() throws Exception {
         if (!TestUtils.hasStrongBox(getContext())) {
             return;
@@ -1194,7 +1371,7 @@ public class KeyAttestationTest {
                     .setKeyValidityForOriginationEnd(originationEnd)
                     .setKeyValidityForConsumptionEnd(consumptionEnd);
         }
-        if (isEncryptionPurpose(purposes)) {
+        if (isEncryptionPurpose(purposes) || isWrappingKeyPurpose(purposes)) {
             builder.setEncryptionPaddings(paddingModes);
             // Because we sometimes set "no padding", allow non-randomized encryption.
             builder.setRandomizedEncryptionRequired(false);
@@ -1228,10 +1405,10 @@ public class KeyAttestationTest {
 
     private void checkKeyUsage(
             X509Certificate attestationCert,
-            @KeyProperties.PurposeEnum int purposes,
+            @KeyProperties.PurposeEnum int purpose,
             boolean isStrongBox) {
         boolean[] actualKeyUsage = attestationCert.getKeyUsage();
-        if (purposes == PURPOSE_VERIFY && actualKeyUsage == null) {
+        if (purpose == PURPOSE_VERIFY && actualKeyUsage == null) {
             // A key with *just* verify purpose might have no `KeyUsage` extension,
             // because the private key can't be used by KeyMint.
             return;
@@ -1241,26 +1418,30 @@ public class KeyAttestationTest {
         // so allow more lax `KeyUsage` bits for earlier StrongBox implementations.
         boolean laxChecks = (isStrongBox && TestUtils.getVendorApiLevel() <= 34);
 
+        // Also allow lax `KeyUsage` bits for wrapping keys in older versions
+        laxChecks |= isWrappingKeyPurpose(purpose) && TestUtils.getVendorApiLevel() <= 202504;
+
         boolean[] requiredKeyUsage = new boolean[KEY_USAGE_BITSTRING_LENGTH];
         boolean[] allowedKeyUsage = new boolean[KEY_USAGE_BITSTRING_LENGTH];
-        if (isVerifyPurpose(purposes)) {
+        if (isVerifyPurpose(purpose)) {
             // A PURPOSE_VERIFY key might have the digital signature bit set.
             allowedKeyUsage[KEY_USAGE_DIGITAL_SIGNATURE_BIT_OFFSET] = true;
         }
-        if (isSignaturePurpose(purposes)) {
+        if (isSignaturePurpose(purpose)) {
             // A PURPOSE_SIGN key must have the digital signature bit set.
             requiredKeyUsage[KEY_USAGE_DIGITAL_SIGNATURE_BIT_OFFSET] = true;
         }
-        if (isEncryptionPurpose(purposes)) {
+        if (isEncryptionPurpose(purpose)) {
             requiredKeyUsage[KEY_USAGE_DATA_ENCIPHERMENT_BIT_OFFSET] = true;
+        }
+        if (isEncryptionPurpose(purpose) || isWrappingKeyPurpose(purpose)) {
             if (laxChecks) {
-                // Allow the key encipherment bit to be missing on older StrongBox impls.
                 allowedKeyUsage[KEY_USAGE_KEY_ENCIPHERMENT_BIT_OFFSET] = true;
             } else {
                 requiredKeyUsage[KEY_USAGE_KEY_ENCIPHERMENT_BIT_OFFSET] = true;
             }
         }
-        if (isAgreeKeyPurpose(purposes)) {
+        if (isAgreeKeyPurpose(purpose)) {
             requiredKeyUsage[KEY_USAGE_KEY_AGREE_BIT_OFFSET] = true;
         }
 
@@ -1564,8 +1745,15 @@ public class KeyAttestationTest {
         assertFalse("auth is either software or TEE",
                 attestation.getSoftwareEnforced().isNoAuthRequired()
                         && attestation.getTeeEnforced().isNoAuthRequired());
+
+        // Note that there are two nearly identical KeyMint tags related to rollback resistance.
+        // Tag::ROLLBACK_RESISTANT existed until Keymaster 3.0 and Tag::ROLLBACK_RESISTANCE replaced
+        // it from Keymaster 4.0 onwards. No matter the Keymaster/KeyMint version, rollback
+        // resistance should not be implemented in software.
         assertFalse("Software cannot implement rollback resistance",
                 attestation.getSoftwareEnforced().isRollbackResistant());
+        assertFalse("Software cannot implement rollback resistance",
+                attestation.getSoftwareEnforced().isRollbackResistance());
     }
 
     private void checkValidityPeriod(Attestation attestation, Date startTime,
@@ -1707,10 +1895,18 @@ public class KeyAttestationTest {
 
     @SuppressWarnings("unchecked")
     private void checkAttestationSecurityLevelDependentParams(Attestation attestation) {
-        assertThat("Attestation version must be one of: {1, 2, 3, 4, 100, 200, 300, 400}",
+        assertThat(
+                "Attestation version must be one of: {1, 2, 3, 4, 100, 200, 300, 400, 500}",
                 attestation.getAttestationVersion(),
-                either(is(1)).or(is(2)).or(is(3)).or(is(4))
-                        .or(is(100)).or(is(200)).or(is(300)).or(is(400)));
+                either(is(1))
+                        .or(is(2))
+                        .or(is(3))
+                        .or(is(4))
+                        .or(is(100))
+                        .or(is(200))
+                        .or(is(300))
+                        .or(is(400))
+                        .or(is(500)));
 
         AuthorizationList teeEnforced = attestation.getTeeEnforced();
         AuthorizationList softwareEnforced = attestation.getSoftwareEnforced();
@@ -1723,9 +1919,18 @@ public class KeyAttestationTest {
                 assertThat("TEE attestation can only come from TEE keymaster",
                         attestation.getKeymasterSecurityLevel(),
                         is(KM_SECURITY_LEVEL_TRUSTED_ENVIRONMENT));
-                assertThat("KeyMaster version is not valid.", attestation.getKeymasterVersion(),
-                        either(is(2)).or(is(3)).or(is(4)).or(is(41))
-                                .or(is(100)).or(is(200)).or(is(300)).or(is(400)));
+                assertThat(
+                        "KeyMaster version is not valid.",
+                        attestation.getKeymasterVersion(),
+                        either(is(2))
+                                .or(is(3))
+                                .or(is(4))
+                                .or(is(41))
+                                .or(is(100))
+                                .or(is(200))
+                                .or(is(300))
+                                .or(is(400))
+                                .or(is(500)));
 
                 checkRootOfTrust(attestation, false /* requireLocked */);
                 checkModuleHash(attestation);
@@ -1740,9 +1945,18 @@ public class KeyAttestationTest {
                 assertThat("StrongBox attestation can only come from StrongBox keymaster",
                         attestation.getKeymasterSecurityLevel(),
                         is(KM_SECURITY_LEVEL_STRONG_BOX));
-                assertThat("KeyMaster version is not valid.", attestation.getKeymasterVersion(),
-                        either(is(2)).or(is(3)).or(is(4)).or(is(41))
-                                .or(is(100)).or(is(200)).or(is(300)).or(is(400)));
+                assertThat(
+                        "KeyMaster version is not valid.",
+                        attestation.getKeymasterVersion(),
+                        either(is(2))
+                                .or(is(3))
+                                .or(is(4))
+                                .or(is(41))
+                                .or(is(100))
+                                .or(is(200))
+                                .or(is(300))
+                                .or(is(400))
+                                .or(is(500)));
 
                 checkRootOfTrust(attestation, false /* requireLocked */);
                 checkModuleHash(attestation);
@@ -1832,13 +2046,12 @@ public class KeyAttestationTest {
             assertEquals(
                     unexpectedLengthMessagePrefix + " (expected 32)", 32, verifiedBootKey.length);
             if (isLocked) {
+                // Check the value on new vendor API levels only to avoid waiver issues.
                 if (TestUtils.getVendorApiLevel() > 202504) {
-                    String systemProperty =
-                            SystemProperties.get("ro.boot.vbmeta.public_key_digest", "");
                     assertEquals(
-                            "rootOfTrust.verifiedBootKey does not match the "
-                                    + "ro.boot.vbmeta.public_key_digest system property",
-                            systemProperty,
+                            "rootOfTrust.verifiedBootKey does not match "
+                                    + "Build.VBMETA_PUBLIC_KEY_DIGEST",
+                            Build.VBMETA_PUBLIC_KEY_DIGEST,
                             HexEncoding.encode(verifiedBootKey));
                 }
             } else {
@@ -2097,16 +2310,17 @@ public class KeyAttestationTest {
         } else {
             assertThat(attestationCert.getPublicKey().getAlgorithm(),
                     /*Signing key algorithm "1.3.101.112" & Agreement Key algorithm "XDH"*/
-                    either(is("1.3.101.112")).or(is("XDH")));
+                    either(is("1.3.101.112")).or(is("XDH")).or(is("EdDSA")));
         }
         assertNull(nonKeyDetailsList.getAlgorithm());
         assertEquals(ecCurve, keyDetailsList.ecCurveAsString());
-        // Curve25519 Public key(X509PublicKey) cannot be cast to ECPublicKey and hence could not
-        // determine EC key parameters such as FieldFp, a, b, gx, gy, order and cofactor
+        // We can't check the ECParameterSpec for X25519 and Ed25519 public keys since Conscrypt's
+        // OpenSSLX25519PublicKey and OpenSslEdDsaPublicKey, respectively, don't implement the
+        // ECKey interface (which provides the "ECKey.getParams()" method).
         if (!ecCurve.equals("CURVE_25519")) {
             TestUtils.assertECParameterSpecEqualsIgnoreSeedIfNotPresent(
                     getECParameterSpecFor(ecCurve),
-                    ((ECPublicKey) attestationCert.getPublicKey()).getParams());
+                    ((ECKey) attestationCert.getPublicKey()).getParams());
         }
         assertNull(nonKeyDetailsList.getEcCurve());
         assertNull(keyDetailsList.getRsaPublicExponent());
@@ -2144,6 +2358,10 @@ public class KeyAttestationTest {
         return (purposes & PURPOSE_AGREE_KEY) != 0;
     }
 
+    private boolean isWrappingKeyPurpose(@KeyProperties.PurposeEnum int purposes) {
+        return (purposes & PURPOSE_WRAP_KEY) != 0;
+    }
+
     private ImmutableSet<Integer> buildPurposeSet(@KeyProperties.PurposeEnum int purposes) {
         ImmutableSet.Builder<Integer> builder = ImmutableSet.builder();
         if ((purposes & PURPOSE_SIGN) != 0) {
@@ -2160,6 +2378,9 @@ public class KeyAttestationTest {
         }
         if ((purposes & PURPOSE_AGREE_KEY) != 0) {
             builder.add(KM_PURPOSE_AGREE_KEY);
+        }
+        if ((purposes & PURPOSE_WRAP_KEY) != 0) {
+            builder.add(KM_PURPOSE_WRAP);
         }
         return builder.build();
     }

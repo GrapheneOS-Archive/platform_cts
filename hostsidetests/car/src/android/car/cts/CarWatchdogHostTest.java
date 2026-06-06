@@ -16,8 +16,9 @@
 
 package android.car.cts;
 
-import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
+
+import static org.junit.Assert.fail;
 
 import android.cts.statsdatom.lib.ConfigUtils;
 import android.cts.statsdatom.lib.DeviceUtils;
@@ -35,6 +36,8 @@ import com.android.tradefed.device.DeviceNotAvailableException;
 import com.android.tradefed.log.LogUtil.CLog;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
 import com.android.tradefed.testtype.junit4.DeviceTestRunOptions;
+import com.android.tradefed.util.CommandResult;
+import com.android.tradefed.util.RunUtil;
 
 import org.junit.After;
 import org.junit.Before;
@@ -42,8 +45,10 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -111,41 +116,50 @@ public class CarWatchdogHostTest extends CarHostJUnit4TestCase {
      * The command to kill a package due to resource overuse.
      */
     private static final String RESOURCE_OVERUSE_KILL_CMD =
-            String.format("cmd car_service watchdog-resource-overuse-kill %s", WATCHDOG_TEST_PKG);
+            String.format("cmd -w car_service watchdog-resource-overuse-kill %s", WATCHDOG_TEST_PKG);
 
-    /**
-     * The command to get I/O overuse foreground bytes threshold in the adb shell.
-     */
-    private static final String GET_IO_OVERUSE_FOREGROUNG_BYTES_CMD =
-            "cmd car_service watchdog-io-get-3p-foreground-bytes";
+    /** The command to wait for car_service to be ready. */
+    private static final String WAIT_FOR_CAR_SERVICE_CMD = "cmd -w car_service get-vhal-backend";
 
-    /**
-     * The command to set I/O overuse foreground bytes threshold in the adb shell.
-     */
-    private static final String SET_IO_OVERUSE_FOREGROUNG_BYTES_CMD =
-            "cmd car_service watchdog-io-set-3p-foreground-bytes";
+    /** The command to get I/O overuse foreground bytes threshold in the adb shell. */
+    private static final String GET_IO_OVERUSE_FOREGROUND_BYTES_CMD =
+            "cmd -w car_service watchdog-io-get-3p-foreground-bytes";
+
+    /** The command to set I/O overuse foreground bytes threshold in the adb shell. */
+    private static final String SET_IO_OVERUSE_FOREGROUND_BYTES_CMD =
+            "cmd -w car_service watchdog-io-set-3p-foreground-bytes %d";
 
     private static final String DEFINE_ENABLE_DISPLAY_POWER_POLICY_CMD =
-            "cmd car_service define-power-policy cts_car_watchdog_enable_display "
+            "cmd -w car_service define-power-policy cts_car_watchdog_enable_display "
                     + "--enable DISPLAY";
 
     private static final String DEFINE_DISABLE_DISPLAY_POWER_POLICY_CMD =
-            "cmd car_service define-power-policy cts_car_watchdog_disable_display "
+            "cmd -w car_service define-power-policy cts_car_watchdog_disable_display "
                     + "--disable DISPLAY";
 
     private static final String APPLY_ENABLE_DISPLAY_POWER_POLICY_CMD =
-            "cmd car_service apply-power-policy cts_car_watchdog_enable_display";
+            "cmd -w car_service apply-power-policy cts_car_watchdog_enable_display";
 
     private static final String APPLY_DISABLE_DISPLAY_POWER_POLICY_CMD =
-            "cmd car_service apply-power-policy cts_car_watchdog_disable_display";
+            "cmd -w car_service apply-power-policy cts_car_watchdog_disable_display";
 
-    private static final String REBOOT_CMD = "cmd car_service power-off --skip-garagemode --reboot";
+    private static final String WATCHDOG_SHUTDOWN_PREPARE_CMD =
+            "cmd -w car_service watchdog-inject-power-state shutdown-prepare";
+
+    private static final String WATCHDOG_SHUTDOWN_ENTER_CMD =
+            "cmd -w car_service watchdog-inject-power-state shutdown-enter";
+
+    private static final String PM_ENABLE_CMD = "pm enable --user %d %s";
+
     public static final String PRIORITIZE_APP_PERFORMANCE_TEXT =
             "'Prioritize app performance' app settings is used to determine whether or not app "
                     + "performance should be prioritized over system stability or long-term "
                     + "hardware stability.";
     private static final String START_CUSTOM_COLLECTION_SUCCESS_MSG =
             "Successfully started custom perf collection";
+    private static final String DEFINE_POWER_POLICY_SUCCESS_MSG = "is successfully defined.";
+    private static final String DEFINE_POWER_POLICY_ALREADY_REGISTERED_MSG =
+            "Already registered power policy ID";
     private static final String KEY_PACKAGES_DISABLED_ON_RESOURCE_OVERUSE =
             "android.car.KEY_PACKAGES_DISABLED_ON_RESOURCE_OVERUSE";
 
@@ -163,13 +177,43 @@ public class CarWatchdogHostTest extends CarHostJUnit4TestCase {
 
     private static final int BUILD_VERSION_CODE_TIRAMISU = 33;
 
+    private static final Map<String, List<String>> COMMAND_OUTPUT_MAP =
+            Map.of(
+                    APPLY_DISABLE_DISPLAY_POWER_POLICY_CMD, List.of("is successfully applied."),
+                    DEFINE_ENABLE_DISPLAY_POWER_POLICY_CMD,
+                            List.of(
+                                    DEFINE_POWER_POLICY_SUCCESS_MSG,
+                                    DEFINE_POWER_POLICY_ALREADY_REGISTERED_MSG),
+                    DEFINE_DISABLE_DISPLAY_POWER_POLICY_CMD,
+                            List.of(
+                                    DEFINE_POWER_POLICY_SUCCESS_MSG,
+                                    DEFINE_POWER_POLICY_ALREADY_REGISTERED_MSG),
+                    GET_IO_OVERUSE_FOREGROUND_BYTES_CMD,
+                            List.of("foregroundModeBytes = "),
+                    PM_ENABLE_CMD, List.of("new state: enabled"),
+                    RESOURCE_OVERUSE_KILL_CMD, List.of("Successfully killed package"),
+                    SET_IO_OVERUSE_FOREGROUND_BYTES_CMD,
+                            List.of("Successfully set third-party I/O overuse foreground "
+                                    + "threshold"),
+                    STOP_CUSTOM_PERF_COLLECTION_CMD,
+                            List.of(
+                                    "Successfully stopped custom perf collection",
+                                    "Failed to stop custom perf collection: No custom collection "
+                                            + "is running"),
+                    WAIT_FOR_CAR_SERVICE_CMD, List.of("Vehicle HAL backend:"));
+
     // System event performance data collections are extended for at least 30 seconds after
     // receiving the corresponding system event completion notification. During these periods
     // (on <= Android T releases), a custom collection cannot be started. Thus, retry starting
     // custom collection for at least twice this duration.
     private static final long START_CUSTOM_COLLECTION_TIMEOUT_MS = TimeUnit.SECONDS.toMillis(60);
     private static final long DEVICE_RESPONSE_TIMEOUT_MS = TimeUnit.MINUTES.toMillis(2);
-    private static final long WATCHDOG_ACTION_TIMEOUT_MS = 30_000;
+    private static final long WATCHDOG_ACTION_TIMEOUT_MS = TimeUnit.SECONDS.toMillis(60);
+    private static final long READ_NOTIFICATION_TIMEOUT_MS = TimeUnit.MINUTES.toMillis(2);
+    private static final long WATCHDOG_FLUSH_DELAY_MS = TimeUnit.SECONDS.toMillis(5);
+    private static final DateTimeFormatter DATE_SET_FORMATTER =
+            DateTimeFormatter.ofPattern("MMddHHmmyyyy.ss");
+    private static final long DATE_SHIFT_HOURS = 1; // Must be less than 12 hours to avoid AM/PM confusion
 
     /* Used in order to pass instrumentation arguments to the device-side test */
     private DeviceTestRunOptions mDeviceTestRunOptions;
@@ -195,25 +239,31 @@ public class CarWatchdogHostTest extends CarHostJUnit4TestCase {
         mCurrentUser = getCurrentUserId();
         ConfigUtils.removeConfig(getDevice());
         ReportUtils.clearReports(getDevice());
-        executeCommand(DEFINE_ENABLE_DISPLAY_POWER_POLICY_CMD);
-        executeCommand(DEFINE_DISABLE_DISPLAY_POWER_POLICY_CMD);
-        mOriginalForegroundBytes = parseForegroundBytesFromMessage(executeCommand(
-                GET_IO_OVERUSE_FOREGROUNG_BYTES_CMD));
-        executeCommand("%s %d", SET_IO_OVERUSE_FOREGROUNG_BYTES_CMD, TWO_HUNDRED_MEGABYTES);
+        executeAndCheckCommand(DEFINE_ENABLE_DISPLAY_POWER_POLICY_CMD);
+        executeAndCheckCommand(DEFINE_DISABLE_DISPLAY_POWER_POLICY_CMD);
+        mOriginalForegroundBytes =
+                parseForegroundBytesFromMessage(
+                        executeAndCheckCommand(GET_IO_OVERUSE_FOREGROUND_BYTES_CMD));
+        executeAndCheckCommand(SET_IO_OVERUSE_FOREGROUND_BYTES_CMD, TWO_HUNDRED_MEGABYTES);
         executeCommand("logcat -c");
         startCustomCollection();
-        executeCommand(RESET_RESOURCE_OVERUSE_CMD);
+        executeAndCheckCommand(RESET_RESOURCE_OVERUSE_CMD);
     }
 
     @After
     public void tearDown() throws Exception {
+        executeAndCheckCommand(WAIT_FOR_CAR_SERVICE_CMD);
         ConfigUtils.removeConfig(getDevice());
         ReportUtils.clearReports(getDevice());
+        // Don't throw if the power policy id is not registered because some tests reboot which
+        // unregisters all power policy ids. Thus, use executeCommand for this call to ignore failures.
         executeCommand(APPLY_ENABLE_DISPLAY_POWER_POLICY_CMD);
         // Enable the CTS packages by running the reset resource overuse command.
-        executeCommand(RESET_RESOURCE_OVERUSE_CMD);
-        executeCommand(STOP_CUSTOM_PERF_COLLECTION_CMD);
-        executeCommand("%s %d", SET_IO_OVERUSE_FOREGROUNG_BYTES_CMD, mOriginalForegroundBytes);
+        executeAndCheckCommand(RESET_RESOURCE_OVERUSE_CMD);
+        // Don't throw if no custom collection was started because some tests reboot which ends
+        // custom collection.
+        executeAndCheckCommand(STOP_CUSTOM_PERF_COLLECTION_CMD);
+        executeAndCheckCommand(SET_IO_OVERUSE_FOREGROUND_BYTES_CMD, mOriginalForegroundBytes);
     }
 
     @Test
@@ -266,7 +316,6 @@ public class CarWatchdogHostTest extends CarHostJUnit4TestCase {
                     .that(runDeviceTest("testVerifyResourceOveruseStatsAfterReboot")).isTrue();
         } finally {
             runDeviceTest("testDeleteTestFile");
-            executeCommand(STOP_CUSTOM_PERF_COLLECTION_CMD);
         }
     }
 
@@ -276,13 +325,13 @@ public class CarWatchdogHostTest extends CarHostJUnit4TestCase {
                 .that(readPackagesDisabledOnResourceOveruseSettings())
                 .doesNotContain(WATCHDOG_TEST_PKG);
 
-        executeCommand(RESOURCE_OVERUSE_KILL_CMD);
+        executeAndCheckCommand(RESOURCE_OVERUSE_KILL_CMD);
 
         assertWithMessage("%s settings value after killing test package due to resource overuse",
                 KEY_PACKAGES_DISABLED_ON_RESOURCE_OVERUSE)
                 .that(readPackagesDisabledOnResourceOveruseSettings()).contains(WATCHDOG_TEST_PKG);
 
-        String result = executeCommand("pm enable --user %d %s", mCurrentUser, WATCHDOG_TEST_PKG);
+        String result = executeAndCheckCommand(PM_ENABLE_CMD, mCurrentUser, WATCHDOG_TEST_PKG);
         assertWithMessage("Package enable command result").that(result).contains("enabled");
 
         // CarService updates KEY_PACKAGES_DISABLED_ON_RESOURCE_OVERUSE settings value on receiving
@@ -306,7 +355,7 @@ public class CarWatchdogHostTest extends CarHostJUnit4TestCase {
             ReportUtils.clearReports(getDevice());
         }
 
-        executeCommand(APPLY_DISABLE_DISPLAY_POWER_POLICY_CMD);
+        executeAndCheckCommand(APPLY_DISABLE_DISPLAY_POWER_POLICY_CMD);
 
         verifyTestAppsKilled(APP_PKG);
         verifyAtomKillStatsReported(APP_PKG, getTestRunningUserId());
@@ -325,7 +374,7 @@ public class CarWatchdogHostTest extends CarHostJUnit4TestCase {
             ReportUtils.clearReports(getDevice());
         }
 
-        executeCommand(APPLY_DISABLE_DISPLAY_POWER_POLICY_CMD);
+        executeAndCheckCommand(APPLY_DISABLE_DISPLAY_POWER_POLICY_CMD);
 
         verifyTestAppsKilled(WATCHDOG_APP_PKG, WATCHDOG_APP_PKG_2);
         verifyAtomKillStatsReported(WATCHDOG_APP_PKG, getTestRunningUserId());
@@ -422,7 +471,7 @@ public class CarWatchdogHostTest extends CarHostJUnit4TestCase {
     private long readForegroundBytesFromActivityDump(String packageName) throws Exception {
         AtomicReference<String> notification = new AtomicReference<>();
         PollingCheck.check("No notification received in the activity dump",
-                WATCHDOG_ACTION_TIMEOUT_MS,
+                READ_NOTIFICATION_TIMEOUT_MS,
                 () -> {
                     String dump = fetchActivityDumpsys(packageName);
                     if (dump.startsWith("INFO") && dump.contains("--Notification--")) {
@@ -496,22 +545,36 @@ public class CarWatchdogHostTest extends CarHostJUnit4TestCase {
 
     private void checkAndSetDate() throws Exception {
         // Get date in ISO-8601 format
-        LocalDateTime now = LocalDateTime.parse(executeCommand("date +%%FT%%T").trim());
-        if (now.getHour() < 23) {
+        LocalDateTime now = LocalDateTime.parse(executeAndCheckCommand("date +%%FT%%T").trim());
+        if (now.getHour() < (24 - DATE_SHIFT_HOURS)) {
+            // No need to adjust time during this test run.
             return;
         }
-        executeCommand("date %s", now.minusHours(1));
-        CLog.d("DateTime changed from %s to %s", now, now.minusHours(1));
+
+        // Adjust time to give test enough time space.
+        LocalDateTime adjustedTime = now.minusHours(DATE_SHIFT_HOURS);
+        String formattedDate = adjustedTime.format(DATE_SET_FORMATTER);
+        executeAndCheckCommand("date %s", formattedDate);
+        CLog.d("DateTime changed from %s to %s", now, adjustedTime);
+
         mDidModifyDateTime = true;
     }
 
     private void checkAndResetDate() throws Exception {
         if (!mDidModifyDateTime) {
+            // No need to reset time as it was not modified.
             return;
         }
-        LocalDateTime now = LocalDateTime.parse(executeCommand("date +%%FT%%T").trim());
-        executeCommand("date %s", now.plusHours(1));
-        CLog.d("DateTime changed from %s to %s", now, now.plusHours(1));
+        // Get date in ISO-8601 format
+        LocalDateTime now = LocalDateTime.parse(executeAndCheckCommand("date +%%FT%%T").trim());
+
+        // Move time back to original settings.
+        LocalDateTime adjustedTime = now.plusHours(DATE_SHIFT_HOURS);
+        String formattedDate = adjustedTime.format(DATE_SET_FORMATTER);
+        executeAndCheckCommand("date %s", formattedDate);
+        CLog.d("DateTime changed from %s to %s", now, adjustedTime);
+
+        mDidModifyDateTime = false;
     }
 
     private void startCustomCollection() throws Exception {
@@ -531,19 +594,76 @@ public class CarWatchdogHostTest extends CarHostJUnit4TestCase {
     }
 
     private void rebootDeviceAndWait() throws Exception {
-        /* ADB doesn't trigger AAOS specific shutdown procedure on all devices when
-         * performing "adb reboot". CarWatchdog listens for shutdown/suspend enter and writes I/O
-         * overuse stats and user package settings to DB when state changes. Perform system reboot
-         * with |REBOOT_CMD|, which will trigger the system to enter garage mode, force suspend,
-         * and reboot.
-         *
-         * TODO(b/200084065): Use the regular reboot command, once it follows the AAOS shutdown
-         *  process.
-         */
-        executeCommand(REBOOT_CMD);
-        /* Check if device shows as unavailable (as expected after reboot). */
-        assertThat(getDevice().waitForDeviceNotAvailable(DEVICE_RESPONSE_TIMEOUT_MS)).isTrue();
+        getDevice().executeShellCommand(WATCHDOG_SHUTDOWN_PREPARE_CMD);
+        getDevice().executeShellCommand(WATCHDOG_SHUTDOWN_ENTER_CMD);
+        syncBeforeReboot();
+        getDevice().reboot();
         getDevice().waitForDeviceAvailable(DEVICE_RESPONSE_TIMEOUT_MS);
+        waitForTestPackageRegistered();
+        executeAndCheckCommand(WAIT_FOR_CAR_SERVICE_CMD);
+    }
+
+    private void syncBeforeReboot() throws Exception {
+        // Give the watchdog daemon time to write its state to the filesystem.
+        // This prevents intermittent failures where stats are null after reboot.
+        CLog.i("Waiting for watchdog daemon to flush stats and syncing filesystem...");
+        RunUtil.getDefault().sleep(WATCHDOG_FLUSH_DELAY_MS);
+
+        // Ensure the kernel flushes those writes to the physical storage.
+        getDevice().executeShellCommand("sync");
+    }
+
+    private void waitForTestPackageRegistered() throws Exception {
+        CLog.i("Waiting for test package %s to be registered", WATCHDOG_TEST_PKG);
+        AtomicReference<String> pmOutput = new AtomicReference<>();
+        try {
+            PollingCheck.check("Test package not registered after reboot",
+                    DEVICE_RESPONSE_TIMEOUT_MS,
+                    () -> {
+                        String result = getDevice().executeShellCommand("pm list instrumentation " + WATCHDOG_TEST_PKG);
+                        pmOutput.set(result);
+                        return result.contains(WATCHDOG_TEST_PKG);
+                    });
+        } catch (AssertionError e) {
+            CLog.w("Failed to find test package. Last pm output: %s", pmOutput.get());
+            throw e;
+        }
+    }
+
+    private String executeAndCheckCommand(String command, Object... args) throws Exception {
+        String fullCommand = String.format(command, args);
+        CommandResult result = getDevice().executeShellV2Command(fullCommand, WATCHDOG_ACTION_TIMEOUT_MS, TimeUnit.MILLISECONDS, 0);
+
+        String output = result.getStdout();
+        List<String> expectedOutputs = COMMAND_OUTPUT_MAP.get(command);
+
+        boolean matched = false;
+        if (expectedOutputs != null) {
+            for (String expectedOutput : expectedOutputs) {
+                if (output.contains(expectedOutput)) {
+                    matched = true;
+                    break;
+                }
+            }
+        }
+
+        // If the output matches expected results, we consider it success regardless of exit code.
+        if (matched) {
+            return output;
+        }
+
+        // If it didn't match expected output, enforce that the exit code must be 0.
+        assertWithMessage(String.format("Command '%s' failed with exit code %d. Stderr: %s",
+                        fullCommand, result.getExitCode(), result.getStderr()))
+                .that(result.getExitCode())
+                .isEqualTo(0);
+
+        // If exit code was 0 but output didn't match expected list, it's still a failure.
+        if (expectedOutputs != null) {
+            fail(String.format("Command '%s' returned unexpected output: %s", fullCommand, output));
+        }
+
+        return output;
     }
 
     private boolean runDeviceTest(String testMethodName) throws DeviceNotAvailableException {

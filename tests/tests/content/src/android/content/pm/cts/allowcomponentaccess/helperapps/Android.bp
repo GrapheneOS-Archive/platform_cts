@@ -1,0 +1,116 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+android_app_certificate {
+    name: "cts-allow-access-cert",
+    certificate: "certs/cts-allow-access-cert",
+}
+
+android_test_helper_app {
+    name: "CtsAllowComponentAccessSourceAllow",
+    manifest: "Source_Allow_AndroidManifest.xml",
+    srcs: [
+        "src/**/*.java",
+        ":CtsAllowComponentAccessTest_Constants",
+        ":CtsAllowComponentAccessTest_Aidl",
+    ],
+    certificate: ":cts-allow-access-cert",
+    sdk_version: "current",
+}
+
+android_test_helper_app {
+    name: "CtsAllowComponentAccessSourceNoTag",
+    manifest: "Source_NoTag_AndroidManifest.xml",
+    srcs: [
+        "src/**/*.java",
+        ":CtsAllowComponentAccessTest_Constants",
+        ":CtsAllowComponentAccessTest_Aidl",
+    ],
+    certificate: ":cts-allow-access-cert",
+    sdk_version: "current",
+}
+
+android_test_helper_app {
+    name: "CtsAllowComponentAccessSourceBlock",
+    manifest: "Source_Block_AndroidManifest.xml",
+    srcs: [
+        "src/**/*.java",
+        ":CtsAllowComponentAccessTest_Constants",
+        ":CtsAllowComponentAccessTest_Aidl",
+    ],
+    certificate: ":cts-allow-access-cert",
+    sdk_version: "current",
+}
+
+android_test_helper_app {
+    name: "CtsAllowComponentAccessTargetNoTag",
+    manifest: "Target_NoTag_AndroidManifest.xml",
+    srcs: [
+        "src/**/*.java",
+        ":CtsAllowComponentAccessTest_Constants",
+        ":CtsAllowComponentAccessTest_Aidl",
+    ],
+    certificate: ":cts-allow-access-cert",
+    sdk_version: "current",
+}
+
+android_test_helper_app {
+    name: "CtsAllowComponentAccessTargetBlock",
+    manifest: "Target_Block_AndroidManifest.xml",
+    srcs: [
+        "src/**/*.java",
+        ":CtsAllowComponentAccessTest_Constants",
+        ":CtsAllowComponentAccessTest_Aidl",
+    ],
+    certificate: ":cts-allow-access-cert",
+    sdk_version: "current",
+}
+
+android_test_helper_app {
+    name: "CtsAllowComponentAccessTargetAllow",
+    manifest: "Target_Allow_AndroidManifest.xml",
+    srcs: [
+        "src/**/*.java",
+        ":CtsAllowComponentAccessTest_Constants",
+        ":CtsAllowComponentAccessTest_Aidl",
+    ],
+    certificate: ":cts-allow-access-cert",
+    sdk_version: "current",
+}
+
+android_test_helper_app {
+    name: "CtsAllowComponentAccessSourceBlockCertMissing",
+    manifest: "Source_BlockCertMissing_AndroidManifest.xml",
+    srcs: [
+        "src/**/*.java",
+        ":CtsAllowComponentAccessTest_Constants",
+        ":CtsAllowComponentAccessTest_Aidl",
+    ],
+    certificate: ":cts-allow-access-cert",
+    sdk_version: "current",
+}
+
+android_test_helper_app {
+    name: "CtsAllowComponentAccessSourceAllowCertAdditional",
+    manifest: "Source_AllowCertAdditional_AndroidManifest.xml",
+    srcs: [
+        "src/**/*.java",
+        ":CtsAllowComponentAccessTest_Constants",
+        ":CtsAllowComponentAccessTest_Aidl",
+    ],
+    certificate: ":cts-allow-access-cert",
+    sdk_version: "current",
+}
+
+android_test_helper_app {
+    name: "CtsAllowComponentAccessSourceBlockCertWrong",
+    manifest: "Source_BlockCertWrong_AndroidManifest.xml",
+    srcs: [
+        "src/**/*.java",
+        ":CtsAllowComponentAccessTest_Constants",
+        ":CtsAllowComponentAccessTest_Aidl",
+    ],
+    certificate: ":cts-allow-access-cert",
+    sdk_version: "current",
+}

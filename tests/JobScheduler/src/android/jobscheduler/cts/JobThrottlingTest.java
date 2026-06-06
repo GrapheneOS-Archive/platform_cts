@@ -18,6 +18,7 @@ package android.jobscheduler.cts;
 
 import static android.app.job.JobInfo.NETWORK_TYPE_ANY;
 import static android.app.job.JobInfo.NETWORK_TYPE_NONE;
+import static android.jobscheduler.cts.BaseJobSchedulerTest.assumeTestAppNotCarrierPrivileged;
 import static android.jobscheduler.cts.TestAppInterface.TEST_APP_PACKAGE;
 
 import static com.android.compatibility.common.util.TestUtils.waitUntil;
@@ -39,6 +40,8 @@ import android.os.SystemClock;
 import android.os.Temperature;
 import android.os.UserHandle;
 import android.platform.test.annotations.RequiresDevice;
+import android.platform.test.annotations.RequiresFlagsDisabled;
+import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.DeviceConfig;
@@ -549,8 +552,9 @@ public class JobThrottlingTest {
         Thread.sleep(DEFAULT_WAIT_TIMEOUT);
         sendScheduleJobBroadcast(false);
         runJob();
-        assertTrue("Parole job didn't start in RESTRICTED bucket",
-                mTestAppInterface.awaitJobStart(3_000));
+        assertTrue(
+                "Parole job didn't start in RESTRICTED bucket",
+                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
 
         sendScheduleJobBroadcast(false);
         assertFalse("New job started in RESTRICTED bucket", mTestAppInterface.awaitJobStart(3_000));
@@ -578,8 +582,9 @@ public class JobThrottlingTest {
         Thread.sleep(DEFAULT_WAIT_TIMEOUT);
         sendScheduleJobBroadcast(false);
         runJob();
-        assertTrue("Parole job didn't start in RESTRICTED bucket",
-                mTestAppInterface.awaitJobStart(3_000));
+        assertTrue(
+                "Parole job didn't start in RESTRICTED bucket",
+                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
 
         sendScheduleJobBroadcast(false);
         assertFalse("New job started in RESTRICTED bucket after parole used",
@@ -605,8 +610,9 @@ public class JobThrottlingTest {
         Thread.sleep(DEFAULT_WAIT_TIMEOUT);
         sendScheduleJobBroadcast(false);
         runJob();
-        assertTrue("Parole job didn't start in RESTRICTED bucket",
-                mTestAppInterface.awaitJobStart(3_000));
+        assertTrue(
+                "Parole job didn't start in RESTRICTED bucket",
+                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
 
         sendScheduleJobBroadcast(false);
         assertFalse("New job started in RESTRICTED bucket after parole used",
@@ -620,14 +626,16 @@ public class JobThrottlingTest {
         setScreenState(false);
         triggerJobIdle();
         runJob();
-        assertTrue("Job didn't start in RESTRICTED bucket when charging + idle",
-                mTestAppInterface.awaitJobStart(3_000));
+        assertTrue(
+                "Job didn't start in RESTRICTED bucket when charging + idle",
+                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
 
         // Make sure job can be stopped and started again when charging + idle
         sendScheduleJobBroadcast(false);
         runJob();
-        assertTrue("Job didn't restart in RESTRICTED bucket when charging + idle",
-                mTestAppInterface.awaitJobStart(3_000));
+        assertTrue(
+                "Job didn't restart in RESTRICTED bucket when charging + idle",
+                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
     }
 
     @Test
@@ -661,8 +669,9 @@ public class JobThrottlingTest {
         setScreenState(false);
         assertFalse("New job started in RESTRICTED bucket", mTestAppInterface.awaitJobStart(3_000));
         triggerJobIdle();
-        assertTrue("New job didn't start in RESTRICTED bucket",
-                mTestAppInterface.awaitJobStart(3_000));
+        assertTrue(
+                "New job didn't start in RESTRICTED bucket",
+                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
     }
 
     @RequiresDevice // Emulators don't always have access to wifi/network
@@ -710,7 +719,7 @@ public class JobThrottlingTest {
         mNetworkingHelper.setWifiMeteredState(false);
         runJob();
         assertTrue("New job didn't start in RESTRICTED bucket",
-                mTestAppInterface.awaitJobStart(5_000));
+                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
     }
 
     @Test
@@ -735,8 +744,9 @@ public class JobThrottlingTest {
         tempAllowlistTestApp(6_000);
         Thread.sleep(DEFAULT_WAIT_TIMEOUT);
         sendScheduleJobBroadcast(false);
-        assertTrue("New job in uid-active app failed to start in NEVER standby",
-                mTestAppInterface.awaitJobStart(4_000));
+        assertTrue(
+                "New job in uid-active app failed to start in NEVER standby",
+                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
     }
 
     @Test
@@ -746,8 +756,9 @@ public class JobThrottlingTest {
         setChargingState(false);
         BatteryUtils.enableBatterySaver(false);
         sendScheduleJobBroadcast(false);
-        assertTrue("New job failed to start with battery saver OFF",
-                mTestAppInterface.awaitJobStart(3_000));
+        assertTrue(
+                "New job failed to start with battery saver OFF",
+                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
     }
 
     @Test
@@ -769,8 +780,9 @@ public class JobThrottlingTest {
         BatteryUtils.enableBatterySaver(true);
         tempAllowlistTestApp(6_000);
         sendScheduleJobBroadcast(false);
-        assertTrue("New job in uid-active app failed to start with battery saver ON",
-                mTestAppInterface.awaitJobStart(3_000));
+        assertTrue(
+                "New job in uid-active app failed to start with battery saver ON",
+                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
     }
 
     @Test
@@ -961,6 +973,7 @@ public class JobThrottlingTest {
                 mTestAppInterface.getLastParams().getStopReason());
     }
 
+    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_ENHANCED_PENDING_AND_STOP_REASONS_API)
     @Test
     public void testLongExpeditedJobStoppedByBatterySaver() throws Exception {
         BatteryUtils.assumeBatterySaverFeature();
@@ -972,16 +985,47 @@ public class JobThrottlingTest {
         BatteryUtils.enableBatterySaver(false);
         mTestAppInterface.scheduleJob(false, JobInfo.NETWORK_TYPE_NONE, true);
         runJob();
-        assertTrue("Job did not start after scheduling",
+        assertTrue(
+                "Job did not start after scheduling",
                 mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
         // Should get to run past min runtime.
         assertFalse("Job stopped after runtime", mTestAppInterface.awaitJobStop(90_000L));
 
         // Should stop when battery saver is turned on.
         BatteryUtils.enableBatterySaver(true);
-        assertTrue("Job did not stop after battery saver turned on",
+        assertTrue(
+                "Job did not stop after battery saver turned on",
                 mTestAppInterface.awaitJobStop(DEFAULT_WAIT_TIMEOUT));
-        assertEquals(JobParameters.STOP_REASON_DEVICE_STATE,
+        assertEquals(
+                JobParameters.STOP_REASON_DEVICE_STATE_BATTERY_SAVER,
+                mTestAppInterface.getLastParams().getStopReason());
+    }
+
+    @RequiresFlagsDisabled(android.app.job.Flags.FLAG_ENHANCED_PENDING_AND_STOP_REASONS_API)
+    @Test
+    public void testDisabledFlagLongExpeditedJobStoppedByBatterySaver() throws Exception {
+        BatteryUtils.assumeBatterySaverFeature();
+
+        // Intentionally set a value below 1 minute to ensure the range checks work.
+        mDeviceConfigStateHelper.set("runtime_min_ej_guarantee_ms", Long.toString(0L));
+
+        setChargingState(false);
+        BatteryUtils.enableBatterySaver(false);
+        mTestAppInterface.scheduleJob(false, JobInfo.NETWORK_TYPE_NONE, true);
+        runJob();
+        assertTrue(
+                "Job did not start after scheduling",
+                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
+        // Should get to run past min runtime.
+        assertFalse("Job stopped after runtime", mTestAppInterface.awaitJobStop(90_000L));
+
+        // Should stop when battery saver is turned on.
+        BatteryUtils.enableBatterySaver(true);
+        assertTrue(
+                "Job did not stop after battery saver turned on",
+                mTestAppInterface.awaitJobStop(DEFAULT_WAIT_TIMEOUT));
+        assertEquals(
+                JobParameters.STOP_REASON_DEVICE_STATE,
                 mTestAppInterface.getLastParams().getStopReason());
     }
 
@@ -1312,21 +1356,49 @@ public class JobThrottlingTest {
     }
      */
 
+    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_ENHANCED_PENDING_AND_STOP_REASONS_API)
     @Test
     public void testRestrictingStopReason_BatterySaver() throws Exception {
+        assumeTestAppNotCarrierPrivileged(TEST_APP_PACKAGE);
         BatteryUtils.assumeBatterySaverFeature();
 
         setChargingState(false);
         BatteryUtils.enableBatterySaver(false);
         sendScheduleJobBroadcast(false);
         runJob();
-        assertTrue("Job did not start after scheduling",
+        assertTrue(
+                "Job did not start after scheduling",
                 mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
 
         BatteryUtils.enableBatterySaver(true);
-        assertTrue("Job did not stop on entering battery saver",
+        assertTrue(
+                "Job did not stop on entering battery saver",
                 mTestAppInterface.awaitJobStop(DEFAULT_WAIT_TIMEOUT));
-        assertEquals(JobParameters.STOP_REASON_DEVICE_STATE,
+        assertEquals(
+                JobParameters.STOP_REASON_DEVICE_STATE_BATTERY_SAVER,
+                mTestAppInterface.getLastParams().getStopReason());
+    }
+
+    @RequiresFlagsDisabled(android.app.job.Flags.FLAG_ENHANCED_PENDING_AND_STOP_REASONS_API)
+    @Test
+    public void testDisabledFlagRestrictingStopReason_BatterySaver() throws Exception {
+        assumeTestAppNotCarrierPrivileged(TEST_APP_PACKAGE);
+        BatteryUtils.assumeBatterySaverFeature();
+
+        setChargingState(false);
+        BatteryUtils.enableBatterySaver(false);
+        sendScheduleJobBroadcast(false);
+        runJob();
+        assertTrue(
+                "Job did not start after scheduling",
+                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
+
+        BatteryUtils.enableBatterySaver(true);
+        assertTrue(
+                "Job did not stop on entering battery saver",
+                mTestAppInterface.awaitJobStop(DEFAULT_WAIT_TIMEOUT));
+        assertEquals(
+                JobParameters.STOP_REASON_DEVICE_STATE,
                 mTestAppInterface.getLastParams().getStopReason());
     }
 
@@ -1345,6 +1417,50 @@ public class JobThrottlingTest {
                 mTestAppInterface.awaitJobStop(DEFAULT_WAIT_TIMEOUT));
         assertEquals(JobParameters.STOP_REASON_DEVICE_STATE,
                 mTestAppInterface.getLastParams().getStopReason());
+    }
+
+    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_ENHANCED_PENDING_AND_STOP_REASONS_API)
+    @Test
+    public void testStopReason_Thermal() throws Exception {
+        try {
+            mTestAppInterface.scheduleJob(false, NETWORK_TYPE_NONE, false);
+            runJob();
+            assertTrue(
+                    "Job did not start after scheduling",
+                    mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
+
+            ThermalUtils.overrideThermalStatus(Temperature.THROTTLING_SEVERE);
+            assertTrue(
+                    "Job did not stop on thermal throttling",
+                    mTestAppInterface.awaitJobStop(DEFAULT_WAIT_TIMEOUT));
+            assertEquals(
+                    JobParameters.STOP_REASON_DEVICE_STATE_THERMAL,
+                    mTestAppInterface.getLastParams().getStopReason());
+        } finally {
+            ThermalUtils.resetThermalStatus();
+        }
+    }
+
+    @RequiresFlagsDisabled(android.app.job.Flags.FLAG_ENHANCED_PENDING_AND_STOP_REASONS_API)
+    @Test
+    public void testDisabledFlagStopReason_Thermal() throws Exception {
+        try {
+            mTestAppInterface.scheduleJob(false, NETWORK_TYPE_NONE, false);
+            runJob();
+            assertTrue(
+                    "Job did not start after scheduling",
+                    mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
+
+            ThermalUtils.overrideThermalStatus(Temperature.THROTTLING_SEVERE);
+            assertTrue(
+                    "Job did not stop on thermal throttling",
+                    mTestAppInterface.awaitJobStop(DEFAULT_WAIT_TIMEOUT));
+            assertEquals(
+                    JobParameters.STOP_REASON_DEVICE_STATE,
+                    mTestAppInterface.getLastParams().getStopReason());
+        } finally {
+            ThermalUtils.resetThermalStatus();
+        }
     }
 
     @After

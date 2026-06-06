@@ -34,6 +34,12 @@
 int64_t getNanoseconds(clockid_t clockId = CLOCK_MONOTONIC);
 const char* performanceModeToString(aaudio_performance_mode_t mode);
 const char* sharingModeToString(aaudio_sharing_mode_t mode);
+const char* directionToString(aaudio_direction_t direction);
+const char* formatToString(aaudio_format_t format);
+const char* usageToString(aaudio_usage_t usage);
+const char* contentTypeToString(aaudio_content_type_t type);
+const char* channelMaskToString(aaudio_channel_mask_t mask);
+const char* inputPresetToString(aaudio_input_preset_t inputPreset);
 
 static constexpr const char* FEATURE_PLAYBACK = "android.hardware.audio.output";
 static constexpr const char* FEATURE_RECORDING = "android.hardware.microphone";
@@ -72,15 +78,34 @@ const static std::set<AAudio_DeviceType> ALL_VALID_OUTPUT_DEVICES = {
         AAUDIO_DEVICE_BLE_HEADSET,
         AAUDIO_DEVICE_BLE_SPEAKER,
         AAUDIO_DEVICE_BLE_BROADCAST,
+        AAUDIO_DEVICE_BLE_HEARING_AID,
+        AAUDIO_DEVICE_BLE_CENTRAL,
 };
 const static std::set<AAudio_DeviceType> ALL_VALID_INPUT_DEVICES = {
-        AAUDIO_DEVICE_BUILTIN_MIC, AAUDIO_DEVICE_BLUETOOTH_SCO, AAUDIO_DEVICE_WIRED_HEADSET,
-        AAUDIO_DEVICE_HDMI,        AAUDIO_DEVICE_TELEPHONY,     AAUDIO_DEVICE_DOCK,
-        AAUDIO_DEVICE_DOCK_ANALOG, AAUDIO_DEVICE_USB_ACCESSORY, AAUDIO_DEVICE_USB_DEVICE,
-        AAUDIO_DEVICE_USB_HEADSET, AAUDIO_DEVICE_FM_TUNER,      AAUDIO_DEVICE_TV_TUNER,
-        AAUDIO_DEVICE_LINE_ANALOG, AAUDIO_DEVICE_LINE_DIGITAL,  AAUDIO_DEVICE_BLUETOOTH_A2DP,
-        AAUDIO_DEVICE_IP,          AAUDIO_DEVICE_BUS,           AAUDIO_DEVICE_REMOTE_SUBMIX,
-        AAUDIO_DEVICE_BLE_HEADSET, AAUDIO_DEVICE_HDMI_ARC,      AAUDIO_DEVICE_HDMI_EARC,
+        AAUDIO_DEVICE_BUILTIN_MIC,
+        AAUDIO_DEVICE_BLUETOOTH_SCO,
+        AAUDIO_DEVICE_WIRED_HEADSET,
+        AAUDIO_DEVICE_HDMI,
+        AAUDIO_DEVICE_TELEPHONY,
+        AAUDIO_DEVICE_DOCK,
+        AAUDIO_DEVICE_DOCK_ANALOG,
+        AAUDIO_DEVICE_USB_ACCESSORY,
+        AAUDIO_DEVICE_USB_DEVICE,
+        AAUDIO_DEVICE_USB_HEADSET,
+        AAUDIO_DEVICE_FM_TUNER,
+        AAUDIO_DEVICE_TV_TUNER,
+        AAUDIO_DEVICE_LINE_ANALOG,
+        AAUDIO_DEVICE_LINE_DIGITAL,
+        AAUDIO_DEVICE_BLUETOOTH_A2DP,
+        AAUDIO_DEVICE_IP,
+        AAUDIO_DEVICE_BUS,
+        AAUDIO_DEVICE_REMOTE_SUBMIX,
+        AAUDIO_DEVICE_BLE_HEADSET,
+        AAUDIO_DEVICE_HDMI_ARC,
+        AAUDIO_DEVICE_HDMI_EARC,
+        AAUDIO_DEVICE_BLE_HEARING_AID,
+        AAUDIO_DEVICE_BLE_CENTRAL,
+        AAUDIO_DEVICE_BLE_CENTRAL_BROADCAST,
 };
 
 class StreamBuilderHelper {
@@ -291,9 +316,13 @@ int getSdkVersionFull();
 
 int getVersionCodeFullBaklava();
 
-void permissionBarrier();
+int getMediaPerformanceClass();
 
-bool mmapPcmOffloadSupport();
+int getSpeakerDeviceId();
+
+void reportMmapSupportedToMediaPerfClass(bool hasSpeaker, bool mmapOnSpeakerPathSupported);
+
+void permissionBarrier();
 
 class AAudioTestEnvironment : public ::testing::Environment {
 public:

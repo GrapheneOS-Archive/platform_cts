@@ -19,7 +19,6 @@
     <option name="config-descriptor:metadata" key="parameter" value="multiuser" />
     <option name="config-descriptor:metadata" key="parameter" value="not_instant_app"/>
     <option name="config-descriptor:metadata" key="parameter" value="not_multi_abi"/>
-    <option name="config-descriptor:metadata" key="parameter" value="run_on_sdk_sandbox" />
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user"/>
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user_on_secondary_display"/>
 
@@ -33,8 +32,9 @@
         <option name="cleanup-apks" value="true" />
         <option name="test-file-name" value="CtsAppFunctionTestCases.apk" />
         <option name="test-file-name" value="CtsAppFunctionsTestHelper.apk" />
+        <option name="test-file-name" value="CtsAppFunctionServiceTestHelper.apk" />
         <option name="test-file-name" value="CtsAppFunctionsTestAgentHelper.apk" />
-        <option name="test-file-name" value="CtsAppFunctionsSidecarTestHelper.apk" />
+        <option name="test-file-name" value="CtsAppFunctionsTestHelperDynamicSchema.apk" />
     </target_preparer>
     <target_preparer class="com.android.compatibility.common.tradefed.targetprep.FilePusher">
         <option name="cleanup" value="true" />
@@ -50,6 +50,16 @@
             value="CtsAppFunctionsTestHelper.apk->/data/local/tmp/cts/appfunctions/CtsAppFunctionTestHelper.apk" />
         <option name="push"
             value="CtsAppFunctionsTestAgentHelper.apk->/data/local/tmp/cts/appfunctions/CtsAppFunctionTestAgentHelper.apk" />
+        <option name="push"
+            value="CtsAppFunctionsTestHelperDynamicSchema.apk->/data/local/tmp/cts/appfunctions/CtsAppFunctionsTestHelperDynamicSchema.apk" />
+        <option name="push"
+            value="CtsAppFunctionsTestHelperDynamicSchemaLessOneFunction.apk->/data/local/tmp/cts/appfunctions/CtsAppFunctionsTestHelperDynamicSchemaLessOneFunction.apk" />
+        <option name="push"
+            value="CtsAppFunctionsTestHelperDynamicSchemaNoTopLevelDocs.apk->/data/local/tmp/cts/appfunctions/CtsAppFunctionsTestHelperDynamicSchemaNoTopLevelDocs.apk" />
+        <option name="push"
+            value="CtsAppSearchIndexerTestAppAAppLevelFunctionsReg.apk->/data/local/tmp/cts/appfunctions/CtsAppSearchIndexerTestAppAAppLevelFunctionsReg.apk" />
+        <option name="push"
+            value="CtsAppFunctionsTestAppMultiServices.apk->/data/local/tmp/cts/appfunctions/CtsAppFunctionsTestAppMultiServices.apk" />
     </target_preparer>
 
     <test class="com.android.tradefed.testtype.AndroidJUnitTest">

@@ -29,7 +29,6 @@ import static org.junit.Assume.assumeTrue;
 import android.app.WindowConfiguration;
 import android.os.Process;
 import android.os.SystemClock;
-import android.platform.test.annotations.AppModeSdkSandbox;
 import android.util.Pair;
 import android.view.View;
 import android.view.Window;
@@ -40,20 +39,20 @@ import android.view.WindowInsetsController;
 import android.view.WindowInsetsController.OnControllableInsetsChangedListener;
 import android.view.inputmethod.cts.util.EndToEndImeTestBase;
 import android.view.inputmethod.cts.util.TestActivity;
-import android.view.inputmethod.cts.util.UnlockScreenRule;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.test.filters.FlakyTest;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.bedstead.harrier.DeviceState;
 import com.android.cts.mockime.ImeEventStream;
 import com.android.cts.mockime.ImeSettings;
 import com.android.cts.mockime.MockImeSession;
 
+import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
 
@@ -62,34 +61,39 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 @MediumTest
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 public class ImeInsetsControllerTest extends EndToEndImeTestBase {
+
+    @ClassRule
+    @Rule
+    public static final DeviceState sDeviceState = new DeviceState();
     private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(5);
 
     private static final String TEST_MARKER = "android.view.inputmethod.cts.InsetsControllerTest";
 
-    @Rule
-    public final UnlockScreenRule mUnlockScreenRule = new UnlockScreenRule();
-
     public Pair<EditText, Window> launchTestActivity() {
         final AtomicReference<EditText> editTextRef = new AtomicReference<>();
         final AtomicReference<Window> windowRef = new AtomicReference<>();
-        new TestActivity.Starter().withWindowingMode(
-                WindowConfiguration.WINDOWING_MODE_FULLSCREEN).startSync(activity -> {
-                    final LinearLayout layout = new LinearLayout(activity);
-                    layout.setOrientation(LinearLayout.VERTICAL);
+        // Making the activity fullscreen to ensure the activity has a control to ime insets.
+        new TestActivity.Starter()
+                .asNewTask()
+                .withWindowingMode(WindowConfiguration.WINDOWING_MODE_FULLSCREEN)
+                .startSync(
+                        activity -> {
+                            final LinearLayout layout = new LinearLayout(activity);
+                            layout.setOrientation(LinearLayout.VERTICAL);
 
-                    final EditText editText = new EditText(activity);
-                    editText.setPrivateImeOptions(TEST_MARKER);
-                    editText.setHint("editText");
-                    editText.requestFocus();
-                    editTextRef.set(editText);
+                            final EditText editText = new EditText(activity);
+                            editText.setPrivateImeOptions(TEST_MARKER);
+                            editText.setHint("editText");
+                            editText.requestFocus();
+                            editTextRef.set(editText);
 
-                    windowRef.set(activity.getWindow());
+                            windowRef.set(activity.getWindow());
 
-                    layout.addView(editText);
-                    return layout;
-                }, TestActivity.class);
+                            layout.addView(editText);
+                            return layout;
+                        },
+                        TestActivity.class);
         return new Pair<>(editTextRef.get(), windowRef.get());
     }
 
@@ -97,7 +101,6 @@ public class ImeInsetsControllerTest extends EndToEndImeTestBase {
     private static final int KEYBOARD_HEIGHT_INCREASE = 100;
 
     @Test
-    @FlakyTest(bugId = 347370074, detail = "will be fixed after the refactor")
     public void testChangeSizeWhileControlling() throws Exception {
         try (MockImeSession imeSession = MockImeSession.create(
                 InstrumentationRegistry.getInstrumentation().getContext(),

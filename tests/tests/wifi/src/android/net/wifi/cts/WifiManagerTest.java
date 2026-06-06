@@ -134,6 +134,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.permissions.PermissionContext;
 import com.android.compatibility.common.util.ApiLevelUtil;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.FeatureUtil;
@@ -165,7 +167,6 @@ import java.net.InetAddress;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -233,7 +234,7 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     // safety margin, the test waits for 15 seconds.
     private static final int SCAN_TEST_WAIT_DURATION_MS = 15_000;
     private static final int TEST_WAIT_DURATION_MS = 10_000;
-    private static final int WIFI_CONNECT_TIMEOUT_MILLIS = 30_000;
+    private static final int WIFI_CONNECT_TIMEOUT_MILLIS = 60_000;
     private static final int WIFI_OFF_ON_TIMEOUT_MILLIS = 5_000;
     private static final int WIFI_PNO_CONNECT_TIMEOUT_MILLIS = 90_000;
     private static final int WAIT_MSEC = 60;
@@ -518,6 +519,15 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         }
         PollingCheck.check("Wifi not enabled", TEST_WAIT_DURATION_MS,
                 () -> sWifiManager.isWifiEnabled());
+        ShellIdentityUtils.invokeWithShellPermissions(
+                () -> {
+                    for (WifiConfiguration network : sWifiManager.getConfiguredNetworks()) {
+                        if (network.getNetworkSelectionStatus().getNetworkSelectionDisableReason()
+                                != WifiConfiguration.NetworkSelectionStatus.DISABLED_NONE) {
+                            sWifiManager.enableNetwork(network.networkId, false);
+                        }
+                    }
+                });
         ShellIdentityUtils.invokeWithShellPermissions(() -> sWifiManager.reconnect());
         waitForConnection();
     }
@@ -574,14 +584,19 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
 
     private void waitForNetworkInfoState(NetworkInfo.State state, int timeoutMillis)
             throws Exception {
-        synchronized (sMySync) {
-            if (sNetworkInfo.getState() == state) return;
-            long timeout = System.currentTimeMillis() + timeoutMillis;
-            while (System.currentTimeMillis() < timeout && sNetworkInfo.getState() != state) {
+        long timeout = System.currentTimeMillis() + timeoutMillis;
+        NetworkInfo ni = null;
+        while (System.currentTimeMillis() < timeout) {
+            ni = sConnectivityManager.getNetworkInfo(ConnectivityManager.TYPE_WIFI);
+            if (ni != null && ni.getState() == state) {
+                return;
+            }
+            synchronized (sMySync) {
                 sMySync.wait(WAIT_MSEC);
             }
-            assertEquals(state, sNetworkInfo.getState());
         }
+        // Use the last captured 'ni' to avoid a race condition from a new query.
+        assertEquals(state, ni != null ? ni.getState() : NetworkInfo.State.UNKNOWN);
     }
 
     private void waitForConnection(int timeoutMillis) throws Exception {
@@ -2253,8 +2268,12 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         Thread.sleep(TEST_WAIT_DURATION_MS);
         boolean wifiEnabled = sWifiManager.isWifiEnabled();
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        TestLocalOnlyHotspotCallback callback = null;
+        boolean isLohsDisabled = true;
         try {
-            uiAutomation.adoptShellPermissionIdentity();
+            if (testSystemApi) {
+                uiAutomation.adoptShellPermissionIdentity();
+            }
             verifyLohsRegisterSoftApCallback(executor, lohsSoftApCallback);
             SoftApConfiguration.Builder customConfigBuilder =
                     generateSoftApConfigBuilderWithSsid(TEST_SSID_UNQUOTED)
@@ -2272,7 +2291,7 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
                 Log.e(TAG, "Country Code is not available - Skip 5GHz and 6GHz test");
             }
             for (int i = 0; i < testBandsAndChannels.size(); i++) {
-                TestLocalOnlyHotspotCallback callback = new TestLocalOnlyHotspotCallback(mLock);
+                callback = new TestLocalOnlyHotspotCallback(mLock);
                 int testBand = testBandsAndChannels.keyAt(i);
                 if (lohsSoftApCallback
                                 .getCurrentSoftApCapability()
@@ -2303,11 +2322,10 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
                     sWifiManager.startLocalOnlyHotspot(
                             customConfigBuilder.build(), executor, callback);
                 } else {
-                    uiAutomation.dropShellPermissionIdentity();
                     sWifiManager.startLocalOnlyHotspotWithConfiguration(
                             customConfigBuilder.build(), executor, callback);
-                    uiAutomation.adoptShellPermissionIdentity();
                 }
+                isLohsDisabled = false;
                 // now wait for callback
                 Thread.sleep(DURATION_SOFTAP_START_MS);
 
@@ -2334,11 +2352,16 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
                     assertTrue(lohsSoftApCallback.getCurrentSoftApInfo().getFrequency() > 0);
                 }
                 stopLocalOnlyHotspot(callback, wifiEnabled);
+                isLohsDisabled = true;
             }
         } finally {
-            // clean up
+            if (!isLohsDisabled && callback != null) {
+                stopLocalOnlyHotspot(callback, wifiEnabled);
+            }
             sWifiManager.unregisterSoftApCallback(lohsSoftApCallback);
-            uiAutomation.dropShellPermissionIdentity();
+            if (testSystemApi) {
+                uiAutomation.dropShellPermissionIdentity();
+            }
         }
     }
 
@@ -2691,7 +2714,7 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
 
     /**
      * Verify that the {@link android.Manifest.permission#WIFI_SET_DEVICE_MOBILITY_STATE} permission
-     * is held by at most one application.
+     * is held by at most one application except for shell and carrier wifi app.
      */
     @Test
     public void testWifiSetDeviceMobilityStatePermission() {
@@ -2704,6 +2727,9 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         List<String> uniquePackageNames = holding
                 .stream()
                 .map(pi -> pi.packageName)
+                .filter(packageName -> !packageName.equals("com.android.shell"))
+                .filter(packageName ->
+                        !packageName.equals("com.google.android.apps.carrier.carrierwifi"))
                 .distinct()
                 .collect(Collectors.toList());
 
@@ -2712,6 +2738,18 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
                     + "application, but is held by " + uniquePackageNames.size() + " applications: "
                     + String.join(", ", uniquePackageNames));
         }
+    }
+
+    /** Verity setDeviceMobilityState requires privileged permission. */
+    @ApiTest(apis = {"android.net.wifi.WifiManager#setDeviceMobilityState"})
+    @Test
+    public void testSetWifiSetDeviceMobilityState() {
+        assertThrows(
+                "No permission should trigger SecurityException",
+                SecurityException.class,
+                () ->
+                        sWifiManager.setDeviceMobilityState(
+                                WifiManager.DEVICE_MOBILITY_STATE_UNKNOWN));
     }
 
     /**
@@ -3200,6 +3238,11 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         if (!sWifiManager.isBridgedApConcurrencySupported()) {
             return;
         }
+        // check that tethering is supported by the device
+        if (!ShellIdentityUtils.invokeWithShellPermissions(
+                () -> sTetheringManager.isTetheringSupported())) {
+            return;
+        }
         runWithScanning(() -> {
             UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation()
                     .getUiAutomation();
@@ -3263,6 +3306,11 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     public void testTetheredBridgedApWifiForcedChannel() throws Exception {
         // check that softap bridged mode is supported by the device
         if (!sWifiManager.isBridgedApConcurrencySupported()) {
+            return;
+        }
+        // check that tethering is supported by the device
+        if (!ShellIdentityUtils.invokeWithShellPermissions(
+                () -> sTetheringManager.isTetheringSupported())) {
             return;
         }
         runWithScanning(() -> {
@@ -3463,6 +3511,11 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         if (!sWifiManager.isPortableHotspotSupported()) {
             return;
         }
+        // check that tethering is supported by the device
+        if (!ShellIdentityUtils.invokeWithShellPermissions(
+                () -> sTetheringManager.isTetheringSupported())) {
+            return;
+        }
         if (shouldSkipCountryCodeDependentTest()) {
             // skip the test  when there is no Country Code available
             return;
@@ -3472,10 +3525,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         TestSoftApCallback callback = new TestSoftApCallback(mLock);
         try {
             uiAutomation.adoptShellPermissionIdentity();
-            // check that tethering is supported by the device
-            if (!sTetheringManager.isTetheringSupported()) {
-                return;
-            }
             turnOffWifiAndTetheredHotspotIfEnabled();
             verifyRegisterSoftApCallback(executor, callback);
 
@@ -3941,6 +3990,10 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     /** Test that PNO scans reconnects us when the device is disconnected and the screen is off. */
     @Test
     public void testPnoScan() throws Exception {
+        if (FeatureUtil.isTV()) {
+            // Disable test for TV devices.
+            return;
+        }
         if (!sWifiManager.isPreferredNetworkOffloadSupported()) {
             // skip the test if PNO scanning is not supported
             return;
@@ -4075,6 +4128,33 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         try {
             uiAutomation.adoptShellPermissionIdentity();
+
+            // Wait for a validated wifi network to have internet access.
+            CountDownLatch validatedLatch = new CountDownLatch(1);
+            ConnectivityManager.NetworkCallback networkCallback =
+                    new ConnectivityManager.NetworkCallback() {
+                        @Override
+                        public void onCapabilitiesChanged(
+                                Network network, NetworkCapabilities networkCapabilities) {
+                            if (networkCapabilities.hasCapability(
+                                    NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                                validatedLatch.countDown();
+                            }
+                        }
+                    };
+            sConnectivityManager.registerNetworkCallback(
+                    new NetworkRequest.Builder()
+                            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                            .build(),
+                    networkCallback);
+            try {
+                assertTrue(
+                        "Wifi network with internet not available",
+                        validatedLatch.await(WIFI_CONNECT_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS));
+            } finally {
+                sConnectivityManager.unregisterNetworkCallback(networkCallback);
+            }
 
             // Turn screen on for wifi traffic polling.
             turnScreenOn();
@@ -4313,68 +4393,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         new WifiNetworkConnectionStatistics(stats);
     }
 
-    public static class TestRestrictAutoJoinToSubIdCallback
-            implements WifiManager.RestrictAutoJoinToSubIdCallback {
-        private static class Event {}
-
-        private static class StartedEvent extends Event {
-            public final int subscriptionId;
-
-            StartedEvent(int subId) {
-                this.subscriptionId = subId;
-            }
-
-            @Override
-            public String toString() {
-                return "StartedEvent[subId=" + subscriptionId + "]";
-            }
-        }
-
-        private static class StoppedEvent extends Event {
-            @Override
-            public String toString() {
-                return "StoppedEvent";
-            }
-        }
-
-        private final Object mLock;
-        private final ArrayDeque<Event> mEvents = new ArrayDeque<>();
-
-        TestRestrictAutoJoinToSubIdCallback(Object lock) {
-            mLock = lock;
-        }
-
-        @Override
-        public void onRestrictionStarted(int subscriptionId) {
-            synchronized (mLock) {
-                mEvents.add(new StartedEvent(subscriptionId));
-                mLock.notifyAll();
-            }
-        }
-
-        @Override
-        public void onRestrictionStopped() {
-            synchronized (mLock) {
-                mEvents.add(new StoppedEvent());
-                mLock.notifyAll();
-            }
-        }
-
-        /** Waits for the next event and returns it. Fails the test if the timeout is exceeded. */
-        public Event waitForNextEvent(long timeoutMillis) throws InterruptedException {
-            synchronized (mLock) {
-                long deadline = System.currentTimeMillis() + timeoutMillis;
-                while (mEvents.isEmpty() && System.currentTimeMillis() < deadline) {
-                    mLock.wait(deadline - System.currentTimeMillis());
-                }
-                if (mEvents.isEmpty()) {
-                    fail("Timed out waiting for RestrictAutoJoinToSubIdCallback event.");
-                }
-                return mEvents.poll();
-            }
-        }
-    }
-
     /**
      * Verify that startRestrictingAutoJoinToSubscriptionId disconnects wifi and disables
      * auto-connect to non-carrier-merged networks. Then verify that
@@ -4386,34 +4404,39 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     @Test
     public void testStartAndStopRestrictingAutoJoinToSubscriptionId() throws Exception {
         final int fakeSubscriptionId = 5;
-        final TestRestrictAutoJoinToSubIdCallback callback =
-                new TestRestrictAutoJoinToSubIdCallback(mLock);
+        final TestHelper.TestRestrictAutoJoinToSubscriptionIdCallback callback =
+                new TestHelper.TestRestrictAutoJoinToSubscriptionIdCallback(mLock);
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
 
         try {
             uiAutomation.adoptShellPermissionIdentity();
-            sWifiManager.addRestrictAutoJoinToSubIdCallback(mExecutor, callback);
+            sWifiManager.addRestrictAutoJoinToSubscriptionIdCallback(mExecutor, callback);
 
             // Verify that the initial callback reports that the restriction is inactive.
-            TestRestrictAutoJoinToSubIdCallback.Event initialEvent =
+            TestHelper.TestRestrictAutoJoinToSubscriptionIdCallback.Event initialEvent =
                     callback.waitForNextEvent(TEST_WAIT_DURATION_MS);
             assertTrue(
                     "Initial event should be StoppedEvent, but was " + initialEvent,
-                    initialEvent instanceof TestRestrictAutoJoinToSubIdCallback.StoppedEvent);
+                    initialEvent
+                            instanceof
+                            TestHelper.TestRestrictAutoJoinToSubscriptionIdCallback.StoppedEvent);
 
             // Start the restriction.
             sWifiManager.startRestrictingAutoJoinToSubscriptionId(fakeSubscriptionId);
 
             // Verify the listener receives the 'started' event with the correct subId.
-            TestRestrictAutoJoinToSubIdCallback.Event startedEvent =
+            TestHelper.TestRestrictAutoJoinToSubscriptionIdCallback.Event startedEvent =
                     callback.waitForNextEvent(TEST_WAIT_DURATION_MS);
             assertTrue(
                     "Event after starting should be StartedEvent, but was " + startedEvent,
-                    startedEvent instanceof TestRestrictAutoJoinToSubIdCallback.StartedEvent);
+                    startedEvent
+                            instanceof
+                            TestHelper.TestRestrictAutoJoinToSubscriptionIdCallback.StartedEvent);
             assertEquals(
                     "Subscription ID should match",
                     fakeSubscriptionId,
-                    ((TestRestrictAutoJoinToSubIdCallback.StartedEvent) startedEvent)
+                    ((TestHelper.TestRestrictAutoJoinToSubscriptionIdCallback.StartedEvent)
+                                    startedEvent)
                             .subscriptionId);
 
             // Verify that the restriction prevents us from auto-joining our saved network.
@@ -4425,18 +4448,20 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
             sWifiManager.stopRestrictingAutoJoinToSubscriptionId();
 
             // Verify the listener receives the 'stopped' event.
-            TestRestrictAutoJoinToSubIdCallback.Event stoppedEvent =
+            TestHelper.TestRestrictAutoJoinToSubscriptionIdCallback.Event stoppedEvent =
                     callback.waitForNextEvent(TEST_WAIT_DURATION_MS);
             assertTrue(
                     "Event after stopping should be StoppedEvent, but was " + stoppedEvent,
-                    stoppedEvent instanceof TestRestrictAutoJoinToSubIdCallback.StoppedEvent);
+                    stoppedEvent
+                            instanceof
+                            TestHelper.TestRestrictAutoJoinToSubscriptionIdCallback.StoppedEvent);
 
             // Verify that we can auto-join the saved network again.
             startScan();
             waitForConnection();
         } finally {
             // Ensure the listener is always unregistered.
-            sWifiManager.removeRestrictAutoJoinToSubIdCallback(callback);
+            sWifiManager.removeRestrictAutoJoinToSubscriptionIdCallback(callback);
             uiAutomation.dropShellPermissionIdentity();
         }
     }
@@ -6400,6 +6425,25 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
 
     /**
      * Tests {@link WifiManager#notifyMinimumRequiredWifiSecurityLevelChanged(int)}
+     * with {@link DevicePolicyManager#WIFI_SECURITY_PERSONAL_WPA} raise security exception
+     * without permission, and does not throw IllegalArgumentException.
+     */
+    @RequiresFlagsEnabled(android.app.admin.flags.Flags.FLAG_DPM_SECURITY_LEVEL_WPA_ONLY)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
+    @Test
+    public void testNotifyMinimumRequiredWifiSecurityLevelChangedPersonalWpaWithoutPermission()
+            throws Exception {
+        if (!WifiFeature.isWifiSupported(sContext)) {
+            // skip the test if WiFi is not supported.
+            return;
+        }
+        assertThrows(SecurityException.class,
+                () -> sWifiManager.notifyMinimumRequiredWifiSecurityLevelChanged(
+                        DevicePolicyManager.WIFI_SECURITY_PERSONAL_WPA));
+    }
+
+    /**
+     * Tests {@link WifiManager#notifyMinimumRequiredWifiSecurityLevelChanged(int)}
      * raise security exception without permission.
      */
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
@@ -7405,25 +7449,47 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
      * Tests {@link WifiConfiguration#setWifi7Enabled(boolean)}. Validate default behavior, disable
      * Wi-Fi 7 and Enable Wi-Fi 7.
      */
-    @ApiTest(apis = {"android.net.wifi.WifiConfiguration#setWifi7Enabled",
-            "android.net.wifi.WifiConfiguration#isWifi7Enabled"})
+    @ApiTest(
+            apis = {
+                "android.net.wifi.WifiConfiguration#setWifi7Enabled",
+                "android.net.wifi.WifiConfiguration#isWifi7Enabled"
+            })
     @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
+    @SdkSuppress(
+            minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
+            codeName = "VanillaIceCream")
     @Test
     public void testEnableWifi7() throws Exception {
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         TestActionListener actionListener = new TestActionListener(mLock);
         setWifiEnabled(true);
         WifiConfiguration wifi7Network = null;
+        // Skip the test if the VSR API level is less than 15.
+        assumeTrue(PropertyUtil.getVsrApiLevel() >= Build.VERSION_CODES.VANILLA_ICE_CREAM);
+        boolean wasWifi7Enabled = false;
+
+        // Make sure device supports Wi-Fi 7
+        assumeTrue(sWifiManager.isWifiStandardSupported(ScanResult.WIFI_STANDARD_11BE));
+
+        List<WifiConfiguration> savedNetworks =
+                ShellIdentityUtils.invokeWithShellPermissions(sWifiManager::getConfiguredNetworks);
+        wifi7Network =
+                TestHelper.findFirstAvailableSavedNetwork(
+                        sWifiManager, savedNetworks, TestHelper.AP_CAPABILITY_BIT_WIFI7);
+        // Skip this test if a Wi-Fi 7 AP is not available, as it's not a mandatory CTS
+        // requirement. See b/322011012 for context.
+        assumeTrue("Unable to locate Wi-Fi 7 networks in range.\n", wifi7Network != null);
+
         try {
             uiAutomation.adoptShellPermissionIdentity();
-            // Make sure device supports Wi-Fi 7
-            assumeTrue(sWifiManager.isWifiStandardSupported(ScanResult.WIFI_STANDARD_11BE));
-
-            List<WifiConfiguration> savedNetworks = sWifiManager.getConfiguredNetworks();
-            wifi7Network = TestHelper.findFirstAvailableSavedNetwork(sWifiManager,
-                    savedNetworks, TestHelper.AP_CAPABILITY_BIT_WIFI7);
-            // TODO: b/322011012
-            assumeTrue("Unable to locate Wi-Fi 7 networks in range.\n", wifi7Network != null);
+            // Store original Wi-Fi 7 state and enable it for the test
+            wasWifi7Enabled = wifi7Network.isWifi7Enabled();
+            if (!wasWifi7Enabled) {
+                wifi7Network.setWifi7Enabled(true);
+                sWifiManager.updateNetwork(wifi7Network);
+                waitForDisconnection();
+                waitForConnection();
+            }
 
             // Default behavior: check new connection is Wi-Fi 7
             sWifiManager.disconnect();
@@ -7461,11 +7527,86 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
 
         } finally {
             // Restore
-            if (wifi7Network != null && !wifi7Network.isWifi7Enabled()) {
-                wifi7Network.setWifi7Enabled(true);
+            if (wifi7Network != null) {
+                wifi7Network.setWifi7Enabled(wasWifi7Enabled);
                 sWifiManager.updateNetwork(wifi7Network);
             }
             uiAutomation.dropShellPermissionIdentity();
+        }
+    }
+
+    /**
+     * Tests {@link WifiInfo#getMaxSupportedTxLinkSpeedMbps()} and {@link
+     * WifiInfo#getMaxSupportedRxLinkSpeedMbps()}.
+     */
+    @ApiTest(
+            apis = {
+                "android.net.wifi.WifiInfo#getMaxSupportedTxLinkSpeedMbps",
+                "android.net.wifi.WifiInfo#getMaxSupportedRxLinkSpeedMbps"
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_MLO_LINK_SPEED_API)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
+            codeName = "VanillaIceCream")
+    @Test
+    public void testMloLinkSpeedApi() throws Exception {
+        assumeTrue(PropertyUtil.isVndkApiLevelNewerThan(Build.VERSION_CODES.VANILLA_ICE_CREAM));
+        setWifiEnabled(true);
+        WifiConfiguration wifi7Network = null;
+        TestActionListener actionListener = new TestActionListener(mLock);
+
+        // Make sure device supports Wi-Fi 7
+        assumeTrue(sWifiManager.isWifiStandardSupported(ScanResult.WIFI_STANDARD_11BE));
+
+        List<WifiConfiguration> savedNetworks =
+                ShellIdentityUtils.invokeWithShellPermissions(sWifiManager::getConfiguredNetworks);
+        wifi7Network =
+                TestHelper.findFirstAvailableSavedNetwork(
+                        sWifiManager, savedNetworks, TestHelper.AP_CAPABILITY_BIT_WIFI7);
+        assumeTrue("Unable to locate Wi-Fi 7 networks in range.\n", wifi7Network != null);
+        assertTrue("Wi-Fi 7 is not enabled in the profile", wifi7Network.isWifi7Enabled());
+
+        try (PermissionContext p =
+                TestApis.permissions()
+                        .withPermission(
+                                "android.permission.OVERRIDE_WIFI_CONFIG",
+                                "android.permission.NETWORK_SETTINGS")) {
+            // Connect to the Wi-Fi 7 network
+            sWifiManager.disconnect();
+            waitForDisconnection();
+            sWifiManager.connect(wifi7Network.networkId, actionListener);
+            waitForConnection();
+            int wifiStandard = sWifiManager.getConnectionInfo().getWifiStandard();
+            assertEquals(
+                    "Expected 11be connection, but was " + wifiStandard,
+                    ScanResult.WIFI_STANDARD_11BE,
+                    wifiStandard);
+
+            WifiInfo wifiInfo = sWifiManager.getConnectionInfo();
+            assertNotNull("WifiInfo should not be null after connection", wifiInfo);
+
+            List<MloLink> mloLinks = wifiInfo.getAssociatedMloLinks();
+            if (mloLinks != null && !mloLinks.isEmpty()) {
+                for (MloLink link : mloLinks) {
+
+                    // Verify the new APIs return non-negative values or LINK_SPEED_UNKNOWN
+                    int txSpeed = link.getMaxSupportedTxLinkSpeedMbps();
+                    if (txSpeed != WifiInfo.LINK_SPEED_UNKNOWN) {
+                        assertWithMessage(
+                                        "MloLink getMaxSupportedTxLinkSpeedMbps should be"
+                                                + " non-negative or LINK_SPEED_UNKNOWN")
+                                .that(txSpeed)
+                                .isAtLeast(0);
+                    }
+                    int rxSpeed = link.getMaxSupportedRxLinkSpeedMbps();
+                    if (rxSpeed != WifiInfo.LINK_SPEED_UNKNOWN) {
+                        assertWithMessage(
+                                        "MloLink getMaxSupportedRxLinkSpeedMbps should be"
+                                                + " non-negative or LINK_SPEED_UNKNOWN")
+                                .that(rxSpeed)
+                                .isAtLeast(0);
+                    }
+                }
+            }
         }
     }
 
@@ -7541,6 +7682,17 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         TestActionListener actionListener = new TestActionListener(mLock);
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
 
+        // Connect to an available TWT responder network
+        // Note: This must be done before adopting shell permissions, as TestHelper internally
+        // adopts and drops permissions, which would revoke permissions for the rest of the test.
+        List<WifiConfiguration> savedNetworks =
+                ShellIdentityUtils.invokeWithShellPermissions(sWifiManager::getConfiguredNetworks);
+        WifiConfiguration twtNetwork =
+                TestHelper.findFirstAvailableSavedNetwork(
+                        sWifiManager, savedNetworks, TestHelper.AP_CAPABILITY_BIT_TWT_RESPONDER);
+        // TODO: Make it an assert once the TWT setup is available for CTS test
+        assumeTrue("Unable to locate TWT capable networks in range.\n", twtNetwork != null);
+
         try {
             uiAutomation.adoptShellPermissionIdentity();
             sWifiManager.getTwtCapabilities(mExecutor, twtCapabilityCallback);
@@ -7565,12 +7717,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
             assertTrue(twtCapabilities.get().getLong(
                     WifiManager.TWT_CAPABILITIES_KEY_LONG_MAX_WAKE_INTERVAL_MICROS) >= 0);
 
-            // Connect to an available TWT responder network
-            List<WifiConfiguration> savedNetworks = sWifiManager.getConfiguredNetworks();
-            WifiConfiguration twtNetwork = TestHelper.findFirstAvailableSavedNetwork(sWifiManager,
-                    savedNetworks, TestHelper.AP_CAPABILITY_BIT_TWT_RESPONDER);
-            // TODO: Make it an assert once the TWT setup is available for CTS test
-            assumeTrue("Unable to locate TWT capable networks in range.\n", twtNetwork != null);
             sWifiManager.disconnect();
             waitForDisconnection();
             sWifiManager.connect(twtNetwork.networkId, actionListener);
@@ -7869,7 +8015,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     /**
      * Tests {@link WifiManager#getAvailableAdvancedProtectionFeatures()}.
      */
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_AAPM_API)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA,
             codeName = "Baklava")
     @Test
@@ -7880,10 +8025,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
             List<AdvancedProtectionFeature> features =
                     sWifiManager.getAvailableAdvancedProtectionFeatures();
             assertNotNull(features);
-            if (Flags.wepDisabledInApm()) {
-                // Should have the WEP disabled feature at least.
-                assertFalse(features.isEmpty());
-            }
         } finally {
             uiAutomation.dropShellPermissionIdentity();
         }
@@ -7899,6 +8040,49 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         assertEquals(100, option.getBlockingTimeSeconds());
         assertTrue(option.isBlockingBssidOnly());
         sWifiManager.disallowCurrentSuggestedNetwork(option);
+    }
+
+    /** Verify {@link WifiManager#setScanMacRandomizationEnabled(boolean)}. */
+    @ApiTest(apis = {"android.net.wifi.WifiManager#setScanMacRandomizationEnabled"})
+    @RequiresFlagsEnabled(Flags.FLAG_SCAN_MAC_RANDOMIZATION_SETTING)
+    @Test
+    public void testSetScanMacRandomizationEnabled() {
+        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        try {
+            uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.NETWORK_SETTINGS);
+            sWifiManager.setScanMacRandomizationEnabled(false);
+            sWifiManager.setScanMacRandomizationEnabled(true);
+        } finally {
+            uiAutomation.dropShellPermissionIdentity();
+        }
+    }
+
+    /**
+     * Verify {@link WifiManager#setScanMacRandomizationEnabled(boolean)} throws SecurityException
+     * without NETWORK_SETTINGS permission.
+     */
+    @ApiTest(apis = {"android.net.wifi.WifiManager#setScanMacRandomizationEnabled"})
+    @RequiresFlagsEnabled(Flags.FLAG_SCAN_MAC_RANDOMIZATION_SETTING)
+    @Test
+    public void testSetScanMacRandomizationEnabledWithoutPermission() {
+        assertThrows(
+                SecurityException.class, () -> sWifiManager.setScanMacRandomizationEnabled(true));
+    }
+
+    /**
+     * Verify {@link WifiManager#disallowCurrentSuggestedNetworkAsPackage(String, BlockingOption)}
+     * throws SecurityException without NETWORK_STACK permission.
+     */
+    @ApiTest(apis = {"android.net.wifi.WifiManager#disallowCurrentSuggestedNetworkAsPackage"})
+    @RequiresFlagsEnabled(Flags.FLAG_DISALLOW_SUGGESTED_NETWORK_AS_PACKAGE)
+    @Test
+    public void testDisallowCurrentSuggestedNetworkAsPackageWithoutPermission() {
+        BlockingOption option = new BlockingOption.Builder(100).setBlockingBssidOnly(true).build();
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        sWifiManager.disallowCurrentSuggestedNetworkAsPackage(
+                                "com.android.shell", option));
     }
 
     /**
@@ -7974,7 +8158,7 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
 
     @RequiresFlagsEnabled(Flags.FLAG_REFRESH_MAC_RANDOMIZATION_API)
     @Test
-    public void testRefreshMacRandomization() {
+    public void testRefreshMacRandomization() throws Exception {
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         assertThrows(SecurityException.class, () -> sWifiManager.refreshMacRandomization(0));
         TestActionListener actionListener = new TestActionListener(mLock);
@@ -7989,7 +8173,10 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
             newNetworkId = sWifiManager.addNetwork(newOpenNetwork);
             sWifiManager.refreshMacRandomization(newNetworkId);
         } finally {
-            sWifiManager.forget(newNetworkId, actionListener);
+            final int networkId = newNetworkId;
+            PollingCheck.check(
+                    "Network " + newNetworkId + " not removed", TEST_WAIT_DURATION_MS,
+                    () -> sWifiManager.removeNetwork(networkId));
             uiAutomation.dropShellPermissionIdentity();
         }
     }

@@ -48,11 +48,11 @@ import static com.android.cts.mockime.ImeEventStreamTestUtils.showSoftInputMatch
 import static com.android.cts.mockime.ImeEventStreamTestUtils.withDescription;
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 
 import android.Manifest;
 import android.app.Instrumentation;
@@ -60,7 +60,6 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
-import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -69,12 +68,14 @@ import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
 import android.os.SystemProperties;
-import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.AppModeSdkSandbox;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.DeviceConfig;
 import android.server.wm.BuildUtils;
 import android.server.wm.WindowManagerStateHelper;
 import android.text.TextUtils;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -89,7 +90,6 @@ import android.view.inputmethod.cts.util.EndToEndImeTestBase;
 import android.view.inputmethod.cts.util.TestActivity;
 import android.view.inputmethod.cts.util.TestActivity2;
 import android.view.inputmethod.cts.util.TestUtils;
-import android.view.inputmethod.cts.util.UnlockScreenRule;
 import android.view.inputmethod.cts.util.WindowFocusHandleService;
 import android.view.inputmethod.cts.util.WindowFocusStealer;
 import android.widget.Button;
@@ -99,10 +99,10 @@ import android.widget.PopupWindow;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.test.filters.FlakyTest;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.bedstead.harrier.DeviceState;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.cts.input.UinputTouchScreen;
@@ -110,33 +110,38 @@ import com.android.cts.mockime.ImeCommand;
 import com.android.cts.mockime.ImeEvent;
 import com.android.cts.mockime.ImeEventStream;
 import com.android.cts.mockime.ImeEventStreamTestUtils.DescribedPredicate;
+import com.android.cts.mockime.ImeEventStreamTestUtils.EventFilterMode;
 import com.android.cts.mockime.ImeSettings;
 import com.android.cts.mockime.MockImeSession;
 
 import org.jetbrains.annotations.NotNull;
 import org.junit.Assume;
+import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
 import org.testng.Assert;
 
+import java.util.Collections;
 import java.util.Objects;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 @MediumTest
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 public final class FocusHandlingTest extends EndToEndImeTestBase {
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
+    @ClassRule
+    @Rule
+    public static final DeviceState sDeviceState = new DeviceState();
     static final long TIMEOUT = TimeUnit.SECONDS.toMillis(5) * BuildUtils.HW_TIMEOUT_MULTIPLIER;
     static final long EXPECT_TIMEOUT = TimeUnit.SECONDS.toMillis(2);
     static final long NOT_EXPECT_TIMEOUT = TimeUnit.SECONDS.toMillis(1);
-
-    @Rule
-    public final UnlockScreenRule mUnlockScreenRule = new UnlockScreenRule();
 
     public EditText launchTestActivity(String marker) {
         final AtomicReference<EditText> editTextRef = new AtomicReference<>();
@@ -168,7 +173,6 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
         return editText;
     }
 
-    @FlakyTest(bugId = 149246840)
     @Test
     public void testOnStartInputCalledOnceIme() throws Exception {
         try (MockImeSession imeSession = createTestImeSession()) {
@@ -349,6 +353,34 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_PREVENT_IME_STARTUP_BYPASSED_APPS)
+    public void testPreventImeStartupBypassedApps() throws Exception {
+        Assume.assumeTrue(isPreventImeStartup());
+
+        final InputMethodManager imm =
+                InstrumentationRegistry.getInstrumentation()
+                        .getTargetContext()
+                        .getSystemService(InputMethodManager.class);
+
+        SystemUtil.runWithShellPermissionIdentity(
+                () ->
+                        imm.setPreventImeStartupBypassedAppsForTest(
+                                Collections.singletonList("android.view.inputmethod.cts")));
+
+        try (MockImeSession imeSession = createTestImeSession()) {
+            final ImeEventStream stream = imeSession.openEventStream();
+            // No specific views needed
+            TestActivity.startSync(activity -> new LinearLayout(activity));
+
+            // Input should start for the bypassed app.
+            expectEvent(stream, eventMatcher("onStartInput"), TIMEOUT);
+        } finally {
+            SystemUtil.runWithShellPermissionIdentity(
+                    () -> imm.setPreventImeStartupBypassedAppsForTest(null));
+        }
+    }
+
+    @Test
     public void testDelayedAddEditorStartsInput() throws Exception {
         Assume.assumeTrue(isPreventImeStartup());
         try (MockImeSession imeSession = createTestImeSession()) {
@@ -377,6 +409,51 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
 
             // Input should start
             expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+        }
+    }
+
+    /**
+     * Verifies that with config_preventImeStartupUnlessTextEditor, the IME can be destroyed when a
+     * focused EditText loses focus, and the IME client will be unbound from the IME. Note that
+     * destroying the IME requires another startInput signal, so this test must focus a new Window
+     * (but without any EditText).
+     */
+    @Test
+    public void testDestroyImeAfterEditorLostFocusWithPreventImeStartup() throws Exception {
+        Assume.assumeTrue(isPreventImeStartup());
+        try (MockImeSession imeSession = createTestImeSession()) {
+            final var stream = imeSession.openEventStream();
+
+            final String editTextMarker = getTestMarker("EditText");
+            TestActivity.startSync(activity -> {
+                final var layout = new LinearLayout(activity);
+                layout.setOrientation(LinearLayout.VERTICAL);
+                layout.setGravity(Gravity.BOTTOM);
+                final var editText = new EditText(activity);
+                editText.setHint("editText");
+                editText.setPrivateImeOptions(editTextMarker);
+                editText.requestFocus();
+                layout.addView(editText);
+                return layout;
+            });
+
+            // Input should start
+            expectEvent(stream, eventMatcher("onCreate"), TIMEOUT);
+            expectEvent(stream, eventMatcher("bindInput"), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", editTextMarker), TIMEOUT);
+
+            // Start a new activity with no EditText.
+            final var emptyActivity = TestActivity.startSync(LinearLayout::new);
+
+            // IME should be destroyed, but we should gracefully finish the input connection.
+            expectEvent(stream, eventMatcher("onDestroy"), TIMEOUT);
+            expectEvent(stream, eventMatcher("onFinishInput"), TIMEOUT);
+            notExpectEvent(stream, eventMatcher("onCreate"), NOT_EXPECT_TIMEOUT);
+
+            final var imm = emptyActivity.getSystemService(InputMethodManager.class);
+            assertWithMessage("IME client should not be bound")
+                    .that(imm.isImeBoundForTesting())
+                    .isFalse();
         }
     }
 
@@ -472,7 +549,6 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
     }
 
     @ApiTest(apis = {"android.inputmethodservice.InputMethodService#showSoftInput"})
-    @FlakyTest
     @Test
     public void testSoftInputStateAlwaysVisibleFocusEditorAfterLaunch() throws Exception {
         Assume.assumeFalse(isPreventImeStartup());
@@ -813,7 +889,6 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
         }
     }
 
-    @AppModeFull(reason = "Instant apps cannot hold android.permission.SYSTEM_ALERT_WINDOW")
     @Test
     public void testMultiWindowFocusHandleOnDifferentUiThread() throws Exception {
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
@@ -861,10 +936,16 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
                 });
                 TestUtils.waitOnMainUntil(popupTextHasViewFocus::get, TIMEOUT);
 
-                touch.tapOnViewCenter(popupTextView);
+                // Calling requestFocus() triggers WindowFocusHandleService's focus listener,
+                // which clears FLAG_NOT_FOCUSABLE and makes the window focusable.
+                // We must wait for the resulting window focus and onStartInput before tapping,
+                // otherwise the showSoftInput request from the tap might be rejected by WMS
+                // if it arrives before the IME input target is updated.
                 TestUtils.waitOnMainUntil(() -> popupTextHasWindowFocus.get()
                         && !editTextHasWindowFocus.get(), TIMEOUT);
                 expectEvent(stream, editorMatcher("onStartInput", marker2), TIMEOUT);
+
+                touch.tapOnViewCenter(popupTextView);
                 expectEvent(stream, showSoftInputMatcher(0), TIMEOUT);
 
                 // Tap editText again, verify soft keyboard and window focus will come back.
@@ -872,9 +953,6 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
                 TestUtils.waitOnMainUntil(() -> editTextHasWindowFocus.get()
                         && !popupTextHasWindowFocus.get(), TIMEOUT);
                 expectEvent(stream, editorMatcher("onStartInput", marker1), TIMEOUT);
-                if (!Flags.reportAnimatingInsetsTypes()) {
-                    expectEvent(stream, showSoftInputMatcher(0), TIMEOUT);
-                }
 
                 // Remove the popTextView window and back to test activity, and then verify if
                 // commitText is still workable.
@@ -939,7 +1017,6 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
         }
     }
 
-    @AppModeFull(reason = "Instant apps cannot hold android.permission.SYSTEM_ALERT_WINDOW")
     @Test
     public void testOnCheckIsTextEditorRunOnUIThread() throws Exception {
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
@@ -1137,6 +1214,7 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
 
     @Test
     public void testUnfocusedEditor_stateUnspecified_hidesIme() throws Exception {
+        Assume.assumeFalse(isPreventImeStartup());
         ImeEventStream stream = startFocusedEditorActivity_thenAnotherUnfocusedEditorActivity(
                 SOFT_INPUT_STATE_UNSPECIFIED);
         expectEvent(stream, hideSoftInputMatcher(), EXPECT_TIMEOUT);
@@ -1232,6 +1310,87 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
         }
     }
 
+    // Regression test for bug 464373709.
+    @RequiresFlagsEnabled(Flags.FLAG_DELAY_START_INPUT_WHEN_WINDOW_WITH_UNFOCUSED_EDITOR_LAUNCHES)
+    @Test
+    @ApiTest(
+            apis = {
+                "android.inputmethodservice.InputMethodService#onStartInput",
+                "android.inputmethodservice.InputMethodService#onStartInputView",
+                "android.inputmethodservice.InputMethodService#showSoftInput"
+            })
+    public void testNoAdditionalOnStartInputViewOnWindowLaunchWithoutFocusedEditor()
+            throws Exception {
+        Assume.assumeFalse(isPreventImeStartup());
+        try (MockImeSession imeSession = createTestImeSession()) {
+            final String marker = getTestMarker();
+
+            // Launch an activity with a text edit and request focus
+            TestActivity.startSync(
+                    activity -> {
+                        final LinearLayout layout = new LinearLayout(activity);
+                        layout.setOrientation(LinearLayout.VERTICAL);
+
+                        final EditText editText = new EditText(activity);
+                        editText.setText("editText");
+                        editText.setPrivateImeOptions(marker);
+                        editText.requestFocus();
+
+                        activity.getWindow().setSoftInputMode(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+                        layout.addView(editText);
+                        return layout;
+                    });
+
+            ImeEventStream stream = imeSession.openEventStream();
+
+            // Wait until the MockIme gets bound and started for the TestActivity.
+            expectBindInput(stream, Process.myPid(), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
+            expectEvent(
+                    stream,
+                    showSoftInputMatcher(0),
+                    EventFilterMode.CHECK_EXIT_EVENT_ONLY,
+                    EXPECT_TIMEOUT);
+            expectImeVisible(TIMEOUT);
+            notExpectEvent(stream, editorMatcher("onStartInput", marker), NOT_EXPECT_TIMEOUT);
+            notExpectEvent(stream, editorMatcher("onStartInputView", marker), NOT_EXPECT_TIMEOUT);
+
+            // Launch another activity without a text edit
+            TestActivity2.startSync(
+                    activity -> {
+                        activity.getWindow().setSoftInputMode(SOFT_INPUT_STATE_UNCHANGED);
+
+                        final LinearLayout layout = new LinearLayout(activity);
+                        layout.setOrientation(LinearLayout.VERTICAL);
+
+                        final EditText editText = new EditText(activity);
+                        // Do not request focus for the editText
+                        editText.setText("Unfocused editText");
+                        layout.addView(editText);
+                        return layout;
+                    });
+
+            expectEvent(
+                    stream,
+                    hideSoftInputMatcher(),
+                    EventFilterMode.CHECK_ENTER_EVENT_ONLY,
+                    EXPECT_TIMEOUT);
+            expectEvent(stream, eventMatcher("onFinishInputView"), EXPECT_TIMEOUT);
+            expectEvent(stream, eventMatcher("onFinishInput"), EXPECT_TIMEOUT);
+
+            expectEvent(stream, eventMatcher("onStartInput"), EXPECT_TIMEOUT);
+
+            final boolean willHideIme = willHideImeWhenNoEditorFocus();
+            if (willHideIme) {
+                notExpectEvent(stream, eventMatcher("onStartInputView"), NOT_EXPECT_TIMEOUT);
+                notExpectEvent(stream, showSoftInputMatcher(0), NOT_EXPECT_TIMEOUT);
+            } else {
+                expectEvent(stream, showSoftInputMatcher(0), EXPECT_TIMEOUT);
+            }
+        }
+    }
+
     @Test
     public void detachServed_withDifferentNextServed_b211105987() throws Exception {
         final AtomicReference<ViewGroup> layoutRef = new AtomicReference<>();
@@ -1272,7 +1431,6 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
         assertTrue(getOnMainSync(() -> imm.get().hasActiveInputConnection(secondEditorRef.get())));
     }
 
-    @AppModeFull(reason = "Instant apps cannot start TranslucentActivity from existing activity.")
     @Test
     public void testClearCurRootViewWhenDifferentProcessBecomesActive() throws Exception {
         final var editorRef = new AtomicReference<EditText>();
@@ -1389,33 +1547,31 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
 
     private static class ServiceSession implements ServiceConnection, AutoCloseable {
         private final Context mContext;
-        private final Instrumentation mInstrumentation;
 
         ServiceSession(Instrumentation instrumentation) {
             mContext = instrumentation.getContext();
-            mInstrumentation = instrumentation;
-            mInstrumentation.getUiAutomation().adoptShellPermissionIdentity(
-                    Manifest.permission.SYSTEM_ALERT_WINDOW);
-            if (mContext.checkSelfPermission(
-                    Manifest.permission.SYSTEM_ALERT_WINDOW) != PackageManager.PERMISSION_GRANTED) {
-                fail("Require SYSTEM_ALERT_WINDOW permission");
-            }
-            Intent service = new Intent(mContext, WindowFocusHandleService.class);
-            mContext.bindService(service, this, Context.BIND_AUTO_CREATE);
+            SystemUtil.runWithShellPermissionIdentity(
+                    instrumentation.getUiAutomation(),
+                    () -> {
+                        Intent service = new Intent(mContext, WindowFocusHandleService.class);
+                        mContext.bindService(service, this, Context.BIND_AUTO_CREATE);
 
-            // Wait for service bound.
-            try {
-                TestUtils.waitOnMainUntil(() -> WindowFocusHandleService.getInstance() != null,
-                        TIMEOUT, "WindowFocusHandleService should be bound");
-            } catch (TimeoutException e) {
-                fail("WindowFocusHandleService should be bound");
-            }
+                        // Wait for service bound.
+                        TestUtils.waitOnMainUntil(
+                                () -> WindowFocusHandleService.getInstance() != null,
+                                TIMEOUT,
+                                "WindowFocusHandleService should be bound");
+                        // Wait for the popup text view to be created before returning.
+                        // This ensures WindowManager#addView has completed and permission check
+                        // passed before subsequent steps drop permissions.
+                        WindowFocusHandleService.getInstance().waitForPopup();
+                    },
+                    Manifest.permission.SYSTEM_ALERT_WINDOW);
         }
 
         @Override
         public void close() throws Exception {
             mContext.unbindService(this);
-            mInstrumentation.getUiAutomation().dropShellPermissionIdentity();
         }
 
         WindowFocusHandleService getService() {

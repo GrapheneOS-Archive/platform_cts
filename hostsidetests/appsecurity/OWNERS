@@ -3,6 +3,7 @@
 # Bug component: 36137 = per-file BaseInstallMultiple.java
 # Bug component: 568761 = per-file CorruptApkTests.java
 # Bug component: 36137 = per-file EphemeralTest.java
+# Bug component: 36824 = per-file HybridSignatureVerificationTest.java
 # Bug component: 36137 = per-file InstantAppUserTest.java
 # Bug component: 36137 = per-file InstantCookieHostTest.java
 # Bug component: 36137 = per-file IsolatedSplitsTests.java
@@ -15,18 +16,19 @@
 # Bug component: 36137 = per-file SplitTests.java
 
 # Storage bug component
-# Bug component: 46626 = per-file *Adoptable*
-# Bug component: 46626 = per-file *DirectBoot*
-# Bug component: 46626 = per-file *Storage*
+# Bug component: 46626 = per-file AdoptableHostTest.java
+# Bug component: 46626 = per-file DirectBootHostTest.java
+# Bug component: 46626 = per-file ExternalStorageHostTest.java
+# Bug component: 46626 = per-file NoAppDataStorageHostTest.java
+# Bug component: 46626 = per-file StorageHostTest.java
 
 # OTA bug component
-# Bug component: 330599 = per-file *ResumeOnReboot*
+# Bug component: 330599 = per-file ResumeOnRebootHostTest.java
 # Bug component: 330599 = per-file ApexSignatureVerificationTest.java
 
 # Security bug component
 # Bug component: 36824 = per-file ListeningPortsTest.java
 
-patb@google.com
 include platform/frameworks/base:/PACKAGE_MANAGER_OWNERS
 
 # Permissions
@@ -45,9 +47,11 @@ per-file UseEmbeddedDexTest.java = victorhsieh@google.com
 per-file AccessSerialNumberTest.java = mpgroover@google.com
 per-file AppSecurityTests.java = mpgroover@google.com
 per-file DeviceIdentifierTest.java = mpgroover@google.com
+per-file HybridSignatureVerificationTest.java = mpgroover@google.com
 per-file KeySetHostTest.java = mpgroover@google.com
 per-file KeyStoreManagerTest.java = mpgroover@google.com
 per-file ListeningPortsTest.java = mpgroover@google.com
+per-file PackageInstallTestUtils.java = mpgroover@google.com
 per-file PkgInstallSignatureVerificationTest.java = mpgroover@google.com
 per-file StatsdAppSecurityAtomTest.java = yaochen@google.com
 
@@ -87,11 +91,13 @@ per-file com.android.apex.cts.shim.*.apex = dariofreni@google.com
 per-file com.android.apex.cts.shim.*.apex = ioffe@google.com
 
 # Storage
-per-file *Adoptable* = file:platform/frameworks/base:/core/java/android/os/storage/OWNERS
-per-file *DirectBoot* = file:platform/frameworks/base:/core/java/android/os/storage/OWNERS
-per-file *Storage* = file:platform/frameworks/base:/core/java/android/os/storage/OWNERS
+per-file AdoptableHostTest.java = file:platform/frameworks/base:/core/java/android/os/storage/OWNERS
+per-file DirectBootHostTest.java = file:platform/frameworks/base:/core/java/android/os/storage/OWNERS
+per-file StorageHostTest.java = file:platform/frameworks/base:/core/java/android/os/storage/OWNERS
+per-file ExternalStorageHostTest.java = file:platform/frameworks/base:/core/java/android/os/storage/OWNERS
+per-file NoAppDataStorageHostTest.java = file:platform/frameworks/base:/core/java/android/os/storage/OWNERS
 
 # OTA
 per-file ApexSignatureVerificationTest.java = dariofreni@google.com
-per-file *ResumeOnReboot* = file:platform/frameworks/base:/core/java/android/service/resumeonreboot/OWNERS
+per-file ResumeOnRebootHostTest.java = file:platform/frameworks/base:/core/java/android/service/resumeonreboot/OWNERS
 per-file BootCountTrackerRule.java = file:platform/frameworks/base:/core/java/android/service/resumeonreboot/OWNERS

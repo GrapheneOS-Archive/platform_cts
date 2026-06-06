@@ -21,7 +21,6 @@
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user" />
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user_on_secondary_display" />
     <option name="config-descriptor:metadata" key="parameter" value="no_foldable_states" />
-    <option name="config-descriptor:metadata" key="parameter" value="run_on_sdk_sandbox" />
 
     <target_preparer class="com.android.tradefed.targetprep.DeviceSetup">
         <option name="force-skip-system-props" value="true" />
@@ -112,6 +111,7 @@
         <option name="push" value="CtsInputMethod1.apk->/data/local/tmp/cts/appenumeration/CtsInputMethod1.apk" />
         <option name="push" value="CtsNoRestartBase.apk->/data/local/tmp/cts/appenumeration/CtsNoRestartBase.apk" />
         <option name="push" value="CtsNoRestartFeature.apk->/data/local/tmp/cts/appenumeration/CtsNoRestartFeature.apk" />
+        <option name="push" value="CtsAppEnumerationAppLockSupportedTarget.apk->/data/local/tmp/cts/appenumeration/CtsAppEnumerationAppLockSupportedTarget.apk" />
     </target_preparer>
 
     <test class="com.android.tradefed.testtype.AndroidJUnitTest" >

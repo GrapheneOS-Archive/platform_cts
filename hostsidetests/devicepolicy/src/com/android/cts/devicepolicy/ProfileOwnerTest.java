@@ -34,14 +34,14 @@ public final class ProfileOwnerTest extends BaseDevicePolicyTest {
     private static final String ADMIN_RECEIVER_TEST_CLASS =
             PROFILE_OWNER_PKG + ".BaseProfileOwnerTest$BasicAdminReceiver";
 
-    private int mUserId = 0;
+    private boolean mOwnerSet;
+    private int mUserId;
 
     @Override
     public void setUp() throws Exception {
         super.setUp();
 
-        mUserId = isHeadlessSystemUserMode() ? getCurrentUser() : getMainUser();
-
+        mUserId = getProfileOwnerUserId();
 
         installAppAsUser(PROFILE_OWNER_APK, mUserId);
         if (!setProfileOwner(
@@ -51,6 +51,7 @@ public final class ProfileOwnerTest extends BaseDevicePolicyTest {
             getDevice().uninstallPackage(PROFILE_OWNER_PKG);
             fail("Failed to set profile owner");
         }
+        mOwnerSet = true;
     }
 
     @Test
@@ -76,8 +77,11 @@ public final class ProfileOwnerTest extends BaseDevicePolicyTest {
 
     @Override
     public void tearDown() throws Exception {
-        assertTrue("Failed to remove profile owner.",
-                removeAdmin(PROFILE_OWNER_PKG + "/" + ADMIN_RECEIVER_TEST_CLASS, mUserId));
+        if (mOwnerSet) {
+            assertTrue(
+                    "Failed to remove profile owner.",
+                    removeAdmin(PROFILE_OWNER_PKG + "/" + ADMIN_RECEIVER_TEST_CLASS, mUserId));
+        }
         getDevice().uninstallPackage(PROFILE_OWNER_PKG);
 
         super.tearDown();

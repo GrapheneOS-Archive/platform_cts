@@ -15,12 +15,14 @@
 package requirementsdata_test
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
 
-	"google3/third_party/android/mediapc_requirements/requirements"
+	mpcpb "cts/test/mediapc/requirements/mpc_go_proto"
+	"cts/test/mediapc/requirements/requirements"
 	pb "cts/test/mediapc/requirements/requirements_go_proto"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -86,9 +88,11 @@ func TestAllTestConfigsSpecifiedAndUsed(t *testing.T) {
 				}
 			}
 
-			if diff := cmp.Diff(specifiedTestConfigs, usedTestConfigs, cmpopts.SortSlices(
-				func(a, b string) bool { return a < b })); diff != "" {
-				t.Errorf("Specified test configs do not match used test configs (-want +got):\n%s", diff)
+			if len(req.GetSpecs()) > 0 {
+				if diff := cmp.Diff(specifiedTestConfigs, usedTestConfigs, cmpopts.SortSlices(
+					func(a, b string) bool { return a < b })); diff != "" {
+					t.Errorf("Specified test configs do not match used test configs (-want +got):\n%s", diff)
+				}
 			}
 		})
 	}
@@ -164,6 +168,31 @@ func TestConfigVariantsValid(t *testing.T) {
 	}
 }
 
+func TestRequirementSpecsMPCValid(t *testing.T) {
+	reqList := mustUnmarshalRequirementList(t)
+
+	for _, req := range reqList.GetRequirements() {
+		if !req.HasName() {
+			continue // Do not check requirements that are not implemented yet
+		}
+
+		t.Run(req.GetId(), func(t *testing.T) {
+			for mpcKey, spec := range req.GetSpecs() {
+				mpcValue := spec.GetMpc()
+				if mpcValue == mpcpb.MediaPerformanceClass_MEDIA_PERFORMANCE_CLASS_UNSPECIFIED {
+					t.Errorf("Requirement [%s] spec for MPC [%d] has UNSPECIFIED mpc value", req.GetId(), mpcKey)
+				}
+				if mpcValue == mpcpb.MediaPerformanceClass_MEDIA_PERFORMANCE_CLASS_INVALID {
+					t.Errorf("Requirement [%s] spec for MPC [%d] has INVALID mpc value", req.GetId(), mpcKey)
+				}
+				if int64(mpcValue) != mpcKey {
+					t.Errorf("Requirement [%s] spec for MPC [%d] has mismatched mpc value [%d]", req.GetId(), mpcKey, mpcValue)
+				}
+			}
+		})
+	}
+}
+
 func TestProtoFieldNumbersAreUniqueAndValid(t *testing.T) {
 	reqList := mustUnmarshalRequirementList(t)
 
@@ -200,6 +229,40 @@ func TestProtoFieldNumbersAreUniqueAndValid(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestSpecValues(t *testing.T) {
+	reqList := mustUnmarshalRequirementList(t)
+
+	for _, req := range reqList.GetRequirements() {
+		t.Run(req.GetId(), func(t *testing.T) {
+			for mpc, spec := range req.GetSpecs() {
+				t.Run(fmt.Sprintf("MPC %v", mpc), func(t *testing.T) {
+					checkSpecValues(t, spec.GetRequiredValues(), spec.GetSpecValues(), spec.GetValueDiffExplanation())
+				})
+				for variantID, vSpec := range spec.GetVariantSpecs() {
+					t.Run(fmt.Sprintf("MPC %v Variant %s", mpc, variantID), func(t *testing.T) {
+						checkSpecValues(t, vSpec.GetRequiredValues(), vSpec.GetSpecValues(), vSpec.GetValueDiffExplanation())
+					})
+				}
+			}
+		})
+	}
+}
+
+func checkSpecValues(t *testing.T, requiredValues, specValues map[string]*pb.RequiredValue, explanation string) {
+	t.Helper()
+	hasValueDiff := false
+	for k, vSpec := range specValues {
+		if vReq, ok := requiredValues[k]; ok && !proto.Equal(vSpec, vReq) {
+			hasValueDiff = true
+			break
+		}
+	}
+
+	if hasValueDiff && explanation == "" {
+		t.Errorf("spec_values contains an override of a required_value but value_diff_explanation is empty")
 	}
 }
 

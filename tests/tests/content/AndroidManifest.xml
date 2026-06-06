@@ -59,6 +59,9 @@
     <!-- Used to give permission to the dependency installer role in PackageManager tests -->
     <uses-permission android:name="android.permission.INSTALL_DEPENDENCY_SHARED_LIBRARIES" />
 
+    <!-- Used for PackageManager tests of the App Lock feature -->
+    <uses-permission android:name="android.permission.LOCK_APPS" />
+
     <!-- Used for PackageManager test, don't delete this permission-tree -->
     <permission-tree android:name="android.content.cts.permission.TEST_DYNAMIC"
          android:label="Test Tree"/>
@@ -318,7 +321,8 @@
 
         <uses-library android:name="android.test.runner"/>
 
-        <service android:name="android.content.cts.MockContextService"/>
+        <service android:name="android.content.cts.MockContextService"
+                 android:exported="true"/>
         <activity android:name=".content.ContextCtsActivity"
                   android:label="ContextCtsActivity"
                   android:exported="true">

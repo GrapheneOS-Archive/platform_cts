@@ -54,11 +54,7 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.platform.test.annotations.AppModeSdkSandbox;
 import android.platform.test.annotations.AsbSecurityTest;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings;
 import android.server.wm.IgnoreOrientationRequestSession;
 import android.server.wm.UiDeviceUtils;
@@ -102,7 +98,6 @@ import java.util.concurrent.locks.ReentrantLock;
  * are required.  See also framework VirtualDisplayTest unit tests.
  */
 @RunWith(AndroidJUnit4.class)
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 public class VirtualDisplayTest {
     private static final String TAG = "VirtualDisplayTest";
 
@@ -155,9 +150,6 @@ public class VirtualDisplayTest {
     public StateKeeperRule<DisplayStateManager.DisplayState> mDisplayManagerStateKeeper =
             new StateKeeperRule<>(new DisplayStateManager(
                     InstrumentationRegistry.getInstrumentation().getTargetContext()));
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     public void setUp() throws Exception {
@@ -337,9 +329,9 @@ public class VirtualDisplayTest {
                         | DisplayManager.VIRTUAL_DISPLAY_FLAG_TRUSTED
                         | DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY);
         Display display = virtualDisplay.getDisplay();
-        launchTestActivityOnDisplay(display.getDisplayId());
 
         try {
+            launchTestActivityOnDisplay(display.getDisplayId());
             assertEquals(display.getState(), Display.STATE_ON);
             {
                 DisplayChangeWaiter waiter = new DisplayChangeWaiter(display);
@@ -354,6 +346,8 @@ public class VirtualDisplayTest {
                 assertEquals(display.getState(), Display.STATE_ON);
             }
         } finally {
+            // Avoid flakiness when the display is released while the activity is being relaunched.
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             virtualDisplay.release();
         }
         assertDisplayUnregistered(display);
@@ -373,9 +367,9 @@ public class VirtualDisplayTest {
                         | DisplayManager.VIRTUAL_DISPLAY_FLAG_TRUSTED
                         | DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY);
         Display display = virtualDisplay.getDisplay();
-        launchTestActivityOnDisplay(display.getDisplayId());
 
         try {
+            launchTestActivityOnDisplay(display.getDisplayId());
             assertEquals(display.getState(), Display.STATE_ON);
             {
                 DisplayChangeWaiter waiter = new DisplayChangeWaiter(display);
@@ -404,6 +398,8 @@ public class VirtualDisplayTest {
             }
         } finally {
             UiDeviceUtils.pressWakeupButton();
+            // Avoid flakiness when the display is released while the activity is being relaunched.
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             virtualDisplay.release();
         }
         assertDisplayUnregistered(display);
@@ -432,6 +428,8 @@ public class VirtualDisplayTest {
         } finally {
             UiDeviceUtils.pressWakeupButton();
             if (virtualDisplay != null) {
+                // Avoid flakiness when display is released while the activity is being relaunched.
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync();
                 virtualDisplay.release();
             }
         }
@@ -484,7 +482,6 @@ public class VirtualDisplayTest {
     /**
      * Ensures that an application can create a virtual display with a cutout.
      */
-    @RequiresFlagsEnabled(android.companion.virtualdevice.flags.Flags.FLAG_VIRTUAL_DISPLAY_INSETS)
     @Test
     public void testVirtualDisplayWithCutout() {
         DisplayCutout cutout = new DisplayCutout(
@@ -517,7 +514,6 @@ public class VirtualDisplayTest {
 
     @Test
     public void testVirtualDisplayRotatesWithContent() throws Exception {
-        assumeTrue(supportsRotation());
         assumeTrue(supportsActivitiesOnSecondaryDisplays());
 
         VirtualDisplay virtualDisplay = mDisplayManager.createVirtualDisplay(NAME,
@@ -530,9 +526,10 @@ public class VirtualDisplayTest {
 
         Display display = virtualDisplay.getDisplay();
         assertEquals(Surface.ROTATION_0, display.getRotation());
-        SimpleActivity activity = launchTestActivityOnDisplay(display.getDisplayId());
         try (IgnoreOrientationRequestSession unused =
                      new IgnoreOrientationRequestSession(/* enable= */ false)) {
+            assumeTrue(supportsRotation(virtualDisplay.getDisplay().getDisplayId()));
+            SimpleActivity activity = launchTestActivityOnDisplay(display.getDisplayId());
             {
                 DisplayChangeWaiter waiter = new DisplayChangeWaiter(display);
                 activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
@@ -546,6 +543,8 @@ public class VirtualDisplayTest {
                 assertEquals(Surface.ROTATION_0, display.getRotation());
             }
         } finally {
+            // Avoid flakiness when display is released while the activity is being relaunched.
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             virtualDisplay.release();
         }
         assertDisplayUnregistered(display);
@@ -564,8 +563,9 @@ public class VirtualDisplayTest {
 
         Display display = virtualDisplay.getDisplay();
         assertEquals(Surface.ROTATION_0, display.getRotation());
-        SimpleActivity activity = launchTestActivityOnDisplay(display.getDisplayId());
+        SimpleActivity activity = null;
         try {
+            activity = launchTestActivityOnDisplay(display.getDisplayId());
             {
                 DisplayChangeWaiter waiter = new DisplayChangeWaiter(display);
                 activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
@@ -580,15 +580,17 @@ public class VirtualDisplayTest {
             }
         } finally {
             // Clean up after the test completes.
-            activity.finish();
+            if (activity != null) {
+                activity.finish();
+            }
+            // Avoid flakiness when display is released while the activity is being relaunched.
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             virtualDisplay.release();
         }
         assertDisplayUnregistered(display);
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            android.companion.virtualdevice.flags.Flags.FLAG_VIRTUAL_DISPLAY_ROTATION_API)
     public void testRotateVirtualDisplay_invalidRotationValue_throws() {
         VirtualDisplay virtualDisplay = mDisplayManager.createVirtualDisplay(NAME,
                 WIDTH, HEIGHT, DENSITY, mSurface, /* flags= */ 0);
@@ -604,8 +606,6 @@ public class VirtualDisplayTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            android.companion.virtualdevice.flags.Flags.FLAG_VIRTUAL_DISPLAY_ROTATION_API)
     public void testRotateVirtualDisplay() throws Exception {
         assumeTrue(supportsActivitiesOnSecondaryDisplays());
 
@@ -618,9 +618,9 @@ public class VirtualDisplayTest {
 
         Display display = virtualDisplay.getDisplay();
         assertEquals(Surface.ROTATION_0, display.getRotation());
-        // Without an activity we're not going to receive display rotation changes
-        launchTestActivityOnDisplay(display.getDisplayId());
         try {
+            // Without an activity we're not going to receive display rotation changes
+            launchTestActivityOnDisplay(display.getDisplayId());
             {
                 DisplayChangeWaiter waiter = new DisplayChangeWaiter(display);
                 virtualDisplay.setRotation(Surface.ROTATION_270);
@@ -643,6 +643,8 @@ public class VirtualDisplayTest {
                 assertEquals(Surface.ROTATION_0, display.getRotation());
             }
         } finally {
+            // Avoid flakiness when display is released while the activity is being relaunched.
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             virtualDisplay.release();
         }
         assertDisplayUnregistered(display);
@@ -758,10 +760,11 @@ public class VirtualDisplayTest {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         ActivityOptions activityOptions = ActivityOptions.makeBasic();
         activityOptions.setLaunchDisplayId(displayId);
-        return (SimpleActivity) SystemUtil.runWithShellPermissionIdentity(
-                () -> InstrumentationRegistry.getInstrumentation()
-                        .startActivitySync(intent, activityOptions.toBundle()),
-                Manifest.permission.START_ACTIVITIES_FROM_SDK_SANDBOX);
+        return (SimpleActivity)
+                SystemUtil.runWithShellPermissionIdentity(
+                        () ->
+                                InstrumentationRegistry.getInstrumentation()
+                                        .startActivitySync(intent, activityOptions.toBundle()));
     }
 
     private boolean supportsActivitiesOnSecondaryDisplays() {
@@ -769,13 +772,14 @@ public class VirtualDisplayTest {
                 PackageManager.FEATURE_ACTIVITIES_ON_SECONDARY_DISPLAYS);
     }
 
-    private boolean supportsRotation() {
+    private boolean supportsRotation(int displayId) {
         final boolean supportsLandscape = mContext.getPackageManager().hasSystemFeature(
                 PackageManager.FEATURE_SCREEN_LANDSCAPE);
         final boolean supportsPortrait = mContext.getPackageManager().hasSystemFeature(
                 PackageManager.FEATURE_SCREEN_PORTRAIT);
         mWindowManagerStateHelper.computeState();
-        final boolean isFixedToUserRotation = mWindowManagerStateHelper.isFixedToUserRotation();
+        final boolean isFixedToUserRotation =
+                mWindowManagerStateHelper.isFixedToUserRotation(displayId);
         return (supportsLandscape && supportsPortrait && !isFixedToUserRotation)
                 || (!supportsLandscape && !supportsPortrait && !isFixedToUserRotation);
     }

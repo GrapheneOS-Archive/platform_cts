@@ -27,7 +27,6 @@ android_test_helper_app {
     certificate: ":cts-testkey1",
     // tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }
@@ -37,7 +36,6 @@ android_test_import {
     apk: "apk/b211934395_DifferentProtectionLevel.apk",
     presigned: true,
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }
@@ -47,7 +45,6 @@ android_test_import {
     apk: "apk/b211934395_SameProtectionLevel.apk",
     presigned: true,
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }

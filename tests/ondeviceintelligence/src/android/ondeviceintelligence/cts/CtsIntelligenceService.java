@@ -25,7 +25,10 @@ import android.app.ondeviceintelligence.DownloadCallback;
 import android.app.ondeviceintelligence.Feature;
 import android.app.ondeviceintelligence.FeatureDetails;
 import android.app.ondeviceintelligence.OnDeviceIntelligenceException;
+import android.app.ondeviceintelligence.embedding.EmbeddingModel;
+import android.app.ondeviceintelligence.imagedescription.ImageDescriptionModel;
 import android.content.Intent;
+import android.os.LocaleList;
 import android.os.CancellationSignal;
 import android.os.Bundle;
 import android.os.Looper;
@@ -68,9 +71,17 @@ public class CtsIntelligenceService extends OnDeviceIntelligenceService {
     public void onReady() {
         Log.d(TAG, "onReady()");
         sService = this;
-        if (sConnectLatch != null) {
-            sConnectLatch.countDown();
-        }
+        mAsyncRequestExecutor.execute(() -> {
+            try {
+                File testFile = new File(getFilesDir(), TEST_FILE_NAME);
+                populateTestContent(testFile);
+            } catch (IOException e) {
+                Log.w(TAG, "Received failure when creating file.", e);
+            }
+            if (sConnectLatch != null) {
+                sConnectLatch.countDown();
+            }
+        });
     }
 
     public static OnDeviceIntelligenceService getServiceInstance() {
@@ -92,20 +103,49 @@ public class CtsIntelligenceService extends OnDeviceIntelligenceService {
         }
     }
 
+    /**
+     * Returns a sample EmbeddingModel to be used for success cases.
+     */
+    public static EmbeddingModel getSampleEmbeddingModel() {
+        // TODO:b/481305902 - Replace feature ids with named constants.
+        return new EmbeddingModel(
+                getSampleFeature(3),
+                "test-embedding-model",
+                /* embeddingDimension= */ 128,
+                List.of(EmbeddingModel.MODALITY_TEXT),
+                /* maxTokenLimit= */ 1024,
+                LocaleList.getEmptyLocaleList());
+    }
+
+    /**
+     * Returns a sample EmbeddingModel that is expected to fail.
+     */
+    public static EmbeddingModel getSampleEmbeddingModelFailure() {
+        // TODO:b/481305902 - Replace feature ids with named constants.
+        return new EmbeddingModel(
+                getSampleFeature(2),
+                "test-embedding-model-failure",
+                /* embeddingDimension= */ 128,
+                List.of(EmbeddingModel.MODALITY_TEXT),
+                /* maxTokenLimit= */ 1024,
+                LocaleList.getEmptyLocaleList());
+    }
+
+    /**
+     * Returns a sample ImageDescriptionModel.
+     */
+    public static ImageDescriptionModel getSampleImageDescriptionModel() {
+        return new ImageDescriptionModel(
+                getSampleFeature(4),
+                "test-image-description-model",
+                /* maxTokenLimit= */ 1024,
+                LocaleList.getEmptyLocaleList());
+    }
+
     static final String TAG = "CtsIntelligenceService";
 
     @Override
     public void onInferenceServiceConnected() {
-        mAsyncRequestExecutor.execute(() -> {
-            try {
-                File testFile = new File(getFilesDir(), TEST_FILE_NAME);
-                File testFile2 = new File(TEST_FILE_NAME);
-                populateTestContent(testFile);
-                populateTestContent(testFile2);
-            } catch (IOException e) {
-                Log.w(TAG, "Received failure when creating file.", e);
-            }
-        });
         Log.i(TAG, "Received onInferenceServiceStarted");
     }
 
@@ -128,22 +168,19 @@ public class CtsIntelligenceService extends OnDeviceIntelligenceService {
     @Override
     public void onGetReadOnlyFeatureFileDescriptorMap(@NonNull Feature feature,
             @NonNull Consumer<Map<String, ParcelFileDescriptor>> fileDescriptorMapConsumer) {
-        mAsyncRequestExecutor.execute(() -> createAndPopulateTestFile(fileDescriptorMapConsumer));
+        mAsyncRequestExecutor.execute(() -> populateTestFileInMap(fileDescriptorMapConsumer));
     }
 
-    private void createAndPopulateTestFile(
+    private void populateTestFileInMap(
             @NonNull Consumer<Map<String, ParcelFileDescriptor>> fileDescriptorMapConsumer) {
-        try {
-            File testFile = new File(getFilesDir(), TEST_FILE_NAME);
-            populateTestContent(testFile);
-            try (ParcelFileDescriptor pfd = ParcelFileDescriptor.open(testFile,
-                    ParcelFileDescriptor.MODE_READ_ONLY)) {
-                Map<String, ParcelFileDescriptor> fileDescriptorMap = new ArrayMap<>();
-                fileDescriptorMap.put(testFile.getName(), pfd);
-                fileDescriptorMapConsumer.accept(fileDescriptorMap);
-            } catch (FileNotFoundException e) {
-                Log.e(TAG, "File Not Found", e);
-            }
+        File testFile = new File(getFilesDir(), TEST_FILE_NAME);
+        try (ParcelFileDescriptor pfd = ParcelFileDescriptor.open(testFile,
+                ParcelFileDescriptor.MODE_READ_ONLY)) {
+            Map<String, ParcelFileDescriptor> fileDescriptorMap = new ArrayMap<>();
+            fileDescriptorMap.put(testFile.getName(), pfd);
+            fileDescriptorMapConsumer.accept(fileDescriptorMap);
+        } catch (FileNotFoundException e) {
+            Log.e(TAG, "File Not Found", e);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
@@ -154,11 +191,23 @@ public class CtsIntelligenceService extends OnDeviceIntelligenceService {
             @Nullable CancellationSignal cancellationSignal,
             @NonNull DownloadCallback downloadCallback) {
         Log.w(TAG, "Received onDownloadFeature call from: " + callerUid);
+        // TODO:b/481305902 - Replace feature ids with named constants.
         if (feature.getId() == 3) {
-            return; // don't invoke any callback
+            mAsyncRequestExecutor.execute(() -> {
+                try {
+                    downloadCallback.onDownloadStarted(100);
+                    downloadCallback.onDownloadProgress(50);
+                    downloadCallback.onDownloadProgress(100);
+                    downloadCallback.onDownloadCompleted(PersistableBundle.EMPTY);
+                } catch (Exception e) {
+                    Log.e(TAG, "Download failed", e);
+                }
+            });
+            return;
         }
         if (feature.getId() == 2) {
-            downloadCallback.onDownloadFailed(1, "error message", PersistableBundle.EMPTY);
+            mAsyncRequestExecutor.execute(() ->
+                    downloadCallback.onDownloadFailed(1, "error message", PersistableBundle.EMPTY));
             return;
         }
         downloadCallback.onDownloadStarted(100);
@@ -218,6 +267,46 @@ public class CtsIntelligenceService extends OnDeviceIntelligenceService {
         Bundle bundle = new Bundle();
         bundle.putString(TEST_KEY, "feature_metadata");
         metadataConsumer.accept(bundle);
+    }
+
+    @Override
+    public void onListEmbeddingModels(
+            int callerUid,
+            @NonNull
+                    OutcomeReceiver<List<EmbeddingModel>, OnDeviceIntelligenceException>
+                            callback) {
+        List<EmbeddingModel> list = new ArrayList<>();
+        list.add(getSampleEmbeddingModel());
+        list.add(getSampleEmbeddingModelFailure());
+        callback.onResult(list);
+    }
+
+    @Override
+    public void onFetchEmbeddingModel(
+            int callerUid,
+            @NonNull String modelSignature,
+            @NonNull OutcomeReceiver<EmbeddingModel, OnDeviceIntelligenceException> callback) {
+        callback.onResult(getSampleEmbeddingModel());
+    }
+
+    @Override
+    public void onFetchImageDescriptionModel(
+            int callerUid,
+            @NonNull String modelSignature,
+            @NonNull
+                    OutcomeReceiver<ImageDescriptionModel, OnDeviceIntelligenceException>
+                            callback) {
+        callback.onResult(getSampleImageDescriptionModel());
+    }
+
+    @Override
+    public void onListImageDescriptionModels(
+            int callerUid,
+            @NonNull OutcomeReceiver<List<ImageDescriptionModel>, OnDeviceIntelligenceException>
+            callback) {
+        List<ImageDescriptionModel> list = new ArrayList<>();
+        list.add(getSampleImageDescriptionModel());
+        callback.onResult(list);
     }
 
     /**

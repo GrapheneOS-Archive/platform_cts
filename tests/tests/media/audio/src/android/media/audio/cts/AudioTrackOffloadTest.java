@@ -20,6 +20,9 @@ package android.media.audio.cts;
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
+import static org.hamcrest.Matchers.is;
+import static org.junit.Assume.assumeThat;
+
 import android.annotation.Nullable;
 import android.annotation.RawRes;
 import android.content.Context;
@@ -28,9 +31,11 @@ import android.content.res.AssetFileDescriptor;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioManager;
+import android.media.AudioTimestamp;
 import android.media.AudioTrack;
+import android.media.audio.Flags;
+import android.media.cts.AudioHelper;
 import android.os.SystemClock;
-import android.platform.test.annotations.AppModeSdkSandbox;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -41,7 +46,6 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.FrameworkSpecificTest;
-import com.android.media.audioserver.Flags;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -53,13 +57,13 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import javax.annotation.concurrent.GuardedBy;
 
 @FrameworkSpecificTest
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 @RunWith(AndroidJUnit4.class)
 public class AudioTrackOffloadTest {
     private static final String TAG = "AudioTrackOffloadTest";
@@ -72,6 +76,8 @@ public class AudioTrackOffloadTest {
     private static final int PRESENTATION_END_PRECISION_MS = 1000; // 1s
     private static final int AUDIOTRACK_DEFAULT_SAMPLE_RATE = 44100;
     private static final int AUDIOTRACK_DEFAULT_CHANNEL_MASK = AudioFormat.CHANNEL_OUT_STEREO;
+    private static final int MAX_CONTINUOUS_ZERO_BYTES_WRITTEN = 5;
+    private static final int TIME_WAIT_FOR_AVAILABILITY_MS = 100;
 
     private static final AudioAttributes DEFAULT_ATTR = new AudioAttributes.Builder().build();
 
@@ -190,11 +196,24 @@ public class AudioTrackOffloadTest {
             trackOne.play();
             new Thread(() -> {
                 int written = 0;
+                int continuousZeroByteWritten = 0;
                 while (written < data.length) {
                     int wrote = trackOne.write(data, written, data.length - written,
                             AudioTrack.WRITE_BLOCKING);
                     if (wrote < 0) {
-                        Log.i(TAG, "First audiotrack write ended by: " + wrote);
+                        Log.w(TAG, "First audiotrack write ended by: " + wrote);
+                        break;
+                    } else if (wrote == 0) {
+                        continuousZeroByteWritten++;
+                        if (continuousZeroByteWritten > MAX_CONTINUOUS_ZERO_BYTES_WRITTEN) {
+                            Log.e(TAG, "First audiotrack tried " + continuousZeroByteWritten +
+                                    " times, but still get 0 byte written, total written bytes: "
+                                    + wrote);
+                            break;
+                        }
+                        SystemClock.sleep(TIME_WAIT_FOR_AVAILABILITY_MS);
+                    } else {
+                        continuousZeroByteWritten = 0;
                     }
                     written += wrote;
                     Log.i(TAG, String.format("wrote %d bytes (%d out of %d)",
@@ -211,7 +230,7 @@ public class AudioTrackOffloadTest {
             trackTwo.registerStreamEventCallback(mExec, mCallback);
 
             trackTwo.play();
-            writeAllBlocking(trackTwo, data);
+            writeAllBlocking(trackTwo, data, "testMultipleAudioTrackOffloadPreemption");
 
             // Verify that trackTwo started and completed (preempting trackOne)
             final long elapsed = checkDataRequest(DATA_REQUEST_TIMEOUT_MS);
@@ -230,8 +249,10 @@ public class AudioTrackOffloadTest {
                     .isEqualTo(1);
             }
         } finally {
+            trackOne.pause();
             trackOne.release();
             if (trackTwo != null) {
+                trackTwo.pause();
                 trackTwo.unregisterStreamEventCallback(mCallback);
                 trackTwo.release();
             }
@@ -251,6 +272,250 @@ public class AudioTrackOffloadTest {
         final int bitRateInKbps = sampleRate * format.getFrameSizeInBytes() * 8 / 1024;
         testAudioTrackOffload(R.raw.sinesweepraw,  // 6 seconds stereo
                 bitRateInKbps, format);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_PARTIAL_FLUSH_FOR_PCM_OFFLOAD)
+    @Test
+    public void testFlushWrittenFramesFromPosition() throws Exception {
+        final int sampleRate = 44100;
+        final AudioFormat format =
+                new AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(sampleRate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                        .build();
+        assumeThat(
+                "Skipping testFlushWrittenFramesFromPosition as it is not supported",
+                AudioTrack.getFlushWrittenFramesFromPositionSupport(format, DEFAULT_ATTR)
+                        & AudioTrack.FLUSH_WRITTEN_FRAMES_SUPPORTED,
+                is(AudioTrack.FLUSH_WRITTEN_FRAMES_SUPPORTED));
+        // Average kbps for 44.1kHz 16b stereo = 1378 kbps
+        final int bitRateInKbps = sampleRate * format.getFrameSizeInBytes() * 8 / 1024;
+        AudioTrack track = getOffloadAudioTrack(
+                bitRateInKbps, format, /* testName= */ "testFlushWrittenFramesFromPosition");
+        if (track == null) {
+            Log.i(TAG, "testFlushWrittenFramesFromPosition skipped due to "
+                    + "PCM offload not supported");
+            return;
+        }
+
+        // Set up callback detection.
+        // We use a local callback instead of mCallback as we manually feed data.
+        final AtomicBoolean eos = new AtomicBoolean(false); // currently not read.
+        AudioTrack.StreamEventCallback localCallback =
+                new AudioTrack.StreamEventCallback() {
+                    @Override
+                    public void onPresentationEnded(AudioTrack track) {
+                        eos.set(true);
+                    }
+                };
+        track.registerStreamEventCallback(mExec, localCallback);
+
+        try {
+            // Initialize a block of sine data.
+            // We use a sample rate an exact multiple of kBlockFrames
+            // so that repeating this audioBlock is seamless.  When used,
+            // this block is (~ trackSampleRate / 64) - will be doubled if stereo.
+            final int channelCount = format.getChannelCount();
+            final int kBlockFrames = 1024;
+            final short[] audioBlock =
+                    AudioHelper.createSoundDataInShortArray(
+                            kBlockFrames * channelCount,
+                            kBlockFrames * 64 /* sampleRate */,
+                            kBlockFrames /* frequency */,
+                            0 /* sweep */);
+
+            // Write small number of frames of audio data before playing
+            final int kSmallFrameWriteCount = 3;
+            int wrote =
+                    track.write(
+                            audioBlock,
+                            0,
+                            kSmallFrameWriteCount * channelCount,
+                            AudioTrack.WRITE_BLOCKING);
+            assertWithMessage("Could not write " + kSmallFrameWriteCount + " frames of audio data")
+                    .that(wrote)
+                    .isEqualTo(kSmallFrameWriteCount * channelCount);
+
+            // Flush kSmallFrameWriteCount - 1 frames of audio data before playing
+            // We want to keep 1 frame, so we flush from position 1.
+            final long positionInFrames = 1;
+            long totalFramesWritten =
+                    track.flushWrittenFramesFromPosition(
+                            positionInFrames, AudioTrack.FLUSH_FROM_ACCURACY_EXACT);
+            assertWithMessage("Flushed position should be " + positionInFrames)
+                    .that(totalFramesWritten)
+                    .isEqualTo(positionInFrames);
+            assertWithMessage("getWrittenFramesCount() should be " + positionInFrames)
+                    .that(track.getWrittenFramesCount())
+                    .isEqualTo(totalFramesWritten);
+
+            track.play();
+
+            final int maxRetry = 3;
+            int zeroWritten = 0;
+            // Write audio until the buffer is filled.
+            while (true) {
+                final int offsetInFrames = (int) (totalFramesWritten % kBlockFrames);
+                final int framesToWrite = kBlockFrames - offsetInFrames;
+                final int wroteAudio =
+                        track.write(
+                                audioBlock,
+                                offsetInFrames * channelCount,
+                                framesToWrite * channelCount,
+                                AudioTrack.WRITE_NON_BLOCKING);
+                if (wroteAudio < 0) {
+                    fail("testFlushWrittenFramesFromPosition: unable to write audio data, error="
+                            + wroteAudio);
+                } else if (wroteAudio == 0 && zeroWritten < maxRetry) {
+                    // At the beginning of the playback, it may not be able to write any data
+                    // if it is using mmap pcm offload as backend. The reason is that mmap pcm
+                    // offload will require a valid timestamp from the HAL to allow writing. This
+                    // is typically completed within a couple milliseconds.
+                    zeroWritten++;
+                    SystemClock.sleep(50);
+                    continue;
+                }
+                final int framesWritten = wroteAudio / channelCount;
+                totalFramesWritten += framesWritten;
+                if (framesWritten < framesToWrite) {
+                    break;
+                }
+            }
+            assertWithMessage(
+                            "getWrittenFramesCount() should match "
+                                    + "totalFramesWritten after write")
+                    .that(track.getWrittenFramesCount())
+                    .isEqualTo(totalFramesWritten);
+            Log.d(
+                    TAG,
+                    "testFlushWrittenFramesFromPosition filled with "
+                            + totalFramesWritten
+                            + " frames at start");
+
+            // Playback should start after buffer is filled.
+
+            // Using negative requested position triggers IllegalArgumentException.
+            try {
+                track.flushWrittenFramesFromPosition(
+                        -1 /*positionInFrames*/, AudioTrack.FLUSH_FROM_ACCURACY_EXACT);
+                fail("Must not be able to flush from -1");
+            } catch (IllegalArgumentException e) {
+                // expected, cannot flush from -1 as it is an invalid request.
+            }
+            try {
+                track.flushWrittenFramesFromPosition(
+                        -1 /*positionInFrames*/, AudioTrack.FLUSH_FROM_ACCURACY_BEST_EFFORT);
+                fail("Must not be able to flush from -1");
+            } catch (IllegalArgumentException e) {
+                // expected, cannot flush from -1 as it is an invalid request.
+            }
+
+            // See if we can flush the last 4 frames from the end of the written count.
+            long targetPosition = totalFramesWritten - 4;
+            totalFramesWritten =
+                    track.flushWrittenFramesFromPosition(
+                            targetPosition, AudioTrack.FLUSH_FROM_ACCURACY_EXACT);
+            assertWithMessage("Flushed position should be " + targetPosition)
+                    .that(totalFramesWritten)
+                    .isEqualTo(targetPosition);
+            assertWithMessage("getWrittenFramesCount() should match totalFramesWritten " +
+                    "after flush")
+                    .that(track.getWrittenFramesCount())
+                    .isEqualTo(totalFramesWritten);
+
+            // Ensure we drain everything out.
+            track.setOffloadEndOfStream();
+
+            // Wait until the timestamp has a non-zero frame count.
+            AudioTimestamp timestamp = new AudioTimestamp();
+            boolean success = false;
+            for (int i = 0; i < 50; i++) {
+                if (track.getTimestamp(timestamp) && timestamp.framePosition > 0) {
+                    success = true;
+                    break;
+                }
+                SystemClock.sleep(100);
+            }
+            assertWithMessage("Timestamp should have non-zero frame count after play")
+                    .that(success)
+                    .isTrue();
+
+            // We can't flush data that has already been played, so a target position
+            // from 0 up to the last timestamp frame position cannot be flushed.
+
+            // case 1:
+            targetPosition = 0;
+            try {
+                track.flushWrittenFramesFromPosition(
+                        targetPosition, AudioTrack.FLUSH_FROM_ACCURACY_EXACT);
+                fail("Must not be able to flush from 0 exactly after playing");
+            } catch (IllegalStateException e) {
+                // expected, cannot flush from 0 exactly as it is already played.
+            }
+            totalFramesWritten =
+                    track.flushWrittenFramesFromPosition(
+                            targetPosition, AudioTrack.FLUSH_FROM_ACCURACY_BEST_EFFORT);
+            assertThat(totalFramesWritten).isGreaterThan(0);
+
+            assertWithMessage(
+                            "getWrittenFramesCount() equals "
+                                    + "successful return from flushWrittenFramesFromPosition()")
+                    .that(track.getWrittenFramesCount())
+                    .isEqualTo(totalFramesWritten);
+
+            // case 2:
+            targetPosition = timestamp.framePosition - 1;
+            try {
+                track.flushWrittenFramesFromPosition(
+                        targetPosition, AudioTrack.FLUSH_FROM_ACCURACY_EXACT);
+                fail(
+                        "Must not be able to flush from "
+                                + targetPosition
+                                + " exactly after playing to "
+                                + timestamp.framePosition);
+            } catch (IllegalStateException e) {
+                // expected, cannot flush exactly from a position that is already played.
+            }
+            totalFramesWritten =
+                    track.flushWrittenFramesFromPosition(
+                            targetPosition, AudioTrack.FLUSH_FROM_ACCURACY_BEST_EFFORT);
+            assertThat(totalFramesWritten).isAtLeast(timestamp.framePosition);
+
+            assertWithMessage(
+                            "getWrittenFramesCount() equals "
+                                    + "successful return from flushWrittenFramesFromPosition()")
+                    .that(track.getWrittenFramesCount())
+                    .isEqualTo(totalFramesWritten);
+
+            // case 3: (position greater than total frames written).
+            targetPosition = totalFramesWritten + 1;
+            try {
+                track.flushWrittenFramesFromPosition(
+                        targetPosition, AudioTrack.FLUSH_FROM_ACCURACY_EXACT);
+                fail(
+                        "Must not be able to flush from "
+                                + targetPosition
+                                + " exactly after playing only "
+                                + totalFramesWritten);
+            } catch (IllegalStateException e) {
+                // expected, cannot flush exactly from a position that is never sent.
+            }
+            assertThat(
+                            track.flushWrittenFramesFromPosition(
+                                    targetPosition, AudioTrack.FLUSH_FROM_ACCURACY_BEST_EFFORT))
+                    .isEqualTo(totalFramesWritten);
+
+            assertWithMessage(
+                            "getWrittenFramesCount() equals "
+                                    + "successful return from flushWrittenFramesFromPosition()")
+                    .that(track.getWrittenFramesCount())
+                    .isEqualTo(totalFramesWritten);
+        } finally {
+            track.pause();
+            track.unregisterStreamEventCallback(localCallback);
+            track.release();
+        }
     }
 
     @CddTest(requirements = {"5.5.4/C-SR-2"})
@@ -355,7 +620,7 @@ public class AudioTrackOffloadTest {
                 .isEqualTo(bufferSizeInBytes3sec);
 
             track.play();
-            writeAllBlocking(track, data);
+            writeAllBlocking(track, data, "testAudioTrackOffload");
 
             try {
                 final long elapsed = checkDataRequest(DATA_REQUEST_TIMEOUT_MS);
@@ -386,16 +651,29 @@ public class AudioTrackOffloadTest {
         };
     }
 
-    private void writeAllBlocking(AudioTrack track, byte[] data) {
+    private void writeAllBlocking(AudioTrack track, byte[] data, String caller) {
         int written = 0;
+        int continuousZeroByteWriteAttempts = 0;
         while (written < data.length) {
             int wrote = track.write(data, written, data.length - written,
                     AudioTrack.WRITE_BLOCKING);
             if (wrote < 0) {
-                fail("Unable to write all read data, wrote " + written + " bytes");
+                fail(caller + ": unable to write all read data, wrote " + written + " bytes, "
+                        + " error=" + wrote);
+            } else if (wrote == 0) {
+                continuousZeroByteWriteAttempts++;
+                if (continuousZeroByteWriteAttempts > MAX_CONTINUOUS_ZERO_BYTES_WRITTEN) {
+                    fail(caller + ": tried " + continuousZeroByteWriteAttempts +
+                            " times, but still wrote 0 bytes, total written bytes=" + written);
+                }
+                // There may not be any availability to write, sleep a bit.
+                SystemClock.sleep(TIME_WAIT_FOR_AVAILABILITY_MS);
+            } else {
+                continuousZeroByteWriteAttempts = 0;
             }
             written += wrote;
-            Log.i(TAG, String.format("wrote %d bytes (%d out of %d)", wrote, written, data.length));
+            Log.i(TAG, String.format("%s wrote %d bytes (%d out of %d)",
+                    caller, wrote, written, data.length));
         }
     }
 
@@ -456,7 +734,7 @@ public class AudioTrackOffloadTest {
             offloadTrack.play();
             for (int i = 0; i <= playbackNumber; i++) {
                 offloadTrack.setOffloadDelayPadding(delay, padding);
-                writeAllBlocking(offloadTrack, audioInput);
+                writeAllBlocking(offloadTrack, audioInput, "testGaplessAudioTrackOffload");
                 offloadTrack.setOffloadEndOfStream();
             }
             offloadTrack.stop();
@@ -539,24 +817,29 @@ public class AudioTrackOffloadTest {
             return;
         }
 
-        assertThat(track.getOffloadPadding() >= 0).isTrue();
+        try {
+            assertThat(track.getOffloadPadding() >= 0).isTrue();
 
-        track.setOffloadDelayPadding(0 /*delayInFrames*/, 0 /*paddingInFrames*/);
+            track.setOffloadDelayPadding(0 /*delayInFrames*/, 0 /*paddingInFrames*/);
 
-        int offloadDelay;
-        offloadDelay = track.getOffloadDelay();
-        assertThat(offloadDelay).isEqualTo(0);
+            int offloadDelay;
+            offloadDelay = track.getOffloadDelay();
+            assertThat(offloadDelay).isEqualTo(0);
 
-        int padding = track.getOffloadPadding();
-        assertThat(padding).isEqualTo(0);
+            int padding = track.getOffloadPadding();
+            assertThat(padding).isEqualTo(0);
 
-        track.setOffloadDelayPadding(
-                TEST_DELAY /*delayInFrames*/,
-                TEST_PADDING /*paddingInFrames*/);
-        offloadDelay = track.getOffloadDelay();
-        assertThat(offloadDelay).isEqualTo(TEST_DELAY);
-        padding = track.getOffloadPadding();
-        assertThat(padding).isEqualTo(TEST_PADDING);
+            track.setOffloadDelayPadding(
+                    TEST_DELAY /*delayInFrames*/,
+                    TEST_PADDING /*paddingInFrames*/);
+            offloadDelay = track.getOffloadDelay();
+            assertThat(offloadDelay).isEqualTo(TEST_DELAY);
+            padding = track.getOffloadPadding();
+            assertThat(padding).isEqualTo(TEST_PADDING);
+        } finally {
+            track.pause();
+            track.release();
+        }
     }
 
     @Test

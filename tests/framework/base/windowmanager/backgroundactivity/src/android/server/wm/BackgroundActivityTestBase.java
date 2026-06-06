@@ -20,12 +20,14 @@ import static android.app.AppOpsManager.MODE_ERRORED;
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_STANDARD;
 import static android.app.WindowConfiguration.WINDOWING_MODE_PINNED;
 import static android.server.wm.ComponentNameUtils.getActivityName;
+import static android.server.wm.UiDeviceUtils.pressHomeButton;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_BACKGROUND_ACTIVITY;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_FOREGROUND_ACTIVITY;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_PACKAGE_NAME;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_SIMPLE_ADMIN_RECEIVER;
 import static android.server.wm.backgroundactivity.appa33.Components.APP_A_33_PACKAGE_NAME;
 import static android.server.wm.backgroundactivity.appa36.Components.APP_A_36_PACKAGE_NAME;
+import static android.server.wm.backgroundactivity.appasmoptout.Components.APP_ASM_OPT_OUT_PACKAGE_NAME;
 import static android.server.wm.backgroundactivity.appb.Components.APP_B_PACKAGE_NAME;
 import static android.server.wm.backgroundactivity.appb33.Components.APP_B_33_PACKAGE_NAME;
 import static android.server.wm.backgroundactivity.appc.Components.APP_C_PACKAGE_NAME;
@@ -46,6 +48,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.os.SystemClock;
+import android.os.UserHandle;
 import android.os.UserManager;
 import android.server.wm.WindowManagerState.Task;
 import android.server.wm.backgroundactivity.common.ITestService;
@@ -77,6 +80,7 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
                     APP_A_PACKAGE_NAME,
                     APP_A_33_PACKAGE_NAME,
                     APP_A_36_PACKAGE_NAME,
+                    APP_ASM_OPT_OUT_PACKAGE_NAME,
                     APP_B_PACKAGE_NAME,
                     APP_B_33_PACKAGE_NAME,
                     APP_C_PACKAGE_NAME,
@@ -91,13 +95,18 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
     final List<TaskStateDump> mTaskStateDumps = new ArrayList<>();
     final Instant mTestStartTime = Instant.now();
 
-    private final Map<ComponentName, FutureConnection<ITestService>> mServiceConnections =
-            new HashMap<>();
+    record ServiceConnectionCacheKey(ComponentName componentName, UserHandle userHandle) {}
+
+    private final Map<ServiceConnectionCacheKey, FutureConnection<ITestService>>
+            mServiceConnections = new HashMap<>();
 
     @Override
     @Before
     @CallSuper
     public void setUp() throws Exception {
+        // press home button to clear any grace period that might have survived from previous test
+        pressHomeButton();
+
         // disable SAW appopp (it's granted automatically when installed in CTS)
         for (String packageName : ALL_APPS) {
             AppOpsUtils.setOpMode(packageName, "android:system_alert_window", MODE_ERRORED);
@@ -119,6 +128,7 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
 
             runShellCommand("cmd deviceidle tempwhitelist -d 100000 " + packageName);
         }
+        recordTaskStateDump("state before test");
     }
 
     @After
@@ -161,6 +171,13 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
 
     void assertTaskStackHasComponents(ComponentName sourceComponent,
             ComponentName... expectedComponents) {
+        assertTaskStackHasComponents(sourceComponent, false, expectedComponents);
+    }
+
+    void assertTaskStackHasComponents(
+            ComponentName sourceComponent,
+            boolean allowExtraComponents,
+            ComponentName... expectedComponents) {
         Task task = mWmState.getTaskByActivity(sourceComponent);
         assertWithMessage("task for %s", sourceComponent.flattenToShortString()).that(task)
                 .isNotNull();
@@ -170,8 +187,17 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
         List<String> expectedNames = Arrays.stream(expectedComponents)
                 .map((c) -> c.flattenToShortString()).collect(Collectors.toList());
 
-        assertWithMessage("task activities").that(actualNames)
-                .containsExactlyElementsIn(expectedNames).inOrder();
+        if (allowExtraComponents) {
+            assertWithMessage("task activities" + allTaskStateDumps())
+                    .that(actualNames)
+                    .containsAtLeastElementsIn(expectedNames)
+                    .inOrder();
+        } else {
+            assertWithMessage("task activities" + allTaskStateDumps())
+                    .that(actualNames)
+                    .containsExactlyElementsIn(expectedNames)
+                    .inOrder();
+        }
     }
 
     void assertTaskDoesNotHaveVisibleComponents(ComponentName sourceComponent,
@@ -318,6 +344,12 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
             return this;
         }
 
+        ActivityStartVerifier thenAssertTaskStackAtLeast(ComponentName... expectedComponents) {
+            assertTaskStackHasComponents(
+                    expectedComponents[expectedComponents.length - 1], true, expectedComponents);
+            return this;
+        }
+
         ActivityStartVerifier executeAndWaitForFocusLoss(ComponentName activityToLoseFocus) {
             mContext.sendBroadcast(mBroadcastIntent);
             waitForActivityState(FOCUS_LOSS_TIMEOUT_MS, activityToLoseFocus,
@@ -376,6 +408,11 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
         assertActivityFocused(ACTIVITY_FOCUS_TIMEOUT, componentName);
     }
 
+    /** Asserts the activity is now the top focused activity among all displays. */
+    protected void assertActivityFocusedNoWait(ComponentName componentName) {
+        assertActivityFocused(Duration.ofMillis(1), componentName);
+    }
+
     /** Asserts the activity is the top focused activity on its own display before timeout. */
     protected void assertActivityFocusedOnMainDisplay(ComponentName componentName) {
         String activityName = getActivityName(componentName);
@@ -425,16 +462,48 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
                 .isNotEqualTo(activityName);
     }
 
+    protected void assertPackageNotFocused(String packageName) {
+        assertPackageNotFocused(ACTIVITY_FOCUS_TIMEOUT, packageName);
+    }
+
+    /** Asserts the package is not focused until timeout. */
+    protected void assertPackageNotFocused(Duration timeout, String packageName) {
+        waitForCondition(
+                timeout,
+                mWmState1 ->
+                        // mWmState.hasActivityState(componentName,
+                        // WindowManagerState.STATE_RESUMED)
+                        mWmState1.getFocusedActivity().startsWith(packageName));
+        recordTaskStateDump("assertAppNotFocused " + packageName);
+        assertWithMessage(
+                        "packageName "
+                                + packageName
+                                + " should NOT be focused within "
+                                + timeout
+                                + " but was after "
+                                + (Duration.between(mTestStartTime, Instant.now()))
+                                + allTaskStateDumps())
+                .that(mWmState.getFocusedActivity())
+                .doesNotContain(packageName + "/");
+    }
+
     protected TestServiceClient getTestService(ComponentName componentName) throws Exception {
-        FutureConnection<ITestService> futureConnection = mServiceConnections.get(componentName);
+        return getTestService(componentName, mContext.getUser());
+    }
+
+    protected TestServiceClient getTestService(ComponentName componentName, UserHandle userhandle)
+            throws Exception {
+        ServiceConnectionCacheKey cacheKey =
+                new ServiceConnectionCacheKey(componentName, userhandle);
+        FutureConnection<ITestService> futureConnection = mServiceConnections.get(cacheKey);
         if (futureConnection == null) {
             // need to setup new test service connection for the component
             Intent bindIntent = new Intent();
             bindIntent.setComponent(componentName);
             futureConnection = new FutureConnection<>(ITestService.Stub::asInterface);
-            mServiceConnections.put(componentName, futureConnection);
-            boolean success = mContext.bindService(bindIntent, futureConnection,
-                    Context.BIND_AUTO_CREATE);
+            mServiceConnections.put(cacheKey, futureConnection);
+            boolean success = mContext.bindServiceAsUser(
+                    bindIntent, futureConnection, Context.BIND_AUTO_CREATE, userhandle);
             assertTrue("Failed to setup " + componentName.toString(), success);
         }
         ITestService testService = futureConnection.get(TEST_SERVICE_SETUP_TIMEOUT_MS);

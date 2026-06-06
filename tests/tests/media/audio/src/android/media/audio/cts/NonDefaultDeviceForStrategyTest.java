@@ -29,7 +29,6 @@ import android.media.AudioDeviceAttributes;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.media.audiopolicy.AudioProductStrategy;
-import android.platform.test.annotations.AppModeSdkSandbox;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
@@ -54,7 +53,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 @FrameworkSpecificTest
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 @RunWith(AndroidJUnit4.class)
 public class NonDefaultDeviceForStrategyTest {
     private static final String TAG = NonDefaultDeviceForStrategyTest.class.getSimpleName();
@@ -273,12 +271,16 @@ public class NonDefaultDeviceForStrategyTest {
                 mStrategyForPhone.getId(), listener.mReceivedStrategy.getId());
         assertTrue("Listener was called with wrong device for remove",
                 listener.mReceivedDevices.isEmpty());
+        assertTrue(
+                "Non-default device list should be empty after removing",
+                mAudioManager.getNonDefaultDevicesForStrategy(mStrategyForPhone).isEmpty());
 
         // Verify removing listener works
         listener.reset();
         mAudioManager.removeOnNonDefaultDevicesForStrategyChangedListener(listener);
-        assertTrue("Error calling setDeviceAsNonDefaultForStrategy",
-                mAudioManager.setPreferredDeviceForStrategy(mStrategyForPhone, device));
+        assertTrue(
+                "Error calling setDeviceAsNonDefaultForStrategy",
+                mAudioManager.setDeviceAsNonDefaultForStrategy(mStrategyForPhone, device));
         listener.await(TEST_TIMING_TOLERANCE_MS);
         assertFalse("Preferred device listener failed to be removed", listener.mCalled);
     }

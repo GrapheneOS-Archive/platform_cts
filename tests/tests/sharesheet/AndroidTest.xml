@@ -22,9 +22,7 @@
     <option name="config-descriptor:metadata" key="parameter" value="not_multi_abi" />
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user" />
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user_on_secondary_display" />
-    <option name="config-descriptor:metadata" key="parameter" value="run_on_sdk_sandbox" />
     <option name="not-shardable" value="true" />
-    
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
         <option name="test-file-name" value="CtsSharesheetTestCases.apk" />
@@ -32,8 +30,9 @@
         <option name="test-file-name" value="CtsSharesheetIntentFilterLabelTester.apk" />
         <option name="test-file-name" value="CtsSharesheetExcludeTester.apk" />
         <option name="test-file-name" value="CtsSharesheetAlternateType.apk" />
+        <option name="test-file-name" value="CtsSharesheetOutOfProcessTapToShareService.apk" />
     </target_preparer>
-    
+
     <test class="com.android.tradefed.testtype.AndroidJUnitTest" >
         <option name="package" value="android.sharesheet.cts" />
         <option name="runtime-hint" value="7s" />-->

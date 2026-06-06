@@ -12,21 +12,33 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "8.2/H-2-4"
+group: GROUP_PERFORMANCE
 name: "Random Read S"
+abbreviated_spec: "≥{{.filesystem_io_rate_mbps}}MB/s"
 description: "- Random read"
-test_configs: {
-  key: ""
-  value: {
-    description: "Default test config"
-    proto_field_number: 83
+specification:
+  "MUST ensure a random read performance of at least "
+  "{{.filesystem_io_rate_mbps}} MB/s."
+specs {
+  key: 31
+  value {
+    mpc: MEDIA_PERFORMANCE_CLASS_31
+    required_values {
+      key: "filesystem_io_rate_mbps"
+      value {
+        double_value: 40.0
+      }
+    }
   }
 }
-measurements: {
+measurements {
   key: "filesystem_io_rate_mbps"
-  value: {
+  value {
     id: "filesystem_io_rate_mbps"
     description: "Random read performance in MB per second."
     measurement_type: MEASUREMENT_TYPE_DOUBLE
@@ -34,16 +46,10 @@ measurements: {
     proto_field_number: 3
   }
 }
-specs {
-  key: 31
+test_configs {
+  key: ""
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_12
-    specification: "MUST ensure a random read performance of at least 40 MB/s."
-    required_values: {
-      key: "filesystem_io_rate_mbps"
-      value: {
-        double_value: 40
-      }
-    }
+    description: "Default test config"
+    proto_field_number: 83
   }
 }

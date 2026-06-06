@@ -20,6 +20,7 @@ import static android.media.MediaCodecInfo.CodecCapabilities.FEATURE_HdrEditing;
 import static android.media.MediaCodecInfo.CodecCapabilities.FEATURE_HlgEditing;
 import static android.media.MediaCodecInfo.CodecProfileLevel.*;
 import static android.media.codec.Flags.hlgEditing;
+import static android.media.codec.Flags.vvcSupport;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -28,7 +29,11 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import android.app.ActivityManager;
+import android.app.WallpaperManager;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
 import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
@@ -45,9 +50,8 @@ import android.media.cts.TestUtils;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.PersistableBundle;
+import android.os.SystemClock;
 import android.os.SystemProperties;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 import android.util.Pair;
 import android.view.Display;
@@ -78,6 +82,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -118,6 +123,7 @@ import java.util.stream.Stream;
 public abstract class CodecTestBase {
     public static final boolean IS_Q = ApiLevelUtil.getApiLevel() == Build.VERSION_CODES.Q;
     public static final boolean IS_AT_LEAST_R = ApiLevelUtil.isAtLeast(Build.VERSION_CODES.R);
+    public static final boolean IS_AT_LEAST_S = ApiLevelUtil.isAtLeast(Build.VERSION_CODES.S);
     public static final boolean IS_AT_LEAST_T =
             ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU);
     public static final boolean IS_AT_LEAST_U =
@@ -125,43 +131,51 @@ public abstract class CodecTestBase {
     public static final boolean IS_BEFORE_U = !IS_AT_LEAST_U;
     public static final boolean IS_AT_LEAST_V =
             ApiLevelUtil.isAtLeast(Build.VERSION_CODES.VANILLA_ICE_CREAM);
-    //TODO(b/248315681) Change to a proper condition
-    public static final boolean IS_AT_LEAST_B =
-            ApiLevelUtil.isAfter(Build.VERSION_CODES.VANILLA_ICE_CREAM)
-                || ApiLevelUtil.codenameEquals("Baklava");
+    public static final boolean IS_B = ApiLevelUtil.getApiLevel() == Build.VERSION_CODES.BAKLAVA;
+    public static final boolean IS_AT_LEAST_B = ApiLevelUtil.isAtLeast(Build.VERSION_CODES.BAKLAVA);
+    public static final boolean IS_AFTER_B = ApiLevelUtil.isAfter(Build.VERSION_CODES.BAKLAVA);
+    public static final boolean IS_AT_LEAST_C =
+            ApiLevelUtil.isAtLeast(Build.VERSION_CODES.CINNAMON_BUN);
     public static final boolean FIRST_SDK_IS_AT_LEAST_T =
             ApiLevelUtil.isFirstApiAtLeast(Build.VERSION_CODES.TIRAMISU);
     public static final boolean FIRST_SDK_IS_AT_LEAST_V =
             ApiLevelUtil.isFirstApiAtLeast(Build.VERSION_CODES.VANILLA_ICE_CREAM);
-    public static final boolean VNDK_IS_AT_LEAST_T =
-            SystemProperties.getInt("ro.vndk.version", Build.VERSION_CODES.CUR_DEVELOPMENT)
-                    >= Build.VERSION_CODES.TIRAMISU;
+    public static final int BOARD_API_LEVEL =
+            SystemProperties.getInt("ro.board.api_level", Build.VERSION_CODES.CUR_DEVELOPMENT);
+    public static final int VNDK_VERSION =
+            SystemProperties.getInt("ro.vndk.version", BOARD_API_LEVEL);
+    public static final int VENDOR_API_LEVEL = SystemProperties.getInt("ro.vendor.api_level", 0);
+    public static final boolean VNDK_IS_AT_LEAST_T = VNDK_VERSION >= Build.VERSION_CODES.TIRAMISU;
     public static final boolean VNDK_IS_AT_LEAST_U =
-            SystemProperties.getInt("ro.vndk.version", Build.VERSION_CODES.CUR_DEVELOPMENT)
-                    >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE;
+            VNDK_VERSION >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE;
     public static final boolean VNDK_IS_BEFORE_U =
-            SystemProperties.getInt("ro.vndk.version", Build.VERSION_CODES.CUR_DEVELOPMENT)
-                    < Build.VERSION_CODES.UPSIDE_DOWN_CAKE;
+            VNDK_VERSION < Build.VERSION_CODES.UPSIDE_DOWN_CAKE;
     public static final boolean VNDK_IS_AT_MOST_U =
-            SystemProperties.getInt("ro.vndk.version", Build.VERSION_CODES.CUR_DEVELOPMENT)
-                    <= Build.VERSION_CODES.UPSIDE_DOWN_CAKE;
+            VNDK_VERSION <= Build.VERSION_CODES.UPSIDE_DOWN_CAKE;
     public static final boolean BOARD_SDK_IS_AT_LEAST_T =
-            SystemProperties.getInt("ro.board.api_level", Build.VERSION_CODES.CUR_DEVELOPMENT)
-                    >= Build.VERSION_CODES.TIRAMISU;
+            BOARD_API_LEVEL >= Build.VERSION_CODES.TIRAMISU;
     public static final boolean BOARD_SDK_IS_BEFORE_U =
-            SystemProperties.getInt("ro.board.api_level", Build.VERSION_CODES.CUR_DEVELOPMENT)
-                    < Build.VERSION_CODES.UPSIDE_DOWN_CAKE;
+            BOARD_API_LEVEL < Build.VERSION_CODES.UPSIDE_DOWN_CAKE;
     public static final int ANDROID_VENDOR_API_202404 = 202404;
     public static final int ANDROID_VENDOR_API_202504 = 202504;
+    public static final int ANDROID_VENDOR_API_202604 = 202604;
+    public static final boolean BOARD_SDK_IS_AT_LEAST_202504 =
+            BOARD_API_LEVEL >= ANDROID_VENDOR_API_202504;
+    public static final boolean BOARD_SDK_IS_AFTER_202504 =
+            BOARD_API_LEVEL > ANDROID_VENDOR_API_202504;
+    public static final boolean BOARD_SDK_IS_AT_LEAST_202604 =
+            BOARD_API_LEVEL >= ANDROID_VENDOR_API_202604;
     // ro.vendor.api_level is guaranteed to be set on devices running in Android T and above,
     // so using a default of 0 when not defined is safe to detect devices launching with 202404.
     // These tests run on older versions where ro.vendor.api_level is not defined. So this
     // needs to use default of 0 to ensure that this does't get treated as >= 202404 on those
     // builds.
     public static final boolean BOARD_FIRST_SDK_IS_AT_LEAST_202404 =
-            SystemProperties.getInt("ro.vendor.api_level", 0) >= ANDROID_VENDOR_API_202404;
+            VENDOR_API_LEVEL >= ANDROID_VENDOR_API_202404;
     public static final boolean BOARD_FIRST_SDK_IS_AT_LEAST_202504 =
-            SystemProperties.getInt("ro.vendor.api_level", 0) >= ANDROID_VENDOR_API_202504;
+            VENDOR_API_LEVEL >= ANDROID_VENDOR_API_202504;
+    public static final boolean BOARD_FIRST_SDK_IS_AT_LEAST_202604 =
+            VENDOR_API_LEVEL >= ANDROID_VENDOR_API_202604;
     public static final boolean IS_HDR_EDITING_SUPPORTED;
     public static final boolean IS_HLG_EDITING_SUPPORTED;
     public static final boolean IS_HDR_CAPTURE_SUPPORTED;
@@ -179,6 +193,7 @@ public abstract class CodecTestBase {
             "00 d0 84 80 3e c2 33 c4 86 10 27 d0 07 13 3d 42 40 a0 0f 32 00 10 27 df 0d";
     public static final String CODEC_PREFIX_KEY = "codec-prefix";
     public static final String CODEC_FILTER_KEY = "codec-filter";
+    public static final String EXTRACTOR_TYPE_SEL_KEY = "extractor-type-sel";
     public static final String MEDIA_TYPE_PREFIX_KEY = "media-type-prefix";
     public static final String MEDIA_TYPE_SEL_KEY = "media-type-sel";
     public static final Map<String, String> CODEC_SEL_KEY_MEDIA_TYPE_MAP = new HashMap<>();
@@ -189,10 +204,12 @@ public abstract class CodecTestBase {
     public static final HashMap<String, int[]> PROFILE_HLG_MAP = new HashMap<>();
     public static final HashMap<String, int[]> PROFILE_HDR10_MAP = new HashMap<>();
     public static final HashMap<String, int[]> PROFILE_HDR10_PLUS_MAP = new HashMap<>();
+    public static final HashMap<String, int[]> PROFILE_DOLBY_HDR_MAP = new HashMap<>();
     public static final HashMap<String, int[]> PROFILE_HDR_MAP = new HashMap<>();
     public static final boolean ENABLE_LOGS = false;
     public static final int PER_TEST_TIMEOUT_LARGE_TEST_MS = 300000;
-    public static final int PER_TEST_TIMEOUT_SMALL_TEST_MS = 60000;
+    public static final int PER_TEST_TIMEOUT_SMALL_TEST_MS = 90000;
+    private static final long WALLPAPER_SETTLE_TIME_MS = 5000;
     public static final int UNSPECIFIED = 0;
     // Maintain Timeouts in sync with their counterpart in NativeMediaCommon.h
     // block at most 5ms while looking for io buffers
@@ -200,8 +217,14 @@ public abstract class CodecTestBase {
     // max poll counter before test aborts and returns error
     public static final int RETRY_LIMIT = 100;
     public static final String INVALID_CODEC = "unknown.codec_";
-    public static final String MIMETYPE_VIDEO_VC1 = "video/wvc1";
-    public static final String MIMETYPE_VIDEO_WMV = "video/x-ms-wmv";
+    // Arrays,
+    // <MEDIATYPE>_PROFILES contains all profiles of that media type
+    // <MEDIATYPE>_SDR_PROFILES contains all sdr profiles of that media type
+    // <MEDIATYPE>_HLG_PROFILES contains all hlg profiles of that media type
+    // <MEDIATYPE>_HDR10_PROFILES contains all hdr10 profiles of that media type
+    // <MEDIATYPE>_HDR10_PLUS_PROFILES contains all hdr10+ profiles of that media type
+    // <MEDIATYPE>_HDR_PROFILES = <MEDIATYPE>_[HLG + HDR10 + HDR10_PLUS]_PROFILES
+    // <MEDIATYPE>_PROFILES = <MEDIATYPE>_[SDR + HDR]_PROFILES
     static final int[] MPEG2_PROFILES = new int[]{MPEG2ProfileSimple, MPEG2ProfileMain,
             MPEG2Profile422, MPEG2ProfileSNR, MPEG2ProfileSpatial, MPEG2ProfileHigh};
     static final int[] MPEG4_PROFILES = new int[]{MPEG4ProfileSimple, MPEG4ProfileSimpleScalable,
@@ -252,11 +275,24 @@ public abstract class CodecTestBase {
             DolbyVisionProfileDvheDtr, DolbyVisionProfileDvheStn, DolbyVisionProfileDvheDth,
             DolbyVisionProfileDvheDtb, DolbyVisionProfileDvheSt, DolbyVisionProfileDvavSe,
             DolbyVisionProfileDvav110};
+    static final int[] VVC_SDR_PROFILES = new int[]{VVCProfileMain8};
+    static final int[] VVC_HLG_PROFILES = new int[]{VVCProfileMain10};
+    static final int[] VVC_HDR10_PROFILES = new int[]{VVCProfileMain10HDR10};
+    static final int[] VVC_HDR10_PLUS_PROFILES = new int[]{VVCProfileMain10HDR10Plus};
+    static final int[] VVC_HDR_PROFILES =
+            combine(VVC_HLG_PROFILES, combine(VVC_HDR10_PROFILES, VVC_HDR10_PLUS_PROFILES));
+    static final int[] VVC_PROFILES = combine(VVC_SDR_PROFILES, VVC_HDR_PROFILES);
     static final int[] AAC_PROFILES = new int[]{AACObjectMain, AACObjectLC, AACObjectSSR,
             AACObjectLTP, AACObjectHE, AACObjectScalable, AACObjectERLC, AACObjectERScalable,
             AACObjectLD, AACObjectELD, AACObjectXHE};
     static final int[] AC4_PROFILES =
             new int[]{AC4Profile00, AC4Profile10, AC4Profile11, AC4Profile21, AC4Profile22};
+    static final int[] IAMF_PROFILES =
+            {IAMFProfileSimpleOpus, IAMFProfileSimpleAac, IAMFProfileSimpleFlac,
+                    IAMFProfileSimplePcm, IAMFProfileBaseOpus, IAMFProfileBaseAac,
+                    IAMFProfileBaseFlac, IAMFProfileBasePcm, IAMFProfileBaseEnhancedOpus,
+                    IAMFProfileBaseEnhancedAac, IAMFProfileBaseEnhancedFlac,
+                    IAMFProfileBaseEnhancedPcm};
 
     public static final int MAX_DISPLAY_HEIGHT_CURRENT =
             Arrays.stream(getContext().getSystemService(DisplayManager.class).getDisplays())
@@ -276,6 +312,7 @@ public abstract class CodecTestBase {
             Math.max(MAX_DISPLAY_WIDTH_CURRENT, MAX_DISPLAY_HEIGHT_CURRENT);
     public static final int MAX_DISPLAY_HEIGHT_LAND =
             Math.min(MAX_DISPLAY_WIDTH_CURRENT, MAX_DISPLAY_HEIGHT_CURRENT);
+    private static final WallpaperManager WM = WallpaperManager.getInstance(getContext());
 
     public static final String HDR10_INFO_SCENE_A =
             "b5 00 3c 00 01 04 00 40  00 0c 80 4e 20 27 10 00"
@@ -339,6 +376,7 @@ public abstract class CodecTestBase {
 
     public static String mediaTypeSelKeys;
     public static String codecPrefix;
+    public static String extractorTypeSel;
     public static String mediaTypePrefix;
     public static Pattern codecFilter;
 
@@ -451,7 +489,11 @@ public abstract class CodecTestBase {
         CODEC_SEL_KEY_MEDIA_TYPE_MAP.put("mpeg4", MediaFormat.MIMETYPE_VIDEO_MPEG4);
         CODEC_SEL_KEY_MEDIA_TYPE_MAP.put("h263", MediaFormat.MIMETYPE_VIDEO_H263);
         CODEC_SEL_KEY_MEDIA_TYPE_MAP.put("mpeg2", MediaFormat.MIMETYPE_VIDEO_MPEG2);
+        CODEC_SEL_KEY_MEDIA_TYPE_MAP.put("dolbyvision", MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION);
         CODEC_SEL_KEY_MEDIA_TYPE_MAP.put("vraw", MediaFormat.MIMETYPE_VIDEO_RAW);
+        if (IS_AFTER_B && vvcSupport()) {
+            CODEC_SEL_KEY_MEDIA_TYPE_MAP.put("vvc", MediaFormat.MIMETYPE_VIDEO_VVC);
+        }
         CODEC_SEL_KEY_MEDIA_TYPE_MAP.put("amrnb", MediaFormat.MIMETYPE_AUDIO_AMR_NB);
         CODEC_SEL_KEY_MEDIA_TYPE_MAP.put("amrwb", MediaFormat.MIMETYPE_AUDIO_AMR_WB);
         CODEC_SEL_KEY_MEDIA_TYPE_MAP.put("mp3", MediaFormat.MIMETYPE_AUDIO_MPEG);
@@ -466,9 +508,11 @@ public abstract class CodecTestBase {
         CODEC_SEL_KEY_MEDIA_TYPE_MAP.put("ac3", MediaFormat.MIMETYPE_AUDIO_AC3);
         CODEC_SEL_KEY_MEDIA_TYPE_MAP.put("eac3", MediaFormat.MIMETYPE_AUDIO_EAC3);
         CODEC_SEL_KEY_MEDIA_TYPE_MAP.put("ac4", MediaFormat.MIMETYPE_AUDIO_AC4);
+        CODEC_SEL_KEY_MEDIA_TYPE_MAP.put("iamf", MediaFormat.MIMETYPE_AUDIO_IAMF);
 
         android.os.Bundle args = InstrumentationRegistry.getArguments();
         mediaTypeSelKeys = args.getString(MEDIA_TYPE_SEL_KEY);
+        extractorTypeSel = args.getString(EXTRACTOR_TYPE_SEL_KEY);
         codecPrefix = args.getString(CODEC_PREFIX_KEY);
         mediaTypePrefix = args.getString(MEDIA_TYPE_PREFIX_KEY);
         String codecFilterStr = args.getString(CODEC_FILTER_KEY);
@@ -484,24 +528,32 @@ public abstract class CodecTestBase {
         PROFILE_SDR_MAP.put(MediaFormat.MIMETYPE_VIDEO_VP8, VP8_PROFILES);
         PROFILE_SDR_MAP.put(MediaFormat.MIMETYPE_VIDEO_VP9, VP9_SDR_PROFILES);
         PROFILE_SDR_MAP.put(MediaFormat.MIMETYPE_VIDEO_AV1, AV1_SDR_PROFILES);
+        PROFILE_SDR_MAP.put(MediaFormat.MIMETYPE_VIDEO_VVC, VVC_SDR_PROFILES);
         PROFILE_SDR_MAP.put(MediaFormat.MIMETYPE_AUDIO_AAC, AAC_PROFILES);
         PROFILE_SDR_MAP.put(MediaFormat.MIMETYPE_AUDIO_AC4, AC4_PROFILES);
+        PROFILE_SDR_MAP.put(MediaFormat.MIMETYPE_AUDIO_IAMF, IAMF_PROFILES);
 
         PROFILE_HLG_MAP.put(MediaFormat.MIMETYPE_VIDEO_AVC, AVC_HLG_PROFILES);
         PROFILE_HLG_MAP.put(MediaFormat.MIMETYPE_VIDEO_HEVC, HEVC_HLG_PROFILES);
         PROFILE_HLG_MAP.put(MediaFormat.MIMETYPE_VIDEO_VP9, VP9_HLG_PROFILES);
         PROFILE_HLG_MAP.put(MediaFormat.MIMETYPE_VIDEO_AV1, AV1_HLG_PROFILES);
         PROFILE_HLG_MAP.put(MediaFormat.MIMETYPE_VIDEO_APV, APV_HLG_PROFILES);
+        PROFILE_HLG_MAP.put(MediaFormat.MIMETYPE_VIDEO_VVC, VVC_HLG_PROFILES);
 
         PROFILE_HDR10_MAP.put(MediaFormat.MIMETYPE_VIDEO_HEVC, HEVC_HDR10_PROFILES);
         PROFILE_HDR10_MAP.put(MediaFormat.MIMETYPE_VIDEO_VP9, VP9_HDR10_PROFILES);
         PROFILE_HDR10_MAP.put(MediaFormat.MIMETYPE_VIDEO_AV1, AV1_HDR10_PROFILES);
         PROFILE_HDR10_MAP.put(MediaFormat.MIMETYPE_VIDEO_APV, APV_HDR10_PROFILES);
+        PROFILE_HDR10_MAP.put(MediaFormat.MIMETYPE_VIDEO_VVC, VVC_HDR10_PROFILES);
 
         PROFILE_HDR10_PLUS_MAP.put(MediaFormat.MIMETYPE_VIDEO_HEVC, HEVC_HDR10_PLUS_PROFILES);
         PROFILE_HDR10_PLUS_MAP.put(MediaFormat.MIMETYPE_VIDEO_VP9, VP9_HDR10_PLUS_PROFILES);
         PROFILE_HDR10_PLUS_MAP.put(MediaFormat.MIMETYPE_VIDEO_AV1, AV1_HDR10_PLUS_PROFILES);
         PROFILE_HDR10_PLUS_MAP.put(MediaFormat.MIMETYPE_VIDEO_APV, APV_HDR10_PLUS_PROFILES);
+        PROFILE_HDR10_PLUS_MAP.put(MediaFormat.MIMETYPE_VIDEO_VVC, VVC_HDR10_PLUS_PROFILES);
+
+        PROFILE_DOLBY_HDR_MAP.put(MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION,
+                DOLBY_VISION_HDR_PROFILES);
 
         PROFILE_HDR_MAP.put(MediaFormat.MIMETYPE_VIDEO_AVC, AVC_HDR_PROFILES);
         PROFILE_HDR_MAP.put(MediaFormat.MIMETYPE_VIDEO_HEVC, HEVC_HDR_PROFILES);
@@ -509,6 +561,7 @@ public abstract class CodecTestBase {
         PROFILE_HDR_MAP.put(MediaFormat.MIMETYPE_VIDEO_AV1, AV1_HDR_PROFILES);
         PROFILE_HDR_MAP.put(MediaFormat.MIMETYPE_VIDEO_APV, APV_HDR_PROFILES);
         PROFILE_HDR_MAP.put(MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION, DOLBY_VISION_HDR_PROFILES);
+        PROFILE_HDR_MAP.put(MediaFormat.MIMETYPE_VIDEO_VVC, VVC_HDR_PROFILES);
 
         PROFILE_MAP.put(MediaFormat.MIMETYPE_VIDEO_AVC, AVC_PROFILES);
         PROFILE_MAP.put(MediaFormat.MIMETYPE_VIDEO_HEVC, HEVC_PROFILES);
@@ -519,8 +572,11 @@ public abstract class CodecTestBase {
         PROFILE_MAP.put(MediaFormat.MIMETYPE_VIDEO_VP9, VP9_PROFILES);
         PROFILE_MAP.put(MediaFormat.MIMETYPE_VIDEO_AV1, AV1_PROFILES);
         PROFILE_MAP.put(MediaFormat.MIMETYPE_VIDEO_APV, APV_HDR_PROFILES);
+        PROFILE_MAP.put(MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION, DOLBY_VISION_HDR_PROFILES);
+        PROFILE_MAP.put(MediaFormat.MIMETYPE_VIDEO_VVC, VVC_PROFILES);
         PROFILE_MAP.put(MediaFormat.MIMETYPE_AUDIO_AAC, AAC_PROFILES);
         PROFILE_MAP.put(MediaFormat.MIMETYPE_AUDIO_AC4, AC4_PROFILES);
+        PROFILE_MAP.put(MediaFormat.MIMETYPE_AUDIO_IAMF, IAMF_PROFILES);
 
         HDR_INFO_IN_BITSTREAM_CODECS.add(MediaFormat.MIMETYPE_VIDEO_AV1);
         HDR_INFO_IN_BITSTREAM_CODECS.add(MediaFormat.MIMETYPE_VIDEO_AVC);
@@ -533,6 +589,12 @@ public abstract class CodecTestBase {
         return result;
     }
 
+    public static int[] combineUnique(int[] first, int[] second) {
+        Stream<Integer> s1 = Arrays.stream(first).boxed();
+        Stream<Integer> s2 = Arrays.stream(second).boxed();
+        return Stream.concat(s1, s2).distinct().mapToInt(Integer::intValue).toArray();
+    }
+
     public static Context getContext() {
         return InstrumentationRegistry.getInstrumentation().getTargetContext();
     }
@@ -540,6 +602,24 @@ public abstract class CodecTestBase {
     public static boolean isMediaTypeLossless(String mediaType) {
         if (mediaType.equals(MediaFormat.MIMETYPE_AUDIO_FLAC)) return true;
         if (mediaType.equals(MediaFormat.MIMETYPE_AUDIO_RAW)) return true;
+        return false;
+    }
+
+    // this list comprises of coding technologies that are part of android eco system
+    public static boolean isVideoCodingTechnology2003OrLater(String mediaType) {
+        if (mediaType.equals(MediaFormat.MIMETYPE_VIDEO_MPEG2)) return false;
+        if (mediaType.equals(MediaFormat.MIMETYPE_VIDEO_MPEG4)) return false;
+        if (mediaType.equals(MediaFormat.MIMETYPE_VIDEO_H263)) return false;
+        if (mediaType.equals(MediaFormat.MIMETYPE_VIDEO_AVC)) return true;
+        if (mediaType.equals(MediaFormat.MIMETYPE_VIDEO_VP8)) return true;
+        if (mediaType.equals(MediaFormat.MIMETYPE_VIDEO_HEVC)) return true;
+        if (mediaType.equals(MediaFormat.MIMETYPE_VIDEO_VP9)) return true;
+        if (mediaType.equals(MediaFormat.MIMETYPE_VIDEO_AV1)) return true;
+        if (mediaType.equals(MediaFormat.MIMETYPE_VIDEO_APV)) return true;
+        if (mediaType.equals(MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION)) return true;
+        if (IS_AFTER_B && vvcSupport()) {
+            if (mediaType.equals(MediaFormat.MIMETYPE_VIDEO_VVC)) return true;
+        }
         return false;
     }
 
@@ -662,7 +742,7 @@ public abstract class CodecTestBase {
      * Check if any encoder on the device supports the given feature
      */
     public static boolean isEncoderFeatureSupported(String feature) {
-        for (MediaCodecInfo codecInfo : MEDIA_CODEC_LIST_REGULAR.getCodecInfos()) {
+        for (MediaCodecInfo codecInfo : MEDIA_CODEC_LIST_ALL.getCodecInfos()) {
             if (!codecInfo.isEncoder()) {
                 continue;
             }
@@ -689,12 +769,20 @@ public abstract class CodecTestBase {
         return false;
     }
 
+    public static boolean isProfileHDR(String mediaType, int profile) {
+        int[] hdrProfiles = PROFILE_HDR_MAP.get(mediaType);
+        if (hdrProfiles == null) {
+            return false;
+        }
+        return IntStream.of(hdrProfiles).anyMatch(x -> x == profile);
+    }
+
     public static boolean doesCodecSupportHDRProfile(String codecName, String mediaType) {
         int[] hdrProfiles = PROFILE_HDR_MAP.get(mediaType);
         if (hdrProfiles == null) {
             return false;
         }
-        for (MediaCodecInfo codecInfo : MEDIA_CODEC_LIST_REGULAR.getCodecInfos()) {
+        for (MediaCodecInfo codecInfo : MEDIA_CODEC_LIST_ALL.getCodecInfos()) {
             if (!codecName.equals(codecInfo.getName())) {
                 continue;
             }
@@ -754,6 +842,20 @@ public abstract class CodecTestBase {
                 MediaCodecInfo.CodecCapabilities cap = codecInfo.getCapabilitiesForType(mediaType);
                 for (int c : cap.colorFormats) {
                     if (c == colorFormat) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    public static boolean hasSupportForProfile(String name, String mediaType, int profile) {
+        for (MediaCodecInfo codecInfo : MEDIA_CODEC_LIST_ALL.getCodecInfos()) {
+            if (name.equals(codecInfo.getName())) {
+                MediaCodecInfo.CodecCapabilities cap = codecInfo.getCapabilitiesForType(mediaType);
+                for (CodecProfileLevel pl : cap.profileLevels) {
+                    if (pl.profile == profile) {
                         return true;
                     }
                 }
@@ -868,6 +970,13 @@ public abstract class CodecTestBase {
         return isFormatSimilar(refFormat, testFormat);
     }
 
+    public static MediaCodecInfo getCodecInfo(String codecName) {
+        return Arrays.stream(MEDIA_CODEC_LIST_ALL.getCodecInfos())
+                .filter(codecInfo -> codecName.equals(codecInfo.getName()))
+                .findFirst()
+                .orElse(null);
+    }
+
     public static CodecCapabilities getCodecCapabilities(String codecName, String mediaType) {
         for (MediaCodecInfo codecInfo : MEDIA_CODEC_LIST_ALL.getCodecInfos()) {
             if (codecName.equals(codecInfo.getName())) {
@@ -908,6 +1017,35 @@ public abstract class CodecTestBase {
             codec.reset();
         } else {
             codec.stop();
+        }
+    }
+
+    public static void setWallpaperToSolidColor() {
+        if (WM != null && WM.isWallpaperSupported()) {
+            int width = WM.getDesiredMinimumWidth();
+            assertTrue("wallpaper support must be non-zero width", width > 0);
+            int height = WM.getDesiredMinimumHeight();
+            assertTrue("wallpaper support must be non-zero height", height > 0);
+            Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            new Canvas(bitmap).drawColor(Color.BLACK);
+            try {
+                int flags = WallpaperManager.FLAG_SYSTEM | WallpaperManager.FLAG_LOCK;
+                WM.setBitmap(bitmap, null, true, flags);
+                SystemClock.sleep(WALLPAPER_SETTLE_TIME_MS);
+            } catch (IOException e) {
+                Log.e(LOG_TAG, "Failed to set solid color", e);
+            }
+        }
+    }
+
+    public static void setWallpaperToSystemDefault() {
+        if (WM != null && WM.isWallpaperSupported()) {
+            try {
+                WM.clear(WallpaperManager.FLAG_SYSTEM | WallpaperManager.FLAG_LOCK);
+                SystemClock.sleep(WALLPAPER_SETTLE_TIME_MS);
+            } catch (IOException e) {
+                Log.e(LOG_TAG, "Failed to set wallpaper to system default ", e);
+            }
         }
     }
 
@@ -980,6 +1118,9 @@ public abstract class CodecTestBase {
                 list.add(MediaFormat.MIMETYPE_AUDIO_VORBIS);
                 list.add(MediaFormat.MIMETYPE_AUDIO_RAW);
                 list.add(MediaFormat.MIMETYPE_AUDIO_OPUS);
+                if (IS_AT_LEAST_C && MediaUtils.isIamfRequired()) {
+                    list.add(MediaFormat.MIMETYPE_AUDIO_IAMF);
+                }
             }
             if (MediaUtils.isHandheld() || MediaUtils.isTablet() || MediaUtils.isTv()
                     || MediaUtils.isAutomotive()) {
@@ -1097,8 +1238,30 @@ public abstract class CodecTestBase {
             }
         } else {
             mediaTypes = compileRequestedMediaTypeList();
+            mediaTypes.removeIf(
+                    mediaType -> selectCodecs(mediaType, null, null, isEncoder).isEmpty());
         }
         return mediaTypes;
+    }
+
+    public static ArrayList<String> compileMediaTypesList(ComponentClass selectSwitch,
+            boolean needAudio, boolean needVideo) {
+        return Arrays.stream(MEDIA_CODEC_LIST_REGULAR.getCodecInfos())
+                .filter(codecInfo -> {
+                    boolean isHardware = codecInfo.isHardwareAccelerated();
+                    boolean isSoftware = codecInfo.isSoftwareOnly();
+                    return (selectSwitch == ComponentClass.HARDWARE && isHardware)
+                            || (selectSwitch == ComponentClass.SOFTWARE && isSoftware)
+                            || (selectSwitch == ComponentClass.ALL);
+                })
+                .flatMap(codecInfo -> Arrays.stream(codecInfo.getSupportedTypes()))
+                .filter(type -> {
+                    boolean isAudioType = type.startsWith("audio/");
+                    boolean isVideoType = type.startsWith("video/");
+                    return (needAudio && isAudioType) || (needVideo && isVideoType);
+                })
+                .distinct()
+                .collect(Collectors.toCollection(ArrayList::new));
     }
 
     public static List<Object[]> prepareParamList(List<Object[]> exhaustiveArgsList,
@@ -1185,6 +1348,20 @@ public abstract class CodecTestBase {
 
             boolean miss = true;
             for (Object[] arg : exhaustiveArgsList) {
+                // The test param list SupportClass is generated based on cdd requirements indicated
+                // in section 5.2, section 5.3 and section 2.3.2. There are a few exceptions for
+                // watch and automotive devices. For instance, watch devices do not have any
+                // multimedia requirements, automotive devices do not require to support av1 media
+                // type. Amend the param list for these form factors.
+                if (!cddRequiredMediaTypesList.contains(arg[0])) {
+                    for (int i = 0; i < arg.length; i++) {
+                        if (arg[i] instanceof SupportClass) {
+                            if (arg[i] != SupportClass.CODEC_OPTIONAL) {
+                                arg[i] = SupportClass.CODEC_OPTIONAL;
+                            }
+                        }
+                    }
+                }
                 if (mediaType.equals(arg[0])) {
                     for (String codec : listOfCodecs) {
                         Object[] argUpdate = new Object[argLength + 2];
@@ -1233,43 +1410,72 @@ public abstract class CodecTestBase {
 
     public static ArrayList<String> selectCodecs(String mediaType, ArrayList<MediaFormat> formats,
             String[] features, boolean isEncoder, ComponentClass selectSwitch) {
-        MediaCodecInfo[] codecInfos = MEDIA_CODEC_LIST_REGULAR.getCodecInfos();
-        ArrayList<String> listOfCodecs = new ArrayList<>();
-        for (MediaCodecInfo codecInfo : codecInfos) {
-            if (codecInfo.isEncoder() != isEncoder) continue;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && codecInfo.isAlias()) continue;
-            if (selectSwitch == ComponentClass.HARDWARE && !codecInfo.isHardwareAccelerated()) {
-                continue;
-            } else if (selectSwitch == ComponentClass.SOFTWARE && !codecInfo.isSoftwareOnly()) {
-                continue;
-            }
-            String[] types = codecInfo.getSupportedTypes();
-            for (String type : types) {
-                if (type.equalsIgnoreCase(mediaType)) {
-                    boolean isOk = true;
-                    MediaCodecInfo.CodecCapabilities codecCapabilities =
-                            codecInfo.getCapabilitiesForType(type);
-                    if (formats != null) {
-                        for (MediaFormat format : formats) {
-                            if (!codecCapabilities.isFormatSupported(format)) {
-                                isOk = false;
-                                break;
-                            }
-                        }
+        return selectCodecs(mediaType, formats, features, isEncoder, selectSwitch, false);
+    }
+
+    public static ArrayList<String> selectHardwareCodecs(String mediaType,
+            ArrayList<MediaFormat> formats, String[] features, boolean isEncoder) {
+        return selectCodecs(mediaType, formats, features, isEncoder, ComponentClass.HARDWARE,
+                false);
+    }
+
+    public static ArrayList<String> selectHardwareCodecs(String mediaType,
+            ArrayList<MediaFormat> formats, String[] features, boolean isEncoder,
+            boolean allCodecs) {
+        return selectCodecs(mediaType, formats, features, isEncoder, ComponentClass.HARDWARE,
+                allCodecs);
+    }
+
+    /**
+     * Get list of supported codecs for the criteria provided
+     *
+     * @param mediaType The media type component must support
+     * @param formats Set of MediaFormat(s) the component must support. If there are no MediaFormat
+     *     requirements, null may be provided.
+     * @param features List of features(s) the component must support. If there are no feature
+     *     requirements, null may be provided.
+     * @param isEncoder Is component encoder or decoder
+     * @param selectSwitch The component class to select (ALL, HARDWARE, SOFTWARE).
+     * @param allCodecs True to search through all codecs, false to search through regular codecs.
+     * @return An ArrayList of codec names that match the criteria.
+     */
+    public static ArrayList<String> selectCodecs(String mediaType, ArrayList<MediaFormat> formats,
+            String[] features, boolean isEncoder, ComponentClass selectSwitch, boolean allCodecs) {
+        MediaCodecInfo[] codecInfos = allCodecs ? MEDIA_CODEC_LIST_ALL.getCodecInfos()
+                                                : MEDIA_CODEC_LIST_REGULAR.getCodecInfos();
+
+        return Arrays.stream(codecInfos)
+                .filter(codecInfo -> codecInfo.isEncoder() == isEncoder)
+                .filter(codecInfo
+                        -> Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !codecInfo.isAlias())
+                .filter(codecInfo -> {
+                    boolean isHardware = codecInfo.isHardwareAccelerated();
+                    boolean isSoftware = codecInfo.isSoftwareOnly();
+                    return (selectSwitch == ComponentClass.HARDWARE && isHardware)
+                            || (selectSwitch == ComponentClass.SOFTWARE && isSoftware)
+                            || (selectSwitch == ComponentClass.ALL);
+                })
+                .filter(codecInfo
+                        -> Arrays.stream(codecInfo.getSupportedTypes())
+                                .anyMatch(type -> type.equalsIgnoreCase(mediaType)))
+                .filter(codecInfo -> {
+                    try {
+                        MediaCodecInfo.CodecCapabilities caps =
+                                codecInfo.getCapabilitiesForType(mediaType);
+
+                        boolean formatsSupported = formats == null
+                                || formats.stream().allMatch(caps::isFormatSupported);
+
+                        boolean featuresSupported = features == null
+                                || Arrays.stream(features).allMatch(caps::isFeatureSupported);
+
+                        return formatsSupported && featuresSupported;
+                    } catch (IllegalArgumentException e) {
+                        return false;
                     }
-                    if (features != null) {
-                        for (String feature : features) {
-                            if (!codecCapabilities.isFeatureSupported(feature)) {
-                                isOk = false;
-                                break;
-                            }
-                        }
-                    }
-                    if (isOk) listOfCodecs.add(codecInfo.getName());
-                }
-            }
-        }
-        return listOfCodecs;
+                })
+                .map(MediaCodecInfo::getName)
+                .collect(Collectors.toCollection(ArrayList::new));
     }
 
     public static int getWidth(MediaFormat format) {
@@ -1324,9 +1530,6 @@ public abstract class CodecTestBase {
     @Rule
     public final TestName mTestName = new TestName();
 
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
     @Before
     public void setUpCodecTestBase() {
         mTestConfig.setLength(0);
@@ -1361,8 +1564,21 @@ public abstract class CodecTestBase {
     // same, resetContext() is called here. This default initializes all the fields of the test
     // before configuring the component. If the test intends to use a value different from
     // default value then explicit initialization is required.
-    protected void configureCodecCommon(MediaFormat format, boolean isAsync,
+    protected final void configureCodecCommon(MediaFormat format, boolean isAsync,
             boolean signalEOSWithLastFrame, boolean isEncoder, int flags) {
+        if (IS_AT_LEAST_R && ((flags & MediaCodec.CONFIGURE_FLAG_USE_BLOCK_MODEL) != 0)) {
+            if (!isAsync) {
+                throw new RuntimeException("Block model feature testing requires mode of operation"
+                        + " to be asynchronous");
+            }
+        }
+        if (IS_AT_LEAST_U && ((flags & MediaCodec.CONFIGURE_FLAG_USE_CRYPTO_ASYNC) != 0)) {
+            if (!isAsync) {
+                throw new RuntimeException("Crypto async flag testing requires mode of operation"
+                        + " to be asynchronous");
+            }
+        }
+
         resetContext(isAsync, signalEOSWithLastFrame);
         mAsyncHandle.setCallBack(mCodec, isAsync);
 
@@ -1379,7 +1595,7 @@ public abstract class CodecTestBase {
         mTestEnv.append("Component configure flags :- ").append(flags).append("\n");
     }
 
-    protected void configureCodec(MediaFormat format, boolean isAsync,
+    protected final void configureCodec(MediaFormat format, boolean isAsync,
             boolean cryptoCallAndSignalEosWithLastFrame, boolean isEncoder) {
         configureCodec(format, isAsync, cryptoCallAndSignalEosWithLastFrame,
                 isEncoder, 0 /* flags */);
@@ -1387,13 +1603,6 @@ public abstract class CodecTestBase {
 
     protected void configureCodec(MediaFormat format, boolean isAsync,
             boolean cryptoCallAndSignalEosWithLastFrame, boolean isEncoder, int flags) {
-        if (IS_AT_LEAST_R && ((flags & MediaCodec.CONFIGURE_FLAG_USE_BLOCK_MODEL) != 0)) {
-            if (!isAsync) {
-                throw new RuntimeException("Block model feature testing requires mode of operation"
-                        + " to be asynchronous");
-            }
-        }
-
         configureCodecCommon(format, isAsync, cryptoCallAndSignalEosWithLastFrame, isEncoder,
                 flags);
 
@@ -1672,6 +1881,29 @@ public abstract class CodecTestBase {
             }
             fail("Frame pts " + framePts + ": error! mismatch seen between ref and test info of "
                     + hdrInfoKey + "\n" + mTestConfig + mTestEnv + msg);
+        }
+        if (hdrInfoKey.equals(MediaFormat.KEY_HDR10_PLUS_INFO)) {
+            // HDR10+ metadata has to start with the following bytes.
+            final byte[] expectedHdr10PlusPayloadPrefix = {
+                // itu_t_t35_country_code == 0xB5
+                (byte) 0xB5,
+                // itu_t_t35_terminal_provider_code == 0x003C
+                (byte) 0x00,
+                (byte) 0x3C,
+                // itu_t_t35_terminal_provider_oriented_code == 0x0001
+                (byte) 0x00,
+                (byte) 0x01,
+                // application_identifier == 0x04
+                (byte) 0x04,
+            };
+            assertTrue(
+                    "Not enough bytes in HDR10+ payload",
+                    hdrInfoTest.remaining() >= expectedHdr10PlusPayloadPrefix.length);
+            byte[] actualHdr10PlusPayloadPrefix = new byte[expectedHdr10PlusPayloadPrefix.length];
+            hdrInfoTest.get(actualHdr10PlusPayloadPrefix);
+            assertTrue(
+                    "HDR10+ payload does contains invalid byte prefix",
+                    Arrays.equals(expectedHdr10PlusPayloadPrefix, actualHdr10PlusPayloadPrefix));
         }
     }
 

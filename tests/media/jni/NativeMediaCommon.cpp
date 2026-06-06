@@ -39,6 +39,8 @@ const char* AMEDIA_MIMETYPE_AUDIO_FLAC = "audio/flac";
 const char* AMEDIA_MIMETYPE_AUDIO_VORBIS = "audio/vorbis";
 const char* AMEDIA_MIMETYPE_AUDIO_OPUS = "audio/opus";
 const char* AMEDIA_MIMETYPE_AUDIO_RAW = "audio/raw";
+const char* AMEDIA_MIMETYPE_AUDIO_IAMF = "audio/iamf";
+const char* AMEDIA_MIMETYPE_AUDIO_AC4 = "audio/ac4";
 
 /* TODO(b/153592281) */
 const char* TBD_AMEDIACODEC_PARAMETER_KEY_REQUEST_SYNC_FRAME = "request-sync";
@@ -161,6 +163,7 @@ AMediaFormat* deSerializeMediaFormat(const char* msg, const char* separator) {
     static const int TYPE_LONG = 2;
     static const int TYPE_FLOAT = 3;
     static const int TYPE_STRING = 4;
+    static const int TYPE_BYTEBUFFER = 5;
     std::string limiter{separator};
     std::string fmtMsg{msg};
     AMediaFormat* fmt = AMediaFormat_new();
@@ -205,6 +208,17 @@ AMediaFormat* deSerializeMediaFormat(const char* msg, const char* separator) {
             AMediaFormat_setFloat(fmt, keyStr.c_str(), atof(valueStr.c_str()));
         } else if (valueType == TYPE_STRING) {
             AMediaFormat_setString(fmt, keyStr.c_str(), valueStr.c_str());
+        } else if (valueType == TYPE_BYTEBUFFER) {
+            std::vector<uint8_t> buffer;
+            int startPos, endPos = 0;
+            char dl = ' ';
+            while ((startPos = valueStr.find_first_not_of(dl, endPos))
+                   != std::string::npos) {
+                endPos = valueStr.find(dl, startPos);
+                std::string byte = valueStr.substr(startPos, endPos - startPos);
+                buffer.push_back(std::strtol(byte.c_str(), nullptr, 16));
+            }
+            AMediaFormat_setBuffer(fmt, keyStr.c_str(), buffer.data(), buffer.size());
         } else {
             ALOGE("unrecognized type for key %s", keyStr.c_str());
             AMediaFormat_delete(fmt);
@@ -213,3 +227,22 @@ AMediaFormat* deSerializeMediaFormat(const char* msg, const char* separator) {
     }
     return fmt;
 }
+
+bool JniExceptionCheckAndClear(JNIEnv* env) {
+    if (env->ExceptionCheck()) {
+        jthrowable e = env->ExceptionOccurred();
+        env->ExceptionClear();
+        jclass clazz = env->GetObjectClass(e);
+        jmethodID getMessage = env->GetMethodID(clazz, "getMessage", "()Ljava/lang/String;");
+        jstring message = (jstring)env->CallObjectMethod(e, getMessage);
+        const char* mstr = env->GetStringUTFChars(message, NULL);
+        ALOGD("%s", mstr);
+        env->ReleaseStringUTFChars(message, mstr);
+        env->DeleteLocalRef(message);
+        env->DeleteLocalRef(clazz);
+        env->DeleteLocalRef(e);
+        return true;
+    }
+    return false;
+}
+

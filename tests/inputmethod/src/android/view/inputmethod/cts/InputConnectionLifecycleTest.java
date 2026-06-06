@@ -32,16 +32,13 @@ import android.app.Instrumentation;
 import android.content.Context;
 import android.graphics.Color;
 import android.os.Process;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.os.SystemProperties;
 import android.system.Os;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
-import android.view.inputmethod.Flags;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
 import android.view.inputmethod.cts.util.EndToEndImeTestBase;
@@ -56,11 +53,13 @@ import androidx.annotation.NonNull;
 import androidx.test.filters.LargeTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.bedstead.harrier.DeviceState;
 import com.android.cts.mockime.ImeCommand;
 import com.android.cts.mockime.ImeEventStream;
 import com.android.cts.mockime.ImeSettings;
 import com.android.cts.mockime.MockImeSession;
 
+import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
 
@@ -75,14 +74,19 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 @LargeTest
 public final class InputConnectionLifecycleTest extends EndToEndImeTestBase {
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
-    private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(5);
+    @ClassRule
+    @Rule
+    public static final DeviceState sDeviceState = new DeviceState();
+
+    private static final int HW_TIMEOUT_MULTIPLIER =
+        SystemProperties.getInt("ro.hw_timeout_multiplier", 1);
+
+    private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(HW_TIMEOUT_MULTIPLIER * 10L);
 
     private static final int TEST_VIEW_HEIGHT = 10;
 
-    private static final int NUM_TEST_ITERATIONS = 50;
+    private static final int NUM_TEST_ITERATIONS = 20;
 
     private static final String SAMPLE_TEXT = "SAMPLE_TEXT";
 
@@ -323,9 +327,7 @@ public final class InputConnectionLifecycleTest extends EndToEndImeTestBase {
             assertEquals(1, latch.getCount());
 
             // Launch a new Activity in a different process.
-            final boolean instant =
-                    instrumentation.getTargetContext().getPackageManager().isInstantApp();
-            try (AutoCloseable unused = MockTestActivityUtil.launchSync(instant, TIMEOUT)) {
+            try (AutoCloseable unused = MockTestActivityUtil.launchSync(TIMEOUT)) {
                 assertTrue("closeConnection() must be called",
                         latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
                 assertEquals("closeConnection() must happen on the main thread",
@@ -339,7 +341,6 @@ public final class InputConnectionLifecycleTest extends EndToEndImeTestBase {
      * InputMethodManager#restartInput(View)} when called repeatedly.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_INVALIDATE_INPUT_CALLS_RESTART)
     public void verifyNoRaceBetweenInvalidateAndRestartInput() throws Exception {
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         try (MockImeSession imeSession =
@@ -361,33 +362,36 @@ public final class InputConnectionLifecycleTest extends EndToEndImeTestBase {
             final InputMethodManager imm =
                     Objects.requireNonNull(
                             editText.getContext().getSystemService(InputMethodManager.class));
-            getOnMainSync(() -> imm.showSoftInput(editText, 0));
+            runOnMainSync(() -> {
+                editText.setInputType(InputType.TYPE_CLASS_TEXT);
+                imm.showSoftInput(editText, 0);
+            });
             expectImeVisible(TIMEOUT);
 
-            // call restartInput and invalidateInput multiple-times to attempt a race.
-            getOnMainSync(
-                    () -> {
-                        for (int i = 0; i < NUM_TEST_ITERATIONS; i++) {
-                            // calls restartInput()
-                            editText.setInputType(InputType.TYPE_CLASS_TEXT);
+            for (int iteration = 0; iteration < NUM_TEST_ITERATIONS; iteration++) {
+                final String itMarker = marker + "_" + iteration;
+                // call restartInput and invalidateInput multiple-times to attempt a race.
+                runOnMainSync(
+                        () -> {
+                            editText.setPrivateImeOptions(itMarker);
                             // calls invalidateInput().
                             editText.setText(null);
-                        }
-                        return true;
-                    });
+                            // calls restartInput()
+                            imm.restartInput(editText);
+                        });
 
-            // wait for Activity main thread to free-up.
-            TestUtils.waitOnMainUntil(
-                    () -> editText.getHandler().getLooper().getMainLooper().getQueue().isIdle(),
-                    TIMEOUT);
+                // Wait until "onStartInput" gets called for the unique marker.
+                expectEvent(stream, editorMatcher("onStartInput", itMarker), TIMEOUT);
 
-            // verify commits work on current InputConnection.
-            ImeCommand commit = imeSession.callCommitText(SAMPLE_TEXT, 1);
-            expectCommand(stream, commit, TIMEOUT);
-            TestUtils.waitOnMainUntil(
-                    () -> TextUtils.equals(editText.getText(), SAMPLE_TEXT), TIMEOUT);
-            instrumentation.runOnMainSync(() -> editText.setText(""));
-            TestUtils.waitOnMainUntil(() -> TextUtils.equals(editText.getText(), ""), TIMEOUT);
+                // verify commits work on current InputConnection.
+                final String text = SAMPLE_TEXT + "_" + iteration;
+                ImeCommand commit = imeSession.callCommitText(text, 1);
+                expectCommand(stream, commit, TIMEOUT);
+                TestUtils.waitOnMainUntil(
+                        () -> TextUtils.equals(editText.getText(), text), TIMEOUT);
+                instrumentation.runOnMainSync(() -> editText.setText(""));
+                TestUtils.waitOnMainUntil(() -> TextUtils.equals(editText.getText(), ""), TIMEOUT);
+            }
         }
     }
 

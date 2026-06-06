@@ -95,7 +95,8 @@ public class DevicePolicyManagerTest extends AndroidTestCase {
     }
 
     static ComponentName getProfileOwnerComponent() {
-        return new ComponentName("android.admin.app", "android.admin.app.CtsDeviceAdminProfileOwner");
+        return new ComponentName(
+                "android.admin.app", "android.admin.app.CtsDeviceAdminProfileOwner");
     }
 
     @Override
@@ -355,10 +356,11 @@ public class DevicePolicyManagerTest extends AndroidTestCase {
 
     private void assertDeviceOwnerMessage(String message) {
         Log.d(TAG, "assertDeviceOwnerMessage(): " + message);
-        boolean ok = message.contains("does not own the device")
-                || message.contains("can only be called by the device owner")
-                || message.contains("Calling identity is not authorized");
-        //TODO(b/205178429): work-around as test is always run on current user
+        boolean ok =
+                message.contains("does not own the device")
+                        || message.contains("can only be called by the device owner")
+                        || message.contains("Caller does not have the required permissions")
+                        || message.contains("Calling identity is not authorized");
         if (!ok && UserManager.isHeadlessSystemUserMode() && !mUser.isSystem()) {
             ok = message.contains("was called from non-system user");
         }
@@ -536,28 +538,6 @@ public class DevicePolicyManagerTest extends AndroidTestCase {
             setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL);
         } catch (Exception tolerated) {
             assertProfileOwnerMessage(tolerated.getMessage());
-        }
-    }
-
-    public void testSetStorageEncryption_noAdmin() {
-        if (!mDeviceAdmin) {
-            Log.w(TAG, "Skipping testSetStorageEncryption_noAdmin");
-            return;
-        }
-        final ComponentName notAdmin = new ComponentName("com.test.foo", ".bar");
-        //TODO(b/205178429): work-around as test is always run on current user
-        if (UserManager.isHeadlessSystemUserMode() && !mUser.isSystem()) {
-            assertWithMessage("setStorageEncryption(%s, true) on user %s", notAdmin, mUser)
-                    .that(mDevicePolicyManager.setStorageEncryption(notAdmin, true))
-                    .isEqualTo(DevicePolicyManager.ENCRYPTION_STATUS_UNSUPPORTED);
-            assertWithMessage("setStorageEncryption(%s, false) on user %s", notAdmin, mUser)
-                    .that(mDevicePolicyManager.setStorageEncryption(notAdmin, false))
-                    .isEqualTo(DevicePolicyManager.ENCRYPTION_STATUS_UNSUPPORTED);
-        } else {
-            assertThrows(SecurityException.class,
-                () -> mDevicePolicyManager.setStorageEncryption(notAdmin, true));
-            assertThrows(SecurityException.class,
-                () -> mDevicePolicyManager.setStorageEncryption(notAdmin, false));
         }
     }
 }

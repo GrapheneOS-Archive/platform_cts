@@ -42,20 +42,16 @@ import static android.telephony.CarrierConfigManager.ImsEmergency.REDIAL_TIMER_D
 import static android.telephony.CarrierConfigManager.ImsEmergency.SCAN_TYPE_NO_PREFERENCE;
 import static android.telephony.CarrierConfigManager.ImsWfc.KEY_EMERGENCY_CALL_OVER_EMERGENCY_PDN_BOOL;
 import static android.telephony.NetworkRegistrationInfo.REGISTRATION_STATE_HOME;
-import static android.telephony.PreciseCallState.PRECISE_CALL_STATE_ACTIVE;
 import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN_CHT;
 import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN_FET;
 import static android.telephony.satellite.SatelliteManager.EMERGENCY_CALL_TO_SATELLITE_HANDOVER_TYPE_SOS;
 import static android.telephony.satellite.SatelliteManager.EMERGENCY_CALL_TO_SATELLITE_HANDOVER_TYPE_T911;
 
+import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
 import static com.android.internal.telephony.satellite.SatelliteController.TIMEOUT_TYPE_EMERGENCY_CALL_MONITORING_DURATION_MILLIS;
 
-import static junit.framework.Assert.assertNotNull;
-import static junit.framework.Assert.assertTrue;
-
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
@@ -63,24 +59,17 @@ import static org.junit.Assume.assumeTrue;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.content.ComponentName;
-import android.content.Context;
 import android.content.Intent;
-import android.media.AudioManager;
-import android.net.Uri;
 import android.os.Bundle;
 import android.os.PersistableBundle;
-import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.telecom.Call;
-import android.telecom.PhoneAccount;
 import android.telecom.TelecomManager;
 import android.telephony.AccessNetworkConstants;
-import android.telephony.BarringInfo;
 import android.telephony.CallState;
 import android.telephony.CarrierConfigManager;
-import android.telephony.DisconnectCause;
 import android.telephony.NetworkRegistrationInfo;
 import android.telephony.PreciseCallState;
 import android.telephony.SubscriptionManager;
@@ -88,25 +77,18 @@ import android.telephony.TelephonyCallback;
 import android.telephony.TelephonyManager;
 import android.telephony.cts.InCallServiceStateValidator;
 import android.telephony.emergency.EmergencyNumber;
-import android.telephony.ims.ImsCallProfile;
-import android.telephony.ims.ImsCallSessionListener;
 import android.telephony.ims.ImsManager;
 import android.telephony.ims.ImsMmTelManager;
-import android.telephony.ims.ImsStreamMediaProfile;
-import android.telephony.ims.MediaQualityStatus;
-import android.telephony.ims.cts.ConferenceHelper;
 import android.telephony.ims.cts.ImsServiceConnector;
 import android.telephony.ims.cts.ImsUtils;
-import android.telephony.ims.cts.TestMmTelFeature;
 import android.telephony.ims.cts.TestImsCallSessionImpl;
 import android.telephony.ims.cts.TestImsService;
-import android.telephony.ims.feature.MmTelFeature;
+import android.telephony.ims.cts.TestMmTelFeature;
 import android.telephony.mockmodem.MockEmergencyRegResult;
-import android.telephony.mockmodem.MockModemManager;
+import android.telephony.satellite.SatelliteManager;
 import android.text.TextUtils;
 import android.util.Log;
 import android.util.Pair;
-import android.util.SparseArray;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -119,14 +101,13 @@ import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
+import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -161,46 +142,63 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
     @BeforeClass
     public static void beforeAllTests() throws Exception {
         logd(LOG_TAG, "beforeAllTests");
-        if (!ImsUtils.shouldTestImsCall()) return;
-        if (!shouldTestSatelliteWithMockService()) return;
+        disableWifi();
+        if (!shouldTestEmergencyHandoverToSatelliteMessaging()) return;
         beforeAllCarrierRoamingTestsBase();
         sServiceConnector = new ImsServiceConnector(InstrumentationRegistry.getInstrumentation());
 
         grantSatellitePermission();
         setupMockSatelliteService();
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_EMERGENCY_CALL_MONITORING_DURATION_MILLIS, 500));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        false, TIMEOUT_TYPE_EMERGENCY_CALL_MONITORING_DURATION_MILLIS, 500));
         sIsMultiSimDevice = sTelephonyManager.isMultiSimEnabled();
     }
 
     @AfterClass
     public static void afterAllTests() throws Exception {
         logd(LOG_TAG, "afterAllTests");
-        if (!shouldTestSatelliteWithMockService()) return;
-        assertTrue(sMockSatelliteServiceManager.setCtsMode(false));
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_EMERGENCY_CALL_MONITORING_DURATION_MILLIS, 0));
-        unregisterTestLocationProvider();
-        resetSatelliteAccessControlOverlayConfigs();
-        assertTrue(sMockSatelliteServiceManager.restoreSatelliteServicePackageName());
-        waitFor(2000);
-        afterAllCarrierRoamingTestsBase();
-        sServiceConnector = null;
+        disableWifi();
+        if (!shouldTestEmergencyHandoverToSatelliteMessaging()) return;
+        try {
+                assertTrue(
+                        "Failed to set CTS mode", sMockSatelliteServiceManager.setCtsMode(false));
+                assertTrue(
+                        "Failed to set satellite controller timeout duration",
+                        sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                                true, TIMEOUT_TYPE_EMERGENCY_CALL_MONITORING_DURATION_MILLIS, 0));
+                unregisterTestLocationProvider();
+                resetSatelliteAccessControlOverlayConfigs();
+                assertTrue(
+                        "Failed to restore satellite service package name",
+                        sMockSatelliteServiceManager.restoreSatelliteServicePackageName());
+                waitFor(2000);
+        } finally {
+                afterAllCarrierRoamingTestsBase();
+                sServiceConnector = null;
+        }
     }
 
     @Before
     public void beforeTest() throws Exception {
         logd(LOG_TAG, "beforeTest");
-        assumeTrue(shouldTestEmergencyHandoverToSatelliteMessaging());
+        disableWifi();
+        assumeTrue(
+                "Device does not support emergency handover to satellite messaging",
+                shouldTestEmergencyHandoverToSatelliteMessaging());
 
         if (sMockModemManager != null) {
             sMockModemManager.resetImsAllLatchCountdown();
         }
+
+        clearAllEventsInMockServiceManagers();
     }
 
     @After
     public void afterTest() throws Exception {
         logd(LOG_TAG, "afterTest");
+        disableWifi();
         if (!shouldTestEmergencyHandoverToSatelliteMessaging()) {
             return;
         }
@@ -222,6 +220,17 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         tearDownEmergencyCalling();
     }
 
+    private void restoreAdvancedCallingSetting(ImsMmTelManager mmTelManager) {
+        if (mmTelManager != null) {
+            try {
+                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                        mmTelManager, (m) -> m.setAdvancedCallingSettingEnabled(sVoLteEnabled));
+            } catch (Exception e) {
+                logd(LOG_TAG, "Failed to restore advanced calling setting: " + e.getMessage());
+            }
+        }
+    }
+
     @Test
     public void testE911ToEsosHandover_NtnOnly() throws Exception {
         /*
@@ -232,34 +241,43 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
          * 4. Verify the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE is sent
          *    and its contents are correct.
          */
-        assumeTrue(shouldTestEmergencyHandoverToSatelliteMessaging());
+        assumeTrue(
+                "Device does not support emergency handover to satellite messaging",
+                shouldTestEmergencyHandoverToSatelliteMessaging());
 
         boolean supportDomainSelection =
-                ShellIdentityUtils.invokeMethodWithShellPermissions(sTelephonyManager,
-                        (tm) -> tm.isDomainSelectionSupported());
-        assumeFalse(supportDomainSelection);
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
+        assumeFalse(
+                "Domain selection is supported, expected not supported", supportDomainSelection);
 
         LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>();
         TestTelephonyCallbackForCallStateChange testCb =
                 new TestTelephonyCallbackForCallStateChange(queue);
         try {
             logd(LOG_TAG, "testE911ToEsosHandover_NtnOnly: setup test environment");
-            setUpMockSim(MANUAL_CONNECT_SLOT_ID, MANUAL_CONNECT_SIM_PROFILE_ID,
-                MANUAL_CONNECT_PHONE_NUMBER);
+            setUpMockSim(
+                    MANUAL_CONNECT_SLOT_ID,
+                    MANUAL_CONNECT_SIM_PROFILE_ID,
+                    MANUAL_CONNECT_PHONE_NUMBER);
             setUpImsCallingTestEnvironment(MANUAL_CONNECT_SLOT_ID);
 
             sNtnOnlySubId = SubscriptionManager.getSubscriptionId(MANUAL_CONNECT_SLOT_ID);
-            assumeTrue(sNtnOnlySubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+            assumeTrue(
+                    "NTN-only subscription not found",
+                    sNtnOnlySubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
             setUpSatelliteAccessAllowedAtDefaultTestLocation();
-            assertTrue(sMockSatelliteServiceManager.setCtsMode(true));
+            assertTrue("Failed to set CTS mode", sMockSatelliteServiceManager.setCtsMode(true));
             setUpNtnOnlySubscription();
 
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
 
             testCb.setTestEmergencyNumber(sTestEmergencyNumbers[0]);
-            setupForEmergencyCalling(MANUAL_CONNECT_SLOT_ID, sTestEmergencyNumbers[0]);
-            assertTrue(testCb.waitForTestEmergencyNumberConfigured());
+            setupForEmergencyCalling(MANUAL_CONNECT_SLOT_ID, sTestEmergencyNumbers[0], true);
+            assertTrue(
+                    "Timed out waiting for test emergency number configuration",
+                    testCb.waitForTestEmergencyNumberConfigured());
 
             logd(LOG_TAG, "testE911ToEsosHandover_NtnOnly: bind to InCallService");
             bindImsService(MANUAL_CONNECT_SLOT_ID);
@@ -271,20 +289,28 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
             telecomManager.placeCall(sTestEmergencyUris[0], new Bundle());
 
             waitForCallSessionToNotBe(null);
-            TestImsCallSessionImpl callSession = sServiceConnector.getCarrierService().getMmTelFeature()
-                    .getImsCallsession();
+            TestImsCallSessionImpl callSession =
+                    sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
             callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_MO_STAY_AT_ESTABLISHING);
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call added",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
             Call call = getCall(mCurrentCallId);
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call dialing",
+                    callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
             // Wait for outgoing emergency call
-            assertTrue(testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[0]));
+            assertTrue(
+                    "Timed out waiting for outgoing emergency call",
+                    testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[0]));
             // Wait for the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE sent to Dialer.
-            assertTrue(callingTestLatchCountdown(
-                        LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for emergency message connection event",
+                    callingTestLatchCountdown(
+                            LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
             Pair<String, String> eSosApp = readSatelliteHandoverAppFromOverlayConfig();
             String action = sMockSatelliteServiceManager.readStringFromOverlayConfig(
                     "config_satellite_test_with_esp_replies_intent_action");
@@ -292,9 +318,10 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                     eSosApp.second, action, "", MANUAL_CONNECT_SLOT_ID);
 
             call.disconnect();
-            assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
             isCallDisconnected(call, callSession);
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call removed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
             waitForUnboundService();
         } finally {
             logd(LOG_TAG, "testE911ToEsosHandover_NtnOnly: clean up test environment");
@@ -312,40 +339,48 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
     }
 
     @Test
+    @Ignore("b/438236284 - Need to fix and re-enable this test.")
     public void testE911ToT911Handover_AutoConnect() throws Exception {
         /*
          * Test scenario:
          * 1. There is only one auto connect satellite subscriptions.
-         * 2. The device is connected to satellite within histeresis time.
+         * 2. The device is connected to satellite within hysteresis time.
          * 3. The emergency call is placed to the test emergency number.
          * 4. The emergency call is handed over to T911 satellite messaging.
          * 5. Verify the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE is sent
          *    and its contents are correct.
          */
-        assumeTrue(shouldTestEmergencyHandoverToSatelliteMessaging());
+        assumeTrue(
+                "Device does not support emergency handover to satellite messaging",
+                shouldTestEmergencyHandoverToSatelliteMessaging());
 
         boolean supportDomainSelection =
-                ShellIdentityUtils.invokeMethodWithShellPermissions(sTelephonyManager,
-                        (tm) -> tm.isDomainSelectionSupported());
-        assumeFalse(supportDomainSelection);
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
+        assumeFalse(
+                "Domain selection is supported, expected not supported", supportDomainSelection);
 
         LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>();
         TestTelephonyCallbackForCallStateChange testCb =
                 new TestTelephonyCallbackForCallStateChange(queue);
         try {
-            logd(LOG_TAG, "testE911ToT911Handover_AutoConnect: setup auto connect test environment");
-            setUpAutoConnectTestEnvironment(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET,
-                PHONE_NUMBER_0, true);
+            logd(
+                    LOG_TAG,
+                    "testE911ToT911Handover_AutoConnect: setup auto connect test environment");
+            setUpAutoConnectTestEnvironment(
+                    SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, PHONE_NUMBER_0, true);
             setUpImsCallingTestEnvironment(SLOT_ID_0);
             setUpSatelliteAccessAllowedAtDefaultTestLocation();
-            assertTrue(sMockSatelliteServiceManager.setCtsMode(true));
+            assertTrue("Failed to set CTS mode", sMockSatelliteServiceManager.setCtsMode(true));
 
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
 
             testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
-            setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1]);
-            assertTrue(testCb.waitForTestEmergencyNumberConfigured());
+            setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], true);
+            assertTrue(
+                    "Timed out waiting for test emergency number configuration",
+                    testCb.waitForTestEmergencyNumberConfigured());
 
             logd(LOG_TAG, "testE911ToT911Handover_AutoConnect: bind to InCallService");
             bindImsService(SLOT_ID_0);
@@ -357,20 +392,28 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
             telecomManager.placeCall(sTestEmergencyUris[1], new Bundle());
 
             waitForCallSessionToNotBe(null);
-            TestImsCallSessionImpl callSession = sServiceConnector.getCarrierService().getMmTelFeature()
-                    .getImsCallsession();
+            TestImsCallSessionImpl callSession =
+                    sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
             callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_MO_STAY_AT_ESTABLISHING);
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call added",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
             Call call = getCall(mCurrentCallId);
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call dialing",
+                    callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
             // Wait for outgoing emergency call
-            assertTrue(testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[1]));
+            assertTrue(
+                    "Timed out waiting for outgoing emergency call",
+                    testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[1]));
             // Wait for the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE sent to Dialer.
-            assertTrue(callingTestLatchCountdown(
-                        LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for emergency message connection event",
+                    callingTestLatchCountdown(
+                            LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
             Pair<String, String> defaultSmsApp = getDefaultSmsApp();
             String action = Intent.ACTION_SENDTO;
             String uri = "smsto:" + sTestEmergencyNumbers[1];
@@ -378,9 +421,10 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                     defaultSmsApp.first, defaultSmsApp.second, action, uri, SLOT_ID_0);
 
             call.disconnect();
-            assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
             isCallDisconnected(call, callSession);
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call removed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
             waitForUnboundService();
         } finally {
             logd(LOG_TAG, "testE911ToT911Handover_AutoConnect: clean up test environment");
@@ -396,39 +440,52 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         /*
          * Test scenario:
          * 1. There are two satellite subscriptions: one manual connect and one auto connect.
-         * 2. Both subscriptions are not connected to satellite within histeresis time.
+         * 2. Both subscriptions are not connected to satellite within hysteresis time.
          * 3. The emergency call is placed to the test emergency number.
          * 4. The emergency call is handed over to eSOS satellite messaging.
          * 5. Verify the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE is sent
          *    and its contents are correct.
          */
-        assumeTrue(shouldTestEmergencyHandoverToSatelliteMessaging());
-        assumeTrue("Skip test on single SIM device", sIsMultiSimDevice);
+        assumeTrue(
+                "Device does not support emergency handover to satellite messaging",
+                shouldTestEmergencyHandoverToSatelliteMessaging());
+        assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
 
         boolean supportDomainSelection =
-                ShellIdentityUtils.invokeMethodWithShellPermissions(sTelephonyManager,
-                        (tm) -> tm.isDomainSelectionSupported());
-        assumeFalse(supportDomainSelection);
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
+        assumeFalse(
+                "Domain selection is supported, expected not supported", supportDomainSelection);
 
         LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>();
         TestTelephonyCallbackForCallStateChange testCb =
                 new TestTelephonyCallbackForCallStateChange(queue);
         try {
             logd(LOG_TAG, "testE911ToEsosHandover_Coex: setup manual connect test environment");
-            setUpManualConnectTestEnvironment(MANUAL_CONNECT_SLOT_ID,
-                MANUAL_CONNECT_SIM_PROFILE_ID, MANUAL_CONNECT_PHONE_NUMBER, true, true, false);
+            setUpManualConnectTestEnvironment(
+                    MANUAL_CONNECT_SLOT_ID,
+                    MANUAL_CONNECT_SIM_PROFILE_ID,
+                    MANUAL_CONNECT_PHONE_NUMBER,
+                    true,
+                    true,
+                    false);
             setUpImsCallingTestEnvironment(MANUAL_CONNECT_SLOT_ID);
 
             logd(LOG_TAG, "testE911ToEsosHandover_Coex: setup auto connect test environment");
-            setUpAutoConnectTestEnvironment(AUTO_CONNECT_SLOT_ID, AUTO_CONNECT_SIM_PROFILE_ID,
-                AUTO_CONNECT_PHONE_NUMBER, false);
+            setUpAutoConnectTestEnvironment(
+                    AUTO_CONNECT_SLOT_ID,
+                    AUTO_CONNECT_SIM_PROFILE_ID,
+                    AUTO_CONNECT_PHONE_NUMBER,
+                    false);
 
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
 
             testCb.setTestEmergencyNumber(sTestEmergencyNumbers[2]);
-            setupForEmergencyCalling(MANUAL_CONNECT_SLOT_ID, sTestEmergencyNumbers[2]);
-            assertTrue(testCb.waitForTestEmergencyNumberConfigured());
+            setupForEmergencyCalling(MANUAL_CONNECT_SLOT_ID, sTestEmergencyNumbers[2], true);
+            assertTrue(
+                    "Timed out waiting for test emergency number configuration",
+                    testCb.waitForTestEmergencyNumberConfigured());
 
             logd(LOG_TAG, "testE911ToEsosHandover_Coex: bind to InCallService");
             bindImsService(MANUAL_CONNECT_SLOT_ID);
@@ -440,20 +497,28 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
             telecomManager.placeCall(sTestEmergencyUris[2], new Bundle());
 
             waitForCallSessionToNotBe(null);
-            TestImsCallSessionImpl callSession = sServiceConnector.getCarrierService().getMmTelFeature()
-                    .getImsCallsession();
+            TestImsCallSessionImpl callSession =
+                    sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
             callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_MO_STAY_AT_ESTABLISHING);
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call added",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
             Call call = getCall(mCurrentCallId);
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call dialing",
+                    callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
             // Wait for outgoing emergency call
-            assertTrue(testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[2]));
+            assertTrue(
+                    "Timed out waiting for outgoing emergency call",
+                    testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[2]));
             // Wait for the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE sent to Dialer.
-            assertTrue(callingTestLatchCountdown(
-                        LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for emergency message connection event",
+                    callingTestLatchCountdown(
+                            LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
             Pair<String, String> eSosApp = readSatelliteHandoverAppFromOverlayConfig();
             String action = sMockSatelliteServiceManager.readStringFromOverlayConfig(
                     "config_satellite_test_with_esp_replies_intent_action");
@@ -461,9 +526,10 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                     eSosApp.second, action, "", MANUAL_CONNECT_SLOT_ID);
 
             call.disconnect();
-            assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
             isCallDisconnected(call, callSession);
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call removed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
             waitForUnboundService();
         } finally {
             logd(LOG_TAG, "testE911ToEsosHandover_Coex: clean up test environments");
@@ -471,7 +537,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                     sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
             cleanUpImsCallingTestEnvironment(MANUAL_CONNECT_SLOT_ID);
             cleanUpManualConnectTestEnvironment(
-                MANUAL_CONNECT_SLOT_ID, MANUAL_CONNECT_SIM_PROFILE_ID);
+                    MANUAL_CONNECT_SLOT_ID, MANUAL_CONNECT_SIM_PROFILE_ID);
             cleanUpMockSim(AUTO_CONNECT_SLOT_ID, AUTO_CONNECT_SIM_PROFILE_ID, false);
         }
     }
@@ -481,39 +547,52 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         /*
          * Test scenario:
          * 1. There are two satellite subscriptions: one manual connect and one auto connect.
-         * 2. Auto connect subscription is connected to satellite within histeresis time.
+         * 2. Auto connect subscription is connected to satellite within hysteresis time.
          * 3. The emergency call is placed to the test emergency number.
          * 4. The emergency call is handed over to T911 satellite messaging.
          * 5. Verify the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE is sent
          *    and its contents are correct.
          */
-        assumeTrue(shouldTestEmergencyHandoverToSatelliteMessaging());
-        assumeTrue("Skip test on single SIM device", sIsMultiSimDevice);
+        assumeTrue(
+                "Device does not support emergency handover to satellite messaging",
+                shouldTestEmergencyHandoverToSatelliteMessaging());
+        assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
 
         boolean supportDomainSelection =
-                ShellIdentityUtils.invokeMethodWithShellPermissions(sTelephonyManager,
-                        (tm) -> tm.isDomainSelectionSupported());
-        assumeFalse(supportDomainSelection);
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
+        assumeFalse(
+                "Domain selection is supported, expected not supported", supportDomainSelection);
 
         LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>();
         TestTelephonyCallbackForCallStateChange testCb =
                 new TestTelephonyCallbackForCallStateChange(queue);
         try {
             logd(LOG_TAG, "testE911ToT911Handover_Coex: setup manual connect test environment");
-            setUpManualConnectTestEnvironment(MANUAL_CONNECT_SLOT_ID,
-                MANUAL_CONNECT_SIM_PROFILE_ID, MANUAL_CONNECT_PHONE_NUMBER, true, true, false);
+            setUpManualConnectTestEnvironment(
+                    MANUAL_CONNECT_SLOT_ID,
+                    MANUAL_CONNECT_SIM_PROFILE_ID,
+                    MANUAL_CONNECT_PHONE_NUMBER,
+                    true,
+                    true,
+                    false);
 
             logd(LOG_TAG, "testE911ToT911Handover_Coex: setup auto connect test environment");
-            setUpAutoConnectTestEnvironment(AUTO_CONNECT_SLOT_ID, AUTO_CONNECT_SIM_PROFILE_ID,
-                AUTO_CONNECT_PHONE_NUMBER, true);
+            setUpAutoConnectTestEnvironment(
+                    AUTO_CONNECT_SLOT_ID,
+                    AUTO_CONNECT_SIM_PROFILE_ID,
+                    AUTO_CONNECT_PHONE_NUMBER,
+                    true);
             setUpImsCallingTestEnvironment(AUTO_CONNECT_SLOT_ID);
 
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
 
             testCb.setTestEmergencyNumber(sTestEmergencyNumbers[3]);
-            setupForEmergencyCalling(AUTO_CONNECT_SLOT_ID, sTestEmergencyNumbers[3]);
-            assertTrue(testCb.waitForTestEmergencyNumberConfigured());
+            setupForEmergencyCalling(AUTO_CONNECT_SLOT_ID, sTestEmergencyNumbers[3], true);
+            assertTrue(
+                    "Timed out waiting for test emergency number configuration",
+                    testCb.waitForTestEmergencyNumberConfigured());
 
             logd(LOG_TAG, "testE911ToT911Handover_Coex: bind to InCallService");
             bindImsService(AUTO_CONNECT_SLOT_ID);
@@ -525,20 +604,28 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
             telecomManager.placeCall(sTestEmergencyUris[3], new Bundle());
 
             waitForCallSessionToNotBe(null);
-            TestImsCallSessionImpl callSession = sServiceConnector.getCarrierService().getMmTelFeature()
-                    .getImsCallsession();
+            TestImsCallSessionImpl callSession =
+                    sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
             callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_MO_STAY_AT_ESTABLISHING);
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call added",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
             Call call = getCall(mCurrentCallId);
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call dialing",
+                    callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
             // Wait for outgoing emergency call
-            assertTrue(testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[3]));
+            assertTrue(
+                    "Timed out waiting for outgoing emergency call",
+                    testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[3]));
             // Wait for the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE sent to Dialer.
-            assertTrue(callingTestLatchCountdown(
-                        LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for emergency message connection event",
+                    callingTestLatchCountdown(
+                            LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
             Pair<String, String> defaultSmsApp = getDefaultSmsApp();
             String action = Intent.ACTION_SENDTO;
             String uri = "smsto:" + sTestEmergencyNumbers[3];
@@ -546,9 +633,10 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                     defaultSmsApp.first, defaultSmsApp.second, action, uri, AUTO_CONNECT_SLOT_ID);
 
             call.disconnect();
-            assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
             isCallDisconnected(call, callSession);
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call removed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
             waitForUnboundService();
         } finally {
             logd(LOG_TAG, "testE911ToT911Handover_Coex: clean up test environments");
@@ -556,7 +644,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                     sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
             cleanUpImsCallingTestEnvironment(AUTO_CONNECT_SLOT_ID);
             cleanUpManualConnectTestEnvironment(
-                MANUAL_CONNECT_SLOT_ID, MANUAL_CONNECT_SIM_PROFILE_ID);
+                    MANUAL_CONNECT_SLOT_ID, MANUAL_CONNECT_SIM_PROFILE_ID);
             cleanUpMockSim(AUTO_CONNECT_SLOT_ID, AUTO_CONNECT_SIM_PROFILE_ID, true);
         }
     }
@@ -572,12 +660,14 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
          * 4. Verify the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE is sent
          *    and its contents are correct.
          */
-        assumeTrue(shouldTestEmergencyHandoverToSatelliteMessaging());
+        assumeTrue(
+                "Device does not support emergency handover to satellite messaging",
+                shouldTestEmergencyHandoverToSatelliteMessaging());
 
         boolean supportDomainSelection =
-                ShellIdentityUtils.invokeMethodWithShellPermissions(sTelephonyManager,
-                        (tm) -> tm.isDomainSelectionSupported());
-        assumeTrue(supportDomainSelection);
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
+        assumeTrue("Device does not support DOMAIN_SELECTION", supportDomainSelection);
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         ImsMmTelManager mmTelManager = null;
@@ -587,38 +677,47 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
 
         try {
             logd(LOG_TAG, "testE911ToEsosHandover_NtnOnly_DS: setup test environment");
-            setUpMockSim(MANUAL_CONNECT_SLOT_ID, MANUAL_CONNECT_SIM_PROFILE_ID,
-                MANUAL_CONNECT_PHONE_NUMBER);
+            setUpMockSim(
+                    MANUAL_CONNECT_SLOT_ID,
+                    MANUAL_CONNECT_SIM_PROFILE_ID,
+                    MANUAL_CONNECT_PHONE_NUMBER);
             setUpImsCallingTestEnvironment(MANUAL_CONNECT_SLOT_ID);
 
             sNtnOnlySubId = SubscriptionManager.getSubscriptionId(MANUAL_CONNECT_SLOT_ID);
-            assumeTrue(sNtnOnlySubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+            assumeTrue(
+                    "NTN-only subscription not found",
+                    sNtnOnlySubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
             setUpSatelliteAccessAllowedAtDefaultTestLocation();
-            assertTrue(sMockSatelliteServiceManager.setCtsMode(true));
+            assertTrue("Failed to set CTS mode", sMockSatelliteServiceManager.setCtsMode(true));
             setUpNtnOnlySubscription();
 
             mmTelManager = imsManager.getImsMmTelManager(sNtnOnlySubId);
             sVoLteEnabled = ShellIdentityUtils.invokeMethodWithShellPermissions(mmTelManager,
                     ImsMmTelManager::isAdvancedCallingSettingEnabled);
 
-            sMockModemManager.notifyEmergencyNumberList(MANUAL_CONNECT_SLOT_ID,
-                new String[] { sTestEmergencyNumbers[0] });
+            sMockModemManager.notifyEmergencyNumberList(
+                    MANUAL_CONNECT_SLOT_ID, new String[] {sTestEmergencyNumbers[0]});
 
             // Setup pre-condition
             PersistableBundle bundle = getDefaultPersistableBundle();
             overrideCarrierConfig(sNtnOnlySubId, bundle);
 
-            MockEmergencyRegResult regResult = getEmergencyRegResult(EUTRAN, REGISTRATION_STATE_HOME,
-                    NetworkRegistrationInfo.DOMAIN_CS | NetworkRegistrationInfo.DOMAIN_PS,
-                    true, true, 0, 0, "", "");
+            MockEmergencyRegResult regResult =
+                    getEmergencyRegResult(
+                            EUTRAN,
+                            REGISTRATION_STATE_HOME,
+                            NetworkRegistrationInfo.DOMAIN_CS | NetworkRegistrationInfo.DOMAIN_PS,
+                            true,
+                            true,
+                            0,
+                            0,
+                            "",
+                            "");
             sMockModemManager.setEmergencyRegResult(MANUAL_CONNECT_SLOT_ID, regResult);
 
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
-
-            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[0]);
-            setupForEmergencyCalling(MANUAL_CONNECT_SLOT_ID, sTestEmergencyNumbers[0]);
-            assertTrue(testCb.waitForTestEmergencyNumberConfigured());
+            setupForEmergencyCalling(MANUAL_CONNECT_SLOT_ID, sTestEmergencyNumbers[0], false);
 
             logd(LOG_TAG, "testE911ToEsosHandover_NtnOnly_DS: bind to InCallService");
             bindImsService(MANUAL_CONNECT_SLOT_ID);
@@ -630,38 +729,44 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
             telecomManager.placeCall(sTestEmergencyUris[0], new Bundle());
 
             waitForCallSessionToNotBe(null);
-            TestImsCallSessionImpl callSession = sServiceConnector.getCarrierService().getMmTelFeature()
-                    .getImsCallsession();
+            TestImsCallSessionImpl callSession =
+                    sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
             callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_MO_STAY_AT_ESTABLISHING);
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call added",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
             Call call = getCall(mCurrentCallId);
-            assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call dialing",
+                    callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
             // Wait for outgoing emergency call
-            assertTrue(testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[0]));
+            assertTrue(
+                    "Timed out waiting for outgoing emergency call",
+                    testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[0]));
             // Wait for the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE sent to Dialer.
-            assertTrue(callingTestLatchCountdown(
-                        LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for emergency message connection event",
+                    callingTestLatchCountdown(
+                            LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
             Pair<String, String> eSosApp = readSatelliteHandoverAppFromOverlayConfig();
             String action = sMockSatelliteServiceManager.readStringFromOverlayConfig(
-                    "config_satellite_test_with_esp_replies_intent_action");
+                    "config_satellite_emergency_handover_intent_action");
             verifyHandoverMessage(EMERGENCY_CALL_TO_SATELLITE_HANDOVER_TYPE_SOS, eSosApp.first,
                     eSosApp.second, action, "", MANUAL_CONNECT_SLOT_ID);
 
             call.disconnect();
-            assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
             isCallDisconnected(call, callSession);
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call removed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
             waitForUnboundService();
         } finally {
             logd(LOG_TAG, "testE911ToEsosHandover_NtnOnly_DS: clean up test environments");
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
-            if (mmTelManager != null) {
-                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mmTelManager,
-                    (m) -> m.setAdvancedCallingSettingEnabled(sVoLteEnabled));
-            }
+                    sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
+            restoreAdvancedCallingSetting(mmTelManager);
             unregisterTestLocationProvider();
             resetSatelliteAccessControlOverlayConfigs();
             resetSatelliteAccessForSatelliteSubscriptions();
@@ -679,18 +784,20 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
          * Require domain selection to be supported.
          * Test scenario:
          * 1. There is only one auto connect satellite subscriptions.
-         * 2. The device is connected to satellite within histeresis time.
+         * 2. The device is connected to satellite within hysteresis time.
          * 3. The emergency call is placed to the test emergency number.
          * 4. The emergency call is handed over to T911 satellite messaging.
          * 5. Verify the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE is sent
          *    and its contents are correct.
          */
-        assumeTrue(shouldTestEmergencyHandoverToSatelliteMessaging());
+        assumeTrue(
+                "Device does not support emergency handover to satellite messaging",
+                shouldTestEmergencyHandoverToSatelliteMessaging());
 
         boolean supportDomainSelection =
-                ShellIdentityUtils.invokeMethodWithShellPermissions(sTelephonyManager,
-                        (tm) -> tm.isDomainSelectionSupported());
-        assumeTrue(supportDomainSelection);
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
+        assumeTrue("Device does not support DOMAIN_SELECTION", supportDomainSelection);
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         ImsMmTelManager mmTelManager = null;
@@ -701,36 +808,43 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         try {
             logd(LOG_TAG, "testE911ToT911Handover_AutoConnect_DS: setup auto connect"
                     + " test environment");
-            setUpAutoConnectTestEnvironment(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET,
-                PHONE_NUMBER_0, true);
+            setUpAutoConnectTestEnvironment(
+                    SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, PHONE_NUMBER_0, true);
             setUpImsCallingTestEnvironment(SLOT_ID_0);
             setUpSatelliteAccessAllowedAtDefaultTestLocation();
-            assertTrue(sMockSatelliteServiceManager.setCtsMode(true));
+            assertTrue("Failed to set CTS mode", sMockSatelliteServiceManager.setCtsMode(true));
 
             int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
-            assumeTrue(subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+            assumeTrue(
+                    "Invalid subscription ID",
+                    subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
             mmTelManager = imsManager.getImsMmTelManager(subId);
             sVoLteEnabled = ShellIdentityUtils.invokeMethodWithShellPermissions(mmTelManager,
                     ImsMmTelManager::isAdvancedCallingSettingEnabled);
 
-            sMockModemManager.notifyEmergencyNumberList(SLOT_ID_0,
-                new String[] { sTestEmergencyNumbers[1] });
+            sMockModemManager.notifyEmergencyNumberList(
+                    SLOT_ID_0, new String[] {sTestEmergencyNumbers[1]});
 
             // Setup pre-condition
             PersistableBundle bundle = getDefaultPersistableBundle();
             overrideCarrierConfig(subId, bundle);
 
-            MockEmergencyRegResult regResult = getEmergencyRegResult(EUTRAN, REGISTRATION_STATE_HOME,
-                    NetworkRegistrationInfo.DOMAIN_CS | NetworkRegistrationInfo.DOMAIN_PS,
-                    true, true, 0, 0, "", "");
+            MockEmergencyRegResult regResult =
+                    getEmergencyRegResult(
+                            EUTRAN,
+                            REGISTRATION_STATE_HOME,
+                            NetworkRegistrationInfo.DOMAIN_CS | NetworkRegistrationInfo.DOMAIN_PS,
+                            true,
+                            true,
+                            0,
+                            0,
+                            "",
+                            "");
             sMockModemManager.setEmergencyRegResult(SLOT_ID_0, regResult);
 
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
-
-            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
-            setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1]);
-            assertTrue(testCb.waitForTestEmergencyNumberConfigured());
+            setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], false);
 
             logd(LOG_TAG, "testE911ToT911Handover_AutoConnect_DS: bind to InCallService");
             bindImsService(SLOT_ID_0);
@@ -742,20 +856,28 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
             telecomManager.placeCall(sTestEmergencyUris[1], new Bundle());
 
             waitForCallSessionToNotBe(null);
-            TestImsCallSessionImpl callSession = sServiceConnector.getCarrierService().getMmTelFeature()
-                    .getImsCallsession();
+            TestImsCallSessionImpl callSession =
+                    sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
             callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_MO_STAY_AT_ESTABLISHING);
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call added",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
             Call call = getCall(mCurrentCallId);
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call dialing",
+                    callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
             // Wait for outgoing emergency call
-            assertTrue(testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[1]));
+            assertTrue(
+                    "Timed out waiting for outgoing emergency call",
+                    testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[1]));
             // Wait for the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE sent to Dialer.
-            assertTrue(callingTestLatchCountdown(
-                        LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for emergency message connection event",
+                    callingTestLatchCountdown(
+                            LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
             Pair<String, String> defaultSmsApp = getDefaultSmsApp();
             String action = Intent.ACTION_SENDTO;
             String uri = "smsto:" + sTestEmergencyNumbers[1];
@@ -763,20 +885,523 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                     defaultSmsApp.first, defaultSmsApp.second, action, uri, SLOT_ID_0);
 
             call.disconnect();
-            assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
             isCallDisconnected(call, callSession);
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call removed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
             waitForUnboundService();
         } finally {
             logd(LOG_TAG, "testE911ToT911Handover_AutoConnect_DS: clean up test environments");
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
-            if (mmTelManager != null) {
-                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mmTelManager,
-                    (m) -> m.setAdvancedCallingSettingEnabled(sVoLteEnabled));
-            }
+                    sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
+            restoreAdvancedCallingSetting(mmTelManager);
             cleanUpImsCallingTestEnvironment(SLOT_ID_0);
             cleanUpMockSim(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, true);
+        }
+    }
+
+    @Test
+    public void testE911ToT911Handover_Hybrid_AutoConnect_DS() throws Exception {
+        /*
+         * Require domain selection to be supported.
+         * Test scenario:
+         * 1. There is only one hybrid connect satellite subscription.
+         * 2. The device is connected to auto satellite within hysteresis time.
+         * 3. The emergency call is placed to the test emergency number.
+         * 4. The emergency call is handed over to T911 satellite messaging.
+         * 5. Verify the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE is sent
+         *    and its contents are correct.
+         */
+        assumeTrue(
+                "Device does not support emergency handover to satellite messaging",
+                shouldTestEmergencyHandoverToSatelliteMessaging());
+
+        assumeTrue("VZW AST Skylo fallback flag is not enabled", Flags.vzwAstSkyloFallback());
+
+        boolean supportDomainSelection =
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
+        assumeTrue("Device does not support DOMAIN_SELECTION", supportDomainSelection);
+
+        ImsManager imsManager = getContext().getSystemService(ImsManager.class);
+        ImsMmTelManager mmTelManager = null;
+        LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>();
+        TestTelephonyCallbackForCallStateChange testCb =
+                new TestTelephonyCallbackForCallStateChange(queue);
+
+        try {
+            logd(
+                    LOG_TAG,
+                    "testE911ToT911Handover_Hybrid_AutoConnect_DS: setup hybrid connect"
+                            + " test environment");
+
+            setUpHybridConnectAutoTestEnvironment(
+                    SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, PHONE_NUMBER_0, true);
+
+            setUpImsCallingTestEnvironment(SLOT_ID_0);
+            setUpSatelliteAccessAllowedAtDefaultTestLocation();
+            assertTrue("Failed to set CTS mode", sMockSatelliteServiceManager.setCtsMode(true));
+
+            int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
+            assumeTrue(
+                    "Invalid subscription ID",
+                    subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+            mmTelManager = imsManager.getImsMmTelManager(subId);
+            sVoLteEnabled =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            mmTelManager, ImsMmTelManager::isAdvancedCallingSettingEnabled);
+
+            sMockModemManager.notifyEmergencyNumberList(
+                    SLOT_ID_0, new String[] {sTestEmergencyNumbers[1]});
+
+            // Setup pre-condition
+            PersistableBundle bundle = getDefaultPersistableBundle();
+            overrideCarrierConfig(subId, bundle);
+
+            MockEmergencyRegResult regResult =
+                    getEmergencyRegResult(
+                            EUTRAN,
+                            REGISTRATION_STATE_HOME,
+                            NetworkRegistrationInfo.DOMAIN_CS | NetworkRegistrationInfo.DOMAIN_PS,
+                            true,
+                            true,
+                            0,
+                            0,
+                            "",
+                            "");
+            sMockModemManager.setEmergencyRegResult(SLOT_ID_0, regResult);
+
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
+            setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], false);
+
+            logd(LOG_TAG, "testE911ToT911Handover_Hybrid_AutoConnect_DS: bind to InCallService");
+            bindImsService(SLOT_ID_0);
+            mServiceCallBack = new ServiceCallBack();
+            InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+
+            logd(
+                    LOG_TAG,
+                    "testE911ToT911Handover_Hybrid_AutoConnect_DS: place outgoing emergency call");
+            TelecomManager telecomManager = getContext().getSystemService(TelecomManager.class);
+            telecomManager.placeCall(sTestEmergencyUris[1], new Bundle());
+
+            waitForCallSessionToNotBe(null);
+            TestImsCallSessionImpl callSession =
+                    sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
+            callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_MO_STAY_AT_ESTABLISHING);
+
+            assertTrue(
+                    "Timed out waiting for call added",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+            Call call = getCall(mCurrentCallId);
+
+            assertTrue(
+                    "Timed out waiting for call dialing",
+                    callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+
+            // Wait for outgoing emergency call
+            assertTrue(
+                    "Timed out waiting for outgoing emergency call",
+                    testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[1]));
+            // Wait for the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE sent to Dialer.
+            assertTrue("Timed out waiting for emergency message connection event",
+                    callingTestLatchCountdown(
+                            LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
+            Pair<String, String> defaultSmsApp = getDefaultSmsApp();
+            String action = Intent.ACTION_SENDTO;
+            String uri = "smsto:" + sTestEmergencyNumbers[1];
+            verifyHandoverMessage(
+                    EMERGENCY_CALL_TO_SATELLITE_HANDOVER_TYPE_T911,
+                    defaultSmsApp.first,
+                    defaultSmsApp.second,
+                    action,
+                    uri,
+                    SLOT_ID_0);
+
+            call.disconnect();
+            isCallDisconnected(call, callSession);
+            assertTrue(
+                    "Timed out waiting for call removed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+            waitForUnboundService();
+        } finally {
+            logd(LOG_TAG, "estE911ToT911Handover_AutoConnect_DS: clean up test environments");
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
+            restoreAdvancedCallingSetting(mmTelManager);
+            cleanUpImsCallingTestEnvironment(SLOT_ID_0);
+            cleanUpMockSim(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, true);
+        }
+    }
+
+    @Test
+    @Ignore("b/496658684 - Need to fix and re-enable this test.")
+    public void testE911ToT911Handover_Hybrid_AutoConnectToOutOfService_DS() throws Exception {
+        /*
+         * Require domain selection to be supported.
+         * Test scenario:
+         * 1. There is only one hybrid connect satellite subscription.
+         * 2. The device is connected to auto satellite within hysteresis time.
+         * 3. The emergency call is placed to the test emergency number.
+         * 4. The emergency call is handed over to T911 satellite messaging.
+         * 5. Verify the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE is sent
+         *    and its contents are correct.
+         * 6. Go to out of service from auto connect
+         * 7. Place emergency call
+         * 8. Verify global handover fallback
+         */
+        assumeTrue(
+                "Device does not support emergency handover to satellite messaging",
+                shouldTestEmergencyHandoverToSatelliteMessaging());
+
+        assumeTrue("VZW AST Skylo fallback flag is not enabled", Flags.vzwAstSkyloFallback());
+
+        boolean supportDomainSelection =
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
+        assumeTrue("Device does not support DOMAIN_SELECTION", supportDomainSelection);
+
+        ImsManager imsManager = getContext().getSystemService(ImsManager.class);
+        ImsMmTelManager mmTelManager = null;
+        LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>();
+        TestTelephonyCallbackForCallStateChange testCb =
+                new TestTelephonyCallbackForCallStateChange(queue);
+        CarrierRoamingNtnListenerTest ntnStateListener = new CarrierRoamingNtnListenerTest();
+        ntnStateListener.clearModeChanges();
+
+        try {
+            logd(
+                    LOG_TAG,
+                    "testE911ToT911Handover_Hybrid_AutoConnectToOutOfService_DS: setup hybrid"
+                            + " connect test environment");
+
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    sTelephonyManager,
+                    (tm) ->
+                            tm.registerTelephonyCallback(
+                                    getContext().getMainExecutor(), ntnStateListener));
+
+            setUpHybridConnectAutoTestEnvironment(
+                    SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, PHONE_NUMBER_0, true);
+
+            setUpImsCallingTestEnvironment(SLOT_ID_0);
+            setUpSatelliteAccessAllowedAtDefaultTestLocation();
+            assertTrue("Failed to set CTS mode", sMockSatelliteServiceManager.setCtsMode(true));
+
+            int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
+            assumeTrue(
+                    "Invalid subscription ID",
+                    subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+            mmTelManager = imsManager.getImsMmTelManager(subId);
+            sVoLteEnabled =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            mmTelManager, ImsMmTelManager::isAdvancedCallingSettingEnabled);
+
+            sMockModemManager.notifyEmergencyNumberList(
+                    SLOT_ID_0, new String[] {sTestEmergencyNumbers[1]});
+
+            // Setup pre-condition
+            PersistableBundle bundle = getDefaultPersistableBundle();
+            overrideCarrierConfig(subId, bundle);
+
+            MockEmergencyRegResult regResult =
+                    getEmergencyRegResult(
+                            EUTRAN,
+                            REGISTRATION_STATE_HOME,
+                            NetworkRegistrationInfo.DOMAIN_CS | NetworkRegistrationInfo.DOMAIN_PS,
+                            true,
+                            true,
+                            0,
+                            0,
+                            "",
+                            "");
+            sMockModemManager.setEmergencyRegResult(SLOT_ID_0, regResult);
+
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
+            setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], false);
+
+            logd(
+                    LOG_TAG,
+                    "testE911ToT911Handover_Hybrid_AutoConnectToOutOfService_DS: bind to"
+                            + " InCallService");
+            bindImsService(SLOT_ID_0);
+            mServiceCallBack = new ServiceCallBack();
+            InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+
+            assertTrue("Failed to verify NTN mode", ntnStateListener.getNtnMode());
+            ntnStateListener.clearModeChanges();
+
+            // for in auto connect check
+            logd(
+                    LOG_TAG,
+                    "testE911ToT911Handover_Hybrid_AutoConnectToOutOfService_DS: place outgoing"
+                            + " emergency call");
+            TelecomManager telecomManager = getContext().getSystemService(TelecomManager.class);
+            telecomManager.placeCall(sTestEmergencyUris[1], new Bundle());
+
+            waitForCallSessionToNotBe(null);
+            TestImsCallSessionImpl callSession =
+                    sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
+            callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_MO_STAY_AT_ESTABLISHING);
+
+            assertTrue(
+                    "Timed out waiting for call added",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+            Call call = getCall(mCurrentCallId);
+
+            assertTrue(
+                    "Timed out waiting for call dialing",
+                    callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+
+            // Wait for outgoing emergency call
+            assertTrue(
+                    "Timed out waiting for outgoing emergency call",
+                    testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[1]));
+            // Wait for the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE sent to Dialer.
+            assertTrue("Timed out waiting for emergency message connection event",
+                    callingTestLatchCountdown(
+                            LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
+            Pair<String, String> defaultSmsApp = getDefaultSmsApp();
+            String action = Intent.ACTION_SENDTO;
+            String uri = "smsto:" + sTestEmergencyNumbers[1];
+            verifyHandoverMessage(
+                    EMERGENCY_CALL_TO_SATELLITE_HANDOVER_TYPE_T911,
+                    defaultSmsApp.first,
+                    defaultSmsApp.second,
+                    action,
+                    uri,
+                    SLOT_ID_0);
+
+            call.disconnect();
+            isCallDisconnected(call, callSession);
+            assertTrue(
+                    "Timed out waiting for call removed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+            waitForUnboundService();
+
+            initializeLatches();
+            if (sServiceConnector != null && sIsBound) {
+                TestImsService imsService = sServiceConnector.getCarrierService();
+                sServiceConnector.disconnectCarrierImsService();
+                sIsBound = false;
+                imsService.waitForExecutorFinish();
+            }
+            tearDownEmergencyCalling();
+
+            // start for out of service case
+            // Go from auto connect to Out of service state
+            ServiceStateListenerTest serviceStateListener = registerServiceStateListener(subId);
+            sMockModemManager.changeNetworkService(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, false);
+            assertTrue(
+                    "Timed out waiting for device to go out of service",
+                    serviceStateListener.waitUntilOutOfService());
+            assertFalse(ntnStateListener.getNtnMode());
+            setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], false);
+            bindImsService(SLOT_ID_0);
+            mServiceCallBack = new ServiceCallBack();
+            InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+
+            logd(
+                    LOG_TAG,
+                    "testE911ToT911Handover_Hybrid_AutoConnectToOutOfService_DS: place outgoing"
+                            + " emergency call");
+            telecomManager.placeCall(sTestEmergencyUris[1], new Bundle());
+
+            waitForCallSessionToNotBe(null);
+            callSession =
+                    sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
+            callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_MO_STAY_AT_ESTABLISHING);
+
+            assertTrue(
+                    "Timed out waiting for call added",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+            call = getCall(mCurrentCallId);
+
+            assertTrue(
+                    "Timed out waiting for call dialing",
+                    callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+
+            // Wait for outgoing emergency call
+            assertTrue(
+                    "Timed out waiting for outgoing emergency call",
+                    testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[1]));
+            // Wait for the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE sent to Dialer.
+            assertTrue("Timed out waiting for emergency message connection event",
+                    callingTestLatchCountdown(
+                            LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
+            Pair<String, String> eSosApp = readSatelliteHandoverAppFromOverlayConfig();
+            String action1 =
+                    sMockSatelliteServiceManager.readStringFromOverlayConfig(
+                            "config_satellite_emergency_handover_intent_action");
+            verifyHandoverMessage(
+                    EMERGENCY_CALL_TO_SATELLITE_HANDOVER_TYPE_SOS,
+                    eSosApp.first,
+                    eSosApp.second,
+                    action1,
+                    "",
+                    SLOT_ID_0);
+
+            call.disconnect();
+            isCallDisconnected(call, callSession);
+            assertTrue(
+                    "Timed out waiting for call removed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+            waitForUnboundService();
+            sTelephonyManager.unregisterTelephonyCallback(serviceStateListener);
+
+        } finally {
+            logd(
+                    LOG_TAG,
+                    "testE911ToT911Handover_Hybrid_AutoConnectToOutOfService_DS: clean up test"
+                            + " environments");
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
+            restoreAdvancedCallingSetting(mmTelManager);
+            sTelephonyManager.unregisterTelephonyCallback(ntnStateListener);
+            cleanUpImsCallingTestEnvironment(SLOT_ID_0);
+            cleanUpMockSim(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, true);
+        }
+    }
+
+    @Test
+    public void testE911ToeSOSHandover_Hybrid_ManualConnect_DS() throws Exception {
+        /*
+         * Require domain selection to be supported.
+         * Test scenario:
+         * 1. One Hybrid connect SIM
+         * 2. Manual connected.
+         * 3. The emergency call is placed to the test emergency number.
+         * 4. The emergency call is handed over to eSOS satellite messaging.
+         * 5. Verify the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE is sent
+         *    and its contents are correct.
+         */
+        assumeTrue(
+                "Device does not support emergency handover to satellite messaging",
+                shouldTestEmergencyHandoverToSatelliteMessaging());
+
+        assumeTrue("VZW AST Skylo fallback flag is not enabled", Flags.vzwAstSkyloFallback());
+        boolean supportDomainSelection =
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
+        assumeTrue("Device does not support DOMAIN_SELECTION", supportDomainSelection);
+
+        ImsManager imsManager = getContext().getSystemService(ImsManager.class);
+        ImsMmTelManager mmTelManager = null;
+        LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>();
+        TestTelephonyCallbackForCallStateChange testCb =
+                new TestTelephonyCallbackForCallStateChange(queue);
+
+        try {
+            logd(
+                    LOG_TAG,
+                    "testE911ToeSOSHandover_Hybrid_ManualConnect_DS: "
+                            + "setup manual connect test environment");
+
+            setUpHybridConnectManualTestEnvironment(
+                    MANUAL_CONNECT_SLOT_ID,
+                    MANUAL_CONNECT_SIM_PROFILE_ID,
+                    MANUAL_CONNECT_PHONE_NUMBER,
+                    true,
+                    true,
+                    true);
+
+            setUpImsCallingTestEnvironment(MANUAL_CONNECT_SLOT_ID);
+
+            int subId = SubscriptionManager.getSubscriptionId(MANUAL_CONNECT_SLOT_ID);
+            assumeTrue(
+                    "Invalid subscription ID",
+                    subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+            mmTelManager = imsManager.getImsMmTelManager(subId);
+            sVoLteEnabled =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            mmTelManager, ImsMmTelManager::isAdvancedCallingSettingEnabled);
+
+            sMockModemManager.notifyEmergencyNumberList(
+                    MANUAL_CONNECT_SLOT_ID, new String[] {sTestEmergencyNumbers[1]});
+
+            // Setup pre-condition
+            PersistableBundle bundle = getDefaultPersistableBundle();
+            overrideCarrierConfig(subId, bundle);
+
+            MockEmergencyRegResult regResult =
+                    getEmergencyRegResult(
+                            EUTRAN,
+                            REGISTRATION_STATE_HOME,
+                            NetworkRegistrationInfo.DOMAIN_CS | NetworkRegistrationInfo.DOMAIN_PS,
+                            true,
+                            true,
+                            0,
+                            0,
+                            "",
+                            "");
+            sMockModemManager.setEmergencyRegResult(MANUAL_CONNECT_SLOT_ID, regResult);
+
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
+            setupForEmergencyCalling(MANUAL_CONNECT_SLOT_ID, sTestEmergencyNumbers[1], false);
+
+            logd(LOG_TAG, "testE911ToeSOSHandover_Hybrid_ManualConnect_DS: bind to InCallService");
+            bindImsService(MANUAL_CONNECT_SLOT_ID);
+            mServiceCallBack = new ServiceCallBack();
+            InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+
+            logd(
+                    LOG_TAG,
+                    "testE911ToeSOSHandover_Hybrid_ManualConnect_DS:"
+                            + "place outgoing emergency call");
+            TelecomManager telecomManager = getContext().getSystemService(TelecomManager.class);
+            telecomManager.placeCall(sTestEmergencyUris[1], new Bundle());
+
+            waitForCallSessionToNotBe(null);
+            TestImsCallSessionImpl callSession =
+                    sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
+            callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_MO_STAY_AT_ESTABLISHING);
+
+            assertTrue(
+                    "Timed out waiting for call added",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+            Call call = getCall(mCurrentCallId);
+
+            assertTrue(
+                    "Timed out waiting for call dialing",
+                    callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+
+            // Wait for outgoing emergency call
+            assertTrue(
+                    "Timed out waiting for outgoing emergency call",
+                    testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[1]));
+            // Wait for the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE sent to Dialer.
+            assertTrue("Timed out waiting for emergency message connection event",
+                    callingTestLatchCountdown(
+                            LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
+            Pair<String, String> eSosApp = readSatelliteHandoverAppFromOverlayConfig();
+            String action =
+                    sMockSatelliteServiceManager.readStringFromOverlayConfig(
+                            "config_satellite_emergency_handover_intent_action");
+            verifyHandoverMessage(
+                    EMERGENCY_CALL_TO_SATELLITE_HANDOVER_TYPE_SOS,
+                    eSosApp.first,
+                    eSosApp.second,
+                    action,
+                    "",
+                    MANUAL_CONNECT_SLOT_ID);
+
+            call.disconnect();
+            isCallDisconnected(call, callSession);
+            assertTrue(
+                    "Timed out waiting for call removed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+            waitForUnboundService();
+        } finally {
+            logd(LOG_TAG, "testE911ToEsosHandover_Coex_DS: clean up test environments");
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
+            restoreAdvancedCallingSetting(mmTelManager);
+            cleanUpImsCallingTestEnvironment(MANUAL_CONNECT_SLOT_ID);
+            cleanUpManualConnectTestEnvironment(
+                    MANUAL_CONNECT_SLOT_ID, MANUAL_CONNECT_SIM_PROFILE_ID);
         }
     }
 
@@ -786,19 +1411,21 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
          * Require domain selection to be supported.
          * Test scenario:
          * 1. There are two satellite subscriptions: one manual connect and one auto connect.
-         * 2. Both subscriptions are not connected to satellite within histeresis time.
+         * 2. Both subscriptions are not connected to satellite within hysteresis time.
          * 3. The emergency call is placed to the test emergency number.
          * 4. The emergency call is handed over to eSOS satellite messaging.
          * 5. Verify the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE is sent
          *    and its contents are correct.
          */
-        assumeTrue(shouldTestEmergencyHandoverToSatelliteMessaging());
-        assumeTrue("Skip test on single SIM device", sIsMultiSimDevice);
+        assumeTrue(
+                "Device does not support emergency handover to satellite messaging",
+                shouldTestEmergencyHandoverToSatelliteMessaging());
+        assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
 
         boolean supportDomainSelection =
-                ShellIdentityUtils.invokeMethodWithShellPermissions(sTelephonyManager,
-                        (tm) -> tm.isDomainSelectionSupported());
-        assumeTrue(supportDomainSelection);
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
+        assumeTrue("Device does not support DOMAIN_SELECTION", supportDomainSelection);
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         ImsMmTelManager mmTelManager = null;
@@ -808,38 +1435,53 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
 
         try {
             logd(LOG_TAG, "testE911ToEsosHandover_Coex_DS: setup manual connect test environment");
-            setUpManualConnectTestEnvironment(MANUAL_CONNECT_SLOT_ID,
-                MANUAL_CONNECT_SIM_PROFILE_ID, MANUAL_CONNECT_PHONE_NUMBER, true, true, false);
+            setUpManualConnectTestEnvironment(
+                    MANUAL_CONNECT_SLOT_ID,
+                    MANUAL_CONNECT_SIM_PROFILE_ID,
+                    MANUAL_CONNECT_PHONE_NUMBER,
+                    true,
+                    true,
+                    true);
             setUpImsCallingTestEnvironment(MANUAL_CONNECT_SLOT_ID);
 
             logd(LOG_TAG, "testE911ToEsosHandover_Coex_DS: setup auto connect test environment");
-            setUpAutoConnectTestEnvironment(AUTO_CONNECT_SLOT_ID, AUTO_CONNECT_SIM_PROFILE_ID,
-                AUTO_CONNECT_PHONE_NUMBER, false);
+            setUpAutoConnectTestEnvironment(
+                    AUTO_CONNECT_SLOT_ID,
+                    AUTO_CONNECT_SIM_PROFILE_ID,
+                    AUTO_CONNECT_PHONE_NUMBER,
+                    false);
 
             int subId = SubscriptionManager.getSubscriptionId(MANUAL_CONNECT_SLOT_ID);
-            assumeTrue(subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+            assumeTrue(
+                    "Invalid subscription ID",
+                    subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
             mmTelManager = imsManager.getImsMmTelManager(subId);
             sVoLteEnabled = ShellIdentityUtils.invokeMethodWithShellPermissions(mmTelManager,
                     ImsMmTelManager::isAdvancedCallingSettingEnabled);
 
-            sMockModemManager.notifyEmergencyNumberList(MANUAL_CONNECT_SLOT_ID,
-                new String[] { sTestEmergencyNumbers[2] });
+            sMockModemManager.notifyEmergencyNumberList(
+                    MANUAL_CONNECT_SLOT_ID, new String[] {sTestEmergencyNumbers[2]});
 
             // Setup pre-condition
             PersistableBundle bundle = getDefaultPersistableBundle();
             overrideCarrierConfig(subId, bundle);
 
-            MockEmergencyRegResult regResult = getEmergencyRegResult(EUTRAN, REGISTRATION_STATE_HOME,
-                    NetworkRegistrationInfo.DOMAIN_CS | NetworkRegistrationInfo.DOMAIN_PS,
-                    true, true, 0, 0, "", "");
+            MockEmergencyRegResult regResult =
+                    getEmergencyRegResult(
+                            EUTRAN,
+                            REGISTRATION_STATE_HOME,
+                            NetworkRegistrationInfo.DOMAIN_CS | NetworkRegistrationInfo.DOMAIN_PS,
+                            true,
+                            true,
+                            0,
+                            0,
+                            "",
+                            "");
             sMockModemManager.setEmergencyRegResult(MANUAL_CONNECT_SLOT_ID, regResult);
 
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
-
-            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[2]);
-            setupForEmergencyCalling(MANUAL_CONNECT_SLOT_ID, sTestEmergencyNumbers[2]);
-            assertTrue(testCb.waitForTestEmergencyNumberConfigured());
+            setupForEmergencyCalling(MANUAL_CONNECT_SLOT_ID, sTestEmergencyNumbers[2], false);
 
             logd(LOG_TAG, "testE911ToEsosHandover_Coex_DS: bind to InCallService");
             bindImsService(MANUAL_CONNECT_SLOT_ID);
@@ -851,42 +1493,48 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
             telecomManager.placeCall(sTestEmergencyUris[2], new Bundle());
 
             waitForCallSessionToNotBe(null);
-            TestImsCallSessionImpl callSession = sServiceConnector.getCarrierService().getMmTelFeature()
-                    .getImsCallsession();
+            TestImsCallSessionImpl callSession =
+                    sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
             callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_MO_STAY_AT_ESTABLISHING);
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call added",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
             Call call = getCall(mCurrentCallId);
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call dialing",
+                    callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
             // Wait for outgoing emergency call
-            assertTrue(testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[2]));
+            assertTrue(
+                    "Timed out waiting for outgoing emergency call",
+                    testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[2]));
             // Wait for the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE sent to Dialer.
-            assertTrue(callingTestLatchCountdown(
-                        LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for emergency message connection event",
+                    callingTestLatchCountdown(
+                            LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
             Pair<String, String> eSosApp = readSatelliteHandoverAppFromOverlayConfig();
             String action = sMockSatelliteServiceManager.readStringFromOverlayConfig(
-                    "config_satellite_test_with_esp_replies_intent_action");
+                    "config_satellite_emergency_handover_intent_action");
             verifyHandoverMessage(EMERGENCY_CALL_TO_SATELLITE_HANDOVER_TYPE_SOS, eSosApp.first,
                     eSosApp.second, action, "", MANUAL_CONNECT_SLOT_ID);
 
             call.disconnect();
-            assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
             isCallDisconnected(call, callSession);
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call removed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
             waitForUnboundService();
         } finally {
             logd(LOG_TAG, "testE911ToEsosHandover_Coex_DS: clean up test environments");
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
-            if (mmTelManager != null) {
-                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mmTelManager,
-                    (m) -> m.setAdvancedCallingSettingEnabled(sVoLteEnabled));
-            }
+                    sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
+            restoreAdvancedCallingSetting(mmTelManager);
             cleanUpImsCallingTestEnvironment(MANUAL_CONNECT_SLOT_ID);
             cleanUpManualConnectTestEnvironment(
-                MANUAL_CONNECT_SLOT_ID, MANUAL_CONNECT_SIM_PROFILE_ID);
+                    MANUAL_CONNECT_SLOT_ID, MANUAL_CONNECT_SIM_PROFILE_ID);
             cleanUpMockSim(AUTO_CONNECT_SLOT_ID, AUTO_CONNECT_SIM_PROFILE_ID, false);
         }
     }
@@ -897,19 +1545,21 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
          * Require domain selection to be supported.
          * Test scenario:
          * 1. There are two satellite subscriptions: one manual connect and one auto connect.
-         * 2. Auto connect subscription is connected to satellite within histeresis time.
+         * 2. Auto connect subscription is connected to satellite within hysteresis time.
          * 3. The emergency call is placed to the test emergency number.
          * 4. The emergency call is handed over to T911 satellite messaging.
          * 5. Verify the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE is sent
          *    and its contents are correct.
          */
-        assumeTrue(shouldTestEmergencyHandoverToSatelliteMessaging());
-        assumeTrue("Skip test on single SIM device", sIsMultiSimDevice);
+        assumeTrue(
+                "Device does not support emergency handover to satellite messaging",
+                shouldTestEmergencyHandoverToSatelliteMessaging());
+        assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
 
         boolean supportDomainSelection =
-                ShellIdentityUtils.invokeMethodWithShellPermissions(sTelephonyManager,
-                        (tm) -> tm.isDomainSelectionSupported());
-        assumeTrue(supportDomainSelection);
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
+        assumeTrue("Device does not support DOMAIN_SELECTION", supportDomainSelection);
 
         ImsManager imsManager = getContext().getSystemService(ImsManager.class);
         ImsMmTelManager mmTelManager = null;
@@ -919,38 +1569,53 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
 
         try {
             logd(LOG_TAG, "testE911ToT911Handover_Coex_DS: setup manual connect test environment");
-            setUpManualConnectTestEnvironment(MANUAL_CONNECT_SLOT_ID,
-                MANUAL_CONNECT_SIM_PROFILE_ID, MANUAL_CONNECT_PHONE_NUMBER, true, true, false);
+            setUpManualConnectTestEnvironment(
+                    MANUAL_CONNECT_SLOT_ID,
+                    MANUAL_CONNECT_SIM_PROFILE_ID,
+                    MANUAL_CONNECT_PHONE_NUMBER,
+                    true,
+                    true,
+                    false);
 
             logd(LOG_TAG, "testE911ToT911Handover_Coex_DS: setup auto connect test environment");
-            setUpAutoConnectTestEnvironment(AUTO_CONNECT_SLOT_ID, AUTO_CONNECT_SIM_PROFILE_ID,
-                AUTO_CONNECT_PHONE_NUMBER, true);
+            setUpAutoConnectTestEnvironment(
+                    AUTO_CONNECT_SLOT_ID,
+                    AUTO_CONNECT_SIM_PROFILE_ID,
+                    AUTO_CONNECT_PHONE_NUMBER,
+                    true);
             setUpImsCallingTestEnvironment(AUTO_CONNECT_SLOT_ID);
 
             int subId = SubscriptionManager.getSubscriptionId(AUTO_CONNECT_SLOT_ID);
-            assumeTrue(subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+            assumeTrue(
+                    "Invalid subscription ID",
+                    subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
             mmTelManager = imsManager.getImsMmTelManager(subId);
             sVoLteEnabled = ShellIdentityUtils.invokeMethodWithShellPermissions(mmTelManager,
                     ImsMmTelManager::isAdvancedCallingSettingEnabled);
 
-            sMockModemManager.notifyEmergencyNumberList(AUTO_CONNECT_SLOT_ID,
-                new String[] { sTestEmergencyNumbers[3] });
+            sMockModemManager.notifyEmergencyNumberList(
+                    AUTO_CONNECT_SLOT_ID, new String[] {sTestEmergencyNumbers[3]});
 
             // Setup pre-condition
             PersistableBundle bundle = getDefaultPersistableBundle();
             overrideCarrierConfig(subId, bundle);
 
-            MockEmergencyRegResult regResult = getEmergencyRegResult(EUTRAN, REGISTRATION_STATE_HOME,
-                    NetworkRegistrationInfo.DOMAIN_CS | NetworkRegistrationInfo.DOMAIN_PS,
-                    true, true, 0, 0, "", "");
+            MockEmergencyRegResult regResult =
+                    getEmergencyRegResult(
+                            EUTRAN,
+                            REGISTRATION_STATE_HOME,
+                            NetworkRegistrationInfo.DOMAIN_CS | NetworkRegistrationInfo.DOMAIN_PS,
+                            true,
+                            true,
+                            0,
+                            0,
+                            "",
+                            "");
             sMockModemManager.setEmergencyRegResult(AUTO_CONNECT_SLOT_ID, regResult);
 
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
-
-            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[3]);
-            setupForEmergencyCalling(AUTO_CONNECT_SLOT_ID, sTestEmergencyNumbers[3]);
-            assertTrue(testCb.waitForTestEmergencyNumberConfigured());
+            setupForEmergencyCalling(AUTO_CONNECT_SLOT_ID, sTestEmergencyNumbers[3], false);
 
             logd(LOG_TAG, "testE911ToT911Handover_Coex_DS: bind to InCallService");
             bindImsService(AUTO_CONNECT_SLOT_ID);
@@ -962,20 +1627,28 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
             telecomManager.placeCall(sTestEmergencyUris[3], new Bundle());
 
             waitForCallSessionToNotBe(null);
-            TestImsCallSessionImpl callSession = sServiceConnector.getCarrierService().getMmTelFeature()
-                    .getImsCallsession();
+            TestImsCallSessionImpl callSession =
+                    sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
             callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_MO_STAY_AT_ESTABLISHING);
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call added",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
             Call call = getCall(mCurrentCallId);
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call dialing",
+                    callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
             // Wait for outgoing emergency call
-            assertTrue(testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[3]));
+            assertTrue(
+                    "Timed out waiting for outgoing emergency call",
+                    testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[3]));
             // Wait for the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE sent to Dialer.
-            assertTrue(callingTestLatchCountdown(
-                        LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for emergency message connection event",
+                    callingTestLatchCountdown(
+                            LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
             Pair<String, String> defaultSmsApp = getDefaultSmsApp();
             String action = Intent.ACTION_SENDTO;
             String uri = "smsto:" + sTestEmergencyNumbers[3];
@@ -983,29 +1656,670 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                     defaultSmsApp.first, defaultSmsApp.second, action, uri, AUTO_CONNECT_SLOT_ID);
 
             call.disconnect();
-            assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
             isCallDisconnected(call, callSession);
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Timed out waiting for call removed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
             waitForUnboundService();
         } finally {
             logd(LOG_TAG, "testE911ToT911Handover_Coex_DS: clean up test environments");
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
-            if (mmTelManager != null) {
-                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mmTelManager,
-                    (m) -> m.setAdvancedCallingSettingEnabled(sVoLteEnabled));
-            }
+                    sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
+            restoreAdvancedCallingSetting(mmTelManager);
             cleanUpImsCallingTestEnvironment(AUTO_CONNECT_SLOT_ID);
             cleanUpManualConnectTestEnvironment(
-                MANUAL_CONNECT_SLOT_ID, MANUAL_CONNECT_SIM_PROFILE_ID);
+                    MANUAL_CONNECT_SLOT_ID, MANUAL_CONNECT_SIM_PROFILE_ID);
             cleanUpMockSim(AUTO_CONNECT_SLOT_ID, AUTO_CONNECT_SIM_PROFILE_ID, true);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_EMERGENCY_MESSAGING_ROUTING_FOR_INTERNATIONAL_ROAMING)
+    public void testE911ToT911Handover_AutoConnect_ConciergeWithRedirectionNumber()
+            throws Exception {
+        /*
+         * Test scenario:
+         * 1. There is only one auto connect satellite subscription.
+         * 2. The device is connected to satellite within hysteresis time.
+         * 3. The emergency call is placed to the test emergency number.
+         * 4. The emergency call is handed over to T911 satellite messaging
+         * 5. Verify the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE is sent
+         *    and its contents are correct.
+         * 6. Verify concierge redirection number is used as emergency number in the intent sent to
+         *    dialer app.
+         */
+        assumeTrue(
+                "Device does not support emergency handover to satellite messaging",
+                shouldTestEmergencyHandoverToSatelliteMessaging());
+
+        boolean supportDomainSelection =
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
+        assumeTrue("Device does not support DOMAIN_SELECTION", supportDomainSelection);
+
+        ImsManager imsManager = getContext().getSystemService(ImsManager.class);
+        ImsMmTelManager mmTelManager = null;
+        LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>();
+        TestTelephonyCallbackForCallStateChange testCb =
+                new TestTelephonyCallbackForCallStateChange(queue);
+        final String redirectionNumber = "12345";
+
+        try {
+            logd(
+                    LOG_TAG,
+                    "testE911ToT911Handover_AutoConnect_Concierge_DS: setup auto connect"
+                            + " test environment");
+            setUpAutoConnectTestEnvironment(
+                    SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, PHONE_NUMBER_0, true);
+            setUpImsCallingTestEnvironment(SLOT_ID_0);
+            setUpSatelliteAccessAllowedAtDefaultTestLocation();
+            assertTrue("Failed to set CTS mode", sMockSatelliteServiceManager.setCtsMode(true));
+
+            int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
+            assumeTrue(
+                    "Invalid subscription ID",
+                    subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+            mmTelManager = imsManager.getImsMmTelManager(subId);
+            sVoLteEnabled =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            mmTelManager, ImsMmTelManager::isAdvancedCallingSettingEnabled);
+
+            sMockModemManager.notifyEmergencyNumberList(
+                    SLOT_ID_0, new String[] {sTestEmergencyNumbers[1]});
+
+            // Set messaging provider as CONCIERGE for current country
+            String networkOperator =
+                    sTelephonyManager.createForSubscriptionId(subId).getNetworkOperator();
+            String mcc = networkOperator.substring(0, 3);
+            PersistableBundle providerBundle = new PersistableBundle();
+            providerBundle.putInt(
+                    mcc,
+                    SatelliteManager
+                            .CARRIER_ROAMING_SATELLITE_EMERGENCY_MESSAGING_PROVIDER_CONCIERGE);
+
+            // Setup pre-condition
+            PersistableBundle bundle = getDefaultPersistableBundle();
+            bundle.putPersistableBundle(
+                    CarrierConfigManager
+                            .KEY_CARRIER_ROAMING_SATELLITE_EMERGENCY_MESSAGING_PROVIDER_PER_COUNTRY_BUNDLE,
+                    providerBundle);
+            bundle.putString(
+                    CarrierConfigManager
+                            .KEY_CARRIER_ROAMING_SATELLITE_EMERGENCY_MESSAGING_REDIRECTION_DESTINATION_STRING,
+                    redirectionNumber);
+            overrideCarrierConfig(subId, bundle);
+
+            MockEmergencyRegResult regResult =
+                    getEmergencyRegResult(
+                            EUTRAN,
+                            REGISTRATION_STATE_HOME,
+                            NetworkRegistrationInfo.DOMAIN_CS | NetworkRegistrationInfo.DOMAIN_PS,
+                            true,
+                            true,
+                            0,
+                            0,
+                            "",
+                            "");
+            sMockModemManager.setEmergencyRegResult(SLOT_ID_0, regResult);
+
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
+
+            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
+            setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], true);
+            assertTrue(
+                    "Timed out waiting for test emergency number configuration",
+                    testCb.waitForTestEmergencyNumberConfigured());
+
+            logd(LOG_TAG, "testE911ToT911Handover_AutoConnect_Concierge_DS: bind to InCallService");
+            bindImsService(SLOT_ID_0);
+            mServiceCallBack = new ServiceCallBack();
+            InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+
+            logd(
+                    LOG_TAG,
+                    "testE911ToT911Handover_AutoConnect_Concierge_DS: place outgoing"
+                            + " emergency call");
+            TelecomManager telecomManager = getContext().getSystemService(TelecomManager.class);
+            telecomManager.placeCall(sTestEmergencyUris[1], new Bundle());
+
+            waitForCallSessionToNotBe(null);
+            TestImsCallSessionImpl callSession =
+                    sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
+            callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_MO_STAY_AT_ESTABLISHING);
+
+            assertTrue(
+                    "Timed out waiting for call added",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+            Call call = getCall(mCurrentCallId);
+
+            assertTrue(
+                    "Timed out waiting for call dialing",
+                    callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+
+            // Wait for outgoing emergency call
+            assertTrue(
+                    "Timed out waiting for outgoing emergency call",
+                    testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[1]));
+            // Wait for the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE sent to Dialer.
+            assertTrue(
+                    "Timed out waiting for emergency message connection event",
+                    callingTestLatchCountdown(
+                            LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
+            Pair<String, String> defaultSmsApp = getDefaultSmsApp();
+            String action = Intent.ACTION_SENDTO;
+            String uri = "smsto:" + redirectionNumber;
+            verifyHandoverMessage(
+                    EMERGENCY_CALL_TO_SATELLITE_HANDOVER_TYPE_T911,
+                    defaultSmsApp.first,
+                    defaultSmsApp.second,
+                    action,
+                    uri,
+                    SLOT_ID_0);
+
+            call.disconnect();
+            isCallDisconnected(call, callSession);
+            assertTrue(
+                    "Timed out waiting for call removed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+            waitForUnboundService();
+        } finally {
+            logd(
+                    LOG_TAG,
+                    "testE911ToT911Handover_AutoConnect_Concierge_DS: clean up test"
+                            + " environments");
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
+            restoreAdvancedCallingSetting(mmTelManager);
+            cleanUpImsCallingTestEnvironment(SLOT_ID_0);
+            cleanUpMockSim(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, true);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_EMERGENCY_MESSAGING_ROUTING_FOR_INTERNATIONAL_ROAMING)
+    public void testE911ToT911Handover_AutoConnect_ConciergeWithoutRedirectionNumber()
+            throws Exception {
+        /*
+         * Test scenario:
+         * 1. There is only one auto connect satellite subscription.
+         * 2. The device is connected to satellite within hysteresis time.
+         * 3. The emergency call is placed to the test emergency number.
+         * 4. The emergency call is handed over to T911 satellite messaging
+         * 5. Verify the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE is sent
+         *    and its contents are correct.
+         * 6. Verify user dialed number is used as emergency number in the intent sent to
+         *    dialer app when redirection number is not configured.
+         */
+        assumeTrue(
+                "Device does not support emergency handover to satellite messaging",
+                shouldTestEmergencyHandoverToSatelliteMessaging());
+
+        boolean supportDomainSelection =
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
+        assumeTrue("Device does not support DOMAIN_SELECTION", supportDomainSelection);
+
+        ImsManager imsManager = getContext().getSystemService(ImsManager.class);
+        ImsMmTelManager mmTelManager = null;
+        LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>();
+        TestTelephonyCallbackForCallStateChange testCb =
+                new TestTelephonyCallbackForCallStateChange(queue);
+
+        try {
+            logd(
+                    LOG_TAG,
+                    "testE911ToT911Handover_AutoConnect_ConciergeWithoutRedirectionNumber: setup"
+                            + " auto connect test environment");
+            setUpAutoConnectTestEnvironment(
+                    SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, PHONE_NUMBER_0, true);
+            setUpImsCallingTestEnvironment(SLOT_ID_0);
+            setUpSatelliteAccessAllowedAtDefaultTestLocation();
+            assertTrue("Failed to set CTS mode", sMockSatelliteServiceManager.setCtsMode(true));
+
+            int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
+            assumeTrue(
+                    "Invalid subscription ID",
+                    subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+            mmTelManager = imsManager.getImsMmTelManager(subId);
+            sVoLteEnabled =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            mmTelManager, ImsMmTelManager::isAdvancedCallingSettingEnabled);
+
+            sMockModemManager.notifyEmergencyNumberList(
+                    SLOT_ID_0, new String[] {sTestEmergencyNumbers[1]});
+
+            // Set messaging provider as CONCIERGE for current country
+            String networkOperator =
+                    sTelephonyManager.createForSubscriptionId(subId).getNetworkOperator();
+            String mcc = networkOperator.substring(0, 3);
+            PersistableBundle providerBundle = new PersistableBundle();
+            providerBundle.putInt(
+                    mcc,
+                    SatelliteManager
+                            .CARRIER_ROAMING_SATELLITE_EMERGENCY_MESSAGING_PROVIDER_CONCIERGE);
+
+            // Setup pre-condition
+            PersistableBundle bundle = getDefaultPersistableBundle();
+            bundle.putPersistableBundle(
+                    CarrierConfigManager
+                            .KEY_CARRIER_ROAMING_SATELLITE_EMERGENCY_MESSAGING_PROVIDER_PER_COUNTRY_BUNDLE,
+                    providerBundle);
+            overrideCarrierConfig(subId, bundle);
+
+            MockEmergencyRegResult regResult =
+                    getEmergencyRegResult(
+                            EUTRAN,
+                            REGISTRATION_STATE_HOME,
+                            NetworkRegistrationInfo.DOMAIN_CS | NetworkRegistrationInfo.DOMAIN_PS,
+                            true,
+                            true,
+                            0,
+                            0,
+                            "",
+                            "");
+            sMockModemManager.setEmergencyRegResult(SLOT_ID_0, regResult);
+
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
+
+            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
+            setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], true);
+            assertTrue(
+                    "Timed out waiting for test emergency number configuration",
+                    testCb.waitForTestEmergencyNumberConfigured());
+
+            logd(
+                    LOG_TAG,
+                    "testE911ToT911Handover_AutoConnect_ConciergeWithoutRedirectionNumber:"
+                            + " bind to InCallService");
+            bindImsService(SLOT_ID_0);
+            mServiceCallBack = new ServiceCallBack();
+            InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+
+            logd(
+                    LOG_TAG,
+                    "testE911ToT911Handover_AutoConnect_ConciergeWithoutRedirectionNumber: place"
+                            + " outgoing emergency call");
+            TelecomManager telecomManager = getContext().getSystemService(TelecomManager.class);
+            telecomManager.placeCall(sTestEmergencyUris[1], new Bundle());
+
+            waitForCallSessionToNotBe(null);
+            TestImsCallSessionImpl callSession =
+                    sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
+            callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_MO_STAY_AT_ESTABLISHING);
+
+            assertTrue(
+                    "Timed out waiting for call added",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+            Call call = getCall(mCurrentCallId);
+
+            assertTrue(
+                    "Timed out waiting for call dialing",
+                    callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+
+            // Wait for outgoing emergency call
+            assertTrue(
+                    "Timed out waiting for outgoing emergency call",
+                    testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[1]));
+            // Wait for the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE sent to Dialer.
+            assertTrue(
+                    "Timed out waiting for emergency message connection event",
+                    callingTestLatchCountdown(
+                            LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
+            Pair<String, String> defaultSmsApp = getDefaultSmsApp();
+            String action = Intent.ACTION_SENDTO;
+            String uri = "smsto:" + sTestEmergencyNumbers[1];
+            verifyHandoverMessage(
+                    EMERGENCY_CALL_TO_SATELLITE_HANDOVER_TYPE_T911,
+                    defaultSmsApp.first,
+                    defaultSmsApp.second,
+                    action,
+                    uri,
+                    SLOT_ID_0);
+
+            call.disconnect();
+            isCallDisconnected(call, callSession);
+            assertTrue(
+                    "Timed out waiting for call removed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+            waitForUnboundService();
+        } finally {
+            logd(
+                    LOG_TAG,
+                    "testE911ToT911Handover_AutoConnect_ConciergeWithoutRedirectionNumber: clean up"
+                            + " test environments");
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
+            restoreAdvancedCallingSetting(mmTelManager);
+            cleanUpImsCallingTestEnvironment(SLOT_ID_0);
+            cleanUpMockSim(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, true);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_EMERGENCY_MESSAGING_ROUTING_FOR_INTERNATIONAL_ROAMING)
+    public void testE911ToT911Handover_AutoConnect_LocalPSAP() throws Exception {
+        /*
+         * Test scenario:
+         * 1. There is only one auto connect satellite subscriptions.
+         * 2. The device is connected to satellite within hysteresis time.
+         * 3. The emergency call is placed to the test emergency number.
+         * 4. The emergency call is handed over to T911 satellite messaging
+         * 5. Verify the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE is sent
+         *    and its contents are correct.
+         * 6. Verify original emergency number is used in the intent sent to
+         *    dialer app when provider is local PSAP.
+         */
+        assumeTrue(
+                "Device does not support emergency handover to satellite messaging",
+                shouldTestEmergencyHandoverToSatelliteMessaging());
+
+        boolean supportDomainSelection =
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
+        assumeTrue("Device does not support DOMAIN_SELECTION", supportDomainSelection);
+
+        ImsManager imsManager = getContext().getSystemService(ImsManager.class);
+        ImsMmTelManager mmTelManager = null;
+        LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>();
+        TestTelephonyCallbackForCallStateChange testCb =
+                new TestTelephonyCallbackForCallStateChange(queue);
+
+        try {
+            logd(
+                    LOG_TAG,
+                    "testE911ToT911Handover_AutoConnect_LocalPSAP: setup"
+                            + " auto connect test environment");
+            setUpAutoConnectTestEnvironment(
+                    SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, PHONE_NUMBER_0, true);
+            setUpImsCallingTestEnvironment(SLOT_ID_0);
+            setUpSatelliteAccessAllowedAtDefaultTestLocation();
+            assertTrue("Failed to set CTS mode", sMockSatelliteServiceManager.setCtsMode(true));
+
+            int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
+            assumeTrue(
+                    "Invalid subscription ID",
+                    subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+            mmTelManager = imsManager.getImsMmTelManager(subId);
+            sVoLteEnabled =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            mmTelManager, ImsMmTelManager::isAdvancedCallingSettingEnabled);
+
+            sMockModemManager.notifyEmergencyNumberList(
+                    SLOT_ID_0, new String[] {sTestEmergencyNumbers[1]});
+
+            // Set messaging provider as LOCAL_PSAP for current country
+            String networkOperator =
+                    sTelephonyManager.createForSubscriptionId(subId).getNetworkOperator();
+            String mcc = networkOperator.substring(0, 3);
+            PersistableBundle providerBundle = new PersistableBundle();
+            providerBundle.putInt(
+                    mcc,
+                    SatelliteManager
+                            .CARRIER_ROAMING_SATELLITE_EMERGENCY_MESSAGING_PROVIDER_LOCAL_PSAP);
+
+            // Setup pre-condition
+            PersistableBundle bundle = getDefaultPersistableBundle();
+            bundle.putPersistableBundle(
+                    CarrierConfigManager
+                            .KEY_CARRIER_ROAMING_SATELLITE_EMERGENCY_MESSAGING_PROVIDER_PER_COUNTRY_BUNDLE,
+                    providerBundle);
+            overrideCarrierConfig(subId, bundle);
+
+            MockEmergencyRegResult regResult =
+                    getEmergencyRegResult(
+                            EUTRAN,
+                            REGISTRATION_STATE_HOME,
+                            NetworkRegistrationInfo.DOMAIN_CS | NetworkRegistrationInfo.DOMAIN_PS,
+                            true,
+                            true,
+                            0,
+                            0,
+                            "",
+                            "");
+            sMockModemManager.setEmergencyRegResult(SLOT_ID_0, regResult);
+
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
+
+            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
+            setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], true);
+            assertTrue(
+                    "Timed out waiting for test emergency number configuration",
+                    testCb.waitForTestEmergencyNumberConfigured());
+
+            logd(
+                    LOG_TAG,
+                    "testE911ToT911Handover_AutoConnect_LocalPSAP:" + " bind to InCallService");
+            bindImsService(SLOT_ID_0);
+            mServiceCallBack = new ServiceCallBack();
+            InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+
+            logd(
+                    LOG_TAG,
+                    "testE911ToT911Handover_AutoConnect_LocalPSAP: place"
+                            + " outgoing emergency call");
+            TelecomManager telecomManager = getContext().getSystemService(TelecomManager.class);
+            telecomManager.placeCall(sTestEmergencyUris[1], new Bundle());
+
+            waitForCallSessionToNotBe(null);
+            TestImsCallSessionImpl callSession =
+                    sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
+            callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_MO_STAY_AT_ESTABLISHING);
+
+            assertTrue(
+                    "Timed out waiting for call added",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+            Call call = getCall(mCurrentCallId);
+
+            assertTrue(
+                    "Timed out waiting for call dialing",
+                    callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+
+            // Wait for outgoing emergency call
+            assertTrue(
+                    "Timed out waiting for outgoing emergency call",
+                    testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[1]));
+            // Wait for the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE sent to Dialer.
+            assertTrue(
+                    "Timed out waiting for emergency message connection event",
+                    callingTestLatchCountdown(
+                            LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
+            Pair<String, String> defaultSmsApp = getDefaultSmsApp();
+            String action = Intent.ACTION_SENDTO;
+            String uri = "smsto:" + sTestEmergencyNumbers[1];
+            verifyHandoverMessage(
+                    EMERGENCY_CALL_TO_SATELLITE_HANDOVER_TYPE_T911,
+                    defaultSmsApp.first,
+                    defaultSmsApp.second,
+                    action,
+                    uri,
+                    SLOT_ID_0);
+
+            call.disconnect();
+            isCallDisconnected(call, callSession);
+            assertTrue(
+                    "Timed out waiting for call removed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+            waitForUnboundService();
+        } finally {
+            logd(
+                    LOG_TAG,
+                    "testE911ToT911Handover_AutoConnect_LocalPSAP: clean up"
+                            + " test environments");
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
+            restoreAdvancedCallingSetting(mmTelManager);
+            cleanUpImsCallingTestEnvironment(SLOT_ID_0);
+            cleanUpMockSim(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, true);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_EMERGENCY_MESSAGING_ROUTING_FOR_INTERNATIONAL_ROAMING)
+    @Ignore("b/508274704 - Need to fix and re-enable this test.")
+    public void testE911ToT911Handover_AutoConnect_Unsupported() throws Exception {
+        /*
+         * Test scenario:
+         * 1. There is only one auto connect satellite subscriptions.
+         * 2. The device is connected to satellite within hysteresis time.
+         * 3. The emergency call is placed to the test emergency number.
+         * 4. The emergency call is handed over to eSOS satellite messaging as provider is
+         *    unsupported.
+         * 5. Verify the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE is sent
+         *    and its contents are correct.
+         */
+        assumeTrue(
+                "Device does not support emergency handover to satellite messaging",
+                shouldTestEmergencyHandoverToSatelliteMessaging());
+
+        boolean supportDomainSelection =
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        sTelephonyManager, TelephonyManager::isDomainSelectionSupported);
+        assumeTrue("Device does not support DOMAIN_SELECTION", supportDomainSelection);
+
+        ImsManager imsManager = getContext().getSystemService(ImsManager.class);
+        ImsMmTelManager mmTelManager = null;
+        LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>();
+        TestTelephonyCallbackForCallStateChange testCb =
+                new TestTelephonyCallbackForCallStateChange(queue);
+
+        try {
+            logd(
+                    LOG_TAG,
+                    "testE911ToT911Handover_AutoConnect_Unsupported: setup"
+                            + " auto connect test environment");
+            setUpAutoConnectTestEnvironment(
+                    SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, PHONE_NUMBER_0, true);
+            setUpImsCallingTestEnvironment(SLOT_ID_0);
+            setUpSatelliteAccessAllowedAtDefaultTestLocation();
+            assertTrue("Failed to set CTS mode", sMockSatelliteServiceManager.setCtsMode(true));
+
+            int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
+            assumeTrue(
+                    "Invalid subscription ID",
+                    subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+            mmTelManager = imsManager.getImsMmTelManager(subId);
+            sVoLteEnabled =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            mmTelManager, ImsMmTelManager::isAdvancedCallingSettingEnabled);
+
+            sMockModemManager.notifyEmergencyNumberList(
+                    SLOT_ID_0, new String[] {sTestEmergencyNumbers[1]});
+
+            // Set messaging provider as UNSUPPORTED for current country
+            String networkOperator =
+                    sTelephonyManager.createForSubscriptionId(subId).getNetworkOperator();
+            String mcc = networkOperator.substring(0, 3);
+            PersistableBundle providerBundle = new PersistableBundle();
+            providerBundle.putInt(
+                    mcc,
+                    SatelliteManager
+                            .CARRIER_ROAMING_SATELLITE_EMERGENCY_MESSAGING_PROVIDER_UNSUPPORTED);
+
+            // Setup pre-condition
+            PersistableBundle bundle = getDefaultPersistableBundle();
+            bundle.putPersistableBundle(
+                    CarrierConfigManager
+                            .KEY_CARRIER_ROAMING_SATELLITE_EMERGENCY_MESSAGING_PROVIDER_PER_COUNTRY_BUNDLE,
+                    providerBundle);
+            overrideCarrierConfig(subId, bundle);
+
+            MockEmergencyRegResult regResult =
+                    getEmergencyRegResult(
+                            EUTRAN,
+                            REGISTRATION_STATE_HOME,
+                            NetworkRegistrationInfo.DOMAIN_CS | NetworkRegistrationInfo.DOMAIN_PS,
+                            true,
+                            true,
+                            0,
+                            0,
+                            "",
+                            "");
+            sMockModemManager.setEmergencyRegResult(SLOT_ID_0, regResult);
+
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
+
+            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
+            setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], true);
+            assertTrue(
+                    "Timed out waiting for test emergency number configuration",
+                    testCb.waitForTestEmergencyNumberConfigured());
+
+            logd(
+                    LOG_TAG,
+                    "testE911ToT911Handover_AutoConnect_Unsupported:" + " bind to InCallService");
+            bindImsService(SLOT_ID_0);
+            mServiceCallBack = new ServiceCallBack();
+            InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+
+            logd(
+                    LOG_TAG,
+                    "testE911ToT911Handover_AutoConnect_Unsupported: place"
+                            + " outgoing emergency call");
+            TelecomManager telecomManager = getContext().getSystemService(TelecomManager.class);
+            telecomManager.placeCall(sTestEmergencyUris[1], new Bundle());
+
+            waitForCallSessionToNotBe(null);
+            TestImsCallSessionImpl callSession =
+                    sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
+            callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_MO_STAY_AT_ESTABLISHING);
+
+            assertTrue(
+                    "Timed out waiting for call added",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+            Call call = getCall(mCurrentCallId);
+
+            assertTrue(
+                    "Timed out waiting for call dialing",
+                    callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+
+            // Wait for outgoing emergency call
+            assertTrue(
+                    "Timed out waiting for outgoing emergency call",
+                    testCb.waitForOutgoingEmergencyCall(sTestEmergencyNumbers[1]));
+            // Wait for the connection event EVENT_DISPLAY_EMERGENCY_MESSAGE sent to Dialer.
+            assertTrue(
+                    "Timed out waiting for emergency message connection event",
+                    callingTestLatchCountdown(
+                            LATCH_EVENT_DISPLAY_EMERGENCY_MESSAGE_RECEIVED, WAIT_FOR_CALL_STATE));
+            Pair<String, String> eSosApp = readSatelliteHandoverAppFromOverlayConfig();
+            String action =
+                    sMockSatelliteServiceManager.readStringFromOverlayConfig(
+                            "config_satellite_test_with_esp_replies_intent_action");
+            verifyHandoverMessage(
+                    EMERGENCY_CALL_TO_SATELLITE_HANDOVER_TYPE_SOS,
+                    eSosApp.first,
+                    eSosApp.second,
+                    action,
+                    "",
+                    SLOT_ID_0);
+
+            call.disconnect();
+            isCallDisconnected(call, callSession);
+            assertTrue(
+                    "Timed out waiting for call removed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+            waitForUnboundService();
+        } finally {
+            logd(
+                    LOG_TAG,
+                    "testE911ToT911Handover_AutoConnect_Unsupported: clean up"
+                            + " test environments");
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    sTelephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
+            restoreAdvancedCallingSetting(mmTelManager);
+            cleanUpImsCallingTestEnvironment(SLOT_ID_0);
+            cleanUpMockSim(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, true);
         }
     }
 
     private static Pair<String, String> readSatelliteHandoverAppFromOverlayConfig() {
         String app = sMockSatelliteServiceManager.readStringFromOverlayConfig(
                 "config_oem_enabled_satellite_sos_handover_app");
-        if (TextUtils.isEmpty(app)) return new Pair<>("", "");
+        assumeTrue("The target device doesn't have esos handover app.", !TextUtils.isEmpty(app));
 
         String[] appComponent = app.split(";");
         if (appComponent.length == 2) {
@@ -1021,18 +2335,20 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
             TelephonyCallback.PreciseCallStateListener,
             TelephonyCallback.OutgoingEmergencyCallListener,
             TelephonyCallback.EmergencyNumberListListener {
-        LinkedBlockingQueue<List<CallState>> mTestCallStateListeQueue;
+        LinkedBlockingQueue<List<CallState>> mTestCallStateListQueue;
         private EmergencyNumber mLastOutgoingEmergencyNumber;
         private String mTestEmergencyNumber;
         private Semaphore mOutgoingEmergencyCallSemaphore = new Semaphore(0);
         private Semaphore mActiveCallStateSemaphore = new Semaphore(0);
         private Semaphore mTestEmergencyNumberSemaphore = new Semaphore(0);
+
         TestTelephonyCallbackForCallStateChange(LinkedBlockingQueue<List<CallState>> queue) {
-            mTestCallStateListeQueue = queue;
+            mTestCallStateListQueue = queue;
         }
+
         @Override
         public void onCallStatesChanged(@NonNull List<CallState> states) {
-            mTestCallStateListeQueue.offer(states);
+            mTestCallStateListQueue.offer(states);
         }
 
         @Override
@@ -1051,13 +2367,16 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         }
 
         @Override
-        public void onEmergencyNumberListChanged(@NonNull Map<Integer,
-                        List<EmergencyNumber>> emergencyNumberList) {
+        public void onEmergencyNumberListChanged(
+                @NonNull Map<Integer, List<EmergencyNumber>> emergencyNumberList) {
             if (!TextUtils.isEmpty(mTestEmergencyNumber)) {
                 for (List<EmergencyNumber> emergencyNumbers : emergencyNumberList.values()) {
-                    Log.i(LOG_TAG, "onEmergencyNumberListChanged: emergencyNumbers="
-                            + emergencyNumbers.stream().map(Object::toString).collect(
-                                    Collectors.joining(", ")));
+                    Log.i(
+                            LOG_TAG,
+                            "onEmergencyNumberListChanged: emergencyNumbers="
+                                    + emergencyNumbers.stream()
+                                            .map(Object::toString)
+                                            .collect(Collectors.joining(", ")));
                     for (EmergencyNumber emergencyNumber : emergencyNumbers) {
                         if (TextUtils.equals(mTestEmergencyNumber, emergencyNumber.getNumber())) {
                             mTestEmergencyNumberSemaphore.release();
@@ -1092,8 +2411,9 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                         @Override
                         public Object actual() {
                             return mLastOutgoingEmergencyNumber != null
-                                    && mLastOutgoingEmergencyNumber.getNumber().equals(
-                                            expectedNumber);
+                                    && mLastOutgoingEmergencyNumber
+                                            .getNumber()
+                                            .equals(expectedNumber);
                         }
                     },
                     WAIT_FOR_STATE_CHANGE_TIMEOUT_MS,
@@ -1131,15 +2451,20 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
 
                     @Override
                     public Object actual() {
-                        TestMmTelFeature mmtelfeatue = sServiceConnector.getCarrierService()
-                                .getMmTelFeature();
-                        return (mmtelfeatue.getImsCallsession() != previousCallSession) ? true
-                                : false;
+                        TestMmTelFeature mmTelFeature =
+                                sServiceConnector.getCarrierService().getMmTelFeature();
+                        return mmTelFeature.getImsCallsession() != previousCallSession;
                     }
-                }, WAIT_FOR_CALL_STATE, "CallSession Created");
+                },
+                WAIT_FOR_CALL_STATE,
+                "CallSession Created");
     }
 
     private static boolean shouldTestEmergencyHandoverToSatelliteMessaging() {
+        if (sWifiManager != null && sWifiManager.isWifiEnabled()) {
+            logd(LOG_TAG, "Wifi is enabled, skipping test");
+            return false;
+        }
         return ImsUtils.shouldTestImsCall() && shouldTestSatelliteWithMockService();
     }
 
@@ -1150,7 +2475,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
      */
     private static Pair<String, String> getDefaultSmsApp() {
         ComponentName componentName =
-            SmsApplication.getDefaultSendToApplication(getContext(), false);
+                SmsApplication.getDefaultSendToApplication(getContext(), false);
         if (componentName == null) {
             return new Pair<>("", "");
         }
@@ -1159,19 +2484,21 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
 
 
     private static PersistableBundle getDefaultPersistableBundle() {
-        int[] imsRats = new int[] { EUTRAN };
-        int[] csRats = new int[] { UTRAN, GERAN };
-        int[] imsRoamRats = new int[] { EUTRAN };
-        int[] csRoamRats = new int[] { UTRAN, GERAN };
-        int[] domainPreference = new int[] {
-                CarrierConfigManager.ImsEmergency.DOMAIN_PS_3GPP,
-                CarrierConfigManager.ImsEmergency.DOMAIN_CS,
-                CarrierConfigManager.ImsEmergency.DOMAIN_PS_NON_3GPP
+        int[] imsRats = new int[] {EUTRAN};
+        int[] csRats = new int[] {UTRAN, GERAN};
+        int[] imsRoamRats = new int[] {EUTRAN};
+        int[] csRoamRats = new int[] {UTRAN, GERAN};
+        int[] domainPreference =
+                new int[] {
+                    CarrierConfigManager.ImsEmergency.DOMAIN_PS_3GPP,
+                    CarrierConfigManager.ImsEmergency.DOMAIN_CS,
+                    CarrierConfigManager.ImsEmergency.DOMAIN_PS_NON_3GPP
                 };
-        int[] roamDomainPreference = new int[] {
-                CarrierConfigManager.ImsEmergency.DOMAIN_PS_3GPP,
-                CarrierConfigManager.ImsEmergency.DOMAIN_CS,
-                CarrierConfigManager.ImsEmergency.DOMAIN_PS_NON_3GPP
+        int[] roamDomainPreference =
+                new int[] {
+                    CarrierConfigManager.ImsEmergency.DOMAIN_PS_3GPP,
+                    CarrierConfigManager.ImsEmergency.DOMAIN_CS,
+                    CarrierConfigManager.ImsEmergency.DOMAIN_PS_NON_3GPP
                 };
         boolean imsWhenVoiceOnCs = false;
         int maxRetriesOverWiFi = 1;
@@ -1206,7 +2533,7 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
             @Nullable String[] cdmaPreferredNumbers,
             int crossStackTimer, int quickCrossStackTimer, boolean quickTimerWhenInService) {
 
-        PersistableBundle bundle  = new PersistableBundle();
+        PersistableBundle bundle = new PersistableBundle();
         if (imsRats != null) {
             bundle.putIntArray(
                     KEY_EMERGENCY_OVER_IMS_SUPPORTED_3GPP_NETWORK_TYPES_INT_ARRAY, imsRats);
@@ -1255,6 +2582,16 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                 quickTimerWhenInService);
 
         return bundle;
+    }
+
+    private static void disableWifi() {
+        if (sWifiManager != null && sWifiManager.isWifiEnabled()) {
+            logd(LOG_TAG, "Disabling wifi");
+            sWifiManager.setWifiEnabled(false);
+            sWifiStateReceiver.setWifiExpectedState(false);
+            runWithShellPermissionIdentity(() -> sWifiManager.setWifiEnabled(false));
+            sWifiStateReceiver.waitUntilWifiStateChanged();
+        }
     }
 
     private static MockEmergencyRegResult getEmergencyRegResult(

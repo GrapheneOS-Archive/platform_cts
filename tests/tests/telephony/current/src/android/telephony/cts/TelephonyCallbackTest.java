@@ -32,7 +32,6 @@ import static org.junit.Assume.assumeTrue;
 import android.annotation.NonNull;
 import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
-import android.platform.test.annotations.AppModeNonSdkSandbox;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -131,6 +130,8 @@ public class TelephonyCallbackTest {
     private boolean mOnCarrierRoamingNtnSignalStrengthCalled;
     private boolean mOnSecurityAlgorithmsChangedCalled;
     private boolean mOnCellularIdentifierDisclosedChangedCalled;
+    private boolean mOnDomainSelectionEmergencyModeChangedCalled;
+    private boolean mOnSatellitePurchaseModeChangedCalled;
     @RadioPowerState
     private int mRadioPowerState;
     @SimActivationState
@@ -253,6 +254,19 @@ public class TelephonyCallbackTest {
         mTelephonyManager.unregisterTelephonyCallback(ssc);
         // duplicate calls to unregister are idempotent
         mTelephonyManager.unregisterTelephonyCallback(ssc);
+
+        mTelephonyManager.registerTelephonyCallback(mSimpleExecutor, ssc);
+        // reregistering the same callback fails while it is registered
+        assertThrows(
+                IllegalStateException.class,
+                () -> mTelephonyManager.registerTelephonyCallback(mSimpleExecutor, ssc));
+        mTelephonyManager.unregisterTelephonyCallback(ssc);
+
+        // Check that registrants don't leak binders
+        for (int i = 0; i < 200; i++) {
+            mTelephonyManager.registerTelephonyCallback(mSimpleExecutor, ssc);
+            mTelephonyManager.unregisterTelephonyCallback(ssc);
+        }
     }
 
     private void registerTelephonyCallbackWithPermission(@NonNull TelephonyCallback callback) {
@@ -302,9 +316,10 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnServiceStateChangedByRegisterTelephonyCallback() throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
         assertFalse(mOnServiceStateChangedCalled);
 
         mServiceStateCallback = new ServiceStateListener();
@@ -318,7 +333,7 @@ public class TelephonyCallbackTest {
                 }
             }
 
-            assertTrue(mOnServiceStateChangedCalled);
+            assertTrue("mOnServiceStateChangedCalled was not called", mOnServiceStateChangedCalled);
         } finally {
             // Test unregister
             unRegisterTelephonyCallback(mOnServiceStateChangedCalled, mServiceStateCallback);
@@ -326,10 +341,11 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnServiceStateChangedByRegisterTelephonyCallbackWithLocationRenounce()
             throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
         assertFalse(mOnServiceStateChangedCalled);
 
         mServiceStateCallback = new ServiceStateListener();
@@ -342,7 +358,7 @@ public class TelephonyCallbackTest {
                 }
             }
 
-            assertTrue(mOnServiceStateChangedCalled);
+            assertTrue("mOnServiceStateChangedCalled was not called", mOnServiceStateChangedCalled);
             assertServiceStateLocationSanitization(mServiceState);
         } finally {
             // Test unregister
@@ -351,10 +367,11 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnServiceStateChangedByRegisterTelephonyCallbackWithCoarseRenounce()
             throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
         assertFalse(mOnServiceStateChangedCalled);
 
         mServiceStateCallback = new ServiceStateListener();
@@ -368,7 +385,7 @@ public class TelephonyCallbackTest {
                 }
             }
 
-            assertTrue(mOnServiceStateChangedCalled);
+            assertTrue("mOnServiceStateChangedCalled was not called", mOnServiceStateChangedCalled);
         } finally {
             // Test unregister
             unRegisterTelephonyCallback(mOnServiceStateChangedCalled, mServiceStateCallback);
@@ -376,10 +393,11 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnServiceStateChangedByRegisterTelephonyCallbackWithFineOnlyRenounce()
             throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
         assertFalse(mOnServiceStateChangedCalled);
 
         mServiceStateCallback = new ServiceStateListener();
@@ -391,7 +409,7 @@ public class TelephonyCallbackTest {
                     mLock.wait(WAIT_TIME);
                 }
             }
-            assertTrue(mOnServiceStateChangedCalled);
+            assertTrue("mOnServiceStateChangedCalled was not called", mOnServiceStateChangedCalled);
             assertServiceStateLocationSanitization(mServiceState);
         } finally {
             // Test unregister
@@ -422,9 +440,10 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnUnRegisterFollowedByRegisterTelephonyCallback() throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
         assertFalse(mOnServiceStateChangedCalled);
 
         mServiceStateCallback = new ServiceStateListener();
@@ -436,7 +455,7 @@ public class TelephonyCallbackTest {
             }
         }
 
-        assertTrue(mOnServiceStateChangedCalled);
+        assertTrue("mOnServiceStateChangedCalled was not called", mOnServiceStateChangedCalled);
 
         // un-register
         if (mServiceStateCallback != null) {
@@ -460,7 +479,7 @@ public class TelephonyCallbackTest {
             }
         }
 
-        assertTrue(mOnServiceStateChangedCalled);
+        assertTrue("mOnServiceStateChangedCalled was not called", mOnServiceStateChangedCalled);
 
         // Test unregister
         unRegisterTelephonyCallback(mOnServiceStateChangedCalled, mServiceStateCallback);
@@ -488,8 +507,10 @@ public class TelephonyCallbackTest {
 
     @Test
     public void testOnSignalStrengthsChangedByRegisterTelephonyCallback() throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
-        assertTrue(mSignalStrength == null);
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assertNull("mSignalStrength should be null", mSignalStrength);
 
         mSignalStrengthsCallback = new SignalStrengthsListener();
         registerTelephonyCallback(mSignalStrengthsCallback);
@@ -500,7 +521,7 @@ public class TelephonyCallbackTest {
             }
         }
 
-        assertTrue(mSignalStrength != null);
+        assertNotNull("mSignalStrength should not be null", mSignalStrength);
         // Call SignalStrength methods to make sure they do not throw any exceptions
         getSignalStrength();
 
@@ -522,10 +543,11 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnMessageWaitingIndicatorChangedByRegisterTelephonyCallback()
             throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_MESSAGING",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING));
         assertFalse(mOnMessageWaitingIndicatorChangedCalled);
 
         mMessageWaitingIndicatorCallback = new MessageWaitingIndicatorListener();
@@ -537,7 +559,9 @@ public class TelephonyCallbackTest {
             }
         }
 
-        assertTrue(mOnMessageWaitingIndicatorChangedCalled);
+        assertTrue(
+                "mOnMessageWaitingIndicatorChangedCalled was not called",
+                mOnMessageWaitingIndicatorChangedCalled);
 
         // Test unregister
         unRegisterTelephonyCallback(mOnMessageWaitingIndicatorChangedCalled,
@@ -559,9 +583,10 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnPreciseCallStateChangedByRegisterTelephonyCallback() throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
         assertThat(mOnPreciseCallStateChangedCalled).isFalse();
 
         mPreciseCallStateCallback = new PreciseCallStateListener();
@@ -600,9 +625,10 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnCallStatesChangedByRegisterTelephonyCallback() throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
         assertThat(mOnCallStatesChangedCalled).isFalse();
 
         mCallAttributesListener = new CallAttributesListener();
@@ -617,7 +643,7 @@ public class TelephonyCallbackTest {
                 + mOnCallStatesChangedCalled);
 
         assertThat(mOnCallStatesChangedCalled).isTrue();
-        assertNotNull(mCallStateList);
+        assertNotNull("mCallStateList returned null", mCallStateList);
         if (mCallStateList.size() > 0) {
             assertThat(mCallStateList.get(0).getCallState()).isIn(PRECISE_CALL_STATE);
             assertThat(mCallStateList.get(0).getNetworkType()).isIn(NETWORK_TYPES);
@@ -643,9 +669,10 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnCallDisconnectCauseChangedByRegisterTelephonyCallback() throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
         assertThat(mOnCallDisconnectCauseChangedCalled).isFalse();
 
         mCallDisconnectCauseCallback = new CallDisconnectCauseListener();
@@ -679,9 +706,10 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnImsCallDisconnectCauseChangedByRegisterTelephonyCallback() throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
 
         assertThat(mOnImsCallDisconnectCauseChangedCalled).isFalse();
 
@@ -695,7 +723,7 @@ public class TelephonyCallbackTest {
         }
 
         assertThat(mOnImsCallDisconnectCauseChangedCalled).isTrue();
-        assertNotNull(mImsReasonInfo);
+        assertNotNull("mImsReasonInfo returned null", mImsReasonInfo);
 
         // Test unregister
         unRegisterTelephonyCallback(mOnImsCallDisconnectCauseChangedCalled,
@@ -716,9 +744,10 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnSrvccStateChangedByRegisterTelephonyCallback() throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_IMS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_IMS",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_IMS));
         assertThat(mSrvccStateChangedCalled).isFalse();
 
         mSrvccStateCallback = new SrvccStateListener();
@@ -752,9 +781,10 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnRadioPowerStateChangedByRegisterTelephonyCallback() throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
         assertThat(mOnRadioPowerStateChangedCalled).isFalse();
 
         mRadioPowerStateCallback = new RadioPowerStateListener();
@@ -790,9 +820,10 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnVoiceActivationStateChangedByRegisterTelephonyCallback() throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
         assertThat(mVoiceActivationStateChangedCalled).isFalse();
 
         mVoiceActivationStateCallback = new VoiceActivationStateListener();
@@ -852,10 +883,11 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnPreciseDataConnectionStateChangedByRegisterTelephonyCallback()
             throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_DATA));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_DATA",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_DATA));
         assertThat(mOnCallDisconnectCauseChangedCalled).isFalse();
 
         mPreciseDataConnectionStateCallback =
@@ -903,7 +935,7 @@ public class TelephonyCallbackTest {
                 mLock.wait(WAIT_TIME);
             }
         }
-        assertTrue(mOnTelephonyDisplayInfoChanged);
+        assertTrue("mOnTelephonyDisplayInfoChanged was not called", mOnTelephonyDisplayInfoChanged);
 
         // Test unregister
         unRegisterTelephonyCallback(mOnTelephonyDisplayInfoChanged, mDisplayInfoCallback);
@@ -923,10 +955,11 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
     public void testOnCallForwardingIndicatorChangedByRegisterTelephonyCallback()
             throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
         assertFalse(mOnCallForwardingIndicatorChangedCalled);
 
         mCallForwardingIndicatorCallback = new CallForwardingIndicatorListener();
@@ -938,7 +971,9 @@ public class TelephonyCallbackTest {
             }
         }
 
-        assertTrue(mOnCallForwardingIndicatorChangedCalled);
+        assertTrue(
+                "mOnCallForwardingIndicatorChangedCalled was not called",
+                mOnCallForwardingIndicatorChangedCalled);
 
         // Test unregister
         unRegisterTelephonyCallback(mOnCallForwardingIndicatorChangedCalled,
@@ -959,9 +994,10 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have location permissions")
     public void testOnCellLocationChangedByRegisterTelephonyCallback() throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
         assertFalse(mOnCellLocationChangedCalled);
 
         mLocationHelper.enable();
@@ -975,7 +1011,7 @@ public class TelephonyCallbackTest {
             }
         }
 
-        assertTrue(mOnCellLocationChangedCalled);
+        assertTrue("mOnCellLocationChangedCalled was not called", mOnCellLocationChangedCalled);
 
         // Test unregister
         unRegisterTelephonyCallback(mOnCellLocationChangedCalled, mCellLocationCallback);
@@ -995,9 +1031,10 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnCallStateChangedByRegisterTelephonyCallback() throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
         assertFalse(mOnCallStateChangedCalled);
 
         mCallStateCallback = new CallStateListener();
@@ -1009,7 +1046,7 @@ public class TelephonyCallbackTest {
             }
         }
 
-        assertTrue(mOnCallStateChangedCalled);
+        assertTrue("mOnCallStateChangedCalled was not called", mOnCallStateChangedCalled);
 
         // Test unregister
         unRegisterTelephonyCallback(mOnCallStateChangedCalled, mCallStateCallback);
@@ -1034,7 +1071,9 @@ public class TelephonyCallbackTest {
 
     @Test
     public void testOnDataConnectionStateChangedByRegisterTelephonyCallback() throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_DATA));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_DATA",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_DATA));
         assertFalse(mOnDataConnectionStateChangedCalled);
         assertFalse(mOnDataConnectionStateChangedWithNetworkTypeCalled);
 
@@ -1048,8 +1087,12 @@ public class TelephonyCallbackTest {
             }
         }
 
-        assertTrue(mOnDataConnectionStateChangedCalled);
-        assertTrue(mOnDataConnectionStateChangedWithNetworkTypeCalled);
+        assertTrue(
+                "mOnDataConnectionStateChangedCalled was not called",
+                mOnDataConnectionStateChangedCalled);
+        assertTrue(
+                "mOnDataConnectionStateChangedWithNetworkTypeCalled was not called",
+                mOnDataConnectionStateChangedWithNetworkTypeCalled);
 
         // Test unregister
         unRegisterTelephonyCallback(mOnDataConnectionStateChangedCalled,
@@ -1071,7 +1114,9 @@ public class TelephonyCallbackTest {
 
     @Test
     public void testOnDataActivityByRegisterTelephonyCallback() throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_DATA));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_DATA",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_DATA));
         assertFalse(mOnDataActivityCalled);
 
         mDataActivityCallback = new DataActivityListener();
@@ -1083,7 +1128,7 @@ public class TelephonyCallbackTest {
             }
         }
 
-        assertTrue(mOnDataActivityCalled);
+        assertTrue("mOnDataActivityCalled was not called", mOnDataActivityCalled);
 
         // Test unregister
         unRegisterTelephonyCallback(mOnDataActivityCalled, mDataActivityCallback);
@@ -1103,10 +1148,11 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have location permissions")
     public void testOnCellInfoChangedByRegisterTelephonyCallback() throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
-        assertFalse(mOnDataActivityCalled);
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assertFalse(mOnCellInfoChangedCalled);
 
         mLocationHelper.enable();
 
@@ -1119,7 +1165,7 @@ public class TelephonyCallbackTest {
             }
         }
 
-        assertTrue(mOnCellInfoChangedCalled);
+        assertTrue("mOnCellInfoChangedCalled was not called", mOnCellInfoChangedCalled);
 
         // Test unregister
         unRegisterTelephonyCallback(mOnCellInfoChangedCalled, mCellInfoCallback);
@@ -1140,7 +1186,9 @@ public class TelephonyCallbackTest {
 
     @Test
     public void testOnUserMobileDataStateChangedByRegisterTelephonyCallback() throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_DATA));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_DATA",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_DATA));
         assertFalse(mOnUserMobileDataStateChanged);
 
         mUserMobileDataStateCallback = new UserMobileDataStateListener();
@@ -1152,7 +1200,7 @@ public class TelephonyCallbackTest {
             }
         }
 
-        assertTrue(mOnUserMobileDataStateChanged);
+        assertTrue("mOnUserMobileDataStateChanged was not called", mOnUserMobileDataStateChanged);
 
         // Test unregister
         unRegisterTelephonyCallback(mOnUserMobileDataStateChanged, mUserMobileDataStateCallback);
@@ -1165,7 +1213,12 @@ public class TelephonyCallbackTest {
         @Override
         public void onOutgoingEmergencySms(EmergencyNumber emergencyNumber, int subId) {
             synchronized (mLock) {
-                Log.i(TAG, "onOutgoingEmergencySms: emergencyNumber=" + emergencyNumber);
+                Log.i(
+                        TAG,
+                        "onOutgoingEmergencySms: emergencyNumber="
+                                + emergencyNumber
+                                + ", subId="
+                                + subId);
                 mOnOutgoingSmsEmergencyNumberChanged = emergencyNumber;
                 mLock.notify();
             }
@@ -1173,41 +1226,54 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnOutgoingSmsEmergencyNumberChangedByRegisterTelephonyCallback()
             throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING));
-        TelephonyUtils.addTestEmergencyNumber(
-                InstrumentationRegistry.getInstrumentation(), TEST_EMERGENCY_NUMBER);
-        assertNull(mOnOutgoingSmsEmergencyNumberChanged);
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_MESSAGING",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING));
 
-        mOutgoingEmergencySmsCallback = new OutgoingEmergencySmsListener();
-        registerTelephonyCallbackWithPermission(mOutgoingEmergencySmsCallback);
-        SmsManager smsManager = SmsManager.getDefault();
-        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(smsManager,
-                (sm) -> sm.sendTextMessage(
-                        TEST_EMERGENCY_NUMBER, null,
-                        "testOutgoingSmsListenerCtsByRegisterTelephonyCallback",
-                        null, null));
         try {
-            synchronized (mLock) {
-                if (mOnOutgoingSmsEmergencyNumberChanged == null) {
-                    mLock.wait(WAIT_TIME);
+            TelephonyUtils.addTestEmergencyNumberAndWait(
+                    InstrumentationRegistry.getInstrumentation(), TEST_EMERGENCY_NUMBER);
+            assertNull(
+                    "mOnOutgoingSmsEmergencyNumberChanged should be null",
+                    mOnOutgoingSmsEmergencyNumberChanged);
+
+            mOutgoingEmergencySmsCallback = new OutgoingEmergencySmsListener();
+            registerTelephonyCallbackWithPermission(mOutgoingEmergencySmsCallback);
+            SmsManager smsManager = SmsManager.getDefault();
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    smsManager,
+                    (sm) ->
+                            sm.sendTextMessage(
+                                    TEST_EMERGENCY_NUMBER,
+                                    null,
+                                    "testOutgoingSmsListenerCtsByRegisterTelephonyCallback",
+                                    null,
+                                    null));
+            try {
+                synchronized (mLock) {
+                    if (mOnOutgoingSmsEmergencyNumberChanged == null) {
+                        mLock.wait(WAIT_TIME);
+                    }
                 }
+            } catch (InterruptedException e) {
+                Log.e(TAG, "Operation interrupted.");
             }
-        } catch (InterruptedException e) {
-            Log.e(TAG, "Operation interrupted.");
+
+            assertNotNull(
+                    "mOnOutgoingSmsEmergencyNumberChanged was not called",
+                    mOnOutgoingSmsEmergencyNumberChanged);
+            assertEquals(mOnOutgoingSmsEmergencyNumberChanged.getNumber(), TEST_EMERGENCY_NUMBER);
         } finally {
             TelephonyUtils.removeTestEmergencyNumber(
                     InstrumentationRegistry.getInstrumentation(), TEST_EMERGENCY_NUMBER);
+            if (mOutgoingEmergencySmsCallback != null) {
+                unRegisterTelephonyCallback(
+                        mOnOutgoingSmsEmergencyNumberChanged == null,
+                        mOutgoingEmergencySmsCallback);
+            }
         }
-
-        assertNotNull(mOnOutgoingSmsEmergencyNumberChanged);
-        assertEquals(mOnOutgoingSmsEmergencyNumberChanged.getNumber(), TEST_EMERGENCY_NUMBER);
-
-        // Test unregister
-        unRegisterTelephonyCallback(mOnOutgoingSmsEmergencyNumberChanged == null,
-                mOutgoingEmergencySmsCallback);
 
         // Disable suppressing blocking.
         TelephonyUtils.endBlockSuppression(InstrumentationRegistry.getInstrumentation());
@@ -1227,10 +1293,11 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have READ_PHONE_STATE permission")
     public void testOnActiveDataSubscriptionIdChangedByRegisterTelephonyCallback()
             throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
         assertFalse(mOnActiveDataSubscriptionIdChanged);
 
         mActiveDataSubscriptionIdCallback =
@@ -1243,7 +1310,9 @@ public class TelephonyCallbackTest {
             }
         }
 
-        assertTrue(mOnActiveDataSubscriptionIdChanged);
+        assertTrue(
+                "mOnActiveDataSubscriptionIdChanged was not called",
+                mOnActiveDataSubscriptionIdChanged);
 
         // Test unregister
         unRegisterTelephonyCallback(mOnActiveDataSubscriptionIdChanged,
@@ -1265,7 +1334,6 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnBarringInfoChangedByRegisterTelephonyCallback() throws Throwable {
         assertFalse(mOnBarringInfoChangedCalled);
 
@@ -1277,7 +1345,7 @@ public class TelephonyCallbackTest {
                 mLock.wait(WAIT_TIME);
             }
         }
-        assertTrue(mOnBarringInfoChangedCalled);
+        assertTrue("mOnBarringInfoChangedCalled was not called", mOnBarringInfoChangedCalled);
 
         assertBarringInfoSane(mBarringInfo);
 
@@ -1299,7 +1367,7 @@ public class TelephonyCallbackTest {
     };
 
     private static void assertBarringInfoSane(BarringInfo barringInfo) {
-        assertNotNull(barringInfo);
+        assertNotNull("BarringInfo should not be null", barringInfo);
 
         // Flags to track whether we have had unknown and known barring types reported
         boolean hasBarringTypeUnknown = false;
@@ -1307,7 +1375,7 @@ public class TelephonyCallbackTest {
 
         for (int bsiType : sBarringServiceInfoTypes) {
             BarringInfo.BarringServiceInfo bsi = barringInfo.getBarringServiceInfo(bsiType);
-            assertNotNull(bsi);
+            assertNotNull("BarringServiceInfo for type " + bsiType + " is null", bsi);
             switch (bsi.getBarringType()) {
                 case BarringInfo.BarringServiceInfo.BARRING_TYPE_UNKNOWN:
                     hasBarringTypeUnknown = true;
@@ -1334,7 +1402,9 @@ public class TelephonyCallbackTest {
                     assertFalse(bsi.isConditionallyBarred());
                     assertEquals(0, bsi.getConditionalBarringFactor());
                     assertEquals(0, bsi.getConditionalBarringTimeSeconds());
-                    assertTrue(bsi.isBarred());
+                    assertTrue(
+                            "Service is unexpectedly unbarred for UNCONDITIONAL type",
+                            bsi.isBarred());
                     break;
 
                 case BarringInfo.BarringServiceInfo.BARRING_TYPE_CONDITIONAL:
@@ -1342,7 +1412,10 @@ public class TelephonyCallbackTest {
                     // If conditional barring is active, then the barring time and factor must
                     // be known (set), but the device may or may not be barred at the moment,
                     // so isConditionallyBarred() can be either true or false (hence not checked).
-                    assertTrue(BARRING_PERCENTAGES.contains(bsi.getConditionalBarringFactor()));
+                    assertTrue(
+                            "Invalid conditional barring factor for CONDITIONAL type, got: "
+                                    + bsi.getConditionalBarringFactor(),
+                            BARRING_PERCENTAGES.contains(bsi.getConditionalBarringFactor()));
                     assertNotEquals(0, bsi.getConditionalBarringTimeSeconds());
                     assertEquals(bsi.isBarred(), bsi.isConditionallyBarred());
                     break;
@@ -1356,7 +1429,6 @@ public class TelephonyCallbackTest {
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_CELL_IDENTITY_FOR_BARRING_INFO)
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnBarringInfoChanged_validatesCellIdentity() throws Throwable {
         assertFalse(mOnBarringInfoChangedCalled);
 
@@ -1368,7 +1440,8 @@ public class TelephonyCallbackTest {
                 mLock.wait(WAIT_TIME);
             }
         }
-        assertTrue(mOnBarringInfoChangedCalled);
+        assertTrue(
+                "Timeout waiting for onBarringInfoChanged callback", mOnBarringInfoChangedCalled);
 
         assertBarringInfoHasValidCellIdentity(mBarringInfo);
 
@@ -1377,7 +1450,7 @@ public class TelephonyCallbackTest {
     }
 
     private static void assertBarringInfoHasValidCellIdentity(BarringInfo barringInfo) {
-        assertNotNull(barringInfo);
+        assertNotNull("BarringInfo object is unexpectedly null", barringInfo);
 
         CellIdentity ci = barringInfo.getCellIdentity();
 
@@ -1391,7 +1464,10 @@ public class TelephonyCallbackTest {
                             || ci instanceof CellIdentityLte
                             || ci instanceof CellIdentityNr;
 
-            assertTrue(isKnownCellIdentityType);
+            assertTrue(
+                    "Unknown or unsupported CellIdentity type received, got: "
+                            + ci.getClass().getSimpleName(),
+                    isKnownCellIdentityType);
         }
     }
 
@@ -1400,8 +1476,12 @@ public class TelephonyCallbackTest {
     private class RegistrationFailedListener extends TelephonyCallback
             implements TelephonyCallback.RegistrationFailedListener {
         @Override
-        public void onRegistrationFailed(CellIdentity cid, String chosenPlmn,
-                                         int domain, int causeCode, int additionalCauseCode) {
+        public void onRegistrationFailed(
+                CellIdentity cid,
+                String chosenPlmn,
+                int domain,
+                int causeCode,
+                int additionalCauseCode) {
             synchronized (mLock) {
                 mOnRegistrationFailedCalled = true;
                 mLock.notify();
@@ -1410,7 +1490,6 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnRegistrationFailedByRegisterTelephonyCallback() throws Throwable {
 
         assertFalse(mOnBarringInfoChangedCalled);
@@ -1451,9 +1530,10 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnPhysicalChannelConfigChanged() throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
         Pair<Integer, Integer> networkHalVersion =
                 mTelephonyManager.getHalVersion(TelephonyManager.HAL_SERVICE_NETWORK);
         // 1.2+ or 1.6 with CAPABILITY_PHYSICAL_CHANNEL_CONFIG_1_6_SUPPORTED or 2.0+
@@ -1481,7 +1561,9 @@ public class TelephonyCallbackTest {
                 mLock.wait(WAIT_TIME);
             }
         }
-        assertTrue(mOnPhysicalChannelConfigCalled);
+        assertTrue(
+                "Timeout waiting for onPhysicalChannelConfig callback",
+                mOnPhysicalChannelConfigCalled);
 
         // Test unregister
         unRegisterTelephonyCallback(mOnPhysicalChannelConfigCalled,
@@ -1502,9 +1584,10 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnDataEnabledChangedByRegisterTelephonyCallback() throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_DATA));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_DATA",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_DATA));
         assertFalse(mOnDataEnabledChangedCalled);
 
         mDataEnabledCallback = new DataEnabledListener();
@@ -1515,7 +1598,7 @@ public class TelephonyCallbackTest {
                 mLock.wait(WAIT_TIME);
             }
         }
-        assertTrue(mOnDataEnabledChangedCalled);
+        assertTrue("mOnDataEnabledChangedCalled was not called", mOnDataEnabledChangedCalled);
 
         // Test unregister
         unRegisterTelephonyCallback(mOnDataEnabledChangedCalled, mDataEnabledCallback);
@@ -1539,9 +1622,10 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnAllowedNetworkTypesChangedByRegisterPhoneStateListener() throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
         long originalAllowedNetworkTypeUser = ShellIdentityUtils.invokeMethodWithShellPermissions(
                 mTelephonyManager, (tm) -> {
@@ -1552,9 +1636,10 @@ public class TelephonyCallbackTest {
 
         long supportedNetworkTypes =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
-                mTelephonyManager, (tm) -> {
-                        return tm.getSupportedRadioAccessFamily();
-                    });
+                        mTelephonyManager,
+                        (tm) -> {
+                            return tm.getSupportedRadioAccessFamily();
+                        });
 
         mAllowedNetworkTypesCallback = new AllowedNetworkTypesListener();
         registerTelephonyCallbackWithPermission(mAllowedNetworkTypesCallback);
@@ -1614,7 +1699,6 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnLinkCapacityEstimateChangedByRegisterPhoneStateListener() throws Throwable {
 
         assertFalse(mOnLinkCapacityEstimateChangedCalled);
@@ -1627,7 +1711,9 @@ public class TelephonyCallbackTest {
                 mLock.wait(WAIT_TIME);
             }
         }
-        assertTrue(mOnLinkCapacityEstimateChangedCalled);
+        assertTrue(
+                "mOnLinkCapacityEstimateChangedCalled was not called",
+                mOnLinkCapacityEstimateChangedCalled);
 
         // Test unregister
         unRegisterTelephonyCallback(mOnLinkCapacityEstimateChangedCalled,
@@ -1657,9 +1743,10 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnEmergencyCallbackModeListener() throws Throwable {
-        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
 
         if (mCm.getNetworkInfo(ConnectivityManager.TYPE_MOBILE) == null) {
             Log.d(TAG, "Skipping test that requires ConnectivityManager.TYPE_MOBILE");
@@ -1675,7 +1762,9 @@ public class TelephonyCallbackTest {
                 mLock.wait(WAIT_TIME);
             }
         }
-        assertTrue(mOnEmergencyCallbackModeChangedCalled);
+        assertTrue(
+                "mOnEmergencyCallbackModeChangedCalled was not called",
+                mOnEmergencyCallbackModeChangedCalled);
 
         // Test unregister
         unRegisterTelephonyCallback(mOnEmergencyCallbackModeChangedCalled,
@@ -1723,7 +1812,6 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnCarrierRoamingNtnModeListener() throws Throwable {
         assertFalse(mOnCarrierRoamingNtnModeChangedCalled);
         mCarrierRoamingNtnListener = new CarrierRoamingNtnListener();
@@ -1734,14 +1822,15 @@ public class TelephonyCallbackTest {
                 mLock.wait(WAIT_TIME);
             }
         }
-        assertTrue(mOnCarrierRoamingNtnModeChangedCalled);
+        assertTrue(
+                "mOnCarrierRoamingNtnModeChangedCalled was not called",
+                mOnCarrierRoamingNtnModeChangedCalled);
 
         unRegisterTelephonyCallback(
                 mOnCarrierRoamingNtnModeChangedCalled, mCarrierRoamingNtnListener);
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnCarrierRoamingNtnEligible() throws Throwable {
         assertFalse(mOnCarrierRoamingNtnEligibleCalled);
         mCarrierRoamingNtnListener = new CarrierRoamingNtnListener();
@@ -1752,13 +1841,14 @@ public class TelephonyCallbackTest {
                 mLock.wait(WAIT_TIME);
             }
         }
-        assertTrue(mOnCarrierRoamingNtnEligibleCalled);
+        assertTrue(
+                "mOnCarrierRoamingNtnEligibleCalled was not called",
+                mOnCarrierRoamingNtnEligibleCalled);
 
         unRegisterTelephonyCallback(mOnCarrierRoamingNtnEligibleCalled, mCarrierRoamingNtnListener);
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnCarrierRoamingNtnAvailableServices() throws Throwable {
         assertFalse(mOnCarrierRoamingNtnAvailableServiceCalled);
         mCarrierRoamingNtnListener = new CarrierRoamingNtnListener();
@@ -1769,14 +1859,15 @@ public class TelephonyCallbackTest {
                 mLock.wait(WAIT_TIME);
             }
         }
-        assertTrue(mOnCarrierRoamingNtnAvailableServiceCalled);
+        assertTrue(
+                "mOnCarrierRoamingNtnAvailableServiceCalled was not called",
+                mOnCarrierRoamingNtnAvailableServiceCalled);
 
         unRegisterTelephonyCallback(
                 mOnCarrierRoamingNtnAvailableServiceCalled, mCarrierRoamingNtnListener);
     }
 
     @Test
-    @AppModeNonSdkSandbox(reason = "SDK sandboxes do not have permissions to register the callback")
     public void testOnCarrierRoamingNtnSignalStrengthChanged() throws Throwable {
         assertFalse(mOnCarrierRoamingNtnSignalStrengthCalled);
         mCarrierRoamingNtnListener = new CarrierRoamingNtnListener();
@@ -1787,9 +1878,94 @@ public class TelephonyCallbackTest {
                 mLock.wait(WAIT_TIME);
             }
         }
-        assertTrue(mOnCarrierRoamingNtnSignalStrengthCalled);
+        assertTrue(
+                "mOnCarrierRoamingNtnSignalStrengthCalled was not called",
+                mOnCarrierRoamingNtnSignalStrengthCalled);
 
         unRegisterTelephonyCallback(
                 mOnCarrierRoamingNtnSignalStrengthCalled, mCarrierRoamingNtnListener);
+    }
+
+    private DomainSelectionEmergencyModeListener mDomainSelectionEmergencyModeListener;
+
+    private class DomainSelectionEmergencyModeListener extends TelephonyCallback
+            implements TelephonyCallback.DomainSelectionEmergencyModeListener {
+        @Override
+        public void onDomainSelectionEmergencyModeEntered(
+                @TelephonyManager.DomainSelectionEmergencyType int type,
+                int slotIndex,
+                int subscriptionId) {}
+
+        @Override
+        public void onDomainSelectionEmergencyModeExited(
+                @TelephonyManager.DomainSelectionEmergencyType int type,
+                int slotIndex,
+                int subscriptionId) {
+            synchronized (mLock) {
+                mOnDomainSelectionEmergencyModeChangedCalled = true;
+                mLock.notify();
+            }
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_DOMAIN_SELECTION_EMERGENCY_MODE_NOTIFICATION)
+    public void testOnDomainSelectionEmergencyModeExited() throws Throwable {
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+
+        assertFalse(mOnDomainSelectionEmergencyModeChangedCalled);
+        mDomainSelectionEmergencyModeListener = new DomainSelectionEmergencyModeListener();
+        registerTelephonyCallback(mDomainSelectionEmergencyModeListener);
+
+        synchronized (mLock) {
+            while (!mOnDomainSelectionEmergencyModeChangedCalled) {
+                mLock.wait(WAIT_TIME);
+            }
+        }
+
+        assertTrue(
+                "mOnDomainSelectionEmergencyModeChangedCalled was not called",
+                mOnDomainSelectionEmergencyModeChangedCalled);
+
+        unRegisterTelephonyCallback(
+                mOnDomainSelectionEmergencyModeChangedCalled,
+                mDomainSelectionEmergencyModeListener);
+    }
+
+    private SatellitePurchaseModeListener mSatellitePurchaseModeListener;
+
+    private class SatellitePurchaseModeListener extends TelephonyCallback
+            implements TelephonyCallback.SatellitePurchaseModeListener {
+        @Override
+        public void onSatellitePurchaseModeChanged(
+                int subId,
+                boolean isEnabled,
+                @TelephonyManager.SatellitePurchaseModeState int purchaseModeState) {
+            synchronized (mLock) {
+                mOnSatellitePurchaseModeChangedCalled = true;
+                mLock.notify();
+            }
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL_26Q4)
+    public void testOnSatellitePurchaseModeChangedByRegisterTelephonyCallback() throws Throwable {
+        assertFalse(mOnSatellitePurchaseModeChangedCalled);
+
+        mSatellitePurchaseModeListener = new SatellitePurchaseModeListener();
+        registerTelephonyCallback(mSatellitePurchaseModeListener);
+
+        synchronized (mLock) {
+            while (!mOnSatellitePurchaseModeChangedCalled) {
+                mLock.wait(WAIT_TIME);
+            }
+        }
+        assertTrue(mOnSatellitePurchaseModeChangedCalled);
+
+        unRegisterTelephonyCallback(
+                mOnSatellitePurchaseModeChangedCalled, mSatellitePurchaseModeListener);
     }
 }

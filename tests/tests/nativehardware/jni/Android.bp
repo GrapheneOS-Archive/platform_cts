@@ -42,9 +42,6 @@ cc_library_shared {
     ],
     whole_static_libs: ["libnativetesthelper_jni"],
     cflags: [
-        "-Werror",
-        "-Wall",
-        "-Wextra",
         "-DEGL_EGLEXT_PROTOTYPES",
         "-DGL_GLEXT_PROTOTYPES",
     ],

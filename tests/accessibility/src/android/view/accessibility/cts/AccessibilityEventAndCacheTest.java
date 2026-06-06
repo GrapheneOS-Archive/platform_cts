@@ -19,10 +19,9 @@ package android.view.accessibility.cts;
 import static android.view.accessibility.AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT;
 import static android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED;
 
-import static org.junit.Assert.assertEquals;
+import static com.google.common.truth.Truth.assertThat;
 
 import android.accessibility.cts.common.AccessibilityDumpOnFailureRule;
-import android.accessibility.cts.common.InstrumentedAccessibilityServiceTestRule;
 import android.accessibilityservice.cts.utils.ActivityLaunchUtils;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
@@ -37,6 +36,8 @@ import androidx.lifecycle.Lifecycle;
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+
+import com.android.compatibility.common.util.TestUtils;
 
 import org.junit.Before;
 import org.junit.BeforeClass;
@@ -63,15 +64,10 @@ public class AccessibilityEventAndCacheTest {
             new ActivityScenarioRule<>(TestActivity.class);
     private final AccessibilityDumpOnFailureRule mDumpOnFailureRule =
             new AccessibilityDumpOnFailureRule();
-    private final InstrumentedAccessibilityServiceTestRule<SpeakingAccessibilityService>
-            mInstrumentedAccessibilityServiceRule =
-            new InstrumentedAccessibilityServiceTestRule<>(
-                    SpeakingAccessibilityService.class, false);
 
     @Rule
     public final RuleChain mRuleChain =
             RuleChain.outerRule(mActivityRule)
-                    .around(mInstrumentedAccessibilityServiceRule)
                     .around(mDumpOnFailureRule);
 
     @BeforeClass
@@ -85,14 +81,13 @@ public class AccessibilityEventAndCacheTest {
     @Before
     public void setUp() throws Throwable {
         mActivityRule.getScenario().moveToState(Lifecycle.State.RESUMED);
-        mInstrumentedAccessibilityServiceRule.enableService();
 
         mActivityRule
                 .getScenario()
                 .onActivity(
                         activity -> {
                             final LinearLayout list = activity.findViewById(R.id.buttonsParent);
-                            assertEquals(NUM_CHILD_VIEWS, list.getChildCount());
+                            assertThat(list.getChildCount()).isEqualTo(NUM_CHILD_VIEWS);
                             for (int i = 0; i < NUM_CHILD_VIEWS; i++) {
                                 mChildViews.add((TextView) list.getChildAt(i));
                             }
@@ -102,9 +97,18 @@ public class AccessibilityEventAndCacheTest {
     @Test
     public void testSimultaneousChangesUpdatesAllChildNodes() throws Exception {
         // Makes sure that all nodes are fetched in client side.
-        final List<AccessibilityNodeInfo> nodes = sUiAutomation.getRootInActiveWindow()
-                .findAccessibilityNodeInfosByText("Text");
-        final AccessibilityNodeInfo listNode = nodes.get(0).getParent();
+        // Wait for the activity to be fully rendered and become the active window.
+        // Otherwise, getRootInActiveWindow() may return empty before the layout draws its children.
+        final List<AccessibilityNodeInfo>[] nodes = new List[1];
+        TestUtils.waitUntil(
+                "Wait for activity to become active window",
+                () -> {
+                    final AccessibilityNodeInfo root = sUiAutomation.getRootInActiveWindow();
+                    if (root == null) return false;
+                    nodes[0] = root.findAccessibilityNodeInfosByText("Text");
+                    return nodes[0] != null && !nodes[0].isEmpty();
+                });
+        final AccessibilityNodeInfo listNode = nodes[0].get(0).getParent();
 
         // Update text and fetch it from client.
         sUiAutomation.executeAndWaitForEvent(

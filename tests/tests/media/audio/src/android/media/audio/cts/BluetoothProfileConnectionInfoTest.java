@@ -16,13 +16,13 @@
 
 package android.media.audio.cts;
 
+import static android.media.audio.Flags.FLAG_BLE_PERIPHERAL_DEVICES;
 import static android.media.audio.Flags.FLAG_SCO_MANAGED_BY_AUDIO;
 
 import static org.junit.Assert.assertEquals;
 
 import android.bluetooth.BluetoothProfile;
 import android.media.BluetoothProfileConnectionInfo;
-import android.platform.test.annotations.AppModeSdkSandbox;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -33,7 +33,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 @RunWith(AndroidJUnit4.class)
 public class BluetoothProfileConnectionInfoTest {
     @Rule
@@ -97,6 +96,19 @@ public class BluetoothProfileConnectionInfoTest {
         final BluetoothProfileConnectionInfo info = BluetoothProfileConnectionInfo
                 .createHfpInfo();
         assertEquals(info.getProfile(), BluetoothProfile.HEADSET);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_BLE_PERIPHERAL_DEVICES)
+    public void testCoverageLePeripheral() {
+        final BluetoothProfileConnectionInfo infoOutput =
+                BluetoothProfileConnectionInfo.createLeAudioPeripheralInfo(true);
+        assertEquals(infoOutput.getProfile(), BluetoothProfile.LE_AUDIO_PERIPHERAL);
+        assertEquals(infoOutput.isLeOutput(), true);
+        final BluetoothProfileConnectionInfo infoInput =
+                BluetoothProfileConnectionInfo.createLeAudioPeripheralInfo(false);
+        assertEquals(infoInput.getProfile(), BluetoothProfile.LE_AUDIO_PERIPHERAL);
+        assertEquals(infoInput.isLeOutput(), false);
     }
 
     @Test

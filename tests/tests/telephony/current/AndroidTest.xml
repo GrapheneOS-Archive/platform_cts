@@ -21,7 +21,6 @@
     <option name="config-descriptor:metadata" key="parameter" value="not_multi_abi" />
     <option name="config-descriptor:metadata" key="parameter" value="not_secondary_user" />
     <option name="config-descriptor:metadata" key="parameter" value="no_foldable_states" />
-    <option name="config-descriptor:metadata" key="parameter" value="run_on_sdk_sandbox" />
     <target_preparer class="com.android.tradefed.targetprep.DeviceSetup">
         <!-- Disable package verifier before installing APKs -->
         <option name="set-global-setting" key="verifier_verify_adb_installs" value="0" />
@@ -57,11 +56,6 @@
         <option name="run-command" value="device_config set_sync_disabled_for_tests persistent" />
         <option name="teardown-command" value="device_config set_sync_disabled_for_tests none" />
     </target_preparer>
-    <target_preparer class="com.android.tradefed.targetprep.FeatureFlagTargetPreparer" >
-        <option name="flag-value" value="telephony/com.android.internal.telephony.flags.oem_enabled_satellite_flag=true" />
-        <option name="flag-value" value="telephony/com.android.internal.telephony.flags.carrier_enabled_satellite_flag=true" />
-        <option name="flag-value" value="telephony/com.android.internal.telephony.flags.carrier_roaming_nb_iot_ntn=true" />
-    </target_preparer>
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
         <option name="test-file-name" value="CtsTelephonyTestCases.apk" />
@@ -76,5 +70,6 @@
         <option name="test-file-name" value="MockSatelliteGatewayServiceApp.apk"/>
         <option name="test-file-name" value="MockSatelliteServiceApp.apk"/>
         <option name="test-file-name" value="MockPointingUiApp.apk"/>
+        <option name="test-file-name" value="MessageUpgradeTestApp.apk" />
     </target_preparer>
 </configuration>

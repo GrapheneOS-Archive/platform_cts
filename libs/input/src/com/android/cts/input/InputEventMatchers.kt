@@ -92,6 +92,16 @@ fun withCoordsForHistoryPos(historyPos: Int, pt: PointF, epsilon: Float = EPSILO
     }
 }
 
+fun withDisplayId(displayId: Int): Matcher<InputEvent> = object : TypeSafeMatcher<InputEvent>() {
+    override fun describeTo(description: Description) {
+        description.appendText("With displayId = $displayId")
+    }
+
+    override fun matchesSafely(event: InputEvent): Boolean {
+        return event.displayId == displayId
+    }
+}
+
 fun withRawCoords(pt: PointF, epsilon: Float = EPSILON):
         Matcher<MotionEvent> = object : TypeSafeMatcher<MotionEvent>() {
     override fun describeTo(description: Description) {
@@ -218,22 +228,12 @@ fun withRawCoords(pt: Point, epsilon: Float = EPSILON): Matcher<MotionEvent> {
     return withRawCoords(PointF(pt), epsilon)
 }
 
-fun withSource(source: Int): Matcher<MotionEvent> = object : TypeSafeMatcher<MotionEvent>() {
+fun withSource(source: Int): Matcher<InputEvent> = object : TypeSafeMatcher<InputEvent>() {
     override fun describeTo(description: Description) {
         description.appendText("With source = 0x${source.toString(16)}")
     }
 
-    override fun matchesSafely(event: MotionEvent): Boolean {
-        return event.source == source
-    }
-}
-
-fun withKeySource(source: Int): Matcher<KeyEvent> = object : TypeSafeMatcher<KeyEvent>() {
-    override fun describeTo(description: Description) {
-        description.appendText("With source = 0x${source.toString(16)}")
-    }
-
-    override fun matchesSafely(event: KeyEvent): Boolean {
+    override fun matchesSafely(event: InputEvent): Boolean {
         return event.source == source
     }
 }
@@ -367,7 +367,6 @@ fun withPointerIdForPointerIndex(index: Int, pointerId: Int): Matcher<MotionEven
         }
     }
 
-
 fun withKeyCode(keyCode: Int): Matcher<KeyEvent> = object : TypeSafeMatcher<KeyEvent>() {
     override fun describeTo(description: Description) {
         description.appendText("With key code = " + keyCodeToString(keyCode))
@@ -401,7 +400,7 @@ fun withModifierState(modifierState: Int): Matcher<KeyEvent> =
 
 fun withKeyAction(keyAction: Int): Matcher<KeyEvent> = object : TypeSafeMatcher<KeyEvent>() {
     override fun describeTo(description: Description) {
-        description.appendText("With key action = $keyAction")
+        description.appendText("With key action = ${KeyEvent.actionToString(keyAction)}")
     }
 
     override fun matchesSafely(event: KeyEvent): Boolean {
@@ -518,6 +517,38 @@ fun withAxisValue(axis: Int, value: Float, epsilon: Float = EPSILON): Matcher<Mo
 
         override fun matchesSafely(event: MotionEvent): Boolean {
             return abs(event.getAxisValue(axis) - value) < epsilon
+        }
+        override fun describeMismatchSafely(event: MotionEvent, mismatchDescription: Description) {
+            mismatchDescription.appendText(
+                "Got axis ${MotionEvent.axisToString(axis)} = ${event.getAxisValue(axis)}"
+            )
+        }
+    }
+
+fun withPositiveAxisValue(axis: Int): Matcher<MotionEvent> =
+    object : TypeSafeMatcher<MotionEvent>() {
+        override fun describeTo(description: Description) {
+            description.appendText("With positive value for axis ${MotionEvent.axisToString(axis)}")
+        }
+
+        override fun matchesSafely(event: MotionEvent): Boolean {
+            return event.getAxisValue(axis) > 0
+        }
+        override fun describeMismatchSafely(event: MotionEvent, mismatchDescription: Description) {
+            mismatchDescription.appendText(
+                "Got axis ${MotionEvent.axisToString(axis)} = ${event.getAxisValue(axis)}"
+            )
+        }
+    }
+
+fun withNegativeAxisValue(axis: Int): Matcher<MotionEvent> =
+    object : TypeSafeMatcher<MotionEvent>() {
+        override fun describeTo(description: Description) {
+            description.appendText("With negative value for axis ${MotionEvent.axisToString(axis)}")
+        }
+
+        override fun matchesSafely(event: MotionEvent): Boolean {
+            return event.getAxisValue(axis) < 0
         }
         override fun describeMismatchSafely(event: MotionEvent, mismatchDescription: Description) {
             mismatchDescription.appendText(

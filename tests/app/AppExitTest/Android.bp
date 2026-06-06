@@ -18,7 +18,7 @@ package {
 
 android_test {
     name: "CtsAppExitTestCases",
-    team: "trendy_team_framework_bpm",
+    team: "trendy_team_system_performance",
     defaults: ["cts_defaults"],
     libs: [
         "android.test.runner.stubs.system",
@@ -26,16 +26,23 @@ android_test {
         "android.test.base.stubs.system",
     ],
     static_libs: [
+        "android.os.flags-aconfig-java",
         "androidx.test.uiautomator_uiautomator",
         "androidx.test.rules",
         "compatibility-device-util-axt",
         "CtsExternalServiceCommon",
         "cts_app_test_shared_lib",
+        "cts_simple_native_service_aidl_interface-java",
         "cts-wm-util",
         "libprotobuf-java-lite",
     ],
+    jni_libs: [
+        "libcts_jni",
+    ],
+    compile_multilib: "both",
     srcs: [
         ":libtombstone_proto-src",
+        ":AnrWarningListenerService",
         "src/**/*.java",
         "src/**/*.aidl",
     ],
@@ -60,4 +67,9 @@ test_module_config {
     base: "CtsAppExitTestCases",
     test_suites: ["general-tests"],
     exclude_annotations: ["androidx.test.filters.FlakyTest"],
+}
+
+filegroup {
+    name: "CtsAppExitTestCasesConstants",
+    srcs: ["src/android/app/cts/AppExitInfoConstants.java"],
 }

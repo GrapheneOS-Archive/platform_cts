@@ -17,8 +17,6 @@ package com.android.compatibility.common.util;
 
 import static android.multiuser.Flags.FLAG_PROFILES_FOR_ALL;
 
-import android.platform.test.flag.junit.host.DeviceFlags;
-
 import com.android.tradefed.device.DeviceNotAvailableException;
 import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.log.LogUtil.CLog;
@@ -28,8 +26,8 @@ import com.android.tradefed.log.LogUtil.CLog;
  */
 public final class UserUtil {
 
-    public static final String CONFIG_SUPPORT_PROFILES_ON_NON_MAIN_USER =
-            "config_supportProfilesOnNonMainUser";
+    public static final String CONFIG_SUPPORT_MANAGED_PROFILE_ON_NON_MAIN_USER =
+            "config_supportManagedProfileOnNonMainUser";
 
     private final ITestDevice mTestDevice;
 
@@ -37,23 +35,23 @@ public final class UserUtil {
         mTestDevice = testDevice;
     }
 
-    /** Checks whether the device supports profile on non-main user. */
-    public boolean isProfilesOnNonMainUserSupported() throws DeviceNotAvailableException {
-        var flags = DeviceFlags.createDeviceFlags(mTestDevice);
-        String flagValue = flags.getFlagValue(FLAG_PROFILES_FOR_ALL);
+    /** Checks whether the device supports managed profile on non-main user. */
+    public boolean isManagedProfileOnNonMainUserSupported() throws DeviceNotAvailableException {
+        boolean flagValue = new FlagsUtil(mTestDevice).getBooleanFlag(FLAG_PROFILES_FOR_ALL);
         CLog.v(
-                "isProfilesOnNonMainUserSupported(): flag %s is %s",
+                "isManagedProfileOnNonMainUserSupported(): flag %s is %s",
                 FLAG_PROFILES_FOR_ALL, flagValue);
-        if (!Boolean.valueOf(flagValue)) {
+        // If the flag's disabled, it doesn't need to check the config
+        if (!flagValue) {
             return false;
         }
 
         boolean configValue =
                 new OverlayUtil(mTestDevice)
-                        .getBooleanFrameworkConfig(CONFIG_SUPPORT_PROFILES_ON_NON_MAIN_USER);
+                        .getBooleanFrameworkConfig(CONFIG_SUPPORT_MANAGED_PROFILE_ON_NON_MAIN_USER);
         CLog.v(
-                "isProfilesOnNonMainUserSupported(): config %s is %b",
-                CONFIG_SUPPORT_PROFILES_ON_NON_MAIN_USER, configValue);
+                "isManagedProfileOnNonMainUserSupported(): config %s is %b",
+                CONFIG_SUPPORT_MANAGED_PROFILE_ON_NON_MAIN_USER, configValue);
         return configValue;
     }
 

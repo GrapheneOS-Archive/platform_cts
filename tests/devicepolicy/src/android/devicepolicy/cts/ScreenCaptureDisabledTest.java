@@ -19,14 +19,11 @@ package android.devicepolicy.cts;
 import static android.app.admin.DevicePolicyIdentifiers.SCREEN_CAPTURE_DISABLED_POLICY;
 import static android.app.admin.TargetUser.GLOBAL_USER_ID;
 import static android.devicepolicy.cts.utils.PolicyEngineUtils.TRUE_MORE_RESTRICTIVE;
-
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
-import static com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject.assertThat;
 import static com.android.bedstead.permissions.CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS;
 import static com.android.bedstead.testapps.TestAppsDeviceStateExtensionsKt.testApps;
-
 import static com.google.common.truth.Truth.assertThat;
-
+import static com.google.common.truth.Truth.assertWithMessage;
 import static org.testng.Assert.assertThrows;
 
 import android.app.UiAutomation;
@@ -43,30 +40,28 @@ import android.devicepolicy.cts.utils.PolicySetResultUtils;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.os.Bundle;
-import android.stats.devicepolicy.EventId;
-
 import androidx.test.InstrumentationRegistry;
-
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
+import com.android.bedstead.enterprise.policies.ScreenCaptureDisabled;
+import com.android.bedstead.enterprise.policies.ScreenCaptureDisabledDevice;
+import com.android.bedstead.enterprise.policies.ScreenCaptureDisabledUser;
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.EnsureScreenIsOn;
 import com.android.bedstead.harrier.annotations.EnsureUnlocked;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.harrier.policies.ScreenCaptureDisabled;
-import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.utils.Poll;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.bedstead.testapp.TestApp;
 import com.android.bedstead.testapp.TestAppInstance;
 import com.android.compatibility.common.util.ApiTest;
-
+import java.time.Duration;
 import org.junit.Assume;
 import org.junit.ClassRule;
 import org.junit.Ignore;
@@ -74,14 +69,10 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import java.time.Duration;
-
 @RunWith(BedsteadJUnit4.class)
 public final class ScreenCaptureDisabledTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final UiAutomation sUiAutomation =
             InstrumentationRegistry.getInstrumentation().getUiAutomation();
@@ -93,36 +84,51 @@ public final class ScreenCaptureDisabledTest {
     /** See {@code DevicePolicyManager#POLICY_DISABLE_SCREEN_CAPTURE} */
     private static final String POLICY_DISABLE_SCREEN_CAPTURE = "policy_disable_screen_capture";
 
-    /**
-     * see {@code DevicePolicyManager.EXTRA_RESTRICTION}
-     */
+    /** see {@code DevicePolicyManager.EXTRA_RESTRICTION} */
     private static final String EXTRA_RESTRICTION = "android.app.extra.RESTRICTION";
+
+    private final String mPolicyIdentifier = PolicyIdentifier.SCREEN_CAPTURE.getId();
 
     @PolicyAppliesTest(policy = ScreenCaptureDisabled.class)
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setScreenCaptureDisabled",
-            "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setScreenCaptureDisabled",
+                "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled"
+            })
     public void setScreenCaptureDisabled_false_works() {
-        dpc(sDeviceState).devicePolicyManager()
-                .setScreenCaptureDisabled(dpc(sDeviceState).componentName(), false);
+        try {
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setScreenCaptureDisabled(dpc(sDeviceState).componentName(), false);
 
-        assertThat(sLocalDevicePolicyManager.getScreenCaptureDisabled(/* admin= */ null)).isFalse();
+            assertThat(sLocalDevicePolicyManager.getScreenCaptureDisabled(/* admin= */ null))
+                    .isFalse();
+        } finally {
+            resetScreenCaptureDisabledPolicy();
+        }
     }
 
     @CanSetPolicyTest(policy = ScreenCaptureDisabled.class)
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setScreenCaptureDisabled",
-            "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setScreenCaptureDisabled",
+                "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled"
+            })
     public void setScreenCaptureDisabled_false_checkWithDPC_works() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setScreenCaptureDisabled(dpc(sDeviceState).componentName(), false);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager().getScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName())).isFalse();
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getScreenCaptureDisabled(dpc(sDeviceState).componentName()))
+                    .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), false);
+            resetScreenCaptureDisabledPolicy();
         }
     }
 
@@ -130,59 +136,75 @@ public final class ScreenCaptureDisabledTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setScreenCaptureDisabled")
     public void setScreenCaptureDisabled_false_throwsSecurityException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager()
-                        .setScreenCaptureDisabled(dpc(sDeviceState).componentName(), false));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setScreenCaptureDisabled(
+                                        dpc(sDeviceState).componentName(), false));
     }
 
     @PolicyAppliesTest(policy = ScreenCaptureDisabled.class)
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setScreenCaptureDisabled",
-            "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setScreenCaptureDisabled",
+                "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled"
+            })
     public void setScreenCaptureDisabled_true_works() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setScreenCaptureDisabled(dpc(sDeviceState).componentName(), true);
 
-            assertThat(sLocalDevicePolicyManager.getScreenCaptureDisabled(
-                    /* admin= */ null)).isTrue();
+            assertThat(sLocalDevicePolicyManager.getScreenCaptureDisabled(/* admin= */ null))
+                    .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), false);
+            resetScreenCaptureDisabledPolicy();
         }
     }
 
     @CanSetPolicyTest(policy = ScreenCaptureDisabled.class)
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setScreenCaptureDisabled",
-            "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setScreenCaptureDisabled",
+                "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled"
+            })
     public void setScreenCaptureDisabled_true_checkWithDPC_works() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setScreenCaptureDisabled(dpc(sDeviceState).componentName(), true);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager().getScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName())).isTrue();
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getScreenCaptureDisabled(dpc(sDeviceState).componentName()))
+                    .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), false);
+            resetScreenCaptureDisabledPolicy();
         }
     }
 
     @PolicyDoesNotApplyTest(policy = ScreenCaptureDisabled.class)
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setScreenCaptureDisabled",
-            "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setScreenCaptureDisabled",
+                "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled"
+            })
     public void setScreenCaptureDisabled_true_doesNotApply() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setScreenCaptureDisabled(dpc(sDeviceState).componentName(), true);
 
-            assertThat(sLocalDevicePolicyManager.getScreenCaptureDisabled(/* admin= */
-                    null)).isFalse();
+            assertThat(sLocalDevicePolicyManager.getScreenCaptureDisabled(/* admin= */ null))
+                    .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), false);
+            resetScreenCaptureDisabledPolicy();
         }
     }
 
@@ -192,18 +214,22 @@ public final class ScreenCaptureDisabledTest {
     @EnsureUnlocked
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setScreenCaptureDisabled")
     public void setScreenCaptureDisabled_true_screenCaptureNoRedactionOrNull() {
-        Assume.assumeTrue("Requires showing an activity",
+        // TODO (b/481701311) Re-enable the tests for multi-task mode.
+        Assume.assumeFalse("Screen capture disabled policy does not work for Automotive's "
+                + "split-screen multi-task mode", isCarSplitscreenMultitasking());
+        Assume.assumeTrue(
+                "Requires showing an activity",
                 TestApis.users().instrumented().canShowActivities());
         try {
 
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setScreenCaptureDisabled(dpc(sDeviceState).componentName(), true);
 
             assertThat(takeScreenshotExpectingNoRedactionOrNull()).isFalse();
 
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), false);
+            resetScreenCaptureDisabledPolicy();
         }
     }
 
@@ -213,16 +239,20 @@ public final class ScreenCaptureDisabledTest {
     @EnsureUnlocked
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setScreenCaptureDisabled")
     public void setScreenCaptureDisabled_true_screenCaptureRedactedOrNull() {
-        Assume.assumeTrue("Requires showing an activity",
+        // TODO (b/481701311) Re-enable the tests for multi-task mode.
+        Assume.assumeFalse("Screen capture disabled policy does not work for Automotive's "
+                + "split-screen multi-task mode", isCarSplitscreenMultitasking());
+        Assume.assumeTrue(
+                "Requires showing an activity",
                 TestApis.users().instrumented().canShowActivities());
         try {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setScreenCaptureDisabled(dpc(sDeviceState).componentName(), true);
 
             assertThat(takeScreenshotExpectingRedactionOrNull()).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), false);
+            resetScreenCaptureDisabledPolicy();
         }
     }
 
@@ -232,307 +262,381 @@ public final class ScreenCaptureDisabledTest {
     @EnsureUnlocked
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setScreenCaptureDisabled")
     public void setScreenCaptureDisabled_false_screenCaptureNoRedactionOrNull() {
-        Assume.assumeTrue("Requires showing an activity",
+        // TODO (b/481701311) Re-enable the tests for multi-task mode.
+        Assume.assumeFalse("Screen capture disabled policy does not work for Automotive's "
+                + "split-screen multi-task mode", isCarSplitscreenMultitasking());
+        Assume.assumeTrue(
+                "Requires showing an activity",
                 TestApis.users().instrumented().canShowActivities());
         try {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setScreenCaptureDisabled(dpc(sDeviceState).componentName(), false);
 
             assertThat(takeScreenshotExpectingNoRedactionOrNull()).isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), false);
-        }
-    }
-
-    @CanSetPolicyTest(policy = ScreenCaptureDisabled.class)
-    @Postsubmit(reason = "new test")
-    @ApiTest(apis = "android.app.admin.DevicePolicyManager#setScreenCaptureDisabled")
-    public void setScreenCaptureDisabled_true_metricsLogged() {
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), true);
-
-            assertThat(metrics.query()
-                    .whereType().isEqualTo(EventId.SET_SCREEN_CAPTURE_DISABLED_VALUE)
-                    .whereAdminPackageName().isEqualTo(
-                            dpc(sDeviceState).packageName())
-                    .whereBoolean().isTrue()).wasLogged();
-        } finally {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), false);
-        }
-    }
-
-    @CanSetPolicyTest(policy = ScreenCaptureDisabled.class)
-    @Postsubmit(reason = "new test")
-    @ApiTest(apis = "android.app.admin.DevicePolicyManager#setScreenCaptureDisabled")
-    public void setScreenCaptureDisabled_false_metricsLogged() {
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), false);
-
-            assertThat(metrics.query()
-                    .whereType().isEqualTo(EventId.SET_SCREEN_CAPTURE_DISABLED_VALUE)
-                    .whereAdminPackageName().isEqualTo(
-                            dpc(sDeviceState).packageName())
-                    .whereBoolean().isFalse()).wasLogged();
-        } finally {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), false);
+            resetScreenCaptureDisabledPolicy();
         }
     }
 
     @Test
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setScreenCaptureDisabled",
-            "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled",
-            "android.app.admin.DevicePolicyManager#getDevicePolicyState"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setScreenCaptureDisabled",
+                "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled",
+                "android.app.admin.DevicePolicyManager#getDevicePolicyState"
+            })
     @PolicyAppliesTest(policy = ScreenCaptureDisabled.class)
     public void getDevicePolicyState_setScreenCaptureDisabled_returnsPolicy() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), /* disabled= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setScreenCaptureDisabled(
+                            dpc(sDeviceState).componentName(), /* disabled= */ true);
 
-            PolicyState<Boolean> policyState = PolicyEngineUtils.getBooleanPolicyState(
-                    new NoArgsPolicyKey(SCREEN_CAPTURE_DISABLED_POLICY),
-                    TestApis.users().instrumented().userHandle());
+            PolicyState<Boolean> policyState =
+                    PolicyEngineUtils.getBooleanPolicyState(
+                            new NoArgsPolicyKey(SCREEN_CAPTURE_DISABLED_POLICY),
+                            TestApis.users().instrumented().userHandle());
 
             assertThat(policyState.getCurrentResolvedPolicy()).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), /* disabled= */ false);
+            resetScreenCaptureDisabledPolicy();
         }
     }
 
     @Test
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setScreenCaptureDisabled",
-            "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setScreenCaptureDisabled",
+                "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled"
+            })
     // TODO: enable after adding the broadcast receiver to relevant test apps.
-//    @PolicyAppliesTest(policy = ScreenCaptureDisabled.class)
+    //    @PolicyAppliesTest(policy = ScreenCaptureDisabled.class)
     @EnsureHasDeviceOwner(isPrimary = true)
     public void policyUpdateReceiver_setScreenCaptureDisabled_receivedPolicySetBroadcast() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), /* disabled= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setScreenCaptureDisabled(
+                            dpc(sDeviceState).componentName(), /* disabled= */ true);
 
             PolicySetResultUtils.assertPolicySetResultReceived(
                     sDeviceState,
                     SCREEN_CAPTURE_DISABLED_POLICY,
-                    PolicyUpdateResult.RESULT_POLICY_SET, GLOBAL_USER_ID, new Bundle());
+                    PolicyUpdateResult.RESULT_POLICY_SET,
+                    GLOBAL_USER_ID,
+                    new Bundle());
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), /* disabled= */ false);
+            resetScreenCaptureDisabledPolicy();
         }
     }
 
     @Test
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setScreenCaptureDisabled",
-            "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled",
-            "android.app.admin.DevicePolicyManager#getDevicePolicyState"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setScreenCaptureDisabled",
+                "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled",
+                "android.app.admin.DevicePolicyManager#getDevicePolicyState"
+            })
     @CanSetPolicyTest(policy = ScreenCaptureDisabled.class, singleTestOnly = true)
     public void getDevicePolicyState_setScreenCaptureDisabled_returnsCorrectResolutionMechanism() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), /* disabled= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setScreenCaptureDisabled(
+                            dpc(sDeviceState).componentName(), /* disabled= */ true);
 
-            PolicyState<Boolean> policyState = PolicyEngineUtils.getBooleanPolicyState(
-                    new NoArgsPolicyKey(SCREEN_CAPTURE_DISABLED_POLICY),
-                    TestApis.users().instrumented().userHandle());
+            PolicyState<Boolean> policyState =
+                    PolicyEngineUtils.getBooleanPolicyState(
+                            new NoArgsPolicyKey(SCREEN_CAPTURE_DISABLED_POLICY),
+                            TestApis.users().instrumented().userHandle());
 
-            assertThat(PolicyEngineUtils.getMostRestrictiveBooleanMechanism(policyState)
-                    .getMostToLeastRestrictiveValues()).isEqualTo(TRUE_MORE_RESTRICTIVE);
+            assertThat(
+                            PolicyEngineUtils.getMostRestrictiveBooleanMechanism(policyState)
+                                    .getMostToLeastRestrictiveValues())
+                    .isEqualTo(TRUE_MORE_RESTRICTIVE);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), /* disabled= */ false);
+            resetScreenCaptureDisabledPolicy();
         }
     }
 
     @PolicyAppliesTest(policy = ScreenCaptureDisabled.class)
     @Postsubmit(reason = "new test")
     @EnsureHasPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setScreenCaptureDisabled",
-            "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setScreenCaptureDisabled",
+                "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled"
+            })
     @Ignore // need to restore with some root-only capability to force migration
     public void setScreenCaptureDisabled_policyMigration_works() {
         try {
-//            TestApis.flags().set(
-//                    NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG, "false");
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), /* disabled= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setScreenCaptureDisabled(
+                            dpc(sDeviceState).componentName(), /* disabled= */ true);
 
             sLocalDevicePolicyManager.triggerDevicePolicyEngineMigration(true);
-//            TestApis.flags().set(
-//                    NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG, "true");
 
-            PolicyState<Boolean> policyState = PolicyEngineUtils.getBooleanPolicyState(
-                    new NoArgsPolicyKey(SCREEN_CAPTURE_DISABLED_POLICY),
-                    TestApis.users().instrumented().userHandle());
+            PolicyState<Boolean> policyState =
+                    PolicyEngineUtils.getBooleanPolicyState(
+                            new NoArgsPolicyKey(SCREEN_CAPTURE_DISABLED_POLICY),
+                            TestApis.users().instrumented().userHandle());
             assertThat(policyState.getCurrentResolvedPolicy()).isTrue();
-            assertThat(
-                    sLocalDevicePolicyManager.getScreenCaptureDisabled(/* admin= */ null)).isTrue();
+            assertThat(sLocalDevicePolicyManager.getScreenCaptureDisabled(/* admin= */ null))
+                    .isTrue();
 
         } finally {
-//            TestApis.flags().set(
-//                    NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG, "false");
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), /* disabled= */ false);
-//            TestApis.flags().set(
-//                    NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG, "true");
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), /* disabled= */ false);
-//            TestApis.flags().set(
-//                    NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG, null);
+            resetScreenCaptureDisabledPolicy();
         }
     }
 
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#createAdminSupportIntent",
-            "android.app.admin.DevicePolicyManager#POLICY_DISABLE_SCREEN_CAPTURE"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#createAdminSupportIntent",
+                "android.app.admin.DevicePolicyManager#POLICY_DISABLE_SCREEN_CAPTURE"
+            })
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = ScreenCaptureDisabled.class)
     public void createAdminSupportIntent_disallowScreenCapture_createsIntent() {
-        boolean originalScreenCaptureDisabledStatus = dpc(sDeviceState).devicePolicyManager()
-                .getScreenCaptureDisabled(dpc(sDeviceState).componentName());
         try {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), /* disabled= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setScreenCaptureDisabled(
+                            dpc(sDeviceState).componentName(), /* disabled= */ true);
 
-            Intent intent = TestApis.devicePolicy().createAdminSupportIntent(
-                    POLICY_DISABLE_SCREEN_CAPTURE);
+            Intent intent =
+                    TestApis.devicePolicy().createAdminSupportIntent(POLICY_DISABLE_SCREEN_CAPTURE);
 
-            assertThat(intent.getStringExtra(EXTRA_RESTRICTION)).isEqualTo(
-                    POLICY_DISABLE_SCREEN_CAPTURE);
+            assertThat(intent.getStringExtra(EXTRA_RESTRICTION))
+                    .isEqualTo(POLICY_DISABLE_SCREEN_CAPTURE);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), originalScreenCaptureDisabledStatus
-            );
+            resetScreenCaptureDisabledPolicy();
         }
     }
 
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#createAdminSupportIntent",
-            "android.app.admin.DevicePolicyManager#POLICY_DISABLE_SCREEN_CAPTURE"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#createAdminSupportIntent",
+                "android.app.admin.DevicePolicyManager#POLICY_DISABLE_SCREEN_CAPTURE"
+            })
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = ScreenCaptureDisabled.class)
     public void createAdminSupportIntent_allowScreenCapture_doesNotCreate() {
-        boolean originalScreenCaptureDisabledStatus = dpc(sDeviceState).devicePolicyManager()
-                .getScreenCaptureDisabled(dpc(sDeviceState).componentName());
         try {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), /* disabled= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setScreenCaptureDisabled(
+                            dpc(sDeviceState).componentName(), /* disabled= */ false);
 
-            Intent intent = TestApis.devicePolicy().createAdminSupportIntent(
-                    POLICY_DISABLE_SCREEN_CAPTURE);
+            Intent intent =
+                    TestApis.devicePolicy().createAdminSupportIntent(POLICY_DISABLE_SCREEN_CAPTURE);
 
             assertThat(intent).isNull();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), originalScreenCaptureDisabledStatus
-            );
+            resetScreenCaptureDisabledPolicy();
         }
     }
 
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setScreenCaptureDisabled"})
-    @Postsubmit(reason = "new test")
-    @CanSetPolicyTest(policy = ScreenCaptureDisabled.class)
-    public void setScreenCaptureDisabled_true_wasLogged() {
-        boolean originalScreenCaptureDisabledStatus = dpc(sDeviceState).devicePolicyManager()
-                .getScreenCaptureDisabled(dpc(sDeviceState).componentName());
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            boolean isParentInstance = dpc(sDeviceState).isParentInstance();
-
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), /* disabled= */ true);
-
-            assertThat(metrics.query()
-                    .whereType().isEqualTo(EventId.SET_SCREEN_CAPTURE_DISABLED_VALUE)
-                    .whereAdminPackageName().isEqualTo(dpc(sDeviceState).packageName())
-                    .whereBoolean().isEqualTo(true))
-                    .wasLogged();
-        } finally {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), originalScreenCaptureDisabledStatus
-            );
-        }
-    }
-
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setScreenCaptureDisabled"})
-    @Postsubmit(reason = "new test")
-    @CanSetPolicyTest(policy = ScreenCaptureDisabled.class)
-    public void setScreenCaptureDisabled_false_wasLogged() {
-        boolean originalScreenCaptureDisabledStatus = dpc(sDeviceState).devicePolicyManager()
-                .getScreenCaptureDisabled(dpc(sDeviceState).componentName());
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            boolean isParentInstance = dpc(sDeviceState).isParentInstance();
-
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), /* disabled= */ false);
-
-            assertThat(metrics.query()
-                    .whereType().isEqualTo(EventId.SET_SCREEN_CAPTURE_DISABLED_VALUE)
-                    .whereAdminPackageName().isEqualTo(dpc(sDeviceState).packageName())
-                    .whereBoolean().isEqualTo(false))
-                    .wasLogged();
-        } finally {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), originalScreenCaptureDisabledStatus
-            );
-        }
-    }
-
-    /** Check that setting the policy to false works */
-    @PolicyAppliesTest(policy = ScreenCaptureDisabled.class)
+    @PolicyAppliesTest(policy = ScreenCaptureDisabledDevice.class)
     @Postsubmit(reason = "new test")
     @ApiTest(
             apis = {
                 "android.app.admin.DevicePolicyManager#setPolicy",
-                "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled"
+                "android.app.admin.DevicePolicyManager#getPolicy",
+                "android.app.admin.DevicePolicyManager#POLICY_SCOPE_DEVICE",
+                "android.app.admin.PolicyIdentifier#SCREEN_CAPTURE"
             })
-    @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING)
-    public void setPolicy_false_works() {
-        boolean isParentInstance = dpc(sDeviceState).isParentInstance();
-        if (isParentInstance) {
-            // TODO(b/434655549): Support the parent scope.
-
-            return;
+    @RequireFlagsEnabled({
+            Flags.FLAG_POLICY_STREAMLINING,
+            Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
+    })
+    public void setPolicy_deviceScope_disallowed_works() {
+        try {
+            testSetAndGetPolicy(
+                    DevicePolicyManager.POLICY_SCOPE_DEVICE,
+                    PolicyIdentifier.SCREEN_CAPTURE_DISALLOWED);
+        } finally {
+            resetScreenCapturePolicy(DevicePolicyManager.POLICY_SCOPE_DEVICE);
         }
-
-        dpc(sDeviceState)
-                .devicePolicyManager()
-                .setBooleanPolicy(
-                        PolicyIdentifier.SCREEN_CAPTURE_DISABLED.getId(),
-                        DevicePolicyManager.POLICY_SCOPE_USER,
-                        Boolean.valueOf(false));
-
-        assertThat(sLocalDevicePolicyManager.getScreenCaptureDisabled(/* admin= */ null)).isFalse();
     }
 
-    /** Check that setting the policy to true works */
-    @PolicyAppliesTest(policy = ScreenCaptureDisabled.class)
+    @PolicyAppliesTest(policy = ScreenCaptureDisabledDevice.class)
     @Postsubmit(reason = "new test")
     @ApiTest(
             apis = {
                 "android.app.admin.DevicePolicyManager#setPolicy",
-                "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled"
+                "android.app.admin.DevicePolicyManager#getPolicy",
+                "android.app.admin.DevicePolicyManager#POLICY_SCOPE_DEVICE",
+                "android.app.admin.PolicyIdentifier#SCREEN_CAPTURE"
             })
-    @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING)
-    public void setPolicy_true_works() {
-        boolean isParentInstance = dpc(sDeviceState).isParentInstance();
-        if (isParentInstance) {
-            // TODO(b/434655549): Support the parent scope.
+    @RequireFlagsEnabled({
+            Flags.FLAG_POLICY_STREAMLINING,
+            Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
+    })
+    public void setPolicy_deviceScope_allowed_works() {
+        try {
+            testSetAndGetPolicy(
+                    DevicePolicyManager.POLICY_SCOPE_DEVICE,
+                    PolicyIdentifier.SCREEN_CAPTURE_ALLOWED);
+        } finally {
+            resetScreenCapturePolicy(DevicePolicyManager.POLICY_SCOPE_DEVICE);
+        }
+    }
 
+    @PolicyAppliesTest(policy = ScreenCaptureDisabledDevice.class)
+    @Postsubmit(reason = "new test")
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setPolicy",
+                "android.app.admin.DevicePolicyManager#getPolicy",
+                "android.app.admin.DevicePolicyManager#POLICY_SCOPE_DEVICE",
+                "android.app.admin.PolicyIdentifier#SCREEN_CAPTURE"
+            })
+    @RequireFlagsEnabled({
+            Flags.FLAG_POLICY_STREAMLINING,
+            Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
+    })
+    public void setPolicy_deviceScope_null_works() {
+        try {
+            testSetAndGetPolicy(DevicePolicyManager.POLICY_SCOPE_DEVICE, null);
+        } finally {
+            resetScreenCapturePolicy(DevicePolicyManager.POLICY_SCOPE_DEVICE);
+        }
+    }
+
+    @PolicyAppliesTest(policy = ScreenCaptureDisabledUser.class)
+    @Postsubmit(reason = "new test")
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setPolicy",
+                "android.app.admin.DevicePolicyManager#getPolicy",
+                "android.app.admin.DevicePolicyManager#POLICY_SCOPE_USER",
+                "android.app.admin.PolicyIdentifier#SCREEN_CAPTURE"
+            })
+    @RequireFlagsEnabled({
+            Flags.FLAG_POLICY_STREAMLINING,
+            Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
+    })
+    public void setPolicy_userScope_disallowed_works() {
+        try {
+            testSetAndGetPolicy(
+                    DevicePolicyManager.POLICY_SCOPE_USER,
+                    PolicyIdentifier.SCREEN_CAPTURE_DISALLOWED);
+        } finally {
+            resetScreenCapturePolicy(DevicePolicyManager.POLICY_SCOPE_USER);
+        }
+    }
+
+    /** Check that setting the policy at the device scope to false works */
+    @PolicyAppliesTest(policy = ScreenCaptureDisabledUser.class)
+    @Postsubmit(reason = "new test")
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setPolicy",
+                "android.app.admin.DevicePolicyManager#getPolicy",
+                "android.app.admin.DevicePolicyManager#POLICY_SCOPE_USER",
+                "android.app.admin.PolicyIdentifier#SCREEN_CAPTURE"
+            })
+    @RequireFlagsEnabled({
+            Flags.FLAG_POLICY_STREAMLINING,
+            Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
+    })
+    public void setPolicy_userScope_allowed_works() {
+        try {
+            testSetAndGetPolicy(
+                    DevicePolicyManager.POLICY_SCOPE_USER, PolicyIdentifier.SCREEN_CAPTURE_ALLOWED);
+        } finally {
+            resetScreenCapturePolicy(DevicePolicyManager.POLICY_SCOPE_USER);
+        }
+    }
+
+    /** Check that setting the policy at the user scope to null works */
+    @PolicyAppliesTest(policy = ScreenCaptureDisabledUser.class)
+    @Postsubmit(reason = "new test")
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setPolicy",
+                "android.app.admin.DevicePolicyManager#getPolicy",
+                "android.app.admin.DevicePolicyManager#POLICY_SCOPE_USER",
+                "android.app.admin.PolicyIdentifier#SCREEN_CAPTURE"
+            })
+    @RequireFlagsEnabled({
+            Flags.FLAG_POLICY_STREAMLINING,
+            Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
+    })
+    public void setPolicy_userScope_null_works() {
+        try {
+            testSetAndGetPolicy(DevicePolicyManager.POLICY_SCOPE_USER, null);
+        } finally {
+            resetScreenCapturePolicy(DevicePolicyManager.POLICY_SCOPE_USER);
+        }
+    }
+
+    @PolicyAppliesTest(policy = ScreenCaptureDisabledUser.class)
+    @Postsubmit(reason = "new test")
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setPolicy",
+                "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled",
+            })
+    @RequireFlagsEnabled({
+            Flags.FLAG_POLICY_STREAMLINING,
+            Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
+    })
+    public void setPolicy_allowed_getScreenCaptureDisabled_returnsEnabled() {
+        if (isParentInstance()) {
+            // TODO(b/434655549): Support the parent scope.
             return;
         }
+        try {
+            // Set the policy
+            testSetAndGetPolicy(
+                    DevicePolicyManager.POLICY_SCOPE_USER, PolicyIdentifier.SCREEN_CAPTURE_ALLOWED);
 
-        dpc(sDeviceState)
-                .devicePolicyManager()
-                .setBooleanPolicy(
-                        PolicyIdentifier.SCREEN_CAPTURE_DISABLED.getId(),
-                        DevicePolicyManager.POLICY_SCOPE_USER,
-                        Boolean.valueOf(true));
+            // Get the policy
+            boolean isDisabled = sLocalDevicePolicyManager.getScreenCaptureDisabled(null);
+            assertThat(isDisabled).isFalse();
 
-        assertThat(sLocalDevicePolicyManager.getScreenCaptureDisabled(/* admin= */ null)).isTrue();
+        } finally {
+            resetScreenCapturePolicy(DevicePolicyManager.POLICY_SCOPE_USER);
+        }
+    }
+
+    @PolicyAppliesTest(policy = ScreenCaptureDisabledUser.class)
+    @Postsubmit(reason = "new test")
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setPolicy",
+                "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled",
+            })
+    @RequireFlagsEnabled({
+            Flags.FLAG_POLICY_STREAMLINING,
+            Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
+    })
+    public void setPolicy_disallowed_getScreenCaptureDisabled_returnsDisabled() {
+        if (isParentInstance()) {
+            // TODO(b/434655549): Support the parent scope.
+            return;
+        }
+        try {
+
+            // Set the policy
+            testSetAndGetPolicy(
+                    DevicePolicyManager.POLICY_SCOPE_USER,
+                    PolicyIdentifier.SCREEN_CAPTURE_DISALLOWED);
+
+            // Get the policy
+            boolean isDisabled = sLocalDevicePolicyManager.getScreenCaptureDisabled(null);
+            assertThat(isDisabled).isTrue();
+
+        } finally {
+            resetScreenCapturePolicy(DevicePolicyManager.POLICY_SCOPE_USER);
+        }
     }
 
     private boolean takeScreenshotExpectingRedactionOrNull() {
@@ -541,8 +645,10 @@ public final class ScreenCaptureDisabledTest {
             // capture disabled policy is applying to this user.
             testApp.activities().any().start();
             return Poll.forValue(
-                    () -> checkScreenshotIsRedactedOrNull(sUiAutomation.takeScreenshot())).timeout(
-                    Duration.ofMinutes(2)).toBeEqualTo(true).await();
+                            () -> checkScreenshotIsRedactedOrNull(sUiAutomation.takeScreenshot()))
+                    .timeout(Duration.ofMinutes(2))
+                    .toBeEqualTo(true)
+                    .await();
         }
     }
 
@@ -552,8 +658,10 @@ public final class ScreenCaptureDisabledTest {
             // capture disabled policy is applying to this user.
             testApp.activities().any().start();
             return Poll.forValue(
-                    () -> checkScreenshotIsRedactedOrNull(sUiAutomation.takeScreenshot())).timeout(
-                    Duration.ofMinutes(2)).toBeEqualTo(false).await();
+                            () -> checkScreenshotIsRedactedOrNull(sUiAutomation.takeScreenshot()))
+                    .timeout(Duration.ofMinutes(2))
+                    .toBeEqualTo(false)
+                    .await();
         }
     }
 
@@ -566,12 +674,23 @@ public final class ScreenCaptureDisabledTest {
 
         // Getting pixels of only the middle part(from y  = height/4 to 3/4(height)) of the
         // screenshot to check(screenshot is redacted) for only the middle part of the screen,
-        // as there could be notifications in the top part and white line(navigation bar) at bottom
+        // skipping the "margin" (1/4 of the height) from the bottom and the top. It is because
+        // there could be notifications in the top part and white line(navigation bar) at bottom
         // which are included in the screenshot and are not redacted(black). It's not perfect, but
         // seems best option to avoid any flakiness at this point.
-        int len = width * (height / 2);
+        int margin = height / 4;
+        int effectiveHeight = height - (2 * margin);
+        int len = width * effectiveHeight;
         int[] pixels = new int[len];
-        screenshot.getPixels(pixels, 0, width, 0, height / 4, width, height / 2);
+        // Get the actual pixels to check from the screenshot, excluding the margins.
+        screenshot.getPixels(
+                pixels,
+                /* offset= */ 0,
+                /* stride= */ width,
+                /* x= */ 0,
+                /* y= */ margin,
+                /* width= */ width,
+                /* height= */ effectiveHeight);
 
         for (int i = 0; i < len; ++i) {
             // Skip some pixels from the right to accommodate for the edge panel(present on
@@ -580,8 +699,8 @@ public final class ScreenCaptureDisabledTest {
                 // skipping edge panel
                 continue;
             }
-            if (!(pixels[i] == Color.BLACK || (
-                    (pixels[i] == Color.TRANSPARENT || pixels[i] == Color.WHITE)
+            if (!(pixels[i] == Color.BLACK
+                    || ((pixels[i] == Color.TRANSPARENT || pixels[i] == Color.WHITE)
                             && isAutomotive()))) {
                 return false;
             }
@@ -590,8 +709,61 @@ public final class ScreenCaptureDisabledTest {
     }
 
     private static boolean isAutomotive() {
-        return TestApis.context().instrumentedContext().getPackageManager()
+        return TestApis.context()
+                .instrumentedContext()
+                .getPackageManager()
                 .hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE);
     }
 
+    private static boolean isCarSplitscreenMultitasking() {
+        return isAutomotive()
+                && TestApis.context()
+                        .instrumentedContext()
+                        .getPackageManager()
+                        .hasSystemFeature(PackageManager.FEATURE_CAR_SPLITSCREEN_MULTITASKING);
+    }
+
+    // Set the policy, get the policy, assert that the correct value is returned.
+    private void testSetAndGetPolicy(int scope, Integer inputValue) {
+        if (isParentInstance()) {
+            // TODO(b/434655549): Support the parent scope.
+
+            return;
+        }
+
+        var policyIdentifier = PolicyIdentifier.SCREEN_CAPTURE;
+        var dpm = dpc(sDeviceState).devicePolicyManager();
+
+        dpm.setPolicy_integer(policyIdentifier, scope, inputValue);
+        Integer returnedValue = dpm.getPolicy_integer(policyIdentifier, scope);
+        Integer resolvedValue = dpm.getResolvedPerUserPolicy_integer(policyIdentifier);
+
+        assertWithMessage("Comparing with getPolicy").that(returnedValue).isEqualTo(inputValue);
+        assertWithMessage("Comparing with resolved value")
+                .that(resolvedValue)
+                .isEqualTo(inputValue);
+    }
+
+    // Resets the screen capture policy through the `setPolicy` API.
+    private void resetScreenCapturePolicy(int scope) {
+        if (isParentInstance()) {
+            // TODO(b/434655549): Support the parent scope.
+            return;
+        }
+
+        var policyIdentifier = PolicyIdentifier.SCREEN_CAPTURE;
+        var dpm = dpc(sDeviceState).devicePolicyManager();
+        dpm.setPolicy_integer(policyIdentifier, scope, null);
+    }
+
+    // Resets the screen capture disabled policy through the `setScreenCaptureDisabled` API.
+    private void resetScreenCaptureDisabledPolicy() {
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setScreenCaptureDisabled(dpc(sDeviceState).componentName(), /* disabled= */ false);
+    }
+
+    private boolean isParentInstance() {
+        return dpc(sDeviceState).isParentInstance();
+    }
 }

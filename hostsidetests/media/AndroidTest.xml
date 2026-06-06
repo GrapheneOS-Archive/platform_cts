@@ -29,5 +29,11 @@
         <option name="restore-settings" value="true" />
         <option name="force-skip-system-props" value="true" />
     </target_preparer>
-</configuration>
+    <target_preparer class="com.android.cts.devicepolicy.user.DevicePolicyUsersPreparer" />
 
+    <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
+        <!-- Disables StatsD logging control-->
+        <option name="run-command" value="cmd stats logging-control 0 --wait-for-cache-ttl" />
+        <option name="teardown-command" value="cmd stats logging-control 1" />
+    </target_preparer>
+</configuration>

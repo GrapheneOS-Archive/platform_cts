@@ -16,12 +16,11 @@
 
 package android.server.wm.animations;
 
-import static android.app.UiModeManager.MODE_NIGHT_AUTO;
-import static android.app.UiModeManager.MODE_NIGHT_CUSTOM;
 import static android.app.UiModeManager.MODE_NIGHT_NO;
 import static android.app.UiModeManager.MODE_NIGHT_YES;
 import static android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM;
 import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
+import static android.app.WindowConfiguration.WINDOWING_MODE_UNDEFINED;
 import static android.content.Intent.ACTION_MAIN;
 import static android.content.Intent.FLAG_ACTIVITY_NEW_TASK;
 import static android.server.wm.CliIntentExtra.extraBool;
@@ -84,16 +83,12 @@ import android.graphics.Color;
 import android.graphics.Rect;
 import android.os.Bundle;
 import android.platform.test.annotations.Presubmit;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.ActivityManagerTestBase;
 import android.server.wm.CommandSession;
 import android.server.wm.Condition;
 import android.server.wm.DumpOnFailure;
 import android.server.wm.TestJournalProvider;
 import android.server.wm.WindowManagerState;
-import android.server.wm.app.Components;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.WindowMetrics;
@@ -127,14 +122,10 @@ public class SplashscreenTests extends ActivityManagerTestBase {
     @Rule
     public final DumpOnFailure dumpOnFailure = new DumpOnFailure();
 
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
     @Before
     public void setUp() throws Exception {
         super.setUp();
         mWmState.setSanityCheckWithFocusedWindow(false);
-        mWmState.waitForDisplayUnfrozen();
         mForceInvertSession = createManagedForceInvertSession();
         mForceInvertSession.setForceInvertEnabled(false);
     }
@@ -142,15 +133,21 @@ public class SplashscreenTests extends ActivityManagerTestBase {
     @After
     public void tearDown() {
         mWmState.setSanityCheckWithFocusedWindow(true);
-        Components.forceStopPackage();
     }
 
     /**
      * @return The starter activity session to start the test activity
      */
     private CommandSession.ActivitySession prepareTestStarter() {
+        return prepareTestStarter(WINDOWING_MODE_UNDEFINED);
+    }
+
+    private CommandSession.ActivitySession prepareTestStarter(int windowingMode) {
         return createManagedActivityClientSession()
-                .startActivity(getLaunchActivityBuilder().setUseInstrumentation());
+                .startActivity(
+                        getLaunchActivityBuilder()
+                                .setUseInstrumentation()
+                                .setWindowingMode(windowingMode));
     }
 
     private void startActivitiesFromStarter(CommandSession.ActivitySession starter,
@@ -186,10 +183,10 @@ public class SplashscreenTests extends ActivityManagerTestBase {
         assumeFalse(isCar());
         assumeFalse(isLeanBack());
 
-        final CommandSession.ActivitySession starter = prepareTestStarter();
+        final CommandSession.ActivitySession starter =
+                prepareTestStarter(WINDOWING_MODE_FULLSCREEN);
         final ActivityOptions noIconOptions = ActivityOptions.makeBasic()
                 .setSplashScreenStyle(SplashScreen.SPLASH_SCREEN_STYLE_SOLID_COLOR);
-        noIconOptions.setLaunchWindowingMode(WINDOWING_MODE_FULLSCREEN);
 
         // launch from app with no-icon options
         startActivityFromStarter(starter, SPLASHSCREEN_ACTIVITY,
@@ -205,10 +202,9 @@ public class SplashscreenTests extends ActivityManagerTestBase {
         assumeFalse(isCar());
         assumeTrue(supportsFreeform());
 
-        final CommandSession.ActivitySession starter = prepareTestStarter();
+        final CommandSession.ActivitySession starter = prepareTestStarter(WINDOWING_MODE_FREEFORM);
         final ActivityOptions noIconOptions = ActivityOptions.makeBasic()
                 .setSplashScreenStyle(SplashScreen.SPLASH_SCREEN_STYLE_SOLID_COLOR);
-        noIconOptions.setLaunchWindowingMode(WINDOWING_MODE_FREEFORM);
         // launch from app with no-icon options
         startActivityFromStarter(starter, SPLASHSCREEN_ACTIVITY,
                 intent -> {}, noIconOptions);
@@ -416,14 +412,16 @@ public class SplashscreenTests extends ActivityManagerTestBase {
         }
     }
 
-    @Test
-    public void testSetApplicationNightMode() throws Exception {
+    private void testSetApplicationNightMode(int systemNightMode) throws Exception {
+        assumeRunNotOnVisibleBackgroundNonProfileUser(
+                "Changing night mode is not supported on visible background users");
+        final NightModeSession nightModeSession = createManagedNightModeSession();
+        nightModeSession.setNightMode(systemNightMode);
+
         final UiModeManager uiModeManager = mContext.getSystemService(UiModeManager.class);
         assumeTrue(uiModeManager != null);
-        final int systemNightMode = uiModeManager.getNightMode();
-        final int testNightMode = (systemNightMode == MODE_NIGHT_AUTO
-                || systemNightMode == MODE_NIGHT_CUSTOM) ? MODE_NIGHT_YES
-                : systemNightMode == MODE_NIGHT_YES ? MODE_NIGHT_NO : MODE_NIGHT_YES;
+        final int testNightMode =
+                systemNightMode == MODE_NIGHT_YES ? MODE_NIGHT_NO : MODE_NIGHT_YES;
         final int testConfigNightMode = testNightMode == MODE_NIGHT_YES
                 ? Configuration.UI_MODE_NIGHT_YES
                 : Configuration.UI_MODE_NIGHT_NO;
@@ -443,16 +441,26 @@ public class SplashscreenTests extends ActivityManagerTestBase {
     }
 
     @Test
+    public void testSetApplicationNightMode_yes() throws Exception {
+        testSetApplicationNightMode(MODE_NIGHT_YES);
+    }
+
+    @Test
+    public void testSetApplicationNightMode_no() throws Exception {
+        testSetApplicationNightMode(MODE_NIGHT_NO);
+    }
+
+    @Test
     public void testSetBackgroundColorActivity() {
         // TODO(b/192431448): Allow Automotive to skip this test until Splash Screen is properly
         // applied insets by system bars in AAOS.
         assumeFalse(isCar());
         assumeFalse(isLeanBack());
 
-        final CommandSession.ActivitySession starter = prepareTestStarter();
+        final CommandSession.ActivitySession starter =
+                prepareTestStarter(WINDOWING_MODE_FULLSCREEN);
         final ActivityOptions noIconOptions = ActivityOptions.makeBasic()
                 .setSplashScreenStyle(SplashScreen.SPLASH_SCREEN_STYLE_SOLID_COLOR);
-        noIconOptions.setLaunchWindowingMode(WINDOWING_MODE_FULLSCREEN);
 
         // launch from app with no-icon options
         startActivityFromStarter(starter, SPLASH_SCREEN_REPLACE_ICON_ACTIVITY,
@@ -468,10 +476,9 @@ public class SplashscreenTests extends ActivityManagerTestBase {
         assumeFalse(isCar());
         assumeTrue(supportsFreeform());
 
-        final CommandSession.ActivitySession starter = prepareTestStarter();
+        final CommandSession.ActivitySession starter = prepareTestStarter(WINDOWING_MODE_FREEFORM);
         final ActivityOptions noIconOptions = ActivityOptions.makeBasic()
                 .setSplashScreenStyle(SplashScreen.SPLASH_SCREEN_STYLE_SOLID_COLOR);
-        noIconOptions.setLaunchWindowingMode(WINDOWING_MODE_FREEFORM);
 
         // launch from app with no-icon options
         startActivityFromStarter(starter, SPLASH_SCREEN_REPLACE_ICON_ACTIVITY,
@@ -481,7 +488,6 @@ public class SplashscreenTests extends ActivityManagerTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_FORCE_INVERT_COLOR)
     public void testSplashscreenBackgroundColor_forceInvertedOff() throws Exception {
         // TODO(b/192431448): Allow Automotive to skip this test until Splash Screen is properly
         // applied insets by system bars in AAOS.
@@ -493,11 +499,11 @@ public class SplashscreenTests extends ActivityManagerTestBase {
                 /* timeoutSecond= */ 5,
                 () -> !mForceInvertSession.isForceInvertEnabled());
 
-        final CommandSession.ActivitySession starter = prepareTestStarter();
+        final CommandSession.ActivitySession starter =
+                prepareTestStarter(WINDOWING_MODE_FULLSCREEN);
         final ActivityOptions noIconOptions =
                 ActivityOptions.makeBasic()
                         .setSplashScreenStyle(SplashScreen.SPLASH_SCREEN_STYLE_SOLID_COLOR);
-        noIconOptions.setLaunchWindowingMode(WINDOWING_MODE_FULLSCREEN);
 
         // launch from app with no-icon options
         startActivityFromStarter(
@@ -508,7 +514,6 @@ public class SplashscreenTests extends ActivityManagerTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_FORCE_INVERT_COLOR)
     public void testSplashscreenBackgroundColor_forceInvertedOn() throws Exception {
         // TODO(b/192431448): Allow Automotive to skip this test until Splash Screen is properly
         // applied insets by system bars in AAOS.
@@ -521,11 +526,11 @@ public class SplashscreenTests extends ActivityManagerTestBase {
                 /* timeoutSecond= */ 5,
                 () -> mForceInvertSession.isForceInvertEnabled());
 
-        final CommandSession.ActivitySession starter = prepareTestStarter();
+        final CommandSession.ActivitySession starter =
+                prepareTestStarter(WINDOWING_MODE_FULLSCREEN);
         final ActivityOptions noIconOptions =
                 ActivityOptions.makeBasic()
                         .setSplashScreenStyle(SplashScreen.SPLASH_SCREEN_STYLE_SOLID_COLOR);
-        noIconOptions.setLaunchWindowingMode(WINDOWING_MODE_FULLSCREEN);
 
         // launch from app with no-icon options
         startActivityFromStarter(

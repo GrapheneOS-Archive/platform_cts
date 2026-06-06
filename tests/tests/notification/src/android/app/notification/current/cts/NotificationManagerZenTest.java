@@ -116,8 +116,8 @@ import androidx.test.runner.AndroidJUnit4;
 import androidx.test.uiautomator.UiDevice;
 
 import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsers;
 import com.android.bedstead.multiuser.annotations.RequireRunNotOnVisibleBackgroundNonProfileUser;
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersNotSupported;
 import com.android.compatibility.common.util.ScreenUtils;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.modules.utils.build.SdkLevel;
@@ -134,9 +134,12 @@ import org.junit.runner.RunWith;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Tests zen/dnd related logic in NotificationManager.
@@ -196,10 +199,13 @@ public class NotificationManagerZenTest extends BaseNotificationManagerTest {
             android.app.notification.current.cts.R.drawable.ic_android;
     private NotificationManager.Policy mOriginalPolicy;
     private ZenPolicy mDefaultPolicy;
+    private boolean mSupportsExtendedModeBehaviors;
 
     @Before
     public void setUp() throws Exception {
         PermissionUtils.grantPermission(mContext.getPackageName(), POST_NOTIFICATIONS);
+
+        mSupportsExtendedModeBehaviors = supportsExtendedModeBehaviors();
 
         CONFIG_ACTIVITY = new ComponentName(mContext, AutomaticZenRuleActivity.class);
 
@@ -293,6 +299,15 @@ public class NotificationManagerZenTest extends BaseNotificationManagerTest {
         }
 
         deleteChannels();
+    }
+
+    private boolean supportsExtendedModeBehaviors() {
+        int resId =
+                mContext
+                        .getResources()
+                        .getIdentifier(
+                                "config_supportsExtendedModesBehaviors", "bool", "android");
+        return mContext.getResources().getBoolean(resId);
     }
 
     private void sleep() {
@@ -682,6 +697,49 @@ public class NotificationManagerZenTest extends BaseNotificationManagerTest {
         return createRule(name, INTERRUPTION_FILTER_PRIORITY);
     }
 
+    /**
+     * Used by "rule-merging" tests to verify that the device actually supports multiple zen rules
+     * being active at the same time. Checks the list of {@code expectedActiveRuleIds} against the
+     * set of current active {@link AutomaticZenRule} instances. There are two valid states:
+     *
+     * <ol>
+     *   <li>All the supplied rules are active. This means the device supports multiple concurrent
+     *       zen rules (the AOSP default) and the test will proceed.
+     *   <li>Only the <em>last</em> of the presumed active rules is really active. This means the
+     *       device uses a "mutex" model (some OEMs do) and the test will stop -- but not fail.
+     * </ol>
+     *
+     * <p>If neither of these happens then the test will fail because something is wrong with the
+     * setup.
+     */
+    private void assumeMultipleActiveRules(List<String> expectedActiveRuleIds) {
+        Set<String> actualActiveRuleIds =
+                mNotificationManager.getAutomaticZenRules().keySet().stream()
+                        .filter(
+                                id ->
+                                        mNotificationManager.getAutomaticZenRuleState(id)
+                                                == STATE_TRUE)
+                        .collect(Collectors.toSet());
+
+        if (actualActiveRuleIds.equals(new HashSet<>(expectedActiveRuleIds))) {
+            return; // Everything as we expected, no mutex.
+        }
+
+        if (actualActiveRuleIds.size() == 1
+                && Objects.equals(
+                        Iterables.getLast(expectedActiveRuleIds),
+                        Iterables.getOnlyElement(actualActiveRuleIds))) {
+            // Device seems to be using mutex, so this test should stop (but not fail).
+            assumeTrue(false);
+        }
+
+        throw new IllegalStateException(
+                String.format(
+                        "Expected active modes to be %s but were actually %s. This is wrong even if"
+                                + " the device is using mutually-exclusive Zen Rules.",
+                        expectedActiveRuleIds, actualActiveRuleIds));
+    }
+
     // TESTS START
 
     @Test
@@ -875,6 +933,8 @@ public class NotificationManagerZenTest extends BaseNotificationManagerTest {
 
             Thread.sleep(300); // wait for rules to be applied - it's done asynchronously
 
+            assumeMultipleActiveRules(List.of(id1, id2));
+
             assertExpectedDndState(INTERRUPTION_FILTER_PRIORITY);
 
             NotificationManager.Policy consolidatedPolicy =
@@ -934,10 +994,8 @@ public class NotificationManagerZenTest extends BaseNotificationManagerTest {
         NotificationManager.Policy ruleOnPolicy = (NotificationManager.Policy) brOn.getExtra(
                 NotificationManager.EXTRA_NOTIFICATION_POLICY, 0, 0);
         assertThat(ruleOnPolicy.priorityCategories & PRIORITY_CATEGORY_ALARMS).isEqualTo(0);
-        if (com.android.server.notification.Flags.nmBinderPerfReduceZenBroadcasts()) {
-            Thread.sleep(500);
-            assertThat(brOn.results).hasSize(1); // Also no *extra* broadcasts received.
-        }
+        Thread.sleep(500);
+        assertThat(brOn.results).hasSize(1); // Also no *extra* broadcasts received.
 
         brOn.unregister();
 
@@ -952,10 +1010,8 @@ public class NotificationManagerZenTest extends BaseNotificationManagerTest {
         NotificationManager.Policy ruleOffPolicy = (NotificationManager.Policy) brOff.getExtra(
                 NotificationManager.EXTRA_NOTIFICATION_POLICY, 0, 0);
         assertThat(ruleOffPolicy.priorityCategories & PRIORITY_CATEGORY_ALARMS).isNotEqualTo(0);
-        if (com.android.server.notification.Flags.nmBinderPerfReduceZenBroadcasts()) {
-            Thread.sleep(500);
-            assertThat(brOff.results).hasSize(1); // Also no *extra* broadcasts received.
-        }
+        Thread.sleep(500);
+        assertThat(brOff.results).hasSize(1); // Also no *extra* broadcasts received.
 
         brOff.unregister();
     }
@@ -979,10 +1035,8 @@ public class NotificationManagerZenTest extends BaseNotificationManagerTest {
                         br.getExtra(NotificationManager.EXTRA_NOTIFICATION_POLICY, 0, 0);
         assertThat(broadcastPolicy.priorityCategories & PRIORITY_CATEGORY_ALARMS).isEqualTo(0);
 
-        if (com.android.server.notification.Flags.nmBinderPerfReduceZenBroadcasts()) {
-            Thread.sleep(500);
-            assertThat(br.results).hasSize(1); // Also no *extra* broadcasts received.
-        }
+        Thread.sleep(500);
+        assertThat(br.results).hasSize(1); // Also no *extra* broadcasts received.
     }
 
     @Test
@@ -1307,6 +1361,8 @@ public class NotificationManagerZenTest extends BaseNotificationManagerTest {
         Condition secondCondition =
                 new Condition(secondRuleToCreate.getConditionId(), "summary", Condition.STATE_TRUE);
         mNotificationManager.setAutomaticZenRuleState(secondId, secondCondition);
+
+        assumeMultipleActiveRules(List.of(id, secondId));
 
         // the second rule has a 'more silent' DND filter, so the system wide DND should be
         // using its filter
@@ -2240,7 +2296,9 @@ public class NotificationManagerZenTest extends BaseNotificationManagerTest {
         assertThat(r1.getName()).isEqualTo(r2.getName());
         assertThat(r1.getOwner()).isEqualTo(r2.getOwner());
         assertThat(r1.isEnabled()).isEqualTo(r2.isEnabled());
-        assertThat(r1.getDeviceEffects()).isEqualTo(r2.getDeviceEffects());
+        if (mSupportsExtendedModeBehaviors) {
+            assertThat(r1.getDeviceEffects()).isEqualTo(r2.getDeviceEffects());
+        }
         assertThat(doPoliciesMatchWithDefaults(r1.getZenPolicy(), r2.getZenPolicy())).isTrue();
         assertThat(r1.getIconResId()).isEqualTo(r2.getIconResId());
         assertThat(r1.getTriggerDescription()).isEqualTo(r2.getTriggerDescription());
@@ -2294,15 +2352,19 @@ public class NotificationManagerZenTest extends BaseNotificationManagerTest {
                 new Condition(rule.getConditionId(), "summary", Condition.STATE_TRUE));
         assertThat(mNotificationManager.getCurrentInterruptionFilter()).isEqualTo(
                 INTERRUPTION_FILTER_ALL);
-        Thread.sleep(ZEN_EFFECTS_WAIT_MS); // Effects are applied asynchronously.
-        assertThat(isColorDisplayManagerSaturationActivated()).isTrue();
+        if (mSupportsExtendedModeBehaviors) {
+            Thread.sleep(ZEN_EFFECTS_WAIT_MS); // Effects are applied asynchronously.
+            assertThat(isColorDisplayManagerSaturationActivated()).isTrue();
+        }
 
         mNotificationManager.setAutomaticZenRuleState(ruleId,
                 new Condition(rule.getConditionId(), "summary", Condition.STATE_FALSE));
         assertThat(mNotificationManager.getCurrentInterruptionFilter()).isEqualTo(
                 INTERRUPTION_FILTER_ALL);
-        Thread.sleep(ZEN_EFFECTS_WAIT_MS); // Effects are applied asynchronously.
-        assertThat(isColorDisplayManagerSaturationActivated()).isFalse();
+        if (mSupportsExtendedModeBehaviors) {
+            Thread.sleep(ZEN_EFFECTS_WAIT_MS); // Effects are applied asynchronously.
+            assertThat(isColorDisplayManagerSaturationActivated()).isFalse();
+        }
 
         mNotificationManager.removeAutomaticZenRule(ruleId);
         assertThat(mNotificationManager.getAutomaticZenRules()).isEmpty();
@@ -2627,6 +2689,7 @@ public class NotificationManagerZenTest extends BaseNotificationManagerTest {
 
     @Test
     public void setAutomaticZenRuleState_ruleWithGrayscale_applied() throws Exception {
+        assumeTrue(mSupportsExtendedModeBehaviors);
         assertThat(isColorDisplayManagerSaturationActivated()).isFalse();
 
         AutomaticZenRule rule = createRule("Grayscale");
@@ -2648,6 +2711,7 @@ public class NotificationManagerZenTest extends BaseNotificationManagerTest {
 
     @Test
     public void setAutomaticZenRuleState_ruleWithDimWallpaper_applied() throws Exception {
+        assumeTrue(mSupportsExtendedModeBehaviors);
         assumeTrue(mContext.getSystemService(WallpaperManager.class).isWallpaperSupported());
         assertThat(getWallpaperManagerDimAmount()).isZero();
 
@@ -2668,6 +2732,7 @@ public class NotificationManagerZenTest extends BaseNotificationManagerTest {
 
     @Test
     public void setAutomaticZenRuleState_ruleWithDisableAmbientDisplay_applied() throws Exception {
+        assumeTrue(mSupportsExtendedModeBehaviors);
         assertThat(isPowerManagerAmbientDisplaySuppressed()).isFalse();
 
         AutomaticZenRule rule = createRule("Disable ambient display");
@@ -2689,6 +2754,7 @@ public class NotificationManagerZenTest extends BaseNotificationManagerTest {
 
     @Test
     public void setAutomaticZenRuleState_ruleWithNightMode_appliedImmediately() throws Exception {
+        assumeTrue(mSupportsExtendedModeBehaviors);
         assertThat(isUiModeManagerThemeOverlayActive()).isFalse();
 
         AutomaticZenRule rule = createRule("Grayscale");
@@ -2710,7 +2776,7 @@ public class NotificationManagerZenTest extends BaseNotificationManagerTest {
         assertThat(isUiModeManagerThemeOverlayActive()).isFalse();
     }
 
-    @RequireNotVisibleBackgroundUsers(reason =
+    @RequireVisibleBackgroundUsersNotSupported(reason =
             "Visible background user devices (primarily Android auto) currently don't support "
             + "per display interactiveness. So when the screen Off event is sent, "
             + "PowerManager#IsInteractive is still true while driver screen is off as passenger "
@@ -2719,6 +2785,7 @@ public class NotificationManagerZenTest extends BaseNotificationManagerTest {
             + "interactiveness is supported on MUMD. relevant bugs: b/370631032")
     @Test
     public void setAutomaticZenRuleState_ruleWithNightMode_appliedOnScreenOff() throws Exception {
+        assumeTrue(mSupportsExtendedModeBehaviors);
         assertThat(isUiModeManagerThemeOverlayActive()).isFalse();
 
         AutomaticZenRule rule = createRule("Grayscale");
@@ -2752,6 +2819,7 @@ public class NotificationManagerZenTest extends BaseNotificationManagerTest {
     @Test
     public void setAutomaticZenRuleState_multipleRulesWithDeviceEffects_effectsMerged()
             throws Exception {
+        assumeTrue(mSupportsExtendedModeBehaviors);
         AutomaticZenRule withDisableAmbientDisplay = createRule("Disable ambient display");
         withDisableAmbientDisplay.setDeviceEffects(new ZenDeviceEffects.Builder()
                 .setShouldSuppressAmbientDisplay(true)
@@ -2774,6 +2842,9 @@ public class NotificationManagerZenTest extends BaseNotificationManagerTest {
 
         mNotificationManager.setAutomaticZenRuleState(withGrayscaleId,
                 new Condition(withGrayscale.getConditionId(), "gs", Condition.STATE_TRUE));
+
+        assumeMultipleActiveRules(List.of(withDisableAmbientDisplayId, withGrayscaleId));
+
         Thread.sleep(ZEN_EFFECTS_WAIT_MS); // Effects are applied asynchronously.
         assertThat(isPowerManagerAmbientDisplaySuppressed()).isTrue();
         assertThat(isColorDisplayManagerSaturationActivated()).isTrue();

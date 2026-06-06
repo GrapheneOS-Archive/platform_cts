@@ -37,8 +37,7 @@ public abstract class DeviceAndProfileOwnerHostSideTransferTest extends BaseDevi
     public void setUp() throws Exception {
         super.setUp();
 
-        // TODO(b/435528858): should get from UsersOracle
-        mParentUserId = getMainUser();
+        mParentUserId = getProfileParentUserId();
     }
 
     @Test

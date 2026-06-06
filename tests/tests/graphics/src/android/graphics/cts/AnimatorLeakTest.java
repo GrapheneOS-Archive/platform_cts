@@ -18,20 +18,18 @@ package android.graphics.cts;
 
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
-import android.Manifest;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
 import android.animation.ValueAnimator;
-import android.support.test.uiautomator.UiDevice;
 
 import androidx.test.filters.MediumTest;
-import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.rule.ActivityTestRule;
 import androidx.test.runner.AndroidJUnit4;
 
-import com.android.compatibility.common.util.AdoptShellPermissionsRule;
 import com.android.compatibility.common.util.OverrideAnimationScaleRule;
+import com.android.compatibility.common.util.SystemUtil;
+import com.android.compatibility.common.util.UserHelper;
 
 import junit.framework.Assert;
 
@@ -47,11 +45,6 @@ import java.util.concurrent.TimeUnit;
 @MediumTest
 @RunWith(AndroidJUnit4.class)
 public class AnimatorLeakTest {
-
-    @Rule(order = 0)
-    public AdoptShellPermissionsRule mAdoptShellPermissionsRule = new AdoptShellPermissionsRule(
-            InstrumentationRegistry.getInstrumentation().getUiAutomation(),
-            Manifest.permission.START_ACTIVITIES_FROM_SDK_SANDBOX);
 
     @Rule(order = 1)
     public  ActivityTestRule<EmptyActivity> mActivityRule =
@@ -178,7 +171,9 @@ public class AnimatorLeakTest {
 
             // Send the activity to the background. This should cause the animators to be paused
             // after Animator.getBackgroundPauseDelay()
-            UiDevice.getInstance(getInstrumentation()).pressBack();
+            int displayId = new UserHelper(getInstrumentation().getContext()).getMainDisplayId();
+            SystemUtil.runShellCommand(
+                    getInstrumentation(), "input -d " + displayId + " keyevent KEYCODE_HOME");
 
             animatorPausedLatch.await(5, TimeUnit.SECONDS);
 
@@ -257,8 +252,9 @@ public class AnimatorLeakTest {
 
             // Send the activity to the background. This should cause the animators to be paused
             // after Animator.getBackgroundPauseDelay()
-            UiDevice uiDevice = UiDevice.getInstance(getInstrumentation());
-            uiDevice.pressHome();
+            int displayId = new UserHelper(getInstrumentation().getContext()).getMainDisplayId();
+            SystemUtil.runShellCommand(
+                    getInstrumentation(), "input -d " + displayId + " keyevent KEYCODE_HOME");
 
             animatorPausedLatch.await(2, TimeUnit.SECONDS);
 

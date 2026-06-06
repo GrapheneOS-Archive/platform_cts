@@ -61,7 +61,7 @@ export PYTHONPATH="$PWD/tests:$PYTHONPATH"
 
 for M in sensor_fusion_utils capture_request_utils opencv_processing_utils image_processing_utils its_session_utils image_fov_utils zoom_capture_utils imu_processing_utils
 do
-    python "utils/${M}_tests.py" 2>&1 | grep -q "OK" || \
+    python "utils/utils_test/${M}_tests.py" 2>&1 | grep -q "OK" || \
         echo ">> Unit test for $M failed" >&2
 done
 
@@ -75,10 +75,16 @@ do
         echo ">> Unit test for $M failed" >&2
 done
 
+# TODO: b/449780314 - add results_uploader setup check for credentials and GCP project configuration
+command -v results_uploader >/dev/null 2>&1 || \
+    echo ">> [OPTIONAL] results_uploader not in PATH. To upload results to ResultStore, \
+please follow the instructions at \
+https://github.com/android/mobly-android-partner-tools?tab=readme-ov-file#results-uploader" >&2
+
 echo -e "\n*****Please execute below adb command on your dut before running the tests*****\n"
 echo -e "adb -s <device_id> shell am compat enable ALLOW_TEST_API_ACCESS com.android.cts.verifier\n\n"
 echo -e "If using an environment manager, please run the command \"rename_libtinfo\" to handle cleanup.\n\n"
-echo -e "**For default camera app testing, ensure all windows appearing upon launch are cleared to prevent any interference during testing.**\n\n"
+echo -e "**For default camera app testing, ensure all windows appearing upon launch are cleared, and QR code scanning is disabled to prevent any interference during testing.**\n\n"
 
 # Function to rename libtinfo.so.6 (if using an environment manager)
 function rename_libtinfo() {

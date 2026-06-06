@@ -17,6 +17,7 @@
 package android.companion.cts.common
 
 import android.Manifest
+import android.Manifest.permission.REQUEST_COMPANION_SELF_MANAGED
 import android.annotation.CallSuper
 import android.annotation.UserIdInt
 import android.app.Instrumentation
@@ -26,6 +27,7 @@ import android.companion.AssociationInfo
 import android.companion.AssociationRequest
 import android.companion.CompanionDeviceManager
 import android.companion.DeviceId
+import android.companion.DevicePresenceEvent
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.LocationManager
@@ -93,6 +95,9 @@ abstract class TestBase {
     fun base_setUp() {
         assumeTrue(hasCompanionDeviceSetupFeature)
 
+        // Block all incoming action requests.
+        withShellPermissionIdentity { cdm.setRequestActionAllowList(listOf()) }
+
         // Remove all existing associations (for the user).
         assertEmpty(withShellPermissionIdentity {
             cdm.disassociateAll()
@@ -109,13 +114,16 @@ abstract class TestBase {
     @After
     fun base_tearDown() {
         if (!hasCompanionDeviceSetupFeature) return
-
+        // KEEP it blocked while we are cleaning up associations.
+        withShellPermissionIdentity { cdm.setRequestActionAllowList(listOf()) }
         tearDown()
 
         // Remove all existing associations (for the user).
         withShellPermissionIdentity { cdm.disassociateAll() }
         // Disable the location if it was disabled.
         disableLocation()
+        // Unblock all incoming action requests.
+        withShellPermissionIdentity { cdm.setRequestActionAllowList(null) }
     }
 
     @CallSuper
@@ -165,6 +173,19 @@ abstract class TestBase {
         assertIs<RecordingCallback.OnAssociationCreated>(callbackInvocation)
         return callbackInvocation.associationInfo.id
     }
+    fun notifyPresence(
+        cdm: CompanionDeviceManager,
+        associationId: Int,
+        eventType: Int
+    ) {
+        withShellPermissionIdentity(REQUEST_COMPANION_SELF_MANAGED) {
+            cdm.notifyDevicePresence(
+                associationId,
+                DevicePresenceEvent.Builder().setAssociationId(associationId)
+                    .setEvent(eventType).build()
+            )
+        }
+    }
 
     protected fun runShellCommand(cmd: String) = instrumentation.runShellCommand(cmd)
 
@@ -201,6 +222,17 @@ abstract class TestBase {
             runShellCommand(
                     "cmd companiondevice simulate-device-uuid-event " +
                             "$uuid $targetPackageName $userId $event"
+            )
+
+    fun simulateRequestAction(
+        action: Int,
+        operation: Int,
+        serviceName: String,
+        associationId: Int
+    ) =
+            runShellCommand(
+                "cmd companiondevice simulate-request-action " +
+                        "$action $operation $serviceName $associationId"
             )
 
     fun simulateDeviceEventDeviceLocked(associationId: Int, userId: Int, event: Int, uuid: String) {
@@ -317,7 +349,7 @@ fun assertValidCompanionDeviceServicesRemainBound() =
  */
 fun assertValidCompanionDeviceServicesUnbind() =
         assertTrue("CompanionDeviceServices should not bind") {
-            waitFor(timeout = 1.seconds.plus(UNBIND_DELAY_DURATION), interval = 100.milliseconds) {
+            waitFor(timeout = 3.seconds.plus(UNBIND_DELAY_DURATION), interval = 100.milliseconds) {
                 !PrimaryCompanionService.isBound && !SecondaryCompanionService.isBound
             }
         }

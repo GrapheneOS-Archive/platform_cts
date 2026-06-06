@@ -20,17 +20,16 @@ import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager.OnPrimaryClipChangedListener;
 import android.net.Uri;
-import android.platform.test.annotations.AppModeNonSdkSandbox;
 import android.test.ActivityInstrumentationTestCase2;
 import android.util.Log;
 
 import androidx.test.InstrumentationRegistry;
 import androidx.test.uiautomator.UiDevice;
 
+import com.android.compatibility.common.util.FeatureUtil;
 import com.android.compatibility.common.util.PollingCheck;
 
 // @AppModeFull // TODO(Instant) Should clip board data be visible?
-@AppModeNonSdkSandbox(reason = "SDK sandboxes cannot access ClipboardManager.")
 public class ClipboardManagerListenerTest
         extends ActivityInstrumentationTestCase2<ClipboardManagerListenerActivity> {
 
@@ -50,7 +49,14 @@ public class ClipboardManagerListenerTest
         // Clear any dialogs as focus is needed to access clipboard.
         UiDevice uiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
         uiDevice.pressHome();
-        uiDevice.pressBack();
+        uiDevice.waitForIdle();
+        // Skip pressBack on TV devices, as pressing Back on the Home screen can
+        // trigger the screensaver on some Android TV targets, preventing the test
+        // activity from gaining focus.
+        if (!FeatureUtil.isTV()) {
+            uiDevice.pressBack();
+            uiDevice.waitForIdle();
+        }
 
         mActivity = getActivity();
         mListener = new CountingClipChangedListener();

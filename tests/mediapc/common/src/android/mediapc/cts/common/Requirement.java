@@ -42,6 +42,8 @@ public abstract class Requirement {
     public final @Nullable String configId;
     public final @Nullable String variantId;
 
+    private boolean mHasBeenSubmitted = false;
+
     protected Requirement(String id, String cddId, RequiredMeasurement<?>[] reqs) {
         this(id, cddId, null, null, reqs);
     }
@@ -69,6 +71,33 @@ public abstract class Requirement {
         return this.id;
     }
 
+    /**
+     * Returns whether the requirement is ready to be evaluated.
+     *
+     * @return true if all required measurements are set, false otherwise.
+     */
+    public boolean isReady() {
+        return allMeasuredValuesSet();
+    }
+
+    /**
+     * Returns whether the requirement has been submitted.
+     *
+     * @return true if the requirement has been submitted, false otherwise.
+     */
+    public boolean hasBeenSubmitted() {
+        return mHasBeenSubmitted;
+    }
+
+    /**
+     * Sets whether the requirement has been submitted.
+     *
+     * @param submitted whether the requirement has been submitted.
+     */
+    public void setSubmitted(boolean submitted) {
+        mHasBeenSubmitted = submitted;
+    }
+
     boolean allMeasuredValuesSet() {
         return mRequiredMeasurements.values().stream().allMatch(rm -> rm.isMeasuredValueSet());
     }
@@ -76,15 +105,15 @@ public abstract class Requirement {
     /** Returns id cddId with config and variant if available. */
     public String toString() {
         if (configId == null && variantId == null) {
-            return "[%s]".formatted(cddId);
+            return String.format("[%s]", cddId);
         }
         if (variantId == null) {
-            return "[%s] (config=\"%s\")".formatted(cddId, configId);
+            return String.format("[%s] (config=\"%s\")", cddId, configId);
         }
         if (configId == null) {
-            return "[%s] (variant=\"%s\")".formatted(cddId, variantId);
+            return String.format("[%s] (variant=\"%s\")", cddId, variantId);
         }
-        return "[%s] (config=\"%s\", variant=\"%s\")".formatted(cddId, configId, variantId);
+        return String.format("[%s] (config=\"%s\", variant=\"%s\")", cddId, configId, variantId);
     }
 
     /**

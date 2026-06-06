@@ -16,11 +16,14 @@
 
 package android.server.wm.display;
 
+import static android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM;
 import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
 import static android.content.pm.ActivityInfo.FORCE_RESIZE_APP;
 import static android.content.pm.ActivityInfo.OVERRIDE_CAMERA_COMPAT_DISABLE_SIMULATE_REQUESTED_ORIENTATION;
 import static android.content.pm.ActivityInfo.OVERRIDE_ENABLE_COMPAT_FAKE_FOCUS;
 import static android.content.pm.ActivityInfo.OVERRIDE_ENABLE_COMPAT_IGNORE_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED;
+import static android.content.pm.ActivityInfo.OVERRIDE_ENABLE_VIRTUAL_GAMEPAD;
+import static android.content.pm.ActivityInfo.OVERRIDE_EXCLUDE_CAPTION_INSETS_FROM_APP_BOUNDS;
 import static android.content.pm.ActivityInfo.OVERRIDE_MIN_ASPECT_RATIO;
 import static android.content.pm.ActivityInfo.OVERRIDE_MIN_ASPECT_RATIO_LARGE_VALUE;
 import static android.content.pm.ActivityInfo.OVERRIDE_MIN_ASPECT_RATIO_MEDIUM_VALUE;
@@ -35,6 +38,7 @@ import static android.content.res.Configuration.ORIENTATION_PORTRAIT;
 import static android.provider.DeviceConfig.NAMESPACE_CONSTRAIN_DISPLAY_APIS;
 import static android.server.wm.WindowManagerState.STATE_RESUMED;
 import static android.server.wm.allowdisplayorientationoverride.Components.ALLOW_DISPLAY_ORIENTATION_OVERRIDE_ACTIVITY;
+import static android.server.wm.allowexcludecaptioninsetsoptout.Components.ALLOW_EXCLUDE_CAPTION_INSETS_OPT_OUT_ACTIVITY;
 import static android.server.wm.allowignoringorientationrequestwhenloopdetectedoptin.Components.ALLOW_IGNORING_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED_OPT_IN_ACTIVITY;
 import static android.server.wm.allowignoringorientationrequestwhenloopdetectedoptout.Components.ALLOW_IGNORING_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED_OPT_OUT_ACTIVITY;
 import static android.server.wm.allowignoringorientationrequestwhenloopdetectedunset.Components.ALLOW_IGNORING_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED_UNSET_ACTIVITY;
@@ -52,6 +56,8 @@ import static android.server.wm.allowuseraspectratiofullscreenoverrideoptin.Comp
 import static android.server.wm.allowuseraspectratiofullscreenoverrideoptout.Components.ALLOW_USER_ASPECT_RATIO_FULLSCREEN_OVERRIDE_OPT_OUT_ACTIVITY;
 import static android.server.wm.allowuseraspectratiooverrideoptin.Components.ALLOW_USER_ASPECT_RATIO_OVERRIDE_OPT_IN_ACTIVITY;
 import static android.server.wm.allowuseraspectratiooverrideoptout.Components.ALLOW_USER_ASPECT_RATIO_OVERRIDE_OPT_OUT_ACTIVITY;
+import static android.server.wm.allowvirtualgamepadoverrideoptin.Components.ALLOW_VIRTUAL_GAMEPAD_OVERRIDE_OPT_IN_ACTIVITY;
+import static android.server.wm.allowvirtualgamepadoverrideoptout.Components.ALLOW_VIRTUAL_GAMEPAD_OVERRIDE_OPT_OUT_ACTIVITY;
 import static android.server.wm.enablefakefocusoptin.Components.ENABLE_FAKE_FOCUS_OPT_IN_LEFT_ACTIVITY;
 import static android.server.wm.enablefakefocusoptin.Components.ENABLE_FAKE_FOCUS_OPT_IN_RIGHT_ACTIVITY;
 import static android.server.wm.enablefakefocusoptout.Components.ENABLE_FAKE_FOCUS_OPT_OUT_LEFT_ACTIVITY;
@@ -79,6 +85,7 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
@@ -215,6 +222,8 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
         android.server.wm.alloworientationoverride.Components.forceStopPackage();
         android.server.wm.allowresizeableactivityoverridesoptin.Components.forceStopPackage();
         android.server.wm.allowresizeableactivityoverridesoptout.Components.forceStopPackage();
+        android.server.wm.allowvirtualgamepadoverrideoptin.Components.forceStopPackage();
+        android.server.wm.allowvirtualgamepadoverrideoptout.Components.forceStopPackage();
         android.server.wm.allowsandboxingviewboundsapis.Components.forceStopPackage();
         android.server.wm.allowuseraspectratiofullscreenoverrideoptin.Components.forceStopPackage();
         android.server.wm.allowuseraspectratiofullscreenoverrideoptout.Components
@@ -238,6 +247,7 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
                 .forceStopPackage();
         android.server.wm.propertycameracompatenablerefreshviapauseoptout.Components
                 .forceStopPackage();
+        android.server.wm.displaycompat.Components.forceStopPackage();
     }
 
     @Test
@@ -468,17 +478,21 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
     }
 
     /**
-     * Test that if an orientation loop is detected, the orientation request is ignored when
-     * {@link ActivityInfo#OVERRIDE_ENABLE_COMPAT_IGNORE_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED} is
-     * enabled and {@link
+     * Test that if an orientation loop is detected, the orientation request is ignored when {@link
+     * ActivityInfo#OVERRIDE_ENABLE_COMPAT_IGNORE_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED} is enabled
+     * and {@link
      * android.view.WindowManager#PROPERTY_COMPAT_ALLOW_IGNORING_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED}
      * is set to true.
      */
     @Test
-    @ApiTest(apis = {"android.content.pm.ActivityInfo#OVERRIDE_ENABLE_COMPAT_IGNORE_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED",
-            "android.view.WindowManager#PROPERTY_COMPAT_ALLOW_IGNORING_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED"})
+    @ApiTest(
+            apis = {
+                "android.content.pm.ActivityInfo#OVERRIDE_ENABLE_COMPAT_IGNORE_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED",
+                "android.view.WindowManager#PROPERTY_COMPAT_ALLOW_IGNORING_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED"
+            })
     @RequiresFlagsEnabled(Flags.FLAG_APP_COMPAT_PROPERTIES_API)
-    public void testOverrideIgnoreOrientationRequestWhenLoopDetected_propertyTrue_overrideEnabled_overrideApplied() {
+    public void
+            testOverrideIgnoreOrientationRequestWhenLoopDetected_propertyTrue_overrideEnabled_overrideApplied() {
         assumeTrue("Skipping test: "
                         + "config_letterboxIsPolicyForIgnoringRequestedOrientationEnabled disabled",
                 isPolicyForIgnoringRequestedOrientationEnabled());
@@ -503,10 +517,14 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
      * is set to false.
      */
     @Test
-    @ApiTest(apis = {"android.content.pm.ActivityInfo#OVERRIDE_ENABLE_COMPAT_IGNORE_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED",
-            "android.view.WindowManager#PROPERTY_COMPAT_ALLOW_IGNORING_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED"})
+    @ApiTest(
+            apis = {
+                "android.content.pm.ActivityInfo#OVERRIDE_ENABLE_COMPAT_IGNORE_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED",
+                "android.view.WindowManager#PROPERTY_COMPAT_ALLOW_IGNORING_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED"
+            })
     @RequiresFlagsEnabled(Flags.FLAG_APP_COMPAT_PROPERTIES_API)
-    public void testOverrideIgnoreOrientationRequestWhenLoopDetected_propertyFalse_overrideEnabled_overrideNotApplied() {
+    public void
+            testOverrideIgnoreOrientationRequestWhenLoopDetected_propertyFalse_overrideEnabled_overrideNotApplied() {
         assumeTrue("Skipping test: "
                         + "config_letterboxIsPolicyForIgnoringRequestedOrientationEnabled disabled",
                 isPolicyForIgnoringRequestedOrientationEnabled());
@@ -533,10 +551,14 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
      * is set to true.
      */
     @Test
-    @ApiTest(apis = {"android.content.pm.ActivityInfo#OVERRIDE_ENABLE_COMPAT_IGNORE_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED",
-            "android.view.WindowManager#PROPERTY_COMPAT_ALLOW_IGNORING_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED"})
+    @ApiTest(
+            apis = {
+                "android.content.pm.ActivityInfo#OVERRIDE_ENABLE_COMPAT_IGNORE_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED",
+                "android.view.WindowManager#PROPERTY_COMPAT_ALLOW_IGNORING_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED"
+            })
     @RequiresFlagsEnabled(Flags.FLAG_APP_COMPAT_PROPERTIES_API)
-    public void testOverrideIgnoreOrientationRequestWhenLoopDetected_propertyTrue_overrideDisabled_overrideNotApplied() {
+    public void
+            testOverrideIgnoreOrientationRequestWhenLoopDetected_propertyTrue_overrideDisabled_overrideNotApplied() {
         assumeTrue("Skipping test: "
                         + "config_letterboxIsPolicyForIgnoringRequestedOrientationEnabled disabled",
                 isPolicyForIgnoringRequestedOrientationEnabled());
@@ -557,10 +579,14 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
      * is set to false.
      */
     @Test
-    @ApiTest(apis = {"android.content.pm.ActivityInfo#OVERRIDE_ENABLE_COMPAT_IGNORE_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED",
-            "android.view.WindowManager#PROPERTY_COMPAT_ALLOW_IGNORING_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED"})
+    @ApiTest(
+            apis = {
+                "android.content.pm.ActivityInfo#OVERRIDE_ENABLE_COMPAT_IGNORE_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED",
+                "android.view.WindowManager#PROPERTY_COMPAT_ALLOW_IGNORING_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED"
+            })
     @RequiresFlagsEnabled(Flags.FLAG_APP_COMPAT_PROPERTIES_API)
-    public void testOverrideIgnoreOrientationRequestWhenLoopDetected_propertyFalse_overrideDisabled_overrideNotApplied() {
+    public void
+            testOverrideIgnoreOrientationRequestWhenLoopDetected_propertyFalse_overrideDisabled_overrideNotApplied() {
         assumeTrue("Skipping test: "
                         + "config_letterboxIsPolicyForIgnoringRequestedOrientationEnabled disabled",
                 isPolicyForIgnoringRequestedOrientationEnabled());
@@ -574,17 +600,21 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
     }
 
     /**
-     * Test that if an orientation loop is detected, the orientation request is ignored when
-     * {@link ActivityInfo#OVERRIDE_ENABLE_COMPAT_IGNORE_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED} is
-     * enabled and {@link
+     * Test that if an orientation loop is detected, the orientation request is ignored when {@link
+     * ActivityInfo#OVERRIDE_ENABLE_COMPAT_IGNORE_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED} is enabled
+     * and {@link
      * android.view.WindowManager#PROPERTY_COMPAT_ALLOW_IGNORING_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED}
      * is unset.
      */
     @Test
-    @ApiTest(apis = {"android.content.pm.ActivityInfo#OVERRIDE_ENABLE_COMPAT_IGNORE_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED",
-            "android.view.WindowManager#PROPERTY_COMPAT_ALLOW_IGNORING_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED"})
+    @ApiTest(
+            apis = {
+                "android.content.pm.ActivityInfo#OVERRIDE_ENABLE_COMPAT_IGNORE_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED",
+                "android.view.WindowManager#PROPERTY_COMPAT_ALLOW_IGNORING_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED"
+            })
     @RequiresFlagsEnabled(Flags.FLAG_APP_COMPAT_PROPERTIES_API)
-    public void testOverrideIgnoreOrientationRequestWhenLoopDetected_propertyNotSet_overrideEnabled_overrideApplied() {
+    public void
+            testOverrideIgnoreOrientationRequestWhenLoopDetected_propertyNotSet_overrideEnabled_overrideApplied() {
         assumeTrue("Skipping test: "
                         + "config_letterboxIsPolicyForIgnoringRequestedOrientationEnabled disabled",
                 isPolicyForIgnoringRequestedOrientationEnabled());
@@ -609,10 +639,14 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
      * is unset.
      */
     @Test
-    @ApiTest(apis = {"android.content.pm.ActivityInfo#OVERRIDE_ENABLE_COMPAT_IGNORE_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED",
-            "android.view.WindowManager#PROPERTY_COMPAT_ALLOW_IGNORING_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED"})
+    @ApiTest(
+            apis = {
+                "android.content.pm.ActivityInfo#OVERRIDE_ENABLE_COMPAT_IGNORE_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED",
+                "android.view.WindowManager#PROPERTY_COMPAT_ALLOW_IGNORING_ORIENTATION_REQUEST_WHEN_LOOP_DETECTED"
+            })
     @RequiresFlagsEnabled(Flags.FLAG_APP_COMPAT_PROPERTIES_API)
-    public void testOverrideIgnoreOrientationRequestWhenLoopDetected_propertyNotSet_overrideDisabled_overrideNotApplied() {
+    public void
+            testOverrideIgnoreOrientationRequestWhenLoopDetected_propertyNotSet_overrideDisabled_overrideNotApplied() {
         assumeTrue("Skipping test: "
                         + "config_letterboxIsPolicyForIgnoringRequestedOrientationEnabled disabled",
                 isPolicyForIgnoringRequestedOrientationEnabled());
@@ -670,14 +704,13 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
     @ApiTest(apis = {
             "android.view.WindowManager#PROPERTY_CAMERA_COMPAT_ALLOW_SIMULATE_REQUESTED_ORIENTATION"
     })
-    @RequiresFlagsEnabled({
-        Flags.FLAG_ENABLE_CAMERA_COMPAT_FOR_DESKTOP_WINDOWING,
-        Flags.FLAG_ENABLE_CAMERA_COMPAT_FOR_DESKTOP_WINDOWING_OPT_OUT_API,
-        Flags.FLAG_ENABLE_CAMERA_COMPAT_FOR_DESKTOP_WINDOWING_OPT_OUT
-    })
     public void
             testCameraCompatSimulateReqOrientation_propTrue_overrideNotSet_cameraCompatAllowed() {
         assumeTrue("Skipping test: freeform windowing is not supported.", supportsFreeform());
+        assumeTrue("Skipping test: "
+                        + "config_isCameraCompatSimulateRequestedOrientationTreatmentEnabled "
+                        + "not enabled",
+                isCameraCompatSimReqOrientationTreatmentConfigEnabled());
         try (var session = new ActivitySessionCloseable(
                 CAMERA_COMPAT_ALLOW_SIMULATE_REQUESTED_ORIENTATION_OPT_IN_ACTIVITY)) {
             assertTrue(session.getActivityState()
@@ -697,14 +730,13 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
     @ApiTest(apis = {
             "android.view.WindowManager#PROPERTY_CAMERA_COMPAT_ALLOW_SIMULATE_REQUESTED_ORIENTATION"
     })
-    @RequiresFlagsEnabled({
-        Flags.FLAG_ENABLE_CAMERA_COMPAT_FOR_DESKTOP_WINDOWING,
-        Flags.FLAG_ENABLE_CAMERA_COMPAT_FOR_DESKTOP_WINDOWING_OPT_OUT_API,
-        Flags.FLAG_ENABLE_CAMERA_COMPAT_FOR_DESKTOP_WINDOWING_OPT_OUT
-    })
     public void
             testCameraCompatSimReqOrientation_propFalse_overrideNotSet_cameraCompatNotAllowed() {
         assumeTrue("Skipping test: freeform windowing is not supported.", supportsFreeform());
+        assumeTrue("Skipping test: "
+                        + "config_isCameraCompatSimulateRequestedOrientationTreatmentEnabled "
+                        + "not enabled",
+                isCameraCompatSimReqOrientationTreatmentConfigEnabled());
         try (var session = new ActivitySessionCloseable(
                 CAMERA_COMPAT_ALLOW_SIMULATE_REQUESTED_ORIENTATION_OPT_OUT_ACTIVITY)) {
             assertFalse(session.getActivityState()
@@ -723,14 +755,13 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
     @ApiTest(apis = {
             "android.view.WindowManager#PROPERTY_CAMERA_COMPAT_ALLOW_SIMULATE_REQUESTED_ORIENTATION"
     })
-    @RequiresFlagsEnabled({
-        Flags.FLAG_ENABLE_CAMERA_COMPAT_FOR_DESKTOP_WINDOWING,
-        Flags.FLAG_ENABLE_CAMERA_COMPAT_FOR_DESKTOP_WINDOWING_OPT_OUT_API,
-        Flags.FLAG_ENABLE_CAMERA_COMPAT_FOR_DESKTOP_WINDOWING_OPT_OUT
-    })
     public void
             testCameraCompatSimulateReqOrientation_propNotSet_overrideNotSet_camCompatAllowed() {
         assumeTrue("Skipping test: freeform windowing is not supported.", supportsFreeform());
+        assumeTrue("Skipping test: "
+                        + "config_isCameraCompatSimulateRequestedOrientationTreatmentEnabled "
+                        + "not enabled",
+                isCameraCompatSimReqOrientationTreatmentConfigEnabled());
         try (var session = new ActivitySessionCloseable(
                 CAMERA_COMPAT_ALLOW_SIMULATE_REQUESTED_ORIENTATION_DEFAULT_ACTIVITY)) {
             assertTrue(session.getActivityState()
@@ -750,14 +781,13 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
     @ApiTest(apis = {
             "android.view.WindowManager#PROPERTY_CAMERA_COMPAT_ALLOW_SIMULATE_REQUESTED_ORIENTATION"
     })
-    @RequiresFlagsEnabled({
-        Flags.FLAG_ENABLE_CAMERA_COMPAT_FOR_DESKTOP_WINDOWING,
-        Flags.FLAG_ENABLE_CAMERA_COMPAT_FOR_DESKTOP_WINDOWING_OPT_OUT_API,
-        Flags.FLAG_ENABLE_CAMERA_COMPAT_FOR_DESKTOP_WINDOWING_OPT_OUT
-    })
     public void
             testCameraCompatSimReqOrientation_propNotSet_disabledByOverride_camCompatNotAllowed() {
         assumeTrue("Skipping test: freeform windowing is not supported.", supportsFreeform());
+        assumeTrue("Skipping test: "
+                        + "config_isCameraCompatSimulateRequestedOrientationTreatmentEnabled "
+                        + "not enabled",
+                isCameraCompatSimReqOrientationTreatmentConfigEnabled());
         try (var compatChange = new CompatChangeCloseable(
                 OVERRIDE_CAMERA_COMPAT_DISABLE_SIMULATE_REQUESTED_ORIENTATION,
                 CAMERA_COMPAT_ALLOW_SIMULATE_REQUESTED_ORIENTATION_DEFAULT_ACTIVITY
@@ -781,14 +811,13 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
     @ApiTest(apis = {
             "android.view.WindowManager#PROPERTY_CAMERA_COMPAT_ALLOW_SIMULATE_REQUESTED_ORIENTATION"
     })
-    @RequiresFlagsEnabled({
-        Flags.FLAG_ENABLE_CAMERA_COMPAT_FOR_DESKTOP_WINDOWING,
-        Flags.FLAG_ENABLE_CAMERA_COMPAT_FOR_DESKTOP_WINDOWING_OPT_OUT_API,
-        Flags.FLAG_ENABLE_CAMERA_COMPAT_FOR_DESKTOP_WINDOWING_OPT_OUT
-    })
     public void
             testCameraCompatSimReqOrientation_propTrue_disabledByOverride_cameraCompatNotAllowed() {
         assumeTrue("Skipping test: freeform windowing is not supported.", supportsFreeform());
+        assumeTrue("Skipping test: "
+                        + "config_isCameraCompatSimulateRequestedOrientationTreatmentEnabled "
+                        + "not enabled",
+                isCameraCompatSimReqOrientationTreatmentConfigEnabled());
         try (var compatChange = new CompatChangeCloseable(
                 OVERRIDE_CAMERA_COMPAT_DISABLE_SIMULATE_REQUESTED_ORIENTATION,
                 CAMERA_COMPAT_ALLOW_SIMULATE_REQUESTED_ORIENTATION_OPT_IN_ACTIVITY
@@ -812,14 +841,13 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
     @ApiTest(apis = {
             "android.view.WindowManager#PROPERTY_CAMERA_COMPAT_ALLOW_SIMULATE_REQUESTED_ORIENTATION"
     })
-    @RequiresFlagsEnabled({
-        Flags.FLAG_ENABLE_CAMERA_COMPAT_FOR_DESKTOP_WINDOWING,
-        Flags.FLAG_ENABLE_CAMERA_COMPAT_FOR_DESKTOP_WINDOWING_OPT_OUT_API,
-        Flags.FLAG_ENABLE_CAMERA_COMPAT_FOR_DESKTOP_WINDOWING_OPT_OUT
-    })
     public void
             testCameraCompatSimReqOrientation_propFalse_disabledOverride_cameraCompatNotAllowed() {
         assumeTrue("Skipping test: freeform windowing is not supported.", supportsFreeform());
+        assumeTrue("Skipping test: "
+                        + "config_isCameraCompatSimulateRequestedOrientationTreatmentEnabled "
+                        + "not enabled",
+                isCameraCompatSimReqOrientationTreatmentConfigEnabled());
         try (var compatChange = new CompatChangeCloseable(
                 OVERRIDE_CAMERA_COMPAT_DISABLE_SIMULATE_REQUESTED_ORIENTATION,
                 CAMERA_COMPAT_ALLOW_SIMULATE_REQUESTED_ORIENTATION_OPT_OUT_ACTIVITY
@@ -1038,10 +1066,87 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
     }
 
     /**
+     * Test that an activity is forced to be resizeable when {@link
+     * ActivityInfo#OVERRIDE_ENABLE_VIRTUAL_GAMEPAD} is enabled and {@link
+     * android.view.WindowManager#PROPERTY_COMPAT_ALLOW_VIRTUAL_GAMEPAD_OVERRIDE} is set to true.
+     */
+    @Test
+    @ApiTest(
+            apis = {
+                "android.content.pm.ActivityInfo#OVERRIDE_ENABLE_VIRTUAL_GAMEPAD",
+                "android.view.WindowManager#PROPERTY_COMPAT_ALLOW_VIRTUAL_GAMEPAD_OVERRIDE"
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_GAMEPAD_DEVELOPER_OPT_OUT)
+    public void testOverrideVirtualGamepad_propertyTrue_overrideEnabled_overrideApplied() {
+        try (var compatChange =
+                        new CompatChangeCloseable(
+                                OVERRIDE_ENABLE_VIRTUAL_GAMEPAD,
+                                ALLOW_VIRTUAL_GAMEPAD_OVERRIDE_OPT_IN_ACTIVITY.getPackageName());
+                var session =
+                        new ActivitySessionCloseable(
+                                ALLOW_VIRTUAL_GAMEPAD_OVERRIDE_OPT_IN_ACTIVITY)) {
+            // Activity with property set to true and override enabled. Activity should be forced to
+            // be resizeable.
+            assertTrue(session.getActivityState().getShouldOverrideForceResizeApp());
+        }
+    }
+
+    /**
+     * Test that an activity is not forced to be resizeable when {@link
+     * ActivityInfo#OVERRIDE_ENABLE_VIRTUAL_GAMEPAD} is enabled but {@link
+     * android.view.WindowManager#PROPERTY_COMPAT_ALLOW_VIRTUAL_GAMEPAD_OVERRIDE} is set to false.
+     */
+    @Test
+    @ApiTest(
+            apis = {
+                "android.content.pm.ActivityInfo#OVERRIDE_ENABLE_VIRTUAL_GAMEPAD",
+                "android.view.WindowManager#PROPERTY_COMPAT_ALLOW_VIRTUAL_GAMEPAD_OVERRIDE"
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_GAMEPAD_DEVELOPER_OPT_OUT)
+    public void testOverrideVirtualGamepad_propertyFalse_overrideEnabled_overrideNotApplied() {
+        try (var compatChange =
+                        new CompatChangeCloseable(
+                                OVERRIDE_ENABLE_VIRTUAL_GAMEPAD,
+                                ALLOW_VIRTUAL_GAMEPAD_OVERRIDE_OPT_OUT_ACTIVITY.getPackageName());
+                var session =
+                        new ActivitySessionCloseable(
+                                ALLOW_VIRTUAL_GAMEPAD_OVERRIDE_OPT_OUT_ACTIVITY)) {
+            // Activity with property set to false and override enabled. Activity should not be
+            // forced to be resizeable.
+            assertFalse(session.getActivityState().getShouldOverrideForceResizeApp());
+        }
+    }
+
+    /**
+     * Test that an activity is forced to be resizeable when {@link
+     * ActivityInfo#OVERRIDE_ENABLE_VIRTUAL_GAMEPAD} is enabled and {@link
+     * android.view.WindowManager#PROPERTY_COMPAT_ALLOW_VIRTUAL_GAMEPAD_OVERRIDE} is unset.
+     */
+    @Test
+    @ApiTest(
+            apis = {
+                "android.content.pm.ActivityInfo#OVERRIDE_ENABLE_VIRTUAL_GAMEPAD",
+                "android.view.WindowManager#PROPERTY_COMPAT_ALLOW_VIRTUAL_GAMEPAD_OVERRIDE"
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_GAMEPAD_DEVELOPER_OPT_OUT)
+    public void testOverrideVirtualGamepad_propertyUnset_overrideEnabled_overrideApplied() {
+        try (var compatChange =
+                        new CompatChangeCloseable(
+                                OVERRIDE_ENABLE_VIRTUAL_GAMEPAD,
+                                NON_RESIZEABLE_NON_FIXED_ORIENTATION_ACTIVITY.getPackageName());
+                var session =
+                        new ActivitySessionCloseable(
+                                NON_RESIZEABLE_NON_FIXED_ORIENTATION_ACTIVITY)) {
+            // Activity with property unset and override enabled. Property will default to true.
+            // Activity should be forced to be resizeable.
+            assertTrue(session.getActivityState().getShouldOverrideForceResizeApp());
+        }
+    }
+
+    /**
      * Test that a target sdk >= 36 activity on large screen won't be able to set fixed orientation
      * and it will be considered as resizable.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_UNIVERSAL_RESIZABLE_BY_DEFAULT)
     @EnableCompatChanges({ActivityInfo.UNIVERSAL_RESIZABLE_BY_DEFAULT})
     @ApiTest(apis = {"android.app.Activity#setRequestedOrientation"})
     @Test
@@ -1152,7 +1257,6 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
     /** Test that an SCM app does not relaunch with display move. */
     @Test
     @DisableCompatChanges({ActivityInfo.UNIVERSAL_RESIZABLE_BY_DEFAULT})
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SIZE_COMPAT_MODE_IMPROVEMENTS_FOR_CONNECTED_DISPLAYS)
     @FlakyTest(bugId = 415631133)
     public void testSizeCompatDoesNotRestartWithDisplayMove() {
         runDisplayCompatTest(NON_RESIZEABLE_PORTRAIT_ACTIVITY);
@@ -1160,10 +1264,6 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
 
     /** Test that a DCM app does not relaunch with display move. */
     @Test
-    @RequiresFlagsEnabled({
-            Flags.FLAG_ENABLE_DISPLAY_COMPAT_MODE,
-            Flags.FLAG_ENABLE_RESTART_MENU_FOR_CONNECTED_DISPLAYS
-    })
     public void testDisplayCompatGameDoesNotRestartWithDisplayMove() {
         runDisplayCompatTest(NO_DISPLAY_CONFIG_CHANGE_SUPPORT_GAME_ACTIVITY);
     }
@@ -1913,6 +2013,43 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
         }
     }
 
+    @Test
+    @ApiTest(apis = {"android.view.WindowManager#PROPERTY_COMPAT_ALLOW_EXCLUDE_CAPTION_INSETS"})
+    @RequiresFlagsEnabled(Flags.FLAG_EXCLUDE_CAPTION_INSETS_OPT_OUT_API)
+    @EnableCompatChanges({OVERRIDE_EXCLUDE_CAPTION_INSETS_FROM_APP_BOUNDS})
+    public void testAllowExcludeCaptionInsets_propertyUnset_overrideAllowed() {
+        assumeTrue("Skipping test: freeform windowing is not supported.", supportsFreeform());
+
+        try (var session =
+                new ActivitySessionCloseable(RESPONSIVE_ACTIVITY, WINDOWING_MODE_FREEFORM)) {
+            final Rect activityBounds = session.getActivityState().getBounds();
+            final Rect taskBounds = session.getActivityState().getTask().getBounds();
+            assertNotEquals(
+                    "Caption insets should be excluded from app bounds",
+                    taskBounds.top,
+                    activityBounds.top);
+        }
+    }
+
+    @Test
+    @ApiTest(apis = {"android.view.WindowManager#PROPERTY_COMPAT_ALLOW_EXCLUDE_CAPTION_INSETS"})
+    @RequiresFlagsEnabled(Flags.FLAG_EXCLUDE_CAPTION_INSETS_OPT_OUT_API)
+    @EnableCompatChanges({OVERRIDE_EXCLUDE_CAPTION_INSETS_FROM_APP_BOUNDS})
+    public void testAllowExcludeCaptionInsets_propertyFalse_overrideNotAllowed() {
+        assumeTrue("Skipping test: freeform windowing is not supported.", supportsFreeform());
+
+        try (var session =
+                new ActivitySessionCloseable(
+                        ALLOW_EXCLUDE_CAPTION_INSETS_OPT_OUT_ACTIVITY, WINDOWING_MODE_FREEFORM)) {
+            final Rect activityBounds = session.getActivityState().getBounds();
+            final Rect taskBounds = session.getActivityState().getTask().getBounds();
+            assertEquals(
+                    "Caption insets are not excluded from app bounds",
+                    taskBounds.top,
+                    activityBounds.top);
+        }
+    }
+
     private boolean isUserAppAspectRatioFullscreenIsEnabled() {
         return getBooleanConfig("config_appCompatUserAppAspectRatioFullscreenIsEnabled");
     }
@@ -1923,6 +2060,11 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
 
     private boolean isCameraCompatForceRotationTreatmentConfigEnabled() {
         return getBooleanConfig("config_isWindowManagerCameraCompatTreatmentEnabled");
+    }
+
+    private boolean isCameraCompatSimReqOrientationTreatmentConfigEnabled() {
+        return getBooleanConfig(
+                "config_isCameraCompatSimulateRequestedOrientationTreatmentEnabled");
     }
 
     private boolean isPolicyForIgnoringRequestedOrientationEnabled() {

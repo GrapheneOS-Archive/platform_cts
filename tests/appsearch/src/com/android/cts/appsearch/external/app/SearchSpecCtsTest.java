@@ -218,7 +218,6 @@ public class SearchSpecCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EMBEDDING_MATCH_INFO)
     public void testBuildSearchSpec_retrieveEmbeddingMatchInfo() {
         List<String> expectedPropertyPaths1 = ImmutableList.of("path1", "path2");
         List<String> expectedPropertyPaths2 = ImmutableList.of("path3", "path4");
@@ -756,7 +755,8 @@ public class SearchSpecCtsTest {
                                                 SearchSpec.RANKING_STRATEGY_JOIN_AGGREGATE_SCORE)
                                         .build());
 
-        assertThat(e.getMessage())
+        assertThat(e)
+                .hasMessageThat()
                 .isEqualTo(
                         "Attempting to rank based on joined documents, but"
                                 + " no JoinSpec provided");
@@ -775,7 +775,8 @@ public class SearchSpecCtsTest {
                                                 SearchSpec.RANKING_STRATEGY_CREATION_TIMESTAMP)
                                         .setJoinSpec(joinSpec)
                                         .build());
-        assertThat(e.getMessage())
+        assertThat(e)
+                .hasMessageThat()
                 .isEqualTo(
                         "Aggregate scoring strategy has been set in the "
                                 + "nested JoinSpec, but ranking strategy is not "
@@ -837,10 +838,9 @@ public class SearchSpecCtsTest {
         SearchSpec searchSpec =
                 new SearchSpec.Builder()
                         .addFilterSchemas("ParentType")
-                        .addProjection(
-                                SearchSpec.SCHEMA_TYPE_WILDCARD, Collections.singletonList("TypeA"))
+                        .addProjection(SearchSpec.SCHEMA_TYPE_WILDCARD, ImmutableList.of("TypeA"))
                         .addFilterProperties(
-                                SearchSpec.SCHEMA_TYPE_WILDCARD, Collections.singletonList("TypeB"))
+                                SearchSpec.SCHEMA_TYPE_WILDCARD, ImmutableList.of("TypeB"))
                         .build();
 
         assertThat(searchSpec.getFilterSchemas()).containsExactly("ParentType");
@@ -878,13 +878,12 @@ public class SearchSpecCtsTest {
 
         assertThat(rebuild.getJoinSpec()).isNotNull();
         assertThat(rebuild.getJoinSpec().getChildPropertyExpression()).isEqualTo("entitySchema");
-        assertThat(rebuild.getJoinSpec().getNestedQuery()).isEqualTo("");
+        assertThat(rebuild.getJoinSpec().getNestedQuery()).isEmpty();
         assertThat(rebuild.getJoinSpec().getNestedSearchSpec().getFilterSchemas())
                 .containsExactly("CallAction");
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG)
     public void testEmbeddingSearch() {
         EmbeddingVector embedding1 =
                 new EmbeddingVector(new float[] {1.1f, 2.2f, 3.3f}, "my_model_v1");
@@ -904,7 +903,6 @@ public class SearchSpecCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG)
     public void testRebuild_embeddingSearch() {
         EmbeddingVector embedding1 =
                 new EmbeddingVector(new float[] {1.1f, 2.2f, 3.3f}, "my_model_v1");
@@ -937,7 +935,7 @@ public class SearchSpecCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG)
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EMBEDDING_APPROXIMATE_NEAREST_NEIGHBOR)
     public void testBuildSearchSpec_embeddingSearch() {
         SearchSpec searchSpec =
                 new SearchSpec.Builder()
@@ -945,12 +943,21 @@ public class SearchSpecCtsTest {
                         .setVerbatimSearchEnabled(true)
                         .setListFilterQueryLanguageEnabled(true)
                         .setListFilterHasPropertyFunctionEnabled(true)
+                        .setEmbeddingQueryProbeCount(5)
                         .build();
 
         assertThat(searchSpec.isNumericSearchEnabled()).isTrue();
         assertThat(searchSpec.isVerbatimSearchEnabled()).isTrue();
         assertThat(searchSpec.isListFilterQueryLanguageEnabled()).isTrue();
         assertThat(searchSpec.isListFilterHasPropertyFunctionEnabled()).isTrue();
+        assertThat(searchSpec.getEmbeddingQueryProbeCount()).isEqualTo(5);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EMBEDDING_APPROXIMATE_NEAREST_NEIGHBOR)
+    public void testBuildSearchSpec_defaultEmbeddingQueryProbeCount() {
+        SearchSpec searchSpec = new SearchSpec.Builder().build();
+        assertThat(searchSpec.getEmbeddingQueryProbeCount()).isEqualTo(10);
     }
 
     @Test
@@ -1272,10 +1279,7 @@ public class SearchSpecCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        Flags.FLAG_ENABLE_ADDITIONAL_BUILDER_COPY_CONSTRUCTORS,
-        Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG
-    })
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ADDITIONAL_BUILDER_COPY_CONSTRUCTORS)
     public void testSearchSpecBuilder_copyConstructor_embeddingParameters() {
         EmbeddingVector embedding1 =
                 new EmbeddingVector(new float[] {1.1f, 2.2f, 3.3f}, "my_model_v1");
@@ -1289,10 +1293,7 @@ public class SearchSpecCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        Flags.FLAG_ENABLE_ADDITIONAL_BUILDER_COPY_CONSTRUCTORS,
-        Flags.FLAG_ENABLE_SCHEMA_EMBEDDING_PROPERTY_CONFIG
-    })
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ADDITIONAL_BUILDER_COPY_CONSTRUCTORS)
     public void testSearchSpecBuilder_copyConstructor_clearEmbeddingParameters() {
         EmbeddingVector embedding1 =
                 new EmbeddingVector(new float[] {1.1f, 2.2f, 3.3f}, "my_model_v1");
@@ -1441,10 +1442,7 @@ public class SearchSpecCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        Flags.FLAG_ENABLE_ADDITIONAL_BUILDER_COPY_CONSTRUCTORS,
-        Flags.FLAG_ENABLE_EMBEDDING_MATCH_INFO
-    })
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ADDITIONAL_BUILDER_COPY_CONSTRUCTORS)
     public void testSearchSpecBuilder_copyConstructor_embeddingMatchInfo() {
         SearchSpec searchSpec =
                 new SearchSpec.Builder().setRetrieveEmbeddingMatchInfos(true).build();

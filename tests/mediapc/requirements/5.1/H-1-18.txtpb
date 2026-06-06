@@ -12,66 +12,41 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "5.1/H-1-18"
+group: GROUP_MEDIA
 name: "AV1 Encoder"
+abbreviated_spec:
+  "{{.av1_encoder_resolution}}p{{printf \"%.0f\" .av1_encoder_fps}} @ "
+  "{{.av1_encoder_bitrate}}Mbps"
 description: "AV1 encoder"
-test_configs: {
-  key: ""
-  value: {
-    description: "Default test config"
-    proto_field_number: 32
-  }
-}
-measurements: {
-  key: "av1_encoder_resolution"
-  value: {
-    description: "Resolution of the test."
-    measurement_type: MEASUREMENT_TYPE_INT
-    comparison: COMPARISON_CONFIG
-    proto_field_number: 3
-  }
-}
-measurements: {
-  key: "av1_encoder_fps"
-  value: {
-    description: "Achieved FPS."
-    measurement_type: MEASUREMENT_TYPE_DOUBLE
-    comparison: COMPARISON_GREATER_THAN_OR_EQUAL
-    proto_field_number: 4
-  }
-}
-measurements: {
-  key: "av1_encoder_bitrate"
-  value: {
-    description: "Bitrate of the test."
-    measurement_type: MEASUREMENT_TYPE_INT
-    comparison: COMPARISON_CONFIG
-    proto_field_number: 5
-  }
-}
+specification:
+  "MUST support AV1 encoder which can encode up to "
+  "{{.av1_encoder_resolution}}p resolution at {{.av1_encoder_fps}}fps and "
+  "{{.av1_encoder_bitrate}}Mbps."
 specs {
   key: 34
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_14
-    specification: "MUST support AV1 encoder which can encode up to 480p resolution at 30fps and 1Mbps."
-    required_values: {
-      key: "av1_encoder_resolution"
+    mpc: MEDIA_PERFORMANCE_CLASS_34
+    required_values {
+      key: "av1_encoder_bitrate"
       value {
-        int_value: 480
+        int_value: 1
       }
     }
-    required_values: {
+    required_values {
       key: "av1_encoder_fps"
       value {
         double_value: 30.0
       }
     }
-    required_values: {
-      key: "av1_encoder_bitrate"
+    required_values {
+      key: "av1_encoder_resolution"
       value {
-        int_value: 1
+        int_value: 480
       }
     }
   }
@@ -79,24 +54,23 @@ specs {
 specs {
   key: 35
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification: "same"
-    required_values: {
-      key: "av1_encoder_resolution"
+    mpc: MEDIA_PERFORMANCE_CLASS_35
+    required_values {
+      key: "av1_encoder_bitrate"
       value {
-        int_value: 480
+        int_value: 1
       }
     }
-    required_values: {
+    required_values {
       key: "av1_encoder_fps"
       value {
         double_value: 30.0
       }
     }
-    required_values: {
-      key: "av1_encoder_bitrate"
+    required_values {
+      key: "av1_encoder_resolution"
       value {
-        int_value: 1
+        int_value: 480
       }
     }
   }
@@ -104,25 +78,58 @@ specs {
 specs {
   key: 37
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification: "same"
-    required_values: {
-      key: "av1_encoder_resolution"
-      value {
-        int_value: 480
-      }
-    }
-    required_values: {
-      key: "av1_encoder_fps"
-      value {
-        double_value: 30.0
-      }
-    }
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_37
+    required_values {
       key: "av1_encoder_bitrate"
       value {
         int_value: 1
       }
     }
+    required_values {
+      key: "av1_encoder_fps"
+      value {
+        double_value: 30.0
+      }
+    }
+    required_values {
+      key: "av1_encoder_resolution"
+      value {
+        int_value: 480
+      }
+    }
+  }
+}
+measurements {
+  key: "av1_encoder_bitrate"
+  value {
+    description: "Bitrate of the test."
+    measurement_type: MEASUREMENT_TYPE_INT
+    comparison: COMPARISON_CONFIG
+    proto_field_number: 5
+  }
+}
+measurements {
+  key: "av1_encoder_fps"
+  value {
+    description: "Achieved FPS."
+    measurement_type: MEASUREMENT_TYPE_DOUBLE
+    comparison: COMPARISON_GREATER_THAN_OR_EQUAL
+    proto_field_number: 4
+  }
+}
+measurements {
+  key: "av1_encoder_resolution"
+  value {
+    description: "Resolution of the test."
+    measurement_type: MEASUREMENT_TYPE_INT
+    comparison: COMPARISON_CONFIG
+    proto_field_number: 3
+  }
+}
+test_configs {
+  key: ""
+  value {
+    description: "Default test config"
+    proto_field_number: 32
   }
 }

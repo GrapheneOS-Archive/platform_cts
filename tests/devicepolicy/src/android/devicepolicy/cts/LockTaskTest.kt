@@ -15,9 +15,12 @@
  */
 package android.devicepolicy.cts
 
+import android.Manifest
 import android.app.ActivityManager
 import android.app.ActivityManager.LOCK_TASK_MODE_LOCKED
 import android.app.ActivityOptions
+import android.app.role.RoleManager
+import android.app.StatusBarManager
 import android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN
 import android.app.admin.DevicePolicyIdentifiers.LOCK_TASK_POLICY
 import android.app.admin.DevicePolicyManager
@@ -42,11 +45,13 @@ import android.content.pm.PackageManager.FEATURE_TELEPHONY_CALLING
 import android.devicepolicy.cts.utils.PolicyEngineUtils
 import android.devicepolicy.cts.utils.PolicySetResultUtils
 import android.os.Bundle
+import android.os.OutcomeReceiver
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.stats.devicepolicy.EventId
 import android.telecom.TelecomManager
+import android.view.Display
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner
@@ -59,8 +64,8 @@ import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.harrier.annotations.IntTestParameter
 import com.android.bedstead.harrier.annotations.Postsubmit
 import com.android.bedstead.harrier.annotations.RequireFeature
-import com.android.bedstead.harrier.policies.LockTask
-import com.android.bedstead.harrier.policies.LockTaskFinance
+import com.android.bedstead.enterprise.policies.LockTask
+import com.android.bedstead.enterprise.policies.LockTaskFinance
 import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder
 import com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject.assertThat
 import com.android.bedstead.nene.TestApis
@@ -69,10 +74,11 @@ import com.android.bedstead.nene.utils.Poll
 import com.android.bedstead.testapp.TestAppActivity
 import com.android.bedstead.testapps.testApps
 import com.android.compatibility.common.util.ApiTest
-import com.android.compatibility.common.util.SystemUtil
 import com.android.eventlib.truth.EventLogsSubject.assertThat
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import java.util.concurrent.atomic.AtomicInteger
+import org.junit.Assert.fail
 import org.junit.Assume.assumeFalse
 import org.junit.Assume.assumeTrue
 import org.junit.ClassRule
@@ -437,6 +443,12 @@ class LockTaskTest {
         android.permission.flags.Flags.FLAG_ENABLE_SYSTEM_SUPERVISION_ROLE_BEHAVIOR
     )
     fun setLockTaskFeatures_quickSettingsFeatureMissingRequiredRole_throwsException() {
+        // Setting LOCK_TASK_FEATURE_QUICK_SETTINGS et al. will throw exception when attempted by
+        // admins who are not system supervision apps.
+        // Skip permission parameterization runs when the permission is acquired via the system
+        // supervision role.
+        assumeFalse(deviceState.dpc().pkg().isRoleHolder(RoleManager.ROLE_SYSTEM_SUPERVISION));
+
         try {
             assertThrows(SecurityException::class.java) {
                 deviceState.dpc().devicePolicyManager().setLockTaskFeatures(
@@ -478,7 +490,9 @@ class LockTaskTest {
         )
         try {
             testApp.install().use { testApp ->
-                val activity = testApp.activities().any().start()
+                val options = ActivityOptions.makeBasic()
+                        .setLaunchDisplayId(Display.DEFAULT_DISPLAY)
+                val activity = testApp.activities().any().start(options.toBundle())
                 activity.startLockTask()
                 try {
                     assertThat(TestApis.activities().foregroundActivity()).isEqualTo(
@@ -509,9 +523,12 @@ class LockTaskTest {
         )
         deviceState.dpc().devicePolicyManager()
                 .setLockTaskPackages(deviceState.dpc().componentName(), arrayOf())
+        val options = ActivityOptions.makeBasic()
+                .setLaunchDisplayId(Display.DEFAULT_DISPLAY)
         try {
             testApp.install().use { testApp ->
-                val activity: Activity<TestAppActivity> = testApp.activities().any().start()
+                val activity: Activity<TestAppActivity> = testApp.activities().any()
+                    .start(options.toBundle())
                 activity.activity().startLockTask()
                 try {
                     assertThat(TestApis.activities().foregroundActivity()).isEqualTo(
@@ -797,6 +814,69 @@ class LockTaskTest {
     }
 
     @PolicyAppliesTest(policy = [LockTask::class])
+    @ApiTest(
+        apis = [
+            "android.app.StatusBarManager#showPowerMenu",
+            "android.app.StatusBarManager#SHOW_POWER_MENU_RESULT_DISABLED"
+        ]
+    )
+    @Postsubmit(reason = "new test")
+    @RequiresFlagsEnabled(android.app.Flags.FLAG_STATUSBAR_API_SHOW_POWER_MENU)
+    fun startActivity_lockGlobalActions_cannotShowPowerMenuWithApi() {
+        assumeTrue(
+            "Test requires showing activities",
+            TestApis.users().instrumented().canShowActivities()
+        )
+
+        testApp.install().use { testApp ->
+            try {
+                deviceState.dpc().devicePolicyManager()
+                    .setLockTaskPackages(
+                        deviceState.dpc().componentName(),
+                        arrayOf(testApp.packageName())
+                    )
+                deviceState.dpc().devicePolicyManager()
+                    .setLockTaskFeatures(
+                        deviceState.dpc().componentName(),
+                        LOCK_TASK_FEATURE_NONE, // This means that GLOBAL_ACTIONS is not enabled
+                    )
+                val firstActivity: Activity<TestAppActivity> =
+                    testApp.activities().any().start()
+                firstActivity.startLockTask()
+                val statusBarManager = TestApis.context().instrumentedContext()
+                    .getSystemService(StatusBarManager::class.java)
+                // Start with a value that cannot be returned
+                val showPowerMenuResult = AtomicInteger(-1000)
+                val outcomeReceiver = object : OutcomeReceiver<Int, Throwable> {
+                    override fun onResult(result: Int) {
+                        showPowerMenuResult.set(result)
+                    }
+
+                    override fun onError(error: Throwable) {
+                        fail("StatusBarManager#showPowerMenu returned onError")
+                    }
+                }
+                TestApis.permissions()
+                    .withPermission(Manifest.permission.SHOW_POWER_MENU_PRIVILEGED)
+                    .use {
+                        statusBarManager.showPowerMenu(Runnable::run, outcomeReceiver)
+                    }
+                Poll.forValue("Show power menu result") { showPowerMenuResult.get() }
+                    .toBeEqualTo(StatusBarManager.SHOW_POWER_MENU_RESULT_DISABLED)
+                    .errorOnFail()
+                    .await()
+            } finally {
+                deviceState.dpc().devicePolicyManager().setLockTaskFeatures(
+                    deviceState.dpc().componentName(),
+                    LOCK_TASK_FEATURE_NONE
+                )
+                deviceState.dpc().devicePolicyManager()
+                    .setLockTaskPackages(deviceState.dpc().componentName(), arrayOf())
+            }
+        }
+    }
+
+    @PolicyAppliesTest(policy = [LockTask::class])
     @Postsubmit(reason = "b/181993922 automatically marked flaky")
     fun startActivity_inNewTask_blockStartInTask_doesNotStart() {
         assumeTrue(
@@ -816,8 +896,12 @@ class LockTaskTest {
                                 deviceState.dpc().componentName(),
                                 LOCK_TASK_FEATURE_BLOCK_ACTIVITY_START_IN_TASK
                             )
+                    // Explicitly start the activity on the DEFAULT_DISPLAY. Otherwise the activity
+                    // may go to the last focused display on a multi-display device.
+                    val options = ActivityOptions.makeBasic()
+                            .setLaunchDisplayId(Display.DEFAULT_DISPLAY)
                     val firstActivity: Activity<TestAppActivity> =
-                        testApp.activities().any().start()
+                        testApp.activities().any().start(options.toBundle())
                     firstActivity.startLockTask()
                     val secondActivity = testApp2.activities().any()
                     val secondActivityIntent = Intent()
@@ -1232,7 +1316,11 @@ class LockTaskTest {
                     deviceState.dpc().componentName(),
                     LOCK_TASK_FEATURE_KEYGUARD
                 )
-                val activity = testApp.activities().any().start()
+                // Ensure the activity starts on the default display to avoid it
+                // launching on a secondary display on multi-display devices.
+                val options = ActivityOptions.makeBasic()
+                        .setLaunchDisplayId(Display.DEFAULT_DISPLAY)
+                val activity = testApp.activities().any().start(options.toBundle())
                 try {
                     activity.startLockTask()
                     val intent = Intent(ACTION_EMERGENCY_DIAL)

@@ -15,6 +15,7 @@
  */
 package android.view.surfacecontrol.cts;
 
+import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
 import static android.content.res.Configuration.ORIENTATION_LANDSCAPE;
 import static android.content.res.Configuration.ORIENTATION_PORTRAIT;
 import static android.server.wm.BuildUtils.HW_TIMEOUT_MULTIPLIER;
@@ -28,28 +29,42 @@ import static androidx.test.core.app.ActivityScenario.launch;
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeFalse;
 
 import android.app.Activity;
+import android.app.ActivityOptions;
+import android.app.Presentation;
 import android.content.Context;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorSpace;
 import android.graphics.Insets;
 import android.graphics.Rect;
-import android.provider.Settings;
+import android.hardware.HardwareBuffer;
+import android.hardware.display.DisplayManager;
+import android.media.Image;
+import android.media.ImageReader;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.HandlerThread;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.provider.Settings;
 import android.server.wm.ActivityManagerTestBase.DisableImmersiveModeConfirmationRule;
 import android.server.wm.IgnoreOrientationRequestSession;
+import android.server.wm.VirtualDisplayHelper;
 import android.server.wm.WindowManagerStateHelper;
 import android.server.wm.settings.SettingsSession;
 import android.util.Log;
 import android.view.AttachedSurfaceControl;
+import android.view.Display;
 import android.view.Gravity;
 import android.view.Surface;
 import android.view.SurfaceControl;
@@ -121,6 +136,7 @@ public class AttachedSurfaceControlTest {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
+    final HandlerThread mWorkerThread = new HandlerThread("AttachedSurfaceControlTest");
 
     private static class TransformHintListener implements
             AttachedSurfaceControl.OnBufferTransformHintChangedListener {
@@ -179,13 +195,19 @@ public class AttachedSurfaceControlTest {
         if (mOrientationSession != null) {
             mOrientationSession.close();
         }
+        mWorkerThread.quitSafely();
     }
 
     @Test
     public void testOnBufferTransformHintChangedListener() throws InterruptedException {
         supportRotationCheck();
 
-        try (ActivityScenario<?> scenario = launch(HandleConfigurationActivity.class)) {
+        // Launch the test activity in fullscreen because orientation request from freeform window
+        // is ignored.
+        ActivityOptions options = android.app.ActivityOptions.makeBasic();
+        options.setLaunchWindowingMode(WINDOWING_MODE_FULLSCREEN);
+        try (ActivityScenario<?> scenario =
+                ActivityScenario.launch(HandleConfigurationActivity.class, options.toBundle())) {
             Activity activity = awaitActivityStart(scenario);
 
             final int[] transformHintResult = new int[2];
@@ -252,7 +274,12 @@ public class AttachedSurfaceControlTest {
     public void testOnBufferTransformHintChangesFromLandToSea() throws InterruptedException {
         supportRotationCheck();
 
-        try (ActivityScenario<?> scenario = launch(HandleConfigurationActivity.class)) {
+        // Launch the test activity in fullscreen because orientation request from freeform window
+        // is ignored.
+        ActivityOptions options = android.app.ActivityOptions.makeBasic();
+        options.setLaunchWindowingMode(WINDOWING_MODE_FULLSCREEN);
+        try (ActivityScenario<?> scenario =
+                ActivityScenario.launch(HandleConfigurationActivity.class, options.toBundle())) {
             Activity activity = awaitActivityStart(scenario);
 
             final int[] transformHintResult = new int[2];
@@ -439,7 +466,10 @@ public class AttachedSurfaceControlTest {
 
         @Override
         public void surfaceDestroyed(@NonNull SurfaceHolder surfaceHolder) {
-
+            if (mScvh != null) {
+                mScvh.release();
+                mScvh = null;
+            }
         }
 
         public void waitForReady() throws InterruptedException {
@@ -449,7 +479,6 @@ public class AttachedSurfaceControlTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SURFACE_CONTROL_INPUT_RECEIVER)
     public void testGetHostToken() throws Throwable {
         try (ActivityScenario<TestActivity> scenario = launch(TestActivity.class)) {
             final ScvhSurfaceView[] scvhSurfaceView = new ScvhSurfaceView[1];
@@ -541,7 +570,7 @@ public class AttachedSurfaceControlTest {
             final AttachedSurfaceControl asc = activity.getWindow().getRootSurfaceControl();
             final CountDownLatch animEnd = new CountDownLatch(1);
             final CountDownLatch dataReceived = new CountDownLatch(1);
-            final int[] jankCount = new int[] { 0 };
+            final int[] jankCount = new int[] { 0, 0 };
 
             SurfaceControl.OnJankDataListenerRegistration listenerRegistration =
                     asc.registerOnJankDataListener(activity.getMainExecutor(), data -> {
@@ -553,10 +582,11 @@ public class AttachedSurfaceControlTest {
                                     .that(frame.getActualAppFrameTimeNanos())
                                     .isGreaterThan(0);
                             if ((frame.getJankType() & JANK_APPLICATION) != 0) {
-                                assertWithMessage("missed frame timeline mismatch")
-                                        .that(frame.getActualAppFrameTimeNanos())
-                                        .isGreaterThan(frame.getScheduledAppFrameTimeNanos());
                                 jankCount[0]++;
+                                if (frame.getActualAppFrameTimeNanos()
+                                        > frame.getScheduledAppFrameTimeNanos()) {
+                                    jankCount[1]++;
+                                }
                             }
                         }
                         dataReceived.countDown();
@@ -579,7 +609,144 @@ public class AttachedSurfaceControlTest {
             assertWithMessage("No frames were marked as janky")
                     .that(jankCount[0])
                     .isGreaterThan(0);
+
+            // Depending on which version of the jank classification is used, the frame following
+            // the synthetically janky frame may also be marked as janky, due to animaiton time
+            // resync. Such a frame is unlikely to take too much time. So, we count the number of
+            // janky frames where the time is long enough to make the test more stable.
+            assertWithMessage("No janky frames had actual > scheduled app frame time")
+                    .that(jankCount[1])
+                    .isGreaterThan(0);
         }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_MIRROR_SURFACE_API)
+    public void testCreateMirror() throws Throwable {
+        mWorkerThread.start();
+        VirtualDisplayHelper vdHelper = new VirtualDisplayHelper();
+        try (ActivityScenario<TestActivity> scenario = launch(TestActivity.class)) {
+            TestActivity activity = awaitActivityStart(scenario);
+
+            // Create a mirror of the root surface control.
+            final AttachedSurfaceControl asc = activity.getParentLayout().getRootSurfaceControl();
+            final int width = activity.getParentLayout().getWidth();
+            final int height = activity.getParentLayout().getHeight();
+            assertNotNull(asc);
+            SurfaceControl mirror = asc.createMirror();
+            assertTrue(mirror.isValid());
+
+            // Calculate the insets of the window to be excluded from verification later.
+            final Insets[] insets = new Insets[1];
+            scenario.onActivity(
+                    a -> {
+                        insets[0] =
+                                a.getWindow()
+                                        .getDecorView()
+                                        .getRootWindowInsets()
+                                        .getInsets(
+                                                android.view.WindowInsets.Type.systemBars()
+                                                        | android.view.WindowInsets.Type
+                                                                .displayCutout());
+                    });
+
+            // Create a virtual display and present the mirror.
+            int displayId = vdHelper.createAndWaitForDisplay();
+            vdHelper.turnDisplayOn();
+            DisplayManager dm =
+                    InstrumentationRegistry.getInstrumentation()
+                            .getContext()
+                            .getSystemService(DisplayManager.class);
+            Display display = dm.getDisplay(displayId);
+            InstrumentationRegistry.getInstrumentation()
+                    .runOnMainSync(
+                            () -> {
+                                MirrorPresentation presentation =
+                                        new MirrorPresentation(
+                                                InstrumentationRegistry.getInstrumentation()
+                                                        .getContext(),
+                                                display,
+                                                mirror);
+                                presentation.show();
+                            });
+
+            // Read the buffer from virtual display. Verify it's the same as the source surface.
+            ImageReader imageReader = vdHelper.getImageReader();
+            CountDownLatch latch = new CountDownLatch(1);
+            imageReader.setOnImageAvailableListener(
+                    reader -> {
+                        if (verifyImage(reader, Color.YELLOW, width, height, insets[0])) {
+                            latch.countDown();
+                            vdHelper.releaseDisplay();
+                        }
+                    },
+                    new Handler(mWorkerThread.getLooper()));
+            assertTrue(latch.await(WAIT_TIMEOUT_S, TimeUnit.SECONDS));
+        }
+    }
+
+    private boolean verifyImage(
+            ImageReader reader, int color, int surfaceWidth, int surfaceHeight, Insets insets) {
+        Bitmap bitmap;
+        try (Image image = reader.acquireLatestImage()) {
+            HardwareBuffer hardwareBuffer = image.getHardwareBuffer();
+            Bitmap hardwareBitmap =
+                    Bitmap.wrapHardwareBuffer(
+                            hardwareBuffer, ColorSpace.get(ColorSpace.Named.SRGB));
+            bitmap = hardwareBitmap.copy(Bitmap.Config.ARGB_8888, false);
+        } catch (NullPointerException e) {
+            return false;
+        }
+        // The color of the source surface is yellow.
+        BitmapPixelChecker checker = new BitmapPixelChecker(color);
+        Rect checkingBounds =
+                new Rect(
+                        0,
+                        0,
+                        Math.min(bitmap.getWidth(), surfaceWidth),
+                        Math.min(bitmap.getHeight(), surfaceHeight));
+        if (insets != null) {
+            checkingBounds.inset(insets);
+        }
+
+        int numMatchedPixels = checker.getNumMatchingPixels(bitmap, checkingBounds);
+        return checkingBounds.width() * checkingBounds.height() == numMatchedPixels;
+    }
+
+    private static class MirrorPresentation extends Presentation implements SurfaceHolder.Callback {
+        private SurfaceView mSurfaceView;
+        private SurfaceControl mMirrorSurfaceControl;
+
+        MirrorPresentation(
+                Context outerContext, Display display, SurfaceControl mirrorSurfaceControl) {
+            super(outerContext, display);
+            mMirrorSurfaceControl = mirrorSurfaceControl;
+        }
+
+        @Override
+        protected void onCreate(Bundle savedInstanceState) {
+            super.onCreate(savedInstanceState);
+            mSurfaceView = new SurfaceView(getContext());
+            setContentView(mSurfaceView);
+            mSurfaceView.getHolder().addCallback(this);
+        }
+
+        @Override
+        public void surfaceCreated(@NonNull SurfaceHolder holder) {
+            SurfaceControl parent = mSurfaceView.getSurfaceControl();
+            assertTrue(parent.isValid());
+            SurfaceControl.Transaction transaction = new SurfaceControl.Transaction();
+            transaction.reparent(mMirrorSurfaceControl, parent);
+            transaction.setVisibility(mMirrorSurfaceControl, true);
+            transaction.apply();
+        }
+
+        @Override
+        public void surfaceChanged(
+                @NonNull SurfaceHolder holder, int format, int width, int height) {}
+
+        @Override
+        public void surfaceDestroyed(@NonNull SurfaceHolder holder) {}
     }
 
     private static <A extends Activity> A awaitActivityStart(ActivityScenario<A> scenario)

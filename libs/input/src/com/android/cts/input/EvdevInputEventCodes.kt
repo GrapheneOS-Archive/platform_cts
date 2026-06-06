@@ -49,12 +49,26 @@ class EvdevInputEventCodes {
         const val KEY_LEFTSHIFT = 42
         const val KEY_LEFTALT = 56
         const val KEY_CAPSLOCK = 58
+        const val KEY_F1 = 59
+        const val KEY_F2 = 60
         const val KEY_LEFT = 105
         const val KEY_LEFTMETA = 125
 
         const val BTN_LEFT = 0x110
         const val BTN_RIGHT = 0x111
         const val BTN_SOUTH = 0x130
+        const val BTN_EAST = 0x131
+        const val BTN_NORTH = 0x133
+        const val BTN_WEST = 0x134
+        const val BTN_TL = 0x136
+        const val BTN_TR = 0x137
+        const val BTN_TL2 = 0x138
+        const val BTN_TR2 = 0x139
+        const val BTN_SELECT = 0x13a
+        const val BTN_START = 0x13b
+        const val BTN_MODE = 0x13c
+        const val BTN_THUMBL = 0x13d
+        const val BTN_THUMBR = 0x13e
         const val BTN_TOUCH = 0x14a
         const val BTN_TOOL_PEN = 0x140
         const val BTN_TOOL_FINGER = 0x145
@@ -86,6 +100,7 @@ class EvdevInputEventCodes {
         const val ABS_RX = 0x03
         const val ABS_RY = 0x04
         const val ABS_RZ = 0x05
+        const val ABS_THROTTLE = 0x06
         const val ABS_MT_SLOT = 0x2f
         const val ABS_MT_TOUCH_MAJOR = 0x30
         const val ABS_MT_TOUCH_MINOR = 0x31

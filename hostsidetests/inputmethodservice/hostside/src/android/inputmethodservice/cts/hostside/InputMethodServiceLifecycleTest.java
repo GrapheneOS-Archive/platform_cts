@@ -17,11 +17,6 @@
 package android.inputmethodservice.cts.hostside;
 
 import static android.inputmethodservice.cts.common.BusyWaitUtils.pollingCheck;
-import static android.inputmethodservice.cts.common.DeviceEventConstants.ACTION_DEVICE_EVENT;
-import static android.inputmethodservice.cts.common.DeviceEventConstants.DeviceEventType.TEST_START;
-import static android.inputmethodservice.cts.common.DeviceEventConstants.EXTRA_EVENT_SENDER;
-import static android.inputmethodservice.cts.common.DeviceEventConstants.EXTRA_EVENT_TYPE;
-import static android.inputmethodservice.cts.common.DeviceEventConstants.RECEIVER_COMPONENT;
 
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -36,21 +31,17 @@ import android.inputmethodservice.cts.common.test.TestInfo;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.AppModeInstant;
 
-import com.android.tradefed.log.LogUtil;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
 import com.android.tradefed.testtype.junit4.BaseHostJUnit4Test;
 import com.android.tradefed.testtype.junit4.DeviceTestRunOptions;
 import com.android.tradefed.util.CommandStatus;
-import com.android.tradefed.util.RunUtil;
 
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
-import org.junit.function.ThrowingRunnable;
 import org.junit.runner.RunWith;
 
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 /**
  * Test general lifecycle events around InputMethodService.
@@ -58,9 +49,7 @@ import java.util.concurrent.TimeoutException;
 @RunWith(DeviceJUnit4ClassRunner.class)
 public class InputMethodServiceLifecycleTest extends BaseHostJUnit4Test {
 
-    private static final long WAIT_TIMEOUT = TimeUnit.SECONDS.toMillis(1);
     private static final long PACKAGE_OP_TIMEOUT = TimeUnit.SECONDS.toMillis(15);
-    private static final long POLLING_INTERVAL = 100;
 
     /** The device's current user id */
     private int mCurrentUserId;
@@ -144,7 +133,6 @@ public class InputMethodServiceLifecycleTest extends BaseHostJUnit4Test {
     }
 
     private void testSwitchToHandwritingIme(boolean instant) throws Exception {
-        sendTestStartEvent(DeviceTestConstants.TEST_SWITCH_TO_HANDWRITING_INPUT);
         installPossibleInstantPackage(
                 EditTextAppConstants.APK, EditTextAppConstants.PACKAGE, instant);
         shell(ShellCommandUtils.waitForBroadcastBarrier());
@@ -179,7 +167,6 @@ public class InputMethodServiceLifecycleTest extends BaseHostJUnit4Test {
 
     private void testSwitchToNextInput(boolean instant, boolean imeForceQueryable)
             throws Exception {
-        sendTestStartEvent(DeviceTestConstants.TEST_SWITCH_NEXT_INPUT);
         installPossibleInstantPackage(
                 EditTextAppConstants.APK, EditTextAppConstants.PACKAGE, instant);
         installImePackageSync(Ime1Constants.APK, Ime1Constants.IME_ID, imeForceQueryable);
@@ -233,7 +220,6 @@ public class InputMethodServiceLifecycleTest extends BaseHostJUnit4Test {
 
     private void testSwitchToPreviousInput(boolean instant, boolean imeForceQueryable)
             throws Exception {
-        sendTestStartEvent(DeviceTestConstants.TEST_SWITCH_PREVIOUS_INPUT);
         installPossibleInstantPackage(
                 EditTextAppConstants.APK, EditTextAppConstants.PACKAGE, instant);
         installImePackageSync(Ime1Constants.APK, Ime1Constants.IME_ID, imeForceQueryable);
@@ -283,15 +269,6 @@ public class InputMethodServiceLifecycleTest extends BaseHostJUnit4Test {
         testSwitchToPreviousInput(true, false /* imeForceQueryable */);
     }
 
-    private void sendTestStartEvent(TestInfo deviceTest) throws Exception {
-        final String sender = deviceTest.getTestName();
-        // {@link EventType#EXTRA_EVENT_TIME} will be recorded at device side.
-        shell(ShellCommandUtils.broadcastIntent(
-                ACTION_DEVICE_EVENT, RECEIVER_COMPONENT,
-                "--es", EXTRA_EVENT_SENDER, sender,
-                "--es", EXTRA_EVENT_TYPE, TEST_START.name()));
-    }
-
     private boolean runDeviceTestMethod(TestInfo deviceTest) throws Exception {
         return runDeviceTests(deviceTest.testPackage, deviceTest.testClass, deviceTest.testMethod);
     }
@@ -319,26 +296,6 @@ public class InputMethodServiceLifecycleTest extends BaseHostJUnit4Test {
     }
 
     /**
-     * Makes sure that the given IME is not in the stored in the secure settings as the current IME.
-     *
-     * @param imeId   IME ID to be monitored
-     * @param timeout timeout in millisecond
-     */
-    private void assertImeNotSelectedInSecureSettings(String imeId, long timeout) throws Exception {
-        while (true) {
-            if (timeout < 0) {
-                throw new TimeoutException(imeId + " is still the current IME even after "
-                        + timeout + " msec.");
-            }
-            if (!imeId.equals(shell(ShellCommandUtils.getCurrentIme(mCurrentUserId)))) {
-                break;
-            }
-            RunUtil.getDefault().sleep(POLLING_INTERVAL);
-            timeout -= POLLING_INTERVAL;
-        }
-    }
-
-    /**
      * Wait until IMEs are available in IMMS.
      */
     private void waitUntilImesAreAvailable(String... imeIds) throws Exception {
@@ -350,34 +307,6 @@ public class InputMethodServiceLifecycleTest extends BaseHostJUnit4Test {
      */
     private void waitUntilImesAreEnabled(String... imeIds) throws Exception {
         waitUntilImesAreAvailableOrEnabled(true, imeIds);
-    }
-
-    /**
-     * Call a function multiple times consecutively, if assertion in it fails first.
-     *
-     * <p>Retry running a provided action multiple times, if an {@link AssertionError} is thrown in
-     * a previous run. Only throws the error when the action failed at all previous consecutive
-     * runs. Other types of exceptions are not suppressed.</p>
-     *
-     * @param maxTries maximal amount of attempt that should be performed before throwing the
-     *                 {@link AssertionError}, if applicable
-     * @param action   the action to perform
-     */
-    private static void runWithRetries(int maxTries, ThrowingRunnable action) throws Exception {
-        for (int attempt = 1; true; attempt++) {
-            try {
-                action.run();
-                return;
-            } catch (AssertionError e) {
-                if (attempt < maxTries) {
-                    LogUtil.CLog.i("Attempt " + attempt + " failed; retrying", e);
-                } else {
-                    throw e;
-                }
-            } catch (Throwable e) {
-                throw new Exception(e);
-            }
-        }
     }
 
     private void waitUntilImesAreAvailableOrEnabled(

@@ -27,7 +27,6 @@ import android.app.ProcessStateEnum;
 import android.cts.statsdatom.lib.ConfigUtils;
 import android.cts.statsdatom.lib.DeviceUtils;
 import android.cts.statsdatom.lib.ReportUtils;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.host.HostFlagsValueProvider;
 
@@ -36,7 +35,6 @@ import com.android.os.StatsLog;
 import com.android.os.broadcasts.BroadcastProcessed;
 import com.android.os.broadcasts.BroadcastSent;
 import com.android.os.broadcasts.BroadcastsExtensionAtoms;
-import com.android.server.am.Flags;
 import com.android.tradefed.build.IBuildInfo;
 import com.android.tradefed.log.LogUtil.CLog;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
@@ -58,7 +56,7 @@ import java.util.List;
 public class BroadcastStatsHostTest extends BaseHostJUnit4Test implements IBuildReceiver {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule =
-            HostFlagsValueProvider.createCheckFlagsRule(this::getDevice);
+            HostFlagsValueProvider.createCheckFlagsRule(this::getDevice, this.getClass());
 
     private IBuildInfo mCtsBuild;
 
@@ -111,7 +109,6 @@ public class BroadcastStatsHostTest extends BaseHostJUnit4Test implements IBuild
                 ProcessStateEnum.PROCESS_STATE_FOREGROUND_SERVICE);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_LOG_BROADCAST_PROCESSED_EVENT)
     @Test
     public void testBroadcastProcessed() throws Exception {
         uploadConfigForBroadcastProcessedEvent(TEST_PKG, TEST_BROADCAST_ACTION, RECEIVER_PKG);

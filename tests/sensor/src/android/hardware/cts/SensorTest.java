@@ -328,8 +328,9 @@ public class SensorTest extends SensorTestCase {
         Multimap<Integer, String> sensorTypeNameMap = ArrayListMultimap.create();
 
         for (Sensor sensor : mSensorList) {
-            assertFalse("Duplicate sensor name " + sensor.getName() + " for type " + sensor.getType(),
-                        sensorTypeNameMap.containsEntry(sensor.getType(), sensor.getName()));
+            assertFalse(
+                    "Duplicate sensor name " + sensor.getName() + " for type " + sensor.getType(),
+                    sensorTypeNameMap.containsEntry(sensor.getType(), sensor.getName()));
             sensorTypeNameMap.put(sensor.getType(), sensor.getName());
         }
     }
@@ -355,7 +356,9 @@ public class SensorTest extends SensorTestCase {
         Sensor sensor = mSensorManager.getDefaultSensor(sensorType);
         if (sensor == null) return;
 
-        assertTrue("Default " + sensorName + " sensor is not a wake-up sensor", sensor.isWakeUpSensor());
+        assertTrue(
+                "Default " + sensorName + " sensor is not a wake-up sensor",
+                sensor.isWakeUpSensor());
     }
 
     // Some sensors like proximity, significant motion etc. are defined as wake-up sensors by
@@ -654,8 +657,12 @@ public class SensorTest extends SensorTestCase {
         // Only assert sensor resolution is non-zero for official sensor types since that's what's
         // required by the CDD.
         if (sensor.getType() < MAX_OFFICIAL_ANDROID_SENSOR_TYPE) {
-            assertTrue("Max resolution must be non-zero and positive. Resolution=" + sensor.getResolution() +
-                    " " + sensor.getName(), sensor.getResolution() > 0);
+            assertTrue(
+                    "Max resolution must be non-zero and positive. Resolution="
+                            + sensor.getResolution()
+                            + " "
+                            + sensor.getName(),
+                    sensor.getResolution() > 0);
         } else {
             assertTrue("Max resolution must be positive. Resolution=" + sensor.getResolution() +
                     " " + sensor.getName(), sensor.getResolution() >= 0);
@@ -851,6 +858,7 @@ public class SensorTest extends SensorTestCase {
                 }
                 if (mFlushWhileIdle) {
                     SensorCtsHelper.makeMyPackageIdle();
+                    SensorCtsHelper.waitForPackageIdle();
                     sensorManager.assertFlushFail();
                 } else {
                     CountDownLatch flushLatch = sensorManager.requestFlush();

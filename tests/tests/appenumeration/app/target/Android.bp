@@ -32,7 +32,6 @@ android_test_helper_app {
     defaults: ["CtsAppEnumerationTargetDefaults"],
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }
@@ -43,7 +42,6 @@ android_test_helper_app {
     defaults: ["CtsAppEnumerationTargetDefaults"],
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }
@@ -54,7 +52,6 @@ android_test_helper_app {
     defaults: ["CtsAppEnumerationTargetDefaults"],
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }
@@ -65,7 +62,6 @@ android_test_helper_app {
     defaults: ["CtsAppEnumerationTargetDefaults"],
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }
@@ -76,7 +72,6 @@ android_test_helper_app {
     defaults: ["CtsAppEnumerationTargetDefaults"],
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }
@@ -88,7 +83,6 @@ android_test_helper_app {
     certificate: ":cts-testkey1",
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }
@@ -99,7 +93,6 @@ android_test_helper_app {
     defaults: ["CtsAppEnumerationTargetDefaults"],
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }
@@ -110,7 +103,6 @@ android_test_helper_app {
     defaults: ["CtsAppEnumerationTargetDefaults"],
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }
@@ -121,7 +113,6 @@ android_test_helper_app {
     defaults: ["CtsAppEnumerationTargetDefaults"],
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }
@@ -132,7 +123,6 @@ android_test_helper_app {
     defaults: ["CtsAppEnumerationTargetDefaults"],
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }
@@ -143,7 +133,6 @@ android_test_helper_app {
     defaults: ["CtsAppEnumerationTargetDefaults"],
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }
@@ -154,7 +143,6 @@ android_test_helper_app {
     defaults: ["CtsAppEnumerationTargetDefaults"],
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }
@@ -165,7 +153,6 @@ android_test_helper_app {
     defaults: ["CtsAppEnumerationTargetDefaults"],
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }
@@ -176,7 +163,6 @@ android_test_helper_app {
     defaults: ["CtsAppEnumerationTargetDefaults"],
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }
@@ -187,7 +173,6 @@ android_test_helper_app {
     defaults: ["CtsAppEnumerationTargetDefaults"],
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }
@@ -198,7 +183,6 @@ android_test_helper_app {
     defaults: ["CtsAppEnumerationTargetDefaults"],
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }
@@ -209,7 +193,6 @@ android_test_helper_app {
     defaults: ["CtsAppEnumerationTargetDefaults"],
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }
@@ -220,7 +203,6 @@ android_test_helper_app {
     defaults: ["CtsAppEnumerationTargetDefaults"],
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }
@@ -231,7 +213,16 @@ android_test_helper_app {
     defaults: ["CtsAppEnumerationTargetDefaults"],
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
+        "general-tests",
+    ],
+}
+
+android_test_helper_app {
+    name: "CtsAppEnumerationAppLockSupportedTarget",
+    manifest: "AndroidManifest-appLockActivity.xml",
+    defaults: ["CtsAppEnumerationTargetDefaults"],
+    // Tag this module as a cts test artifact
+    test_suites: [
         "general-tests",
     ],
 }

@@ -26,6 +26,7 @@ import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN
 import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -48,7 +49,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.telecom.PhoneAccount;
 import android.telecom.TelecomManager;
 import android.telephony.AccessNetworkConstants;
@@ -56,20 +56,19 @@ import android.telephony.CarrierInfo;
 import android.telephony.CarrierRestrictionRules;
 import android.telephony.NetworkRegistrationInfo;
 import android.telephony.ServiceState;
-import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyCallback;
 import android.telephony.TelephonyManager;
 import android.telephony.cts.util.TelephonyUtils;
 import android.telephony.mockmodem.MockCallControlInfo;
 import android.telephony.mockmodem.MockModemConfigInterface;
 import android.util.Log;
+import android.util.Pair;
 
 import androidx.annotation.RequiresApi;
 import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.SdkSuppress;
 
 import com.android.compatibility.common.util.ShellIdentityUtils;
-import com.android.internal.telephony.flags.Flags;
 import com.android.internal.telephony.uicc.IccUtils;
 
 import org.junit.After;
@@ -188,7 +187,7 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
     }
 
     @Before
-    public void beforeTest() {
+    public void beforeTest() throws Exception {
         super.beforeTest();
         assumeNotNull(
                 "Skipping tests (see logs around beforeAllTests for details)", sTelephonyManager);
@@ -200,7 +199,7 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
     }
 
     @After
-    public void afterTest() {
+    public void afterTest() throws Exception {
         super.afterTest();
         if (mResetCarrierStatusInfo) {
             try {
@@ -228,21 +227,6 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
             ex.printStackTrace();
         }
         return null;
-    }
-
-    private int getActiveSubId(int phoneId) {
-        InstrumentationRegistry.getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity("android.permission.READ_PRIVILEGED_PHONE_STATE");
-
-        int[] allSubs =
-                getContext()
-                        .getSystemService(SubscriptionManager.class)
-                        .getActiveSubscriptionIdList();
-        int subsLength = allSubs.length;
-        Log.d(TAG, " Active Sub length is " + subsLength);
-
-        return (phoneId < subsLength) ? allSubs[phoneId] : -1;
     }
 
     private NetworkRegistrationInfo getNri(int domain, int subId) {
@@ -287,8 +271,9 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
     @Test
     public void testSimStateChange() throws Throwable {
         Log.d(TAG, "TelephonyManagerTestOnMockModem#testSimStateChange");
+        assumeTrue("Skip test: Not test on eSIM only device", !IS_ESIM_ONLY_DEVICE);
 
-        assumeTrue(isSimHotSwapCapable());
+        assumeTrue("Sim hotswap is not capable", isSimHotSwapCapable());
 
         int slotId = 0;
 
@@ -321,7 +306,7 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
     public void testServiceStateChange() throws Throwable {
         Log.d(TAG, "TelephonyManagerTestOnMockModem#testServiceStateChange");
 
-        assumeTrue(isSimHotSwapCapable());
+        assumeTrue("SIM hotswap is not capable", isSimHotSwapCapable());
 
         int slotId = 0;
         int subId;
@@ -415,7 +400,7 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
     public void testRegistrationFailed() throws Throwable {
         Log.d(TAG, "TelephonyManagerTestOnMockModem#testRegistrationFailed");
 
-        assumeTrue(isSimHotSwapCapable());
+        assumeTrue("SIM hotswap is not capable", isSimHotSwapCapable());
 
         int slotId = 0;
         int subId;
@@ -431,7 +416,7 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
         synchronized (mServiceStateChangeLock) {
             mServiceState = ServiceState.STATE_IN_SERVICE;
             mExpectedRegState = ServiceState.STATE_OUT_OF_SERVICE;
-            mExpectedRegFailCause = (int) (Math.random() * (double) 256);
+            mExpectedRegFailCause = (int) (Math.random() * (double) 255) + 1;
         }
 
         sServiceStateChangeCallbackHandler.post(
@@ -519,7 +504,7 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
             return;
         }
 
-        assumeTrue(isSimHotSwapCapable());
+        assumeTrue("SIM hotswap is not capable", isSimHotSwapCapable());
 
         int slotId = 0;
         int subId;
@@ -529,6 +514,10 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
         // Insert a SIM
         Log.d(TAG, "Start to insert a SIM");
         sMockModemManager.insertSimCard(slotId, MOCK_SIM_PROFILE_ID_TWN_FET);
+
+        Log.d(TAG, "Init service as OOS");
+        sMockModemManager.changeNetworkService(slotId, MOCK_SIM_PROFILE_ID_TWN_FET, false);
+
         TimeUnit.SECONDS.sleep(1);
 
         // Register service state change callback
@@ -587,7 +576,8 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
 
         //Disable Ims to make sure the call would go thorugh with a CS call
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                sTelephonyManager,  (tm) -> tm.disableIms(slotId));
+                sTelephonyManager,  (tm) -> tm.disableIms(slotId),
+                                     Manifest.permission.MODIFY_PHONE_STATE);
         // Sleep 3s to make sure ims is disabled
         TimeUnit.SECONDS.sleep(3);
 
@@ -702,12 +692,33 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
     @Test
     public void testDsdsServiceStateChange() throws Throwable {
         Log.d(TAG, "TelephonyManagerTestOnMockModem#testDsdsServiceStateChange");
-        assumeTrue("Skip test: Not test on single SIM device", sIsMultiSimDevice);
+        verifyDsdsServiceState(false);
+    }
+
+    /**
+     * Validate DSDS Service State Change on E+E (MEP) configuration.
+     * Simulates two profiles active on the same eSIM slot (MEP).
+     */
+    @Test
+    public void testDsdsServiceStateChangeOnEEMode() throws Throwable {
+        Log.d(TAG, "TelephonyManagerTestOnMockModem#testDsdsServiceStateChangeOnEEMode");
+        verifyDsdsServiceState(true);
+    }
+
+    private void verifyDsdsServiceState(boolean isEEMode) throws Throwable {
+        assumeTrue("Skip test: Requires MultiSim device", sIsMultiSimDevice);
 
         int slotId_0 = 0;
         int slotId_1 = 1;
         int subId_0;
         int subId_1;
+
+        // Configure MockModem for E+E Mode
+        if (isEEMode) {
+            assertTrue("Failed to set E+E mode",
+                sMockModemManager.setMultiEsimConfiguration(true));
+            TimeUnit.SECONDS.sleep(2);
+        }
 
         // Insert a SIM
         sMockModemManager.insertSimCard(slotId_0, MOCK_SIM_PROFILE_ID_TWN_CHT);
@@ -734,19 +745,17 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
                 });
 
         // Enter Service
-        Log.d(TAG, "testDsdsServiceStateChange: Enter Service");
+        Log.d(TAG, "verifyDsdsServiceState: Enter Service");
         sMockModemManager.changeNetworkService(slotId_0, MOCK_SIM_PROFILE_ID_TWN_CHT, true);
         sMockModemManager.changeNetworkService(slotId_1, MOCK_SIM_PROFILE_ID_TWN_FET, true);
 
         // Expect: Home State
         synchronized (mServiceStateChangeLock) {
-            if (mServiceState != ServiceState.STATE_IN_SERVICE) {
-                Log.d(TAG, "Wait for service state change to in service");
-                waitForCondition(
-                        () -> (ServiceState.STATE_IN_SERVICE == mServiceState),
-                        mServiceStateChangeLock,
-                        WAIT_TIME_MS);
-            }
+            Log.d(TAG, "Wait for service state change to in service");
+            waitForCondition(
+                () -> (ServiceState.STATE_IN_SERVICE == mServiceState),
+                mServiceStateChangeLock,
+                WAIT_TIME_MS);
         }
         if (subId_0 > 0) {
             assertEquals(
@@ -767,19 +776,17 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
             mExpectedRegState = ServiceState.STATE_OUT_OF_SERVICE;
         }
 
-        Log.d(TAG, "testDsdsServiceStateChange: Leave Service");
+        Log.d(TAG, "verifyDsdsServiceState: Leave Service");
         sMockModemManager.changeNetworkService(slotId_0, MOCK_SIM_PROFILE_ID_TWN_CHT, false);
         sMockModemManager.changeNetworkService(slotId_1, MOCK_SIM_PROFILE_ID_TWN_FET, false);
 
-        // Expect: Seaching State
+        // Expect: Searching State
         synchronized (mServiceStateChangeLock) {
-            if (mServiceState != ServiceState.STATE_OUT_OF_SERVICE) {
-                Log.d(TAG, "Wait for service state change to out of service");
-                waitForCondition(
-                        () -> (ServiceState.STATE_OUT_OF_SERVICE == mServiceState),
-                        mServiceStateChangeLock,
-                        WAIT_TIME_MS);
-            }
+            Log.d(TAG, "Wait for service state change to out of service");
+            waitForCondition(
+                () -> (ServiceState.STATE_OUT_OF_SERVICE == mServiceState),
+                mServiceStateChangeLock,
+                WAIT_TIME_MS);
         }
         if (subId_0 > 0) {
             assertEquals(
@@ -799,6 +806,10 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
         // Remove the SIM
         sMockModemManager.removeSimCard(slotId_0);
         sMockModemManager.removeSimCard(slotId_1);
+
+        if (isEEMode) {
+            sMockModemManager.setMultiEsimConfiguration(false);
+        }
     }
 
     /**
@@ -989,7 +1000,7 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     @Test
     public void testGetPrimaryImei() {
-        assumeTrue(sTelephonyManager.getActiveModemCount() > 0);
+        assumeTrue("Active modem count is not > 0", sTelephonyManager.getActiveModemCount() > 0);
 
         String primaryImei = ShellIdentityUtils.invokeMethodWithShellPermissions(sTelephonyManager,
                 (tm) -> tm.getPrimaryImei());
@@ -1004,7 +1015,7 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
     @Test
     public void onImeiMappingChanged() {
         // As first step verify the primary Imei against the default allocation
-        assumeTrue(sTelephonyManager.getActiveModemCount() > 1);
+        assumeTrue("Active modem count is not > 1", sTelephonyManager.getActiveModemCount() > 1);
         String primaryImei = ShellIdentityUtils.invokeMethodWithShellPermissions(sTelephonyManager,
                 (tm) -> tm.getPrimaryImei());
         assertNotNull(primaryImei);
@@ -1030,7 +1041,7 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @Test
     public void getAllowedCarriers_ReadPhoneState_Restricted() throws Exception {
-        assumeTrue(isCarrierLockEnabled());
+        assumeTrue("Carrier lock not enabled", isCarrierLockEnabled());
         sMockModemManager.updateCarrierRestrictionInfo(getCarrierList(false),
                 CarrierRestrictions.CarrierRestrictionStatus.RESTRICTED);
         CarrierRestrictionRules rules =runWithShellPermissionIdentity(() -> {
@@ -1043,7 +1054,6 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
     /**
      * Verifies the API CarrierRestrictionRules#setCarrierRestrictionStatus
      */
-    @RequiresFlagsEnabled(Flags.FLAG_SET_CARRIER_RESTRICTION_STATUS)
     @Test
     public void setCarrierRestrictionStatus() {
         CarrierRestrictionRules crr = new CarrierRestrictionRules.Builder()
@@ -1065,7 +1075,7 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
             codeName = "VanillaIceCream")
     @Test
     public void getCarrierRestrictionRules() {
-        assumeTrue(isCarrierLockEnabled());
+        assumeTrue("Carrier lock not enabled", isCarrierLockEnabled());
         // settings the data in MockModem
         android.hardware.radio.sim.CarrierRestrictions carrierRestrictions =
                 new android.hardware.radio.sim.CarrierRestrictions();
@@ -1099,7 +1109,7 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
             codeName = "VanillaIceCream")
     @Test
     public void getCarrierRestrictionRules_WithEphlmnList() {
-        assumeTrue(isCarrierLockEnabled());
+        assumeTrue("Carrier lock not enabled", isCarrierLockEnabled());
         // settings the data in MockModem
         android.hardware.radio.sim.CarrierRestrictions carrierRestrictions =
                 new android.hardware.radio.sim.CarrierRestrictions();
@@ -1172,5 +1182,38 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
         return InstrumentationRegistry.getInstrumentation().getContext()
                 .getPackageManager().hasSystemFeature(
                         PackageManager.FEATURE_TELEPHONY_CARRIERLOCK);
+    }
+
+    @Test
+    public void testRebootModem() {
+        Pair<Integer, Integer> halVersion =
+                sTelephonyManager.getHalVersion(TelephonyManager.HAL_SERVICE_RADIO);
+        Log.d(
+                TAG,
+                "TelephonyManagerTestOnMockModem#testRebootModem on Radio Version "
+                        + halVersion.first
+                        + "."
+                        + halVersion.second);
+        assumeTrue("Radio HAL should be on major version >= 2", halVersion.first >= 2);
+        assumeTrue("Radio HAL should be on minor version >= 4", halVersion.second >= 4);
+        sMockModemManager.resetRebootModemCalledFlag(); // Reset flag before test
+        try {
+            Log.d(TAG, "Calling TelephonyManager.rebootModem()");
+            assertFalse(
+                    "rebootModem flag should be false", sMockModemManager.wasRebootModemCalled());
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    sTelephonyManager, (tm) -> tm.rebootModem());
+            Log.d(TAG, "TelephonyManager.rebootModem() call completed.");
+
+            // Assert that the flag was set in IRadioConfigImpl
+            assertTrue(
+                    "rebootModem should have been called on the mock modem",
+                    sMockModemManager.wasRebootModemCalled());
+            Log.d(TAG, "Assertion passed: rebootModem was called.");
+        } catch (Exception e) {
+            fail("Exception during rebootModem call on Mock Modem: " + e.getMessage());
+        } finally {
+            sMockModemManager.resetRebootModemCalledFlag(); // Clean up
+        }
     }
 }

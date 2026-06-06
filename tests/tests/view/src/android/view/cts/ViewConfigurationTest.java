@@ -16,9 +16,8 @@
 
 package android.view.cts;
 
-import static android.view.accessibility.Flags.FLAG_TEXT_CURSOR_BLINK_INTERVAL;
-
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -122,7 +121,6 @@ public class ViewConfigurationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_TEXT_CURSOR_BLINK_INTERVAL)
     public void testGetTextCursorBlinkIntervalMillisInstanceMethod() {
         ViewConfiguration vc = ViewConfiguration.get(InstrumentationRegistry.getTargetContext());
         int blinkIntervalMs = vc.getTextCursorBlinkIntervalMillis();
@@ -277,6 +275,52 @@ public class ViewConfigurationTest {
 
         // This deprecated value should just be what it's historically hardcoded to be.
         assertEquals(480 * 800 * 4, vc.getMaximumDrawingCacheSize());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.view.flags.Flags.FLAG_HW_ROTARY_NAVIGATION)
+    public void testIsFocusNavigationEnabled() {
+        Context context = InstrumentationRegistry.getTargetContext();
+        ViewConfiguration vc = ViewConfiguration.get(context);
+
+        // Test with invalid device ID
+        InputDeviceIterators.iteratorOverInvalidDeviceIds(
+                (deviceId) ->
+                        assertFalse(
+                                "Focus navigation should not be enabled for invalid device ID: "
+                                        + deviceId,
+                                vc.isFocusNavigationEnabled(
+                                        deviceId,
+                                        MotionEvent.AXIS_SCROLL,
+                                        InputDevice.SOURCE_ROTARY_ENCODER)));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.view.flags.Flags.FLAG_HW_ROTARY_NAVIGATION)
+    public void testGetFocusTraversalThreshold() {
+        Context context = InstrumentationRegistry.getTargetContext();
+        ViewConfiguration vc = ViewConfiguration.get(context);
+
+        // When threshold is valid, its corresponding combination supports navigation.
+        InputDeviceIterators.iteratorOverEveryInputDeviceMotionRange(
+                (deviceId, range) -> {
+                    int axis = range.getAxis();
+                    int source = range.getSource();
+
+                    int threshold = vc.getFocusTraversalThreshold(deviceId, axis, source);
+                    if (threshold != -1) {
+                        assertTrue(
+                                "Non-negative threshold is required. Current value: " + threshold,
+                                threshold >= 0);
+                        assertTrue(
+                                "When threshold is valid, the corresponding input device "
+                                        + "combination should support navigation. source: "
+                                        + source
+                                        + "; axis="
+                                        + axis,
+                                vc.isFocusNavigationEnabled(deviceId, axis, source));
+                    }
+                });
     }
 
     /** Verifies whether or not the given fling thresholds are within the valid range. */

@@ -39,6 +39,7 @@ import android.os.Bundle;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.os.SystemClock;
+import android.util.Log;
 import android.platform.test.annotations.Presubmit;
 import android.server.wm.WindowManagerTestBase;
 import android.server.wm.cts.R;
@@ -51,9 +52,10 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 
-import androidx.test.runner.AndroidJUnit4;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.android.compatibility.common.util.UiAutomatorUtils;
+import com.android.compatibility.common.util.UserHelper;
 
 import org.junit.After;
 import org.junit.AfterClass;
@@ -81,8 +83,8 @@ public class DragDropTest extends WindowManagerTestBase {
 
     // inverse scaling factor no smaller than 1, also see DragDropCompatTest
     protected float mInvCompatScale = 1.0f;
-    // The allowed margin between the expected and actual x,y coordinates - see DragDropCompatTest
-    protected float mAllowedMargin = 0;
+    // The allowed margin between the expected and actual x,y coordinates
+    private float mAllowedMargin = 0;
 
     private DragDropActivity mActivity;
 
@@ -90,6 +92,8 @@ public class DragDropTest extends WindowManagerTestBase {
     private CountDownLatch mEndReceived;
 
     private AssertionError mMainThreadAssertionError;
+
+    private static final float EPSILON = 0.01f;
 
     private static final ReportedDisplayMetrics sReportedDisplayMetrics =
             ReportedDisplayMetrics.getDisplayMetrics(Display.DEFAULT_DISPLAY);
@@ -412,10 +416,37 @@ public class DragDropTest extends WindowManagerTestBase {
     public void setUp() throws Exception {
         super.setUp();
         assumeFalse(isWatchDevice());
+        assumeFalse(
+                "Drag and Drop is blocked for visible background users",
+                new UserHelper().isVisibleBackgroundUser());
         UiAutomatorUtils.getUiDevice().waitForIdle();
         mActivity = startActivityInWindowingMode(DragDropActivity.class, WINDOWING_MODE_FULLSCREEN);
         mWmState.waitUntilActivityReadyForInputInjection(
                 mActivity, mInstrumentation, TAG, "test: " + TAG);
+
+        final float logicalWidth =
+                mActivity.getWindowManager().getCurrentWindowMetrics().getBounds().width();
+        float physicalWidth = sReportedDisplayMetrics.getPhysicalSize().getWidth();
+        final float logicalHeight =
+                mActivity.getWindowManager().getCurrentWindowMetrics().getBounds().height();
+        float physicalHeight = sReportedDisplayMetrics.getPhysicalSize().getHeight();
+
+        float maxScaleError = 0;
+        if (logicalWidth != physicalWidth) {
+            // The truncation in physical space causes an error of up to 1 physical pixel,
+            // which translates to (logical / physical) logical pixels.
+            maxScaleError = Math.max(maxScaleError, logicalWidth / physicalWidth);
+        }
+        if (logicalHeight != physicalHeight) {
+            maxScaleError = Math.max(maxScaleError, logicalHeight / physicalHeight);
+        }
+        // We add a small epsilon to account for float comparison rounding.
+        mAllowedMargin = maxScaleError > 0 ? maxScaleError + EPSILON : 0;
+        Log.i(TAG, "Updated mAllowedMargin to " + mAllowedMargin
+                + " based on logicalWidth=" + logicalWidth
+                + " and physicalWidth=" + physicalWidth
+                + " logicalHeight=" + logicalHeight
+                + " physicalHeight=" + physicalHeight);
 
         mStartReceived = new CountDownLatch(1);
         mEndReceived = new CountDownLatch(1);

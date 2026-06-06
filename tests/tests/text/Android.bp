@@ -32,6 +32,7 @@ android_test {
         "compatibility-device-util-axt",
         "ctsdeviceutillegacy-axt",
         "ctstestrunner-axt",
+        "testng",
         "flag-junit",
         "ravenwood-junit",
         "mockito-target-minus-junit4",
@@ -39,6 +40,7 @@ android_test {
         "androidx.test.uiautomator_uiautomator",
         "junit-params",
         "com.android.text.flags-aconfig-java",
+        "android.content.res.flags-aconfig-java",
     ],
 
     libs: [
@@ -74,6 +76,7 @@ android_ravenwood_test {
     srcs: [
         "src/android/text/cts/**/*.java",
         "src/android/text/cts/**/*.kt",
+        "src/android/text/fonts/*.java",
         "src/android/text/style/cts/*.java",
         "src/android/text/style/cts/*.kt",
         "src/android/text/util/cts/*.java",
@@ -85,12 +88,14 @@ android_ravenwood_test {
         "src/**/*Activity.java",
         "src/android/text/cts/ClipboardManagerTest.java",
         "src/android/text/cts/EmojiTest.java",
+        "src/android/text/fonts/NativeSystemFont*.java",
         "src/android/text/style/cts/URLSpanTest.java",
     ],
     static_libs: [
         "compatibility-device-util-axt-ravenwood",
         "ctsdeviceutillegacy-axt-ravenwood",
         "ctstestrunner-axt",
+        "testng",
         "flag-junit",
         "ravenwood-junit",
         "androidx.test.rules",
@@ -104,7 +109,6 @@ android_ravenwood_test {
     ],
     auto_gen_config: true,
     build_resources: true,
-    team: "trendy_team_ravenwood",
 }
 
 test_module_config {

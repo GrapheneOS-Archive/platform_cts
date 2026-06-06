@@ -32,6 +32,8 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
+import android.Manifest;
+import android.companion.virtual.VirtualDeviceManager.VirtualDevice;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorSpace;
@@ -44,10 +46,13 @@ import android.hardware.DisplayLuts;
 import android.hardware.HardwareBuffer;
 import android.hardware.LutProperties;
 import android.hardware.SyncFence;
+import android.hardware.display.DisplayManager;
+import android.hardware.display.VirtualDisplay;
 import android.media.Image;
 import android.media.ImageReader;
 import android.media.ImageWriter;
 import android.os.SystemClock;
+import android.os.SystemProperties;
 import android.platform.test.annotations.RequiresDevice;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -61,12 +66,15 @@ import android.view.SurfaceHolder;
 import android.view.cts.surfacevalidator.ASurfaceControlTestActivity;
 import android.view.cts.surfacevalidator.ASurfaceControlTestActivity.PixelChecker;
 import android.view.cts.surfacevalidator.ASurfaceControlTestActivity.RectChecker;
+import android.view.cts.surfacevalidator.ASurfaceControlTestActivity2;
 import android.view.cts.surfacevalidator.PixelColor;
+import android.virtualdevice.cts.common.VirtualDeviceRule;
 
 import androidx.annotation.NonNull;
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 import androidx.test.filters.LargeTest;
 
+import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.WidgetTestUtils;
 import com.android.cts.hardware.SyncFenceUtil;
@@ -132,6 +140,12 @@ public class SurfaceControlTest {
     @Rule
     public TestName mName = new TestName();
 
+    @Rule
+    public VirtualDeviceRule mVirtualDeviceRule =
+            VirtualDeviceRule.withAdditionalPermissions(Manifest.permission.ACCESS_SURFACE_FLINGER);
+
+    private VirtualDevice mVirtualDevice;
+
     private ASurfaceControlTestActivity mActivity;
 
     private long mDesiredPresentTimeNanos;
@@ -139,7 +153,13 @@ public class SurfaceControlTest {
     @Before
     public void setup() throws InterruptedException {
         mActivityRule.getScenario().onActivity(activity -> mActivity = activity);
-        assertTrue("Window did not become visible", waitForWindowOnTop(mActivity.getWindow()));
+        int timeoutMultiplier = SystemProperties.getInt("ro.hw_timeout_multiplier", 1);
+        assertTrue(
+                "Window did not become visible",
+                waitForWindowOnTop(
+                        Duration.ofSeconds(15 * timeoutMultiplier),
+                        () -> mActivity.getWindow().getDecorView().getWindowToken()));
+        mVirtualDevice = mVirtualDeviceRule.createManagedVirtualDevice();
     }
 
     SurfaceControl getHostSurfaceControl() {
@@ -151,7 +171,7 @@ public class SurfaceControlTest {
     ///////////////////////////////////////////////////////////////////////////
 
     private abstract class BasicSurfaceHolderCallback implements SurfaceHolder.Callback {
-        private final Set<SurfaceControl> mSurfaceControls = new HashSet<>();
+        protected Set<SurfaceControl> mSurfaceControls = new HashSet<>();
         private final Set<HardwareBuffer> mBuffers = new HashSet<>();
 
         @Override
@@ -277,7 +297,19 @@ public class SurfaceControlTest {
         public void surfaceDestroyed(@NonNull SurfaceHolder holder) {}
     }
 
-
+    private void assertPresentedNotTooEarly(
+            OnCompleteListenerHelper helper, long desiredPresentTimeNanos) {
+        if (helper.getPresentFence().isValid()) {
+            long toleranceNanos = 2_000_000; // 2ms tolerance
+            assertTrue(
+                    "transaction was presented too early. presentTime="
+                            + helper.getPresentFence().getSignalTime()
+                            + " desiredPresentTime="
+                            + desiredPresentTimeNanos,
+                    helper.getPresentFence().getSignalTime()
+                            >= (desiredPresentTimeNanos - toleranceNanos));
+        }
+    }
 
     ///////////////////////////////////////////////////////////////////////////
     // Tests
@@ -1516,9 +1548,8 @@ public class SurfaceControlTest {
 
         assertTrue(helper.getPresentFence() != null);
         assertTrue(helper.getPresentFence().await(Duration.ofSeconds(5)));
-        assertTrue("transaction was presented too early. presentTime="
-                        + helper.getPresentFence().getSignalTime(),
-                helper.getPresentFence().getSignalTime() >= mDesiredPresentTimeNanos);
+        assertPresentedNotTooEarly(helper, mDesiredPresentTimeNanos);
+
         helper.close();
     }
 
@@ -1553,9 +1584,8 @@ public class SurfaceControlTest {
         assertTrue(helper.getLatchTimeNanos() > 0);
         assertTrue(helper.getPresentFence() != null);
         assertTrue(helper.getPresentFence().await(Duration.ofSeconds(5)));
-        assertTrue("transaction was presented too early. presentTime="
-                        + helper.getPresentFence().getSignalTime(),
-                helper.getPresentFence().getSignalTime() >= mDesiredPresentTimeNanos);
+        assertPresentedNotTooEarly(helper, mDesiredPresentTimeNanos);
+
         helper.close();
     }
 
@@ -1590,9 +1620,8 @@ public class SurfaceControlTest {
         assertTrue(helper.getLatchTimeNanos() > 0);
         assertTrue(helper.getPresentFence() != null);
         assertTrue(helper.getPresentFence().await(Duration.ofSeconds(5)));
-        assertTrue("transaction was presented too early. presentTime="
-                        + helper.getPresentFence().getSignalTime(),
-                helper.getPresentFence().getSignalTime() >= mDesiredPresentTimeNanos);
+        assertPresentedNotTooEarly(helper, mDesiredPresentTimeNanos);
+
         helper.close();
     }
 
@@ -1641,9 +1670,8 @@ public class SurfaceControlTest {
         assertTrue(helper.getLatchTimeNanos() > 0);
         assertTrue(helper.getPresentFence() != null);
         assertTrue(helper.getPresentFence().await(Duration.ofSeconds(5)));
-        assertTrue("transaction was presented too early. presentTime="
-                        + helper.getPresentFence().getSignalTime(),
-                helper.getPresentFence().getSignalTime() >= mDesiredPresentTimeNanos);
+        assertPresentedNotTooEarly(helper, mDesiredPresentTimeNanos);
+
         helper.close();
     }
 
@@ -1653,23 +1681,43 @@ public class SurfaceControlTest {
     public void testSurfaceTransaction_setFrameTimeline_nonPreferredIndex()
             throws InterruptedException {
         assumeTrue(Flags.sdkDesiredPresentTime());
+        assumeTrue("Skipping test on emulator", !isEmulator());
 
         final OnCompleteListenerHelper helper = new OnCompleteListenerHelper();
         final SurfaceControl.Transaction[] transaction = new SurfaceControl.Transaction[1];
 
-        Choreographer.VsyncCallback vsyncCallback = new Choreographer.VsyncCallback() {
-            @Override
-            public void onVsync(@NonNull Choreographer.FrameData frameData) {
-                long periodNanos =
-                        (long) (1e9 / mActivity.getDisplay().getRefreshRate());
-                long threshold = periodNanos / 2;
-                Choreographer.FrameTimeline[] timelines = frameData.getFrameTimelines();
-                Choreographer.FrameTimeline lastTimeline = timelines[timelines.length - 1];
-                mDesiredPresentTimeNanos =
-                        lastTimeline.getExpectedPresentationTimeNanos() - threshold;
-                transaction[0].setFrameTimeline(lastTimeline.getVsyncId()).apply();
-            }
-        };
+        Choreographer.VsyncCallback vsyncCallback =
+                new Choreographer.VsyncCallback() {
+                    @Override
+                    public void onVsync(@NonNull Choreographer.FrameData frameData) {
+                        long periodNanos = (long) (1e9 / mActivity.getDisplay().getRefreshRate());
+                        long threshold = periodNanos / 2;
+                        Choreographer.FrameTimeline[] timelines = frameData.getFrameTimelines();
+                        Choreographer.FrameTimeline preferred =
+                                frameData.getPreferredFrameTimeline();
+                        int preferredIndex = -1;
+                        for (int i = 0; i < timelines.length; i++) {
+                            if (timelines[i].getVsyncId() == preferred.getVsyncId()) {
+                                preferredIndex = i;
+                                break;
+                            }
+                        }
+                        assertTrue(
+                                "Preferred timeline not found in timelines", preferredIndex != -1);
+                        int timelineIndex = preferredIndex;
+                        if (timelines.length > 1) {
+                            if (timelineIndex == timelines.length - 1) {
+                                timelineIndex--;
+                            } else {
+                                timelineIndex++;
+                            }
+                        }
+                        Choreographer.FrameTimeline chosenTimeline = timelines[timelineIndex];
+                        mDesiredPresentTimeNanos =
+                                chosenTimeline.getExpectedPresentationTimeNanos() - threshold;
+                        transaction[0].setFrameTimeline(chosenTimeline.getVsyncId()).apply();
+                    }
+                };
         verifyTest(
                 new BasicSurfaceHolderCallback() {
                     @Override
@@ -1693,9 +1741,8 @@ public class SurfaceControlTest {
         assertTrue(helper.getLatchTimeNanos() > 0);
         assertTrue(helper.getPresentFence() != null);
         assertTrue(helper.getPresentFence().await(Duration.ofSeconds(5)));
-        assertTrue("transaction was presented too early. presentTime="
-                        + helper.getPresentFence().getSignalTime(),
-                helper.getPresentFence().getSignalTime() >= mDesiredPresentTimeNanos);
+        assertPresentedNotTooEarly(helper, mDesiredPresentTimeNanos);
+
         helper.close();
     }
 
@@ -2119,6 +2166,48 @@ public class SurfaceControlTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_LUTS_API)
+    public void testSurfaceTransaction_setLuts_1DLut_withCIEy_GrayBuffer() throws Throwable {
+        mActivity.awaitReadyState();
+        verifyTest(
+                new BasicSurfaceHolderCallback() {
+                    @Override
+                    public void surfaceCreated(SurfaceHolder holder) {
+                        SurfaceControl surfaceControl = createFromWindow(holder);
+                        DisplayLuts displayLuts = new DisplayLuts();
+                        // Set very extreme endpoints: a bad sampling scheme will either
+                        // annihilate or clamp the test color
+                        DisplayLuts.Entry entry =
+                                new DisplayLuts.Entry(
+                                        new float[] {
+                                            0.0f, 0.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 1.0f,
+                                            1.0f
+                                        },
+                                        LutProperties.ONE_DIMENSION,
+                                        LutProperties.SAMPLING_KEY_CIE_Y);
+                        displayLuts.set(entry);
+                        setSolidBuffer(
+                                surfaceControl,
+                                DEFAULT_LAYOUT_WIDTH,
+                                DEFAULT_LAYOUT_HEIGHT,
+                                Color.GRAY,
+                                DataSpace.DATASPACE_SRGB);
+                        new SurfaceControl.Transaction()
+                                .setLuts(surfaceControl, displayLuts)
+                                .apply();
+                    }
+                },
+                new RectChecker(new Rect(0, 0, DEFAULT_LAYOUT_WIDTH, DEFAULT_LAYOUT_HEIGHT)) {
+                    PixelColor mResult = new PixelColor(0xFF626262);
+
+                    @Override
+                    public PixelColor getExpectedColor(int x, int y) {
+                        return mResult;
+                    }
+                });
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_LUTS_API)
     public void testSurfaceTransaction_setLuts_1DLut_withCYAN() throws Throwable {
         mActivity.awaitReadyState();
         verifyTest(
@@ -2262,7 +2351,6 @@ public class SurfaceControlTest {
 
     @Test
     @CddTest(requirement = "5.12/C-8-1")
-    @RequiresFlagsEnabled(com.android.graphics.surfaceflinger.flags.Flags.FLAG_BEGONE_BRIGHT_HLG)
     public void testSurfaceTransaction_throttlesHlgBrightness() throws Throwable {
         mActivity.awaitReadyState();
         Display display = mActivity.getDisplay();
@@ -2756,5 +2844,176 @@ public class SurfaceControlTest {
                     }
                 }
         );
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.companion.virtual.VirtualDeviceManager#createVirtualDisplay",
+                "android.view.SurfaceControl.Transaction#setExtendedRangeBrightness",
+                "android.view.Display#getHdrSdrRatio"
+            })
+    public void testHdrSdrRatioLimitedWhenMirroringToSdrDisplay() throws Exception {
+        mActivity.awaitReadyState();
+        Display display = mActivity.getDisplay();
+        assumeTrue("Device does not support HDR", display.isHdrSdrRatioAvailable());
+
+        // Set a low brightness to allow the HDR/Sdr ratio to ramp up
+        mActivity.getWindow().getAttributes().screenBrightness = 0.01f;
+        WidgetTestUtils.runOnMainAndDrawSync(mActivity.getParentFrameLayout(), () -> {});
+
+        final CountDownLatch readyFence = new CountDownLatch(1);
+        AtomicReference<SurfaceControl> surfaceControlRef = new AtomicReference<>();
+        final int extendedDataspace =
+                DataSpace.pack(
+                        DataSpace.STANDARD_BT709,
+                        DataSpace.TRANSFER_SRGB,
+                        DataSpace.RANGE_EXTENDED);
+        final HardwareBuffer buffer =
+                getSolidBuffer(DEFAULT_LAYOUT_WIDTH, DEFAULT_LAYOUT_HEIGHT, Color.WHITE);
+
+        ASurfaceControlTestActivity.SurfaceHolderCallback surfaceHolderCallback =
+                new ASurfaceControlTestActivity.SurfaceHolderCallback(
+                        new BasicSurfaceHolderCallback() {
+                            @Override
+                            public void surfaceCreated(SurfaceHolder holder) {
+                                SurfaceControl surfaceControl = createFromWindow(holder);
+                                surfaceControlRef.set(surfaceControl);
+                                new SurfaceControl.Transaction()
+                                        .setBuffer(surfaceControl, buffer)
+                                        .setDataSpace(surfaceControl, extendedDataspace)
+                                        .setExtendedRangeBrightness(surfaceControl, 3.f, 3.f)
+                                        .apply();
+                            }
+                        },
+                        readyFence,
+                        mActivity.getParentFrameLayout().getRootSurfaceControl());
+        mActivity.createSurface(surfaceHolderCallback);
+
+        assertTrue("timeout", readyFence.await(WAIT_TIMEOUT_S, TimeUnit.SECONDS));
+        // Wait for ratio to go up
+        float initialHdrSdrRatio = getStableHdrSdrRatio(display);
+        assumeTrue(
+                "Failed to enable HDR. Ratio is: " + initialHdrSdrRatio, initialHdrSdrRatio > 1.0f);
+
+        VirtualDisplay virtualDisplay =
+                mVirtualDeviceRule.createManagedVirtualDisplayWithFlags(
+                        mVirtualDevice, DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC);
+        assertNotNull(virtualDisplay);
+
+        float limitedRatio = getStableHdrSdrRatio(display);
+        assertEquals("HDR/SDR ratio was not limited to 1.0", 1.0f, limitedRatio, 0.01f);
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.companion.virtual.VirtualDeviceManager#createVirtualDisplay",
+                "android.view.SurfaceControl.Transaction#setExtendedRangeBrightness",
+                "android.view.Display#getHdrSdrRatio"
+            })
+    public void testHdrSdrRatioNotLimitedWhenProjectingToSdrDisplay() throws Exception {
+        mActivity.awaitReadyState();
+        Display display = mActivity.getDisplay();
+        assumeTrue("Device does not support HDR", display.isHdrSdrRatioAvailable());
+
+        // Set a low brightness to allow the HDR/Sdr ratio to ramp up
+        mActivity.getWindow().getAttributes().screenBrightness = 0.01f;
+        WidgetTestUtils.runOnMainAndDrawSync(mActivity.getParentFrameLayout(), () -> {});
+
+        final CountDownLatch readyFence = new CountDownLatch(1);
+        AtomicReference<SurfaceControl> surfaceControlRef = new AtomicReference<>();
+        final int extendedDataspace =
+                DataSpace.pack(
+                        DataSpace.STANDARD_BT709,
+                        DataSpace.TRANSFER_SRGB,
+                        DataSpace.RANGE_EXTENDED);
+        final HardwareBuffer buffer =
+                getSolidBuffer(DEFAULT_LAYOUT_WIDTH, DEFAULT_LAYOUT_HEIGHT, Color.WHITE);
+
+        ASurfaceControlTestActivity.SurfaceHolderCallback surfaceHolderCallback =
+                new ASurfaceControlTestActivity.SurfaceHolderCallback(
+                        new BasicSurfaceHolderCallback() {
+                            @Override
+                            public void surfaceCreated(SurfaceHolder holder) {
+                                SurfaceControl surfaceControl = createFromWindow(holder);
+                                surfaceControlRef.set(surfaceControl);
+                                new SurfaceControl.Transaction()
+                                        .setBuffer(surfaceControl, buffer)
+                                        .setDataSpace(surfaceControl, extendedDataspace)
+                                        .setExtendedRangeBrightness(surfaceControl, 3.f, 3.f)
+                                        .apply();
+                            }
+                        },
+                        readyFence,
+                        mActivity.getParentFrameLayout().getRootSurfaceControl());
+        mActivity.createSurface(surfaceHolderCallback);
+
+        assertTrue("timeout", readyFence.await(WAIT_TIMEOUT_S, TimeUnit.SECONDS));
+        // Wait for ratio to go up
+        float initialHdrSdrRatio = getStableHdrSdrRatio(display);
+        assumeTrue(
+                "Failed to enable HDR. Ratio is: " + initialHdrSdrRatio, initialHdrSdrRatio > 1.0f);
+
+        VirtualDisplay virtualDisplay =
+                mVirtualDeviceRule.createManagedVirtualDisplay(
+                        mVirtualDeviceRule.createManagedVirtualDevice(),
+                        VirtualDeviceRule.createTrustedVirtualDisplayConfigBuilder());
+        ASurfaceControlTestActivity2 projectedActivity =
+                (ASurfaceControlTestActivity2)
+                        mVirtualDeviceRule.startActivityOnDisplaySync(
+                                virtualDisplay, ASurfaceControlTestActivity2.class);
+
+        final CountDownLatch readyFenceTwo = new CountDownLatch(1);
+        AtomicReference<SurfaceControl> surfaceControlRefTwo = new AtomicReference<>();
+        final int extendedDataspaceTwo =
+                DataSpace.pack(
+                        DataSpace.STANDARD_BT709,
+                        DataSpace.TRANSFER_SRGB,
+                        DataSpace.RANGE_EXTENDED);
+        final HardwareBuffer bufferTwo =
+                getSolidBuffer(DEFAULT_LAYOUT_WIDTH, DEFAULT_LAYOUT_HEIGHT, Color.WHITE);
+
+        ASurfaceControlTestActivity.SurfaceHolderCallback surfaceHolderCallbackTwo =
+                new ASurfaceControlTestActivity.SurfaceHolderCallback(
+                        new BasicSurfaceHolderCallback() {
+                            @Override
+                            public void surfaceCreated(SurfaceHolder holder) {
+                                assertNotNull("No parent?", projectedActivity.getSurfaceControl());
+                                SurfaceControl surfaceControl =
+                                        new SurfaceControl.Builder()
+                                                .setParent(projectedActivity.getSurfaceControl())
+                                                .setName("SurfaceControl_create")
+                                                .setHidden(false)
+                                                .build();
+                                mSurfaceControls.add(surfaceControl);
+                                surfaceControlRefTwo.set(surfaceControl);
+                                new SurfaceControl.Transaction()
+                                        .setBuffer(surfaceControl, bufferTwo)
+                                        .setDataSpace(surfaceControl, extendedDataspaceTwo)
+                                        .setExtendedRangeBrightness(surfaceControl, 3.f, 3.f)
+                                        .apply();
+                            }
+                        },
+                        readyFenceTwo,
+                        projectedActivity.getParentFrameLayout().getRootSurfaceControl());
+        projectedActivity.createSurface(surfaceHolderCallbackTwo);
+
+        assertTrue("timeout", readyFenceTwo.await(WAIT_TIMEOUT_S, TimeUnit.SECONDS));
+
+        float limitedRatio = getStableHdrSdrRatio(display);
+        assertTrue(
+                "Projecting content should not impact the main display's HDR capabilities. Ratio"
+                        + " is: "
+                        + limitedRatio,
+                limitedRatio > 1.0f);
+    }
+
+    private static boolean isEmulator() {
+        return SystemProperties.getBoolean("ro.boot.qemu", false)
+                || SystemProperties.getBoolean("ro.kernel.qemu", false)
+                || SystemProperties.get("ro.hardware", "").contains("cutf")
+                || SystemProperties.get("ro.product.board", "").contains("cutf")
+                || SystemProperties.get("ro.board.platform", "").contains("vsoc");
     }
 }

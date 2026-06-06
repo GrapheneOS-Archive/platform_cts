@@ -24,6 +24,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
+import android.Manifest;
 import android.alarmmanager.alarmtestapp.cts.TestAlarmReceiver;
 import android.alarmmanager.alarmtestapp.cts.TestAlarmScheduler;
 import android.alarmmanager.util.AlarmManagerDeviceConfigHelper;
@@ -35,8 +36,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.BatteryManager;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.platform.test.annotations.AppModeFull;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 import android.util.LongArray;
 
@@ -48,17 +52,18 @@ import com.android.compatibility.common.util.AppOpsUtils;
 import com.android.compatibility.common.util.AppStandbyUtils;
 import com.android.compatibility.common.util.SystemUtil;
 
-import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.runner.Description;
 import org.junit.runner.RunWith;
 
-import java.io.IOException;
+import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -89,7 +94,7 @@ public class AppStandbyTests {
     };
 
     private static final long APP_STANDBY_WINDOW = 10_000;
-    private static final long MIN_WINDOW = 100;
+    private static final long MIN_WINDOW = 50;
     private static final String[] APP_BUCKET_QUOTA_KEYS = {
             "standby_quota_working",
             "standby_quota_frequent",
@@ -101,6 +106,32 @@ public class AppStandbyTests {
             1,  // Rare
     };
 
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
+    @Rule
+    public DumpLoggerRule mFailLoggerRule =
+            new DumpLoggerRule(TAG) {
+                @Override
+                protected void failed(Throwable e, Description description) {
+                    super.failed(e, description);
+                    Log.d(TAG, "onFailure: Recorded alarm history: " + sAlarmHistory);
+                }
+
+                @Override
+                protected void finished(Description description) {
+                    try {
+                        // Explicit tearDown() after failed() to allow for logs to capture
+                        // the most relevant state. It is important to NOT have this annotated with
+                        // @After to avoid errors.
+                        onFinish();
+                    } catch (Throwable e) {
+                        // Not throwing here to avoid overwriting any exception from the test.
+                        Log.e(TAG, "Teardown failed with exception: " + e.getMessage(), e);
+                    }
+                }
+            };
+
     // Save the state before running tests to restore it after we finish testing.
     private static boolean sOrigAppStandbyEnabled;
     // Test app's alarm history to help predict when a subsequent alarm is going to get deferred.
@@ -109,29 +140,34 @@ public class AppStandbyTests {
 
     private final ComponentName mAlarmScheduler = new ComponentName(TEST_APP_PACKAGE,
             TEST_APP_RECEIVER);
-    private final AtomicInteger mAlarmCount = new AtomicInteger(0);
+    private final AtomicLong mLastAlarmId = new AtomicLong(-1);
+
     private final AlarmManagerDeviceConfigHelper mConfigHelper =
             new AlarmManagerDeviceConfigHelper();
 
-    private final BroadcastReceiver mAlarmStateReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            mAlarmCount.getAndAdd(intent.getIntExtra(TestAlarmReceiver.EXTRA_ALARM_COUNT, 1));
-            final long nowElapsed = SystemClock.elapsedRealtime();
-            sAlarmHistory.addTime(nowElapsed);
-            Log.d(TAG, "No. of expirations: " + mAlarmCount + " elapsed: " + nowElapsed);
-        }
-    };
+    private final BroadcastReceiver mAlarmStateReceiver =
+            new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    final long nowElapsed = SystemClock.elapsedRealtime();
+                    sAlarmHistory.addTime(nowElapsed);
+                    mLastAlarmId.set(
+                            intent.getLongExtra(TestAlarmScheduler.EXTRA_ALARM_ID, -1L));
+                    Log.d(TAG, "Listener alarm with id: " + mLastAlarmId
+                            + " received, elapsed: " + nowElapsed);
+
+                }
+            };
 
     @BeforeClass
-    public static void setUpTests() throws Exception {
+    public static void setUpTests() {
         sAlarmHistory = new TestAlarmHistory();
         sOrigAppStandbyEnabled = AppStandbyUtils.isAppStandbyEnabledAtRuntime();
         if (!sOrigAppStandbyEnabled) {
             AppStandbyUtils.setAppStandbyEnabledAtRuntime(true);
 
             // Give system sometime to initialize itself.
-            Thread.sleep(100);
+            SystemClock.sleep(100);
         }
     }
 
@@ -148,68 +184,119 @@ public class AppStandbyTests {
                 Context.RECEIVER_EXPORTED_UNAUDITED);
 
         setBatteryCharging(false);
+
+        disableBatterySaverAndAdaptiveBattery();
         updateAlarmManagerConstants();
     }
 
-    private void scheduleAlarm(long triggerMillis, long interval) throws InterruptedException {
+    private void schedulePIAlarm(long triggerMillis, long interval) throws InterruptedException {
         final Intent setAlarmIntent = new Intent(TestAlarmScheduler.ACTION_SET_ALARM);
-        setAlarmIntent.setComponent(mAlarmScheduler);
+        setAlarmIntent.putExtra(TestAlarmScheduler.EXTRA_ALARM_ID, triggerMillis);
         setAlarmIntent.putExtra(TestAlarmScheduler.EXTRA_TYPE, ELAPSED_REALTIME_WAKEUP);
         setAlarmIntent.putExtra(TestAlarmScheduler.EXTRA_TRIGGER_TIME, triggerMillis);
         setAlarmIntent.putExtra(TestAlarmScheduler.EXTRA_WINDOW_LENGTH, MIN_WINDOW);
         setAlarmIntent.putExtra(TestAlarmScheduler.EXTRA_REPEAT_INTERVAL, interval);
-        setAlarmIntent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
-        final CountDownLatch resultLatch = new CountDownLatch(1);
-        sContext.sendOrderedBroadcast(setAlarmIntent, null, new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                resultLatch.countDown();
-            }
-        }, null, Activity.RESULT_CANCELED, null, null);
-        assertTrue("Request did not complete", resultLatch.await(10, TimeUnit.SECONDS));
+
+        sendBroadcastAndWait(setAlarmIntent);
     }
 
-    public void testSimpleQuotaDeferral(int bucketIndex) throws Exception {
+    private void scheduleExactAndAwiCallbackAlarm(long triggerMillis, long interval)
+            throws InterruptedException {
+        final Intent setAlarmIntent =
+                new Intent(TestAlarmScheduler.ACTION_SET_EXACT_AND_AWI_CALLBACK_ALARM);
+        setAlarmIntent.putExtra(TestAlarmScheduler.EXTRA_ALARM_ID, triggerMillis);
+        setAlarmIntent.putExtra(TestAlarmScheduler.EXTRA_TYPE, ELAPSED_REALTIME_WAKEUP);
+        setAlarmIntent.putExtra(TestAlarmScheduler.EXTRA_TRIGGER_TIME, triggerMillis);
+        setAlarmIntent.putExtra(TestAlarmScheduler.EXTRA_REPEAT_INTERVAL, interval);
+
+        sendBroadcastAndWait(setAlarmIntent);
+    }
+
+    private void sendBroadcastAndWait(Intent intent) throws InterruptedException {
+        intent.setComponent(mAlarmScheduler);
+        intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+        final CountDownLatch resultLatch = new CountDownLatch(1);
+        sContext.sendOrderedBroadcast(intent, null,
+                new BroadcastReceiver() {
+                    @Override
+                    public void onReceive(Context context, Intent intent) {
+                        resultLatch.countDown();
+                    }
+                }, null, Activity.RESULT_CANCELED, null, null);
+        assertTrue(
+                "Request did not complete for action: " + intent.getAction(),
+                resultLatch.await(10, TimeUnit.SECONDS));
+    }
+
+    private long getInitialAlarmStartTime() {
+        long startElapsed = SystemClock.elapsedRealtime();
+        // Ensure no alarms in the recent history to have a clean App StandBy window for test.
+        final long freshWindowPoint =
+                sAlarmHistory.getLastOrDefault(startElapsed) + APP_STANDBY_WINDOW;
+        if (freshWindowPoint > startElapsed) {
+            SystemClock.sleep(freshWindowPoint - startElapsed);
+            return freshWindowPoint;
+        }
+        return startElapsed;
+    }
+
+    public void testSimpleQuotaDeferral(int bucketIndex, boolean isExactAndAwiCallbackAlarm)
+            throws Exception {
         // Duration between start timestamp and the first scheduled alarm.
         final int startToFirstDelta = 4_000;
 
-        // Futurity to use for scheduling alarms in the next test.
-        final int minFuturityHere = 500;
+        // Futurity to use for scheduling subsequent alarms in each iteration.
+        final long minFuturityHere = 400;
 
         setTestAppStandbyBucket(APP_BUCKET_TAGS[bucketIndex]);
         final int quota = APP_STANDBY_QUOTAS[bucketIndex];
 
-        long startElapsed = SystemClock.elapsedRealtime();
-        final long freshWindowPoint = sAlarmHistory.getLast(1) + APP_STANDBY_WINDOW;
-        if (freshWindowPoint > startElapsed) {
-            Thread.sleep(freshWindowPoint - startElapsed);
-            startElapsed = freshWindowPoint;
-            // Now we should have no alarms in the past APP_STANDBY_WINDOW
-        }
-        final long desiredTrigger = startElapsed + APP_STANDBY_WINDOW;
+        long startElapsed = getInitialAlarmStartTime();
+
+        final long desiredOutOfQuotaTrigger = startElapsed + APP_STANDBY_WINDOW;
         final long firstTrigger = startElapsed + startToFirstDelta;
         assertTrue("Quota too large for test",
-                firstTrigger + ((quota - 1) * minFuturityHere) < desiredTrigger);
+                firstTrigger + ((quota - 1) * minFuturityHere) < desiredOutOfQuotaTrigger);
         for (int i = 0; i < quota; i++) {
-            final long trigger = firstTrigger + (i * minFuturityHere);
-            scheduleAlarm(trigger, 0);
-            long nowElapsed = SystemClock.elapsedRealtime();
-            assertTrue(trigger >= nowElapsed);
-            Thread.sleep(trigger - nowElapsed);
-            assertTrue("Alarm within quota not firing as expected", waitForAlarm());
+            final long nowElapsed = SystemClock.elapsedRealtime();
+            final long trigger;
+            if (i == 0) {
+                // A little paranoia to make sure we haven't spent startToFirstDelta seconds since
+                // startElapsed was initialized.
+                assertTrue(firstTrigger >= nowElapsed);
+                trigger = firstTrigger;
+            } else {
+                trigger = nowElapsed + minFuturityHere;
+            }
+            if (isExactAndAwiCallbackAlarm) {
+                scheduleExactAndAwiCallbackAlarm(trigger, 0);
+            } else {
+                schedulePIAlarm(trigger, 0);
+            }
+            SystemClock.sleep(trigger - nowElapsed);
+            assertTrue("Alarm within quota not firing as expected", waitForAlarm(trigger));
         }
 
         // Now quota is reached, any subsequent alarm should get deferred.
-        scheduleAlarm(desiredTrigger, 0);
+        if (isExactAndAwiCallbackAlarm) {
+            scheduleExactAndAwiCallbackAlarm(desiredOutOfQuotaTrigger, 0);
+        } else {
+            schedulePIAlarm(desiredOutOfQuotaTrigger, 0);
+        }
+
         long nowElapsed = SystemClock.elapsedRealtime();
-        assertTrue(desiredTrigger >= nowElapsed);
-        Thread.sleep(desiredTrigger - nowElapsed);
-        assertFalse("Alarm exceeding quota not deferred", waitForAlarm());
+        // Ensure we are not too late for a reliable test because of delayed alarms.
+        assertTrue("Alarms within quota consumed the full window",
+                desiredOutOfQuotaTrigger >= nowElapsed);
+        SystemClock.sleep(desiredOutOfQuotaTrigger - nowElapsed);
+        assertFalse("Alarm exceeding quota not deferred", waitForAlarm(desiredOutOfQuotaTrigger));
         final long minTrigger = firstTrigger + APP_STANDBY_WINDOW;
         nowElapsed = SystemClock.elapsedRealtime();
         assertTrue(minTrigger >= nowElapsed);
-        Thread.sleep(minTrigger - nowElapsed);
-        assertTrue("Alarm exceeding quota not delivered after expected delay", waitForAlarm());
+        SystemClock.sleep(minTrigger - nowElapsed);
+        assertTrue(
+                "Alarm exceeding quota not delivered after expected delay",
+                waitForAlarm(desiredOutOfQuotaTrigger));
     }
 
     @Test
@@ -217,35 +304,37 @@ public class AppStandbyTests {
         setTestAppStandbyBucket("active");
         long nextTrigger = SystemClock.elapsedRealtime() + MIN_FUTURITY;
         for (int i = 0; i < 3; i++) {
-            scheduleAlarm(nextTrigger, 0);
-            Thread.sleep(MIN_FUTURITY);
-            assertTrue("Alarm not received as expected when app is in active", waitForAlarm());
+            schedulePIAlarm(nextTrigger, 0);
+            SystemClock.sleep(MIN_FUTURITY);
+            assertTrue(
+                    "Alarm not received as expected when app is in active",
+                    waitForAlarm(nextTrigger));
             nextTrigger += MIN_FUTURITY;
         }
     }
 
     @Test
     public void testWorkingQuota() throws Exception {
-        testSimpleQuotaDeferral(WORKING_INDEX);
+        testSimpleQuotaDeferral(WORKING_INDEX, false);
     }
 
     @Test
     public void testFrequentQuota() throws Exception {
-        testSimpleQuotaDeferral(FREQUENT_INDEX);
+        testSimpleQuotaDeferral(FREQUENT_INDEX, false);
     }
 
     @Test
     public void testRareQuota() throws Exception {
-        testSimpleQuotaDeferral(RARE_INDEX);
+        testSimpleQuotaDeferral(RARE_INDEX, false);
     }
 
     @Test
     public void testNeverQuota() throws Exception {
         setTestAppStandbyBucket("never");
         final long expectedTrigger = SystemClock.elapsedRealtime() + MIN_FUTURITY;
-        scheduleAlarm(expectedTrigger, 0);
-        Thread.sleep(10_000);
-        assertFalse("Alarm received when app was in never bucket", waitForAlarm());
+        schedulePIAlarm(expectedTrigger, 0);
+        SystemClock.sleep(10_000);
+        assertFalse("Alarm received when app was in never bucket", waitForAlarm(expectedTrigger));
     }
 
     @Test
@@ -253,14 +342,21 @@ public class AppStandbyTests {
         setTestAppStandbyBucket(APP_BUCKET_TAGS[RARE_INDEX]);
         setPowerAllowlisted(true);
         final long triggerTime = SystemClock.elapsedRealtime() + MIN_FUTURITY;
-        scheduleAlarm(triggerTime, 0);
-        Thread.sleep(MIN_FUTURITY);
-        assertTrue("Alarm did not go off for whitelisted app in rare bucket", waitForAlarm());
+        schedulePIAlarm(triggerTime, 0);
+        SystemClock.sleep(MIN_FUTURITY);
+        assertTrue(
+                "Alarm did not go off for whitelisted app in rare bucket",
+                waitForAlarm(triggerTime));
         setPowerAllowlisted(false);
     }
 
-    @After
-    public void tearDown() throws Exception {
+    /**
+     * Similar to tearDown() but deliberately not annotated with {@link org.junit.After}. This is
+     * instead explicitly called by {@link #mFailLoggerRule} in
+     * {@code TestWatcher.finished(Description)} to allow for most useful logs when tests fail.
+     * The name has been chosen to emphasize this distinction.
+     */
+    public void onFinish() throws Exception {
         if (!AppStandbyUtils.isAppStandbyEnabled()) {
             return;
         }
@@ -271,15 +367,39 @@ public class AppStandbyTests {
         cancelAlarmsIntent.setComponent(mAlarmScheduler);
         sContext.sendBroadcast(cancelAlarmsIntent);
         sContext.unregisterReceiver(mAlarmStateReceiver);
-        // Broadcast unregister may race with the next register in setUp
-        Thread.sleep(500);
     }
 
     @AfterClass
-    public static void tearDownTests() throws Exception {
+    public static void tearDownTests() {
         if (!sOrigAppStandbyEnabled) {
             AppStandbyUtils.setAppStandbyEnabledAtRuntime(sOrigAppStandbyEnabled);
         }
+    }
+
+    private void disableBatterySaverAndAdaptiveBattery() {
+        final PowerManager powerManager = sContext.getSystemService(PowerManager.class);
+
+        // This prevents the system from automatically re-enabling Battery Saver when it
+        // re-evaluates its power policy.
+        executeAndLog("settings put global low_power 0");
+
+        SystemUtil.runWithShellPermissionIdentity(
+                () -> {
+                    powerManager.setPowerSaveModeEnabled(false);
+                    // Disables adaptive power saving, which can enable force-app-standby.
+                    powerManager.setAdaptivePowerSaveEnabled(false);
+                },
+                Manifest.permission.DEVICE_POWER);
+
+        assumeTrue(
+                "Timed out waiting for Force all apps standby to be disabled, Alarms will be "
+                        + "deferred based on battery saver",
+                waitUntil(
+                        () ->
+                                !powerManager.getPowerSaveState(
+                                                PowerManager.ServiceType.FORCE_ALL_APPS_STANDBY)
+                                        .batterySaverEnabled,
+                        TimeUnit.SECONDS.toMillis(5)));
     }
 
     private void updateAlarmManagerConstants() {
@@ -292,18 +412,18 @@ public class AppStandbyTests {
         mConfigHelper.commitAndAwaitPropagation();
     }
 
-    private void setPowerAllowlisted(boolean whitelist) throws IOException {
+    private void setPowerAllowlisted(boolean whitelist) {
         final StringBuffer cmd = new StringBuffer("cmd deviceidle whitelist ");
         cmd.append(whitelist ? "+" : "-");
         cmd.append(TEST_APP_PACKAGE);
         executeAndLog(cmd.toString());
     }
 
-    static void setTestAppStandbyBucket(String bucket) throws IOException {
+    static void setTestAppStandbyBucket(String bucket) {
         executeAndLog("am set-standby-bucket " + TEST_APP_PACKAGE + " " + bucket);
     }
 
-    private void setBatteryCharging(final boolean charging) throws Exception {
+    private void setBatteryCharging(final boolean charging) {
         final BatteryManager bm = sContext.getSystemService(BatteryManager.class);
         if (charging) {
             executeAndLog("dumpsys battery reset");
@@ -315,22 +435,22 @@ public class AppStandbyTests {
         }
     }
 
-    private static String executeAndLog(String cmd) throws IOException {
+    private static String executeAndLog(String cmd) {
         final String output = SystemUtil.runShellCommand(cmd).trim();
         Log.d(TAG, "command: [" + cmd + "], output: [" + output + "]");
         return output;
     }
 
-    private boolean waitForAlarm() throws InterruptedException {
-        final boolean success = waitUntil(() -> (mAlarmCount.get() == 1), DEFAULT_WAIT);
-        mAlarmCount.set(0);
+    private boolean waitForAlarm(long alarmId) {
+        final boolean success = waitUntil(() -> (mLastAlarmId.get() == alarmId), DEFAULT_WAIT);
+        mLastAlarmId.set(-1);
         return success;
     }
 
-    private boolean waitUntil(BooleanSupplier condition, long timeout) throws InterruptedException {
+    private boolean waitUntil(BooleanSupplier condition, long timeout) {
         final long deadLine = SystemClock.uptimeMillis() + timeout;
         while (!condition.getAsBoolean() && SystemClock.uptimeMillis() < deadLine) {
-            Thread.sleep(POLL_INTERVAL);
+            SystemClock.sleep(POLL_INTERVAL);
         }
         return condition.getAsBoolean();
     }
@@ -343,13 +463,19 @@ public class AppStandbyTests {
         }
 
         /**
-         * Get the xth alarm time from the end.
+         * Gets the last alarm time recorded.
+         * Returns the default value provided when there is no recorded value.
          */
-        private synchronized long getLast(int x) {
-            if (x == 0 || x > mHistory.size()) {
-                return 0;
+        private synchronized long getLastOrDefault(long defaultValue) {
+            if (mHistory.size() == 0) {
+                return defaultValue;
             }
-            return mHistory.get(mHistory.size() - x);
+            return mHistory.get(mHistory.size() - 1);
+        }
+
+        @Override
+        public String toString() {
+            return "TestAlarmHistory{mHistory=" + Arrays.toString(mHistory.toArray()) + '}';
         }
     }
 }

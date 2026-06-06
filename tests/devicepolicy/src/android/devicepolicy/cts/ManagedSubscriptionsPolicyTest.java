@@ -51,8 +51,8 @@ import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.EnsureHasDevicePolicyManagerRoleHolder;
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDpc;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
-import com.android.bedstead.harrier.policies.AllowWorkProfileTelephonyForNonDPMRH;
-import com.android.bedstead.harrier.policies.ManagedSubscriptions;
+import com.android.bedstead.enterprise.policies.AllowWorkProfileTelephonyForNonDPMRH;
+import com.android.bedstead.enterprise.policies.ManagedSubscriptions;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.devicepolicy.ProfileOwner;
 import com.android.bedstead.permissions.PermissionContext;
@@ -148,6 +148,7 @@ public final class ManagedSubscriptionsPolicyTest {
             key = Settings.Global.ALLOW_WORK_PROFILE_TELEPHONY_FOR_NON_DPM_ROLE_HOLDERS, value =
             "1")
     @EnsureHasNoDpc
+    @RequireFeature("android.software.managed_users")
     @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setManagedSubscriptionsPolicy"})
     @Postsubmit(reason = "new test")
     @Test

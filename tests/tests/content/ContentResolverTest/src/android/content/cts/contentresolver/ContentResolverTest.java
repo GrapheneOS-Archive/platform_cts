@@ -33,6 +33,7 @@ import android.content.ContentResolver.MimeTypeInfo;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.flags.Flags;
 import android.content.pm.PackageManager;
 import android.content.res.AssetFileDescriptor;
 import android.database.ContentObserver;
@@ -42,6 +43,8 @@ import android.icu.util.ULocale;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.CancellationSignal;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.OperationCanceledException;
 import android.os.ParcelFileDescriptor;
 import android.os.Process;
@@ -49,7 +52,9 @@ import android.os.RemoteException;
 import android.os.SystemClock;
 import android.os.UserHandle;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.AppModeSdkSandbox;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -63,6 +68,7 @@ import com.android.internal.util.ArrayUtils;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -84,7 +90,6 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 @RunWith(AndroidJUnit4.class)
 public final class ContentResolverTest {
     private static final String TAG = "ContentResolverTest";
@@ -185,6 +190,9 @@ public final class ContentResolverTest {
     private Context mContext;
     private ContentResolver mContentResolver;
     private Cursor mCursor;
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     public void setUp() throws Exception {
@@ -1304,12 +1312,7 @@ public final class ContentResolverTest {
         values.put(COLUMN_KEY_NAME, "key10");
         values.put(COLUMN_VALUE_NAME, 10);
         mContentResolver.update(TABLE1_URI, values, null, null);
-        new PollingCheck() {
-            @Override
-            protected boolean check() {
-                return mco.hadOnChanged();
-            }
-        }.run();
+        PollingCheck.waitFor(mco::hadOnChanged);
 
         mco.reset();
         mContentResolver.unregisterContentObserver(mco);
@@ -1368,12 +1371,7 @@ public final class ContentResolverTest {
         values.put(COLUMN_KEY_NAME, "key10");
         values.put(COLUMN_VALUE_NAME, 10);
         mContentResolver.update(TABLE1_URI, values, null, null);
-        new PollingCheck() {
-            @Override
-            protected boolean check() {
-                return mco.hadOnChanged();
-            }
-        }.run();
+        PollingCheck.waitFor(mco::hadOnChanged);
 
         mco.reset();
         mContentResolver.unregisterContentObserver(mco);
@@ -1396,12 +1394,7 @@ public final class ContentResolverTest {
         values.put(COLUMN_KEY_NAME, "key10");
         values.put(COLUMN_VALUE_NAME, 10);
         mContentResolver.update(TABLE1_URI, values, null, null);
-        new PollingCheck() {
-            @Override
-            protected boolean check() {
-                return mco.hadOnChanged();
-            }
-        }.run();
+        PollingCheck.waitFor(mco::hadOnChanged);
 
         mco.reset();
         mContentResolver.unregisterContentObserver(mco);
@@ -1456,33 +1449,31 @@ public final class ContentResolverTest {
         // Fire a change with the exact URI.
         // Should signal both observers due to exact match, notifyDescendants doesn't matter.
         mContentResolver.notifyChange(LEVEL2_URI, null);
-        Thread.sleep(200);
-        assertThat(mco1.hadOnChanged()).isTrue();
-        assertThat(mco2.hadOnChanged()).isTrue();
+        PollingCheck.waitFor(mco1::hadOnChanged);
+        PollingCheck.waitFor(mco2::hadOnChanged);
         mco1.reset();
         mco2.reset();
 
         // Fire a change with a descendant URI.
         // Should only signal observer with notifyDescendants set to true.
         mContentResolver.notifyChange(LEVEL3_URI, null);
-        Thread.sleep(200);
+        PollingCheck.waitFor(mco2::hadOnChanged);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         assertThat(mco1.hadOnChanged()).isFalse();
-        assertThat(mco2.hadOnChanged()).isTrue();
         mco2.reset();
 
         // Fire a change with an ancestor URI.
         // Should signal both observers due to ancestry, notifyDescendants doesn't matter.
         mContentResolver.notifyChange(LEVEL1_URI, null);
-        Thread.sleep(200);
-        assertThat(mco1.hadOnChanged()).isTrue();
-        assertThat(mco2.hadOnChanged()).isTrue();
+        PollingCheck.waitFor(mco1::hadOnChanged);
+        PollingCheck.waitFor(mco2::hadOnChanged);
         mco1.reset();
         mco2.reset();
 
         // Fire a change with an unrelated URI.
         // Should signal neither observer.
         mContentResolver.notifyChange(TABLE1_URI, null);
-        Thread.sleep(200);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         assertThat(mco1.hadOnChanged()).isFalse();
         assertThat(mco2.hadOnChanged()).isFalse();
     }
@@ -1508,33 +1499,31 @@ public final class ContentResolverTest {
         // Fire a change with the exact URI.
         // Should signal both observers due to exact match, notifyDescendants doesn't matter.
         mContentResolver.notifyChange(LEVEL2_URI, null);
-        Thread.sleep(200);
-        assertThat(mco1.hadOnChanged()).isTrue();
-        assertThat(mco2.hadOnChanged()).isTrue();
+        PollingCheck.waitFor(mco1::hadOnChanged);
+        PollingCheck.waitFor(mco2::hadOnChanged);
         mco1.reset();
         mco2.reset();
 
         // Fire a change with a descendant URI.
         // Should only signal observer with notifyDescendants set to true.
         mContentResolver.notifyChange(LEVEL3_URI, null);
-        Thread.sleep(200);
+        PollingCheck.waitFor(mco2::hadOnChanged);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         assertThat(mco1.hadOnChanged()).isFalse();
-        assertThat(mco2.hadOnChanged()).isTrue();
         mco2.reset();
 
         // Fire a change with an ancestor URI.
         // Should signal both observers due to ancestry, notifyDescendants doesn't matter.
         mContentResolver.notifyChange(LEVEL1_URI, null);
-        Thread.sleep(200);
-        assertThat(mco1.hadOnChanged()).isTrue();
-        assertThat(mco2.hadOnChanged()).isTrue();
+        PollingCheck.waitFor(mco1::hadOnChanged);
+        PollingCheck.waitFor(mco2::hadOnChanged);
         mco1.reset();
         mco2.reset();
 
         // Fire a change with an unrelated URI.
         // Should signal neither observer.
         mContentResolver.notifyChange(TABLE1_URI, null);
-        Thread.sleep(200);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         assertThat(mco1.hadOnChanged()).isFalse();
         assertThat(mco2.hadOnChanged()).isFalse();
     }
@@ -1547,12 +1536,7 @@ public final class ContentResolverTest {
         assertThat(mco.hadOnChanged()).isFalse();
 
         mContentResolver.notifyChange(TABLE1_URI, mco);
-        new PollingCheck() {
-            @Override
-            protected boolean check() {
-                return mco.hadOnChanged();
-            }
-        }.run();
+        PollingCheck.waitFor(mco::hadOnChanged);
 
         mContentResolver.unregisterContentObserver(mco);
     }
@@ -1565,12 +1549,7 @@ public final class ContentResolverTest {
         assertThat(mco.hadOnChanged()).isFalse();
 
         mContentResolver.notifyChange(TABLE1_URI, mco, 0);
-        new PollingCheck() {
-            @Override
-            protected boolean check() {
-                return mco.hadOnChanged();
-            }
-        }.run();
+        PollingCheck.waitFor(mco::hadOnChanged);
 
         mContentResolver.unregisterContentObserver(mco);
     }
@@ -1595,12 +1574,8 @@ public final class ContentResolverTest {
         list.add(TABLE2_URI);
         mContentResolver.notifyChange(list, null, 0);
 
-        new PollingCheck() {
-            @Override
-            protected boolean check() {
-                return observer1.hadOnChanged() && observer2.hadOnChanged();
-            }
-        }.run();
+        PollingCheck.waitFor(observer1::hadOnChanged);
+        PollingCheck.waitFor(observer2::hadOnChanged);
 
         mContentResolver.unregisterContentObserver(observer1);
         mContentResolver.unregisterContentObserver(observer2);
@@ -1634,12 +1609,8 @@ public final class ContentResolverTest {
                         new Change(false, Arrays.asList(LEVEL1_URI, LEVEL2_URI), NOTIFY_INSERT),
                         new Change(false, List.of(LEVEL2_URI), NOTIFY_UPDATE));
 
-        new PollingCheck() {
-            @Override
-            protected boolean check() {
-                return observer1.hadChanges(expected1) && observer2.hadChanges(expected2);
-            }
-        }.run();
+        PollingCheck.waitFor(() -> observer1.hadChanges(expected1));
+        PollingCheck.waitFor(() -> observer2.hadChanges(expected2));
 
         mContentResolver.unregisterContentObserver(observer1);
         mContentResolver.unregisterContentObserver(observer2);
@@ -1715,6 +1686,46 @@ public final class ContentResolverTest {
         // within 10 seconds; if our Binder thread hasn't been freed, then we
         // fail with a timeout.
         latch.await(10, TimeUnit.SECONDS);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_CONTENT_PROVIDER_CLIENT_ANR_ON_CANCEL)
+    public void testHangOnCancelRecover() throws Exception {
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(android.Manifest.permission.REMOVE_TASKS);
+
+        final CountDownLatch latch = new CountDownLatch(1);
+        final CancellationSignal signal = new CancellationSignal();
+        new Thread(
+                        () -> {
+                            try (ContentProviderClient client =
+                                    mContentResolver.acquireUnstableContentProviderClient(
+                                            REMOTE_AUTHORITY)) {
+                                client.setDetectNotRespondingOnCancel(200, 1_000);
+                                try {
+                                    client.query(REMOTE_HANG_URI, null, null, null, null, signal);
+                                    assertWithMessage("Unexpected successful call").fail();
+                                } catch (RemoteException e) {
+                                    latch.countDown();
+                                }
+                            }
+                        })
+                .start();
+
+        // Give it some time to start the query and hang.
+        SystemClock.sleep(400);
+        // The call should still be in progress, the latch should not have been
+        // released.
+        assertThat(latch.await(2, TimeUnit.SECONDS)).isFalse();
+
+        signal.cancel();
+
+        // The remote process should have been killed after the ANR was
+        // detected after the cancellation, causing our pending call to return
+        // and release our latches above within 10 seconds; if our Binder
+        // thread hasn't been freed, then we fail with a timeout.
+        assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
     }
 
     @Test
@@ -1865,7 +1876,7 @@ public final class ContentResolverTest {
         private final List<Change> mChanges = new ArrayList<>();
 
         MockContentObserver() {
-            super(null);
+            super(new Handler(Looper.getMainLooper()));
         }
 
         @Override

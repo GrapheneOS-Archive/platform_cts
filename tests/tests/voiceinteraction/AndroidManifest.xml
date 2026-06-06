@@ -26,7 +26,7 @@
     </queries>
 
 
-    <application>
+    <application android:debuggable="true">
       <uses-library android:name="android.test.runner"/>
         <!-- Activities -->
         <activity android:name=".activities.SettingsActivity"
@@ -54,6 +54,11 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+        </activity>
+        <activity android:name=".WaitForResultActivity"
+                  android:label="Wait For Result Activity"
+                  android:exported="true"
+                  android:configChanges="resourcesUnused|orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density">
         </activity>
         <!-- VoiceInteractionService -->
         <service android:name=".services.CtsBasicVoiceInteractionService"
@@ -136,6 +141,17 @@
                 <action android:name="android.service.voice.VoiceInteractionService"/>
             </intent-filter>
         </service>
+        <service android:name=".services.VoiceInteractionServiceForPccHotwordDetection"
+            android:label="CTS test PCC voice interaction service"
+            android:permission="android.permission.BIND_VOICE_INTERACTION"
+            android:exported="true"
+            android:visibleToInstantApps="true">
+            <meta-data android:name="android.voice_interaction"
+                       android:resource="@xml/interaction_service_with_pcc_hotword" />
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+        </service>
         <!-- RecognitionService -->
         <service android:name=".services.MainRecognitionService"
                  android:label="CTS Voice Recognition Service"
@@ -150,6 +166,12 @@
         </service>
 
         <!-- HotwordDetectionService -->
+        <service
+            android:name="android.voiceinteraction.cts.services.PccHotwordDetectionService"
+            android:permission="android.permission.BIND_HOTWORD_DETECTION_SERVICE"
+            android:exported="true"
+            android:privateComputeCore="true">
+        </service>
         <service
             android:name="android.voiceinteraction.cts.services.TestPermissionHotwordDetectionService"
             android:permission="android.permission.BIND_HOTWORD_DETECTION_SERVICE"

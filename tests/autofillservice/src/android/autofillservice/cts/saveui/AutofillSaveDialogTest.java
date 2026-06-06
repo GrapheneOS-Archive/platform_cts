@@ -19,11 +19,14 @@ package android.autofillservice.cts.saveui;
 import static android.autofillservice.cts.testcore.Helper.ID_PASSWORD;
 import static android.autofillservice.cts.testcore.Helper.ID_USERNAME;
 import static android.autofillservice.cts.testcore.Helper.assertActivityShownInBackground;
+import static android.autofillservice.cts.testcore.Helper.assertTextAndValue;
+import static android.autofillservice.cts.testcore.Helper.findNodeByResourceId;
 import static android.service.autofill.SaveInfo.SAVE_DATA_TYPE_PASSWORD;
 import static android.service.autofill.SaveInfo.SAVE_DATA_TYPE_USERNAME;
 
 import static org.junit.Assume.assumeTrue;
 
+import android.app.assist.AssistStructure;
 import android.autofillservice.cts.R;
 import android.autofillservice.cts.activities.LoginActivity;
 import android.autofillservice.cts.activities.LoginImportantForCredentialManagerActivity;
@@ -34,12 +37,12 @@ import android.autofillservice.cts.commontests.AutoFillServiceTestCase;
 import android.autofillservice.cts.testcore.CannedFillResponse;
 import android.autofillservice.cts.testcore.Helper;
 import android.autofillservice.cts.testcore.Helper.AutofillCriticalInternal;
+import android.autofillservice.cts.testcore.InstrumentedAutoFillService;
 import android.content.Context;
 import android.content.Intent;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.view.View;
 
+import androidx.test.uiautomator.UiObject2;
 import com.android.compatibility.common.util.CddTest;
 
 import org.junit.Rule;
@@ -49,10 +52,7 @@ import org.junit.Test;
  * Tests whether autofill save dialog is shown as expected.
  */
 public class AutofillSaveDialogTest extends AutoFillServiceTestCase.ManualActivityLaunch {
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule =
-            DeviceFlagsValueProvider.createCheckFlagsRule();
+    public static final String TEST_USERNAME = "test";
 
     // This does not assert that icon is actually hidden, this has to be done manually.
     @Test
@@ -257,7 +257,8 @@ public class AutofillSaveDialogTest extends AutoFillServiceTestCase.ManualActivi
     }
 
     @Test
-    public void testShowSaveUiAfterLoginViewReset() throws Exception {
+    public void testShowSaveUiAfterLoginViewReset_withUseCandidateSaveValueInStructure()
+            throws Exception {
         // Set service.
         enableService();
 
@@ -289,7 +290,7 @@ public class AutofillSaveDialogTest extends AutoFillServiceTestCase.ManualActivi
         sReplier.getNextFillRequest();
 
         // Set data.
-        loginActivity.onUsername((v) -> v.setText("test"));
+        loginActivity.onUsername((v) -> v.setText(TEST_USERNAME));
 
         // Reset view
         loginActivity.onUsername((v) -> v.setText(""));
@@ -310,7 +311,16 @@ public class AutofillSaveDialogTest extends AutoFillServiceTestCase.ManualActivi
         assertActivityShownInBackground(SimpleBeforeLoginActivity.class);
 
         // Verify save ui dialog.
-        mUiBot.assertSaveShowing(SAVE_DATA_TYPE_USERNAME);
+        UiObject2 saveDialog = mUiBot.assertSaveShowing(SAVE_DATA_TYPE_USERNAME);
+
+        // Click save button.
+        mUiBot.saveForAutofill(saveDialog, true);
+
+        // Get save request and verify the value is not empty
+        InstrumentedAutoFillService.SaveRequest saveRequest = sReplier.getNextSaveRequest();
+        final AssistStructure.ViewNode username =
+                findNodeByResourceId(saveRequest.structure, ID_USERNAME);
+        assertTextAndValue(username, TEST_USERNAME);
     }
 
     @Test

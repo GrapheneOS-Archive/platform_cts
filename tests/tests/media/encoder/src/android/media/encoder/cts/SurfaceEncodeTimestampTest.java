@@ -16,7 +16,10 @@
 
 package android.media.encoder.cts;
 
-import static org.junit.Assert.assertTrue;
+import static android.mediav2.common.cts.CodecTestBase.MEDIA_CODEC_LIST_REGULAR;
+import static android.mediav2.common.cts.CodecTestBase.getHeight;
+import static android.mediav2.common.cts.CodecTestBase.getWidth;
+import static android.mediav2.common.cts.CodecTestBase.isFormatSupported;
 
 import android.graphics.Color;
 import android.graphics.Rect;
@@ -38,19 +41,25 @@ import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.Presubmit;
 import android.util.Log;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.filters.SmallTest;
 
+import com.android.compatibility.common.util.ApiLevelUtil;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.MediaUtils;
 
 import org.junit.After;
+import org.junit.Assert;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.junit.runners.Parameterized;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
@@ -59,9 +68,10 @@ import java.util.function.Supplier;
 @Presubmit
 @AppModeFull(reason = "TODO: evaluate and port to instant")
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(Parameterized.class)
 public class SurfaceEncodeTimestampTest {
     private static final String TAG = SurfaceEncodeTimestampTest.class.getSimpleName();
+    public static final boolean IS_AT_LEAST_Q = ApiLevelUtil.isAtLeast(Build.VERSION_CODES.Q);
     private static final boolean DEBUG = false;
 
     private static final Color COLOR_BLOCK =
@@ -78,7 +88,8 @@ public class SurfaceEncodeTimestampTest {
     private static final int BORDER_WIDTH = 16;
     private static final int OUTPUT_FRAME_RATE = 30;
 
-    private static final String MEDIA_TYPE = MediaFormat.MIMETYPE_VIDEO_AVC;
+    private final String mCodecName;
+    private final String mMediaType;
 
     private Handler mHandler;
     private HandlerThread mHandlerThread;
@@ -86,11 +97,39 @@ public class SurfaceEncodeTimestampTest {
     private InputSurface mInputEglSurface;
     private int mInputCount;
 
-    @Before
-    public void shouldSkip() {
-        if (TestArgs.shouldSkipMediaType(MEDIA_TYPE)) {
-            MediaUtils.skipTest(TAG, "Test should run only for video components");
+    public SurfaceEncodeTimestampTest(String codecName, String mediaType) {
+        mCodecName = codecName;
+        mMediaType = mediaType;
+    }
+
+    /**
+     * Parameter Map:
+     * 0: codecName
+     * 1: mediaType
+     */
+    @Parameterized.Parameters(name = "{0}_{1}")
+    public static Collection<Object[]> input() {
+        final List<Object[]> argsList = new ArrayList<>();
+        for (MediaCodecInfo codecInfo : MEDIA_CODEC_LIST_REGULAR.getCodecInfos()) {
+            if (IS_AT_LEAST_Q && codecInfo.isAlias()) {
+                continue;
+            }
+            if (!codecInfo.isEncoder()) {
+                continue;
+            }
+            String codecName = codecInfo.getName();
+            if (TestArgs.shouldSkipCodec(codecName)) {
+                continue;
+            }
+            String[] types = codecInfo.getSupportedTypes();
+            for (String type : types) {
+                if (!type.startsWith("video/") || TestArgs.shouldSkipMediaType(type)) {
+                    continue;
+                }
+                argsList.add(new Object[] {codecName, type});
+            }
         }
+        return argsList;
     }
 
     @Before
@@ -367,9 +406,7 @@ public class SurfaceEncodeTimestampTest {
             if (DEBUG) Log.d(TAG, "started");
 
             // setup surface encoder format
-            mEncoder = MediaCodec.createEncoderByType(MEDIA_TYPE);
-            MediaFormat codecFormat = MediaFormat.createVideoFormat(
-                    MEDIA_TYPE, 1280, 720);
+            MediaFormat codecFormat = MediaFormat.createVideoFormat(mMediaType, 1280, 720);
             codecFormat.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 0);
             codecFormat.setInteger(MediaFormat.KEY_COLOR_FORMAT,
                     CodecCapabilities.COLOR_FormatSurface);
@@ -377,6 +414,9 @@ public class SurfaceEncodeTimestampTest {
             codecFormat.setInteger(MediaFormat.KEY_BITRATE_MODE,
                     MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR);
             codecFormat.setInteger(MediaFormat.KEY_BIT_RATE, 6000000);
+
+            Assume.assumeTrue(isFormatSupported(mCodecName, mMediaType, codecFormat));
+            mEncoder = MediaCodec.createByCodecName(mCodecName);
 
             if (configSetter != null) {
                 configSetter.accept(codecFormat);
@@ -411,7 +451,7 @@ public class SurfaceEncodeTimestampTest {
                     }
                     paramIndex++;
                 } else {
-                    drawFrame(1280, 720, inputPtsUs[i]);
+                    drawFrame(getWidth(codecFormat), getHeight(codecFormat), inputPtsUs[i]);
                 }
             }
 
@@ -419,7 +459,7 @@ public class SurfaceEncodeTimestampTest {
             latch.await(1000, TimeUnit.MILLISECONDS);
 
             // verify output timestamps
-            assertTrue("mismatch in output timestamp",
+            Assert.assertTrue("mismatch in output timestamp",
                     Arrays.equals(expectedOutputPtsUs, actualOutputPtsUs));
 
             if (DEBUG) Log.d(TAG, "stopped");

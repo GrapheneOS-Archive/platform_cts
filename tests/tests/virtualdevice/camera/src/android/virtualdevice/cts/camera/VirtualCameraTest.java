@@ -26,6 +26,7 @@ import static android.companion.virtual.camera.VirtualCameraConfig.SENSOR_ORIENT
 import static android.content.Context.DEVICE_ID_DEFAULT;
 import static android.graphics.ImageFormat.RGB_565;
 import static android.graphics.ImageFormat.YUV_420_888;
+import static android.hardware.camera2.CameraMetadata.INFO_DEVICE_TYPE_EXTERNAL;
 import static android.hardware.camera2.CameraMetadata.LENS_FACING_BACK;
 import static android.hardware.camera2.CameraMetadata.LENS_FACING_EXTERNAL;
 import static android.hardware.camera2.CameraMetadata.LENS_FACING_FRONT;
@@ -38,6 +39,8 @@ import static android.virtualdevice.cts.camera.util.VirtualCameraUtils.grantCame
 
 import static androidx.test.core.app.ApplicationProvider.getApplicationContext;
 
+import static com.android.internal.camera.flags.Flags.FLAG_CAMERA_DEVICE_TYPE_API;
+
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.util.concurrent.MoreExecutors.directExecutor;
 
@@ -45,16 +48,18 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
-import static org.mockito.AdditionalMatchers.not;
-import static org.mockito.AdditionalMatchers.or;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.after;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import android.companion.virtual.VirtualDeviceManager.VirtualDevice;
 import android.companion.virtual.VirtualDeviceParams;
@@ -64,6 +69,8 @@ import android.companion.virtual.camera.VirtualCameraConfig;
 import android.companion.virtual.camera.VirtualCameraSessionConfig;
 import android.companion.virtualdevice.flags.Flags;
 import android.content.Context;
+import android.content.res.CameraCompatibilityInfo;
+import android.graphics.Rect;
 import android.graphics.SurfaceTexture;
 import android.hardware.Camera;
 import android.hardware.camera2.CameraAccessException;
@@ -78,7 +85,6 @@ import android.hardware.camera2.params.SessionConfiguration;
 import android.hardware.camera2.params.StreamConfigurationMap;
 import android.media.ImageReader;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.util.ArrayMap;
 import android.util.Range;
@@ -109,6 +115,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.ObjLongConsumer;
 
+@SuppressWarnings("deprecation")
 @RunWith(JUnitParamsRunner.class)
 @AppModeFull(reason = "VirtualDeviceManager cannot be accessed by instant apps")
 public class VirtualCameraTest {
@@ -123,6 +130,10 @@ public class VirtualCameraTest {
     private static final int CAMERA_LENS_FACING = LENS_FACING_FRONT;
     private static final int IMAGE_READER_MAX_IMAGES = 2;
     private static final Range<Integer> CAMERA_FPS_RANGE = new Range<>(10, 20);
+    private static final int ACTIVE_SENSOR_WIDTH = 1920;
+    private static final int ACTIVE_SENSOR_HEIGHT = 1080;
+    private static final int PIXEL_SENSOR_WIDTH = 2400;
+    private static final int PIXEL_SENSOR_HEIGHT = 1200;
 
     @Rule
     public VirtualDeviceRule mRule =
@@ -166,6 +177,10 @@ public class VirtualCameraTest {
 
     @Captor
     private ArgumentCaptor<Integer> mFormatCaptor;
+
+    @Captor private ArgumentCaptor<Integer> mStreamIdCaptor;
+
+    @Captor private ArgumentCaptor<Long> mFrameIdCaptor;
 
     private CameraManager mCameraManager;
     private VirtualDevice mVirtualDevice;
@@ -252,24 +267,6 @@ public class VirtualCameraTest {
                 .onCameraUnavailable(BACK_CAMERA_ID);
     }
 
-    @Test
-    @RequiresFlagsEnabled({Flags.FLAG_EXTERNAL_VIRTUAL_CAMERAS,
-            Flags.FLAG_EXTERNAL_CAMERA_DEFAULT_POLICY})
-    public void defaultContext_withVirtualExternalCamera_triggersCameraAvailabilityCallbacks() {
-        // Create virtual device with default camera policy.
-        mVirtualDevice = mRule.createManagedVirtualDevice();
-        setupDefaultDeviceCameraManager();
-        VirtualCamera virtualCamera = createVirtualCamera(LENS_FACING_EXTERNAL);
-
-        verify(mMockDefaultContextCameraAvailabilityCallback,
-                timeout(TIMEOUT_MILLIS)).onCameraAvailable(
-                not(or(eq(FRONT_CAMERA_ID), eq(BACK_CAMERA_ID))));
-
-        virtualCamera.close();
-        verify(mMockDefaultContextCameraAvailabilityCallback,
-                timeout(TIMEOUT_MILLIS)).onCameraUnavailable(
-                not(or(eq(FRONT_CAMERA_ID), eq(BACK_CAMERA_ID))));
-    }
 
     @Test
     public void getCameraIdList_withDefaultContext_withVirtualCamera_doesNotIncludeVirtualCamera()
@@ -335,7 +332,6 @@ public class VirtualCameraTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_HANDLE_INVALID_DEVICE_ID)
     public void getCameraIdList_withInvalidDeviceIdInContext_returnsEmptyList() throws Exception {
         setupVirtualDeviceCameraManager();
         mVirtualDevice.close();
@@ -345,7 +341,6 @@ public class VirtualCameraTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_HANDLE_INVALID_DEVICE_ID)
     public void getCameraIdListNoLazy_withInvalidDeviceIdInContext_returnsEmptyList()
             throws Exception {
         setupVirtualDeviceCameraManager();
@@ -356,7 +351,6 @@ public class VirtualCameraTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_HANDLE_INVALID_DEVICE_ID)
     public void getConcurrentCameraIds_withInvalidDeviceIdInContext_returnsEmptySet()
             throws Exception {
         setupVirtualDeviceCameraManager();
@@ -367,7 +361,6 @@ public class VirtualCameraTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_HANDLE_INVALID_DEVICE_ID)
     @Parameters(method = "getAllCameraIds")
     public void openCamera_withInvalidDeviceIdInContext_throwsException(String cameraId) {
         setupVirtualDeviceCameraManager();
@@ -379,7 +372,6 @@ public class VirtualCameraTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_HANDLE_INVALID_DEVICE_ID)
     @Parameters(method = "getAllCameraIds")
     public void getCameraCharacteristics_withInvalidDeviceIdInContext_throwsException(
             String cameraId) {
@@ -392,7 +384,6 @@ public class VirtualCameraTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_HANDLE_INVALID_DEVICE_ID)
     @Parameters(method = "getAllCameraIds")
     public void isCameraDeviceSetupSupported_withInvalidDeviceIdInContext_throwsException(
             String cameraId) {
@@ -405,7 +396,6 @@ public class VirtualCameraTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_HANDLE_INVALID_DEVICE_ID)
     @Parameters(method = "getAllCameraIds")
     public void getCameraDeviceSetup_withInvalidDeviceIdInContext_throwsException(String cameraId) {
         setupVirtualDeviceCameraManager();
@@ -417,7 +407,6 @@ public class VirtualCameraTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_HANDLE_INVALID_DEVICE_ID)
     @Parameters(method = "getAllCameraIds")
     public void isCameraDeviceSharingSupported_withInvalidDeviceIdInContext_throwsException(
             String cameraId) {
@@ -430,7 +419,6 @@ public class VirtualCameraTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_HANDLE_INVALID_DEVICE_ID)
     @Parameters(method = "getAllCameraIds")
     public void setTorchMode_withInvalidDeviceIdInContext_throwsException(String cameraId) {
         setupVirtualDeviceCameraManager();
@@ -442,7 +430,6 @@ public class VirtualCameraTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_HANDLE_INVALID_DEVICE_ID)
     @Parameters(method = "getAllCameraIds")
     public void turnOnTorchWithStrengthLevel_withInvalidDeviceIdInContext_throwsException(
             String cameraId) {
@@ -455,7 +442,6 @@ public class VirtualCameraTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_HANDLE_INVALID_DEVICE_ID)
     public void getNumberOfCameras_withInvalidDeviceIdInContext_throwsException() {
         mVirtualDevice = mRule.createManagedVirtualDevice();
         Context vdContext =
@@ -466,7 +452,6 @@ public class VirtualCameraTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_HANDLE_INVALID_DEVICE_ID)
     @Parameters(method = "getAllLegacyCameraIds")
     public void getCameraInfo_withInvalidDeviceIdInContext_throwsException(int cameraId) {
         mVirtualDevice = mRule.createManagedVirtualDevice();
@@ -478,12 +463,11 @@ public class VirtualCameraTest {
         assertThrows(
                 RuntimeException.class,
                 () ->
-                        Camera.getCameraInfo(
-                                cameraId, vdContext, CameraManager.ROTATION_OVERRIDE_NONE, info));
+                        Camera.getCameraInfo(cameraId, vdContext,
+                                new CameraCompatibilityInfo.Builder().build(), info));
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_HANDLE_INVALID_DEVICE_ID)
     @Parameters(method = "getAllLegacyCameraIds")
     public void open_withInvalidDeviceIdInContext_throwsException(int cameraId) {
         mVirtualDevice = mRule.createManagedVirtualDevice();
@@ -493,7 +477,8 @@ public class VirtualCameraTest {
 
         assertThrows(
                 RuntimeException.class,
-                () -> Camera.open(cameraId, vdContext, CameraManager.ROTATION_OVERRIDE_NONE));
+                () -> Camera.open(cameraId, vdContext,
+                        new CameraCompatibilityInfo.Builder().build()));
     }
 
     @Parameters(method = "getAllSensorOrientations")
@@ -547,35 +532,7 @@ public class VirtualCameraTest {
 
         assertThrows(IllegalArgumentException.class, () -> createVirtualCamera(LENS_FACING_FRONT));
         assertThrows(IllegalArgumentException.class, () -> createVirtualCamera(LENS_FACING_BACK));
-    }
-
-    @Test
-    @RequiresFlagsDisabled(Flags.FLAG_EXTERNAL_VIRTUAL_CAMERAS)
-    public void createExternalVirtualCamera_withDefaultPolicy_fails() {
-        // Create virtual device with default camera policy.
-        mVirtualDevice = mRule.createManagedVirtualDevice();
-
-        assertThrows(IllegalArgumentException.class,
-                () -> createVirtualCamera(LENS_FACING_EXTERNAL));
-    }
-
-    @Test
-    @RequiresFlagsEnabled({Flags.FLAG_EXTERNAL_VIRTUAL_CAMERAS,
-            Flags.FLAG_EXTERNAL_CAMERA_DEFAULT_POLICY})
-    public void createExternalVirtualCamera_withDefaultPolicy_succeeds() throws Exception {
-        // Create virtual device with default camera policy.
-        mVirtualDevice = mRule.createManagedVirtualDevice();
-        setupDefaultDeviceCameraManager();
-        List<String> defaultCameraIds = Arrays.asList(mCameraManager.getCameraIdListNoLazy());
-
-        createVirtualCamera(LENS_FACING_EXTERNAL);
-
-        List<String> cameraIds = new ArrayList<>(
-                Arrays.asList(mCameraManager.getCameraIdListNoLazy()));
-        cameraIds.removeAll(defaultCameraIds);
-
-        // only one added virtual external camera on the default device
-        assertThat(cameraIds).hasSize(1);
+        assertThrows(IllegalArgumentException.class, () -> createVirtualCamera(LENS_FACING_EXTERNAL));
     }
 
     @Test
@@ -698,8 +655,8 @@ public class VirtualCameraTest {
         assertThat(Camera.getNumberOfCameras(vdContext)).isEqualTo(1);
 
         Camera.CameraInfo info = new Camera.CameraInfo();
-        Camera.getCameraInfo(/* cameraId= */ 0, vdContext, CameraManager.ROTATION_OVERRIDE_NONE,
-                info);
+        Camera.getCameraInfo(/* cameraId= */ 0, vdContext,
+                new CameraCompatibilityInfo.Builder().build(), info);
         assertThat(info.facing).isEqualTo(Camera.CameraInfo.CAMERA_FACING_FRONT);
         assertThat(info.orientation).isEqualTo(SENSOR_ORIENTATION_0);
     }
@@ -715,7 +672,7 @@ public class VirtualCameraTest {
             Camera camera = null;
             try {
                 camera = Camera.open(/* cameraId= */ 0, vdContext,
-                        CameraManager.ROTATION_OVERRIDE_NONE);
+                        new CameraCompatibilityInfo.Builder().build());
                 camera.setPreviewSurface(imageReader.getSurface());
 
                 camera.startPreview();
@@ -729,7 +686,7 @@ public class VirtualCameraTest {
             } finally {
                 if (camera != null) {
                     camera.release();
-                    verify(mVirtualCameraCallback, timeout(TIMEOUT_MILLIS))
+                    verify(mVirtualCameraCallback, timeout(TIMEOUT_MILLIS).times(1))
                             .onStreamClosed(anyInt());
                 }
             }
@@ -750,6 +707,18 @@ public class VirtualCameraTest {
                     (long) CameraCharacteristics
                             .SCALER_AVAILABLE_STREAM_USE_CASES_PREVIEW_VIDEO_STILL,
                     (long) CameraCharacteristics.SCALER_AVAILABLE_STREAM_USE_CASES_VIDEO_CALL);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_CAMERA_DEVICE_TYPE_API)
+    public void virtualCamera_hasCorrectDeviceType() throws Exception {
+        setupVirtualDeviceCameraManager();
+        try (VirtualCamera camera = createFrontVirtualCamera()) {
+            CameraCharacteristics characteristics =
+                    mCameraManager.getCameraCharacteristics(FRONT_CAMERA_ID);
+            Integer deviceType = characteristics.get(CameraCharacteristics.INFO_DEVICE_TYPE);
+            assertThat(deviceType).isEqualTo(INFO_DEVICE_TYPE_EXTERNAL);
         }
     }
 
@@ -794,7 +763,6 @@ public class VirtualCameraTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_CAMERA_ON_OPEN)
     public void onOpenCamera_called() throws CameraAccessException {
         setupVirtualDeviceCameraManager();
         createFrontVirtualCamera();
@@ -817,7 +785,6 @@ public class VirtualCameraTest {
 
     @Parameters(method = "getAllLensFacingDirections")
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_CAMERA_METADATA)
     public void createVirtualCamera_withCameraCharacteristics_succeeds(int lensFacing)
             throws Exception {
         setupVirtualDeviceCameraManager();
@@ -827,19 +794,17 @@ public class VirtualCameraTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_CAMERA_METADATA)
     public void createVirtualCamera_withPerFrameMetadataEnabled_succeeds() throws Exception {
         setupVirtualDeviceCameraManager();
-        createDefaultCameraWithMetadata(LENS_FACING_BACK, false);
+        createDefaultCameraWithMetadata(false);
 
         verifyConfigureSessionForSupportedFormatSucceeds(BACK_CAMERA_ID);
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_CAMERA_METADATA)
     public void virtualCamera_withPerFrameMetadataEnabled_canSendCaptureResults() throws Exception {
         setupVirtualDeviceCameraManager();
-        createDefaultCameraWithMetadata(LENS_FACING_BACK, true);
+        createDefaultCameraWithMetadata(true);
 
         mCameraManager.openCamera(BACK_CAMERA_ID, mExecutor, mCameraStateCallback);
         verify(mCameraStateCallback, timeout(TIMEOUT_MILLIS))
@@ -874,11 +839,10 @@ public class VirtualCameraTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_CAMERA_METADATA)
     public void virtualCamera_withPerFrameMetadataDisabled_canNotSendCaptureResults()
             throws Exception {
         setupVirtualDeviceCameraManager();
-        createDefaultCameraWithMetadata(LENS_FACING_BACK, false);
+        createDefaultCameraWithMetadata(false);
 
         mCameraManager.openCamera(BACK_CAMERA_ID, mExecutor, mCameraStateCallback);
         verify(mCameraStateCallback, timeout(TIMEOUT_MILLIS)).onOpened(
@@ -902,7 +866,6 @@ public class VirtualCameraTest {
 
     @Parameters(method = "getAllLensFacingDirections")
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_CAMERA_METADATA)
     public void createCharacteristicsVirtualCamera_withSessionParameters_succeeds(int lensFacing)
             throws Exception {
         List<CaptureRequest.Key<?>> availableSessionKeys =
@@ -966,7 +929,6 @@ public class VirtualCameraTest {
 
     @Parameters(method = "getAllLensFacingDirections")
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_CAMERA_METADATA)
     public void createDefaultVirtualCamera_withSessionParameters_succeeds(int lensFacing)
             throws Exception {
         setupVirtualDeviceCameraManager();
@@ -1025,15 +987,288 @@ public class VirtualCameraTest {
         verify(mVirtualCameraCallback, timeout(TIMEOUT_MILLIS)).onStreamClosed(anyInt());
     }
 
-    private VirtualCamera createDefaultCameraWithMetadata(int lensFacing,
-            boolean perFrameMetadata) {
-        VirtualCameraConfig config = new VirtualCameraConfig.Builder("DefaultMetadataCamera")
-                .addStreamConfig(CAMERA_WIDTH, CAMERA_HEIGHT, CAMERA_FORMAT, CAMERA_MAX_FPS)
-                .setVirtualCameraCallback(mExecutor, mVirtualCameraCallback)
-                .setSensorOrientation(SENSOR_ORIENTATION_0)
-                .setLensFacing(lensFacing)
-                .setPerFrameCameraMetadataEnabled(perFrameMetadata)
-                .build();
+    @Parameters(method = "getAllLensFacingDirections")
+    @Test
+    public void createVirtualCamera_withSensorInfo_succeeds(int lensFacing) throws Exception {
+        setupVirtualDeviceCameraManager();
+
+        final Rect activeArraySize = new Rect(0, 0, ACTIVE_SENSOR_WIDTH, ACTIVE_SENSOR_HEIGHT);
+        final Size pixelArraySize = new Size(PIXEL_SENSOR_WIDTH, PIXEL_SENSOR_HEIGHT);
+
+        CameraCharacteristics characteristics =
+                new CameraCharacteristics.Builder(createDefaultCameraCharacteristics(lensFacing))
+                        .set(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE, activeArraySize)
+                        .set(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE, pixelArraySize)
+                        .build();
+
+        createVirtualCameraWithCharacteristics(characteristics);
+
+        CameraCharacteristics retrievedCharacteristics =
+                mCameraManager.getCameraCharacteristics(getCameraIdForLensFacing(lensFacing));
+
+        assertThat(
+                retrievedCharacteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE))
+                .isEqualTo(activeArraySize);
+        assertThat(retrievedCharacteristics.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE))
+                .isEqualTo(pixelArraySize);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_CAMERA_MULTIPLE_INPUT_STREAMS)
+    public void virtualCamera_streamId_matchesCreationOrder() throws Exception {
+        setupVirtualDeviceCameraManager();
+
+        int stream0Width = CAMERA_WIDTH;
+        int stream0Height = CAMERA_HEIGHT;
+        int stream1Width = CAMERA_WIDTH * 2;
+        int stream1Height = CAMERA_HEIGHT * 2;
+        int stream2Width = CAMERA_WIDTH * 3;
+        int stream2Height = CAMERA_HEIGHT * 3;
+
+        VirtualCameraConfig config =
+                new VirtualCameraConfig.Builder("SessionMetadataCamera")
+                        .addStreamConfig(stream0Width, stream0Height, CAMERA_FORMAT, CAMERA_MAX_FPS)
+                        .addStreamConfig(stream1Width, stream1Height, CAMERA_FORMAT, CAMERA_MAX_FPS)
+                        .addStreamConfig(stream2Width, stream2Height, CAMERA_FORMAT, CAMERA_MAX_FPS)
+                        .setConcurrentStreamConfigSupported(true)
+                        .setVirtualCameraCallback(mExecutor, mVirtualCameraCallback)
+                        .setLensFacing(LENS_FACING_FRONT)
+                        .build();
+
+        mVirtualDevice.createVirtualCamera(config);
+        mCameraManager.openCamera(FRONT_CAMERA_ID, mExecutor, mCameraStateCallback);
+        verify(mCameraStateCallback, timeout(TIMEOUT_MILLIS))
+                .onOpened(mCameraDeviceCaptor.capture());
+
+        CameraDevice cameraDevice = mCameraDeviceCaptor.getValue();
+
+        ImageReader reader1 =
+                ImageReader.newInstance(
+                        stream0Width, stream0Height, YUV_420_888, IMAGE_READER_MAX_IMAGES);
+        ImageReader reader2 =
+                ImageReader.newInstance(
+                        stream2Width, stream2Height, YUV_420_888, IMAGE_READER_MAX_IMAGES);
+
+        try {
+            OutputConfiguration outputConfiguration1 =
+                    new OutputConfiguration(reader1.getSurface());
+            OutputConfiguration outputConfiguration2 =
+                    new OutputConfiguration(reader2.getSurface());
+
+            SessionConfiguration sessionConfiguration =
+                    new SessionConfiguration(
+                            SESSION_REGULAR,
+                            List.of(outputConfiguration1, outputConfiguration2),
+                            mExecutor,
+                            mSessionStateCallback);
+
+            cameraDevice.createCaptureSession(sessionConfiguration);
+            ArgumentCaptor<Integer> mStreamIdCaptor = ArgumentCaptor.forClass(Integer.class);
+            verify(mVirtualCameraCallback, timeout(TIMEOUT_MILLIS).times(2))
+                    .onStreamConfigured(
+                            mStreamIdCaptor.capture(),
+                            mSurfaceCaptor.capture(),
+                            mWidthCaptor.capture(),
+                            mHeightCaptor.capture(),
+                            mFormatCaptor.capture());
+
+            verify(mSessionStateCallback, timeout(TIMEOUT_MILLIS))
+                    .onConfigured(mCameraCaptureSessionCaptor.capture());
+
+            assertThat(mStreamIdCaptor.getAllValues()).containsExactly(0, 2);
+            assertThat(mWidthCaptor.getAllValues()).containsExactly(stream0Width, stream2Width);
+            assertThat(mHeightCaptor.getAllValues()).containsExactly(stream0Height, stream2Height);
+
+            CameraCaptureSession session = mCameraCaptureSessionCaptor.getValue();
+            CaptureRequest.Builder captureRequest =
+                    cameraDevice.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
+            captureRequest.addTarget(reader1.getSurface());
+            captureRequest.addTarget(reader2.getSurface());
+
+            session.captureSingleRequest(
+                    captureRequest.build(),
+                    mExecutor,
+                    mock(CameraCaptureSession.CaptureCallback.class));
+
+            verify(mVirtualCameraCallback, timeout(TIMEOUT_MILLIS))
+                    .onProcessCaptureRequest(eq(0), Mockito.anyLong());
+            verify(mVirtualCameraCallback, timeout(TIMEOUT_MILLIS))
+                    .onProcessCaptureRequest(eq(2), Mockito.anyLong());
+
+        } finally {
+            reader1.close();
+            reader2.close();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_CAMERA_CLOSE_SESSION)
+    public void virtualCamera_closeSession_closesCurrentSession() throws Exception {
+        setupVirtualDeviceCameraManager();
+        VirtualCamera virtualCamera = createFrontVirtualCamera();
+
+        verify(mMockVdContextCameraAvailabilityCallback, timeout(TIMEOUT_MILLIS))
+                .onCameraAvailable(FRONT_CAMERA_ID);
+
+        mCameraManager.openCamera(FRONT_CAMERA_ID, mExecutor, mCameraStateCallback);
+        verify(mCameraStateCallback, timeout(TIMEOUT_MILLIS))
+                .onOpened(mCameraDeviceCaptor.capture());
+        verify(mVirtualCameraCallback, timeout(TIMEOUT_MILLIS)).onOpenCamera();
+        CameraDevice cameraDevice = mCameraDeviceCaptor.getValue();
+
+        try (ImageReader reader = createImageReader(YUV_420_888)) {
+            cameraDevice.createCaptureSession(createSessionConfig(reader));
+            verify(mVirtualCameraCallback, timeout(TIMEOUT_MILLIS))
+                    .onConfigureSession(any(VirtualCameraSessionConfig.class), any());
+
+            ArgumentCaptor<Integer> streamIdCaptor = ArgumentCaptor.forClass(Integer.class);
+            verify(mVirtualCameraCallback, timeout(TIMEOUT_MILLIS))
+                    .onStreamConfigured(
+                            streamIdCaptor.capture(),
+                            any(Surface.class),
+                            anyInt(),
+                            anyInt(),
+                            anyInt());
+            int streamId = streamIdCaptor.getValue();
+            verify(mSessionStateCallback, timeout(TIMEOUT_MILLIS))
+                    .onConfigured(mCameraCaptureSessionCaptor.capture());
+
+            virtualCamera.closeSessionOnError();
+
+            // Verify client gets camera device error callbacks
+            verify(mCameraStateCallback, timeout(TIMEOUT_MILLIS))
+                    .onError(eq(cameraDevice), anyInt());
+
+            // Verify virtual camera owner gets stream closed callback
+            verify(mVirtualCameraCallback, timeout(TIMEOUT_MILLIS)).onStreamClosed(eq(streamId));
+
+            // Verify that the camera device is still available in the cameras list
+            verify(mCameraStateCallback, never()).onDisconnected(eq(cameraDevice));
+            assertThat(mCameraManager.getCameraIdList()).asList().contains(FRONT_CAMERA_ID);
+
+            // Simulates client closing the camera device after receiving error notification
+            cameraDevice.close();
+
+            // Wait a moment to ensure background close processing runs through completely
+            verify(mCameraStateCallback, timeout(TIMEOUT_MILLIS)).onClosed(eq(cameraDevice));
+
+            // Verify the stream close callback is NOT triggered a second time
+            verifyNoMoreInteractions(mVirtualCameraCallback);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_CAMERA_CLOSE_SESSION)
+    public void virtualCamera_closeSession_noActiveSession_doesNotThrow() throws Exception {
+        setupVirtualDeviceCameraManager();
+        VirtualCamera virtualCamera = createFrontVirtualCamera();
+
+        virtualCamera.closeSessionOnError();
+
+        mCameraManager.openCamera(FRONT_CAMERA_ID, mExecutor, mCameraStateCallback);
+        verify(mCameraStateCallback, timeout(TIMEOUT_MILLIS)).onOpened(any());
+    }
+
+    @Test
+    @RequiresFlagsEnabled({
+        Flags.FLAG_VIRTUAL_CAMERA_CLOSE_SESSION,
+        Flags.FLAG_CAMERA_MULTIPLE_INPUT_STREAMS,
+    })
+    public void virtualCamera_closeSession_closesCurrentSession_multiStream() throws Exception {
+        setupVirtualDeviceCameraManager();
+
+        int stream0Width = CAMERA_WIDTH;
+        int stream0Height = CAMERA_HEIGHT;
+        int stream2Width = CAMERA_WIDTH * 3;
+        int stream2Height = CAMERA_HEIGHT * 3;
+
+        VirtualCameraConfig config =
+                new VirtualCameraConfig.Builder("MultiStreamCloseSessionCamera")
+                        .addStreamConfig(stream0Width, stream0Height, CAMERA_FORMAT, CAMERA_MAX_FPS)
+                        .addStreamConfig(
+                                CAMERA_WIDTH * 2, CAMERA_HEIGHT * 2, CAMERA_FORMAT, CAMERA_MAX_FPS)
+                        .addStreamConfig(stream2Width, stream2Height, CAMERA_FORMAT, CAMERA_MAX_FPS)
+                        .setConcurrentStreamConfigSupported(true)
+                        .setVirtualCameraCallback(mExecutor, mVirtualCameraCallback)
+                        .setLensFacing(LENS_FACING_FRONT)
+                        .build();
+
+        VirtualCamera virtualCamera = mVirtualDevice.createVirtualCamera(config);
+        mCameraManager.openCamera(FRONT_CAMERA_ID, mExecutor, mCameraStateCallback);
+        verify(mCameraStateCallback, timeout(TIMEOUT_MILLIS))
+                .onOpened(mCameraDeviceCaptor.capture());
+        verify(mVirtualCameraCallback, timeout(TIMEOUT_MILLIS)).onOpenCamera();
+        CameraDevice cameraDevice = mCameraDeviceCaptor.getValue();
+
+        try (ImageReader reader1 =
+                        ImageReader.newInstance(
+                                stream0Width,
+                                stream0Height,
+                                CAMERA_FORMAT,
+                                IMAGE_READER_MAX_IMAGES);
+                ImageReader reader2 =
+                        ImageReader.newInstance(
+                                stream2Width,
+                                stream2Height,
+                                CAMERA_FORMAT,
+                                IMAGE_READER_MAX_IMAGES)) {
+
+            SessionConfiguration sessionConfiguration =
+                    new SessionConfiguration(
+                            SESSION_REGULAR,
+                            List.of(
+                                    new OutputConfiguration(reader1.getSurface()),
+                                    new OutputConfiguration(reader2.getSurface())),
+                            mExecutor,
+                            mSessionStateCallback);
+
+            cameraDevice.createCaptureSession(sessionConfiguration);
+            verify(mVirtualCameraCallback, timeout(TIMEOUT_MILLIS))
+                    .onConfigureSession(any(VirtualCameraSessionConfig.class), any());
+
+            ArgumentCaptor<Integer> streamIdCaptor = ArgumentCaptor.forClass(Integer.class);
+            verify(mVirtualCameraCallback, timeout(TIMEOUT_MILLIS).times(2))
+                    .onStreamConfigured(
+                            streamIdCaptor.capture(),
+                            any(Surface.class),
+                            anyInt(),
+                            anyInt(),
+                            anyInt());
+            List<Integer> streamIds = streamIdCaptor.getAllValues();
+
+            verify(mSessionStateCallback, timeout(TIMEOUT_MILLIS))
+                    .onConfigured(mCameraCaptureSessionCaptor.capture());
+
+            virtualCamera.closeSessionOnError();
+
+            // Verify client gets camera device error callbacks
+            verify(mCameraStateCallback, timeout(TIMEOUT_MILLIS))
+                    .onError(eq(cameraDevice), anyInt());
+
+            // Verify virtual camera owner gets stream closed callback for all configured streams
+            for (int streamId : streamIds) {
+                verify(mVirtualCameraCallback, timeout(TIMEOUT_MILLIS))
+                        .onStreamClosed(eq(streamId));
+            }
+
+            // Simulates client closing the camera device after receiving error notification
+            cameraDevice.close();
+            verify(mCameraStateCallback, timeout(TIMEOUT_MILLIS)).onClosed(eq(cameraDevice));
+
+            // Verify the stream close callbacks are NOT triggered a second time
+            verifyNoMoreInteractions(mVirtualCameraCallback);
+        }
+    }
+
+    private VirtualCamera createDefaultCameraWithMetadata(boolean perFrameMetadata) {
+        VirtualCameraConfig config =
+                new VirtualCameraConfig.Builder("DefaultMetadataCamera")
+                        .addStreamConfig(CAMERA_WIDTH, CAMERA_HEIGHT, CAMERA_FORMAT, CAMERA_MAX_FPS)
+                        .setVirtualCameraCallback(mExecutor, mVirtualCameraCallback)
+                        .setSensorOrientation(SENSOR_ORIENTATION_0)
+                        .setLensFacing(LENS_FACING_BACK)
+                        .setPerFrameCameraMetadataEnabled(perFrameMetadata)
+                        .build();
 
         return mVirtualDevice.createVirtualCamera(config);
     }
@@ -1071,6 +1306,47 @@ public class VirtualCameraTest {
 
     private void setupDefaultDeviceCameraManager() {
         setupCameraManagerForDeviceId(DEVICE_ID_DEFAULT);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_CAMERA_NOTIFY_ERROR)
+    public void virtualCamera_captureResponse_notifyError_triggersOnCaptureFailed()
+            throws Exception {
+        setupVirtualDeviceCameraManager();
+        VirtualCamera virtualCamera = createDefaultCameraWithMetadata(true);
+
+        mCameraManager.openCamera(BACK_CAMERA_ID, mExecutor, mCameraStateCallback);
+        verify(mCameraStateCallback, timeout(TIMEOUT_MILLIS))
+                .onOpened(mCameraDeviceCaptor.capture());
+        CameraDevice cameraDevice = mCameraDeviceCaptor.getValue();
+
+        try (ImageReader reader = createImageReader(YUV_420_888)) {
+            cameraDevice.createCaptureSession(createSessionConfig(reader));
+
+            verify(mSessionStateCallback, timeout(TIMEOUT_MILLIS))
+                    .onConfigured(mCameraCaptureSessionCaptor.capture());
+            CameraCaptureSession cameraCaptureSession = mCameraCaptureSessionCaptor.getValue();
+
+            CameraCaptureSession.CaptureCallback mockCaptureCallback =
+                    mock(CameraCaptureSession.CaptureCallback.class);
+
+            CaptureRequest.Builder requestBuilder =
+                    cameraDevice.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
+            requestBuilder.addTarget(reader.getSurface());
+
+            cameraCaptureSession.captureSingleRequest(
+                    requestBuilder.build(), mExecutor, mockCaptureCallback);
+
+            verify(mVirtualCameraCallback, timeout(TIMEOUT_MILLIS))
+                    .onProcessCaptureRequest(
+                            mStreamIdCaptor.capture(), mFrameIdCaptor.capture(), any());
+
+            virtualCamera.notifyRequestError(mFrameIdCaptor.getValue());
+
+            verify(mockCaptureCallback, timeout(TIMEOUT_MILLIS))
+                    .onCaptureFailed(eq(cameraCaptureSession), any(CaptureRequest.class), any());
+        }
+        cameraDevice.close();
     }
 
     private void setupVirtualDeviceCameraManager() {
@@ -1182,6 +1458,9 @@ public class VirtualCameraTest {
         } else if (lensFacing == LENS_FACING_FRONT) {
             cameraId = FRONT_CAMERA_ID;
         } else {
+            // Wait for the external virtual camera to be available in the CameraManager.
+            verify(mMockVdContextCameraAvailabilityCallback, timeout(TIMEOUT_MILLIS))
+                    .onCameraAvailable(anyString());
             // get the mapped cameraId from the list of cameras in the CameraManager
             // there should be only one
             cameraId = mCameraManager.getCameraIdList()[0];
@@ -1207,12 +1486,7 @@ public class VirtualCameraTest {
 
     @SuppressWarnings("unused") // Parameter for parametrized tests
     private static List<Integer> getAllLensFacingDirections() {
-        List<Integer> lensFacingDirections = new ArrayList<>(
-                List.of(LENS_FACING_BACK, LENS_FACING_FRONT));
-        if (Flags.externalVirtualCameras()) {
-            lensFacingDirections.add(LENS_FACING_EXTERNAL);
-        }
-        return lensFacingDirections;
+        return List.of(LENS_FACING_BACK, LENS_FACING_FRONT, LENS_FACING_EXTERNAL);
     }
 
     @SuppressWarnings("unused") // Parameter for parametrized tests

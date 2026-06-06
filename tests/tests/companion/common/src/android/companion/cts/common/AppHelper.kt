@@ -17,6 +17,7 @@
 package android.companion.cts.common
 
 import android.app.Instrumentation
+import android.companion.Flags
 import android.net.MacAddress
 
 /** Utility class for interacting with applications via Shell */
@@ -26,19 +27,71 @@ class AppHelper(
     val packageName: String,
     private val apkPath: String? = null
 ) {
-    fun associate(macAddress: MacAddress, role: String = "") =
-            runShellCommand("cmd companiondevice associate $userId $packageName $macAddress $role")
+    fun associate(
+        macAddress: MacAddress,
+        role: String? = null,
+        permissions: String? = null,
+        isRemoteAiAgentSupported: Boolean = false
+    ) {
+        var cmd = ""
+        if (Flags.cmdOptions()) {
+            cmd =
+                "cmd companiondevice associate $userId $packageName --mac-address $macAddress"
+            if (role != null) {
+                cmd += " --profile $role"
+            }
+            if (permissions != null) {
+                cmd += " --extra-permissions $permissions"
+            }
+            if (isRemoteAiAgentSupported) {
+                cmd += " --ai-agent $isRemoteAiAgentSupported"
+            }
+        } else {
+            cmd = "cmd companiondevice associate $userId $packageName $macAddress $role false"
+            if (permissions != null) {
+                cmd += " --extra-permissions $permissions"
+            }
+            if (isRemoteAiAgentSupported) {
+                cmd += " --ai-agent $isRemoteAiAgentSupported"
+            }
+        }
+        runShellCommand(cmd)
+    }
 
-    fun associateSelfManaged(macAddress: MacAddress, role: String) =
+    fun associateSelfManaged(
+        role: String? = null
+    ) {
+        if (Flags.cmdOptions()) {
+            var cmd = "cmd companiondevice associate $userId $packageName --self-managed true"
+            if (role != null) {
+                cmd += " --profile $role"
+            }
+            runShellCommand(cmd)
+        } else {
             runShellCommand(
-                "cmd companiondevice associate $userId $packageName $macAddress $role true"
+                "cmd companiondevice associate $userId $packageName 00:11:22:AA:BB:CC $role true"
             )
+        }
+    }
 
-    fun disassociate(macAddress: MacAddress) =
+    fun disassociate(macAddress: MacAddress) {
+        if (Flags.cmdOptions()) {
+            runShellCommand(
+                "cmd companiondevice disassociate $userId $packageName --mac-address $macAddress"
+            )
+        } else {
             runShellCommand("cmd companiondevice disassociate $userId $packageName $macAddress")
+        }
+    }
 
     fun disassociateAll() =
             runShellCommand("cmd companiondevice disassociate-all $userId $packageName")
+
+    fun setLocalMetadata(feature: String, key: String, value: String) =
+            runShellCommand("cmd companiondevice set-local-metadata $userId $feature $key $value")
+
+    fun clearLocalMetadata() =
+            runShellCommand("cmd companiondevice clear-local-metadata $userId")
 
     fun isInstalled(): Boolean =
             runShellCommand("pm list packages --user $userId $packageName").isNotBlank()

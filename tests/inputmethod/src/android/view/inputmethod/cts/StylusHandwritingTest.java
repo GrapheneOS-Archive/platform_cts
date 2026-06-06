@@ -16,6 +16,7 @@
 
 package android.view.inputmethod.cts;
 
+import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
 import static android.provider.Settings.Secure.STYLUS_HANDWRITING_DEFAULT_VALUE;
 import static android.provider.Settings.Secure.STYLUS_HANDWRITING_ENABLED;
 import static android.view.inputmethod.ConnectionlessHandwritingCallback.CONNECTIONLESS_HANDWRITING_ERROR_NO_TEXT_RECOGNIZED;
@@ -34,10 +35,8 @@ import static com.android.cts.mockime.ImeEventStreamTestUtils.expectEvent;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.notExpectEvent;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.withDescription;
 import static com.android.input.flags.Flags.FLAG_DEVICE_ASSOCIATIONS;
-import static com.android.text.flags.Flags.FLAG_HANDWRITING_END_OF_LINE_TAP;
 import static com.android.text.flags.Flags.FLAG_HANDWRITING_TRACK_DISABLED;
 import static com.android.text.flags.Flags.FLAG_HANDWRITING_UNSUPPORTED_MESSAGE;
-import static com.android.text.flags.Flags.FLAG_HANDWRITING_UNSUPPORTED_SHOW_SOFT_INPUT_FIX;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -51,7 +50,9 @@ import static org.mockito.Mockito.mock;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.ActivityOptions;
 import android.app.Instrumentation;
+import android.app.WindowConfiguration;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -61,8 +62,7 @@ import android.graphics.Region;
 import android.hardware.input.InputManager;
 import android.inputmethodservice.InputMethodService;
 import android.os.Process;
-import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.AppModeSdkSandbox;
+import android.os.SystemClock;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -99,10 +99,12 @@ import androidx.annotation.Nullable;
 import androidx.test.filters.FlakyTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.bedstead.harrier.DeviceState;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CommonTestUtils;
 import com.android.compatibility.common.util.GestureNavSwitchHelper;
 import com.android.compatibility.common.util.PollingCheck;
+import com.android.compatibility.common.util.SettingsStateChangerRule;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.cts.input.DebugInputRule;
 import com.android.cts.input.UinputStylus;
@@ -116,6 +118,8 @@ import com.android.cts.mockime.MockImeSession;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.ClassRule;
+import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 
@@ -125,14 +129,26 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 
 /**
  * IMF and end-to-end Stylus handwriting tests.
  */
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 public class StylusHandwritingTest extends EndToEndImeTestBase {
+
+    @ClassRule
+    @Rule
+    public static final DeviceState sDeviceState = new DeviceState();
+
+    @Rule
+    public final SettingsStateChangerRule mLongPressTimeoutRule =
+            new SettingsStateChangerRule(
+                    InstrumentationRegistry.getInstrumentation().getTargetContext(),
+                    Settings.Secure.LONG_PRESS_TIMEOUT,
+                    "5000");
+
     private static final long TIMEOUT_IN_SECONDS = 5;
     private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(TIMEOUT_IN_SECONDS);
     private static final long TIMEOUT_6_S = TimeUnit.SECONDS.toMillis(6);
@@ -185,6 +201,13 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
 
     @After
     public void tearDown() {
+        // mContext may not be initialized if an early setup method skipped the test.
+        if (mContext != null) {
+            final InputMethodManager imm = mContext.getSystemService(InputMethodManager.class);
+            SystemUtil.runWithShellPermissionIdentity(
+                    () -> imm.setStylusWindowIdleTimeoutForTest(0));
+        }
+
         MockTestActivityUtil.forceStopPackage();
         if (mShouldRestoreInitialHwState) {
             mShouldRestoreInitialHwState = false;
@@ -603,7 +626,6 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
         }
     }
 
-    @FlakyTest(bugId = 210039666)
     @Test
     /**
      * Inject Stylus events on top of focused editor and verify Handwriting is started and InkWindow
@@ -637,7 +659,6 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
      * Inject stylus tap on a focused non-empty EditText and verify that handwriting is started.
      */
     @Test
-    @RequiresFlagsEnabled(FLAG_HANDWRITING_END_OF_LINE_TAP)
     public void testHandwriting_endOfLineTap() throws Exception {
         try (MockImeSession imeSession = MockImeSession.create(
                 InstrumentationRegistry.getInstrumentation().getContext(),
@@ -647,8 +668,10 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
 
             final String marker = getTestMarker(FOCUSED_EDIT_TEXT_TAG);
             final EditText editText = launchTestActivity(marker);
-            editText.setText("a");
-            editText.setSelection(1);
+            editText.post(() -> {
+                editText.setText("a");
+                editText.setSelection(1);
+            });
 
             expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
             notExpectEvent(stream, editorMatcher("onStartInputView", marker), NOT_EXPECT_TIMEOUT);
@@ -732,90 +755,78 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
     }
 
     /**
-     * Inject Stylus events on top of focused editor and verify Handwriting is started and then
-     * inject events on navbar to swipe to home and make sure motionEvents are consumed by
-     * Handwriting window.
+     * Initiate handwriting, then perform a navigation gesture with a stylus and ensure the motion
+     * events are consumed by the handwriting window instead of triggering the gesture.
      */
     @Test
-    public void testStylusSession_stylusWouldNotTriggerNavbarGestures() throws Exception {
-        assumeTrue(sGestureNavRule.isGestureMode());
-        final InputMethodManager imm = mContext.getSystemService(InputMethodManager.class);
-        try (MockImeSession imeSession = MockImeSession.create(
-                InstrumentationRegistry.getInstrumentation().getContext(),
-                InstrumentationRegistry.getInstrumentation().getUiAutomation(),
-                new ImeSettings.Builder())) {
-            final ImeEventStream stream = imeSession.openEventStream();
-
-            final String marker = getTestMarker(FOCUSED_EDIT_TEXT_TAG);
-            final EditText editText = launchTestActivity(marker);
-
-            addVirtualStylusIdForTestSession();
-            SystemUtil.runWithShellPermissionIdentity(() ->
-                    imm.setStylusWindowIdleTimeoutForTest(TIMEOUT * 2));
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
-            notExpectEvent(
-                    stream,
-                    editorMatcher("onStartInputView", marker),
-                    NOT_EXPECT_TIMEOUT);
-
-            addVirtualStylusIdForTestSession();
-
-            injectStylusEventToEditorAndVerify(editText, stream, imeSession, marker,
-                    true /* verifyHandwritingStart */,
-                    false /* verifyHandwritingWindowShown */,
-                    false /* verifyHandwritingWindowNotShown */);
-
-            // Inject stylus swipe up on navbar.
-            TestUtils.injectNavBarToHomeGestureEvents(
-                    ((Activity) editText.getContext()), MotionEvent.TOOL_TYPE_STYLUS);
-
-            // Handwriting is finished if navigation gesture is executed.
-            // Make sure handwriting isn't finished.
-            notExpectEvent(stream, editorMatcher("onFinishStylusHandwriting", marker), TIMEOUT);
-        }
+    public void testStylusSession_stylusDoesNotTriggerNavigationGesture() throws Exception {
+        testStylusSession_performNavigationGesture(/* performGestureWithStylus= */ true);
     }
 
     /**
-     * Inject Stylus events on top of focused editor and verify Handwriting is started and then
-     * inject finger touch events on navbar to swipe to home and make sure user can swipe to home.
+     * Initiate handwriting, then perform a navigation gesture with a finger and ensure it is
+     * triggered.
      */
     @Test
-    public void testStylusSession_fingerTriggersNavbarGestures() throws Exception {
-        assumeTrue(sGestureNavRule.isGestureMode());
+    public void testStylusSession_fingerTriggersNavigationGesture() throws Exception {
+        testStylusSession_performNavigationGesture(/* performGestureWithStylus= */ false);
+    }
 
-        try (MockImeSession imeSession = MockImeSession.create(
-                InstrumentationRegistry.getInstrumentation().getContext(),
-                InstrumentationRegistry.getInstrumentation().getUiAutomation(),
-                new ImeSettings.Builder())) {
+    private void testStylusSession_performNavigationGesture(boolean performGestureWithStylus)
+            throws Exception {
+        assumeTrue(sGestureNavRule.isGestureMode());
+        final InputMethodManager imm = mContext.getSystemService(InputMethodManager.class);
+        try (MockImeSession imeSession =
+                MockImeSession.create(
+                        InstrumentationRegistry.getInstrumentation().getContext(),
+                        InstrumentationRegistry.getInstrumentation().getUiAutomation(),
+                        new ImeSettings.Builder())) {
             final ImeEventStream stream = imeSession.openEventStream();
 
             final String marker = getTestMarker(FOCUSED_EDIT_TEXT_TAG);
             final EditText editText = launchTestActivity(marker);
 
             expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
-            notExpectEvent(
-                    stream,
-                    editorMatcher("onStartInputView", marker),
-                    NOT_EXPECT_TIMEOUT);
+            notExpectEvent(stream, editorMatcher("onStartInputView", marker), NOT_EXPECT_TIMEOUT);
 
             addVirtualStylusIdForTestSession();
-            injectStylusEventToEditorAndVerify(editText, stream, imeSession, marker,
+            SystemUtil.runWithShellPermissionIdentity(
+                    () -> imm.setStylusWindowIdleTimeoutForTest(TIMEOUT * 10));
+
+            // Initiate handwriting
+            injectStylusEventToEditorAndVerify(
+                    editText,
+                    stream,
+                    imeSession,
+                    marker,
                     true /* verifyHandwritingStart */,
                     false /* verifyHandwritingWindowShown */,
                     false /* verifyHandwritingWindowNotShown */);
 
-            // Inject finger swipe up on navbar.
-            TestUtils.injectNavBarToHomeGestureEvents(
-                    ((Activity) editText.getContext()), MotionEvent.TOOL_TYPE_FINGER);
+            AtomicInteger onBackInvokedCallbackCounter = new AtomicInteger(0);
+            editText.findOnBackInvokedDispatcher()
+                    .registerOnBackInvokedCallback(
+                            Integer.MAX_VALUE,
+                            () -> onBackInvokedCallbackCounter.getAndIncrement());
 
-            // Handwriting is finished if navigation gesture is executed.
-            // Make sure handwriting is finished to ensure swipe to home works.
-            expectEvent(
-                    stream,
-                    editorMatcher("onFinishStylusHandwriting", marker),
-                    // BlastSyncEngine has a 5s timeout when launcher fails to sync its
-                    // transaction, exceeding it avoids flakes when that happens.
-                    TIMEOUT_6_S);
+            // Inject back gesture
+            TestUtils.injectBackGestureEvents(
+                    ((Activity) editText.getContext()), performGestureWithStylus);
+
+            // Verify that the OnBackInvokedCallback is invoked if and only if the back gesture was
+            // performed on a touch screen with a finger.
+            if (performGestureWithStylus) {
+                SystemClock.sleep(NOT_EXPECT_TIMEOUT);
+                assertEquals(
+                        "OnBackInvokedCallback should not be invoked",
+                        0,
+                        onBackInvokedCallbackCounter.get());
+            } else {
+                TestUtils.waitOnMainUntil(
+                        () -> onBackInvokedCallbackCounter.get() == 1,
+                        TIMEOUT,
+                        "OnBackInvokedCallback should be invoked");
+            }
         }
     }
 
@@ -1067,8 +1078,7 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
      * started.
      */
     @Test
-    @RequiresFlagsEnabled({FLAG_HANDWRITING_UNSUPPORTED_MESSAGE,
-            FLAG_HANDWRITING_UNSUPPORTED_SHOW_SOFT_INPUT_FIX})
+    @RequiresFlagsEnabled(FLAG_HANDWRITING_UNSUPPORTED_MESSAGE)
     public void testHandwriting_unfocusedEditText_password_showSoftInputOnFocusFalse()
             throws Exception {
         try (MockImeSession imeSession = MockImeSession.create(
@@ -1408,7 +1418,6 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
      * {@link InputMethodService#onUpdateEditorToolType(int)} lifecycle method.
      */
     @Test
-    @FlakyTest
     @RequiresFlagsEnabled(FLAG_DEVICE_ASSOCIATIONS)
     public void testOnViewClicked_withStylusTap() throws Exception {
         try (MockImeSession imeSession = MockImeSession.create(
@@ -1466,7 +1475,6 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
      * {@link InputMethodService#onUpdateEditorToolType(int)} lifecycle method.
      */
     @Test
-    @FlakyTest
     @RequiresFlagsEnabled(FLAG_DEVICE_ASSOCIATIONS)
     public void testOnViewClicked_withFingerTap() throws Exception {
         try (MockImeSession imeSession = MockImeSession.create(
@@ -2063,7 +2071,6 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
      * started.
      * TODO(b/210039666): support instant apps for this test.
      */
-    @AppModeFull(reason = "Launching external activity from this test is not yet supported.")
     @ApiTest(apis = {
             "android.view.inputmethod.InputMethodManager#acceptStylusHandwritingDelegation",
             "android.view.inputmethod.InputMethodManager#acceptStylusHandwritingDelegationAsync",
@@ -2083,7 +2090,6 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
      * set.
      * TODO(b/210039666): support instant apps for this test.
      */
-    @AppModeFull(reason = "Launching external activity from this test is not yet supported.")
     @ApiTest(apis = {
             "android.view.inputmethod.InputMethodManager#acceptStylusHandwritingDelegation",
             "android.view.inputmethod.InputMethodManager#acceptStylusHandwritingDelegationAsync",
@@ -2166,6 +2172,7 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
      * TODO(b/210039666): Support instant apps for this test.
      */
     @Test
+    @Ignore("b/487213818")
     @ApiTest(apis = {
             "android.view.inputmethod.InputMethodManager#acceptStylusHandwritingDelegation",
             "android.view.inputmethod.InputMethodManager#acceptStylusHandwritingDelegationAsync",
@@ -2176,7 +2183,6 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
             "android.view.View#setHandwritingDelegatorCallback",
             "android.view.View#setIsHandwritingDelegate"})
     @RequiresFlagsEnabled(FLAG_HOME_SCREEN_HANDWRITING_DELEGATOR)
-    @AppModeFull(reason = "Launching external activity from this test is not yet supported.")
     public void testHandwriting_delegateFromHomePackage() throws Exception {
         testHandwriting_delegateFromHomePackage(/* setHomeDelegatorAllowed= */ true);
     }
@@ -2198,7 +2204,6 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
             "android.view.View#setHandwritingDelegatorCallback",
             "android.view.View#setIsHandwritingDelegate"})
     @RequiresFlagsEnabled(FLAG_HOME_SCREEN_HANDWRITING_DELEGATOR)
-    @AppModeFull(reason = "Launching external activity from this test is not yet supported.")
     public void testHandwriting_delegateFromHomePackage_fail() throws Exception {
         testHandwriting_delegateFromHomePackage(/* setHomeDelegatorAllowed= */ false);
     }
@@ -2321,6 +2326,9 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
 
                 imeSession.callFinishConnectionlessStylusHandwriting("abc");
 
+                // Wait for the callback to be invoked.
+                callback.await(TIMEOUT, TimeUnit.MILLISECONDS);
+
                 verifyOnFinishStylusHandwriting(stream, null /* marker */);
                 assertThat(callback.mResultText).isEqualTo("abc");
                 assertThat(callback.mErrorCode).isEqualTo(-1);
@@ -2371,6 +2379,10 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
                 imeSession.callFinishConnectionlessStylusHandwriting("");
 
                 verifyOnFinishStylusHandwriting(stream, null /* marker */);
+
+                // Wait for the callback to be invoked.
+                callback.await(TIMEOUT, TimeUnit.MILLISECONDS);
+
                 assertThat(callback.mResultText).isNull();
                 assertThat(callback.mErrorCode)
                         .isEqualTo(CONNECTIONLESS_HANDWRITING_ERROR_NO_TEXT_RECOGNIZED);
@@ -2419,6 +2431,10 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
                         eventMatcher("onStartConnectionlessStylusHandwriting"),
                         TIMEOUT);
                 verifyStylusHandwritingWindowIsNotShown(stream, imeSession);
+
+                // Wait for the callback to be invoked.
+                callback.await(TIMEOUT, TimeUnit.MILLISECONDS);
+
                 assertThat(callback.mResultText).isNull();
                 assertThat(callback.mErrorCode)
                         .isEqualTo(CONNECTIONLESS_HANDWRITING_ERROR_UNSUPPORTED);
@@ -2654,8 +2670,11 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
                     stream, imeSession.callHasStylusHandwritingWindow(), TIMEOUT_1_S)
                     .getReturnBooleanValue());
             // Verify handwriting window is eventually removed (within timeout).
+            // The test waits an additional second on top of the timeout specified in the
+            // |setStylusWindowIdleTimeoutForTest| call to leave some buffer so that the test is
+            // more stable.
             CommonTestUtils.waitUntil("Stylus handwriting window should be removed",
-                    TIMEOUT_IN_SECONDS,
+                    TIMEOUT_IN_SECONDS + 1,
                     () -> !expectCommand(
                             stream, imeSession.callHasStylusHandwritingWindow(), TIMEOUT)
                             .getReturnBooleanValue());
@@ -2732,16 +2751,19 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
             final String secondaryMarker = getTestMarker(SECOND_EDIT_TEXT_TAG);
 
             // Launch an editor activity to be on the split primary task.
-            final TestActivity splitPrimaryActivity = TestActivity.startSync(activity -> {
-                final LinearLayout layout = new LinearLayout(activity);
-                layout.setOrientation(LinearLayout.VERTICAL);
-                final EditText editText = new EditText(activity);
-                layout.addView(editText);
-                editText.setHint("focused editText");
-                editText.setPrivateImeOptions(primaryMarker);
-                editText.requestFocus();
-                return layout;
-            });
+            final TestActivity splitPrimaryActivity = new TestActivity.Starter()
+                    .asNewTask()
+                    .withWindowingMode(WINDOWING_MODE_FULLSCREEN)
+                    .startSync(activity -> {
+                        final LinearLayout layout = new LinearLayout(activity);
+                        layout.setOrientation(LinearLayout.VERTICAL);
+                        final EditText editText = new EditText(activity);
+                        layout.addView(editText);
+                        editText.setHint("focused editText");
+                        editText.setPrivateImeOptions(primaryMarker);
+                        editText.requestFocus();
+                        return layout;
+                    }, TestActivity.class);
             expectEvent(stream, editorMatcher("onStartInput", primaryMarker), TIMEOUT);
             notExpectEvent(stream, editorMatcher("onStartInputView", primaryMarker),
                     NOT_EXPECT_TIMEOUT);
@@ -2805,16 +2827,19 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
 
             // Launch an editor activity to be on the split primary task.
             final AtomicReference<EditText> editTextPrimaryRef = new AtomicReference<>();
-            final TestActivity splitPrimaryActivity = TestActivity.startSync(activity -> {
-                final LinearLayout layout = new LinearLayout(activity);
-                layout.setOrientation(LinearLayout.VERTICAL);
-                final EditText editText = new EditText(activity);
-                layout.addView(editText);
-                editTextPrimaryRef.set(editText);
-                editText.setHint("focused editText");
-                editText.setPrivateImeOptions(primaryMarker);
-                return layout;
-            });
+            final TestActivity splitPrimaryActivity = new TestActivity.Starter()
+                    .asNewTask()
+                    .withWindowingMode(WINDOWING_MODE_FULLSCREEN)
+                    .startSync(activity -> {
+                        final LinearLayout layout = new LinearLayout(activity);
+                        layout.setOrientation(LinearLayout.VERTICAL);
+                        final EditText editText = new EditText(activity);
+                        layout.addView(editText);
+                        editTextPrimaryRef.set(editText);
+                        editText.setHint("focused editText");
+                        editText.setPrivateImeOptions(primaryMarker);
+                        return layout;
+                    }, TestActivity.class);
             notExpectEvent(stream,
                     editorMatcher("onStartInput", primaryMarker), NOT_EXPECT_TIMEOUT);
             notExpectEvent(stream,
@@ -2911,6 +2936,9 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
             verifyOnFinishStylusHandwriting(stream, marker);
 
             // Verify handwriting window is removed after stylus handwriting idle-timeout.
+            // The test waits an additional second on top of the timeout specified in the
+            // |setStylusWindowIdleTimeoutForTest| call to leave some buffer so that the test is
+            // more stable.
             TestUtils.waitOnMainUntil(() -> {
                 try {
                     // wait until callHasStylusHandwritingWindow returns false
@@ -2921,11 +2949,7 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
                 }
                 // handwriting window is still around.
                 return true;
-            }, TIMEOUT);
-
-            // reset idle-timeout
-            SystemUtil.runWithShellPermissionIdentity(() ->
-                    imm.setStylusWindowIdleTimeoutForTest(0));
+            }, TIMEOUT + TIMEOUT_1_S);
         }
     }
 
@@ -2977,10 +3001,6 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
             assertTrue(expectCommand(
                     stream, imeSession.callHasStylusHandwritingWindow(), TIMEOUT_1_S)
                     .getReturnBooleanValue());
-
-            // Reset idle-timeout
-            SystemUtil.runWithShellPermissionIdentity(() ->
-                    imm.setStylusWindowIdleTimeoutForTest(0));
         }
     }
 
@@ -3356,34 +3376,49 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
     private View launchTestActivityInExternalPackage(
             @NonNull final String editTextMarker, final boolean setAllowedDelegatorPackage) {
         final AtomicReference<View> delegateViewRef = new AtomicReference<>();
-        TestActivity.startSync(activity -> {
-            final LinearLayout layout = new LinearLayout(activity);
-            layout.setOrientation(LinearLayout.VERTICAL);
+        TestActivity.startSync(
+                activity -> {
+                    final LinearLayout layout = new LinearLayout(activity);
+                    layout.setOrientation(LinearLayout.VERTICAL);
 
-            final View delegatorView = new View(activity);
-            delegateViewRef.set(delegatorView);
-            delegatorView.setBackgroundColor(Color.GREEN);
+                    final View delegatorView = new View(activity);
+                    delegateViewRef.set(delegatorView);
+                    delegatorView.setBackgroundColor(Color.GREEN);
 
-            delegatorView.setHandwritingDelegatorCallback(()-> {
-                // launch activity in a different package.
-                Intent intent = new Intent(Intent.ACTION_MAIN);
-                intent.setComponent(new ComponentName(
-                        "android.view.inputmethod.ctstestapp",
-                        "android.view.inputmethod.ctstestapp.MainActivity"));
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                intent.putExtra(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, editTextMarker);
-                intent.putExtra(MockTestActivityUtil.EXTRA_HANDWRITING_DELEGATE, true);
-                activity.startActivity(intent);
-            });
-            if (setAllowedDelegatorPackage) {
-                delegatorView.setAllowedHandwritingDelegatePackage(
-                        "android.view.inputmethod.ctstestapp");
-            }
-            layout.addView(
-                    delegatorView,
-                    new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 40));
-            return layout;
-        });
+                    delegatorView.setHandwritingDelegatorCallback(
+                            () -> {
+                                // Launch activity in a different package.
+                                // The activity must be in fullscreen so that the launched window
+                                // bounds includes the stylus touched location to successfully
+                                // delegate the handwriting.
+                                Intent intent = new Intent(Intent.ACTION_MAIN);
+                                intent.setComponent(
+                                        new ComponentName(
+                                                "android.view.inputmethod.ctstestapp",
+                                                "android.view.inputmethod.ctstestapp"
+                                                        + ".MainActivity"));
+                                intent.addFlags(
+                                        Intent.FLAG_ACTIVITY_NEW_TASK
+                                                | Intent.FLAG_ACTIVITY_NEW_DOCUMENT);
+                                intent.putExtra(
+                                        MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS,
+                                        editTextMarker);
+                                intent.putExtra(
+                                        MockTestActivityUtil.EXTRA_HANDWRITING_DELEGATE, true);
+                                ActivityOptions options = ActivityOptions.makeBasic();
+                                options.setLaunchWindowingMode(
+                                        WindowConfiguration.WINDOWING_MODE_FULLSCREEN);
+                                activity.startActivity(intent, options.toBundle());
+                            });
+                    if (setAllowedDelegatorPackage) {
+                        delegatorView.setAllowedHandwritingDelegatePackage(
+                                "android.view.inputmethod.ctstestapp");
+                    }
+                    layout.addView(
+                            delegatorView,
+                            new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 40));
+                    return layout;
+                });
         return delegateViewRef.get();
     }
 
@@ -3414,7 +3449,7 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
         final String prefix = "Launcher: ComponentInfo{";
         final String postfix = "}";
         for (String s :
-                SystemUtil.runShellCommand(
+                SystemUtil.runShellCommandOrThrow(
                                 "cmd shortcut get-default-launcher --user " + mContext.getUserId())
                         .split("\n")) {
             if (s.startsWith(prefix) && s.endsWith(postfix)) {
@@ -3425,7 +3460,7 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
     }
 
     private void setDefaultLauncher(String component) {
-        SystemUtil.runShellCommand(
+        SystemUtil.runShellCommandOrThrow(
                 "cmd package set-home-activity --user " + mContext.getUserId() + " " + component);
     }
 
@@ -3475,6 +3510,7 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
     }
 
     private static final class TestCallback implements ConnectionlessHandwritingCallback {
+        private final CountDownLatch mLatch = new CountDownLatch(1);
         private CharSequence mResultText;
         public int mErrorCode = -1;
 
@@ -3482,12 +3518,18 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
         public void onResult(@NonNull CharSequence text) {
             assertNoCallbackMethodsPreviouslyCalled();
             mResultText = text;
+            mLatch.countDown();
         }
 
         @Override
         public void onError(int errorCode) {
             assertNoCallbackMethodsPreviouslyCalled();
             mErrorCode = errorCode;
+            mLatch.countDown();
+        }
+
+        void await(long timeout, TimeUnit unit) throws InterruptedException {
+            mLatch.await(timeout, unit);
         }
 
         // Used to verify that the callback only receives a single result.

@@ -16,6 +16,9 @@
 
 package com.android.cts.verifier.audio;
 
+import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
+
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -30,13 +33,19 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.util.Log;
 import android.view.View;
+import android.os.Build;
 import android.widget.Button;
 import android.widget.TextView;
 
+import com.android.compatibility.common.util.ResultType;
+import com.android.compatibility.common.util.ResultUnit;
+import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.midilib.MidiTestModule;
 import com.android.midi.VerifierMidiEchoService;
+
+import org.json.JSONArray;
 
 import java.util.Collection;
 import java.util.concurrent.Executor;
@@ -50,6 +59,14 @@ public abstract class MidiTestActivityBase
 
     private static final String TAG = "MidiTestActivityBase";
     private static final boolean DEBUG = true;
+
+    // ReportLog Schema
+    protected static final String KEY_HAS_MIDI = "has_midi";
+    public static final String KEY_TEST_STATUS = "test_status";
+    public static final String KEY_DEVICE_TYPE = "device_type";
+    public static final String KEY_INPUT_NAME = "input_name";
+    public static final String KEY_OUTPUT_NAME = "output_name";
+    protected static final String KEY_STREAMS = "streams";
 
     protected MidiManager mMidiManager;
 
@@ -100,10 +117,15 @@ public abstract class MidiTestActivityBase
         // Standard PassFailButtons.Activity initialization
         setPassFailButtonClickListeners();
         setInfoResources(R.string.midi_test, R.string.midi_info, -1);
+        mRequireReportLogToPass = true;
 
         // May as well calculate this right off the bat.
         mHasMIDI = hasMIDI();
-        ((TextView)findViewById(R.id.midiHasMIDILbl)).setText("" + mHasMIDI);
+        String midiSupportString = String.valueOf(mHasMIDI);
+        if (!mHasMIDI && Build.VERSION.MEDIA_PERFORMANCE_CLASS >= 33) {
+            midiSupportString += " (Fails Media Performance Class 33+ requirement)";
+        }
+        ((TextView)findViewById(R.id.midiHasMIDILbl)).setText(midiSupportString);
 
         mUSBTestBtn = (Button)findViewById(R.id.midiTestUSBInterfaceBtn);
         mUSBTestBtn.setOnClickListener(this);
@@ -184,8 +206,14 @@ public abstract class MidiTestActivityBase
     boolean calcTestPassed() {
         boolean hasPassed = false;
         if (!mHasMIDI) {
-            // if it doesn't report MIDI support, then it doesn't have to pass the other tests.
-            hasPassed = true;
+            if (Build.VERSION.MEDIA_PERFORMANCE_CLASS >= 33) {
+                // Media Performance Class 33 and above MUST support class compliant MIDI devices
+                // and declare the MIDI feature flag.
+                hasPassed = false;
+            } else {
+                // if it doesn't report MIDI support, then it doesn't have to pass the other tests.
+                hasPassed = true;
+            }
         } else {
             hasPassed = mUSBTestModule.hasTestPassed() &&
                     mVirtualTestModule.hasTestPassed() &&
@@ -194,6 +222,36 @@ public abstract class MidiTestActivityBase
 
         getPassButton().setEnabled(hasPassed);
         return hasPassed;
+    }
+
+    @Override
+    public String getTestId() {
+        return setTestNameSuffix(sCurrentDisplayMode, getClass().getName());
+    }
+
+    @Override
+    public boolean requiresReportLog() {
+        return true;
+    }
+
+    @Override
+    public String getReportFileName() {
+        return PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME;
+    }
+
+    @Override
+    public void recordTestResults() {
+        CtsVerifierReportLog reportLog = getReportLog();
+        reportLog.addValue(KEY_HAS_MIDI, mHasMIDI, ResultType.NEUTRAL, ResultUnit.NONE);
+
+        JSONArray streams = new JSONArray();
+        streams.put(mUSBTestModule.getTestResultsAsJsonObject());
+        streams.put(mVirtualTestModule.getTestResultsAsJsonObject());
+        streams.put(mBTTestModule.getTestResultsAsJsonObject());
+
+        reportLog.addValues(KEY_STREAMS, streams);
+
+        reportLog.submit();
     }
 
     void scanMidiDevices() {

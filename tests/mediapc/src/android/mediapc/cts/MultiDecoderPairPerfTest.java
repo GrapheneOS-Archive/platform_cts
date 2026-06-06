@@ -16,11 +16,12 @@
 
 package android.mediapc.cts;
 
-import static android.mediapc.cts.CodecTestBase.codecFilter;
-import static android.mediapc.cts.CodecTestBase.codecPrefix;
-import static android.mediapc.cts.CodecTestBase.mediaTypePrefix;
+import static android.mediav2.common.cts.CodecTestBase.codecFilter;
+import static android.mediav2.common.cts.CodecTestBase.codecPrefix;
+import static android.mediav2.common.cts.CodecTestBase.mediaTypePrefix;
 
 import android.media.MediaFormat;
+import android.mediapc.cts.common.AutoConstants;
 import android.mediapc.cts.common.CodecMetrics;
 import android.mediapc.cts.common.PerformanceClassEvaluator;
 import android.mediapc.cts.common.PerformanceClassTestRule;
@@ -31,6 +32,7 @@ import android.mediapc.cts.common.Requirements.SecureVideoDecoderSessionsRequire
 import android.mediapc.cts.common.Requirements.VideoDecoderInstancesRequirement;
 import android.mediapc.cts.common.Requirements.VideoDecoderSessionsRequirement;
 import android.mediapc.cts.common.Utils;
+import android.mediav2.common.cts.CodecTestBase;
 import android.util.Pair;
 
 import androidx.test.filters.LargeTest;
@@ -110,7 +112,8 @@ public class MultiDecoderPairPerfTest extends MultiCodecPerfTestBase {
 
     /**
      * This test calculates the number of 720p 30 fps decoder instances that the given two
-     * (mediaType - decoder) pairs can support. Assigns the same number of instances to the two
+     * (mediaType - decoder) pairs can support based on the Media Performance Class (e.g., 2 for MPC
+     * 10, 4 for MPC 20, 6 for MPC 30 and above). Assigns the same number of instances to the two
      * pairs (if max instances are even), or one more to one pair (if odd) and ensures that all the
      * concurrent sessions succeed in decoding with meeting the expected frame rate.
      */
@@ -118,7 +121,11 @@ public class MultiDecoderPairPerfTest extends MultiCodecPerfTestBase {
     @Test(timeout = CodecTestBase.PER_TEST_TIMEOUT_LARGE_TEST_MS)
     @CddTest(requirements = {"2.2.7.1/5.1/H-1-1", "2.2.7.1/5.1/H-1-2"})
     public void test720p() throws Exception {
-        Assume.assumeTrue(Utils.isSPerfClass() || Utils.isRPerfClass() || !Utils.isPerfClass());
+        Utils.assumeMpcIfDeclaredIsAnyOf(
+                AutoConstants.MPC_10,
+                AutoConstants.MPC_20,
+                AutoConstants.MPC_30,
+                AutoConstants.MPC_31);
         Assume.assumeFalse("Skipping regular performance tests for secure codecs",
                 isSecureSupportedCodec(mFirstPair.second, mFirstPair.first) ||
                         isSecureSupportedCodec(mSecondPair.second, mSecondPair.first));
@@ -143,7 +150,7 @@ public class MultiDecoderPairPerfTest extends MultiCodecPerfTestBase {
             "2.2.7.1/5.1/H-1-9",
             "2.2.7.1/5.1/H-1-10",})
     public void test1080p() throws Exception {
-        Assume.assumeTrue(Utils.isTPerfClass() || !Utils.isPerfClass());
+        Utils.assumeMpcIfDeclaredIsAnyOf(AutoConstants.MPC_33);
         boolean isFirstSecure = isSecureSupportedCodec(mFirstPair.second, mFirstPair.first);
         boolean isSecondSecure = isSecureSupportedCodec(mSecondPair.second, mSecondPair.first);
         boolean onlyOneSecure = isFirstSecure ^ isSecondSecure;
@@ -174,7 +181,7 @@ public class MultiDecoderPairPerfTest extends MultiCodecPerfTestBase {
             "2.2.7.1/5.1/H-1-9",
             "2.2.7.1/5.1/H-1-10"})
     public void test4k() throws Exception {
-        Assume.assumeTrue(Utils.isUPerfClass() || Utils.isVPerfClass() || !Utils.isPerfClass());
+        Utils.assumeMpcIfDeclaredIsAtLeast(AutoConstants.MPC_34);
         boolean isFirstSecure = isSecureSupportedCodec(mFirstPair.second, mFirstPair.first);
         boolean isSecondSecure = isSecureSupportedCodec(mSecondPair.second, mSecondPair.first);
         boolean onlyOneSecure = isFirstSecure ^ isSecondSecure;
@@ -203,7 +210,7 @@ public class MultiDecoderPairPerfTest extends MultiCodecPerfTestBase {
             "2.2.7.1/5.1/H-1-9",
             "2.2.7.1/5.1/H-1-10"})
     public void test4kHbd() throws Exception {
-        Assume.assumeTrue(Utils.isUPerfClass() || Utils.isVPerfClass() || !Utils.isPerfClass());
+        Utils.assumeMpcIfDeclaredIsAtLeast(AutoConstants.MPC_34);
         boolean isFirstSecure = isSecureSupportedCodec(mFirstPair.second, mFirstPair.first);
         boolean isSecondSecure = isSecureSupportedCodec(mSecondPair.second, mSecondPair.first);
         boolean onlyOneSecure = isFirstSecure ^ isSecondSecure;

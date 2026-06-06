@@ -16,6 +16,10 @@
 
 package android.input.cts
 
+import android.hardware.devicestate.DeviceState
+import android.hardware.devicestate.DeviceState.PROPERTY_FEATURE_DUAL_DISPLAY_INTERNAL_DEFAULT
+import android.hardware.devicestate.DeviceState.PROPERTY_FEATURE_REAR_DISPLAY_OUTER_DEFAULT
+import android.hardware.devicestate.DeviceStateManager
 import android.hardware.input.InputManager
 import android.hardware.input.VirtualKeyEvent
 import android.hardware.input.VirtualKeyboard
@@ -29,6 +33,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import com.android.compatibility.common.util.PollingCheck
 import com.android.compatibility.common.util.SystemUtil
+import com.android.compatibility.common.util.WindowUtil
 import com.android.cts.input.inputeventmatchers.withKeyAction
 import com.android.cts.input.inputeventmatchers.withKeyCode
 import com.android.cts.input.inputeventmatchers.withModifierState
@@ -36,6 +41,7 @@ import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.allOf
 import org.junit.After
 import org.junit.Assert.assertThrows
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -67,19 +73,28 @@ class VirtualKeyboardTest {
     private lateinit var inputManager: InputManager
     private lateinit var virtualKeyboard: VirtualKeyboard
 
+    private var currentDeviceState: DeviceState? = null
+
     @Before
     fun setUp() {
         activityRule.getScenario().onActivity {
             inputManager = it.getSystemService(InputManager::class.java)
             activity = it
+            it.getSystemService(DeviceStateManager::class.java)
+                .registerCallback(Runnable::run) { deviceState ->
+                    currentDeviceState = deviceState
+                }
         }
-        PollingCheck.waitFor { activity.hasWindowFocus() }
+        WindowUtil.waitForFocus(activity)
     }
 
     @After
     fun tearDown() {
         if (this::virtualKeyboard.isInitialized) {
-            virtualKeyboard.close()
+            SystemUtil.runWithShellPermissionIdentity(
+                virtualKeyboard::close,
+                "android.permission.INJECT_KEY_EVENTS",
+            )
         }
     }
 
@@ -108,20 +123,24 @@ class VirtualKeyboardTest {
     @Test
     fun testInjectSimpleEvents() {
         createVirtualKeyboard(INVALID_DISPLAY)
-
-        // Down event with no modifiers.
-        virtualKeyboard.sendKeyEvent(
-            VirtualKeyEvent.Builder()
-                .setKeyCode(KeyEvent.KEYCODE_A)
-                .setAction(VirtualKeyEvent.ACTION_DOWN)
-                .build()
-        )
-        // Up event with no modifiers.
-        virtualKeyboard.sendKeyEvent(
-            VirtualKeyEvent.Builder()
-                .setKeyCode(KeyEvent.KEYCODE_A)
-                .setAction(VirtualKeyEvent.ACTION_UP)
-                .build()
+        SystemUtil.runWithShellPermissionIdentity(
+            {
+                // Down event with no modifiers.
+                virtualKeyboard.sendKeyEvent(
+                    VirtualKeyEvent.Builder()
+                        .setKeyCode(KeyEvent.KEYCODE_A)
+                        .setAction(VirtualKeyEvent.ACTION_DOWN)
+                        .build()
+                )
+                // Up event with no modifiers.
+                virtualKeyboard.sendKeyEvent(
+                    VirtualKeyEvent.Builder()
+                        .setKeyCode(KeyEvent.KEYCODE_A)
+                        .setAction(VirtualKeyEvent.ACTION_UP)
+                        .build()
+                )
+            },
+            "android.permission.INJECT_KEY_EVENTS",
         )
 
         assertReceivedEvent(KeyEvent.KEYCODE_A, KeyEvent.ACTION_DOWN, 0)
@@ -131,43 +150,47 @@ class VirtualKeyboardTest {
     @Test
     fun testInjectModifierEvents() {
         createVirtualKeyboard(INVALID_DISPLAY)
+        SystemUtil.runWithShellPermissionIdentity(
+            {
+                virtualKeyboard.sendKeyEvent(
+                    VirtualKeyEvent.Builder()
+                        .setKeyCode(KeyEvent.KEYCODE_CTRL_LEFT)
+                        .setAction(VirtualKeyEvent.ACTION_DOWN)
+                        .build()
+                )
+                virtualKeyboard.sendKeyEvent(
+                    VirtualKeyEvent.Builder()
+                        .setKeyCode(KeyEvent.KEYCODE_SHIFT_LEFT)
+                        .setAction(VirtualKeyEvent.ACTION_DOWN)
+                        .build()
+                )
+                virtualKeyboard.sendKeyEvent(
+                    VirtualKeyEvent.Builder()
+                        .setKeyCode(KeyEvent.KEYCODE_ALT_LEFT)
+                        .setAction(VirtualKeyEvent.ACTION_DOWN)
+                        .build()
+                )
 
-        virtualKeyboard.sendKeyEvent(
-            VirtualKeyEvent.Builder()
-                .setKeyCode(KeyEvent.KEYCODE_CTRL_LEFT)
-                .setAction(VirtualKeyEvent.ACTION_DOWN)
-                .build()
-        )
-        virtualKeyboard.sendKeyEvent(
-            VirtualKeyEvent.Builder()
-                .setKeyCode(KeyEvent.KEYCODE_SHIFT_LEFT)
-                .setAction(VirtualKeyEvent.ACTION_DOWN)
-                .build()
-        )
-        virtualKeyboard.sendKeyEvent(
-            VirtualKeyEvent.Builder()
-                .setKeyCode(KeyEvent.KEYCODE_ALT_LEFT)
-                .setAction(VirtualKeyEvent.ACTION_DOWN)
-                .build()
-        )
-
-        virtualKeyboard.sendKeyEvent(
-            VirtualKeyEvent.Builder()
-                .setKeyCode(KeyEvent.KEYCODE_CTRL_LEFT)
-                .setAction(VirtualKeyEvent.ACTION_UP)
-                .build()
-        )
-        virtualKeyboard.sendKeyEvent(
-            VirtualKeyEvent.Builder()
-                .setKeyCode(KeyEvent.KEYCODE_SHIFT_LEFT)
-                .setAction(VirtualKeyEvent.ACTION_UP)
-                .build()
-        )
-        virtualKeyboard.sendKeyEvent(
-            VirtualKeyEvent.Builder()
-                .setKeyCode(KeyEvent.KEYCODE_ALT_LEFT)
-                .setAction(VirtualKeyEvent.ACTION_UP)
-                .build()
+                virtualKeyboard.sendKeyEvent(
+                    VirtualKeyEvent.Builder()
+                        .setKeyCode(KeyEvent.KEYCODE_CTRL_LEFT)
+                        .setAction(VirtualKeyEvent.ACTION_UP)
+                        .build()
+                )
+                virtualKeyboard.sendKeyEvent(
+                    VirtualKeyEvent.Builder()
+                        .setKeyCode(KeyEvent.KEYCODE_SHIFT_LEFT)
+                        .setAction(VirtualKeyEvent.ACTION_UP)
+                        .build()
+                )
+                virtualKeyboard.sendKeyEvent(
+                    VirtualKeyEvent.Builder()
+                        .setKeyCode(KeyEvent.KEYCODE_ALT_LEFT)
+                        .setAction(VirtualKeyEvent.ACTION_UP)
+                        .build()
+                )
+            },
+            "android.permission.INJECT_KEY_EVENTS",
         )
 
         // Down events.
@@ -208,18 +231,22 @@ class VirtualKeyboardTest {
     @Test
     fun testInjectMetaEvents() {
         createVirtualKeyboard(INVALID_DISPLAY)
-
-        virtualKeyboard.sendKeyEvent(
-            VirtualKeyEvent.Builder()
-                .setKeyCode(KeyEvent.KEYCODE_META_LEFT)
-                .setAction(VirtualKeyEvent.ACTION_DOWN)
-                .build()
-        )
-        virtualKeyboard.sendKeyEvent(
-            VirtualKeyEvent.Builder()
-                .setKeyCode(KeyEvent.KEYCODE_META_LEFT)
-                .setAction(VirtualKeyEvent.ACTION_UP)
-                .build()
+        SystemUtil.runWithShellPermissionIdentity(
+            {
+                virtualKeyboard.sendKeyEvent(
+                    VirtualKeyEvent.Builder()
+                        .setKeyCode(KeyEvent.KEYCODE_META_LEFT)
+                        .setAction(VirtualKeyEvent.ACTION_DOWN)
+                        .build()
+                )
+                virtualKeyboard.sendKeyEvent(
+                    VirtualKeyEvent.Builder()
+                        .setKeyCode(KeyEvent.KEYCODE_META_LEFT)
+                        .setAction(VirtualKeyEvent.ACTION_UP)
+                        .build()
+                )
+            },
+            "android.permission.INJECT_KEY_EVENTS",
         )
 
         assertReceivedEvent(
@@ -232,6 +259,8 @@ class VirtualKeyboardTest {
 
     @Test
     fun testCreateVirtualKeyboardOnUnownedDisplay() {
+        PollingCheck.waitFor(2000) { currentDeviceState != null }
+        assumeTrue(deviceStateCanSupportSecondaryDisplays(currentDeviceState!!))
         // Create a virtual display that is not owned by this instrumentation.
         val response =
             peripheralDeviceRule.requestPeripherals(
@@ -246,5 +275,19 @@ class VirtualKeyboardTest {
             val display: SimulatedDisplayDevice = response.devices[0] as SimulatedDisplayDevice
             createVirtualKeyboard(display.displayId)
         }
+    }
+
+    /**
+     * Certain device states that use both internal displays on a foldable may not support the usage
+     * of secondary displays. Creating a secondary display will cause the device to cancel the state
+     * request that was made, changing the device state. This causes the cts infra to throw errors
+     * due to the device state changing during a test.
+     * TODO(b/449222961): Update with specific property that describes this limitation.
+     */
+    private fun deviceStateCanSupportSecondaryDisplays(
+        state: DeviceState
+    ): Boolean {
+        return !(state.hasProperty(PROPERTY_FEATURE_DUAL_DISPLAY_INTERNAL_DEFAULT) ||
+                state.hasProperty(PROPERTY_FEATURE_REAR_DISPLAY_OUTER_DEFAULT))
     }
 }

@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+package audio_rts;
+
+option java_package = "com.android.cts.audiorts.proto";
+option java_multiple_files = true;
+option java_outer_classname = "AudioRtsServiceProto";
+
+// ----------- Test Synchronization Service -----------
+// Service for notifying the host when a test starts or ends.
+// This is used to synchronize the test execution on the device with the
+// test runner on the host.
+service TestSyncService {
+  rpc StartTest(StartTestRequest) returns (StartTestResponse) {}
+  rpc EndTest(EndTestRequest) returns (EndTestResponse) {}
+}
+
+message StartTestRequest {
+  string test_name = 1;
+}
+
+message StartTestResponse {
+  bool acknowledged = 1;
+}
+
+message EndTestRequest {
+  string test_name = 1;
+  RtsTestResult result = 2;
+  string failure_message = 3;
+}
+
+message EndTestResponse {
+  bool acknowledged = 1;
+}
+
+enum RtsTestResult {
+  TEST_RESULT_UNKNOWN = 0;
+  TEST_RESULT_PASSED = 1;
+  TEST_RESULT_FAILED = 2;
+  TEST_RESULT_SKIPPED = 3;
+}

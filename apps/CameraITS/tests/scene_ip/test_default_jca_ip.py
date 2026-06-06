@@ -18,9 +18,11 @@ import math
 import os
 import pathlib
 import threading
+import time
 import types
 
 import camera_properties_utils
+import image_processing_utils
 import gen2_rig_controller_utils
 import ip_chart_extraction_utils as ce
 import ip_chart_pattern_detector as pd
@@ -47,6 +49,8 @@ _AWB_DIFF_THRESHOLD = 4
 _BRIGHTNESS_DIFF_THRESHOLD = 10
 _NAME = os.path.splitext(os.path.basename(__file__))[0]
 _COMMON_IMG_ARS_ATOL = 0.01
+_COLOR_DIFF_THRESHOLD = 6
+_CLOSE_CAMERA_WAIT_TIME_SECONDS = 5
 
 
 def get_jca_ar(default_capture_path):
@@ -81,19 +85,32 @@ class DefaultJcaImageParityClassTest(its_base_test.ItsBaseTest):
   def _setup_gen2rig(self):
     logging.debug('Setting up gen2 rig')
     # Configure and setup gen2 rig
-    self.motor_channel = int(self.rotator_ch)
-    lights_channel = int(self.lighting_ch)
-    lights_port = gen2_rig_controller_utils.find_serial_port(self.lighting_cntl)
-    if lights_port:
-      sensor_fusion_utils.establish_serial_comm(lights_port)
-      gen2_rig_controller_utils.set_lighting_state(
-          lights_port, lights_channel, 'ON')
-    self.motor_port = gen2_rig_controller_utils.find_serial_port(
-        self.rotator_cntl)
-    if self.motor_port:
-      gen2_rig_controller_utils.configure_rotator(
-          self.motor_port, self.motor_channel)
-      gen2_rig_controller_utils.rotate(self.motor_port, self.motor_channel)
+    if self.rotator_cntl == 'None':
+      logging.debug('Gen2 rig motor is not available.')
+      self.motor_port = None
+      self.motor_channel = None
+    else:
+      self.motor_channel = int(self.rotator_ch)
+      self.motor_port = gen2_rig_controller_utils.find_serial_port(
+          self.rotator_cntl)
+      if self.motor_port:
+        gen2_rig_controller_utils.configure_rotator(
+            self.motor_port, self.motor_channel)
+        gen2_rig_controller_utils.rotate(self.motor_port, self.motor_channel)
+        logging.debug('Successfully configured and rotated the gen2 rig.')
+
+    if self.lighting_cntl == 'None':
+      logging.debug('Gen2 rig lights is not available.')
+      self.lighting_port = None
+      self.lighting_channel = None
+    else:
+      lights_channel = int(self.lighting_ch)
+      lights_port = gen2_rig_controller_utils.find_serial_port(self.lighting_cntl)
+      if lights_port:
+        sensor_fusion_utils.establish_serial_comm(lights_port)
+        gen2_rig_controller_utils.set_lighting_state(
+            lights_port, lights_channel, 'ON')
+        logging.debug('Successfully configured and turned ON the gen2 rig lights.')
 
   def setup_class(self):
     super().setup_class()
@@ -101,6 +118,9 @@ class DefaultJcaImageParityClassTest(its_base_test.ItsBaseTest):
         uiautomator.ANDROID_SERVICE_NAME, uiautomator.UiAutomatorService
     )
     gen2_rig_controller_utils.get_usb_devices_connected()
+    self.dut.adb.shell(['input', 'keyevent', 'KEYCODE_WAKEUP'])
+    time.sleep(its_base_test.TABLET_CMD_DELAY_SEC)
+    self.dut.adb.shell('svc power stayon usb')
     # start screen recording
     def start_screen_recording():
       self.dut.adb.shell(
@@ -173,11 +193,8 @@ class DefaultJcaImageParityClassTest(its_base_test.ItsBaseTest):
       )
       device_id = self.dut.serial
 
-      # Set up gen2 rig controllers
-      if self.rotator_cntl == 'None' or self.lighting_cntl == 'None':
-        logging.debug('Gen2 rig is not available.')
-      else:
-        self._setup_gen2rig()
+      # Set up gen2 rig
+      self._setup_gen2rig()
 
       # Get default camera app pkg name
       pkg_name = cam.get_default_camera_pkg()
@@ -191,6 +208,11 @@ class DefaultJcaImageParityClassTest(its_base_test.ItsBaseTest):
         logging.debug('Device only has one primary camera')
         flip_camera = False
 
+      if camera_facing == 'front':
+        camera_properties_utils.skip_unless(self.camera_id == primary_front_cam)
+      if camera_facing == 'rear':
+        camera_properties_utils.skip_unless(self.camera_id == primary_rear_cam)
+
       ui_interaction_utils.default_camera_app_dut_setup(device_id, pkg_name)
 
       # Launch ItsTestActivity
@@ -201,9 +223,14 @@ class DefaultJcaImageParityClassTest(its_base_test.ItsBaseTest):
         self.dut.ui(text='OK').click.wait()
 
       # Ensure that the device is orthogonal and then close camera
-      gen2_rig_controller_utils.rotate_to_orthogonal_position(
-          cam, self.log_path, self.motor_port, self.motor_channel)
+      if self.motor_port is not None:
+        gen2_rig_controller_utils.rotate_to_orthogonal_position(
+            cam, self.log_path, self.motor_port, self.motor_channel)
       cam.close_camera()
+      ui_interaction_utils.force_stop_app(
+          self.dut, its_device_utils.CTS_VERIFIER_PKG
+      )
+      time.sleep(_CLOSE_CAMERA_WAIT_TIME_SECONDS)
 
       # Take capture with default camera app
       device_img_path = ui_interaction_utils.launch_and_take_capture(
@@ -216,6 +243,15 @@ class DefaultJcaImageParityClassTest(its_base_test.ItsBaseTest):
       ui_interaction_utils.pull_img_files(
           device_id, device_img_path, self.log_path
       )
+      time.sleep(_CLOSE_CAMERA_WAIT_TIME_SECONDS)  # wait for camera to close
+
+      # Check if the image captured is HDR or not
+      its_device_utils.start_its_test_activity(device_id)
+      cam.__init__(device_id=self.dut.serial, camera_id=self.camera_id,
+                   hidden_physical_id=self.hidden_physical_id)
+      gainmap_present = cam.check_gain_map_present(device_img_path)
+      logging.debug('gainmap_present: %s', gainmap_present)
+
       default_img_name = pathlib.Path(device_img_path).name
       default_path = os.path.join(self.log_path, default_img_name)
       logging.debug('Default capture img name: %s', default_img_name)
@@ -269,18 +305,34 @@ class DefaultJcaImageParityClassTest(its_base_test.ItsBaseTest):
           video_stabilization = (
               ui_interaction_utils.JCA_VIDEO_STABILIZATION_MODE_OFF
           )
-      else:
+      elif video_stabilization_mode == 'PREVIEW_STABILIZATION':
         video_stabilization = (
             ui_interaction_utils.JCA_VIDEO_STABILIZATION_MODE_ON
         )
+      elif video_stabilization_mode == 'ON':
+        video_stabilization = (
+            ui_interaction_utils.JCA_VIDEO_STABILIZATION_MODE_HIGH_QUALITY
+        )
+      else:
+        logging.warning(
+            'Unexpected video stabilization mode: %s. Leaving JCA stabilization'
+            ' as default.', video_stabilization_mode
+        )
       # Take JCA capture with UI
-      jca_capture_path = ui_interaction_utils.launch_jca_and_capture(
+      ui_interaction_utils.force_stop_app(
+          self.dut, its_device_utils.CTS_VERIFIER_PKG
+      )
+      time.sleep(_CLOSE_CAMERA_WAIT_TIME_SECONDS)
+      cam.sock = None  # stop socket commands after CTS Verifier is closed
+
+      jca_capture_path, _ = ui_interaction_utils.launch_jca_and_capture(
           self.dut,
           self.log_path,
           camera_facing=props['android.lens.facing'],
           zoom_ratio=jca_zoom_ratio,
           video_stabilization=video_stabilization,
-          jca_aspect_ratio=jca_ar
+          jca_aspect_ratio=jca_ar,
+          enable_hdr=gainmap_present
       )
       ui_interaction_utils.pull_img_files(
           device_id, jca_capture_path, self.log_path
@@ -293,6 +345,24 @@ class DefaultJcaImageParityClassTest(its_base_test.ItsBaseTest):
           f'{jca_capture_path.stem}_jca{jca_capture_path.suffix}'
       )
       os.rename(jca_path, jca_capture_path)
+
+      # Decompress UltraHDR image to RGB image
+      if gainmap_present:
+        default_capture_rgb_path = default_capture_path.with_name(
+            f'{default_capture_path.stem}_rgb{default_capture_path.suffix}'
+        )
+        image_processing_utils.decompress_ultrahdr_image(
+            default_capture_path, default_capture_rgb_path
+        )
+        jca_capture_rgb_path = jca_capture_path.with_name(
+            f'{jca_capture_path.stem}_rgb{jca_capture_path.suffix}'
+        )
+        image_processing_utils.decompress_ultrahdr_image(
+            jca_capture_path, jca_capture_rgb_path
+        )
+        default_capture_path = default_capture_rgb_path
+        jca_capture_path = jca_capture_rgb_path
+        logging.debug('Decompressed UltraHDR image to RGB image')
 
       # Extract FULL_CHART from the captured image.
       _, _ = (
@@ -361,27 +431,93 @@ class DefaultJcaImageParityClassTest(its_base_test.ItsBaseTest):
       mean_brightness_diff = ip_metrics_utils.do_brightness_check(
           default_dynamic_range_patch_cells, jca_dynamic_range_patch_cells
       )
+
       # logging for data collection
       print(f'{_NAME}_mean_brightness_diff: {mean_brightness_diff}')
       logging.debug('mean_brightness_diff: %f', mean_brightness_diff)
       if abs(mean_brightness_diff) > _BRIGHTNESS_DIFF_THRESHOLD:
-        e_msg.append('Device fails the brightness difference criteria.')
+        e_msg.append('Device fails the brightness difference criteria.'
+                     f'\nmean_brightness_diff: {mean_brightness_diff:.2f}'
+                     f'\nBRIGHTNESS_DIFF_THRESHOLD: {_BRIGHTNESS_DIFF_THRESHOLD}')
+
+      marginal_brightness_pass = False
+      marginal_pass_msg = []
+      if (abs(mean_brightness_diff) > (
+          _BRIGHTNESS_DIFF_THRESHOLD * its_session_utils.MARGINAL_PASS_FACTOR)
+          and
+          abs(mean_brightness_diff) <= (_BRIGHTNESS_DIFF_THRESHOLD)):
+        marginal_brightness_pass = True
+        marginal_pass_msg.append('Marginally passing brightness check.')
 
       # Get white balance diff between default and jca captures
       mean_white_balance_diff = ip_metrics_utils.do_white_balance_check(
-          default_dynamic_range_patch_cells, jca_dynamic_range_patch_cells
+          default_dynamic_range_patch_cells, jca_dynamic_range_patch_cells,
+          'default', 'jca'
       )
+
+      marginal_while_balance_pass = False
+      if (abs(mean_white_balance_diff) > (
+          _AWB_DIFF_THRESHOLD * its_session_utils.MARGINAL_PASS_FACTOR)
+          and
+          abs(mean_white_balance_diff) <= (_AWB_DIFF_THRESHOLD)):
+        marginal_while_balance_pass = True
+        marginal_pass_msg.append('Marginally passing white balance diff check.')
+
+      # Get cropped color cells
+      default_cropped_color_cells = ce.get_cropped_color_cells(
+          default_capture_path, self.log_path, 'default')
+
+      jca_cropped_color_cells = ce.get_cropped_color_cells(
+          jca_capture_path, self.log_path, 'jca')
+
+      mean_delta_ab_diff, _ = ip_metrics_utils.get_color_rendering_variation(
+          default_cropped_color_cells, jca_cropped_color_cells, gainmap_present)
+      # logging for data collection
+      print(f'{_NAME}_mean_delta_ab_diff: {mean_delta_ab_diff}')
+      logging.debug('mean_delta_ab_diff: %.2f', mean_delta_ab_diff)
+      if abs(mean_delta_ab_diff) > _COLOR_DIFF_THRESHOLD:
+        e_msg.append('Device fails the color rendering difference criteria'
+                     f'\nmean_delta_ab_diff: {mean_delta_ab_diff:.2f}'
+                     f'\nCOLOR_DIFF_THRESHOLD: {_COLOR_DIFF_THRESHOLD}')
+      # Check for marginal pass for color rendering check
+      marginal_color_pass = False
+      if (abs(mean_delta_ab_diff) > (
+          _COLOR_DIFF_THRESHOLD * its_session_utils.MARGINAL_PASS_FACTOR)
+          and
+          abs(mean_delta_ab_diff) <= (_COLOR_DIFF_THRESHOLD)):
+        marginal_color_pass = True
+        marginal_pass_msg.append('Marginally passing color rendering check.')
       # logging for data collection
       print(f'{_NAME}_mean_white_balance_diff: {mean_white_balance_diff}')
       logging.debug('mean_white_balance_diff: %f', mean_white_balance_diff)
       if abs(mean_white_balance_diff) > _AWB_DIFF_THRESHOLD:
-        e_msg.append('Device fails the white balance difference criteria.')
+        e_msg.append('Device fails the white balance difference criteria.'
+                     f'\nmean_white_balance_diff: {mean_white_balance_diff:.2f}'
+                     f'\nAWB_DIFF_THRESHOLD: {_AWB_DIFF_THRESHOLD}')
       if not fov_match:
         e_msg.append('Device fails the FOV match check.')
-      if e_msg:
-        raise AssertionError(
-            f'{its_session_utils.NOT_YET_MANDATED_MESSAGE}\n\n{e_msg}')
 
+      if first_api_level >= its_session_utils.ANDROID17_API_LEVEL:
+        sysprop_enabled_output = self.dut.adb.shell(
+            ['getprop', 'ro.camera.default_app_social_media_parity_enabled']
+        )
+        sysprop_enabled = str(sysprop_enabled_output.decode('utf-8')).strip()
+        logging.debug('sysprop_enabled: %s', sysprop_enabled)
+        if sysprop_enabled.lower() != 'true':
+          raise AssertionError(
+              'Android 17 and above requires sysprop enabled.')
+      if e_msg:
+        if first_api_level <= its_session_utils.ANDROID17_API_LEVEL:
+          raise AssertionError(
+              f'{its_session_utils.NOT_YET_MANDATED_MESSAGE}\n\n'
+              + '\n\n'.join(e_msg))
+        else:
+          raise AssertionError('\n\n'.join(e_msg))  # Checks mandated starting Android 17
+      else:  # Check for marginal pass
+        if (marginal_brightness_pass or marginal_while_balance_pass or
+            marginal_color_pass):
+          logging.warning('%s\n %s', its_session_utils.MARGINAL_PASSING_MESSAGE,
+                          marginal_pass_msg)
 
 if __name__ == '__main__':
   test_runner.main()

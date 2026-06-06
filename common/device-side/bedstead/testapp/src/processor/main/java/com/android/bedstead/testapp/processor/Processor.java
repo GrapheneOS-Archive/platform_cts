@@ -21,7 +21,6 @@ import com.android.bedstead.remoteframeworkclasses.processor.MethodSignature;
 import com.android.bedstead.testapp.processor.annotations.FrameworkClass;
 import com.android.bedstead.testapp.processor.annotations.TestAppReceiver;
 import com.android.bedstead.testapp.processor.annotations.TestAppSender;
-
 import com.google.android.enterprise.connectedapps.annotations.CrossProfile;
 import com.google.android.enterprise.connectedapps.annotations.CrossProfileConfiguration;
 import com.google.android.enterprise.connectedapps.annotations.CrossProfileProvider;
@@ -36,7 +35,8 @@ import com.squareup.javapoet.MethodSpec;
 import com.squareup.javapoet.ParameterSpec;
 import com.squareup.javapoet.TypeName;
 import com.squareup.javapoet.TypeSpec;
-
+import java.io.File;
+import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
@@ -46,7 +46,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-
 import javax.annotation.processing.AbstractProcessor;
 import javax.annotation.processing.RoundEnvironment;
 import javax.annotation.processing.SupportedAnnotationTypes;
@@ -71,6 +70,11 @@ import javax.tools.JavaFileObject;
 })
 @AutoService(javax.annotation.processing.Processor.class)
 public final class Processor extends AbstractProcessor {
+
+    // Set to true to write a copy of the generated files in the /tmp/testapp folder.
+    // Useful for debugging.
+    private static final boolean WRITE_DEBUG_COPY_OF_GENERATED_FILES = false;
+
     public static final String PACKAGE_NAME = "com.android.bedstead.testapp";
     private static final ClassName USER_REFERENCE_CLASSNAME =
             ClassName.get("com.android.bedstead.nene.users", "UserReference");
@@ -753,10 +757,10 @@ public final class Processor extends AbstractProcessor {
             if (method.getReturnType().getKind().equals(TypeKind.VOID)) {
                 logicLambda.addStatement(
                         "mProfileTargetedRemoteActivity.other().$L($L)", method.getSimpleName(),
-                        String.join(", ", params));
+                        params);
             } else {
                 logicLambda.addStatement("return mProfileTargetedRemoteActivity.other().$L($L)",
-                        method.getSimpleName(), String.join(", ", params));
+                        method.getSimpleName(), params);
             }
             logicLambda.endControlFlow().unindent().add("}");
 
@@ -1003,8 +1007,36 @@ public final class Processor extends AbstractProcessor {
             try (PrintWriter out = new PrintWriter(builderFile.openWriter())) {
                 javaFile.writeTo(out);
             }
+            if (WRITE_DEBUG_COPY_OF_GENERATED_FILES) {
+                writeCopyOfFileForDebugging(qualifiedClassName, javaFile.toString());
+            }
         } catch (IOException e) {
             throw new IllegalStateException("Error writing " + qualifiedClassName + " to file", e);
+        }
+    }
+
+    /**
+     * Write a copy of the given file to /tmp/testapp. Useful during debugging, since generated
+     * files that do not compile are otherwise never written to the disk.
+     */
+    private void writeCopyOfFileForDebugging(String qualifiedName, String content) {
+        if (!WRITE_DEBUG_COPY_OF_GENERATED_FILES) {
+            return;
+        }
+        try {
+            String debugFileName = qualifiedName.replace('.', '/') + ".java";
+            File debugFile = new File("/tmp/testapp/", debugFileName);
+
+            // Ensure directory exists
+            debugFile.getParentFile().mkdirs();
+
+            try (FileWriter fw = new FileWriter(debugFile)) {
+                fw.write(content);
+            }
+
+            System.err.println("[Debug] Wrote generated file to: " + debugFile.getAbsolutePath());
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to write debug file: " + e);
         }
     }
 

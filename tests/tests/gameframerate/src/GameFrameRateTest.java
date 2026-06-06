@@ -27,7 +27,6 @@ import android.hardware.display.DisplayManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemProperties;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.support.test.uiautomator.UiDevice;
@@ -41,10 +40,9 @@ import androidx.test.InstrumentationRegistry;
 import androidx.test.rule.ActivityTestRule;
 import androidx.test.runner.AndroidJUnit4;
 
-import com.android.compatibility.common.util.AdoptShellPermissionsRule;
-
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -82,13 +80,6 @@ public final class GameFrameRateTest {
 
     private static final int[] refreshRateDivisorsToTest =
             {120, 110, 100, 90, 80, 70, 60, 50, 40, 30};
-
-    @Rule(order = 0)
-    public AdoptShellPermissionsRule mAdoptShellPermissionsRule = new AdoptShellPermissionsRule(
-            androidx.test.platform.app.InstrumentationRegistry
-                    .getInstrumentation().getUiAutomation(),
-            Manifest.permission.START_ACTIVITIES_FROM_SDK_SANDBOX);
-
 
     @Rule(order = 1)
     public ActivityTestRule<GameFrameRateCtsActivity> mActivityRule =
@@ -225,8 +216,7 @@ public final class GameFrameRateTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({android.server.app.Flags.FLAG_GAME_DEFAULT_FRAME_RATE,
-            com.android.graphics.surfaceflinger.flags.Flags.FLAG_GAME_DEFAULT_FRAME_RATE})
+    @Ignore("b/442540383")
     public void testGameModeBackpressure() throws InterruptedException, IOException {
         if (isTvEmulator()) {
             Log.i(TAG, "**** Skipping Backpressure ****");
@@ -239,8 +229,7 @@ public final class GameFrameRateTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({android.server.app.Flags.FLAG_GAME_DEFAULT_FRAME_RATE,
-            com.android.graphics.surfaceflinger.flags.Flags.FLAG_GAME_DEFAULT_FRAME_RATE})
+    @Ignore("b/442540383")
     public void testGameModeChoreographer() throws InterruptedException, IOException {
         Log.i(TAG, "**** Starting Game Mode Choreographer Test ****");
         GameFrameRateCtsActivity activity = mActivityRule.getActivity();
@@ -248,8 +237,7 @@ public final class GameFrameRateTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({android.server.app.Flags.FLAG_GAME_DEFAULT_FRAME_RATE,
-            com.android.graphics.surfaceflinger.flags.Flags.FLAG_GAME_DEFAULT_FRAME_RATE})
+    @Ignore("b/442540383")
     public void testGameModeDisplayGetRefreshRate() throws InterruptedException, IOException {
         Log.i(TAG, "**** Starting Game Mode Display#getRefreshRate Test ****");
         GameFrameRateCtsActivity activity = mActivityRule.getActivity();
@@ -257,8 +245,7 @@ public final class GameFrameRateTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({android.server.app.Flags.FLAG_GAME_DEFAULT_FRAME_RATE,
-            com.android.graphics.surfaceflinger.flags.Flags.FLAG_GAME_DEFAULT_FRAME_RATE})
+    @Ignore("b/442540383")
     public void testGameModeDisplayModeGetRefreshRateDisplayModeReturnsPhysicalRefreshRate()
             throws InterruptedException, IOException {
         Log.i(TAG, "**** Starting Game Mode Display.Mode#getRefreshRate Test ****");

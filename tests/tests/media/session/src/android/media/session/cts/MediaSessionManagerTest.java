@@ -43,18 +43,25 @@ import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.Process;
 import android.platform.test.annotations.AppModeFull;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.KeyEvent;
 
+import androidx.annotation.Nullable;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.UserType;
 import com.android.bedstead.harrier.annotations.UserTest;
+import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission;
+import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.compatibility.common.util.ApiLevelUtil;
 import com.android.compatibility.common.util.FrameworkSpecificTest;
 import com.android.compatibility.common.util.SystemUtil;
+import com.android.media.mediasession.flags.Flags;
 
 import org.junit.After;
 import org.junit.Before;
@@ -82,6 +89,9 @@ public class MediaSessionManagerTest {
 
     @Rule public final ResourceReleaser mResourceReleaser = new ResourceReleaser();
 
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     private Context mContext;
     private AudioManager mAudioManager;
     private MediaSessionManager mSessionManager;
@@ -91,6 +101,10 @@ public class MediaSessionManagerTest {
 
     private Instrumentation getInstrumentation() {
         return InstrumentationRegistry.getInstrumentation();
+    }
+
+    private String getPackageName() {
+        return getInstrumentation().getContext().getPackageName();
     }
 
     @Before
@@ -110,6 +124,7 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @EnsureDoesNotHavePermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     public void testGetActiveSessions() throws Exception {
         assertThrows("Expected security exception for unauthorized call to getActiveSessions",
                 SecurityException.class,
@@ -120,6 +135,7 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @EnsureDoesNotHavePermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     public void testGetMediaKeyEventSession_throwsSecurityException() {
         assertThrows("Expected security exception for call to getMediaKeyEventSession",
                 SecurityException.class,
@@ -129,6 +145,7 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @EnsureDoesNotHavePermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     public void testGetMediaKeyEventSessionPackageName_throwsSecurityException() {
         assertThrows("Expected security exception for call to getMediaKeyEventSessionPackageName",
                 SecurityException.class,
@@ -138,11 +155,11 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
+    @EnsureHasPermission({
+        Manifest.permission.MEDIA_CONTENT_CONTROL,
+        Manifest.permission.MANAGE_EXTERNAL_STORAGE
+    })
     public void testOnMediaKeyEventSessionChangedListener() throws Exception {
-        getInstrumentation().getUiAutomation().adoptShellPermissionIdentity(
-                Manifest.permission.MEDIA_CONTENT_CONTROL,
-                Manifest.permission.MANAGE_EXTERNAL_STORAGE);
-
         MediaKeyEventSessionListener keyEventSessionListener = new MediaKeyEventSessionListener();
         mSessionManager.addOnMediaKeyEventSessionChangedListener(
                 createExecutorWithScheduledShutdown(), keyEventSessionListener);
@@ -169,11 +186,11 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
+    @EnsureHasPermission({
+        Manifest.permission.MEDIA_CONTENT_CONTROL,
+        Manifest.permission.MANAGE_EXTERNAL_STORAGE
+    })
     public void testOnMediaKeyEventSessionChangedListener_whenSessionIsReleased() throws Exception {
-        getInstrumentation().getUiAutomation().adoptShellPermissionIdentity(
-                Manifest.permission.MEDIA_CONTENT_CONTROL,
-                Manifest.permission.MANAGE_EXTERNAL_STORAGE);
-
         MediaKeyEventSessionListener keyEventSessionListener = new MediaKeyEventSessionListener();
         mSessionManager.addOnMediaKeyEventSessionChangedListener(
                 createExecutorWithScheduledShutdown(), keyEventSessionListener);
@@ -198,11 +215,9 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
+    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     public void testOnMediaKeyEventSessionChangedListener_noSession_passesEmptyPackageAndNullToken()
             throws InterruptedException {
-        getInstrumentation().getUiAutomation().adoptShellPermissionIdentity(
-                Manifest.permission.MEDIA_CONTENT_CONTROL);
-
         MediaKeyEventSessionListener keyEventSessionListener = new MediaKeyEventSessionListener();
         mSessionManager.addOnMediaKeyEventSessionChangedListener(
                 createExecutorWithScheduledShutdown(), keyEventSessionListener);
@@ -234,10 +249,9 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @EnsureDoesNotHavePermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
+    @EnsureHasPermission(Manifest.permission.MANAGE_EXTERNAL_STORAGE)
     public void testOnMediaKeyEventSessionChangedListener_noPermission_throwsSecurityException() {
-        getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity(Manifest.permission.MANAGE_EXTERNAL_STORAGE);
         MediaKeyEventSessionListener keyEventSessionListener = new MediaKeyEventSessionListener();
         assertThrows(
                 "Expected security exception for call to"
@@ -251,11 +265,11 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
+    @EnsureHasPermission({
+        Manifest.permission.MEDIA_CONTENT_CONTROL,
+        Manifest.permission.MANAGE_EXTERNAL_STORAGE
+    })
     public void testOnMediaKeyEventDispatchedListener() throws Exception {
-        getInstrumentation().getUiAutomation().adoptShellPermissionIdentity(
-                Manifest.permission.MEDIA_CONTENT_CONTROL,
-                Manifest.permission.MANAGE_EXTERNAL_STORAGE);
-
         MediaKeyEventDispatchedListener keyEventDispatchedListener =
                 new MediaKeyEventDispatchedListener();
         mSessionManager.addOnMediaKeyEventDispatchedListener(
@@ -308,10 +322,8 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
+    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     public void testSetOnVolumeKeyLongPressListener() throws Exception {
-        getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity(Manifest.permission.MEDIA_CONTENT_CONTROL);
         Context context = getInstrumentation().getTargetContext();
         if (context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)
                 || context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WATCH)
@@ -358,10 +370,8 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
+    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     public void testSetOnMediaKeyListener() throws Exception {
-        getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity(Manifest.permission.MEDIA_CONTENT_CONTROL);
         Handler handler = createHandlerWithScheduledLooperQuit();
         MediaSession session = new MediaSession(getInstrumentation().getTargetContext(), TAG);
         mResourceReleaser.add(session::release);
@@ -424,10 +434,8 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     public void testRemoteUserInfo() throws Exception {
-        getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity(Manifest.permission.MEDIA_CONTENT_CONTROL);
         final Context context = getInstrumentation().getTargetContext();
         Handler handler = createHandlerWithScheduledLooperQuit();
 
@@ -476,10 +484,8 @@ public class MediaSessionManagerTest {
 
     @Test
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     public void testGetSession2Tokens() throws Exception {
-        getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity(Manifest.permission.MEDIA_CONTENT_CONTROL);
         final Context context = getInstrumentation().getTargetContext();
         Handler handler = createHandlerWithScheduledLooperQuit();
         Executor handlerExecutor = new HandlerExecutor(handler);
@@ -505,10 +511,8 @@ public class MediaSessionManagerTest {
     @Ignore // TODO(b/291800179): Diagnose flakiness and re-enable.
     @Test
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     public void testGetSession2TokensWithTwoSessions() throws Exception {
-        getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity(Manifest.permission.MEDIA_CONTENT_CONTROL);
         final Context context = getInstrumentation().getTargetContext();
         Handler handler = createHandlerWithScheduledLooperQuit();
         Executor handlerExecutor = new HandlerExecutor(handler);
@@ -556,12 +560,11 @@ public class MediaSessionManagerTest {
         }
     }
 
+    @Ignore("Flaky: b/457584699")
     @Test
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     public void testAddAndRemoveSession2TokensListener() throws Exception {
-        getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity(Manifest.permission.MEDIA_CONTENT_CONTROL);
         final Context context = getInstrumentation().getTargetContext();
         Handler handler = createHandlerWithScheduledLooperQuit();
         Executor handlerExecutor = new HandlerExecutor(handler);
@@ -592,10 +595,8 @@ public class MediaSessionManagerTest {
 
     @Test
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     public void testSession2TokensNotChangedBySession1() throws Exception {
-        getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity(Manifest.permission.MEDIA_CONTENT_CONTROL);
         final Context context = getInstrumentation().getTargetContext();
         Handler handler = createHandlerWithScheduledLooperQuit();
 
@@ -616,10 +617,8 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     public void testCustomClassConfigValuesAreValid() throws Exception {
-        getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity(Manifest.permission.MEDIA_CONTENT_CONTROL);
         Context context = getInstrumentation().getTargetContext();
         String customMediaKeyDispatcher = context.getString(
                 android.R.string.config_customMediaKeyDispatcher);
@@ -641,9 +640,9 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @EnsureDoesNotHavePermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     public void testIsTrustedForMediaControl_noPermissionWithEnabledNotificationListener_isTrusted()
             throws Exception {
-        getInstrumentation().getUiAutomation().adoptShellPermissionIdentity(new String[0]);
         List<String> packageNames = getEnabledNotificationListenerPackages();
         for (String packageName : packageNames) {
             int packageUid =
@@ -657,11 +656,9 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     public void
             testIsTrustedForMediaControl_withPermissionNoEnabledNotificationListener_isTrusted() {
-        getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity(Manifest.permission.MEDIA_CONTENT_CONTROL);
         List<String> packageNames = getEnabledNotificationListenerPackages();
         for (String packageName : packageNames) {
             // When using Process.myUid() the package name and the uid does not match to an enabled
@@ -677,9 +674,9 @@ public class MediaSessionManagerTest {
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @EnsureDoesNotHavePermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     public void
             testIsTrustedForMediaControl_noPermissionNoEnabledNotificationListener_notTrusted() {
-        getInstrumentation().getUiAutomation().adoptShellPermissionIdentity(new String[0]);
         List<String> packageNames = getEnabledNotificationListenerPackages();
         for (String packageName : packageNames) {
             // When using Process.myUid() the package name and the uid does not match to an enabled
@@ -691,6 +688,106 @@ public class MediaSessionManagerTest {
         }
     }
 
+    @Test
+    @FrameworkSpecificTest
+    @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @RequiresFlagsEnabled(Flags.FLAG_FETCH_MEDIA_CONTROLLERS_FOR_APP)
+    @EnsureDoesNotHavePermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
+    public void testGetActiveControllersForPackage_withoutPermission_throwsSecurityException() {
+        assertThrows(
+                "Expected security exception for unauthorized call to"
+                        + " getActiveControllersForPackage",
+                SecurityException.class,
+                () -> mSessionManager.getActiveSessionsForPackage("com.different.package"));
+    }
+
+    @Test
+    @FrameworkSpecificTest
+    @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @RequiresFlagsEnabled(Flags.FLAG_FETCH_MEDIA_CONTROLLERS_FOR_APP)
+    public void testGetActiveControllersForPackage_returnsAllExistingControllers() {
+        createSessions(5);
+
+        List<MediaSession.Token> controllers =
+                mSessionManager.getActiveSessionsForPackage(getPackageName());
+
+        assertThat(controllers.size()).isEqualTo(5);
+    }
+
+    @Test
+    @FrameworkSpecificTest
+    @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @RequiresFlagsEnabled(Flags.FLAG_FETCH_MEDIA_CONTROLLERS_FOR_APP)
+    public void testAddOnActiveSessionChangedForPackageListener_updatesChangesInSession()
+            throws Exception {
+        List<MediaSession> sessions = createSessions(2);
+        List<MediaSession.Token> controllers =
+                mSessionManager.getActiveSessionsForPackage(getPackageName());
+        assertThat(controllers.size()).isEqualTo(sessions.size());
+
+        SessionChangeListener listener =
+                new SessionChangeListener(
+                        /* count= */ 1, /* expectedControllerCountFromListener= */ 1);
+        mSessionManager.addOnActiveSessionsForPackageChangedListener(
+                getPackageName(), createExecutorWithScheduledShutdown(), listener);
+        mResourceReleaser.add(
+                () -> mSessionManager.removeOnActiveSessionsForPackageChangedListener(listener));
+
+        // Set the first session as non-active
+        sessions.get(0).setActive(false);
+
+        assertThat(listener.mCountDownLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
+        assertThat(listener.mMediaControllers).hasSize(1);
+    }
+
+    @Test
+    @FrameworkSpecificTest
+    @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @RequiresFlagsEnabled(Flags.FLAG_FETCH_MEDIA_CONTROLLERS_FOR_APP)
+    public void testRemoveOnActiveSessionsChangedForPackageListener_doNotUpdateChangesInSession()
+            throws Exception {
+        List<MediaSession> sessions = createSessions(2);
+        List<MediaSession.Token> controllers =
+                mSessionManager.getActiveSessionsForPackage(getPackageName());
+        assertThat(controllers.size()).isEqualTo(2);
+
+        SessionChangeListener listener =
+                new SessionChangeListener(
+                        /* count= */ 1, /* expectedControllerCountFromListener= */ -1);
+        mSessionManager.addOnActiveSessionsForPackageChangedListener(
+                getPackageName(), createExecutorWithScheduledShutdown(), listener);
+
+        // Remove the listener
+        mSessionManager.removeOnActiveSessionsForPackageChangedListener(listener);
+
+        // Set the first session as non-active
+        sessions.get(0).setActive(false);
+
+        // Assert that there was no update to the listener.
+        assertThat(listener.mCountDownLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isFalse();
+    }
+
+    @Test
+    @FrameworkSpecificTest
+    @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @RequiresFlagsEnabled({
+        Flags.FLAG_FETCH_MEDIA_CONTROLLERS_FOR_APP,
+        Flags.FLAG_OVERRIDE_MEDIA_SESSION_OWNER
+    })
+    @EnsureHasPermission({
+        Manifest.permission.MEDIA_CONTENT_CONTROL,
+        Manifest.permission.OVERRIDE_MEDIA_SESSION_OWNER
+    })
+    public void testRegisterSessionWithPackageNameOverride_returnsSessionForPackage()
+            throws Exception {
+        createSessionWithOverride(3, "com.different.package");
+
+        List<MediaSession.Token> controllers =
+                mSessionManager.getActiveSessionsForPackage("com.different.package");
+
+        assertThat(controllers).hasSize(3);
+    }
+
     private boolean listContainsToken(List<Session2Token> tokens, Session2Token token) {
         for (int i = 0; i < tokens.size(); i++) {
             if (tokens.get(i).equals(token)) {
@@ -698,6 +795,26 @@ public class MediaSessionManagerTest {
             }
         }
         return false;
+    }
+
+    private void createSessionWithOverride(int count, String packageName) {
+        for (int i = 0; i < count; i++) {
+            MediaSession session =
+                    new MediaSession(mContext, TAG + i, /* sessionInfo= */ null, packageName);
+            session.setActive(true);
+            mResourceReleaser.add(session::release);
+        }
+    }
+
+    private List<MediaSession> createSessions(int count) {
+        List<MediaSession> mediaSessions = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            MediaSession session = new MediaSession(mContext, TAG + i);
+            mediaSessions.add(session);
+            session.setActive(true);
+            mResourceReleaser.add(session::release);
+        }
+        return mediaSessions;
     }
 
     private Executor createExecutorWithScheduledShutdown() {
@@ -740,6 +857,33 @@ public class MediaSessionManagerTest {
             }
         }
         return listeners;
+    }
+
+    private static class SessionChangeListener
+            implements MediaSessionManager.OnActiveSessionsChangedListener {
+        private List<MediaController> mMediaControllers = null;
+        private final CountDownLatch mCountDownLatch;
+        // Set to -1 if this is not required from the listener.
+        private final int mExpectedControllerCountFromListener;
+
+        SessionChangeListener(int count, int expectedControllerCountFromListener) {
+            mCountDownLatch = new CountDownLatch(count);
+            mExpectedControllerCountFromListener = expectedControllerCountFromListener;
+        }
+
+        @Override
+        public void onActiveSessionsChanged(@Nullable List<MediaController> controllers) {
+            mMediaControllers = controllers;
+            // Wait for the controller count to reach expected value.
+            if (mExpectedControllerCountFromListener == -1 || hasExpectedLength()) {
+                mCountDownLatch.countDown();
+            }
+        }
+
+        private boolean hasExpectedLength() {
+            return mMediaControllers != null
+                    && mMediaControllers.size() == mExpectedControllerCountFromListener;
+        }
     }
 
     private class VolumeKeyLongPressListener

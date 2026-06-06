@@ -60,10 +60,12 @@ import android.media.tv.TvRecordingClient;
 import android.media.tv.TvRecordingInfo;
 import android.media.tv.TvTrackInfo;
 import android.media.tv.TvView;
+import android.media.tv.interactive.TvInteractiveAppInfo;
 import android.media.tv.interactive.TvInteractiveAppManager;
 import android.media.tv.interactive.TvInteractiveAppService;
 import android.media.tv.interactive.TvInteractiveAppServiceInfo;
 import android.media.tv.interactive.TvInteractiveAppView;
+import android.media.tv.interactive.WebServiceClientInfo;
 import android.net.Uri;
 import android.net.http.SslCertificate;
 import android.os.Bundle;
@@ -72,6 +74,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.os.SharedMemory;
+import android.util.Log;
 import android.tv.cts.R;
 import android.view.InputEvent;
 import android.view.KeyEvent;
@@ -122,6 +125,7 @@ public class TvInteractiveAppServiceTest {
     private StubTvInputService2.StubSessionImpl2 mInputSession;
     private StubTvInputService2.StubRecordingSessionImpl mRecordingSession;
     private TvRecordingClient mTvRecordingClient;
+    private final ConditionVariable mRecordingTunedCondition = new ConditionVariable();
 
     @Rule
     public RequiredFeatureRule featureRule = new RequiredFeatureRule(
@@ -144,6 +148,7 @@ public class TvInteractiveAppServiceTest {
                 @Override
                 public void onTuned(Uri channelUri) {
                     super.onTuned(channelUri);
+                    mRecordingTunedCondition.open();
                 }
 
                 @Override
@@ -204,6 +209,8 @@ public class TvInteractiveAppServiceTest {
         private String mAlias = null;
         private Integer mPort = null;
         private byte[] mData = null;
+        private TvInteractiveAppInfo mAppInfo = null;
+        private int mInteractiveAppUpdateCount = 0;
 
         private void resetValues() {
             mRequestCurrentChannelUriCount = 0;
@@ -245,6 +252,8 @@ public class TvInteractiveAppServiceTest {
             mPort = null;
             mData = null;
             mAlias = null;
+            mAppInfo = null;
+            mInteractiveAppUpdateCount = 0;
         }
 
         @Override
@@ -297,6 +306,15 @@ public class TvInteractiveAppServiceTest {
             mIAppServiceId = iAppServiceId;
             mState = state;
             mErr = err;
+        }
+
+        @Override
+        public void onInteractiveAppInfoChanged(
+                String iAppServiceId, TvInteractiveAppInfo appInfo) {
+            super.onInteractiveAppInfoChanged(iAppServiceId, appInfo);
+            mInteractiveAppUpdateCount++;
+            mIAppServiceId = iAppServiceId;
+            mAppInfo = appInfo;
         }
 
         @Override
@@ -516,12 +534,13 @@ public class TvInteractiveAppServiceTest {
     private void linkTvRecordingClient() {
         assertNotNull(mSession);
         mSession.resetValues();
+        mRecordingTunedCondition.close();
         mTvRecordingClient = new TvRecordingClient(
                 mActivity, "tag", mRecordingCallback, new Handler(Looper.getMainLooper()));
-        mTvRecordingClient.tune(mTvInputInfo.getId(), CHANNEL_0);
-        PollingCheck.waitFor(TIME_OUT_MS, () -> StubTvInputService2.sStubRecordingSession != null);
-        mRecordingSession = StubTvInputService2.sStubRecordingSession;
         mTvRecordingClient.setTvInteractiveAppView(mTvIAppView, "recording_id1");
+        mTvRecordingClient.tune(mTvInputInfo.getId(), CHANNEL_0);
+        Assert.assertTrue(mRecordingTunedCondition.block(LONGER_TIME_OUT_MS));
+        mRecordingSession = StubTvInputService2.sStubRecordingSession;
     }
 
     private Executor getExecutor() {
@@ -1017,6 +1036,38 @@ public class TvInteractiveAppServiceTest {
     }
 
     @Test
+    public void testInteractiveAppInfoChanged() throws Throwable {
+        assertNotNull(mSession);
+        mCallback.resetValues();
+        TvInteractiveAppInfo testInfo =
+                new TvInteractiveAppInfo.Builder()
+                        .setControlCode(TvInteractiveAppInfo.CONTROL_CODE_AUTOSTART)
+                        .setHandle(0)
+                        .setId("testId")
+                        .setName("testInfo")
+                        .setState(TvInteractiveAppInfo.INTERACTIVE_APP_STATE_STARTED)
+                        .setType(TvInteractiveAppInfo.INTERACTIVE_APP_TYPE_NCL)
+                        .setIsServiceBound(true)
+                        .setIsStored(false)
+                        .build();
+        mSession.notifyInteractiveAppInfoChanged(testInfo);
+        PollingCheck.waitFor(TIME_OUT_MS, () -> mCallback.mInteractiveAppUpdateCount > 0);
+
+        assertThat(mCallback.mInteractiveAppUpdateCount).isEqualTo(1);
+        assertThat(mCallback.mIAppServiceId).isEqualTo(mStubInfo.getId());
+
+        // Check contents are the same
+        assertThat(mCallback.mAppInfo.getControlCode()).isEqualTo(testInfo.getControlCode());
+        assertThat(mCallback.mAppInfo.getId()).isEqualTo(testInfo.getId());
+        assertThat(mCallback.mAppInfo.getName()).isEqualTo(testInfo.getName());
+        assertThat(mCallback.mAppInfo.getType()).isEqualTo(testInfo.getType());
+        assertThat(mCallback.mAppInfo.isServiceBound()).isEqualTo(testInfo.isServiceBound());
+        assertThat(mCallback.mAppInfo.isStored()).isEqualTo(testInfo.isStored());
+        assertThat(mCallback.mAppInfo.getHandle()).isEqualTo(testInfo.getHandle());
+        assertThat(mCallback.mAppInfo.getState()).isEqualTo(testInfo.getState());
+    }
+
+    @Test
     public void testStartStopInteractiveApp() throws Throwable {
         assertNotNull(mSession);
         mSession.resetValues();
@@ -1029,6 +1080,32 @@ public class TvInteractiveAppServiceTest {
         mTvIAppView.stopInteractiveApp();
         PollingCheck.waitFor(TIME_OUT_MS, () -> mSession.mStopInteractiveAppCount > 0);
         assertThat(mSession.mStopInteractiveAppCount).isEqualTo(1);
+    }
+
+    @Test
+    public void testStartInteractiveAppWithHandle() throws Throwable {
+        assertNotNull(mSession);
+        mSession.resetValues();
+        int handle = 0;
+        mTvIAppView.startInteractiveApp(handle);
+        PollingCheck.waitFor(TIME_OUT_MS, () -> mSession.mStartInteractiveAppCount > 0);
+        assertThat(mSession.mStartInteractiveAppCount).isEqualTo(1);
+        assertThat(mSession.mAppHandle).isEqualTo(handle);
+    }
+
+    @Test
+    public void testStopInteractiveAppWithHandle() throws Throwable {
+        assertNotNull(mSession);
+        mSession.resetValues();
+        int handle = 0;
+        mTvIAppView.startInteractiveApp(handle);
+        PollingCheck.waitFor(TIME_OUT_MS, () -> mSession.mStartInteractiveAppCount > 0);
+
+        mSession.resetValues();
+        mTvIAppView.stopInteractiveApp(handle);
+        PollingCheck.waitFor(TIME_OUT_MS, () -> mSession.mStopInteractiveAppCount > 0);
+        assertThat(mSession.mStopInteractiveAppCount).isEqualTo(1);
+        assertThat(mSession.mAppHandle).isEqualTo(handle);
     }
 
     @Test
@@ -2162,6 +2239,39 @@ public class TvInteractiveAppServiceTest {
     }
 
     @Test
+    public void testUpdateWebserviceClient() {
+        mSession.resetValues();
+        mSession.updateWebServiceClientState(
+                0, WebServiceClientInfo.WEB_SERVICE_CLIENT_STATE_TRUSTED);
+        mInstrumentation.waitForIdleSync();
+        PollingCheck.waitFor(TIME_OUT_MS, () -> mSession.mUpdateWebserviceClientCount > 0);
+        assertThat(mSession.mUpdateWebserviceClientCount).isEqualTo(1);
+        WebServiceClientInfo clientInfo = mSession.mWebserviceClientCache.get(0);
+        assertThat(clientInfo.getClientState())
+                .isEqualTo(WebServiceClientInfo.WEB_SERVICE_CLIENT_STATE_TRUSTED);
+        mSession.resetValues();
+    }
+
+    @Test
+    public void testRemoveWebserviceClient() {
+        mSession.resetValues();
+        mSession.mWebserviceClientCache.put(
+                0,
+                new WebServiceClientInfo(
+                        0,
+                        WebServiceClientInfo.WEB_SERVICE_CLIENT_STATE_TRUSTED,
+                        "test",
+                        "test",
+                        null));
+        mSession.removeWebServiceClient(0);
+        mInstrumentation.waitForIdleSync();
+        PollingCheck.waitFor(TIME_OUT_MS, () -> mSession.mRemoveWebserviceClientCount > 0);
+        assertThat(mSession.mRemoveWebserviceClientCount).isEqualTo(1);
+        assertThat(mSession.mWebserviceClientCache.size()).isEqualTo(0);
+        mSession.resetValues();
+    }
+
+    @Test
     public void testViewOnAttachedToWindow() {
         mActivity.runOnUiThread(new Runnable() {
             @Override
@@ -2178,9 +2288,14 @@ public class TvInteractiveAppServiceTest {
     }
 
     @Test
-    public void testViewOnLayout() {
+    public void testViewOnLayout() throws Throwable {
         int left = 1, top = 10, right = 5, bottom = 20;
-        mTvIAppView.onLayout(true, left, top, right, bottom);
+        runTestOnUiThread(
+                new Runnable() {
+                    public void run() {
+                        mTvIAppView.onLayout(true, left, top, right, bottom);
+                    }
+                });
     }
 
     @Test
@@ -2190,8 +2305,13 @@ public class TvInteractiveAppServiceTest {
     }
 
     @Test
-    public void testViewOnVisibilityChanged() {
-        mTvIAppView.onVisibilityChanged(mTvIAppView, View.VISIBLE);
+    public void testViewOnVisibilityChanged() throws Throwable {
+        runTestOnUiThread(
+                new Runnable() {
+                    public void run() {
+                        mTvIAppView.onVisibilityChanged(mTvIAppView, View.VISIBLE);
+                    }
+                });
     }
 
     @Test

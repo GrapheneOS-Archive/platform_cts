@@ -16,6 +16,12 @@
 
 package android.assist.cts;
 
+import static android.Manifest.permission.ADD_TRUSTED_DISPLAY;
+import static android.Manifest.permission.EXECUTE_APP_FUNCTIONS;
+import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
+import static android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_TRUSTED;
+import static android.view.Display.DEFAULT_DISPLAY;
+
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
 import static com.android.compatibility.common.util.ShellUtils.runShellCommand;
@@ -24,8 +30,11 @@ import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeTrue;
 
 import android.app.ActivityManager;
+import android.app.ActivityOptions;
+import android.app.appfunctions.AppFunctionActivityId;
 import android.app.assist.AssistContent;
 import android.app.assist.AssistStructure;
 import android.app.assist.AssistStructure.ViewNode;
@@ -34,13 +43,19 @@ import android.assist.common.Utils;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.PixelFormat;
 import android.graphics.Point;
 import android.graphics.Rect;
+import android.hardware.display.DisplayManager;
+import android.hardware.display.VirtualDisplay;
+import android.media.ImageReader;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.LocaleList;
 import android.os.RemoteCallback;
 import android.provider.Settings;
+import android.service.voice.VoiceInteractionService;
 import android.util.Log;
 import android.util.Pair;
 import android.view.Display;
@@ -53,11 +68,14 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.rule.ActivityTestRule;
 
+import com.android.compatibility.common.util.AdoptShellPermissionsRule;
 import com.android.compatibility.common.util.SettingsStateChangerRule;
 import com.android.compatibility.common.util.SettingsStateManager;
 import com.android.compatibility.common.util.StateKeeperRule;
+import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.ThrowingRunnable;
 import com.android.compatibility.common.util.Timeout;
 
@@ -99,10 +117,16 @@ abstract class AssistTestBase {
             sContext, ASSIST_STRUCTURE_ENABLED);
     private static final SettingsStateManager sScreenshotEnabledMgr = new SettingsStateManager(
             sContext, ASSIST_SCREENSHOT_ENABLED);
+    private static boolean sAssistantAvailable;
 
     private final SettingsStateChangerRule mServiceSetterRule = new SettingsStateChangerRule(
             sContext, Settings.Secure.VOICE_INTERACTION_SERVICE,
             "android.assist.service/.MainInteractionService");
+    private final SettingsStateChangerRule mAssistantSetterRule =
+            new SettingsStateChangerRule(
+                    sContext,
+                    Settings.Secure.ASSISTANT,
+                    "android.assist.service/.MainInteractionService");
     private final StateKeeperRule<String> mStructureEnabledKeeperRule = new StateKeeperRule<>(
             sStructureEnabledMgr);
     private final StateKeeperRule<String> mScreenshotEnabledKeeperRule = new StateKeeperRule<>(
@@ -111,26 +135,37 @@ abstract class AssistTestBase {
             new ActivityTestRule<>(TestStartActivity.class, false, false);
 
     @Rule
-    public final RuleChain mLookAllTheseRules = RuleChain
-            .outerRule(mServiceSetterRule)
-            .around(mStructureEnabledKeeperRule)
-            .around(mScreenshotEnabledKeeperRule)
-            .around(mActivityTestRule);
+    public AdoptShellPermissionsRule mAdoptShellPermissionsRule =
+            new AdoptShellPermissionsRule(
+                    InstrumentationRegistry.getInstrumentation().getUiAutomation(),
+                    ADD_TRUSTED_DISPLAY,
+                    EXECUTE_APP_FUNCTIONS);
+
+    @Rule
+    public final RuleChain mLookAllTheseRules =
+            RuleChain.outerRule(mServiceSetterRule)
+                    .around(mAssistantSetterRule)
+                    .around(mStructureEnabledKeeperRule)
+                    .around(mScreenshotEnabledKeeperRule)
+                    .around(mActivityTestRule);
 
     protected ActivityManager mActivityManager;
     private TestStartActivity mTestActivity;
     protected boolean mIsActivityIdNull;
     protected AssistContent mAssistContent;
     protected AssistStructure mAssistStructure;
+    @Nullable protected AppFunctionActivityId mAppFunctionActivityId;
     protected boolean mScreenshot;
     protected Bundle mAssistBundle;
+    protected Bundle mSessionBundle;
     protected Bundle mOnShowArgs;
     protected Context mContext;
     private AutoResetLatch mReadyLatch = new AutoResetLatch(1);
     private AutoResetLatch mHas3pResumedLatch = new AutoResetLatch(1);
     private AutoResetLatch mHasTestDestroyedLatch = new AutoResetLatch(1);
     private AutoResetLatch mSessionCompletedLatch = new AutoResetLatch(1);
-    protected AutoResetLatch mAssistDataReceivedLatch = new AutoResetLatch();
+    protected AutoResetLatch mAssistDataReceivedLatch = new AutoResetLatch(1);
+    protected AutoResetLatch mSessionDataReceivedLatch = new AutoResetLatch(1);
 
     protected ActionLatchReceiver mActionLatchReceiver;
 
@@ -148,16 +183,37 @@ abstract class AssistTestBase {
     private Point mDisplaySize;
     private String mTestName;
     private View mView;
+    private VirtualDisplay mVirtualDisplay;
 
     @BeforeClass
     public static void setFeatures() {
         setFeaturesEnabled(StructureEnabled.TRUE, ScreenshotEnabled.TRUE);
         logContextAndScreenshotSetting();
+        sAssistantAvailable = isAssistantConfiguredAndAvailable(sContext);
+    }
+
+    private static boolean isAssistantConfiguredAndAvailable(Context context) {
+        String assistantSetting =
+                Settings.Secure.getString(context.getContentResolver(), Settings.Secure.ASSISTANT);
+        if (assistantSetting == null || assistantSetting.isEmpty()) {
+            return false;
+        }
+        ComponentName componentName = ComponentName.unflattenFromString(assistantSetting);
+        if (componentName == null) {
+            return false;
+        }
+
+        Intent intent = new Intent(VoiceInteractionService.SERVICE_INTERFACE);
+        intent.setComponent(componentName);
+        return !context.getPackageManager()
+                .queryIntentServices(intent, PackageManager.MATCH_DEFAULT_ONLY)
+                .isEmpty();
     }
 
     @Before
     public final void setUp() throws Exception {
         mContext = sContext;
+        assumeTrue("Assistant is not configured or available on this device", sAssistantAvailable);
 
         // reset old values
         mScreenshotMatches = false;
@@ -165,6 +221,8 @@ abstract class AssistTestBase {
         mAssistStructure = null;
         mAssistContent = null;
         mAssistBundle = null;
+        mAppFunctionActivityId = null;
+        mSessionBundle = null;
         mIsActivityIdNull = false;
 
         mActionLatchReceiver = new ActionLatchReceiver();
@@ -182,8 +240,14 @@ abstract class AssistTestBase {
 
     @After
     public final void tearDown() throws Exception {
+        if (mVirtualDisplay != null) {
+            mVirtualDisplay.release();
+            mVirtualDisplay = null;
+        }
         customTearDown();
-        mTestActivity.finish();
+        if (mTestActivity != null) {
+            mTestActivity.finish();
+        }
         mContext.sendBroadcast(new Intent(Utils.HIDE_SESSION));
 
         if (m3pActivityCallback != null) {
@@ -215,6 +279,10 @@ abstract class AssistTestBase {
     }
 
     protected void startTest(String testName) throws Exception {
+        startTest(testName, DEFAULT_DISPLAY);
+    }
+
+    protected void startTest(String testName, int displayId) throws Exception {
         Log.i(TAG, "Starting test activity for TestCaseType = " + testName);
         Intent intent = new Intent();
         intent.putExtra(Utils.TESTCASE_TYPE, testName);
@@ -222,20 +290,40 @@ abstract class AssistTestBase {
         intent.putExtra(Utils.EXTRA_REMOTE_CALLBACK, mRemoteCallback);
         intent.addFlags(Intent.FLAG_ACTIVITY_MATCH_EXTERNAL);
 
-        mTestActivity.startActivity(intent);
+        if (displayId != DEFAULT_DISPLAY) {
+            final ActivityOptions options = ActivityOptions.makeBasic();
+            options.setLaunchDisplayId(displayId);
+            SystemUtil.runWithShellPermissionIdentity(
+                    () -> {
+                        mTestActivity.startActivity(intent, options.toBundle());
+                    });
+        } else {
+            mTestActivity.startActivity(intent);
+        }
         waitForTestActivityOnDestroy();
     }
 
     protected void start3pApp(String testCaseName) throws Exception {
-        start3pApp(testCaseName, null);
+        start3pApp(testCaseName, /* extras= */ null, DEFAULT_DISPLAY);
     }
 
     protected void start3pApp(String testCaseName, Bundle extras) throws Exception {
+        start3pApp(testCaseName, extras, DEFAULT_DISPLAY);
+    }
+
+    protected void start3pApp(String testCaseName, Bundle extras, int displayId) throws Exception {
         Intent intent = new Intent();
         intent.putExtra(Utils.TESTCASE_TYPE, testCaseName);
         Utils.setTestAppAction(intent, testCaseName);
         intent.putExtra(Utils.EXTRA_REMOTE_CALLBACK, mRemoteCallback);
         intent.addFlags(Intent.FLAG_ACTIVITY_MATCH_EXTERNAL);
+        // Make sure activities are launched in fullscreen to cover the entire screen even
+        // in freeform environement.
+        final ActivityOptions options = ActivityOptions.makeBasic();
+        if (displayId != DEFAULT_DISPLAY) {
+            options.setLaunchDisplayId(displayId);
+        }
+        options.setLaunchWindowingMode(WINDOWING_MODE_FULLSCREEN);
 
         // In devices which support multi-window Activity positioning by default (such as foldables)
         // it is necessary to launch additional activities ("screen fillers") so we may validate the
@@ -259,7 +347,14 @@ abstract class AssistTestBase {
             intent.putExtras(extras);
         }
 
-        mTestActivity.startActivity(intent);
+        if (displayId != DEFAULT_DISPLAY) {
+            SystemUtil.runWithShellPermissionIdentity(
+                    () -> {
+                        mTestActivity.startActivity(intent, options.toBundle());
+                    });
+        } else {
+            mTestActivity.startActivity(intent, options.toBundle());
+        }
         waitForOnResume();
     }
 
@@ -283,6 +378,25 @@ abstract class AssistTestBase {
         intent.putExtra(Utils.EXTRA_REMOTE_CALLBACK, mRemoteCallback);
         mTestActivity = mActivityTestRule.launchActivity(intent);
         mActivityManager = (ActivityManager) mContext.getSystemService(Context.ACTIVITY_SERVICE);
+    }
+
+    /** Create a virtual display and return the id of the display. */
+    protected int createVirtualDisplay() {
+        final DisplayManager displayManager = mContext.getSystemService(DisplayManager.class);
+        final Point displaySize = new Point();
+        mTestActivity.getWindowManager().getDefaultDisplay().getRealSize(displaySize);
+        final int width = displaySize.x / 2;
+        final int height = displaySize.y / 2;
+        mVirtualDisplay =
+                displayManager.createVirtualDisplay(
+                        "AssistVirtualDisplay",
+                        width,
+                        height,
+                        160,
+                        ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
+                                .getSurface(),
+                        VIRTUAL_DISPLAY_FLAG_TRUSTED);
+        return mVirtualDisplay.getDisplay().getDisplayId();
     }
 
     /**
@@ -693,6 +807,7 @@ abstract class AssistTestBase {
         mAssistBundle = assistData.getBundle(Utils.ASSIST_BUNDLE_KEY);
         mAssistStructure = assistData.getParcelable(Utils.ASSIST_STRUCTURE_KEY);
         mAssistContent = assistData.getParcelable(Utils.ASSIST_CONTENT_KEY);
+        mAppFunctionActivityId = assistData.getParcelable(Utils.APP_FUNCTION_ACTIVITY_ID_KEY);
 
         mScreenshot = assistData.getBoolean(Utils.ASSIST_SCREENSHOT_KEY, false);
 
@@ -773,6 +888,7 @@ abstract class AssistTestBase {
             this.entries.put(Utils.TEST_ACTIVITY_DESTROY, mHasTestDestroyedLatch);
             this.entries.put(Utils.ASSIST_RECEIVER_REGISTERED, mReadyLatch);
             this.entries.put(Utils.BROADCAST_ASSIST_DATA_INTENT, mAssistDataReceivedLatch);
+            this.entries.put(Utils.BROADCAST_SESSION_BUNDLE, mSessionDataReceivedLatch);
         }
 
         protected ActionLatchReceiver(String action, AutoResetLatch latch) {
@@ -781,17 +897,18 @@ abstract class AssistTestBase {
 
         protected void onAction(Bundle bundle, String action) {
             switch (action) {
+                case Utils.BROADCAST_SESSION_BUNDLE:
+                    mSessionBundle = bundle.getBundle(Utils.SESSION_BUNDLE_KEY);
+                    break;
                 case Utils.BROADCAST_ASSIST_DATA_INTENT:
                     AssistTestBase.this.setAssistResults(bundle);
-                    // fall-through
-                default:
-                    AutoResetLatch latch = entries.get(action);
-                    if (latch == null) {
-                        Log.e(TAG, this.getClass() + ": invalid action " + action);
-                    } else {
-                        latch.countDown();
-                    }
                     break;
+            }
+            AutoResetLatch latch = entries.get(action);
+            if (latch == null) {
+                Log.e(TAG, this.getClass() + ": invalid action " + action);
+            } else {
+                latch.countDown();
             }
         }
     }

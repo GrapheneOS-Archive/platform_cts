@@ -70,6 +70,8 @@ import java.util.function.Predicate;
 public class MultiDisplayTestBase extends ActivityManagerTestBase {
 
     public static final int CUSTOM_DENSITY_DPI = 222;
+    private static final String FEATURE_CAR_SPLITSCREEN_MULTITASKING =
+            "android.software.car.splitscreen_multitasking";
     protected Context mTargetContext;
 
     @ClassRule
@@ -171,12 +173,22 @@ public class MultiDisplayTestBase extends ActivityManagerTestBase {
 
     /** Checks if the device supports multi-display. */
     protected boolean supportsMultiDisplay() {
+        return supportsActivitiesOnSecondaryDisplays();
+    }
+
+    /** Checks if the device supports activities on secondary displays. */
+    private boolean supportsActivitiesOnSecondaryDisplays() {
         return hasDeviceFeature(FEATURE_ACTIVITIES_ON_SECONDARY_DISPLAYS);
     }
 
     /** Checks if the device supports wallpaper. */
     protected boolean supportsWallpaper() {
         return WallpaperManager.getInstance(mContext).isWallpaperSupported();
+    }
+
+    /** Returns {@code true} if device is Automotive Scalable UI. */
+    protected boolean isAutomotiveScalableUI() {
+        return hasDeviceFeature(FEATURE_CAR_SPLITSCREEN_MULTITASKING);
     }
 
     /** @see ObjectTracker#manage(AutoCloseable) */

@@ -26,28 +26,44 @@ import static com.android.bedstead.testapps.TestAppsDeviceStateExtensionsKt.test
 import static com.android.queryable.queries.ActivityQuery.activity;
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.testng.Assert.assertThrows;
 
+import android.app.admin.RemoteDevicePolicyManager;
+import android.app.admin.flags.Flags;
+import android.app.time.TimeConfiguration;
+import android.app.time.TimeManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
 
+import android.content.IntentFilter;
+import android.os.SystemClock;
+import android.os.UserHandle;
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
+import com.android.bedstead.enterprise.policies.MaximumTimeOff;
+import com.android.bedstead.flags.annotations.RequireFlagsEnabled;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.NotificationsTest;
-import com.android.bedstead.harrier.policies.MaximumTimeOff;
+import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.notifications.NotificationListener;
 import com.android.bedstead.nene.packages.Package;
 import com.android.bedstead.nene.utils.Poll;
+import com.android.bedstead.permissions.PermissionContext;
 import com.android.bedstead.testapp.TestApp;
 import com.android.bedstead.testapp.TestAppActivityReference;
 import com.android.bedstead.testapp.TestAppInstance;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.ClassRule;
 import org.junit.Rule;
+import org.junit.Test;
 import org.junit.runner.RunWith;
 
 @RunWith(BedsteadJUnit4.class)
@@ -66,14 +82,9 @@ public final class MaximumTimeOffTest {
     @NotificationsTest
     public void setManagedProfileMaximumTimeOff_timesOut_personalAppsAreSuspended()
             throws Exception {
-        long originalMaximumTimeOff =
-                dpc(sDeviceState).devicePolicyManager()
-                        .getManagedProfileMaximumTimeOff(
-                                dpc(sDeviceState).componentName());
         try (TestAppInstance personalInstance = sTestApp.install()) {
             TestAppActivityReference activity = personalInstance.activities().any();
-            dpc(sDeviceState).devicePolicyManager().setManagedProfileMaximumTimeOff(
-                    dpc(sDeviceState).componentName(), /* timeoutMs= */ 1);
+            setManagedProfileMaximumTimeOff(/* timeoutMs= */ 1);
             workProfile(sDeviceState).setQuietMode(true);
 
             assertPackageSuspended(sTestApp.pkg());
@@ -82,8 +93,94 @@ public final class MaximumTimeOffTest {
             assertBlockedByAdminDialogAppears();
         } finally {
             workProfile(sDeviceState).setQuietMode(false);
-            dpc(sDeviceState).devicePolicyManager().setManagedProfileMaximumTimeOff(
-                    dpc(sDeviceState).componentName(), /* timeoutMs= */ originalMaximumTimeOff);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPersonalAppsSuspended(dpc(sDeviceState).componentName(), false);
+            setManagedProfileMaximumTimeOff(0);
+        }
+    }
+
+    /**
+     * We set the maximum time off to 10 seconds in this test to make sure the timeout is triggered
+     * by the alarm instead of a second broadcast (e.g. ACTION_USER_STOPPED).
+     */
+    @Test
+    @PolicyAppliesTest(policy = MaximumTimeOff.class)
+    @NotificationsTest
+    @Postsubmit(reason = "New test")
+    @RequireFlagsEnabled(value = {Flags.FLAG_ADD_USER_INFO_IN_PROFILE_OFF_DEADLINE_ALARM})
+    public void setManagedProfileMaximumTimeOff_longerTimeOut_personalAppsAreSuspended()
+            throws Exception {
+        try (TestAppInstance personalInstance = sTestApp.install()) {
+            TestAppActivityReference activity = personalInstance.activities().any();
+            setManagedProfileMaximumTimeOff(/* timeoutMs= */ 10_000);
+            workProfile(sDeviceState).setQuietMode(true);
+
+            assertPackageSuspended(sTestApp.pkg());
+
+            startActivityWithoutBlocking(activity);
+            assertBlockedByAdminDialogAppears();
+        } finally {
+            workProfile(sDeviceState).setQuietMode(false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPersonalAppsSuspended(dpc(sDeviceState).componentName(), false);
+            setManagedProfileMaximumTimeOff(0);
+        }
+    }
+
+    @Test
+    @PolicyAppliesTest(policy = MaximumTimeOff.class)
+    @NotificationsTest
+    @Postsubmit(reason = "New test")
+    @RequireFlagsEnabled(Flags.FLAG_CHECK_PERSONAL_SUSPENSION_FOR_ALL_PROFILES)
+    public void setManagedProfileMaximumTimeOff_timeAdjusted_personalAppsAreSuspended()
+            throws Exception {
+        RemoteDevicePolicyManager dpm = dpc(sDeviceState).devicePolicyManager();
+        boolean originalAutoTimeEnabled = dpm.getAutoTimeEnabled(dpc(sDeviceState).componentName());
+        long originalTime = 0;
+        try (TestAppInstance personalInstance = sTestApp.install()) {
+            setAutoTimeEnabled(false);
+
+            TestAppActivityReference activity = personalInstance.activities().any();
+
+            setManagedProfileMaximumTimeOff(/* timeoutMs= */ 1800_000);
+            setQuietModeAndWaitForUserStopped(sDeviceState);
+
+            originalTime = System.currentTimeMillis();
+            setTime(originalTime + 3600_000);
+
+            assertPackageSuspended(sTestApp.pkg());
+
+            startActivityWithoutBlocking(activity);
+            assertBlockedByAdminDialogAppears();
+        } finally {
+            // Do this first to make sure to restore time first. The other methods can throw
+            // exceptions.
+            if (originalTime != 0) {
+                setTime(originalTime);
+            }
+            setAutoTimeEnabled(originalAutoTimeEnabled);
+            workProfile(sDeviceState).setQuietMode(false);
+            dpm.setPersonalAppsSuspended(dpc(sDeviceState).componentName(), false);
+        }
+    }
+
+    private void setTime(long epochMillis) {
+        try (PermissionContext p =
+                TestApis.permissions().withPermission("android.permission.SET_TIME")) {
+            SystemClock.setCurrentTimeMillis(epochMillis);
+        }
+    }
+
+    private void setAutoTimeEnabled(boolean enabled) {
+        try (PermissionContext p =
+                TestApis.permissions()
+                        .withPermission("android.permission.MANAGE_TIME_AND_ZONE_DETECTION")) {
+            TimeManager timeManager =
+                    TestApis.context().instrumentedContext().getSystemService(TimeManager.class);
+            timeManager.updateTimeConfiguration(
+                    new TimeConfiguration.Builder().setAutoDetectionEnabled(enabled).build());
         }
     }
 
@@ -98,13 +195,8 @@ public final class MaximumTimeOffTest {
     @PolicyAppliesTest(policy = MaximumTimeOff.class)
     @NotificationsTest
     public void setManagedProfileMaximumTimeOff_timesOut_notificationIsShown() {
-        long originalMaximumTimeOff =
-                dpc(sDeviceState).devicePolicyManager()
-                        .getManagedProfileMaximumTimeOff(
-                                dpc(sDeviceState).componentName());
         try (NotificationListener notifications = TestApis.notifications().createListener()) {
-            dpc(sDeviceState).devicePolicyManager().setManagedProfileMaximumTimeOff(
-                    dpc(sDeviceState).componentName(), /* timeoutMs= */ 1);
+            setManagedProfileMaximumTimeOff(/* timeoutMs= */ 1);
 
             workProfile(sDeviceState).setQuietMode(true);
 
@@ -115,35 +207,40 @@ public final class MaximumTimeOffTest {
             ).wasPosted();
         } finally {
             workProfile(sDeviceState).setQuietMode(false);
-            dpc(sDeviceState).devicePolicyManager().setManagedProfileMaximumTimeOff(
-                    dpc(sDeviceState).componentName(), /* timeoutMs= */ originalMaximumTimeOff);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPersonalAppsSuspended(dpc(sDeviceState).componentName(), false);
+            setManagedProfileMaximumTimeOff(0);
         }
     }
 
     @CannotSetPolicyTest(policy = MaximumTimeOff.class, includeNonDeviceAdminStates = false)
     public void setManagedProfileMaximumTimeOff_notAllowed_throwsException() {
         assertThrows(SecurityException.class, () -> {
-            dpc(sDeviceState).devicePolicyManager().setManagedProfileMaximumTimeOff(
-                    dpc(sDeviceState).componentName(), /* timeoutMs= */ 1);
+            setManagedProfileMaximumTimeOff(/* timeoutMs= */ 1);
         });
     }
 
     @CanSetPolicyTest(policy = MaximumTimeOff.class)
     public void getManagedProfileMaximumTimeOff_returnsSetValue() {
-        long originalMaximumTimeOff =
-                dpc(sDeviceState).devicePolicyManager()
-                        .getManagedProfileMaximumTimeOff(
-                                dpc(sDeviceState).componentName());
         try {
-            dpc(sDeviceState).devicePolicyManager().setManagedProfileMaximumTimeOff(
-                    dpc(sDeviceState).componentName(), /* timeoutMs= */ 12345);
+            setManagedProfileMaximumTimeOff(/* timeoutMs= */ 12345);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager().getManagedProfileMaximumTimeOff(
-                    dpc(sDeviceState).componentName())).isEqualTo(12345);
+            assertThat(getManagedProfileMaximumTimeOff()).isEqualTo(12345);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setManagedProfileMaximumTimeOff(
-                    dpc(sDeviceState).componentName(), /* timeoutMs= */ originalMaximumTimeOff);
+            setManagedProfileMaximumTimeOff(0);
         }
+    }
+
+    private long getManagedProfileMaximumTimeOff() {
+        return dpc(sDeviceState)
+                .devicePolicyManager()
+                .getManagedProfileMaximumTimeOff(dpc(sDeviceState).componentName());
+    }
+
+    private void setManagedProfileMaximumTimeOff(long timeoutMs) {
+        dpc(sDeviceState).devicePolicyManager().setManagedProfileMaximumTimeOff(
+                dpc(sDeviceState).componentName(), /* timeoutMs= */ timeoutMs);
     }
 
     // TODO(264249662): Add missing coverage
@@ -164,5 +261,35 @@ public final class MaximumTimeOffTest {
                 .toBeEqualTo(true)
                 .errorOnFail()
                 .await();
+    }
+
+    private static void setQuietModeAndWaitForUserStopped(DeviceState deviceState)
+            throws InterruptedException {
+        int workProfileUser = workProfile(deviceState).id();
+        CountDownLatch latch = new CountDownLatch(1);
+        BroadcastReceiver receiver =
+                new BroadcastReceiver() {
+                    @Override
+                    public void onReceive(Context context, Intent intent) {
+                        if (Intent.ACTION_USER_STOPPED.equals(intent.getAction())) {
+                            int user = intent.getIntExtra(Intent.EXTRA_USER_HANDLE, -1);
+                            if (user == workProfileUser) {
+                                latch.countDown();
+                            }
+                        }
+                    }
+                };
+        TestApis.context()
+                .instrumentedContext()
+                .registerReceiver(receiver, new IntentFilter(Intent.ACTION_USER_STOPPED));
+        try {
+            workProfile(deviceState).setQuietMode(true);
+            boolean success = latch.await(30, TimeUnit.SECONDS);
+            assertWithMessage("Work profile did not enter quiet mode in 30 seconds")
+                    .that(success)
+                    .isTrue();
+        } finally {
+            TestApis.context().instrumentedContext().unregisterReceiver(receiver);
+        }
     }
 }

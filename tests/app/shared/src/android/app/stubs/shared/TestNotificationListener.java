@@ -68,6 +68,7 @@ public class TestNotificationListener extends NotificationListenerService {
         Log.d(TAG, "onListenerConnected() called");
         super.onListenerConnected();
         sNotificationListenerInstance = this;
+        mRankingMap = getCurrentRanking();
         INSTANCE_AVAILABLE.open();
         isConnected = true;
     }

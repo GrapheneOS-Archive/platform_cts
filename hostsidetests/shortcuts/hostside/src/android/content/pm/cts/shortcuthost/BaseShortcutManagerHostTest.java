@@ -62,10 +62,8 @@ abstract public class BaseShortcutManagerHostTest extends BaseHostJUnit4Test {
             CLog.w("Managed users not supporeted");
         }
 
-        if (mIsMultiuserSupported) {
-            mInitialUserId = getDevice().getCurrentUser();
-            mOriginalUsers = new ArrayList<>(getDevice().listUsers());
-        }
+        mInitialUserId = getDevice().getCurrentUser();
+        mOriginalUsers = new ArrayList<>(getDevice().listUsers());
     }
 
     @After
@@ -102,12 +100,6 @@ abstract public class BaseShortcutManagerHostTest extends BaseHostJUnit4Test {
                 result);
     }
 
-    // TODO(b/412272133): Plan to deprecate this. Callers need to be updated to use the current
-    //                    user for broader test coverage on non-main users.
-    protected final int getBackupUserId() throws DeviceNotAvailableException {
-        return getDevice().getMainUserId();
-    }
-
     /** Returns true if the specified tests passed. Tests are run as given user. */
     protected void runDeviceTestsAsUser(
             String pkgName, @Nullable String testClassName, int userId)
@@ -136,9 +128,6 @@ abstract public class BaseShortcutManagerHostTest extends BaseHostJUnit4Test {
     }
 
     private void removeTestUsers() throws Exception {
-        if (!mIsMultiuserSupported) {
-            return;
-        }
         getDevice().switchUser(mInitialUserId);
         for (int userId : getDevice().listUsers()) {
             if (!mOriginalUsers.contains(userId)) {

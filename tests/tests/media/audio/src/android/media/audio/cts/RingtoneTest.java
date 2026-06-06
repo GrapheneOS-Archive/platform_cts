@@ -31,6 +31,7 @@ import static org.junit.Assert.assertTrue;
 import android.Manifest;
 import android.app.Instrumentation;
 import android.content.ContentProvider;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
@@ -48,6 +49,9 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.platform.test.annotations.AppModeFull;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings;
 import android.util.Log;
 
@@ -55,10 +59,12 @@ import androidx.test.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 
 import com.android.compatibility.common.util.ApiLevelUtil;
+import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.SystemUtil;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -68,6 +74,9 @@ import java.util.Objects;
 @AppModeFull(reason = "TODO: evaluate and port to instant")
 @RunWith(AndroidJUnit4.class)
 public class RingtoneTest {
+    @Rule
+    public final CheckFlagsRule checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     private static final String TAG = "RingtoneTest";
     private static final String PKG = "android.media.audio.cts";
 
@@ -237,7 +246,9 @@ public class RingtoneTest {
 
         Uri uri = RingtoneManager.getValidRingtoneUri(mContext);
         assertNotNull("ringtone was unexpectedly null", uri);
-        RingtoneManager.setActualDefaultRingtoneUri(mContext, RingtoneManager.TYPE_RINGTONE, uri);
+        Uri uriWithUser = ContentProvider.maybeAddUserId(uri, mContext.getUserId());
+        RingtoneManager.setActualDefaultRingtoneUri(
+                mContext, RingtoneManager.TYPE_RINGTONE, uriWithUser);
         assertNotNull(mRingtone.getTitle(mContext));
         final AudioAttributes ringtoneAa = new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).
@@ -358,5 +369,25 @@ public class RingtoneTest {
         assertTrue(isVibrating);
         ringtone.stop();
         assertFalse(ringtone.isPlaying());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(com.android.media.flags.Flags.FLAG_RELEASE_RINGTONE_AS_API)
+    @ApiTest(apis = {"android.media.Ringtone#hasHapticChannels"})
+    public void testHasHapticChannels() {
+        final String uriPrefix =
+                ContentResolver.SCHEME_ANDROID_RESOURCE
+                        + "://"
+                        + mContext.getPackageName()
+                        + "/raw/";
+        Uri uriWithHaptics = Uri.parse(uriPrefix + "a_4_haptic");
+        Uri uriWithoutHaptics = Uri.parse(uriPrefix + "a_4");
+        assertTrue(RingtoneManager.hasHapticChannels(uriWithHaptics));
+        assertFalse(RingtoneManager.hasHapticChannels(uriWithoutHaptics));
+
+        Ringtone ringtoneWithHaptics = RingtoneManager.getRingtone(mContext, uriWithHaptics);
+        assertTrue(ringtoneWithHaptics.hasHapticChannels());
+        Ringtone ringtoneWithoutHaptics = RingtoneManager.getRingtone(mContext, uriWithoutHaptics);
+        assertFalse(ringtoneWithoutHaptics.hasHapticChannels());
     }
 }

@@ -43,6 +43,7 @@ import android.hardware.display.DisplayManager;
 import android.net.TrafficStats;
 import android.net.Uri;
 import android.os.Binder;
+import android.os.Build;
 import android.os.IBinder;
 import android.os.Process;
 import android.os.RemoteException;
@@ -66,7 +67,6 @@ import android.os.strictmode.UntaggedSocketViolation;
 import android.os.strictmode.Violation;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.AppModeInstant;
-import android.platform.test.annotations.AppModeSdkSandbox;
 import android.platform.test.annotations.Presubmit;
 import android.system.Os;
 import android.system.OsConstants;
@@ -78,6 +78,7 @@ import android.view.ViewConfiguration;
 import android.view.WindowManager;
 import android.window.WindowProviderService;
 
+import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.rule.ServiceTestRule;
 import androidx.test.runner.AndroidJUnit4;
@@ -113,7 +114,6 @@ import java.util.zip.GZIPOutputStream;
 
 /** Tests for {@link StrictMode} */
 @RunWith(AndroidJUnit4.class)
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 public class StrictModeTest extends StrictModeTestBase {
     private static final String TAG = "StrictModeTest";
     private static final String REMOTE_SERVICE_ACTION = "android.app.REMOTESERVICE";
@@ -244,17 +244,28 @@ public class StrictModeTest extends StrictModeTestBase {
 
     @Test
     public void testClassInstanceLimit() throws Exception {
-        StrictMode.setVmPolicy(
-                new StrictMode.VmPolicy.Builder()
-                        .setClassInstanceLimit(LimitedClass.class, 1)
-                        .build());
+        StrictMode.VmPolicy oldPolicy = StrictMode.getVmPolicy();
         List<LimitedClass> references = new ArrayList<>();
-        assertNoViolation(() -> references.add(new LimitedClass()));
-        references.add(new LimitedClass());
-        inspectViolation(
-                StrictMode::conditionallyCheckInstanceCounts,
-                info -> assertThat(info.getViolationClass())
-                        .isAssignableTo(InstanceCountViolation.class));
+        try {
+            StrictMode.setVmPolicy(
+                    new StrictMode.VmPolicy.Builder()
+                            .setClassInstanceLimit(LimitedClass.class, 1)
+                            .build());
+
+            assertNoViolation(() -> references.add(new LimitedClass()));
+            references.add(new LimitedClass());
+            inspectViolation(
+                    StrictMode::conditionallyCheckInstanceCounts,
+                    info -> assertThat(info.getViolationClass())
+                            .isAssignableTo(InstanceCountViolation.class));
+        } finally {
+            // Restore the old policy to prevent the instance counts check from running on queueIdle
+            // since it will immediately run when idle and can pollute subsequent tests.
+            StrictMode.setVmPolicy(oldPolicy);
+            // Clear the references in case the instance counts check did run so that the garbage
+            // collection within the check will clean up the instances and not report a violation.
+            references.clear();
+        }
     }
 
     private static final class LimitedClass {}
@@ -273,7 +284,7 @@ public class StrictModeTest extends StrictModeTestBase {
 
         inspectViolation(
                 () ->
-                        ((HttpURLConnection) new URL("http://example.com/").openConnection())
+                        ((HttpURLConnection) new URL("http://android.com/").openConnection())
                                 .getResponseCode(),
                 info -> assertThat(info.getViolationClass())
                         .isAssignableTo(CleartextNetworkViolation.class));
@@ -292,7 +303,7 @@ public class StrictModeTest extends StrictModeTestBase {
 
         assertNoViolation(
                 () ->
-                        ((HttpURLConnection) new URL("https://example.com/").openConnection())
+                        ((HttpURLConnection) new URL("https://android.com/").openConnection())
                                 .getResponseCode());
     }
 
@@ -388,7 +399,7 @@ public class StrictModeTest extends StrictModeTestBase {
 
         inspectViolation(
                 () ->
-                        ((HttpURLConnection) new URL("http://example.com/").openConnection())
+                        ((HttpURLConnection) new URL("http://android.com/").openConnection())
                                 .getResponseCode(),
                 info -> assertThat(info.getViolationClass())
                         .isAssignableTo(UntaggedSocketViolation.class));
@@ -397,7 +408,7 @@ public class StrictModeTest extends StrictModeTestBase {
                 () -> {
                     TrafficStats.setThreadStatsTag(0xDECAFBAD);
                     try {
-                        ((HttpURLConnection) new URL("http://example.com/").openConnection())
+                        ((HttpURLConnection) new URL("http://android.com/").openConnection())
                                 .getResponseCode();
                     } finally {
                         TrafficStats.clearThreadStatsTag();
@@ -418,7 +429,7 @@ public class StrictModeTest extends StrictModeTestBase {
         assertNoViolation(
                 () -> {
                     TrafficStats.setThreadStatsTag(0xDECAFBAD);
-                    try (Socket socket = new Socket("example.com", 80)) {
+                    try (Socket socket = new Socket("android.com", 80)) {
                         socket.getOutputStream().close();
                     } finally {
                         TrafficStats.clearThreadStatsTag();
@@ -427,7 +438,7 @@ public class StrictModeTest extends StrictModeTestBase {
 
         inspectViolation(
                 () -> {
-                    try (Socket socket = new Socket("example.com", 80)) {
+                    try (Socket socket = new Socket("android.com", 80)) {
                         socket.getOutputStream().close();
                     }
                 },
@@ -518,7 +529,7 @@ public class StrictModeTest extends StrictModeTestBase {
 
         inspectViolation(
                 () -> {
-                    try (Socket socket = new Socket("example.com", 80)) {
+                    try (Socket socket = new Socket("android.com", 80)) {
                         socket.getOutputStream().close();
                     }
                 },
@@ -526,7 +537,7 @@ public class StrictModeTest extends StrictModeTestBase {
                         .isAssignableTo(NetworkViolation.class));
         inspectViolation(
                 () ->
-                        ((HttpURLConnection) new URL("http://example.com/").openConnection())
+                        ((HttpURLConnection) new URL("http://android.com/").openConnection())
                                 .getResponseCode(),
                 info -> assertThat(info.getViolationClass())
                         .isAssignableTo(NetworkViolation.class));
@@ -724,6 +735,13 @@ public class StrictModeTest extends StrictModeTestBase {
         assertTrue(v instanceof FileUriExposedViolation);
     }
 
+    // Suppressed for SDK > 23 (API 24+).
+    // Instant Apps behave differently based on how cleartext traffic is declared:
+    //   - Manifest (`android:usesCleartextTraffic="true"`): Cleartext is *denied*.
+    //   - Network Security Config (NSC): Cleartext rules apply to Instant Apps like other apps.
+    // Because the test app uses an NSC file, and NSC takes precedence over Manifest attributes
+    // starting at API 24, this test is no longer meaningful.
+    @SdkSuppress(maxSdkVersion = Build.VERSION_CODES.M)
     @AppModeInstant
     @Test
     public void testNoCleartextHttpTrafficAllowed() throws Exception {
@@ -738,7 +756,7 @@ public class StrictModeTest extends StrictModeTestBase {
         try {
             inspectViolation(
                     () ->
-                            ((HttpURLConnection) new URL("http://example.com/").openConnection())
+                            ((HttpURLConnection) new URL("http://android.com/").openConnection())
                                     .getResponseCode(),
                     info -> assertThat(info.getViolationClass())
                             .isAssignableTo(CleartextNetworkViolation.class));
@@ -762,9 +780,7 @@ public class StrictModeTest extends StrictModeTestBase {
         assertViolation("Tried to access visual service " + WM_CLASS_NAME,
                 () -> applicationContext.getSystemService(WindowManager.class));
 
-        assertViolation(
-                "The API:ViewConfiguration needs a proper configuration.",
-                () -> ViewConfiguration.get(applicationContext));
+        assertNoViolation(() -> ViewConfiguration.get(applicationContext));
 
         mInstrumentation.runOnMainSync(() -> {
             try {
@@ -798,9 +814,7 @@ public class StrictModeTest extends StrictModeTestBase {
         assertViolation("Tried to access visual service " + WM_CLASS_NAME,
                 () -> displayContext.getSystemService(WindowManager.class));
 
-        assertViolation(
-                "The API:ViewConfiguration needs a proper configuration.",
-                () -> ViewConfiguration.get(displayContext));
+        assertNoViolation(() -> ViewConfiguration.get(displayContext));
 
         mInstrumentation.runOnMainSync(() -> {
             try {
@@ -973,9 +987,7 @@ public class StrictModeTest extends StrictModeTestBase {
         assertViolation("Tried to access visual service " + WM_CLASS_NAME,
                 () -> uiDerivedDisplayContext.getSystemService(WindowManager.class));
 
-        assertViolation(
-                "The API:ViewConfiguration needs a proper configuration.",
-                () -> ViewConfiguration.get(uiDerivedDisplayContext));
+        assertNoViolation(() -> ViewConfiguration.get(uiDerivedDisplayContext));
 
         mInstrumentation.runOnMainSync(() -> {
             try {
@@ -1064,9 +1076,7 @@ public class StrictModeTest extends StrictModeTestBase {
         assertViolation("Tried to access visual service " + WM_CLASS_NAME,
                 () -> configDerivedDisplayContext.getSystemService(WindowManager.class));
 
-        assertViolation(
-                "The API:ViewConfiguration needs a proper configuration.",
-                () -> ViewConfiguration.get(configDerivedDisplayContext));
+        assertNoViolation(() -> ViewConfiguration.get(configDerivedDisplayContext));
 
         mInstrumentation.runOnMainSync(() -> {
             try {
@@ -1110,9 +1120,7 @@ public class StrictModeTest extends StrictModeTestBase {
             assertViolation("Tried to access visual service " + WM_CLASS_NAME,
                     () -> service.getSystemService(WindowManager.class));
 
-            assertViolation(
-                    "The API:ViewConfiguration needs a proper configuration.",
-                    () -> ViewConfiguration.get(service));
+            assertNoViolation(() -> ViewConfiguration.get(service));
 
             mInstrumentation.runOnMainSync(() -> {
                 try {

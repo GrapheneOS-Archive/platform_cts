@@ -16,11 +16,11 @@
 
 package android.media.projection.cts;
 
-import static android.media.cts.MediaProjectionActivity.CANCEL_RESOURCE_ID;
 import static android.media.cts.MediaProjectionActivity.ENTIRE_SCREEN_STRING_RES_NAME;
 import static android.media.cts.MediaProjectionActivity.SCREEN_SHARE_OPTIONS_RES_PATTERN;
 import static android.media.cts.MediaProjectionActivity.SINGLE_APP_STRING_RES_NAME;
 import static android.media.cts.MediaProjectionActivity.getResourceString;
+import static android.media.cts.MultiDisplayUtil.assumeDeviceHasOnlyOnePhysicalDisplay;
 import static android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay;
 import static android.media.projection.MediaProjectionConfig.createConfigForUserChoice;
 import static android.media.projection.MediaProjectionManager.OVERRIDE_DISABLE_MEDIA_PROJECTION_SINGLE_APP_OPTION;
@@ -33,6 +33,7 @@ import static org.junit.Assume.assumeTrue;
 import android.compat.testing.PlatformCompatChangeRule;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.media.cts.MediaProjectionActivity;
 import android.media.cts.MediaProjectionRule;
 import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionConfig;
@@ -40,7 +41,6 @@ import android.media.projection.MediaProjectionConfig;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.UiDevice;
-import androidx.test.uiautomator.UiObject2;
 
 import com.android.compatibility.common.util.FrameworkSpecificTest;
 
@@ -78,6 +78,8 @@ public class MediaProjectionCompatChangeTest {
 
     @Rule public MediaProjectionRule mMediaProjectionRule = new MediaProjectionRule();
 
+    private Context mContext;
+
     /** Set up necessary values which only need to be set once */
     @BeforeClass
     public static void setUp() {
@@ -93,6 +95,8 @@ public class MediaProjectionCompatChangeTest {
 
     @Before
     public void setUpTest() throws Exception {
+        mContext = InstrumentationRegistry.getInstrumentation().getContext();
+        assumeDeviceHasOnlyOnePhysicalDisplay(mContext);
         assumeFalse(sIsWatch);
         mMediaProjectionRule.enableConsentFlow();
         initializePartialScreenshareSupport();
@@ -147,18 +151,23 @@ public class MediaProjectionCompatChangeTest {
 
     private boolean testMediaProjectionPermissionDialog(
             MediaProjectionConfig config, String expectedSpinnerString) throws Exception {
+        // TODO(b/468405990) Add tests for the new Compose MediaProjection UI.
+        // This test currently targets only the old UI. Early return if the new Compose UI
+        // is detected.
+        assumeFalse(MediaProjectionActivity.isComposeUI(sDevice));
+
         mMediaProjectionRule.showMediaProjectionConsent(config);
         sDevice.waitForIdle();
 
         // check if we can find a view which has the expected default option
-        boolean foundOptionString = sDevice.hasObject(
-                By.res(SCREEN_SHARE_OPTIONS_RES_PATTERN)
-                        .hasDescendant(
-                                By.text(expectedSpinnerString)));
+        boolean foundOptionString =
+                sDevice.hasObject(
+                        By.res(SCREEN_SHARE_OPTIONS_RES_PATTERN)
+                                .hasDescendant(By.text(expectedSpinnerString)));
 
-        // close the dialog so it doesn't linger for subsequent tests
-        UiObject2 cancelButton = sDevice.findObject(By.res(CANCEL_RESOURCE_ID));
-        cancelButton.click();
+        // Dismiss the dialog using the back gesture, which is a generic way to close both
+        // the old and new permission UIs without relying on specific button IDs.
+        sDevice.pressBack();
 
         return foundOptionString;
     }

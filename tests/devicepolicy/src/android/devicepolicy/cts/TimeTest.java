@@ -21,6 +21,8 @@ import static com.android.bedstead.nene.userrestrictions.CommonUserRestrictions.
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static com.android.bedstead.permissions.CommonPermissions.SET_TIME;
+import static com.android.bedstead.permissions.CommonPermissions.SET_TIME_ZONE;
 import static org.junit.Assume.assumeTrue;
 import static org.testng.Assert.assertThrows;
 
@@ -43,15 +45,16 @@ import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.harrier.policies.AutoTimeEnabled;
-import com.android.bedstead.harrier.policies.AutoTimeRequired;
-import com.android.bedstead.harrier.policies.AutoTimeZoneEnabled;
-import com.android.bedstead.harrier.policies.DisallowConfigDateTime;
-import com.android.bedstead.harrier.policies.Time;
+import com.android.bedstead.enterprise.policies.AutoTimeEnabled;
+import com.android.bedstead.enterprise.policies.AutoTimeRequired;
+import com.android.bedstead.enterprise.policies.AutoTimeZoneEnabled;
+import com.android.bedstead.enterprise.policies.DisallowConfigDateTime;
+import com.android.bedstead.enterprise.policies.Time;
 import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
 import com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.utils.Poll;
+import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.interactive.annotations.Interactive;
 
@@ -748,6 +751,7 @@ public final class TimeTest {
 
     @Postsubmit(reason = "New test")
     @CannotSetPolicyTest(policy = Time.class, includeNonDeviceAdminStates = false)
+    @EnsureDoesNotHavePermission(SET_TIME)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setTime")
     public void setTime_notAllowed_throwsException() {
         assertThrows(SecurityException.class,
@@ -786,7 +790,7 @@ public final class TimeTest {
     }
 
     @Postsubmit(reason = "New test")
-    @PolicyAppliesTest(policy = com.android.bedstead.harrier.policies.TimeZone.class)
+    @PolicyAppliesTest(policy = com.android.bedstead.enterprise.policies.TimeZone.class)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setTimeZone")
     public void setTimeZone_timeZoneIsSet() {
         boolean originalAutoTimeZoneEnabledValue = dpc(sDeviceState).devicePolicyManager()
@@ -828,7 +832,7 @@ public final class TimeTest {
     }
 
     @Postsubmit(reason = "New test")
-    @PolicyDoesNotApplyTest(policy = com.android.bedstead.harrier.policies.TimeZone.class)
+    @PolicyDoesNotApplyTest(policy = com.android.bedstead.enterprise.policies.TimeZone.class)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setTimeZone")
     public void setTimeZone_doesNotApply_timeZoneIsNotSet() {
         boolean originalAutoTimeZoneEnabledValue = dpc(sDeviceState).devicePolicyManager()
@@ -856,7 +860,7 @@ public final class TimeTest {
     }
 
     @Postsubmit(reason = "New test")
-    @PolicyAppliesTest(policy = com.android.bedstead.harrier.policies.TimeZone.class)
+    @PolicyAppliesTest(policy = com.android.bedstead.enterprise.policies.TimeZone.class)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setTimeZone")
     public void setTimeZone_autoTimeZoneIsEnabled_returnsFalse() {
         boolean originalAutoTimeZoneEnabledValue = dpc(sDeviceState).devicePolicyManager()
@@ -884,8 +888,9 @@ public final class TimeTest {
     }
 
     @Postsubmit(reason = "New test")
-    @CannotSetPolicyTest(policy = com.android.bedstead.harrier.policies.TimeZone.class,
+    @CannotSetPolicyTest(policy = com.android.bedstead.enterprise.policies.TimeZone.class,
             includeNonDeviceAdminStates = false)
+    @EnsureDoesNotHavePermission(SET_TIME_ZONE)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setTimeZone")
     public void setTimeZone_notAllowed_throwsException() {
         assertThrows(SecurityException.class,
@@ -894,7 +899,7 @@ public final class TimeTest {
     }
 
     @Postsubmit(reason = "New test")
-    @CanSetPolicyTest(policy = Time.class)
+    @CanSetPolicyTest(policy = com.android.bedstead.enterprise.policies.TimeZone.class)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setTimeZone")
     public void setTimeZone_logsEvent() {
         boolean originalAutoTimeZoneEnabledValue = dpc(sDeviceState).devicePolicyManager()

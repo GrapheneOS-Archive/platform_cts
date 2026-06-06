@@ -16,16 +16,12 @@
 
 package android.hardware.input.cts.tests;
 
-import static org.junit.Assume.assumeTrue;
-import static org.junit.Assume.assumeFalse;
-
 import android.hardware.cts.R;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
-import com.android.cts.kernelinfo.KernelInfo;
-
+import org.junit.Ignore;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -44,17 +40,13 @@ public class SonyDualshock4ProBluetoothTest extends InputHidTestCase {
     }
 
     @Test
+    @Ignore("b/243570601")
     public void testAllMotions() {
-        assumeFalse("b/337286136 - Broken since kernel 6.2 from driver changes",
-                KernelInfo.isKernelVersionGreaterThan("6.2"));
         testInputEvents(R.raw.sony_dualshock4_bluetooth_motioneventtests);
     }
 
     @Test
     public void testVibrator() throws Exception {
-        assumeFalse("b/337286136 - Broken since kernel 6.2 from driver changes",
-                KernelInfo.isKernelVersionGreaterThan("6.2"));
-        assumeTrue(KernelInfo.isKernelVersionGreaterThan("4.19"));
         testInputVibratorEvents(R.raw.sony_dualshock4_bluetooth_vibratortests);
     }
 

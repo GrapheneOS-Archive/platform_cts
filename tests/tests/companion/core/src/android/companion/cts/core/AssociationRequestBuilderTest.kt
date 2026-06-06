@@ -18,6 +18,7 @@ package android.companion.cts.core
 
 import android.companion.AssociationRequest
 import android.companion.AssociationRequest.DEVICE_PROFILE_WATCH
+import android.companion.AssociationRequest.PERMISSION_GROUP_NEARBY
 import android.companion.BluetoothDeviceFilter
 import android.companion.Flags
 import android.companion.cts.common.assertEmpty
@@ -58,6 +59,8 @@ class AssociationRequestBuilderTest {
             assertFalse(isForceConfirmation)
             assertFalse(isSingleDevice)
             assertNull(deviceIcon)
+            assertNotNull(extraPermissions)
+            assertEmpty(extraPermissions)
         }
     }
 
@@ -79,6 +82,10 @@ class AssociationRequestBuilderTest {
             if (Flags.associationDeviceIcon()) {
                 setDeviceIcon(deviceIcon)
             }
+            setExtraPermissions(setOf(PERMISSION_GROUP_NEARBY))
+            if (Flags.supportAiAgent()) {
+                setRemoteAiAgentSupported(true)
+            }
         }.build()
 
         request.apply {
@@ -93,6 +100,13 @@ class AssociationRequestBuilderTest {
             assertTrue(isSingleDevice)
             if (Flags.associationDeviceIcon()) {
                 assertNotNull(deviceIcon)
+            }
+            assertEquals(
+                    actual = extraPermissions,
+                    expected = setOf(PERMISSION_GROUP_NEARBY)
+            )
+            if (Flags.supportAiAgent()) {
+                assertTrue(isRemoteAiAgentSupported)
             }
         }
     }

@@ -42,6 +42,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 
 import androidx.test.InstrumentationRegistry;
+import androidx.test.annotation.UiThreadTest;
 import androidx.test.filters.LargeTest;
 import androidx.test.filters.MediumTest;
 import androidx.test.rule.ActivityTestRule;
@@ -120,41 +121,59 @@ public class ViewTreeObserverTest {
         verify(listener, within(TIMEOUT_MS)).onGlobalFocusChanged(view1, view2);
     }
 
+    // To make the test stable on ravenwood, where frames are very fast, we need @UiThreadTest.
+    // https://paste.googleplex.com/5928299657297920
     @Test
-    public void testAddOnGlobalLayoutListener() {
+    @UiThreadTest
+    public void testAddOnGlobalLayoutListener() throws Throwable {
         mViewTreeObserver = mLinearLayout.getViewTreeObserver();
 
         final ViewTreeObserver.OnGlobalLayoutListener listener =
                 mock(ViewTreeObserver.OnGlobalLayoutListener.class);
         mViewTreeObserver.addOnGlobalLayoutListener(listener);
-        mViewTreeObserver.dispatchOnGlobalLayout();
-        verify(listener, times(1)).onGlobalLayout();
+        try {
+            mViewTreeObserver.dispatchOnGlobalLayout();
+            verify(listener, times(1)).onGlobalLayout();
+        } finally {
+            mViewTreeObserver.removeOnGlobalLayoutListener(listener);
+        }
     }
 
     @Test
-    public void testAddOnPreDrawListener() {
+    @UiThreadTest
+    public void testAddOnPreDrawListener() throws Throwable {
         mViewTreeObserver = mLinearLayout.getViewTreeObserver();
 
         final ViewTreeObserver.OnPreDrawListener listener =
                 mock(ViewTreeObserver.OnPreDrawListener.class);
         mViewTreeObserver.addOnPreDrawListener(listener);
-        mViewTreeObserver.dispatchOnPreDraw();
-        verify(listener, times(1)).onPreDraw();
+        try {
+            mViewTreeObserver.dispatchOnPreDraw();
+            verify(listener, times(1)).onPreDraw();
+        } finally {
+            mViewTreeObserver.removeOnPreDrawListener(listener);
+        }
     }
 
     @Test
-    public void testAddOnDrawListener() {
+    @UiThreadTest
+    public void testAddOnDrawListener() throws Throwable {
         mViewTreeObserver = mLinearLayout.getViewTreeObserver();
 
         final ViewTreeObserver.OnDrawListener listener =
                 mock(ViewTreeObserver.OnDrawListener.class);
         mViewTreeObserver.addOnDrawListener(listener);
-        mViewTreeObserver.dispatchOnDraw();
-        verify(listener, times(1)).onDraw();
+        try {
+            mViewTreeObserver.dispatchOnDraw();
+            verify(listener, times(1)).onDraw();
+        } finally {
+            mViewTreeObserver.removeOnDrawListener(listener);
+        }
     }
 
     @RequiresFlagsEnabled(FLAG_ENABLE_DISPATCH_ON_SCROLL_CHANGED)
     @Test
+    @UiThreadTest
     public void testAddOnScrollChangedListener() {
         mViewTreeObserver = mLinearLayout.getViewTreeObserver();
 

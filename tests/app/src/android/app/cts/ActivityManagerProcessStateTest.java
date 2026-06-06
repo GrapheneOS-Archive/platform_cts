@@ -72,6 +72,7 @@ import android.os.RemoteException;
 import android.os.SystemClock;
 import android.os.UserHandle;
 import android.permission.cts.PermissionUtils;
+import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.Presubmit;
 import android.provider.DeviceConfig;
 import android.server.wm.WindowManagerStateHelper;
@@ -83,12 +84,16 @@ import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.BySelector;
 import androidx.test.uiautomator.UiDevice;
 
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.multiuser.annotations.RequireRunNotOnVisibleBackgroundNonProfileUser;
 import com.android.compatibility.common.util.AmMonitor;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.UserHelper;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.ClassRule;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -101,8 +106,12 @@ import java.util.function.BiConsumer;
 
 @RunWith(AndroidJUnit4.class)
 @Presubmit
+@RequireRunNotOnVisibleBackgroundNonProfileUser(
+        reason = "Visible background users are not allowed to perform global action")
 public final class ActivityManagerProcessStateTest {
     private static final String TAG = ActivityManagerProcessStateTest.class.getName();
+
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final String STUB_PACKAGE_NAME = "android.app.stubs";
     private static final String SHARED_STUB_PACKAGE_NAME = "android.app.stubs.shared";
@@ -592,8 +601,8 @@ public final class ActivityManagerProcessStateTest {
             mContext.stopService(serviceIntent);
             conn.waitForDisconnect();
 
-            uidWatcher.expect(WatchUidRunner.CMD_CACHED, null);
-            uidWatcher.expect(WatchUidRunner.CMD_PROCSTATE, WatchUidRunner.STATE_CACHED_EMPTY);
+            uidWatcher.waitFor(WatchUidRunner.CMD_CACHED, null);
+            uidWatcher.waitFor(WatchUidRunner.CMD_PROCSTATE, WatchUidRunner.STATE_CACHED_EMPTY);
 
             CtsAppTestUtils.executeShellCmd(mInstrumentation,
                     "cmd deviceidle tempwhitelist -u " + userId + " -r " + SIMPLE_PACKAGE_NAME);
@@ -894,8 +903,8 @@ public final class ActivityManagerProcessStateTest {
             mContext.stopService(mServiceIntent);
             conn.waitForDisconnect();
 
-            uidWatcher.expect(WatchUidRunner.CMD_CACHED, null);
-            uidWatcher.expect(WatchUidRunner.CMD_PROCSTATE, WatchUidRunner.STATE_CACHED_EMPTY);
+            uidWatcher.waitFor(WatchUidRunner.CMD_CACHED, null);
+            uidWatcher.waitFor(WatchUidRunner.CMD_PROCSTATE, WatchUidRunner.STATE_CACHED_EMPTY);
 
             controller.removeFromTempWhitelist();
 
@@ -1050,6 +1059,7 @@ public final class ActivityManagerProcessStateTest {
      * Test that the foreground service app op does prevent the foreground state.
      */
     @Test
+    @AppModeFull(reason = "Instant apps can't start foreground services")
     public void testForegroundServiceAppOp() throws Exception {
         PermissionUtils.grantPermission(
                 STUB_PACKAGE_NAME, android.Manifest.permission.PACKAGE_USAGE_STATS);
@@ -1516,6 +1526,7 @@ public final class ActivityManagerProcessStateTest {
 
             // Return to home.
             mTargetContext.startActivity(homeIntent);
+            mInstrumentation.getUiAutomation().syncInputTransactions();
             uid1Watcher.waitFor(WatchUidRunner.CMD_CACHED, null);
             uid1Watcher.expect(WatchUidRunner.CMD_PROCSTATE, WatchUidRunner.STATE_HEAVY_WEIGHT);
 
@@ -1539,7 +1550,7 @@ public final class ActivityManagerProcessStateTest {
             cmd = "am make-uid-idle --user " + mTestRunningUserId
                     + " " + CANT_SAVE_STATE_1_PACKAGE_NAME;
             result = SystemUtil.runShellCommand(mInstrumentation, cmd);
-            uid1Watcher.expect(WatchUidRunner.CMD_IDLE, null);
+            uid1Watcher.waitFor(WatchUidRunner.CMD_IDLE, null);
 
             // We are interested in only the uid changes happening after returning to home.
             // Clear the history so we won't match staled results.
@@ -1555,11 +1566,13 @@ public final class ActivityManagerProcessStateTest {
             maybeClick(device, By.res("android:id/switch_old"));
             waitForAppFocus(CANT_SAVE_STATE_2_PACKAGE_NAME, WAIT_TIME);
             device.waitForIdle();
-            uid2Watcher.waitFor(WatchUidRunner.CMD_UNCACHED, null);
-            uid2Watcher.expect(WatchUidRunner.CMD_PROCSTATE, WatchUidRunner.STATE_TOP);
+            // Explicitly wait for the expected state because on some platforms such as desktop
+            // mode, there may be some intermediate states.
+            uid2Watcher.waitFor(WatchUidRunner.CMD_PROCSTATE, WatchUidRunner.STATE_TOP);
 
             // Return to home.
             mTargetContext.startActivity(homeIntent);
+            mInstrumentation.getUiAutomation().syncInputTransactions();
             uid2Watcher.waitFor(WatchUidRunner.CMD_CACHED, null);
             uid2Watcher.expect(WatchUidRunner.CMD_PROCSTATE, WatchUidRunner.STATE_HEAVY_WEIGHT);
 
@@ -1580,16 +1593,21 @@ public final class ActivityManagerProcessStateTest {
             waitForAppFocus(CANT_SAVE_STATE_1_PACKAGE_NAME, WAIT_TIME);
             device.waitForIdle();
 
-            // Exit activity, check to see if we are now cached.
-            final Intent finishIntent = new Intent();
-            finishIntent.setPackage(CANT_SAVE_STATE_1_PACKAGE_NAME);
-            finishIntent.setAction(ACTION_FINISH);
-            finishIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            finishIntent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            mTargetContext.startActivity(finishIntent);
+            // Skip the check related to recents on PC devices because finished apps are immediately
+            // removed in recents too on PC devices.
+            if (!mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_PC)) {
+                // Exit activity, check to see if we are now cached.
+                final Intent finishIntent = new Intent();
+                finishIntent.setPackage(CANT_SAVE_STATE_1_PACKAGE_NAME);
+                finishIntent.setAction(ACTION_FINISH);
+                finishIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                finishIntent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                mTargetContext.startActivity(finishIntent);
 
-            uid1Watcher.waitFor(WatchUidRunner.CMD_CACHED, null);
-            uid1Watcher.waitFor(WatchUidRunner.CMD_PROCSTATE, WatchUidRunner.STATE_CACHED_RECENT);
+                uid1Watcher.waitFor(WatchUidRunner.CMD_CACHED, null);
+                uid1Watcher.waitFor(
+                        WatchUidRunner.CMD_PROCSTATE, WatchUidRunner.STATE_CACHED_RECENT);
+            }
 
             // Make both apps idle for cleanliness.
             cmd = "am make-uid-idle --user " + mTestRunningUserId
@@ -1613,6 +1631,7 @@ public final class ActivityManagerProcessStateTest {
      * @throws Exception
      */
     @Test
+    @AppModeFull(reason = "Instant apps can't start foreground services")
     public void testCycleFgs() throws Exception {
         ApplicationInfo app1Info = mContext.getPackageManager().getApplicationInfo(
                 PACKAGE_NAME_APP1, 0);
@@ -1678,6 +1697,7 @@ public final class ActivityManagerProcessStateTest {
      * @throws Exception
      */
     @Test
+    @AppModeFull(reason = "Instant apps can't start foreground services")
     public void testCycleFgsTriangle() throws Exception {
         ApplicationInfo app1Info = mContext.getPackageManager().getApplicationInfo(
                 PACKAGE_NAME_APP1, 0);
@@ -1769,6 +1789,7 @@ public final class ActivityManagerProcessStateTest {
      * @throws Exception
      */
     @Test
+    @AppModeFull(reason = "Instant apps can't start foreground services")
     public void testCycleFgsTriangleBiDi() throws Exception {
         ApplicationInfo app1Info = mContext.getPackageManager().getApplicationInfo(
                 PACKAGE_NAME_APP1, 0);
@@ -1856,6 +1877,7 @@ public final class ActivityManagerProcessStateTest {
      * @throws Exception
      */
     @Test
+    @AppModeFull(reason = "Instant apps can't start foreground services")
     public void testFgsLocationBind() throws Exception {
         setupWatchers(3);
 
@@ -2301,6 +2323,7 @@ public final class ActivityManagerProcessStateTest {
      * @throws Exception
      */
     @Test
+    @AppModeFull(reason = "Instant apps can't start foreground services")
     public void testFgsSticky1() throws Exception {
         // For START_STICKY, service is restarted, Service.onStartCommand is called with a null
         // intent.
@@ -2322,6 +2345,7 @@ public final class ActivityManagerProcessStateTest {
      * @throws Exception
      */
     @Test
+    @AppModeFull(reason = "Instant apps can't start foreground services")
     public void testFgsSticky2() throws Exception {
         // For START_REDELIVER_INTENT, service is restarted, Service.onStartCommand is called with
         // the same intent as previous service start.
@@ -2343,6 +2367,7 @@ public final class ActivityManagerProcessStateTest {
      * @throws Exception
      */
     @Test
+    @AppModeFull(reason = "Instant apps can't start foreground services")
     public void testFgsSticky3() throws Exception {
         // For START_NOT_STICKY, service does not restart and Service.onStartCommand is not called
         // again.
@@ -2390,6 +2415,7 @@ public final class ActivityManagerProcessStateTest {
     }
 
     @Test
+    @AppModeFull(reason = "Instant apps can't start foreground services")
     public void testForegroundService_malformedNotificationExtras() throws Exception {
         PermissionUtils.grantPermission(
                 STUB_PACKAGE_NAME, android.Manifest.permission.PACKAGE_USAGE_STATS);
@@ -2508,6 +2534,7 @@ public final class ActivityManagerProcessStateTest {
      * @throws Exception
      */
     @Test
+    @AppModeFull(reason = "Instant apps can't start foreground services")
     public void testFgsDefaultCapabilityNone() throws Exception {
         setupWatchers(2);
 

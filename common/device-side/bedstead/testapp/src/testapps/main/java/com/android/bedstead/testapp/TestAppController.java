@@ -18,6 +18,8 @@ package com.android.bedstead.testapp;
 
 import android.content.Context;
 import android.content.IntentFilter;
+import android.security.KeyChain;
+import android.security.KeyChainException;
 import android.util.Log;
 
 import com.google.android.enterprise.connectedapps.annotations.CrossUser;
@@ -26,6 +28,11 @@ import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.security.InvalidKeyException;
+import java.security.NoSuchAlgorithmException;
+import java.security.PrivateKey;
+import java.security.Signature;
+import java.security.SignatureException;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -98,6 +105,31 @@ public final class TestAppController {
             if (urlConnection != null) {
                 urlConnection.disconnect();
             }
+        }
+    }
+
+    /** Signs data using the private key associated with the given alias. */
+    @CrossUser
+    public byte[] signData(Context context, String alias, String signatureAlgorithm, byte[] data) {
+        Log.i(TAG, "Signing data for alias: " + alias);
+        try {
+            PrivateKey privateKey = KeyChain.getPrivateKey(context, alias);
+            if (privateKey == null) {
+                Log.e(TAG, "KeyChain.getPrivateKey returned null for alias: " + alias);
+                return null;
+            }
+
+            Signature signer = Signature.getInstance(signatureAlgorithm);
+            signer.initSign(privateKey);
+            signer.update(data);
+            return signer.sign();
+        } catch (KeyChainException
+                | InterruptedException
+                | NoSuchAlgorithmException
+                | InvalidKeyException
+                | SignatureException e) {
+            Log.e(TAG, "Error signing data", e);
+            return null;
         }
     }
 }

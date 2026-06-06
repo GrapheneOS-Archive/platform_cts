@@ -71,6 +71,9 @@ android_library {
         "TestApp_Processor",
         "auto_annotation_plugin",
     ],
+    lint: {
+        baseline_filename: "lint-baseline2.xml",
+    },
 }
 
 android_test {
@@ -118,6 +121,7 @@ java_genrule {
         ":EmptyTestApp",
         ":NotEmptyTestApp",
         ":DeviceAdminTestApp",
+        ":RetailDeviceAdminTestApp",
         ":TestOnlyDeviceAdminTestApp",
         ":LockTaskApp",
         ":DelegateTestApp",
@@ -134,12 +138,16 @@ java_genrule {
         ":MultipleActivitiesTestApp",
         ":HeadlessDOSingleUserTestApp",
         ":RemoteDeviceAdminTestApp",
+        ":SupervisionApp1",
+        ":SupervisionApp2",
+        ":SupervisionApp3",
     ],
     out: [
         "testapps/index.txt",
         "testapps/EmptyTestApp.apk",
         "testapps/NotEmptyTestApp.apk",
         "testapps/DeviceAdminTestApp.apk",
+        "testapps/RetailDeviceAdminTestApp.apk",
         "testapps/TestOnlyDeviceAdminTestApp.apk",
         "testapps/LockTaskApp.apk",
         "testapps/DelegateTestApp.apk",
@@ -156,6 +164,9 @@ java_genrule {
         "testapps/MultipleActivitiesTestApp.apk",
         "testapps/HeadlessDOSingleUserTestApp.apk",
         "testapps/RemoteDeviceAdminTestApp.apk",
+        "testapps/SupervisionApp1.apk",
+        "testapps/SupervisionApp2.apk",
+        "testapps/SupervisionApp3.apk",
     ],
     tools: [
         "index_testapps",
@@ -165,6 +176,7 @@ java_genrule {
         " && cp $(location :EmptyTestApp) $(genDir)/testapps" +
         " && cp $(location :NotEmptyTestApp) $(genDir)/testapps" +
         " && cp $(location :DeviceAdminTestApp) $(genDir)/testapps" +
+        " && cp $(location :RetailDeviceAdminTestApp) $(genDir)/testapps" +
         " && cp $(location :TestOnlyDeviceAdminTestApp) $(genDir)/testapps" +
         " && cp $(location :LockTaskApp) $(genDir)/testapps" +
         " && cp $(location :DelegateTestApp) $(genDir)/testapps" +
@@ -181,6 +193,9 @@ java_genrule {
         " && cp $(location :MultipleActivitiesTestApp) $(genDir)/testapps" +
         " && cp $(location :HeadlessDOSingleUserTestApp) $(genDir)/testapps" +
         " && cp $(location :RemoteDeviceAdminTestApp) $(genDir)/testapps" +
+        " && cp $(location :SupervisionApp1) $(genDir)/testapps" +
+        " && cp $(location :SupervisionApp2) $(genDir)/testapps" +
+        " && cp $(location :SupervisionApp3) $(genDir)/testapps" +
         " && $(location index_testapps) --directory $(genDir)/testapps --aapt2 $(location aapt2)",
 }
 
@@ -194,6 +209,8 @@ java_genrule {
         "resources/headless_single_user_device_admin.xml",
         "resources/no_headless_device_owner_device_admin.xml",
         "resources/test_xml.xml",
+        "resources/authenticator.xml",
+        "resources/remote_account_authenticator.xml",
     ],
     cmd: "mkdir -p $(genDir)/resources" +
         " && cp $(in) $(genDir)/resources",
@@ -224,7 +241,10 @@ android_test_helper_app {
     static_libs: [
         "TestApp_TestApps",
     ],
-    resource_dirs: ["src/testapps/main/res/test_resources"],
+    resource_dirs: [
+        "src/testapps/main/res/test_resources",
+        "src/testapps/main/res/device_admin",
+    ],
     defaults: ["mts-target-sdk-version-current"],
     manifest: "manifests/NotEmptyTestAppManifest.xml",
     additional_manifests: ["CommonManifest.xml"],
@@ -242,6 +262,26 @@ android_test_helper_app {
     manifest: "manifests/DeviceAdminManifest.xml",
     additional_manifests: ["CommonManifest.xml"],
     min_sdk_version: "29",
+    sdk_version: "system_current",
+}
+
+android_test_helper_app {
+    name: "RetailDeviceAdminTestApp",
+    static_libs: [
+        "TestApp_TestApps",
+    ],
+    defaults: ["mts-target-sdk-version-current"],
+    resource_dirs: ["src/testapps/main/res/device_admin"],
+    manifest: "manifests/RetailDeviceAdminManifest.xml",
+    additional_manifests: ["CommonManifest.xml"],
+    aaptflags: [
+        "--rename-manifest-package com.google.android.retaildemo",
+    ],
+    min_sdk_version: "29",
+    certificate: select(soong_config_variable("ANDROID", "dev_keystore_available"), {
+        true: ":com.google.android.retaildemo",
+        default: "platform",
+    }),
     sdk_version: "system_current",
 }
 
@@ -446,6 +486,45 @@ android_test_helper_app {
     resource_dirs: ["src/testapps/main/res/device_admin"],
     manifest: "manifests/deviceadmin/RemoteDeviceAdminManifest.xml",
     additional_manifests: ["CommonManifest.xml"],
+    min_sdk_version: "29",
+}
+
+android_test_helper_app {
+    name: "SupervisionApp1",
+    static_libs: [
+        "TestApp_TestApps",
+    ],
+    manifest: "manifests/SupervisionAppManifest.xml",
+    additional_manifests: ["CommonManifest.xml"],
+    aaptflags: [
+        "--rename-manifest-package com.android.bedstead.testapp.SupervisionApp1",
+    ],
+    min_sdk_version: "29",
+}
+
+android_test_helper_app {
+    name: "SupervisionApp2",
+    static_libs: [
+        "TestApp_TestApps",
+    ],
+    manifest: "manifests/SupervisionAppManifest.xml",
+    additional_manifests: ["CommonManifest.xml"],
+    aaptflags: [
+        "--rename-manifest-package com.android.bedstead.testapp.SupervisionApp2",
+    ],
+    min_sdk_version: "29",
+}
+
+android_test_helper_app {
+    name: "SupervisionApp3",
+    static_libs: [
+        "TestApp_TestApps",
+    ],
+    manifest: "manifests/SupervisionAppManifest.xml",
+    additional_manifests: ["CommonManifest.xml"],
+    aaptflags: [
+        "--rename-manifest-package com.android.bedstead.testapp.SupervisionApp3",
+    ],
     min_sdk_version: "29",
 }
 

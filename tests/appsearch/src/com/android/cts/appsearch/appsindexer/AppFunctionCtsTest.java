@@ -16,10 +16,15 @@
 
 package android.app.appsearch.cts.appsindexer;
 
+import static android.app.appfunctions.flags.Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS;
+import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_DYNAMIC_SCHEMA_APP_LEVEL_PRINT_APP_FUNCTION;
+import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_DYNAMIC_SCHEMA_APP_LEVEL_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES;
+import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_DYNAMIC_SCHEMA_APP_LEVEL_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES_2;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_DYNAMIC_SCHEMA_FEWER_TYPES_PRINT_APP_FUNCTION;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_DYNAMIC_SCHEMA_MULTIPLE_ROOT_SCHEMAS_COMMON_SCHEMA_METADATA;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_DYNAMIC_SCHEMA_MULTIPLE_ROOT_SCHEMAS_PRINT_APP_FUNCTION;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_DYNAMIC_SCHEMA_PRINT_APP_FUNCTION;
+import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_DYNAMIC_SCHEMA_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_V2_PRINT_APP_FUNCTION;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_B_DYNAMIC_SCHEMA_PRINT_APP_FUNCTION;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_B_PRINT_APP_FUNCTION;
@@ -32,14 +37,21 @@ import static android.app.appsearch.testutil.AppFunctionTestUtils.PROPERTY_SCHEM
 import static android.app.appsearch.testutil.AppFunctionTestUtils.PROPERTY_SCHEMA_NAME;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.PROPERTY_SCHEMA_VERSION;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_APP_FUNCTION_SERVICE_DISABLED;
+import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_BOTH_APP_AND_SERVICE_FUNCTIONS;
+import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_MULTI_SERVICE_PATH;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_DYNAMIC_SCHEMA_FEWER_TYPES_PATH;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_DYNAMIC_SCHEMA_MULTIPLE_ROOT_SCHEMAS_PATH;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_DYNAMIC_SCHEMA_PATH;
+import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_DYNAMIC_SCHEMA_PATH_APP_LEVEL;
+import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_DYNAMIC_SCHEMA_PATH_APP_LEVEL_FUNCTIONS_ONLY;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_V3_PATH;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_B_DYNAMIC_SCHEMA_PATH;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_B_PKG;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_B_V1_PATH;
+import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_B_MULTIPLE_APP_LEVEL_XML_PATH;
+import static android.app.appsearch.testutil.AppFunctionTestUtils.assertContainsAppFunctionDocument;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.clearTimestampsAndParentTypesInDocument;
+import static android.app.appsearch.testutil.AppFunctionTestUtils.installAppAndGetAppFunctions;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.searchAppFunctionDocumentsIntoMap;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.searchAppFunctionsWithPackageName;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.updateAppFunctionServiceEnabledState;
@@ -50,6 +62,9 @@ import static android.app.appsearch.testutil.AppsIndexerTestUtils.installPackage
 import static android.app.appsearch.testutil.AppsIndexerTestUtils.retryAssert;
 import static android.app.appsearch.testutil.AppsIndexerTestUtils.searchMobileApplicationWithId;
 import static android.app.appsearch.testutil.AppsIndexerTestUtils.uninstallPackage;
+import static android.app.appsearch.testutil.FrameworkFlagUtils.isFlagEnabled;
+import static android.app.appsearch.testutil.FrameworkFlagUtils.assumeFlagIsEnabled;
+import static android.app.appsearch.testutil.FrameworkFlagUtils.assumeFlagIsDisabled;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -66,7 +81,9 @@ import androidx.test.filters.SdkSuppress;
 
 import com.android.appsearch.flags.Flags;
 
+import com.google.common.collect.Iterables;
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -115,14 +132,11 @@ public class AppFunctionCtsTest {
             installPackage(mContext, TEST_APP_A_V2_PATH);
             retryAssert(
                     () -> {
-                        List<GenericDocument> appFunctions =
-                                searchAppFunctionsWithPackageName(TEST_APP_A_PKG);
-                        List<String> functionIds = new ArrayList<>();
-                        for (int i = 0; i < appFunctions.size(); i++) {
-                            functionIds.add(
-                                    appFunctions.get(i).getPropertyString(PROPERTY_FUNCTION_ID));
-                        }
-                        assertThat(functionIds).containsExactly("com.example.utils#print1");
+                        GenericDocument appFunction =
+                                Iterables.getOnlyElement(
+                                        searchAppFunctionsWithPackageName(TEST_APP_A_PKG));
+                        assertThat(appFunction.getId())
+                                .isEqualTo(TEST_APP_A_PKG + "/com.example.utils#print1");
                     });
         }
 
@@ -135,12 +149,12 @@ public class AppFunctionCtsTest {
                                 searchAppFunctionsWithPackageName(TEST_APP_A_PKG);
                         List<String> functionIds = new ArrayList<>();
                         for (int i = 0; i < appFunctions.size(); i++) {
-                            functionIds.add(
-                                    appFunctions.get(i).getPropertyString(PROPERTY_FUNCTION_ID));
+                            functionIds.add(appFunctions.get(i).getId());
                         }
                         assertThat(functionIds)
                                 .containsExactly(
-                                        "com.example.utils#print2", "com.example.utils#print3");
+                                        TEST_APP_A_PKG + "/com.example.utils#print2",
+                                        TEST_APP_A_PKG + "/com.example.utils#print3");
                     });
         }
 
@@ -172,8 +186,6 @@ public class AppFunctionCtsTest {
                             searchAppFunctionsWithPackageName(TEST_APP_A_PKG);
                     assertThat(appFunctions).hasSize(1);
                     GenericDocument appFunction = appFunctions.get(0);
-                    assertThat(appFunction.getPropertyString(PROPERTY_FUNCTION_ID))
-                            .isEqualTo("com.example.utils#print1");
                     assertThat(appFunction.getPropertyString(PROPERTY_PACKAGE_NAME))
                             .isEqualTo(TEST_APP_A_PKG);
                     assertThat(appFunction.getPropertyBoolean(PROPERTY_ENABLED_BY_DEFAULT))
@@ -189,6 +201,9 @@ public class AppFunctionCtsTest {
                             .isEqualTo(true);
                     assertThat(appFunction.getPropertyLong(PROPERTY_DISPLAY_NAME_STRING_RES))
                             .isEqualTo(10);
+
+                    assertAppFunctionIdInGenericDocument(
+                            appFunction, TEST_APP_A_PKG, "com.example.utils#print1");
                 });
     }
 
@@ -203,14 +218,10 @@ public class AppFunctionCtsTest {
                             searchAppFunctionsWithPackageName(TEST_APP_B_PKG);
                     assertThat(appFunctions).hasSize(1);
                     GenericDocument appFunction = appFunctions.get(0);
-                    assertThat(appFunction.getPropertyString(PROPERTY_FUNCTION_ID))
-                            .isEqualTo("com.example.utils#print5");
                     assertThat(appFunction.getPropertyBoolean(PROPERTY_ENABLED_BY_DEFAULT))
                             .isEqualTo(true);
-                    assertThat(
-                                    appFunction.getPropertyBoolean(
-                                            PROPERTY_RESTRICT_CALLERS_WITH_EXECUTE_APP_FUNCTIONS))
-                            .isEqualTo(false);
+                    assertAppFunctionIdInGenericDocument(
+                            appFunction, TEST_APP_B_PKG, "com.example.utils#print5");
                 });
     }
 
@@ -226,8 +237,8 @@ public class AppFunctionCtsTest {
                                 searchAppFunctionsWithPackageName(TEST_APP_B_PKG);
                         assertThat(appFunctions).hasSize(1);
                         GenericDocument appFunction = appFunctions.get(0);
-                        assertThat(appFunction.getPropertyString(PROPERTY_FUNCTION_ID))
-                                .isEqualTo("com.example.utils#print5");
+                        assertAppFunctionIdInGenericDocument(
+                                appFunction, TEST_APP_B_PKG, "com.example.utils#print5");
                     });
         }
 
@@ -248,8 +259,8 @@ public class AppFunctionCtsTest {
                                 searchAppFunctionsWithPackageName(TEST_APP_B_PKG);
                         assertThat(appFunctions).hasSize(1);
                         GenericDocument appFunction = appFunctions.get(0);
-                        assertThat(appFunction.getPropertyString(PROPERTY_FUNCTION_ID))
-                                .isEqualTo("com.example.utils#print5");
+                        assertAppFunctionIdInGenericDocument(
+                                appFunction, TEST_APP_B_PKG, "com.example.utils#print5");
                     });
         }
     }
@@ -265,8 +276,8 @@ public class AppFunctionCtsTest {
                                 searchAppFunctionsWithPackageName(TEST_APP_B_PKG);
                         assertThat(appFunctions).hasSize(1);
                         GenericDocument appFunction = appFunctions.get(0);
-                        assertThat(appFunction.getPropertyString(PROPERTY_FUNCTION_ID))
-                                .isEqualTo("com.example.utils#print5");
+                        assertAppFunctionIdInGenericDocument(
+                                appFunction, TEST_APP_B_PKG, "com.example.utils#print5");
                     });
         }
 
@@ -280,15 +291,15 @@ public class AppFunctionCtsTest {
                                 searchAppFunctionsWithPackageName(TEST_APP_B_PKG);
                         assertThat(appFunctionsFromB).hasSize(1);
                         GenericDocument appFunctionFromB = appFunctionsFromB.get(0);
-                        assertThat(appFunctionFromB.getPropertyString(PROPERTY_FUNCTION_ID))
-                                .isEqualTo("com.example.utils#print5");
+                        assertAppFunctionIdInGenericDocument(
+                                appFunctionFromB, TEST_APP_B_PKG, "com.example.utils#print5");
 
                         List<GenericDocument> appFunctionsFromA =
                                 searchAppFunctionsWithPackageName(TEST_APP_A_PKG);
                         assertThat(appFunctionsFromA).hasSize(1);
                         GenericDocument appFunctionFromA = appFunctionsFromA.get(0);
-                        assertThat(appFunctionFromA.getPropertyString(PROPERTY_FUNCTION_ID))
-                                .isEqualTo("com.example.utils#print1");
+                        assertAppFunctionIdInGenericDocument(
+                                appFunctionFromA, TEST_APP_A_PKG, "com.example.utils#print1");
                     });
         }
     }
@@ -306,39 +317,13 @@ public class AppFunctionCtsTest {
                                 searchMobileApplicationWithId(TEST_APP_B_PKG);
                         assertThat(mobileApplication).isNotNull();
                         // Its app functions should be indexed.
-                        List<GenericDocument> appFunctions =
-                                searchAppFunctionsWithPackageName(TEST_APP_B_PKG);
-                        List<String> functionIds = new ArrayList<>();
-                        for (int i = 0; i < appFunctions.size(); i++) {
-                            functionIds.add(
-                                    appFunctions.get(i).getPropertyString(PROPERTY_FUNCTION_ID));
-                        }
-                        assertThat(functionIds).containsExactly("com.example.utils#print5");
+                        GenericDocument appFunction =
+                                Iterables.getOnlyElement(
+                                        searchAppFunctionsWithPackageName(TEST_APP_B_PKG));
+                        assertAppFunctionIdInGenericDocument(
+                                appFunction, TEST_APP_B_PKG, "com.example.utils#print5");
                     });
         }
-    }
-
-    @RequiresFlagsDisabled(Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER)
-    @Test
-    public void indexAppWithDynamicSchema_dynamicSchemasDisabled_indexesPredefinedSchemaFieldsOnly()
-            throws Throwable {
-        installPackage(mContext, TEST_APP_A_DYNAMIC_SCHEMA_PATH);
-
-        // Retry till the indexer has completed a run.
-        retryAssert(
-                () -> {
-                    // A MobileApplication for it should be inserted.
-                    GenericDocument mobileApplication =
-                            searchMobileApplicationWithId(TEST_APP_A_PKG);
-                    assertThat(mobileApplication).isNotNull();
-                });
-        // Its app functions should be indexed.
-        Map<String, GenericDocument> appFnMap = searchAppFunctionDocumentsIntoMap(TEST_APP_A_PKG);
-        assertThat(appFnMap).hasSize(1);
-        assertThat(
-                        clearTimestampsAndParentTypesInDocument(
-                                appFnMap.get(TEST_APP_A_PKG + "/com.example.utils#print1")))
-                .isEqualTo(APP_A_V2_PRINT_APP_FUNCTION);
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER)
@@ -362,6 +347,65 @@ public class AppFunctionCtsTest {
                         clearTimestampsAndParentTypesInDocument(
                                 appFnMap.get(TEST_APP_A_PKG + "/com.example.utils#print1")))
                 .isEqualTo(APP_A_DYNAMIC_SCHEMA_PRINT_APP_FUNCTION);
+    }
+
+    @RequiresFlagsEnabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    @Test
+    public void indexAppWithDynamicSchema_appLevelDefinition() throws Throwable {
+        Map<String, GenericDocument> appFnMap =
+                installAppAndGetAppFunctions(
+                        mContext, TEST_APP_A_DYNAMIC_SCHEMA_PATH_APP_LEVEL, TEST_APP_A_PKG);
+
+        assertThat(appFnMap).hasSize(1);
+        assertContainsAppFunctionDocument(
+                appFnMap,
+                TEST_APP_A_PKG + "/com.example.utils#print1",
+                APP_A_DYNAMIC_SCHEMA_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES);
+    }
+
+    @RequiresFlagsEnabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    @Test
+    public void indexAppWithDynamicSchema_noServiceAppLevelFunctionsOnly() throws Throwable {
+        Map<String, GenericDocument> appFnMap =
+                installAppAndGetAppFunctions(
+                        mContext,
+                        TEST_APP_A_DYNAMIC_SCHEMA_PATH_APP_LEVEL_FUNCTIONS_ONLY,
+                        TEST_APP_A_PKG);
+
+        assertThat(appFnMap).hasSize(2);
+        assertContainsAppFunctionDocument(
+                appFnMap,
+                TEST_APP_A_PKG + "/com.example.utils#appPrint1",
+                APP_A_DYNAMIC_SCHEMA_APP_LEVEL_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES);
+        assertContainsAppFunctionDocument(
+                appFnMap,
+                TEST_APP_A_PKG + "/com.example.utils#appPrint2",
+                APP_A_DYNAMIC_SCHEMA_APP_LEVEL_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES_2);
+    }
+
+    @RequiresFlagsEnabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    @Test
+    public void indexAppWithDynamicSchema_appAndServiceLevelFunctions() throws Throwable {
+        Map<String, GenericDocument> appFnMap =
+                installAppAndGetAppFunctions(
+                        mContext, TEST_APP_A_BOTH_APP_AND_SERVICE_FUNCTIONS, TEST_APP_A_PKG);
+
+        assertThat(appFnMap).hasSize(3);
+        assertContainsAppFunctionDocument(
+                appFnMap,
+                TEST_APP_A_PKG + "/com.example.utils#appPrint1",
+                APP_A_DYNAMIC_SCHEMA_APP_LEVEL_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES);
+        assertContainsAppFunctionDocument(
+                appFnMap,
+                TEST_APP_A_PKG + "/com.example.utils#appPrint2",
+                APP_A_DYNAMIC_SCHEMA_APP_LEVEL_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES_2);
+        assertContainsAppFunctionDocument(
+                appFnMap,
+                TEST_APP_A_PKG + "/com.example.utils#print1",
+                APP_A_DYNAMIC_SCHEMA_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES);
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER)
@@ -585,6 +629,95 @@ public class AppFunctionCtsTest {
         }
     }
 
+    @RequiresFlagsEnabled({
+        Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER,
+        FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS
+    })
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    @Test
+    public void indexApp_updateToAppWithAppLevelFunctions() throws Throwable {
+        {
+            Map<String, GenericDocument> appFnMap =
+                    installAppAndGetAppFunctions(
+                            mContext, TEST_APP_A_DYNAMIC_SCHEMA_PATH, TEST_APP_A_PKG);
+
+            assertThat(appFnMap).hasSize(1);
+            assertContainsAppFunctionDocument(
+                    appFnMap,
+                    TEST_APP_A_PKG + "/com.example.utils#print1",
+                    APP_A_DYNAMIC_SCHEMA_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES);
+        }
+
+        {
+            installPackage(mContext, TEST_APP_A_BOTH_APP_AND_SERVICE_FUNCTIONS);
+
+            // Retry till the indexer has completed another run.
+            retryAssert(
+                    () -> {
+                        Map<String, GenericDocument> appFnMap =
+                                searchAppFunctionDocumentsIntoMap(TEST_APP_A_PKG);
+                        assertThat(appFnMap).hasSize(3);
+                        assertContainsAppFunctionDocument(
+                                appFnMap,
+                                TEST_APP_A_PKG + "/com.example.utils#appPrint1",
+                                APP_A_DYNAMIC_SCHEMA_APP_LEVEL_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES);
+                        assertContainsAppFunctionDocument(
+                                appFnMap,
+                                TEST_APP_A_PKG + "/com.example.utils#appPrint2",
+                                APP_A_DYNAMIC_SCHEMA_APP_LEVEL_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES_2);
+                        assertContainsAppFunctionDocument(
+                                appFnMap,
+                                TEST_APP_A_PKG + "/com.example.utils#print1",
+                                APP_A_DYNAMIC_SCHEMA_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES);
+                    });
+        }
+    }
+
+    @RequiresFlagsEnabled({
+        Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER,
+        FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS
+    })
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    @Test
+    public void indexApp_withAppLevelFunctions_updateToAppWithoutAppLevelFunctions()
+            throws Throwable {
+        {
+            Map<String, GenericDocument> appFnMap =
+                    installAppAndGetAppFunctions(
+                            mContext, TEST_APP_A_BOTH_APP_AND_SERVICE_FUNCTIONS, TEST_APP_A_PKG);
+
+            assertThat(appFnMap).hasSize(3);
+            assertContainsAppFunctionDocument(
+                    appFnMap,
+                    TEST_APP_A_PKG + "/com.example.utils#appPrint1",
+                    APP_A_DYNAMIC_SCHEMA_APP_LEVEL_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES);
+            assertContainsAppFunctionDocument(
+                    appFnMap,
+                    TEST_APP_A_PKG + "/com.example.utils#appPrint2",
+                    APP_A_DYNAMIC_SCHEMA_APP_LEVEL_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES_2);
+            assertContainsAppFunctionDocument(
+                    appFnMap,
+                    TEST_APP_A_PKG + "/com.example.utils#print1",
+                    APP_A_DYNAMIC_SCHEMA_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES);
+        }
+
+        {
+            installPackage(mContext, TEST_APP_A_DYNAMIC_SCHEMA_PATH);
+            // Retry till the indexer has completed another run.
+            retryAssert(
+                    () -> {
+                        Map<String, GenericDocument> appFnMap =
+                                searchAppFunctionDocumentsIntoMap(TEST_APP_A_PKG);
+
+                        assertThat(appFnMap).hasSize(1);
+                        assertContainsAppFunctionDocument(
+                                appFnMap,
+                                TEST_APP_A_PKG + "/com.example.utils#print1",
+                                APP_A_DYNAMIC_SCHEMA_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES);
+                    });
+        }
+    }
+
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     @Test
@@ -629,7 +762,7 @@ public class AppFunctionCtsTest {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_INDEXER_RUN_ON_APP_FUNCTION_COMPONENT_CHANGE)
+    @RequiresFlagsDisabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     @Test
     public void indexApp_appFunctionServiceEnabledInRuntime_functionsIndexed() throws Throwable {
@@ -666,7 +799,7 @@ public class AppFunctionCtsTest {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_INDEXER_RUN_ON_APP_FUNCTION_COMPONENT_CHANGE)
+    @RequiresFlagsDisabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     @Test
     public void indexApp_appFunctionServiceDisabledInRuntime_functionsRemoved() throws Throwable {
@@ -698,12 +831,172 @@ public class AppFunctionCtsTest {
         }
     }
 
-    @RequiresFlagsDisabled(Flags.FLAG_ENABLE_INDEXER_RUN_ON_APP_FUNCTION_COMPONENT_CHANGE)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @RequiresFlagsEnabled({
+        Flags.FLAG_ENABLE_HANDLING_MULTIPLE_APP_FUNCTION_XML,
+        Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER
+    })
+    public void indexApp_multipleAppLevelXml_functionsIndexed() throws Throwable {
+        // Platform flag for app level app functions.
+        assumeFlagIsEnabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS);
+
+        installPackage(mContext, TEST_APP_B_MULTIPLE_APP_LEVEL_XML_PATH);
+
+        // Retry till the indexer has completed a run.
+        retryAssert(
+                () -> {
+                    // AppFunctions for App B should be indexed.
+                    Map<String, GenericDocument> appFnMap =
+                            searchAppFunctionDocumentsIntoMap(TEST_APP_B_PKG);
+                    assertThat(appFnMap.keySet())
+                            .containsExactly(
+                                    TEST_APP_B_PKG + "/com.example.utils#print1",
+                                    TEST_APP_B_PKG + "/com.example.utils#print2");
+                });
+    }
+
+    @RequiresFlagsEnabled({
+        Flags.FLAG_ENABLE_HANDLING_MULTIPLE_APP_FUNCTION_XML,
+        Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER
+    })
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
     @Test
-    public void
-            indexApp_compChangeFlagDisabled_appFunctionServiceDisabledInRuntime_functionNotRemoved()
-                    throws Throwable {
+    public void indexApp_multiService_functionsIndexedFromEnabledServices() throws Throwable {
+        // Platform flag for app level app functions.
+        assumeFlagIsEnabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS);
+
+        installAndAssertMultiServiceApk();
+    }
+
+    @RequiresFlagsEnabled({
+        Flags.FLAG_ENABLE_HANDLING_MULTIPLE_APP_FUNCTION_XML,
+        Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER
+    })
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    @Test
+    public void indexApp_multiService_serviceDisabledInRuntime_functionsRemoved() throws Throwable {
+        // Platform flag for app level app functions.
+        assumeFlagIsEnabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS);
+        // Install the multi service apk and assert that functions from enabled services are
+        // indexed.
+        installAndAssertMultiServiceApk();
+
+        updateAppFunctionServiceEnabledState(
+                mContext,
+                TEST_APP_A_PKG,
+                "com.android.cts.appsearch.helper.TestAppFunctionServiceA",
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED);
+
+        retryAssert(
+                () -> {
+                    // Only functions from the enabled service B should be indexed.
+                    Map<String, GenericDocument> appFnMap =
+                            searchAppFunctionDocumentsIntoMap(TEST_APP_A_PKG);
+                    assertThat(appFnMap.keySet())
+                            .containsExactly(
+                                    TEST_APP_A_PKG + "/com.example.utils#printServiceB",
+                                    TEST_APP_A_PKG + "/topLevelSchemaMetadata#commonSchema");
+                    assertThat(
+                                    appFnMap.get(
+                                                    TEST_APP_A_PKG
+                                                            + "/com.example.utils#printServiceB")
+                                            .getPropertyString("serviceName"))
+                            .isEqualTo("com.android.cts.appsearch.helper.TestAppFunctionServiceB");
+                });
+    }
+
+    @RequiresFlagsEnabled({
+        Flags.FLAG_ENABLE_HANDLING_MULTIPLE_APP_FUNCTION_XML,
+        Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER
+    })
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    @Test
+    public void indexApp_multiService_serviceEnabledInRuntime_functionsIndexed() throws Throwable {
+        // Platform flag for app level app functions.
+        assumeFlagIsEnabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS);
+        // Install the multi service apk and assert that functions from enabled services are
+        // indexed.
+        installAndAssertMultiServiceApk();
+
+        updateAppFunctionServiceEnabledState(
+                mContext,
+                TEST_APP_A_PKG,
+                "com.android.cts.appsearch.helper.TestAppFunctionServiceC",
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED);
+
+        retryAssert(
+                () -> {
+                    // Only functions from the enabled service B should be indexed.
+                    Map<String, GenericDocument> appFnMap =
+                            searchAppFunctionDocumentsIntoMap(TEST_APP_A_PKG);
+                    assertThat(appFnMap.keySet())
+                            .containsExactly(
+                                    TEST_APP_A_PKG + "/com.example.utils#printServiceA",
+                                    TEST_APP_A_PKG + "/com.example.utils#printServiceB",
+                                    TEST_APP_A_PKG + "/com.example.utils#printServiceC",
+                                    TEST_APP_A_PKG + "/topLevelSchemaMetadata#commonSchema");
+                    assertThat(
+                                    appFnMap.get(
+                                                    TEST_APP_A_PKG
+                                                            + "/com.example.utils#printServiceC")
+                                            .getPropertyString("serviceName"))
+                            .isEqualTo("com.android.cts.appsearch.helper.TestAppFunctionServiceC");
+                });
+    }
+
+    @RequiresFlagsEnabled({
+        Flags.FLAG_ENABLE_HANDLING_MULTIPLE_APP_FUNCTION_XML,
+        Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER
+    })
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    @Test
+    public void indexApp_multiService_serviceEnabledDisabledInRuntime_functionsIndexed()
+            throws Throwable {
+        // Platform flag for app level app functions.
+        assumeFlagIsEnabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS);
+        // Install the multi service apk and assert that functions from enabled services (A and B)
+        // are indexed and functions from disabled service C are not indexed.
+        installAndAssertMultiServiceApk();
+
+        // Disable service A and enable service C.
+        updateAppFunctionServiceEnabledState(
+                mContext,
+                TEST_APP_A_PKG,
+                "com.android.cts.appsearch.helper.TestAppFunctionServiceC",
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED);
+        updateAppFunctionServiceEnabledState(
+                mContext,
+                TEST_APP_A_PKG,
+                "com.android.cts.appsearch.helper.TestAppFunctionServiceA",
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED);
+
+        retryAssert(
+                () -> {
+                    // Only functions from the enabled services should be indexed.
+                    Map<String, GenericDocument> appFnMap =
+                            searchAppFunctionDocumentsIntoMap(TEST_APP_A_PKG);
+                    assertThat(appFnMap.keySet())
+                            .containsExactly(
+                                    TEST_APP_A_PKG + "/com.example.utils#printServiceB",
+                                    TEST_APP_A_PKG + "/com.example.utils#printServiceC",
+                                    TEST_APP_A_PKG + "/topLevelSchemaMetadata#commonSchema");
+                    assertThat(
+                                    appFnMap.get(
+                                                    TEST_APP_A_PKG
+                                                            + "/com.example.utils#printServiceC")
+                                            .getPropertyString("serviceName"))
+                            .isEqualTo("com.android.cts.appsearch.helper.TestAppFunctionServiceC");
+                });
+    }
+
+    @RequiresFlagsEnabled({
+        Flags.FLAG_ENABLE_HANDLING_MULTIPLE_APP_FUNCTION_XML,
+        Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER
+    })
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    @Test
+    public void indexApp_updateToAppWithMultiService_functionsIndexed() throws Throwable {
+        // Platform flag for app level app functions.
+        assumeFlagIsEnabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS);
         {
             installPackage(mContext, TEST_APP_A_DYNAMIC_SCHEMA_PATH);
 
@@ -713,23 +1006,144 @@ public class AppFunctionCtsTest {
                         // AppFunctions for App A should be indexed.
                         Map<String, GenericDocument> appFnMap =
                                 searchAppFunctionDocumentsIntoMap(TEST_APP_A_PKG);
-                        assertThat(appFnMap).hasSize(1);
+                        assertThat(appFnMap.keySet())
+                                .contains(TEST_APP_A_PKG + "/com.example.utils#print1");
                     });
         }
 
         {
-            updateAppFunctionServiceEnabledState(
-                    mContext, TEST_APP_A_PKG, PackageManager.COMPONENT_ENABLED_STATE_DISABLED);
+            installAndAssertMultiServiceApk();
+        }
+    }
 
-            // Retry till the indexer has completed another run.
+    @RequiresFlagsEnabled({
+        Flags.FLAG_ENABLE_HANDLING_MULTIPLE_APP_FUNCTION_XML,
+        Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER
+    })
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    @Test
+    public void indexApp_downgradeFromAppWithMultiService_functionsRemoved() throws Throwable {
+        // Platform flag for app level app functions.
+        assumeFlagIsEnabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS);
+        {
+            installAndAssertMultiServiceApk();
+        }
+
+        {
+            installPackage(mContext, TEST_APP_A_DYNAMIC_SCHEMA_PATH);
+
+            // Retry till the indexer has completed a run.
             retryAssert(
                     () -> {
+                        // AppFunctions for App A should be indexed.
                         Map<String, GenericDocument> appFnMap =
                                 searchAppFunctionDocumentsIntoMap(TEST_APP_A_PKG);
-                        // Since flag is disabled app is not re-indexed and functions were not
-                        // removed.
-                        assertThat(appFnMap).hasSize(1);
+                        assertThat(appFnMap.keySet())
+                                .contains(TEST_APP_A_PKG + "/com.example.utils#print1");
                     });
         }
+    }
+
+    @RequiresFlagsEnabled({
+        Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER,
+        Flags.FLAG_ENABLE_HANDLING_MULTIPLE_APP_FUNCTION_XML
+    })
+    @Test
+    public void
+            indexApp_onlyDynamicAppFunctionsFlagDisabled_onlyIndexesLastEnabledServiceFunctions()
+                    throws Throwable {
+        // Ensure platform flag is disabled indicating below Android 37.
+        assumeFlagIsDisabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS);
+        installPackage(mContext, TEST_APP_A_MULTI_SERVICE_PATH);
+
+        // Retry till the indexer has completed a run.
+        retryAssert(
+                () -> {
+                    // AppFunctions of a service with the least priority and enabled status in App A
+                    // should be indexed.
+                    Map<String, GenericDocument> appFnMap =
+                            searchAppFunctionDocumentsIntoMap(TEST_APP_A_PKG);
+                    assertThat(appFnMap.keySet())
+                            .containsExactly(
+                                    TEST_APP_A_PKG + "/com.example.utils#printServiceB",
+                                    TEST_APP_A_PKG + "/topLevelSchemaMetadata#commonSchema");
+                });
+    }
+
+    @RequiresFlagsEnabled({Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER})
+    @RequiresFlagsDisabled(Flags.FLAG_ENABLE_HANDLING_MULTIPLE_APP_FUNCTION_XML)
+    @Test
+    public void
+            indexApp_onlyHandlingMultipleAppFunctionXmlFlagDisabled_onlyIndexesLastServiceFunctions()
+                    throws Throwable {
+        assumeFlagIsEnabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS);
+        installPackage(mContext, TEST_APP_A_MULTI_SERVICE_PATH);
+
+        // Retry till the indexer has completed a run.
+        retryAssert(
+                () -> {
+                    // AppFunctions of a service with the least priority in App A should be
+                    // indexed.
+                    Map<String, GenericDocument> appFnMap =
+                            searchAppFunctionDocumentsIntoMap(TEST_APP_A_PKG);
+                    assertThat(appFnMap.keySet())
+                            .containsExactly(
+                                    TEST_APP_A_PKG + "/com.example.utils#printServiceB",
+                                    TEST_APP_A_PKG + "/topLevelSchemaMetadata#commonSchema");
+                    assertThat(
+                                    appFnMap.get(
+                                                    TEST_APP_A_PKG
+                                                            + "/com.example.utils#printServiceB")
+                                            .getPropertyString("serviceName"))
+                            .isEqualTo("com.android.cts.appsearch.helper.TestAppFunctionServiceB");
+                });
+    }
+
+    /**
+     * Installs the multi service apk and asserts that functions from enabled services (A and B) are
+     * indexed.
+     *
+     * <p>Functions from disabled service C are not indexed.
+     */
+    private void installAndAssertMultiServiceApk() throws Throwable {
+        installPackage(mContext, TEST_APP_A_MULTI_SERVICE_PATH);
+
+        // Retry till the indexer has completed a run.
+        retryAssert(
+                () -> {
+                    // AppFunctions for App A should be indexed.
+                    Map<String, GenericDocument> appFnMap =
+                            searchAppFunctionDocumentsIntoMap(TEST_APP_A_PKG);
+                    assertThat(appFnMap.keySet())
+                            .containsExactly(
+                                    TEST_APP_A_PKG + "/com.example.utils#printServiceA",
+                                    TEST_APP_A_PKG + "/com.example.utils#printServiceB",
+                                    TEST_APP_A_PKG + "/topLevelSchemaMetadata#commonSchema");
+                    assertThat(
+                                    appFnMap.get(
+                                                    TEST_APP_A_PKG
+                                                            + "/com.example.utils#printServiceA")
+                                            .getPropertyString("serviceName"))
+                            .isEqualTo("com.android.cts.appsearch.helper.TestAppFunctionServiceA");
+                    assertThat(
+                                    appFnMap.get(
+                                                    TEST_APP_A_PKG
+                                                            + "/com.example.utils#printServiceB")
+                                            .getPropertyString("serviceName"))
+                            .isEqualTo("com.android.cts.appsearch.helper.TestAppFunctionServiceB");
+                });
+    }
+
+    /**
+     * Asserts that the app function ID is set correctly in the given {@link GenericDocument}.
+     *
+     * @param appFunction The {@link GenericDocument} representing the app function.
+     * @param packageName The package name of the app.
+     * @param functionId The ID of the app function.
+     */
+    private static void assertAppFunctionIdInGenericDocument(
+            GenericDocument appFunction, String packageName, String functionId) {
+        assertThat(appFunction.getId()).isEqualTo(packageName + "/" + functionId);
+        assertThat(appFunction.getPropertyString(PROPERTY_FUNCTION_ID)).isEqualTo(functionId);
     }
 }

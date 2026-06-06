@@ -19,10 +19,17 @@
     <option name="config-descriptor:metadata" key="parameter" value="not_instant_app" />
     <option name="config-descriptor:metadata" key="parameter" value="multi_abi" />
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user" />
+
     <target_preparer class="android.appsecurity.cts.AppSecurityPreparer" />
     <!-- disable DeprecatedAbi warning -->
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
         <option name="run-command" value="setprop debug.wm.disable_deprecated_abi_dialog 1" />
+    </target_preparer>
+    <target_preparer class="com.android.tradefed.targetprep.HsumBootStrategyPreparer">
+        <!-- On HSUM devices, TradeFed would override the HSUM boot strategy to 0, which boots to
+        the previous user. Here we restore the HSUM boot strategy to its default, so
+        CtsResumeOnRebootHostTestCases can test the device default strategy. -->
+        <option name="hsum-boot-strategy" value="default_behavior" />
     </target_preparer>
     <!-- disable GPP UI -->
     <target_preparer class="com.android.tradefed.targetprep.DeviceSetup">

@@ -18,14 +18,16 @@
 #define LOG_TAG "NativeAMediaCodecInfoUnitTest"
 
 #include <jni.h>
+#include <log/log.h>
 #include <media/NdkMediaCodecInfo.h>
 #include <media/NdkMediaCodecStore.h>
 #include <media/NdkMediaExtractor.h>
 #include <sys/stat.h>
 
-#include "NativeMediaCommon.h"
-
 #include <vector>
+
+#include "NativeMediaCommon.h"
+#include "Media3ExtractorNativeImpl.h"
 
 template <typename T>
 bool equals(const T& op1, const T& op2) {
@@ -151,7 +153,8 @@ public:
     bool validateMediaType(const char* expectedMediaType);
     bool validateIsFeatureSupported(const char* feature, int hasSupport);
     bool validateIsFeatureRequired(const char* feature, int isRequired);
-    bool validateIsFormatSupported(const char* file, const char* mediaType, bool isSupported);
+    bool validateIsFormatSupported(JNIEnv* env, const char* file, const char* mediaType,
+                                   bool isSupported);
     bool validateGetAudioCaps(bool isAudio);
     bool validateGetVideoCaps(bool isVideo);
     bool validateGetEncoderCaps(bool isEncoder);
@@ -188,8 +191,10 @@ public:
     bool validateEncoderComplexityRange(int lower, int higher);
     bool validateEncoderQualityRange(int lower, int higher);
     bool validateEncoderIsBitrateModeSupported(int bitrateMode, int isSupported);
+    bool validateEncoderLayeringSchemas(const char** schemas, size_t count);
 
     std::string getErrorMsg() { return mErrorLogs; };
+    void appendErrorMsg(std::string str) { mErrorLogs.append(str); }
 };
 
 NativeAMediaCodecInfoUnitTest::NativeAMediaCodecInfoUnitTest(const char* codecName) {
@@ -397,18 +402,18 @@ bool NativeAMediaCodecInfoUnitTest::validateIsFeatureRequired(const char* featur
     return false;
 }
 
-AMediaFormat* setUpExtractor(const char* srcFile, const char* mediaType) {
+AMediaFormat* setUpExtractor(JNIEnv* env, const char* srcFile, const char* mediaType) {
     FILE* fp = fopen(srcFile, "rbe");
     if (!fp) return nullptr;
     struct stat buf {};
     AMediaFormat* currFormat = nullptr;
     if (!fstat(fileno(fp), &buf)) {
-        AMediaExtractor* extractor = AMediaExtractor_new();
-        media_status_t res = AMediaExtractor_setDataSourceFd(extractor, fileno(fp), 0, buf.st_size);
+        MediaExtractorProvider* extractor = MediaExtractor_new(env);
+        media_status_t res =
+                MediaExtractor_setDataSourceFd(extractor, fileno(fp), 0, buf.st_size, srcFile);
         if (res == AMEDIA_OK) {
-            for (size_t trackID = 0; trackID < AMediaExtractor_getTrackCount(extractor);
-                 trackID++) {
-                currFormat = AMediaExtractor_getTrackFormat(extractor, trackID);
+            for (size_t trackID = 0; trackID < MediaExtractor_getTrackCount(extractor); trackID++) {
+                currFormat = MediaExtractor_getTrackFormat(extractor, trackID);
                 const char* currMediaType = nullptr;
                 AMediaFormat_getString(currFormat, AMEDIAFORMAT_KEY_MIME, &currMediaType);
                 if (strcmp(currMediaType, mediaType) == 0) {
@@ -418,18 +423,18 @@ AMediaFormat* setUpExtractor(const char* srcFile, const char* mediaType) {
                 currFormat = nullptr;
             }
         }
-        AMediaExtractor_delete(extractor);
+        MediaExtractor_delete(extractor);
     }
     fclose(fp);
     return currFormat;
 }
 
-bool NativeAMediaCodecInfoUnitTest::validateIsFormatSupported(const char* file,
+bool NativeAMediaCodecInfoUnitTest::validateIsFormatSupported(JNIEnv* env, const char* file,
                                                               const char* mediaType,
                                                               bool isSupported) {
     bool isPass = false;
     if (__builtin_available(android 36, *)) {
-        AMediaFormat* format = setUpExtractor(file, mediaType);
+        AMediaFormat* format = setUpExtractor(env, file, mediaType);
         if (format == nullptr) {
             mErrorLogs.append(StringFormat("Encountered unknown error while getting track format "
                                            "from file %s, mediaType %s \n",
@@ -789,6 +794,18 @@ bool NativeAMediaCodecInfoUnitTest::validateEncoderQualityRange(int lower, int h
         return validateGetCodecMetadataIntRange<
                 ACodecEncoderCapabilities>(mEncoderCaps, ACodecEncoderCapabilities_getQualityRange,
                                            expected, "ACodecEncoderCapabilities_getQualityRange");
+    }
+    return false;
+}
+
+bool NativeAMediaCodecInfoUnitTest::validateEncoderLayeringSchemas(const char** schemas,
+                                                                   size_t count) {
+    if (__builtin_available(android 37, *)) {
+        return validateGetCodecMetadataArgsArray<
+                ACodecEncoderCapabilities,
+                const char*>(mEncoderCaps, ACodecEncoderCapabilities_getSupportedLayeringSchemas,
+                             schemas, count,
+                             "ACodecEncoderCapabilities_getSupportedLayeringSchemas");
     }
     return false;
 }
@@ -1186,8 +1203,8 @@ jboolean nativeTestAMediaCodecInfo(JNIEnv* env, jobject, jstring jCodecName, jbo
     for (auto i = 0; i < formatCount; i++) {
         jFile = (jstring)env->GetObjectArrayElement(jFileArray, i);
         file = env->GetStringUTFChars(jFile, nullptr);
-        CLEANUP_IF_FALSE(
-                testUtil->validateIsFormatSupported(file, mediaType, isFormatSupportedArray[i]))
+        CLEANUP_IF_FALSE(testUtil->validateIsFormatSupported(env, file, mediaType,
+                                                             isFormatSupportedArray[i]))
         env->ReleaseStringUTFChars(jFile, file);
         file = nullptr;
     }
@@ -1368,10 +1385,10 @@ CleanUp:
 jboolean nativeTestAMediaCodecInfoGetEncoderCapabilities(
         JNIEnv* env, jobject, jstring jCodecName, jint jComplexityRangeLower,
         jint jComplexityRangeUpper, jint jQualityRangeLower, jint jQualityRangeUpper,
-        jint jBitrateModeSupportMap, jobject jRetMsg) {
+        jint jBitrateModeSupportMap, jobjectArray jLayeringSchemasArray, jobject jRetMsg) {
     const char* codecName = env->GetStringUTFChars(jCodecName, nullptr);
     auto testUtil = new NativeAMediaCodecInfoUnitTest(codecName);
-    bool isPass;
+    bool isPass = false;
     CLEANUP_IF_FALSE(
             testUtil->validateEncoderComplexityRange(jComplexityRangeLower, jComplexityRangeUpper))
     CLEANUP_IF_FALSE(testUtil->validateEncoderQualityRange(jQualityRangeLower, jQualityRangeUpper))
@@ -1379,6 +1396,45 @@ jboolean nativeTestAMediaCodecInfoGetEncoderCapabilities(
         CLEANUP_IF_FALSE(
                 testUtil->validateEncoderIsBitrateModeSupported(i, jBitrateModeSupportMap & 1))
         jBitrateModeSupportMap >>= 1;
+    }
+    if (__builtin_available(android 37, *)) {
+        if (jLayeringSchemasArray != nullptr) {
+            jsize schemaCount = env->GetArrayLength(jLayeringSchemasArray);
+            std::vector<std::string> schemas;
+            for (size_t i = 0; i < schemaCount; i++) {
+                jstring jSchema = (jstring)env->GetObjectArrayElement(jLayeringSchemasArray, i);
+                const char* s = env->GetStringUTFChars(jSchema, nullptr);
+                schemas.push_back(std::string(s));
+                env->ReleaseStringUTFChars(jSchema, s);
+            }
+            std::vector<const char*> schemaPointerArray;
+            for (const std::string& s : schemas) {
+                schemaPointerArray.push_back(s.c_str());
+            }
+            CLEANUP_IF_FALSE(testUtil->validateEncoderLayeringSchemas(schemaPointerArray.data(),
+                                                                      schemaCount));
+        }
+#if 0
+        else {
+            // the java layer code that invokes this is strictly "sdk>=37"
+            // using an IS_AFTER_B macro.  This is not aligned with
+            // the semantics of builtin_available(37) which is
+            // sdk>=37 OR ro.build.version.codename != "REL"
+            // The builtin_available supports the concept that we
+            // report sdk N while developing sdk N+1 and how it differentiates.
+            //
+            // we expect an array, even if it is 0-length
+            testUtil->appendErrorMsg("missing temporal layering information");
+            isPass = false;
+            goto CleanUp;
+        }
+#endif
+    } else {
+        if (jLayeringSchemasArray != nullptr) {
+            isPass = false;
+            testUtil->appendErrorMsg("temporal layering data present when not allowed");
+            goto CleanUp;
+        }
     }
 CleanUp:
     std::string msg = isPass ? std::string{} : testUtil->getErrorMsg();
@@ -1665,7 +1721,7 @@ int registerAndroidMediaV2CtsNativeMediaCodecInfoUnitTest(JNIEnv* env) {
              "(Ljava/lang/String;IIII[I[I[I[IILjava/lang/StringBuilder;)Z",
              (void*)nativeTestAMediaCodecInfoGetAudioCapabilities},
             {"nativeTestAMediaCodecInfoGetEncoderCapabilities",
-             "(Ljava/lang/String;IIIIILjava/lang/StringBuilder;)Z",
+             "(Ljava/lang/String;IIIII[Ljava/lang/String;Ljava/lang/StringBuilder;)Z",
              (void*)nativeTestAMediaCodecInfoGetEncoderCapabilities},
     };
     jclass c = env->FindClass("android/mediav2/cts/NativeAMediaCodecInfoTest");

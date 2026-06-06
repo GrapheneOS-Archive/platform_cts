@@ -48,7 +48,6 @@ java_defaults {
         ":CtsStatsdAtomTestComponentStateApp",
         ":PackageManagerStatsTestsHelper",
     ],
-    java_resource_dirs: ["res"],
 }
 
 java_test_host {
@@ -61,7 +60,13 @@ java_test_host {
         "src/**/PackageInstallerV2StatsTests.java",
         "src/**/PackageManagerStatsTestsBase.java",
         "src/**/SettingsProviderSettingChangedStatsTests.java",
+        "src/**/PiaStagesLatencyTrackerStatsTest.java",
         "src/**/Utils.java",
+    ],
+    device_common_data: [
+        // Include the device-side test module so the presubmit builder packages it
+        ":CtsPackageInstallTestCases",
+        ":CtsEmptyTestApp",
     ],
     test_config: "AndroidTest.xml",
 }
@@ -71,7 +76,6 @@ java_test_host {
     defaults: ["stats_host_cts_defaults"],
 
     srcs: [
-        "src/**/IncrementalAppErrorStatsTests.java",
         "src/**/InstalledIncrementalPackageStatsTests.java",
         "src/**/PackageManagerStatsTestsBase.java",
         "src/**/Utils.java",

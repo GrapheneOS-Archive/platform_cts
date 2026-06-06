@@ -38,15 +38,16 @@ android_test {
         "flag-junit",
         "cts-display-lib",
         "junit-params",
+        "TestParameterInjector",
         "SurfaceFlingerProperties",
         "testng",
         "androidx.core_core",
         "framework_graphics_flags_java_lib",
         "com.android.text.flags-aconfig-java",
+        "libgui_flags_java_lib",
         "hwui_flags_java_lib",
         "surfaceflinger_flags_java_lib",
         "libmonet",
-        "monet",
         "testables",
         "androidx.compose.ui_ui-unit",
         "androidx.compose.foundation_foundation",
@@ -55,12 +56,15 @@ android_test {
         "androidx.compose.ui_ui-test-junit4",
         "platform-screenshot-diff-core",
         "android.view.flags-aconfig-java",
+        "android.os.flags-aconfig-java",
         "ravenwood-junit",
+        "perfetto_trace_java_protos",
     ],
     jni_libs: ["libctsgraphics_jni"],
     srcs: [
         "src/**/*.kt",
         "src/**/*.java",
+        "src/**/*.aidl",
     ],
     // Tag this module as a cts test artifact
     test_suites: [
@@ -84,15 +88,16 @@ android_ravenwood_test {
         "junit",
         "flag-junit",
         "junit-params",
+        "TestParameterInjector",
         "SurfaceFlingerProperties",
         "testng",
         "androidx.core_core",
         "framework_graphics_flags_java_lib",
         "com.android.text.flags-aconfig-java",
         "com.android.window.flags.window-aconfig-java",
+        "libgui_flags_java_lib",
         "hwui_flags_java_lib",
         "libmonet",
-        "monet",
         "testables",
         "androidx.compose.ui_ui-unit",
         "androidx.compose.foundation_foundation",
@@ -108,12 +113,7 @@ android_ravenwood_test {
     ],
     exclude_srcs: [
         // Require hardware support
-        "src/android/graphics/cts/ComputeAhbTest.java",
-        "src/android/graphics/cts/EGL14Test.java",
-        "src/android/graphics/cts/EGL15Test.java",
-        "src/android/graphics/cts/*Vulkan*.java",
         "src/android/graphics/cts/HardwareRendererTest.java",
-        "src/android/graphics/cts/OpenGlEsDeqpLevelTest.java",
         "src/android/graphics/cts/SyncTest.java",
 
         // Testing NDK APIs
@@ -125,7 +125,6 @@ android_ravenwood_test {
         // Require activity support
         "src/android/graphics/**/*Activity.java",
         "src/android/graphics/cts/AnimatorLeakTest.java",
-        "src/android/graphics/cts/CameraGpuTest.java",
         "src/android/graphics/cts/FrameRateOverrideTest.java",
         "src/android/graphics/cts/MatchContentFrameRateTest.java",
         "src/android/graphics/cts/SetFrameRateTest.java",
@@ -136,9 +135,11 @@ android_ravenwood_test {
 
         // Deprecated class
         "src/android/graphics/cts/MovieTest.java",
+
+        // Requires shell commands and service binding
+        "src/android/graphics/cts/BitmapPerfettoTest.java",
+        "src/android/graphics/cts/BitmapService.java",
     ],
-    // Graphics on Ravenwood is still experimental, so the ravenwood team owns it for now.
-    team: "trendy_team_ravenwood",
     auto_gen_config: true,
     build_resources: true,
     sdk_version: "test_current",
@@ -149,13 +150,6 @@ test_module_config {
     base: "CtsGraphicsTestCases",
     test_suites: ["general-tests"],
     include_filters: ["android.graphics.drawable.cts.IconTest"],
-}
-
-test_module_config {
-    name: "CtsGraphicsTestCases_cts_vulkanpretransformtest",
-    base: "CtsGraphicsTestCases",
-    test_suites: ["general-tests"],
-    include_filters: ["android.graphics.cts.VulkanPreTransformTest"],
 }
 
 test_module_config {

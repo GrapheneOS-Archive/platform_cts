@@ -38,6 +38,9 @@ import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Test list activity that supports showing dialogs with pass/fail buttons instead of
  * starting new activities.
@@ -262,6 +265,22 @@ public abstract class DialogTestListActivity extends PassFailButtons.TestListAct
         getListView().smoothScrollToPosition(mCurrentTestPosition + 1);
     }
 
+    /* Sets NOT_EXECUTED test result for all non-executed tests listed in the adapter. */
+    protected void setNotExecutedTestResults(ArrayTestListAdapter adapter) {
+        for (String testName : getTestsWithEmptyHistory(adapter)) {
+            Intent resultIntent = new Intent();
+            TestResult.addResultData(
+                    resultIntent,
+                    TestResult.TEST_RESULT_NOT_EXECUTED,
+                    testName,
+                    /* testDetails */ null,
+                    /* reportLog */ null,
+                    null
+            );
+            handleLaunchNotExecutedTestResult(resultIntent);
+        }
+    }
+
     protected void showToast(int messageId) {
         String message = getString(messageId);
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
@@ -278,11 +297,11 @@ public abstract class DialogTestListActivity extends PassFailButtons.TestListAct
         private String mManualInstruction;
 
         public DialogTestListItem(Context context, String nameId, String testId) {
-            super(nameId, testId, null, null, null, null);
+            super(TestListAdapter.TestListItem.newBuilder(nameId).setTestName(testId));
         }
 
         public DialogTestListItem(Context context, int nameResId, String testId) {
-            super(context.getString(nameResId), testId, null, null, null, null);
+            super(TestListAdapter.TestListItem.newBuilder(context, nameResId).setTestName(testId));
         }
 
         public DialogTestListItem(Context context, int nameResId, String testId,
@@ -292,7 +311,10 @@ public abstract class DialogTestListActivity extends PassFailButtons.TestListAct
 
         public DialogTestListItem(Context context, int nameResId, String testId,
                 int testInstructionResId, Intent testIntent) {
-            super(context.getString(nameResId), testId, testIntent, null, null, null);
+            super(
+                    TestListAdapter.TestListItem.newBuilder(context, nameResId)
+                            .setTestName(testId)
+                            .setIntent(testIntent));
             mManualInstruction = context.getString(testInstructionResId);
         }
 
@@ -339,5 +361,15 @@ public abstract class DialogTestListActivity extends PassFailButtons.TestListAct
             ((TextView) view.findViewById(R.id.message)).setText(getManualTestInstruction());
             return view;
         }
+    }
+
+    private List<String> getTestsWithEmptyHistory(ArrayTestListAdapter adapter) {
+        List<String> testNames = new ArrayList<>();
+        for (TestListAdapter.TestListItem testItem: adapter.getRows()) {
+            if (mAdapter.getHistoryCollection(testItem.testName) == null) {
+                testNames.add(testItem.testName);
+            }
+        }
+        return testNames;
     }
 }

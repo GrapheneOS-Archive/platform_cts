@@ -1,0 +1,94 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+    default_team: "trendy_team_activity_task_management",
+}
+
+android_test {
+    name: "CtsWindowManagerDeviceActivity",
+    strict_deps: "warn",
+    defaults: ["cts_defaults"],
+
+    libs: ["android.test.runner.stubs"],
+
+    test_config_template: "AndroidTestTemplate.xml",
+    static_libs: [
+        "cts-wm-app-base",
+        "cts-wm-overlayapp-base",
+        "HarrierInternal",
+        "Nene",
+        "android.companion.flags-aconfig-java",
+        "androidx.test.ext.junit",
+        "androidx.test.core",
+        "androidx.test.rules",
+        "bedstead",
+        "com.android.hardware.input-aconfig-java",
+        "com.android.window.flags.window-aconfig-java",
+        "compatibility-device-util-axt",
+        "cts-input-lib",
+        "cts-wm-components-lib",
+        "cts-wm-resources",
+        "cts-wm-util",
+        "cts_window_jetpack_utils",
+        "framework-protos",
+        "hamcrest-library",
+        "junit",
+        "libprotobuf-java-nano",
+        "metrics-helper-lib",
+        "platform-compat-test-rules",
+        "platformprotosnano",
+        "truth",
+        "ui-trace-collector",
+    ],
+
+    test_suites: [
+        "cts",
+        "general-tests",
+        "sts",
+        "automotive-general-tests",
+    ],
+
+    sdk_version: "test_current",
+    data: [
+        ":CtsDeviceServicesTestApp",
+        ":CtsDeviceServicesTestApp27",
+        ":CtsDeviceServicesTestSecondApp",
+        ":CtsDeviceDeprecatedAbiApp",
+        ":CtsDeviceDeskResourcesApp",
+        ":CtsDeviceKeyboardResourcesApp",
+        ":CtsDeviceNavigationResourcesApp",
+        ":CtsDeviceProfileableApp",
+        ":CtsMockInputMethod",
+        ":CtsMockInputMethod2",
+        ":CtsDeviceServicesTestShareUidAppA",
+        ":CtsDeviceServicesTestShareUidAppB",
+        ":CtsWindowManagerExternalApp",
+        ":CtsDeviceServicesTestThirdApp",
+    ],
+    per_testcase_directory: true,
+
+    manifest: ":CtsWindowManagerDeviceManifest",
+
+    srcs: [
+        ":CtsWindowManagerDeviceHelper-src",
+        ":CtsWindowManagerDeviceIntent-src",
+        "*.java",
+        "*.kt",
+        "lifecycle/*.java",
+        ":CtsVerifierMockVrListenerServiceFiles",
+    ],
+}
+
+test_module_config {
+    name: "CtsWindowManagerDeviceActivity_wm_cts",
+    base: "CtsWindowManagerDeviceActivity",
+    test_suites: ["general-tests"],
+    include_filters: ["android.content.wm.cts"],
+}
+
+filegroup {
+    name: "cts-wm-activity-record-input-sink-test-base",
+    srcs: [
+        "ActivityRecordInputSinkTestsBase.java",
+        "ActivityRecordInputSinkTestsActivity.java",
+    ],
+}

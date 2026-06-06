@@ -35,21 +35,27 @@ import android.location.Location;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.ParcelUuid;
 import android.os.UserHandle;
 import android.provider.CallLog;
 import android.provider.ContactsContract;
 import android.provider.ContactsContract.PhoneLookup;
+import android.telecom.AudioState;
 import android.telecom.Call;
+import android.telecom.CallAudioState;
 import android.telecom.Connection;
 import android.telecom.ConnectionRequest;
 import android.telecom.DisconnectCause;
 import android.telecom.GatewayInfo;
+import android.telecom.Phone;
 import android.telecom.PhoneAccount;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.StatusHints;
 import android.telecom.TelecomManager;
 import android.telephony.TelephonyManager;
+import android.util.Log;
 
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.FileUtils;
@@ -60,6 +66,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -89,6 +96,8 @@ public class CallDetailsTest extends BaseTelecomTestWithMockServices {
     public static final String TEST_EVENT = "com.test.event.TEST";
     public static final Uri TEST_DEFLECT_URI = Uri.fromParts("tel", "+16505551212", null);
     private static final int ASYNC_TIMEOUT = 10000;
+    private static final float TEST_MIN_BITRATE_FOR_HD_PLUS = 24.4f;
+    private static final String TAG = "CallDetailsTest";
     private StatusHints mStatusHints;
     private Bundle mExtras = new Bundle();
     private Uri mContactUri;
@@ -144,6 +153,7 @@ public class CallDetailsTest extends BaseTelecomTestWithMockServices {
                     mContactUri = insertContactWithPhoto(
                             resolver, getTestNumber().getSchemeSpecificPart());
                 } catch (Exception e) {
+                    Log.w(TAG, "Failed to insert test contact into ContactsProvider: " + e);
                     assertTrue("Failed to insert test contact into ContactsProvider", false);
                 }
 
@@ -157,7 +167,6 @@ public class CallDetailsTest extends BaseTelecomTestWithMockServices {
 
                 mInCallService = mInCallCallbacks.getService();
                 mCall = mInCallService.getLastCall();
-
                 assertCallState(mCall, Call.STATE_DIALING);
                 isSetUpComplete = true;
             } finally {
@@ -212,6 +221,38 @@ public class CallDetailsTest extends BaseTelecomTestWithMockServices {
         assertTrue(mCall.getDetails().can(Call.Details.CAPABILITY_MUTE));
         assertFalse(mCall.getDetails().can(Call.Details.CAPABILITY_MANAGE_CONFERENCE));
         assertFalse(mCall.getDetails().can(Call.Details.CAPABILITY_RESPOND_VIA_TEXT));
+    }
+
+    /**
+     * Tests whether the Call registerCallback method with a handler specified works as expected.
+     */
+    public void testRegisterCallbackWithHandler() throws Exception {
+        if (!mShouldTestTelecom) {
+            return;
+        }
+        final LinkedBlockingQueue<Integer> callStateQueue = new LinkedBlockingQueue<>();
+        Call.Callback cb = new Call.Callback() {
+            @Override
+            public void onStateChanged(Call call, int state) {
+                Log.i(TAG, "onStateChanged: " + state);
+                callStateQueue.offer(state);
+            }
+        };
+        mCall.registerCallback(cb, new Handler(Looper.getMainLooper()));
+        mConnection.setOnHold();
+        assertEquals(Call.STATE_HOLDING, callStateQueue.poll(ASYNC_TIMEOUT,
+            TimeUnit.MILLISECONDS).intValue());
+    }
+
+    /**
+     * {@link InCallService#onConnectionEvent(PhoneAccountHandle, Connection, Bundle)} is never
+     * called by the platform, so we call it here to satisfy coverage requirements.  Yeah.
+     */
+    public void testUnusedCallback() {
+        if (!mShouldTestTelecom) {
+            return;
+        }
+        mInCallService.onConnectionEvent(null, null, null);
     }
 
     /**
@@ -531,12 +572,15 @@ public class CallDetailsTest extends BaseTelecomTestWithMockServices {
     /**
      * Tests whether the getCreationTimeMillis() getter returns the correct object.
      */
+    @ApiTest(apis = {"android.telecom.Call.Details#getCreationTimeMillis"})
     public void testCreationTimeMillis() {
         if (!mShouldTestTelecom) {
             return;
         }
 
         assertThat(mCall.getDetails().getCreationTimeMillis(), instanceOf(Long.class));
+        assertTrue("Call creation time should always be > 0.",
+                mCall.getDetails().getCreationTimeMillis() > 0);
     }
 
     /**
@@ -698,14 +742,17 @@ public class CallDetailsTest extends BaseTelecomTestWithMockServices {
 
         assertEquals(TelecomManager.PRIORITY_URGENT, exampleExtras.getInt(
                 TelecomManager.EXTRA_PRIORITY));
-        Location testGetLocation = exampleExtras.getParcelable(TelecomManager.EXTRA_LOCATION);
+        Location testGetLocation = TestUtils.getParcelable(exampleExtras,
+                TelecomManager.EXTRA_LOCATION, Location.class);
         assertEquals(latitude, testGetLocation.getLatitude(), 0);
         assertEquals(longitude, testGetLocation.getLongitude(), 0);
         assertEquals(true, exampleExtras.getBoolean(TelecomManager.EXTRA_HAS_PICTURE));
         assertEquals(testIncomingPictureUrl,
-                exampleExtras.getParcelable(TelecomManager.EXTRA_PICTURE_URI));
+                TestUtils.getParcelable(exampleExtras, TelecomManager.EXTRA_PICTURE_URI,
+                        Uri.class));
         assertEquals(testOutgoingPicture,
-                exampleExtras.getParcelable(TelecomManager.EXTRA_OUTGOING_PICTURE));
+                TestUtils.getParcelable(exampleExtras, TelecomManager.EXTRA_OUTGOING_PICTURE,
+                        ParcelUuid.class));
     }
 
     /**
@@ -749,7 +796,8 @@ public class CallDetailsTest extends BaseTelecomTestWithMockServices {
      * Test that the associated user of the call is propagated
      */
     public void testGetAssociatedUser() {
-        if (!mShouldTestTelecom || !Flags.callDetailsGetAssociatedUserApi()) {
+        if (!mShouldTestTelecom
+                || !isFlagEnabled(android.telecom.flags.Flags::callDetailsGetAssociatedUserApi2)) {
             return;
         }
         UserHandle testUser = mContext.getUser();
@@ -1013,6 +1061,34 @@ public class CallDetailsTest extends BaseTelecomTestWithMockServices {
         assertNull(extras);
         mOnConnectionEventCounter.reset();
 
+        mConnection.sendConnectionEvent(Call.EVENT_PHONE_ACCOUNT_CHANGED, null);
+        mOnConnectionEventCounter.waitForCount(1, WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
+        event = (String) (mOnConnectionEventCounter.getArgs(0)[1]);
+        extras = (Bundle) (mOnConnectionEventCounter.getArgs(0)[2]);
+        assertEquals(Call.EVENT_PHONE_ACCOUNT_CHANGED, event);
+        assertNull(extras);
+        mOnConnectionEventCounter.reset();
+
+        mConnection.setActive();
+        assertCallState(mCall, Call.STATE_ACTIVE);
+
+        // Get the current PhoneAccount for the call
+        PhoneAccountHandle currentHandle = mCall.getDetails().getAccountHandle();
+        assertNotNull(currentHandle);
+        PhoneAccount currentAccount = mTelecomManager.getPhoneAccount(currentHandle);
+        assertNotNull(currentAccount);
+
+        // Re-register the same PhoneAccount. This should trigger internal updates
+        // in Telecom and cause CallsManager to notify the Call.
+
+        mTelecomManager.registerPhoneAccount(currentAccount);
+        mOnConnectionEventCounter.waitForCount(1, WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
+        event = (String) (mOnConnectionEventCounter.getArgs(0)[1]);
+        extras = (Bundle) (mOnConnectionEventCounter.getArgs(0)[2]);
+        assertEquals(Call.EVENT_PHONE_ACCOUNT_CHANGED, event);
+        assertNull(extras);
+        mOnConnectionEventCounter.reset();
+
         TestParcelable testParcelable = createTestParcelable();
         testBundle = createTestBundle(testParcelable);
         mConnection.sendConnectionEvent(OTT_TEST_EVENT_NAME, testBundle);
@@ -1041,6 +1117,18 @@ public class CallDetailsTest extends BaseTelecomTestWithMockServices {
         Uri address = (Uri) (counter.getArgs(0)[0]);
 
         assertEquals(TEST_DEFLECT_URI, address);
+    }
+
+    /**
+     * Stub test to verify coverage of {@code Connection#onHandoverComplete}; this API is not used
+     * any more, but APIs are forever so we need to have skeletal coverage.
+     */
+    public void testHandoverComplete() {
+        if (!mShouldTestTelecom) {
+            return;
+        }
+
+        mConnection.onHandoverComplete();
     }
 
     /**
@@ -1102,7 +1190,6 @@ public class CallDetailsTest extends BaseTelecomTestWithMockServices {
         if (!mShouldTestTelecom) {
             return;
         }
-
         assertEquals(Call.Details.DIRECTION_OUTGOING, mCall.getDetails().getCallDirection());
         assertFalse(Call.Details.DIRECTION_INCOMING == mCall.getDetails().getCallDirection());
         assertFalse(Call.Details.DIRECTION_UNKNOWN == mCall.getDetails().getCallDirection());
@@ -1134,7 +1221,7 @@ public class CallDetailsTest extends BaseTelecomTestWithMockServices {
     }
 
     /**
-     * Tests whether the CallLogManager logs the features of a call(HD call, Wifi call, VoLTE)
+     * Tests whether the CallLogManager logs the features of a call(HD/HD+ call, Wifi call, VoLTE)
      * correctly.
      */
     public void testLogFeatures() throws Exception {
@@ -1146,13 +1233,14 @@ public class CallDetailsTest extends BaseTelecomTestWithMockServices {
         CountDownLatch callLogEntryLatch = getCallLogEntryLatch();
 
         Bundle testBundle = new Bundle();
-        testBundle.putInt(TelecomManager.EXTRA_CALL_NETWORK_TYPE,
-                          TelephonyManager.NETWORK_TYPE_LTE);
+        testBundle.putInt(
+                TelecomManager.EXTRA_CALL_NETWORK_TYPE, TelephonyManager.NETWORK_TYPE_LTE);
+        // To Verify the HD+ call log
+        testBundle.putInt(Connection.EXTRA_AUDIO_CODEC, Connection.AUDIO_CODEC_EVS_SWB);
         mConnection.putExtras(testBundle);
+
         // Wait for the 2nd invocation; setExtras is called in the setup method.
         mOnExtrasChangedCounter.waitForCount(2, WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
-
-        Bundle extra = mCall.getDetails().getExtras();
 
         mCall.disconnect();
 
@@ -1166,13 +1254,82 @@ public class CallDetailsTest extends BaseTelecomTestWithMockServices {
         int features = callsCursor.getInt(callsCursor.getColumnIndex("features"));
         assertEquals(CallLog.Calls.FEATURES_HD_CALL,
                 features & CallLog.Calls.FEATURES_HD_CALL);
+        if (Flags.hdPlusCall()) {
+            // To Verify the HD+ call log
+            assertEquals(
+                    CallLog.Calls.FEATURES_HD_PLUS_CALL,
+                    features & CallLog.Calls.FEATURES_HD_PLUS_CALL);
+        }
         assertEquals(CallLog.Calls.FEATURES_WIFI, features & CallLog.Calls.FEATURES_WIFI);
         assertEquals(CallLog.Calls.FEATURES_VOLTE, features & CallLog.Calls.FEATURES_VOLTE);
     }
 
+    /** Tests whether the CallLogManager logs the features of a VoNR call correctly. */
+    public void testFeaturesVoNr() throws Exception {
+        if (!mShouldTestTelecom || !Flags.hdPlusCall()) {
+            return;
+        }
+
+        // Register content observer on call log and get latch
+        CountDownLatch callLogEntryLatch = getCallLogEntryLatch();
+
+        Bundle testBundle = new Bundle();
+        testBundle.putInt(TelecomManager.EXTRA_CALL_NETWORK_TYPE, TelephonyManager.NETWORK_TYPE_NR);
+        mConnection.putExtras(testBundle);
+
+        // Wait for the 2nd invocation; setExtras is called in the setup method.
+        mOnExtrasChangedCounter.waitForCount(2, WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
+
+        mCall.disconnect();
+
+        // Wait on the call log latch.
+        callLogEntryLatch.await(ASYNC_TIMEOUT, TimeUnit.MILLISECONDS);
+
+        // Verify the contents of the call log
+        Cursor callsCursor =
+                mContext.getContentResolver()
+                        .query(CallLog.Calls.CONTENT_URI, null, null, null, "_id DESC");
+        callsCursor.moveToFirst();
+        int features = callsCursor.getInt(callsCursor.getColumnIndex("features"));
+        assertEquals(CallLog.Calls.FEATURES_VONR, features & CallLog.Calls.FEATURES_VONR);
+    }
+
     /**
-     * Verifies operation of the test telecom call ID system APIs.
+     * Tests whether the CallLogManager logs the features of a HD+ call correctly.
+     *
+     * @throws Exception
      */
+    public void testHdCallFeatures() throws Exception {
+        if (!mShouldTestTelecom || !Flags.hdPlusCall()) {
+            return;
+        }
+        // Register content observer on call log and get latch
+        CountDownLatch callLogEntryLatch = getCallLogEntryLatch();
+
+        Bundle testBundle = new Bundle();
+        testBundle.putInt(Connection.EXTRA_AUDIO_CODEC, Connection.AUDIO_CODEC_EVS_FB);
+        testBundle.putFloat(
+                Connection.EXTRA_AUDIO_CODEC_BITRATE_KBPS, TEST_MIN_BITRATE_FOR_HD_PLUS);
+        mConnection.putExtras(testBundle);
+
+        // Wait for the 2nd invocation; setExtras is called in the setup method.
+        mOnExtrasChangedCounter.waitForCount(2, WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
+        mCall.disconnect();
+        // Wait on the call log latch.
+        callLogEntryLatch.await(ASYNC_TIMEOUT, TimeUnit.MILLISECONDS);
+
+        // Verify the contents of the call log
+        Cursor callsCursor =
+                mContext.getContentResolver()
+                        .query(CallLog.Calls.CONTENT_URI, null, null, null, "_id DESC");
+        callsCursor.moveToFirst();
+        int features = callsCursor.getInt(callsCursor.getColumnIndex("features"));
+        assertEquals(
+                CallLog.Calls.FEATURES_HD_PLUS_CALL,
+                features & CallLog.Calls.FEATURES_HD_PLUS_CALL);
+    }
+
+    /** Verifies operation of the test telecom call ID system APIs. */
     public void testTelecomCallId() {
         if (!mShouldTestTelecom) {
             return;
@@ -1196,6 +1353,23 @@ public class CallDetailsTest extends BaseTelecomTestWithMockServices {
         assertCallExtras(mCall, TelecomManager.EXTRA_CALL_NETWORK_TYPE);
         assertEquals(TelephonyManager.NETWORK_TYPE_LTE,
                 mCall.getDetails().getExtras().getInt(TelecomManager.EXTRA_CALL_NETWORK_TYPE));
+    }
+
+    /** Placeholder coverage for unused listener class. */
+    public void testCallListener() {
+        if (!mShouldTestTelecom) {
+            return;
+        }
+        Call.Listener callListener =
+                new Call.Listener() {
+                    @Override
+                    public void onStateChanged(Call call, int state) {
+                        super.onStateChanged(call, state);
+                    }
+                };
+        Looper.prepare();
+        mCall.addListener(callListener);
+        mCall.removeListener(callListener);
     }
 
     /**
@@ -1243,10 +1417,60 @@ public class CallDetailsTest extends BaseTelecomTestWithMockServices {
         }
         mConnection.setActive();
         assertCallState(mCall, Call.STATE_ACTIVE);
-
         mConnection.setPhoneAccountHandle(TEST_PHONE_ACCOUNT_HANDLE_2);
         assertEquals(TEST_PHONE_ACCOUNT_HANDLE_2, mConnection.getPhoneAccountHandle());
         mOnPhoneAccountChangedCounter.waitForCount(1, WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
         assertEquals(TEST_PHONE_ACCOUNT_HANDLE_2, mOnPhoneAccountChangedCounter.getArgs(0)[1]);
+    }
+
+    /**
+     * These are system APIs that are LONG deprecated 🥀. They are NOT used outside of internal
+     * Telecom implementation, sooooooo....
+     *
+     * @throws Exception
+     */
+    public void testGetPhoneAndOtherAbandonedThings() throws Exception {
+        if (!mShouldTestTelecom) {
+            return;
+        }
+        Phone.Listener listener =
+                new Phone.Listener() {
+                    @Override
+                    public void onAudioStateChanged(Phone phone, AudioState audioState) {
+                        super.onAudioStateChanged(phone, audioState);
+                    }
+                };
+        listener.onAudioStateChanged(null, null);
+        listener.onBringToForeground(null, false);
+        listener.onCallAdded(null, null);
+        listener.onCallAudioStateChanged(null, null);
+        listener.onCallRemoved(null, null);
+        listener.onCanAddCallChanged(null, false);
+        listener.onSilenceRinger(null);
+
+        Phone phone = mInCallService.getPhone();
+        phone.canAddCall();
+        phone.getAudioState();
+        phone.getCallAudioState();
+        phone.getCalls();
+        phone.setMuted(false);
+        phone.addListener(listener);
+        phone.removeListener(listener);
+        phone.setAudioRoute(CallAudioState.ROUTE_EARPIECE);
+        phone.requestBluetoothAudio(null);
+
+        mInCallService.onPhoneCreated(null);
+        mInCallService.onPhoneDestroyed(null);
+
+        AudioState audioState =
+                new AudioState(false, AudioState.ROUTE_EARPIECE, AudioState.ROUTE_EARPIECE);
+        assertEquals(AudioState.ROUTE_EARPIECE, audioState.getRoute());
+        assertEquals(AudioState.ROUTE_EARPIECE, audioState.getSupportedRouteMask());
+        assertNotNull(audioState.audioRouteToString(AudioState.ROUTE_EARPIECE));
+        AudioState copiedState = new AudioState(audioState);
+        CallAudioState callAudioState =
+                new CallAudioState(
+                        false, CallAudioState.ROUTE_EARPIECE, CallAudioState.ROUTE_EARPIECE);
+        AudioState overCopiedState = new AudioState(callAudioState);
     }
 }

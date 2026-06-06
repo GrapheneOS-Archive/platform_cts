@@ -18,6 +18,7 @@ package android.devicepolicy.cts;
 
 import static android.app.admin.DevicePolicyIdentifiers.getIdentifierForUserRestriction;
 import static android.app.admin.TargetUser.GLOBAL_USER_ID;
+import static android.content.pm.PackageManager.FEATURE_MANAGED_USERS;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.deviceOwner;
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
@@ -45,10 +46,11 @@ import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner;
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDpc;
 import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile;
+import com.android.bedstead.enterprise.policies.DisallowAirplaneMode;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.harrier.policies.DisallowAirplaneMode;
+import com.android.bedstead.harrier.annotations.RequireFeature;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.users.UserReference;
 import com.android.bedstead.permissions.CommonPermissions;
@@ -100,7 +102,9 @@ public final class DevicePolicyManagerTest {
     }
 
     @Test
-    @ApiTest(apis = "android.app.admin.DevicePolicyManager#getDevicePolicyManagementRoleHolderPackage")
+    @ApiTest(
+            apis =
+                    "android.app.admin.DevicePolicyManager#getDevicePolicyManagementRoleHolderPackage")
     public void getDeviceManagerRoleHolderPackageName_doesNotCrash() {
         sDevicePolicyManager.getDevicePolicyManagementRoleHolderPackage();
     }
@@ -130,6 +134,7 @@ public final class DevicePolicyManagerTest {
     @Test
     @EnsureHasNoDpc
     @EnsureHasPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)
+    @RequireFeature(FEATURE_MANAGED_USERS)
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getPolicyManagedProfiles")
     public void getPolicyManagedProfiles_hasManagedProfileNoProfileOwner_returnsEmptyList() {
         try (UserReference user = TestApis.users().createUser().type(MANAGED_PROFILE_TYPE_NAME)
@@ -181,11 +186,14 @@ public final class DevicePolicyManagerTest {
         try {
             // Set the limit to the current size of policies set by the admin. setting any new
             // policy should hit the size limit.
-            int newLimit = TestApis.devicePolicy().getPolicySizeForAdmin(
-                    new EnforcingAdmin(
-                            dpc(sDeviceState).packageName(),
-                            DpcAuthority.DPC_AUTHORITY,
-                            dpc(sDeviceState).user().userHandle()));
+            int newLimit =
+                    TestApis.devicePolicy()
+                            .getPolicySizeForAdmin(
+                                    new EnforcingAdmin(
+                                            dpc(sDeviceState).packageName(),
+                                            DpcAuthority.DPC_AUTHORITY,
+                                            dpc(sDeviceState).user().userHandle(),
+                                            dpc(sDeviceState).componentName()));
             TestApis.devicePolicy().setMaxPolicySize(newLimit);
             dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
                     dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);

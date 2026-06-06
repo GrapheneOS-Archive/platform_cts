@@ -52,7 +52,6 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.view.Window;
@@ -64,7 +63,6 @@ import android.view.inputmethod.CorrectionInfo;
 import android.view.inputmethod.CursorAnchorInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.ExtractedTextRequest;
-import android.view.inputmethod.Flags;
 import android.view.inputmethod.HandwritingGesture;
 import android.view.inputmethod.InlineSuggestion;
 import android.view.inputmethod.InlineSuggestionsRequest;
@@ -85,6 +83,8 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.inline.InlinePresentationSpec;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 import androidx.annotation.AnyThread;
 import androidx.annotation.CallSuper;
@@ -155,6 +155,9 @@ public final class MockIme extends InputMethodService {
     @Nullable
     private InputConnection mMemorizedInputConnection = null;
 
+    private final OnBackInvokedCallback mCustomOnBackInvokedCallback =
+            () -> getTracer().onCustomBackInvoked(() -> {});
+
     @Nullable
     @MainThread
     private InputConnection getMemorizedOrCurrentInputConnection() {
@@ -211,6 +214,13 @@ public final class MockIme extends InputMethodService {
                         }
                         mSuspendCreateSession = false;
                         return ImeEvent.RETURN_VALUE_UNAVAILABLE;
+                    }
+                    case "canChangeGlobalTouchMode": {
+                        if (com.android.window.flags.Flags.canControlTouchModeApi()) {
+                            return getWindow().getWindow().getAttributes()
+                                    .canChangeGlobalTouchMode();
+                        }
+                        return true;
                     }
                     case "memorizeCurrentInputConnection": {
                         if (!Looper.getMainLooper().isCurrentThread()) {
@@ -341,6 +351,11 @@ public final class MockIme extends InputMethodService {
                         final int editorAction = command.getExtras().getInt("editorAction");
                         return getMemorizedOrCurrentInputConnection().performEditorAction(
                                 editorAction);
+                    }
+                    case "sendDefaultEditorAction": {
+                        // Injects the editor's default action.
+                        final boolean fromKey = command.getExtras().getBoolean("fromEnterKey");
+                        return sendDefaultEditorAction(fromKey);
                     }
                     case "performContextMenuAction": {
                         final int id = command.getExtras().getInt("id");
@@ -569,14 +584,6 @@ public final class MockIme extends InputMethodService {
                                 attrContext.getSystemService(WindowManager.class);
                         return ImeEvent.RETURN_VALUE_UNAVAILABLE;
                     }
-                    case "verifyGetViewConfiguration": {
-                        final ViewConfiguration imsViewConfig = ViewConfiguration.get(this);
-                        final ViewConfiguration configContextViewConfig =
-                                ViewConfiguration.get(configContext);
-                        final ViewConfiguration attrContextViewConfig =
-                                ViewConfiguration.get(attrContext);
-                        return ImeEvent.RETURN_VALUE_UNAVAILABLE;
-                    }
                     case "verifyGetGestureDetector": {
                         GestureDetector.SimpleOnGestureListener listener =
                                 new GestureDetector.SimpleOnGestureListener();
@@ -593,14 +600,6 @@ public final class MockIme extends InputMethodService {
                         // violation.
                         final WindowManager wm = displayContext
                                 .getSystemService(WindowManager.class);
-
-                        return ImeEvent.RETURN_VALUE_UNAVAILABLE;
-                    }
-                    case "verifyGetViewConfigurationOnDisplayContext": {
-                        // Obtaining a ViewConfiguration on a display context must throw a strict
-                        // mode violation.
-                        final ViewConfiguration viewConfiguration =
-                                ViewConfiguration.get(displayContext);
 
                         return ImeEvent.RETURN_VALUE_UNAVAILABLE;
                     }
@@ -677,6 +676,27 @@ public final class MockIme extends InputMethodService {
                     }
                     case "getImeCaptionBarHeight": {
                         return mView.getRootWindowInsets().getInsets(captionBar()).bottom;
+                    }
+                    case "getPid": {
+                        return Process.myPid();
+                    }
+                    case "registerCustomImeBackCallback":
+                    {
+                        getWindow()
+                                .getOnBackInvokedDispatcher()
+                                .registerOnBackInvokedCallback(
+                                        OnBackInvokedDispatcher
+                                                .PRIORITY_DEFAULT,
+                                        mCustomOnBackInvokedCallback);
+                        return ImeEvent.RETURN_VALUE_UNAVAILABLE;
+                    }
+                    case "unregisterCustomImeBackCallback":
+                    {
+                        getWindow()
+                                .getOnBackInvokedDispatcher()
+                                .unregisterOnBackInvokedCallback(
+                                        mCustomOnBackInvokedCallback);
+                        return ImeEvent.RETURN_VALUE_UNAVAILABLE;
                     }
                 }
             }
@@ -804,8 +824,8 @@ public final class MockIme extends InputMethodService {
                             .build());
         }
 
-        if (mSettings.isOnBackCallbackEnabled()) {
-            getApplicationInfo().setEnableOnBackInvokedCallback(true);
+        if (!mSettings.isOnBackCallbackEnabled()) {
+            getApplicationInfo().setEnableOnBackInvokedCallback(false);
         }
 
         getTracer().onCreate(() -> {
@@ -854,6 +874,12 @@ public final class MockIme extends InputMethodService {
 
             if (mSettings.hasNavigationBarColor()) {
                 getWindow().getWindow().setNavigationBarColor(mSettings.getNavigationBarColor());
+            }
+
+            if (com.android.window.flags.Flags.canControlTouchModeApi()) {
+                WindowManager.LayoutParams lp = getWindow().getWindow().getAttributes();
+                lp.setCanChangeGlobalTouchMode(mSettings.getCanChangeGlobalTouchMode(true));
+                getWindow().getWindow().setAttributes(lp);
             }
 
             // Initialize to current Configuration to prevent unexpected configDiff value dispatched
@@ -1201,7 +1227,20 @@ public final class MockIme extends InputMethodService {
 
     @Override
     public boolean onShouldVerifyKeyEvent(@NonNull KeyEvent keyEvent) {
-        return getTracer().onShouldVerifyKeyEvent(keyEvent, () -> Flags.verifyKeyEvent());
+        return getTracer()
+                .onShouldVerifyKeyEvent(
+                        keyEvent,
+                        () -> {
+                            switch (mSettings.verifyKeyEventBehavior()) {
+                                case ImeSettings.VerifyKeyEventBehavior.RETURN_TRUE:
+                                    return true;
+                                case ImeSettings.VerifyKeyEventBehavior.RETURN_FALSE:
+                                    return false;
+                                case ImeSettings.VerifyKeyEventBehavior.CALL_SUPER:
+                                default:
+                                    return super.onShouldVerifyKeyEvent(keyEvent);
+                            }
+                        });
     }
 
     @Override
@@ -1209,7 +1248,17 @@ public final class MockIme extends InputMethodService {
         if (!Looper.getMainLooper().isCurrentThread()) {
             throw new IllegalStateException("onKeyDown must be called on the UI thread");
         }
-        return getTracer().onKeyDown(keyCode, event, () -> super.onKeyDown(keyCode, event));
+        return getTracer()
+                .onKeyDown(
+                        keyCode,
+                        event,
+                        () -> {
+                            final Boolean shouldConsume = mSettings.getOnKeyDownResult(keyCode);
+                            if (shouldConsume != null) {
+                                return shouldConsume;
+                            }
+                            return super.onKeyDown(keyCode, event);
+                        });
     }
 
     @Override
@@ -1217,7 +1266,17 @@ public final class MockIme extends InputMethodService {
         if (!Looper.getMainLooper().isCurrentThread()) {
             throw new IllegalStateException("onKeyUp must be called on the UI thread");
         }
-        return getTracer().onKeyUp(keyCode, event, () -> super.onKeyUp(keyCode, event));
+        return getTracer()
+                .onKeyUp(
+                        keyCode,
+                        event,
+                        () -> {
+                            final Boolean shouldConsume = mSettings.getOnKeyUpResult(keyCode);
+                            if (shouldConsume != null) {
+                                return shouldConsume;
+                            }
+                            return super.onKeyUp(keyCode, event);
+                        });
     }
 
     @Override
@@ -1821,6 +1880,10 @@ public final class MockIme extends InputMethodService {
             final Bundle arguments = new Bundle();
             arguments.putBoolean("visible", visible);
             recordEventInternal("onCustomImeSwitcherButtonRequestedVisible", runnable, arguments);
+        }
+
+        void onCustomBackInvoked(@NonNull Runnable runnable) {
+            recordEventInternal("onCustomBackInvoked", runnable);
         }
     }
 }

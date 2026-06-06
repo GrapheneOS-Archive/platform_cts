@@ -39,9 +39,13 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.util.Log;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 
+import androidx.test.filters.FlakyTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bedstead.harrier.DeviceState;
@@ -62,9 +66,14 @@ import java.util.concurrent.TimeUnit;
             + " visible background users, so skipping tests for"
             + " secondary_user_on_secondary_display.")
 public final class ClusterHomeManagerTest {
+    private static final String TAG = ClusterHomeManagerTest.class.getSimpleName();
+
     @ClassRule
     @Rule
     public static final DeviceState sDeviceState = new DeviceState();
+
+    @Rule
+    public final CheckFlagsRule checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static final long TIMEOUT_MS = 10_000;
     private static final String FEATURE_CAR_SPLITSCREEN_MULTITASKING =
@@ -129,6 +138,8 @@ public final class ClusterHomeManagerTest {
             PollingCheck.waitFor(TIMEOUT_MS, () -> {
                 String monitoringSurface = DumpUtils.executeDumpShellCommand(CLUSTER_HOME_SERVICE)
                         .get(DUMP_CLUSTER_SURFACE);
+                Log.d(TAG, String.format("Waiting for visibility monitoring to stop "
+                        + "(monitorinSurface:%s)", monitoringSurface));
                 return monitoringSurface.equals("null");
             });
         }
@@ -137,6 +148,7 @@ public final class ClusterHomeManagerTest {
     }
 
     @Test
+    @FlakyTest(bugId = 401260312)
     @RequiresFlagsEnabled(FLAG_CLUSTER_HEALTH_MONITORING)
     @ApiTest(apis = {"android.car.cluster.ClusterHomeManager#startVisibilityMonitoring(Activity)"})
     public void testStartVisibilityMonitoring() throws Exception {
@@ -146,6 +158,14 @@ public final class ClusterHomeManagerTest {
 
         var oldDump = DumpUtils.executeDumpShellCommand(CLUSTER_HOME_SERVICE);
         int oldCount = Integer.valueOf(oldDump.get(DUMP_TPL_COUNT));
+        String oldMonitoringSurface = oldDump.get(DUMP_CLUSTER_SURFACE);
+
+        // There can be at most one activity that ClusterHomeService can monitor the visibility.
+        // Therefore, skip the test if visibility monitoring is already running.
+        // TODO(b/447679669) Explore ways to store the current state, run the test, and go back to
+        // the original state instead of skipping.
+        assumeTrue("Visibility monitoring is already running. Skip the test.",
+                oldMonitoringSurface != null && oldMonitoringSurface.equals("null"));
 
         mTestActivity = (TestActivity) mInstrumentation.startActivitySync(
                 Intent.makeMainActivity(mTestActivityName)
@@ -157,6 +177,9 @@ public final class ClusterHomeManagerTest {
             int count = Integer.valueOf(dump.get(DUMP_TPL_COUNT));
             boolean visible = Boolean.parseBoolean(dump.get(DUMP_CLUSTER_VISIBLE));
             mTestMonitoringSurface = dump.get(DUMP_CLUSTER_SURFACE);
+            Log.d(TAG, String.format("Waiting for the test activity to be visible "
+                    + "(oldCount:%d, count:%d, visible:%b, monitoringSurface:%s)",
+                    oldCount, count, visible, mTestMonitoringSurface));
             return count > oldCount && visible
                     && mTestMonitoringSurface.contains(mTestActivityName.flattenToString());
         });
@@ -177,6 +200,8 @@ public final class ClusterHomeManagerTest {
             var dump = DumpUtils.executeDumpShellCommand(CLUSTER_HOME_SERVICE);
             int count = Integer.valueOf(dump.get(DUMP_TPL_COUNT));
             boolean visible = Boolean.parseBoolean(dump.get(DUMP_CLUSTER_VISIBLE));
+            Log.d(TAG, String.format("Waiting for the test activity to be invisible "
+                            + "(oldCount:%d, count:%d, visible:%b)", oldCount, count, visible));
             return count > oldCount2 && !visible;
         });
     }

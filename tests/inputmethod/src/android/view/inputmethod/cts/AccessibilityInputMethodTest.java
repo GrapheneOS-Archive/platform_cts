@@ -35,7 +35,6 @@ import android.app.UiAutomation;
 import android.content.Context;
 import android.graphics.Color;
 import android.os.Process;
-import android.platform.test.annotations.AppModeSdkSandbox;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.Selection;
@@ -54,10 +53,10 @@ import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.test.filters.FlakyTest;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.bedstead.harrier.DeviceState;
 import com.android.cts.mocka11yime.MockA11yImeEventStream;
 import com.android.cts.mocka11yime.MockA11yImeSession;
 import com.android.cts.mocka11yime.MockA11yImeSettings;
@@ -66,6 +65,8 @@ import com.android.cts.mockime.ImeEventStream;
 import com.android.cts.mockime.ImeSettings;
 import com.android.cts.mockime.MockImeSession;
 
+import org.junit.ClassRule;
+import org.junit.Rule;
 import org.junit.Test;
 
 import java.util.concurrent.TimeUnit;
@@ -74,8 +75,11 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 
 @MediumTest
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 public final class AccessibilityInputMethodTest extends EndToEndImeTestBase {
+
+    @ClassRule
+    @Rule
+    public static final DeviceState sDeviceState = new DeviceState();
     private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(10);
     private static final long NOT_EXPECT_TIMEOUT = TimeUnit.SECONDS.toMillis(1);
 
@@ -100,7 +104,6 @@ public final class AccessibilityInputMethodTest extends EndToEndImeTestBase {
     }
 
     @Test
-    @FlakyTest
     public void testLifecycle() throws Exception {
         testA11yIme((uiAutomation, imeSession, a11yImeSession) -> {
             final var stream = a11yImeSession.openEventStream();
@@ -145,7 +148,6 @@ public final class AccessibilityInputMethodTest extends EndToEndImeTestBase {
     }
 
     @Test
-    @FlakyTest
     public void testRestartInput() throws Exception {
         testA11yIme((uiAutomation, imeSession, a11yImeSession) -> {
             final var stream = a11yImeSession.openEventStream();
@@ -240,7 +242,6 @@ public final class AccessibilityInputMethodTest extends EndToEndImeTestBase {
     }
 
     @Test
-    @FlakyTest
     public void testNoFallbackInputConnection() throws Exception {
         final String marker = getTestMarker();
         testA11yIme((uiAutomation, imeSession, a11yImeSession) -> {
@@ -297,7 +298,6 @@ public final class AccessibilityInputMethodTest extends EndToEndImeTestBase {
     }
 
     @Test
-    @FlakyTest
     public void testNoFallbackInputConnectionAfterRestartInput() throws Exception {
         final String marker = getTestMarker();
         testA11yIme((uiAutomation, imeSession, a11yImeSession) -> {
@@ -529,7 +529,6 @@ public final class AccessibilityInputMethodTest extends EndToEndImeTestBase {
     }
 
     @Test
-    @FlakyTest
     public void testInvalidateInput() throws Exception {
         // If IC#takeSnapshot() returns true, it should work, even if IC#{begin,end}BatchEdit()
         // always return false.
@@ -546,7 +545,6 @@ public final class AccessibilityInputMethodTest extends EndToEndImeTestBase {
     }
 
     @Test
-    @FlakyTest
     public void testInvalidateInputFallback() throws Exception {
         // If IC#takeSnapshot() returns false, then fall back to IMM#restartInput()
         testInvalidateInputMain((view, editable) -> new TestInputConnection(view, editable) {

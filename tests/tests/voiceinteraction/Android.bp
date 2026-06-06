@@ -13,7 +13,7 @@
 // limitations under the License.
 
 package {
-    default_team: "trendy_team_machine_learning",
+    default_team: "trendy_team_private_compute_core",
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
@@ -29,13 +29,17 @@ android_test {
         "androidx.test.ext.junit",
         "testng",
         "platform-compat-test-rules",
+        "platform-test-rules",
         "android.app.wearable.flags-aconfig-java",
         "android.permission.flags-aconfig-java",
         "android.service.voice.flags-aconfig-java",
+        "com.android.server.voiceinteraction.flags-java",
+        "android.app.privatecompute.flags-aconfig-java",
         "bedstead-enterprise",
         "ActivityContext",
         "TestApp",
         "android.multiuser.flags-aconfig-java",
+        "cts-mediaprojection-common",
     ],
     aidl: {
         local_include_dirs: [
@@ -44,6 +48,10 @@ android_test {
     },
     srcs: [
         "src/**/*.java",
+        "src/**/*.kt",
+        "src/android/voiceinteraction/cts/PccHotwordDetectionServiceTest.java",
+        "src/android/voiceinteraction/cts/services/PccHotwordDetectionService.java",
+        "src/android/voiceinteraction/cts/services/VoiceInteractionServiceForPccHotwordDetection.java",
         "service/src/android/voiceinteraction/service/ProxyVoiceInteractionService.java",
         "service/src/android/voiceinteraction/service/MainHotwordDetectionService.java",
         "service/src/android/voiceinteraction/service/MainInteractionService.java",
@@ -66,8 +74,10 @@ android_test {
     // platform APIs required for CoreCompatChangeRule
     platform_apis: true,
     data: [
+        ":CtsNoPermissionVoiceInteractionService",
         ":CtsNoRecognitionVoiceInteractionService",
         ":CtsVoiceInteractionApp",
+        ":CtsVoiceInteractionTestAssistantApp",
         ":CtsVoiceInteractionService",
     ],
     per_testcase_directory: true,

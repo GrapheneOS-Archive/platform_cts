@@ -36,13 +36,11 @@ android_test_helper_app {
         "ShortcutManagerTestUtils",
         "MetricsRecorder",
         "statsdprotolite",
-        "cts-keystore-test-util",
     ],
     resource_dirs: ["res"],
     asset_dirs: ["assets"],
     // tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
         "mts-permission",
     ],
@@ -71,14 +69,12 @@ android_test_helper_app {
         "ShortcutManagerTestUtils",
         "MetricsRecorder",
         "statsdprotolite",
-        "cts-keystore-test-util",
     ],
     resource_dirs: ["res"],
     asset_dirs: ["assets"],
     // tag this module as a cts test artifact
     test_suites: [
         "arcts",
-        "cts",
         "general-tests",
         "mts-permission",
     ],
@@ -105,14 +101,12 @@ android_test_helper_app {
         "ShortcutManagerTestUtils",
         "MetricsRecorder",
         "statsdprotolite",
-        "cts-keystore-test-util",
     ],
     resource_dirs: ["res"],
     asset_dirs: ["assets"],
     // tag this module as a cts test artifact
     test_suites: [
         "arcts",
-        "cts",
         "general-tests",
         "mts-permission",
     ],
@@ -143,14 +137,12 @@ android_test_helper_app {
         "ShortcutManagerTestUtils",
         "MetricsRecorder",
         "statsdprotolite",
-        "cts-keystore-test-util",
     ],
     resource_dirs: ["res"],
     asset_dirs: ["assets"],
     // tag this module as a cts test artifact
     test_suites: [
         "arcts",
-        "cts",
         "general-tests",
         "mts-permission",
     ],

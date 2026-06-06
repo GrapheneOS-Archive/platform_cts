@@ -39,14 +39,13 @@ import android.util.Log;
 
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
-import com.android.bedstead.enterprise.annotations.EnsureHasNoDelegate;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
+import com.android.bedstead.enterprise.policies.Delegation;
+import com.android.bedstead.enterprise.policies.NetworkLoggingDelegation;
+import com.android.bedstead.enterprise.policies.SecurityLoggingDelegation;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.harrier.policies.Delegation;
-import com.android.bedstead.harrier.policies.NetworkLoggingDelegation;
-import com.android.bedstead.harrier.policies.SecurityLoggingDelegation;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.users.UserReference;
 import com.android.bedstead.testapp.TestApp;
@@ -68,7 +67,6 @@ import java.util.List;
  */
 @RunWith(BedsteadJUnit4.class)
 @Postsubmit(reason = "new test")
-@EnsureHasNoDelegate
 public final class DelegationScopesTest {
 
     private static final String TAG = DelegationScopesTest.class.getSimpleName();

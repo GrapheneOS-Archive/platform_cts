@@ -16,6 +16,9 @@
 
 package com.android.cts.verifier.audio;
 
+import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
+
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -26,12 +29,12 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
 
+import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
 import com.android.cts.verifier.audio.audiolib.DisplayUtils;
 
-// MegaAudio
 import org.hyphonate.megaaudio.common.BuilderBase;
 import org.hyphonate.megaaudio.common.Globals;
 import org.hyphonate.megaaudio.common.StreamBase;
@@ -44,6 +47,9 @@ import org.hyphonate.megaaudio.recorder.AudioSinkProvider;
 import org.hyphonate.megaaudio.recorder.OboeRecorder;
 import org.hyphonate.megaaudio.recorder.RecorderBuilder;
 import org.hyphonate.megaaudio.recorder.sinks.NopAudioSinkProvider;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.util.ArrayList;
 
@@ -57,6 +63,22 @@ public class AudioDisconnectActivity
         implements View.OnClickListener {
     private static final String TAG = AudioDisconnectActivity.class.getSimpleName();
     private static final boolean LOG = true;
+
+    // ReportLog Schema
+    private static final String SECTION_AUDIO_DISCONNECT_ACTIVITY = "audio_disconnect_activity";
+    private static final String KEY_TEST_CONFIGURATIONS = "test_configurations";
+    private static final String KEY_CONFIG_NAME = "config_name";
+    private static final String KEY_START_RESULT = "start_result";
+    private static final String KEY_INSERT_PLUG_RESULT = "insert_plug_result";
+    private static final String KEY_INSERT_STREAM_DISCONNECT_RESULT =
+            "insert_stream_disconnect_result";
+    private static final String KEY_INSERT_STREAM_OBOE_DISCONNECT_RESULT =
+            "insert_stream_oboe_disconnect_result";
+    private static final String KEY_REMOVAL_PLUG_RESULT = "removal_plug_result";
+    private static final String KEY_REMOVAL_STREAM_DISCONNECT_RESULT =
+            "removal_stream_disconnect_result";
+    private static final String KEY_REMOVAL_STREAM_OBOE_DISCONNECT_RESULT =
+            "removal_stream_oboe_disconnect_result";
 
     private BroadcastReceiver mPluginReceiver = new PluginBroadcastReceiver();
 
@@ -104,6 +126,8 @@ public class AudioDisconnectActivity
         static final int OPTION_EXCLUSIVE = 0x00000002;
         static final int OPTION_MMAP = 0x00000004;
         int mOptions;
+        String mConfigSuffix;
+        String mConfigName;
 
         static final int RESULT_DETECTED = 0; // i.e. the disconnect notification was received
         static final int RESULT_NOTTESTED = -1;
@@ -148,13 +172,15 @@ public class AudioDisconnectActivity
         int mRemovalStreamOboeDisconnectResult;
         int mRemovalStreamOboeDisconnectCode;
 
-        TestConfiguration(int direction, int sampleRate, int numChannels, int options) {
+        TestConfiguration(
+                int direction, int sampleRate, int numChannels, int options, String configName) {
             mDirection = direction;
 
             mSampleRate = sampleRate;
             mNumChannels = numChannels;
 
             mOptions = options;
+            mConfigName = configName;
 
             mStreamStartResult = RESULT_NOTTESTED;
             mInsertPlugResult = RESULT_NOTTESTED;
@@ -305,51 +331,81 @@ public class AudioDisconnectActivity
     private ArrayList<TestConfiguration> mTestConfigs = new ArrayList<TestConfiguration>();
 
     void setTestConfigs() {
-//        This logic will cover the four main data paths.
-//        if (isMMapSupported) {
-//            LOWLATENCY + MMAP + EXCLUSIVE
-//            LOWLATENCY + MMAP // shared
-//        }
-//        LOWLATENCY // legacy
-//        NONE
+        //        This logic will cover the four main data paths.
+        //        if (isMMapSupported) {
+        //            LOWLATENCY + MMAP + EXCLUSIVE
+        //            LOWLATENCY + MMAP // shared
+        //        }
+        //        LOWLATENCY // legacy
+        //        NONE
 
         // Player
-        mTestConfigs.add(new TestConfiguration(TestConfiguration.IO_OUTPUT,
-                mSystemSampleRate, 2,
-                TestConfiguration.OPTION_LOWLATENCY));
+        mTestConfigs.add(
+                new TestConfiguration(
+                        TestConfiguration.IO_OUTPUT,
+                        mSystemSampleRate,
+                        2,
+                        TestConfiguration.OPTION_LOWLATENCY,
+                        "out_lowlatency"));
         if (Globals.isMMapSupported()) {
-            mTestConfigs.add(new TestConfiguration(TestConfiguration.IO_OUTPUT,
-                    mSystemSampleRate, 2,
-                    TestConfiguration.OPTION_LOWLATENCY
-                            | TestConfiguration.OPTION_MMAP));
-            mTestConfigs.add(new TestConfiguration(TestConfiguration.IO_OUTPUT,
-                    mSystemSampleRate, 2,
-                    TestConfiguration.OPTION_LOWLATENCY
-                            | TestConfiguration.OPTION_MMAP
-                            | TestConfiguration.OPTION_EXCLUSIVE));
+            mTestConfigs.add(
+                    new TestConfiguration(
+                            TestConfiguration.IO_OUTPUT,
+                            mSystemSampleRate,
+                            2,
+                            TestConfiguration.OPTION_LOWLATENCY | TestConfiguration.OPTION_MMAP,
+                            "out_lowlatency_mmap"));
+            mTestConfigs.add(
+                    new TestConfiguration(
+                            TestConfiguration.IO_OUTPUT,
+                            mSystemSampleRate,
+                            2,
+                            TestConfiguration.OPTION_LOWLATENCY
+                                    | TestConfiguration.OPTION_MMAP
+                                    | TestConfiguration.OPTION_EXCLUSIVE,
+                            "out_lowlatency_mmap_exclusive"));
         }
-        mTestConfigs.add(new TestConfiguration(TestConfiguration.IO_OUTPUT,
-                mSystemSampleRate, 2,
-                TestConfiguration.OPTION_NONE));
+        mTestConfigs.add(
+                new TestConfiguration(
+                        TestConfiguration.IO_OUTPUT,
+                        mSystemSampleRate,
+                        2,
+                        TestConfiguration.OPTION_NONE,
+                        "out_none"));
 
         // Recorder
-        mTestConfigs.add(new TestConfiguration(TestConfiguration.IO_INPUT,
-                mSystemSampleRate, 1,
-                TestConfiguration.OPTION_LOWLATENCY));
+        mTestConfigs.add(
+                new TestConfiguration(
+                        TestConfiguration.IO_INPUT,
+                        mSystemSampleRate,
+                        1,
+                        TestConfiguration.OPTION_LOWLATENCY,
+                        "in_lowlatency"));
         if (Globals.isMMapSupported()) {
-            mTestConfigs.add(new TestConfiguration(TestConfiguration.IO_INPUT,
-                    mSystemSampleRate, 1,
-                    TestConfiguration.OPTION_LOWLATENCY
-                            | TestConfiguration.OPTION_MMAP));
-            mTestConfigs.add(new TestConfiguration(TestConfiguration.IO_INPUT,
-                    mSystemSampleRate, 1,
-                    TestConfiguration.OPTION_LOWLATENCY
-                            | TestConfiguration.OPTION_MMAP
-                            | TestConfiguration.OPTION_EXCLUSIVE));
+            mTestConfigs.add(
+                    new TestConfiguration(
+                            TestConfiguration.IO_INPUT,
+                            mSystemSampleRate,
+                            1,
+                            TestConfiguration.OPTION_LOWLATENCY | TestConfiguration.OPTION_MMAP,
+                            "in_lowlatency_mmap"));
+            mTestConfigs.add(
+                    new TestConfiguration(
+                            TestConfiguration.IO_INPUT,
+                            mSystemSampleRate,
+                            1,
+                            TestConfiguration.OPTION_LOWLATENCY
+                                    | TestConfiguration.OPTION_MMAP
+                                    | TestConfiguration.OPTION_EXCLUSIVE,
+                            "in_lowlatency_mmap_exclusive"));
         }
-        mTestConfigs.add(new TestConfiguration(TestConfiguration.IO_INPUT,
-                mSystemSampleRate, 1,
-                TestConfiguration.OPTION_NONE));
+        mTestConfigs.add(
+                new TestConfiguration(
+                        TestConfiguration.IO_INPUT,
+                        mSystemSampleRate,
+                        1,
+                        TestConfiguration.OPTION_NONE,
+                        "in_none"));
     }
 
     void resetTestConfigs() {
@@ -498,16 +554,18 @@ public class AudioDisconnectActivity
                     }
                     testConfig.mInsertPlugResult = TestConfiguration.RESULT_DETECTED;
 
-                    //-----------------------------------------------------------------------
-                    // 3. Wait for stream to disconnect after the insert event.
-                    //-----------------------------------------------------------------------
+                    // ----------------------------------------------------------------------------
+                    // 3. Wait for stream to disconnect or routing change after the insert event.
+                    // ----------------------------------------------------------------------------
                     // This happens really fast, so it is what causes the quick flash
                     // between insert/remove prompts
                     if (LOG) {
                         Log.d(TAG, "Wait for stream disconnect from plug in event");
                     }
                     timeoutCount = TIME_TO_FAILURE_MILLIS / POLL_DURATION_MILLIS;
-                    while (!abortTest && (timeoutCount-- > 0)
+                    // TODO: b/489829199 check routing changed callback
+                    while (!abortTest
+                            && (timeoutCount-- > 0)
                             && mStream.getStreamState() == StreamState.STARTED) {
                         setTextMessage(mDebugMessageTx,
                                 "Stream Config: " + testConfig.getConfigString() + "\n"
@@ -516,13 +574,6 @@ public class AudioDisconnectActivity
                                 + " seconds:" + countToSeconds(timeoutCount));
                         Thread.sleep(POLL_DURATION_MILLIS);
                     }
-                    if (timeoutCount <= 0) {
-                        setTextMessage(mUserPromptTx,
-                                "TIMEOUT waiting for DISCONNECT on " + streamName);
-                        testConfig.mInsertPlugResult = TestConfiguration.RESULT_TIMEOUT;
-                        abortTest = true;
-                        break;
-                    } // Done. Test failed
                     testConfig.mInsertStreamDisconnectResult = TestConfiguration.RESULT_DETECTED;
 
                     // The stream is no longer in the STARTED state at this point.
@@ -530,7 +581,15 @@ public class AudioDisconnectActivity
                     if (LOG) {
                         Log.d(TAG, "plug in getLastErrorCallbackResult() = " + error);
                     }
-                    if (error != OboePlayer.ERROR_DISCONNECTED) {
+                    // If the stream stays on the same thread, there should not be error but
+                    // routing changed callback. Otherwise, the stream should be disconnected.
+                    if (error != OboePlayer.ERROR_DISCONNECTED && error != OboePlayer.OK) {
+                        // When the stream is disconnected, it indicates the device has different
+                        // support of builtin devices and peripherals. If the error code is OK,
+                        // there should be a routing changed callback fired, which is right now
+                        // not available on external oboe. In that case, give a pass if there is
+                        // error code is OK.
+                        // TODO: b/489829199 check routing changed callback
                         testConfig.mInsertStreamOboeDisconnectResult =
                                 TestConfiguration.RESULT_BADDISCONNECTCODE;
                         testConfig.mInsertStreamOboeDisconnectCode = error;
@@ -547,6 +606,7 @@ public class AudioDisconnectActivity
                     //------------------------------------------------
                     // need to restart the stream after the rerouting
                     //------------------------------------------------
+                    stopAudio();
                     restartAudio(testConfig);
 
                     //-------------------------------------------
@@ -609,16 +669,18 @@ public class AudioDisconnectActivity
                     }
                     testConfig.mRemovalPlugResult = TestConfiguration.RESULT_DETECTED;
 
-                    //------------------------------------------------------------
-                    // 6. Wait for stream disconnect after the removal event.
-                    //------------------------------------------------------------
+                    // --------------------------------------------------------------------------
+                    // 6. Wait for stream disconnect or routing change after the removal event.
+                    // --------------------------------------------------------------------------
                     // This happens really fast, so it is what causes the quick flash
                     // between insert/remove prompts
                     if (LOG) {
                         Log.d(TAG, "Wait for stream disconnec from unplug in event");
                     }
                     timeoutCount = TIME_TO_FAILURE_MILLIS / POLL_DURATION_MILLIS;
-                    while (!abortTest && (timeoutCount > 0)
+                    // TODO: b/489829199 check routing changed callback
+                    while (!abortTest
+                            && (timeoutCount > 0)
                             && mStream.getStreamState() == StreamState.STARTED) {
                         setTextMessage(mDebugMessageTx,
                                 "Stream Config: " + testConfig.getConfigString() + "\n"
@@ -628,21 +690,21 @@ public class AudioDisconnectActivity
                         Thread.sleep(POLL_DURATION_MILLIS);
                         timeoutCount--;
                     }
-                    if (timeoutCount <= 0) {
-                        setTextMessage(mUserPromptTx,
-                                "TIMEOUT waiting " + streamName + " for DISCONNECT");
-                        testConfig.mRemovalStreamDisconnectResult =
-                                TestConfiguration.RESULT_TIMEOUT;
-                        abortTest = true;
-                        break;  // Done. Test Failed.
-                    }
 
                     // Stream is no longer in a STARTED state
                     error = mStream.getLastErrorCallbackResult();
                     if (LOG) {
                         Log.d(TAG, "unplug getLastErrorCallbackResult() = " + error);
                     }
-                    if (error != OboePlayer.ERROR_DISCONNECTED) {
+                    // If the stream stays on the same thread, there should not be error but
+                    // routing changed callback. Otherwise, the stream should be disconnected.
+                    if (error != OboePlayer.ERROR_DISCONNECTED && error != OboePlayer.OK) {
+                        // When the stream is disconnected, it indicates the device has different
+                        // support of builtin devices and peripherals. If the error code is OK,
+                        // there should be a routing changed callback fired, which is right now
+                        // not available on external oboe. In that case, give a pass if there is
+                        // error code is OK.
+                        // TODO: b/489829199 check routing changed callback
                         testConfig.mRemovalStreamOboeDisconnectResult =
                                 TestConfiguration.RESULT_BADDISCONNECTCODE;
                         testConfig.mRemovalStreamOboeDisconnectCode = error;
@@ -833,6 +895,69 @@ public class AudioDisconnectActivity
 
         this.unregisterReceiver(mPluginReceiver);
         super.onPause();
+    }
+
+    @Override
+    public String getTestId() {
+        return setTestNameSuffix(sCurrentDisplayMode, getClass().getName());
+    }
+
+    @Override
+    public boolean requiresReportLog() {
+        return true;
+    }
+
+    @Override
+    public String getReportFileName() {
+        return PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME;
+    }
+
+    @Override
+    public final String getReportSectionName() {
+        return setTestNameSuffix(sCurrentDisplayMode, SECTION_AUDIO_DISCONNECT_ACTIVITY);
+    }
+
+    @Override
+    public void recordTestResults() {
+        CtsVerifierReportLog reportLog = getReportLog();
+        JSONArray testConfigsJson = new JSONArray();
+
+        for (TestConfiguration config : mTestConfigs) {
+            testConfigsJson.put(convertConfigToJson(config));
+        }
+
+        reportLog.addValues(KEY_TEST_CONFIGURATIONS, testConfigsJson);
+        reportLog.submit();
+    }
+
+    private JSONObject convertConfigToJson(TestConfiguration config) {
+        JSONObject configJson = new JSONObject();
+        try {
+            configJson.put(KEY_CONFIG_NAME, config.mConfigName);
+            configJson.put(
+                    KEY_START_RESULT, TestConfiguration.resultToString(config.mStreamStartResult));
+            configJson.put(
+                    KEY_INSERT_PLUG_RESULT,
+                    TestConfiguration.resultToString(config.mInsertPlugResult));
+            configJson.put(
+                    KEY_INSERT_STREAM_DISCONNECT_RESULT,
+                    TestConfiguration.resultToString(config.mInsertStreamDisconnectResult));
+            configJson.put(
+                    KEY_INSERT_STREAM_OBOE_DISCONNECT_RESULT,
+                    TestConfiguration.resultToString(config.mInsertStreamOboeDisconnectResult));
+            configJson.put(
+                    KEY_REMOVAL_PLUG_RESULT,
+                    TestConfiguration.resultToString(config.mRemovalPlugResult));
+            configJson.put(
+                    KEY_REMOVAL_STREAM_DISCONNECT_RESULT,
+                    TestConfiguration.resultToString(config.mRemovalStreamDisconnectResult));
+            configJson.put(
+                    KEY_REMOVAL_STREAM_OBOE_DISCONNECT_RESULT,
+                    TestConfiguration.resultToString(config.mRemovalStreamOboeDisconnectResult));
+        } catch (JSONException e) {
+            Log.e(TAG, "Failed to create test config JSON object.", e);
+        }
+        return configJson;
     }
 
     //

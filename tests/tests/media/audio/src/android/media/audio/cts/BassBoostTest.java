@@ -21,11 +21,11 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeTrue;
 
 import android.media.audiofx.AudioEffect;
 import android.media.audiofx.BassBoost;
 import android.os.Looper;
-import android.platform.test.annotations.AppModeSdkSandbox;
 import android.util.Log;
 
 import androidx.test.runner.AndroidJUnit4;
@@ -36,7 +36,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 @FrameworkSpecificTest
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 @RunWith(AndroidJUnit4.class)
 public class BassBoostTest extends PostProcTestBase {
 
@@ -133,6 +132,8 @@ public class BassBoostTest extends PostProcTestBase {
             BassBoost.Settings settings = mBassBoost.getProperties();
             String str = settings.toString();
             settings = new BassBoost.Settings(str);
+
+            assumeTrue("Skip test: strength is not supported", mBassBoost.getStrengthSupported());
 
             short strength = settings.strength;
             if (mBassBoost.getStrengthSupported()) {
@@ -290,6 +291,9 @@ public class BassBoostTest extends PostProcTestBase {
             waitForLooperInitialization_l();
 
             getBassBoost(mSession);
+
+            assumeTrue("Skip test: strength is not supported", mBassBoost.getStrengthSupported());
+
             mChangedParameter = -1;
             mBassBoost.setStrength(TEST_STRENGTH);
             int looperWaitCount = MAX_LOOPER_WAIT_COUNT;

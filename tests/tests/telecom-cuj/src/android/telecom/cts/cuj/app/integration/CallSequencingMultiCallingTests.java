@@ -55,8 +55,9 @@ import java.util.stream.Collectors;
 public class CallSequencingMultiCallingTests extends BaseAppVerifier {
     public static final String TAG = "CallSequencingTests";
 
-    private static class CallParameters {
-        private List<Integer> mSequence;
+    public static class CallParameters {
+        private final List<Integer> mSequence;
+
         CallParameters(List<Integer> callSequence) {
             mSequence = callSequence;
         }
@@ -65,13 +66,7 @@ public class CallSequencingMultiCallingTests extends BaseAppVerifier {
         }
         @Override
         public String toString() {
-            StringBuilder nameBuilder = new StringBuilder();
-            mSequence.stream().map(i -> CALL_TYPE_NAME[i]).forEach(s -> {
-                nameBuilder.append(" ");
-                nameBuilder.append(s);
-                nameBuilder.append(" ");
-            });
-            return nameBuilder.toString();
+            return mSequence.stream().map(i -> CALL_TYPE_NAME[i]).collect(Collectors.joining("."));
         }
     }
 
@@ -91,7 +86,8 @@ public class CallSequencingMultiCallingTests extends BaseAppVerifier {
         if (!mShouldTestTelecom) {
             return;
         }
-        List<AppControlWrapper> apps = Collections.emptyList();
+        maybeCleanupTelecom();
+        List<AppControlWrapper> apps = new ArrayList<>();
         CallSequencingValidator c1Validator = new CallSequencingValidator();
         CallSequencingValidator c2Validator = new CallSequencingValidator();
         CallSequencingValidator c3Validator = new CallSequencingValidator();
@@ -110,17 +106,12 @@ public class CallSequencingMultiCallingTests extends BaseAppVerifier {
                             throw new IllegalArgumentException(e);
                         }
                     }).toList();
-            apps = mParams.getSequence().stream().map(CallSequencingUtil::getTelecomTestApp)
-                    .map(i -> {
-                        try {
-                            return bindToApp(i);
-                        } catch (Exception e) {
-                            throw new RuntimeException(e);
-                        }
-                    }).collect(Collectors.toList());
+            for (int callType : mParams.getSequence()) {
+                apps.add(bindToApp(getTelecomTestApp(callType)));
+            }
             // Place first call
-            AppControlWrapper app = apps.get(0);
-            CallAttributes attr = attrs.get(0);
+            AppControlWrapper app = apps.getFirst();
+            CallAttributes attr = attrs.getFirst();
             String c1 = addCallAndVerify(app, attr, c1Validator);
             if (attr.getDirection() == CallAttributes.DIRECTION_INCOMING) {
                 answerViaInCallService(c1, VideoProfile.STATE_AUDIO_ONLY);
@@ -152,7 +143,7 @@ public class CallSequencingMultiCallingTests extends BaseAppVerifier {
                 verifyCallIsInState(c2, STATE_ACTIVE);
                 // Skip verification if the test apps are the same. Sequencing should really only
                 // be verified across phone accounts.
-                if (app.getTelecomApps() != apps.get(0).getTelecomApps()) {
+                if (app.getTelecomApps() != apps.getFirst().getTelecomApps()) {
                     // Verify that HOLD operation is received before the ANSWER operation
                     long holdOpTimestamp = holdOp.getCreationTimeMs();
                     long answerOpTimestamp = answerOp.getCreationTimeMs();
@@ -252,10 +243,34 @@ public class CallSequencingMultiCallingTests extends BaseAppVerifier {
             }
             //NOTE: the outgoing case is not possible to test right now.
         } finally {
-            c1Validator.cleanup();
-            c2Validator.cleanup();
-            c3Validator.cleanup();
-            tearDownApps(apps);
+            executeAndCatchExceptions(
+                    c1Validator::cleanup,
+                    c2Validator::cleanup,
+                    c3Validator::cleanup,
+                    () -> tearDownApps(apps));
+        }
+    }
+
+    private void executeAndCatchExceptions(Runnable... runnables) {
+        Throwable firstException = null;
+        for (Runnable runnable : runnables) {
+            try {
+                runnable.run();
+            } catch (Throwable e) {
+                if (firstException == null) {
+                    firstException = e;
+                } else {
+                    firstException.addSuppressed(e);
+                }
+            }
+        }
+        if (firstException != null) {
+            if (firstException instanceof RuntimeException) {
+                throw (RuntimeException) firstException;
+            } else if (firstException instanceof Error) {
+                throw (Error) firstException;
+            }
+            throw new RuntimeException(firstException);
         }
     }
 

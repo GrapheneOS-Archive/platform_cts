@@ -36,8 +36,6 @@ import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
 
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /** Activity used for testing (phone) call related features */
@@ -46,7 +44,6 @@ public class CallHelperService extends Service {
     private static final String CALL_HELPER_START_CALL = "start_call";
     static final String CALL_HELPER_STOP_CALL = "stop_call";
 
-    private int mTimeoutMs;
     private TelecomManager mTelecomManager;
     private PhoneAccountHandle mPhoneAccountHandle;
     private PhoneAccount mPhoneAccount;
@@ -56,7 +53,6 @@ public class CallHelperService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        mTimeoutMs = 1000;
         mTelecomManager = getSystemService(TelecomManager.class);
     }
 
@@ -70,11 +66,7 @@ public class CallHelperService extends Service {
         String action = intent.getAction();
 
         if (CALL_HELPER_START_CALL.equals(action)) {
-            try {
-                startPhoneCall();
-            } catch (InterruptedException e) {
-                throw new RuntimeException(e);
-            }
+            startPhoneCall();
         }
         if (CALL_HELPER_STOP_CALL.equals(action)) {
             endPhoneCall();
@@ -90,7 +82,7 @@ public class CallHelperService extends Service {
         super.onDestroy();
     }
 
-    private void startPhoneCall() throws InterruptedException {
+    private void startPhoneCall() {
         mPhoneAccountHandle =
                 new PhoneAccountHandle(
                         new ComponentName(this, PhoneConnectionService.class),
@@ -108,11 +100,32 @@ public class CallHelperService extends Service {
                                 Uri.parse("tel:555-5555"))
                         .build();
 
-        CountDownLatch latch = new CountDownLatch(1);
         mOutcomeReceiver =
-                result -> {
-                    mCallControl = result;
-                    latch.countDown();
+                new OutcomeReceiver<CallControl, CallException>() {
+                    @Override
+                    public void onResult(CallControl result) {
+                        if (mPhoneAccountHandle == null) {
+                            // endPhoneCall was already called
+                            result.disconnect(
+                                    new DisconnectCause(DisconnectCause.LOCAL),
+                                    getMainExecutor(),
+                                    res -> {});
+                        } else {
+                            mCallControl = result;
+                            mCallControl.answer(
+                                    CallAttributes.AUDIO_CALL, getMainExecutor(), res -> {});
+                        }
+                    }
+
+                    @Override
+                    public void onError(CallException error) {
+                        if (mPhoneAccountHandle == null) {
+                            // endPhoneCall was already called; it's expected that addCall might
+                            // fail
+                            return;
+                        }
+                        throw new RuntimeException("TelecomManager.addCall failed", error);
+                    }
                 };
         mTelecomManager.addCall(
                 attributes,
@@ -120,17 +133,13 @@ public class CallHelperService extends Service {
                 mOutcomeReceiver,
                 new HelperCallControlCallback(),
                 new HelperCallEventCallback());
-
-        boolean mCallAdded = latch.await(mTimeoutMs, TimeUnit.MILLISECONDS);
-        if (mCallAdded) {
-            mCallControl.answer(CallAttributes.AUDIO_CALL, getMainExecutor(), result -> {});
-        }
     }
 
     private void endPhoneCall() {
         if (mCallControl != null) {
             mCallControl.disconnect(
                     new DisconnectCause(DisconnectCause.LOCAL), getMainExecutor(), result -> {});
+            mCallControl = null;
         }
         if (mPhoneAccountHandle != null) {
             mTelecomManager.unregisterPhoneAccount(mPhoneAccountHandle);

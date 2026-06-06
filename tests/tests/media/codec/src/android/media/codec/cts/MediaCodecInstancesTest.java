@@ -27,38 +27,77 @@ import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
 import android.media.MediaCodecList;
 import android.media.MediaFormat;
+import android.media.cts.TestUtils;
 import android.mediav2.common.cts.CodecDynamicTestActivity;
+import android.mediav2.common.cts.CodecTestBase;
 import android.util.Log;
 import android.util.Pair;
 import android.view.Surface;
 
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.ApiTest;
 
+import org.junit.AfterClass;
+import org.junit.BeforeClass;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.junit.runners.Parameterized;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
 import java.util.Vector;
 
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(Parameterized.class)
 public class MediaCodecInstancesTest {
     private static final String TAG = MediaCodecInstancesTest.class.getSimpleName();
 
     private static final Context CONTEXT =
             InstrumentationRegistry.getInstrumentation().getTargetContext();
     private static final int IFRAME_INTERVAL = 10;          // 10 seconds between I-frames
+    private final List<String> mCodecs;
     private CodecDynamicTestActivity mDynamicActivity;
 
     @Rule
     public ActivityScenarioRule<CodecDynamicTestActivity> mActivityRule =
             new ActivityScenarioRule<>(CodecDynamicTestActivity.class);
+
+    @BeforeClass
+    public static void setUpDeviceForTest() {
+        CodecTestBase.setWallpaperToSolidColor();
+    }
+
+    @AfterClass
+    public static void tearDownTestSettings() {
+        CodecTestBase.setWallpaperToSystemDefault();
+    }
+
+    @Parameterized.Parameters()
+    public static Collection<Object[]> input() {
+        final List<Object[]> argsList = new ArrayList<>();
+        final List<String> codecs = new ArrayList<>();
+        MediaCodecList allCodecs = new MediaCodecList(MediaCodecList.ALL_CODECS);
+        for (MediaCodecInfo codecInfo : allCodecs.getCodecInfos()) {
+            if (codecInfo.isAlias()) continue;
+            String codecName = codecInfo.getName();
+            if (!TestUtils.isTestableCodecInCurrentMode(codecName)) {
+                continue;
+            }
+            codecs.add(codecName);
+        }
+        argsList.add(new Object[] {codecs});
+        return argsList;
+    }
+
+    public MediaCodecInstancesTest(List<String> codecs) {
+        mCodecs = codecs;
+    }
 
     private static MediaFormat createMinFormat(String mime, MediaCodecInfo.CodecCapabilities caps) {
         MediaFormat format;
@@ -207,19 +246,12 @@ public class MediaCodecInstancesTest {
     @Test
     public void testGetMaxSupportedInstances() {
         StringBuilder xmlOverrides = new StringBuilder();
-        MediaCodecList allCodecs = new MediaCodecList(MediaCodecList.ALL_CODECS);
         final boolean isLowRam = isLowRamDevice();
         mActivityRule.getScenario().onActivity(activity -> mDynamicActivity = activity);
-        for (MediaCodecInfo info : allCodecs.getCodecInfos()) {
+        for (String codec : mCodecs) {
+            MediaCodecInfo info = CodecTestBase.getCodecInfo(codec);
             Log.d(TAG, "codec: " + info.getName());
             Log.d(TAG, "  isEncoder = " + info.isEncoder());
-
-            // don't bother testing aliases
-            if (info.isAlias()) {
-                Log.d(TAG, "skipping: " + info.getName() + " is an alias for "
-                        + info.getCanonicalName());
-                continue;
-            }
 
             String[] types = info.getSupportedTypes();
             for (String type : types) {
@@ -277,11 +309,11 @@ public class MediaCodecInstancesTest {
                 }
 
                 if (!compliant) {
-                    String codec = "<MediaCodec name=\"" + info.getName() + "\" type=\"" + type
-                            + "\" >";
+                    String comp =
+                            "<MediaCodec name=\"" + info.getName() + "\" type=\"" + type + "\" >";
                     String limit = "    <Limit name=\"concurrent-instances\" max=\"" + actualMax
                             + "\" />";
-                    xmlOverrides.append(codec);
+                    xmlOverrides.append(comp);
                     xmlOverrides.append("\n");
                     xmlOverrides.append(limit);
                     xmlOverrides.append("\n");

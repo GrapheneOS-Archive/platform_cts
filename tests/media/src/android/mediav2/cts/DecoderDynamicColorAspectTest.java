@@ -32,6 +32,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Range;
 
 import androidx.test.filters.LargeTest;
@@ -41,6 +43,7 @@ import com.android.compatibility.common.util.ApiTest;
 
 import org.junit.Assume;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -67,13 +70,16 @@ import java.util.List;
  * expects the component to relay this information correctly in the output format of each buffer
  * to the client.
  */
-@SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM, codeName = "VanillaIceCream")
+@SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
 @RequiresFlagsEnabled(FLAG_DYNAMIC_COLOR_ASPECTS)
 @RunWith(Parameterized.class)
 @AppModeFull(reason = "Instant apps cannot access the SD card")
 public class DecoderDynamicColorAspectTest extends CodecDecoderTestBase {
     private static final String LOG_TAG = DecoderDynamicColorAspectTest.class.getSimpleName();
     private static final String MEDIA_DIR = WorkDir.getMediaDirString();
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static class MediaAndColorSpaceAttrib {
         public final String mTestFile;
@@ -330,8 +336,7 @@ public class DecoderDynamicColorAspectTest extends CodecDecoderTestBase {
     /**
      * Check description of class {@link DecoderDynamicColorAspectTest}
      */
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-            codeName = "VanillaIceCream")
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @ApiTest(apis = {"android.media.MediaFormat#KEY_COLOR_RANGE",
             "android.media.MediaFormat#KEY_COLOR_STANDARD",
             "android.media.MediaFormat#KEY_COLOR_TRANSFER",

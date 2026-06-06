@@ -220,7 +220,7 @@ public class MultiStaConcurrencyRestrictedWifiNetworkSuggestionTest extends Wifi
 
         // Now trigger restricted connection.
         WifiNetworkSuggestion suggestion =
-                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetwork(
                         mTestNetworkForRestrictedConnection)
                         .setOemPaid(true)
                         .build();
@@ -242,7 +242,7 @@ public class MultiStaConcurrencyRestrictedWifiNetworkSuggestionTest extends Wifi
     public void testConnectToInternetNetworkWhenConnectedToOemPaidSuggestion() throws Exception {
         // First trigger restricted connection.
         WifiNetworkSuggestion suggestion =
-                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetwork(
                         mTestNetworkForRestrictedConnection)
                         .setOemPaid(true)
                         .build();
@@ -272,7 +272,7 @@ public class MultiStaConcurrencyRestrictedWifiNetworkSuggestionTest extends Wifi
 
         // Now trigger restricted connection.
         WifiNetworkSuggestion suggestion =
-                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetwork(
                         mTestNetworkForRestrictedConnection)
                         .setOemPrivate(true)
                         .build();
@@ -294,7 +294,7 @@ public class MultiStaConcurrencyRestrictedWifiNetworkSuggestionTest extends Wifi
     public void testConnectToInternetNetworkWhenConnectedToOemPrivateSuggestion() throws Exception {
         // First trigger restricted connection.
         WifiNetworkSuggestion suggestion =
-                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetwork(
                         mTestNetworkForRestrictedConnection)
                         .setOemPrivate(true)
                         .build();
@@ -326,7 +326,7 @@ public class MultiStaConcurrencyRestrictedWifiNetworkSuggestionTest extends Wifi
 
         // Now trigger restricted connection.
         WifiNetworkSuggestion suggestion =
-                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetwork(
                         mTestNetworkForRestrictedConnection)
                         .setOemPaid(true)
                         .build();
@@ -354,7 +354,7 @@ public class MultiStaConcurrencyRestrictedWifiNetworkSuggestionTest extends Wifi
 
         // Now trigger restricted connection.
         WifiNetworkSuggestion suggestion =
-                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetwork(
                         mTestNetworkForRestrictedConnection)
                         .setOemPrivate(true)
                         .build();
@@ -383,7 +383,7 @@ public class MultiStaConcurrencyRestrictedWifiNetworkSuggestionTest extends Wifi
 
         // Now trigger restricted connection.
         WifiNetworkSuggestion suggestion =
-                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetwork(
                         mTestNetworkForRestrictedConnection)
                         .build();
         mNsNetworkCallback = sTestHelper.testConnectionFailureFlowWithSuggestion(
@@ -411,7 +411,7 @@ public class MultiStaConcurrencyRestrictedWifiNetworkSuggestionTest extends Wifi
 
         // Now trigger restricted connection.
         WifiNetworkSuggestion suggestion =
-                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+                TestHelper.createSuggestionBuilderWithCredentialFromSavedNetwork(
                         mTestNetworkForRestrictedConnection)
                         .build();
         mNsNetworkCallback = sTestHelper.testConnectionFailureFlowWithSuggestion(

@@ -16,7 +16,6 @@
 
 package android.view.inputmethod.cts.util;
 
-import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
@@ -27,14 +26,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
+import android.os.Process;
 import android.os.SystemClock;
-import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.AppModeInstant;
 
 import androidx.annotation.NonNull;
 import androidx.test.platform.app.InstrumentationRegistry;
 
-import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.AfterClass;
 import com.android.bedstead.harrier.annotations.BeforeClass;
 import com.android.compatibility.common.util.FeatureUtil;
@@ -42,19 +39,12 @@ import com.android.compatibility.common.util.SystemUtil;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.rules.TestName;
 
-import java.lang.reflect.Method;
 import java.util.List;
 
 public abstract class EndToEndImeTestBase {
-
-    // Required for Bedstead annotations to take effect.
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
 
     @Rule
     public TestName mTestName = new TestName();
@@ -67,18 +57,27 @@ public abstract class EndToEndImeTestBase {
     private static final String SET_VERBOSE_IME_TRACKER_LOGGING_CMD =
             "setprop persist.debug.imetracker";
 
-    /** Feature used to represent Automotive Scalable UI targets */
+    /** Feature used to represent Automotive Multi-Window targets */
     private static final String FEATURE_CAR_SPLITSCREEN_MULTITASKING =
             "android.software.car.splitscreen_multitasking";
 
-    /**
-     * Returns {@code true} if device is Automotive Scalable UI.
-     */
-    public static boolean isAutomotiveScalableUI() {
+    /** Command to close system dialogs (if shown). */
+    private static final String CLOSE_SYSTEM_DIALOG_COMMAND =
+            "am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS";
+
+    /** Returns {@code true} if device is Automotive Multi-Window. */
+    public static boolean isAutomotiveMultiWindow() {
         final var instrumentation = InstrumentationRegistry.getInstrumentation();
         final var pm = instrumentation.getTargetContext().getPackageManager();
         return pm.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)
                 && pm.hasSystemFeature(FEATURE_CAR_SPLITSCREEN_MULTITASKING);
+    }
+
+    /** Returns {@code true} if device supports freeform window management. */
+    public static boolean isFreeformSupported() {
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final var pm = instrumentation.getTargetContext().getPackageManager();
+        return pm.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT);
     }
 
     /**
@@ -136,39 +135,14 @@ public abstract class EndToEndImeTestBase {
      */
     @Before
     public void verifyAppModeConsistency() {
-        final Class<?> thisClass = this.getClass();
-        final String testMethodName = mTestName.getMethodName();
-        final String fullTestMethodName = thisClass.getSimpleName() + "#" + testMethodName;
-
-        final Method testMethod;
-        try {
-            testMethod = thisClass.getMethod(testMethodName);
-        } catch (NoSuchMethodException e) {
-            throw new IllegalStateException("Failed to find " + fullTestMethodName, e);
-        }
-
-        final boolean hasAppModeFull = testMethod.getAnnotation(AppModeFull.class) != null;
-        final boolean hasAppModeInstant = testMethod.getAnnotation(AppModeInstant.class) != null;
-
-        if (hasAppModeFull && hasAppModeInstant) {
-            fail("Both @AppModeFull and @AppModeInstant are found in " + fullTestMethodName
-                    + ", which does not make sense. "
-                    + "Remove both to make it clear that this test is app-mode agnostic, "
-                    + "or specify one of them otherwise.");
-        }
-
         // We want to explicitly check this condition in case tests are executed with atest
         // command.  See Bug 158617529 for details.
-        if (hasAppModeFull) {
-            assumeFalse("This test should run under and only under the full app mode.",
-                    InstrumentationRegistry.getInstrumentation().getTargetContext()
-                            .getPackageManager().isInstantApp());
-        }
-        if (hasAppModeInstant) {
-            assumeTrue("This test should run under and only under the instant app mode.",
-                    InstrumentationRegistry.getInstrumentation().getTargetContext()
-                            .getPackageManager().isInstantApp());
-        }
+        assumeFalse(
+                "This test should run under and only under the full app mode.",
+                InstrumentationRegistry.getInstrumentation()
+                        .getTargetContext()
+                        .getPackageManager()
+                        .isInstantApp());
     }
 
     @Before
@@ -192,11 +166,16 @@ public abstract class EndToEndImeTestBase {
     public void clearLaunchParams() {
         final Context context = InstrumentationRegistry.getInstrumentation().getContext();
         final ActivityTaskManager atm = context.getSystemService(ActivityTaskManager.class);
-        SystemUtil.runWithShellPermissionIdentity(() -> {
-            // Clear launch params for all test packages to make sure each test is run in a clean
-            // state.
-            atm.clearLaunchParamsForPackages(List.of(context.getPackageName()));
-        }, Manifest.permission.MANAGE_ACTIVITY_TASKS);
+        SystemUtil.runWithShellPermissionIdentity(
+                () -> {
+                    // Clear launch params for test packages to make sure each test is run in a
+                    // clean state.
+                    atm.clearLaunchParamsForPackages(
+                            List.of(
+                                    context.getPackageName(),
+                                    "android.view.inputmethod.ctstestapp"));
+                },
+                Manifest.permission.MANAGE_ACTIVITY_TASKS);
     }
 
     protected static boolean isPreventImeStartup() {
@@ -229,6 +208,17 @@ public abstract class EndToEndImeTestBase {
         if (!sWasVerboseImeTrackerLoggingEnabled) {
             setVerboseImeTrackerLogging(false);
         }
+    }
+
+    /**
+     * Launches the home activity to clean up window manager state.
+     */
+    @After
+    public void launchHomeActivity() {
+        SystemUtil.runShellCommandOrThrow(CLOSE_SYSTEM_DIALOG_COMMAND);
+        SystemUtil.runShellCommand(
+                "am start -a android.intent.action.MAIN -c android.intent.category.HOME --user "
+                + Process.myUserHandle().getIdentifier());
     }
 
     /**

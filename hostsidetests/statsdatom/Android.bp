@@ -42,6 +42,7 @@ java_defaults {
         ":CtsStatsdAtomApp",
     ],
     per_testcase_directory: true,
+    enable_static_aconfig_pb: true,
 }
 
 java_test_host {
@@ -49,7 +50,7 @@ java_test_host {
     team: "trendy_team_fwk_telecom",
     defaults: ["CtsStatsdAtomHostTest_defaults"],
     srcs: [
-        "src/**/telecom/*.java",
+        "telecom/src/**/*.java",
     ],
     device_common_data: [
         ":CtsTelecomTestCases",
@@ -65,99 +66,22 @@ java_test_host {
     team: "trendy_team_android_telemetry_client_infra",
     defaults: ["CtsStatsdAtomHostTest_defaults"],
     srcs: [
-        "src/**/alarm/*.java",
-        "src/**/appcompatstate/*.java",
-        "src/**/appfunctions/*.java",
-        "src/**/apphibernation/*.java",
-        "src/**/appops/*.java",
-        "src/**/appexit/*.java",
-        "src/**/appstart/*.java",
-        "src/**/backportedfixes/*.java",
-        "src/**/batterycycle/*.java",
-        "src/**/batterystats/*.java",
-        "src/**/binderstats/*.java",
-        "src/**/bluetooth/*.java",
-        "src/**/coregraphics/*.java",
-        "src/**/cpu/*.java",
-        "src/**/credentials/*.java",
-        "src/**/devicepower/*.java",
-        "src/**/devicestate/*.java",
-        "src/**/display/*.java",
-        "src/**/gamemanager/*.java",
-        "src/**/gnss/*.java",
-        "src/**/hardware/health/*.java",
-        "src/**/jobscheduler/*.java",
-        "src/**/integrity/*.java",
-        "src/**/media/*.java",
-        "src/**/media/projection/*.java",
-        "src/**/memory/*.java",
-        "src/**/net/*.java",
-        "src/**/notification/*.java",
-        "src/**/perf/*.java",
-        "src/**/perfetto/*.java",
-        "src/**/performancehintmanager/*.java",
-        "src/**/permissionstate/*.java",
-        "src/**/powermanager/*.java",
-        "src/**/settingsstats/*.java",
-        "src/**/sizecompatrestartbutton/*.java",
-        "src/**/statsd/*.java",
-        "src/**/telephony/*.java",
-        "src/**/tls/*.java",
-        "src/**/usb/*.java",
-        "src/**/users/*.java",
-        "src/**/vibrator/*.java",
-        "src/**/voiceinteraction/*.java",
-        "src/**/wifi/*.java",
-        "src/**/incremental/*.java",
-        "src/**/memorysafety/*.java",
-        "src/**/express/*.java",
-    ],
-
-    test_suites: [
-        "mts-uprobestats",
+        "statsd/src/**/*.java",
+        "express/src/**/*.java",
     ],
 
     static_libs: [
-        "android.app.appfunctions.flags-aconfig-java-host",
-        "android.hardware.usb.flags-aconfig-java-host",
         "android.os.flags-aconfig-java-host",
-        "android.os.vibrator.flags-aconfig-java-host",
-        "android.permission.flags-aconfig-java-host",
-        "power_flags_lib_host",
-        "display_flags_lib_host",
-        "backstage_power_flags_lib-host",
-        "power_hint_flags_lib_host",
-        "uprobestats_mainline_flags_java_lib",
-        "perfetto_config-full",
-        "cts_adpf_atom_common-host",
-        "cts_adpf_atom_common-host2",
-        "uprobestats-protos",
     ],
 
     device_common_data: [
-        ":CtsAppExitTestCases",
-        ":CtsStatsdAdpfApp",
-        ":CtsStatsdAdpfApp2",
-        ":CtsExternalServiceService",
-        ":CtsMediaProjectionTestCases",
-        ":CtsPropertyCompatAllowUserAspectRatioOverrideOptInApp",
-        ":CtsSimpleApp",
-        ":CtsStatsdAlarmHelper",
-        ":CtsStatsdAlarmHelper2",
-        ":CtsVoiceInteractionTestCases",
-        ":CtsCredentialManagerTestCases",
         ":CtsStatsdExpressLogHelper",
-        ":CtsAppFunctionTestCases",
-        ":CtsAppFunctionsTestHelper",
-        ":CtsAppFunctionsSidecarTestHelper",
-        ":ManagedConnectionServiceApp",
-        ":TransactionalVoipAppMain",
     ],
 }
 
 java_library_host {
     name: "cts-statsd-atom-host-test-utils",
-    srcs: ["src/**/lib/*.java"],
+    srcs: ["lib/src/**/*.java"],
     static_libs: [
         "platformprotos",
         "host-libprotobuf-java-full",
@@ -168,49 +92,6 @@ java_library_host {
         "tradefed",
         "truth",
     ],
-}
-
-test_module_config_host {
-    name: "CtsStatsdAtomHostTestCases_statsdatom_voiceinteraction",
-    base: "CtsStatsdAtomHostTestCases",
-    test_suites: ["general-tests"],
-    include_filters: ["android.cts.statsdatom.voiceinteraction"],
-}
-
-test_module_config_host {
-    name: "CtsStatsdAtomHostTestCases_statsdatom_jobscheduler",
-    base: "CtsStatsdAtomHostTestCases",
-    test_suites: ["general-tests"],
-    include_filters: ["android.cts.statsdatom.jobscheduler"],
-}
-
-test_module_config_host {
-    name: "CtsStatsdAtomHostTestCases_appexit_appexithosttest",
-    base: "CtsStatsdAtomHostTestCases",
-    test_suites: ["general-tests"],
-    include_filters: ["android.cts.statsdatom.appexit.AppExitHostTest"],
-    exclude_annotations: ["androidx.test.filters.LargeTest"],
-}
-
-test_module_config_host {
-    name: "CtsStatsdAtomHostTestCases_statsdatom_gamemanager",
-    base: "CtsStatsdAtomHostTestCases",
-    test_suites: ["general-tests"],
-    include_filters: ["android.cts.statsdatom.gamemanager"],
-}
-
-test_module_config_host {
-    name: "CtsStatsdAtomHostTestCases_statsdatom_powermanager",
-    base: "CtsStatsdAtomHostTestCases",
-    test_suites: ["general-tests"],
-    include_filters: ["android.cts.statsdatom.powermanager"],
-}
-
-test_module_config_host {
-    name: "CtsStatsdAtomHostTestCases_statsdatom_performancehintmanager",
-    base: "CtsStatsdAtomHostTestCases",
-    test_suites: ["general-tests"],
-    include_filters: ["android.cts.statsdatom.performancehintmanager"],
 }
 
 test_module_config_host {

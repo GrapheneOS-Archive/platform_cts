@@ -31,6 +31,7 @@ import static com.android.cts.netpolicy.hostside.NetworkPolicyTestUtils.getConne
 import static com.android.cts.netpolicy.hostside.NetworkPolicyTestUtils.getContext;
 import static com.android.cts.netpolicy.hostside.NetworkPolicyTestUtils.getInstrumentation;
 import static com.android.cts.netpolicy.hostside.NetworkPolicyTestUtils.isAppStandbySupported;
+import static com.android.cts.netpolicy.hostside.NetworkPolicyTestUtils.isAutomotiveMumd;
 import static com.android.cts.netpolicy.hostside.NetworkPolicyTestUtils.isBatterySaverSupported;
 import static com.android.cts.netpolicy.hostside.NetworkPolicyTestUtils.isDozeModeSupported;
 import static com.android.cts.netpolicy.hostside.NetworkPolicyTestUtils.restrictBackgroundValueToString;
@@ -148,7 +149,7 @@ public abstract class AbstractRestrictBackgroundNetworkTestCase {
 
     private static final String EMPTY_STRING = "";
 
-    protected static final int TYPE_COMPONENT_ACTIVTIY = 0;
+    protected static final int TYPE_COMPONENT_ACTIVITY = 0;
     protected static final int TYPE_COMPONENT_FOREGROUND_SERVICE = 1;
     protected static final int TYPE_EXPEDITED_JOB = 2;
 
@@ -355,7 +356,7 @@ public abstract class AbstractRestrictBackgroundNetworkTestCase {
      */
     protected void assertsForegroundAlwaysHasNetworkAccess() throws Exception{
         // Checks foreground first.
-        launchComponentAndAssertNetworkAccess(TYPE_COMPONENT_ACTIVTIY);
+        launchComponentAndAssertNetworkAccess(TYPE_COMPONENT_ACTIVITY);
         finishActivity();
 
         // Then foreground service
@@ -785,11 +786,25 @@ public abstract class AbstractRestrictBackgroundNetworkTestCase {
 
     protected void turnScreenOff() throws Exception {
         if (!mLock.isHeld()) mLock.acquire();
-        executeSilentShellCommand("input keyevent KEYCODE_SLEEP");
+        if (isAutomotiveMumd()) {
+            // On Automotive MUMD devices, standard KEYCODE_SLEEP only affects the driver's display.
+            // We use 'cmd car_service suspend' to ensure ALL displays (including passenger) are
+            // put to sleep, forcing ActivityTaskManagerService to transition to TOP_SLEEPING.
+            // TODO(b/481831385): Update ATMS to be display-aware so this workaround isn't needed.
+            executeShellCommand("cmd car_service suspend");
+        } else {
+            executeSilentShellCommand("input keyevent KEYCODE_SLEEP");
+        }
     }
 
     protected void turnScreenOn() throws Exception {
-        executeSilentShellCommand("input keyevent KEYCODE_WAKEUP");
+        if (isAutomotiveMumd()) {
+            // Use 'cmd car_service resume' to properly wake up all displays on MUMD devices
+            // after the car_service suspend command used in turnScreenOff().
+            executeShellCommand("cmd car_service resume");
+        } else {
+            executeSilentShellCommand("input keyevent KEYCODE_WAKEUP");
+        }
         if (mLock.isHeld()) mLock.release();
         executeSilentShellCommand("wm dismiss-keyguard");
     }
@@ -923,7 +938,7 @@ public abstract class AbstractRestrictBackgroundNetworkTestCase {
     protected void launchActivity() throws Exception {
         turnScreenOn();
         final CountDownLatch latch = new CountDownLatch(1);
-        final Intent launchIntent = getIntentForComponent(TYPE_COMPONENT_ACTIVTIY);
+        final Intent launchIntent = getIntentForComponent(TYPE_COMPONENT_ACTIVITY);
         final RemoteCallback callback = new RemoteCallback(result -> latch.countDown());
         launchIntent.putExtra(Intent.EXTRA_REMOTE_CALLBACK, callback);
         mContext.startActivity(launchIntent);
@@ -945,7 +960,7 @@ public abstract class AbstractRestrictBackgroundNetworkTestCase {
         if (type == TYPE_COMPONENT_FOREGROUND_SERVICE) {
             startForegroundService();
             assertForegroundServiceNetworkAccess();
-        } else if (type == TYPE_COMPONENT_ACTIVTIY) {
+        } else if (type == TYPE_COMPONENT_ACTIVITY) {
             turnScreenOn();
             final CountDownLatch latch = new CountDownLatch(1);
             final Intent launchIntent = getIntentForComponent(type);
@@ -1023,7 +1038,7 @@ public abstract class AbstractRestrictBackgroundNetworkTestCase {
     }
 
     protected void startActivity() throws Exception {
-        final Intent launchIntent = getIntentForComponent(TYPE_COMPONENT_ACTIVTIY);
+        final Intent launchIntent = getIntentForComponent(TYPE_COMPONENT_ACTIVITY);
         mContext.startActivity(launchIntent);
     }
 
@@ -1035,7 +1050,7 @@ public abstract class AbstractRestrictBackgroundNetworkTestCase {
 
     private Intent getIntentForComponent(int type) {
         final Intent intent = new Intent();
-        if (type == TYPE_COMPONENT_ACTIVTIY) {
+        if (type == TYPE_COMPONENT_ACTIVITY) {
             intent.setComponent(new ComponentName(TEST_APP2_PKG, TEST_APP2_ACTIVITY_CLASS))
                     .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         } else if (type == TYPE_COMPONENT_FOREGROUND_SERVICE) {

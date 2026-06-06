@@ -39,6 +39,7 @@
     <uses-permission android:name="android.permission.WRITE_SMS"/>
     <uses-permission android:name="android.permission.READ_BLOCKED_NUMBERS"/>
     <uses-permission android:name="android.permission.WRITE_BLOCKED_NUMBERS"/>
+    <uses-permission android:name="android.permission.READ_PHONE_STATE"/>
 
     <application>
         <uses-library android:name="android.test.runner"/>
@@ -49,6 +50,16 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.FRAMEWORK_INSTRUMENTATION_TEST"/>
+            </intent-filter>
+        </activity>
+
+        <activity android:name="android.provider.cts.ApprovedDocumentHandlerActivity"
+             android:label="ApprovedDocumentHandlerActivity"
+             android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.provider.category.APPROVED_DOCUMENT_HANDLER"/>
+                <data android:mimeType="text/plain"/>
             </intent-filter>
         </activity>
 

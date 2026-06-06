@@ -32,8 +32,6 @@ cc_library_shared {
     // (revisit if/when we add features to this library that require newer sdk)
     sdk_version: "29",
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
         "-Wno-unused-variable",
     ],

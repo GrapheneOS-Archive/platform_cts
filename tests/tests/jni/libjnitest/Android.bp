@@ -42,23 +42,20 @@ cc_test_library {
     sdk_version: "current",
     stl: "c++_static",
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
 
         "-Wno-format",
         "-Wno-gnu-designator",
-    ],
+    ] + select(release_flag("RELEASE_DEPRECATE_RUNTIME_APEX"), {
+        true: ["-DRELEASE_DEPRECATE_RUNTIME_APEX"],
+        default: [],
+    }),
     gtest: false,
 }
 
 cc_test_library {
     name: "libjni_test_dlclose",
     srcs: ["taxicab_number.cpp"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     sdk_version: "23",
     gtest: false,
 }

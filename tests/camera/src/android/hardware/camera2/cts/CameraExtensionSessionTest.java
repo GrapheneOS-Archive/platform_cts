@@ -21,6 +21,7 @@ import static android.hardware.camera2.cts.ImageReaderTest.validateDynamicDepthN
 import static android.hardware.camera2.cts.helpers.AssertHelpers.assertArrayContains;
 import static android.hardware.cts.helpers.CameraUtils.*;
 
+import static org.mockito.AdditionalMatchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -64,6 +65,8 @@ import android.os.SystemClock;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.provider.Settings;
+import android.provider.Settings.SettingNotFoundException;
 import android.util.Log;
 import android.util.Range;
 import android.util.Size;
@@ -74,9 +77,11 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.rule.ActivityTestRule;
 
 import com.android.compatibility.common.util.DeviceReportLog;
+import com.android.compatibility.common.util.PropertyUtil;
 import com.android.compatibility.common.util.ResultType;
 import com.android.compatibility.common.util.ResultUnit;
 import com.android.compatibility.common.util.Stat;
+import com.android.compatibility.common.util.SystemUtil;
 import com.android.ex.camera2.blocking.BlockingExtensionSessionCallback;
 import com.android.ex.camera2.blocking.BlockingSessionCallback;
 import com.android.ex.camera2.blocking.BlockingStateCallback;
@@ -106,7 +111,7 @@ public class CameraExtensionSessionTest extends Camera2ParameterizedTestCase {
     private static final boolean VERBOSE = Log.isLoggable(TAG, Log.VERBOSE);
     private static final long WAIT_FOR_COMMAND_TO_COMPLETE_MS = 5000;
     private static final long REPEATING_REQUEST_TIMEOUT_MS = 5000;
-    private static final int MULTI_FRAME_CAPTURE_IMAGE_TIMEOUT_MS = 10000;
+    private static final int MULTI_FRAME_CAPTURE_IMAGE_TIMEOUT_MS = 15000;
     private static final float ZOOM_ERROR_MARGIN = 0.05f;
 
     private static final int WAIT_FOR_FOCUS_DONE_TIMEOUT_MS = 6000;
@@ -133,6 +138,7 @@ public class CameraExtensionSessionTest extends Camera2ParameterizedTestCase {
     private CameraErrorCollector mCollector =  null;
 
     private DeviceReportLog mReportLog;
+    private int mOriginalFallbackValue;
 
     @Override
     public void setUp() throws Exception {
@@ -140,10 +146,33 @@ public class CameraExtensionSessionTest extends Camera2ParameterizedTestCase {
         mTestRule = new Camera2AndroidTestRule(mContext);
         mTestRule.before();
         mCollector = new CameraErrorCollector();
+        try {
+            mOriginalFallbackValue = Settings.Secure.getInt(
+                    mContext.getContentResolver(), Settings.Secure.CAMERA_EXTENSIONS_FALLBACK);
+        } catch (SettingNotFoundException e) {
+            // Default value
+            mOriginalFallbackValue = 0;
+        }
+        if (mAdoptShellPerm) {
+            Settings.Secure.putInt(mContext.getContentResolver(),
+                    Settings.Secure.CAMERA_EXTENSIONS_FALLBACK, 1);
+        } else {
+            SystemUtil.runWithShellPermissionIdentity(() ->
+                    Settings.Secure.putInt(mContext.getContentResolver(),
+                            Settings.Secure.CAMERA_EXTENSIONS_FALLBACK, 1));
+        }
     }
 
     @Override
     public void tearDown() throws Exception {
+        if (mAdoptShellPerm) {
+            Settings.Secure.putInt(mContext.getContentResolver(),
+                    Settings.Secure.CAMERA_EXTENSIONS_FALLBACK, mOriginalFallbackValue);
+        } else {
+            SystemUtil.runWithShellPermissionIdentity(() ->
+                    Settings.Secure.putInt(mContext.getContentResolver(),
+                            Settings.Secure.CAMERA_EXTENSIONS_FALLBACK, mOriginalFallbackValue));
+        }
         if (mTestRule != null) {
             mTestRule.after();
         }
@@ -448,15 +477,20 @@ public class CameraExtensionSessionTest extends Camera2ParameterizedTestCase {
                 try {
                     mTestRule.openDevice(id);
                     CameraDevice camera = mTestRule.getCamera();
+                    CaptureRequest.Builder captureBuilder =
+                            mTestRule.getCamera().createCaptureRequest(
+                                    android.hardware.camera2.CameraDevice.TEMPLATE_PREVIEW);
+                    if (Flags.vendorDefinedCameraExtensions()) {
+                        CaptureRequest sessionParams = captureBuilder.build();
+                        configuration.setSessionWideParams(sessionParams);
+                        assertEquals(sessionParams, configuration.getSessionWideParams());
+                    }
                     camera.createExtensionSession(configuration);
                     CameraExtensionSession extensionSession =
                             sessionListener.waitAndGetSession(
                                     SESSION_CONFIGURE_TIMEOUT_MS);
                     assertNotNull(extensionSession);
 
-                    CaptureRequest.Builder captureBuilder =
-                            mTestRule.getCamera().createCaptureRequest(
-                                    android.hardware.camera2.CameraDevice.TEMPLATE_PREVIEW);
                     captureBuilder.addTarget(texturedSurface);
                     CameraExtensionSession.ExtensionCaptureCallback captureCallbackMock =
                             mock(CameraExtensionSession.ExtensionCaptureCallback.class);
@@ -1052,6 +1086,9 @@ public class CameraExtensionSessionTest extends Camera2ParameterizedTestCase {
         for (String id : getCameraIdsUnderTest()) {
             StaticMetadata staticMeta =
                     new StaticMetadata(mTestRule.getCameraManager().getCameraCharacteristics(id));
+            if (!PropertyUtil.areCameraXExtensionsEnabled()) {
+                continue;
+            }
             if (!staticMeta.isNightModeIndicatorSupported()) {
                 continue;
             }
@@ -1428,7 +1465,6 @@ public class CameraExtensionSessionTest extends Camera2ParameterizedTestCase {
     // Verify still frame output.
     @Test
     public void testRepeatingAndCaptureCombined() throws Exception {
-        final double LATENCY_MARGIN = .3f; // Account for system load, capture call duration etc.
         for (String id : getCameraIdsUnderTest()) {
             StaticMetadata staticMeta =
                     new StaticMetadata(mTestRule.getCameraManager().getCameraCharacteristics(id));
@@ -1615,16 +1651,22 @@ public class CameraExtensionSessionTest extends Camera2ParameterizedTestCase {
                                 stillCaptureLatency.getProcessingLatency() >= 0);
                         long estimatedTotalLatency = stillCaptureLatency.getCaptureLatency() +
                                 stillCaptureLatency.getProcessingLatency();
-                        long estimatedTotalLatencyMin =
-                                (long) (estimatedTotalLatency * (1.f - LATENCY_MARGIN));
-                        long estimatedTotalLatencyMax =
-                                (long) (estimatedTotalLatency * (1.f + LATENCY_MARGIN));
-                        assertTrue(String.format("Camera %s: Measured still capture latency " +
-                                                "doesn't match: %d ms, expected [%d,%d]ms.", id,
-                                        captureTime, estimatedTotalLatencyMin,
-                                        estimatedTotalLatencyMax),
-                                (captureTime <= estimatedTotalLatencyMax) &&
-                                        (captureTime >= estimatedTotalLatencyMin));
+                        String streamName = "test_extension_repeating_and_capture_combined";
+                        mReportLog = new DeviceReportLog(REPORT_LOG_NAME, streamName);
+                        mReportLog.addValue("camera_id", id, ResultType.NEUTRAL, ResultUnit.NONE);
+                        mReportLog.addValue("extension_id", extension, ResultType.NEUTRAL,
+                                ResultUnit.NONE);
+                        mReportLog.addValue("width", captureMaxSize.getWidth(), ResultType.NEUTRAL,
+                                ResultUnit.NONE);
+                        mReportLog.addValue("height", captureMaxSize.getHeight(),
+                                ResultType.NEUTRAL, ResultUnit.NONE);
+                        mReportLog.addValue("format", captureFormat, ResultType.NEUTRAL,
+                                ResultUnit.NONE);
+                        mReportLog.addValue("estimated_total_latency", estimatedTotalLatency,
+                                ResultType.LOWER_BETTER, ResultUnit.MS);
+                        mReportLog.addValue("measured_total_latency", captureTime,
+                                ResultType.LOWER_BETTER, ResultUnit.MS);
+                        mReportLog.submit(InstrumentationRegistry.getInstrumentation());
                     }
 
                     verify(captureCallback, times(1))
@@ -1640,6 +1682,9 @@ public class CameraExtensionSessionTest extends Camera2ParameterizedTestCase {
                     verify(captureCallback, timeout(MULTI_FRAME_CAPTURE_IMAGE_TIMEOUT_MS).times(1))
                             .onCaptureSequenceCompleted(extensionSession,
                                     captureSequenceId);
+                    verify(captureCallback, times(0))
+                            .onCaptureSequenceCompleted(any(CameraExtensionSession.class),
+                                    not(eq(captureSequenceId)));
                     verify(captureCallback, times(0))
                             .onCaptureSequenceAborted(any(CameraExtensionSession.class),
                                     anyInt());

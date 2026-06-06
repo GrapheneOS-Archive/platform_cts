@@ -40,6 +40,7 @@ import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
@@ -50,6 +51,7 @@ import android.content.Context;
 import android.location.LocationManager;
 import android.net.ConnectivityManager;
 import android.net.DhcpOption;
+import android.net.wifi.SupplicantState;
 import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiConnectedSessionInfo;
 import android.net.wifi.WifiManager;
@@ -61,6 +63,7 @@ import android.os.Build;
 import android.platform.test.annotations.AppModeFull;
 import android.support.test.uiautomator.UiDevice;
 import android.telephony.TelephonyManager;
+import android.util.Log;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.LargeTest;
@@ -99,6 +102,8 @@ import java.util.concurrent.TimeUnit;
 @LargeTest
 @RunWith(AndroidJUnit4.class)
 public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
+    private static final String TAG = "ConnectedNetworkScorerTest";
+
     private static Context sContext;
     private static WifiManager sWifiManager;
     private static ConnectivityManager sConnectivityManager;
@@ -116,6 +121,7 @@ public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
     private static boolean sShouldRunTest = false;
     private static boolean sWasScanThrottleEnabled;
     private static FeatureFlags sFeatureFlags;
+    private static WifiConfiguration sTestNetwork;
 
     private final Executor mExecutor = Executors.newSingleThreadExecutor();
 
@@ -160,8 +166,13 @@ public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
 
         // check we have >= 1 saved network
         List<WifiConfiguration> savedNetworks = ShellIdentityUtils.invokeWithShellPermissions(
-                () -> sWifiManager.getConfiguredNetworks());
+                () -> sWifiManager.getPrivilegedConfiguredNetworks());
         assertWithMessage("Need at least one saved network").that(savedNetworks).isNotEmpty();
+        List<WifiConfiguration> networks = TestHelper.findMatchingSavedNetworksWithBssid(
+                sWifiManager, savedNetworks, 1);
+        if (!networks.isEmpty()) {
+            sTestNetwork = networks.get(0);
+        }
         sTelephonyManager = sContext.getSystemService(TelephonyManager.class);
     }
 
@@ -172,8 +183,7 @@ public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
         ShellIdentityUtils.invokeWithShellPermissions(
                 () -> sWifiManager.removeAppState(myUid(), sContext.getPackageName()));
         boolean isConnected =
-                sWifiManager.getConnectionInfo().getNetworkId()
-                        != WifiConfiguration.INVALID_NETWORK_ID;
+                sWifiManager.getConnectionInfo().getSupplicantState() == SupplicantState.COMPLETED;
         int numTry = 0;
         while (!isConnected) {
             if (numTry >= CONNECT_RETRY) {
@@ -181,14 +191,11 @@ public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
             }
             // ensure Wifi is connected
             ShellIdentityUtils.invokeWithShellPermissions(() -> sWifiManager.reconnect());
-            PollingCheck.waitFor(
+            SupplicantState finalState = PollingCheck.waitFor(
                     WIFI_CONNECT_TIMEOUT_MILLIS,
-                    () ->
-                            sWifiManager.getConnectionInfo().getNetworkId()
-                                    != WifiConfiguration.INVALID_NETWORK_ID);
-            isConnected =
-                    sWifiManager.getConnectionInfo().getNetworkId()
-                            != WifiConfiguration.INVALID_NETWORK_ID;
+                    () -> sWifiManager.getConnectionInfo().getSupplicantState(),
+                    (state) -> state == SupplicantState.COMPLETED);
+            isConnected = finalState == SupplicantState.COMPLETED;
             numTry++;
         }
     }
@@ -514,6 +521,10 @@ public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
      */
     @Test
     public void testUpdateWifiUsabilityScore() throws Exception {
+        assertThrows(
+                "No permission should trigger SecurityException",
+                SecurityException.class,
+                () -> sWifiManager.updateWifiUsabilityScore(0, 50, 50));
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         try {
             uiAutomation.adoptShellPermissionIdentity();
@@ -546,6 +557,8 @@ public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
         public Integer stopSessionId;
         public WifiManager.ScoreUpdateObserver scoreUpdateObserver;
         public boolean isUserSelected;
+        public boolean isPreEvaluationActive;
+        public boolean isCarrierNetwork;
 
         TestConnectedNetworkScorer(CountDownLatch countDownLatch) {
             mCountDownLatch = countDownLatch;
@@ -588,6 +601,11 @@ public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
                 mCountDownLatch.countDown();
             }
         }
+
+        @Override
+        public void onL3DataStallSuspected(int sessionId) {
+            super.onL3DataStallSuspected(sessionId);
+        }
     }
 
     private static class TestConnectedNetworkScorerWithSessionInfo extends
@@ -603,11 +621,10 @@ public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
             synchronized (mCountDownLatch) {
                 startSessionId = sessionInfo.getSessionId();
                 isUserSelected = sessionInfo.isUserSelected();
-                // Build a WifiConnectedSessionInfo object
-                WifiConnectedSessionInfo.Builder sessionBuilder =
-                        new WifiConnectedSessionInfo.Builder(startSessionId.intValue())
-                                .setUserSelected(isUserSelected);
-                sessionBuilder.build();
+                if (sFeatureFlags.feedMoreDataToExternalScorer()) {
+                    isPreEvaluationActive = sessionInfo.isPreEvaluationActive();
+                    isCarrierNetwork = sessionInfo.isCarrierNetwork();
+                }
                 mCountDownLatch.countDown();
             }
         }
@@ -664,6 +681,12 @@ public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         TestUsabilityStatsListener usabilityStatsListener =
                 new TestUsabilityStatsListener(countDownLatchUsabilityStats);
+        assertThrows(
+                "No permission should trigger SecurityException",
+                SecurityException.class,
+                () ->
+                        sWifiManager.addOnWifiUsabilityStatsListener(
+                                mExecutor, usabilityStatsListener));
         try {
             uiAutomation.adoptShellPermissionIdentity();
             // Clear any external scorer already active on the device.
@@ -704,25 +727,39 @@ public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
                 // Blocklist current AP with invalid session Id
                 scoreUpdateObserver.blocklistCurrentBssid(-1);
             }
+            if (sFeatureFlags.feedMoreDataToExternalScorer()) {
+                // Unblock all BSSIDs
+                scoreUpdateObserver.unblockAllBssids();
+                scoreUpdateObserver.setPreEvaluationEnabled(true);
+            }
             // Now disconnect from the network.
             sWifiManager.disconnect();
             // Wait for it to be disconnected.
             PollingCheck.check(
                     "Wifi not disconnected",
                     TIMEOUT,
-                    () -> sWifiManager.getConnectionInfo().getNetworkId() == -1);
+                    () -> sWifiManager.getConnectionInfo().getSupplicantState() == SupplicantState.DISCONNECTED);
 
             // Wait for stop to be invoked and ensure that the session id matches.
             assertThat(countDownLatchScorer.await(TIMEOUT, TimeUnit.MILLISECONDS)).isTrue();
             assertThat(connectedNetworkScorer.stopSessionId)
                     .isEqualTo(connectedNetworkScorer.startSessionId);
             // Verify that onStart() and onStop() set internal variables correctly.
-            connectedNetworkScorer.onStart(
-                    new WifiConnectedSessionInfo.Builder(100)
-                            .setUserSelected(false)
-                            .build());
+            WifiConnectedSessionInfo.Builder sessionBuilder =
+                    new WifiConnectedSessionInfo.Builder(100).setUserSelected(false);
+            if (sFeatureFlags.feedMoreDataToExternalScorer()) {
+                sessionBuilder.setPreEvaluationActive(false);
+                sessionBuilder.setCarrierNetwork(true);
+            }
+            connectedNetworkScorer.onStart(sessionBuilder.build());
             assertEquals(100, connectedNetworkScorer.startSessionId.intValue());
-            assertEquals(false, connectedNetworkScorer.isUserSelected);
+            if (connectedNetworkScorer instanceof TestConnectedNetworkScorerWithSessionInfo) {
+                assertEquals(false, connectedNetworkScorer.isUserSelected);
+                if (sFeatureFlags.feedMoreDataToExternalScorer()) {
+                    assertEquals(false, connectedNetworkScorer.isPreEvaluationActive);
+                    assertEquals(true, connectedNetworkScorer.isCarrierNetwork);
+                }
+            }
             connectedNetworkScorer.onStop(200);
             assertEquals(200, connectedNetworkScorer.stopSessionId.intValue());
         } finally {
@@ -777,7 +814,8 @@ public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
             PollingCheck.check(
                     "Wifi not connected",
                     WIFI_CONNECT_TIMEOUT_MILLIS * 2,
-                    () -> sWifiManager.getConnectionInfo().getNetworkId() != -1);
+                    () -> sWifiManager.getConnectionInfo().getSupplicantState()
+                            == SupplicantState.COMPLETED);
 
             // Followed by a new onStart() after the connection.
             // Note: There is a 5 second delay between stop/start when restartWifiSubsystem() is
@@ -805,6 +843,7 @@ public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
 
     private void setWifiConnectedNetworkScorerAndInitiateConnectToSpecifierOrRestrictedSuggestion(
             @NonNull ConnectionInitiator connectionInitiator) throws Exception {
+        assertThat(sTestNetwork).isNotNull();
         CountDownLatch countDownLatchScorer = new CountDownLatch(1);
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         TestConnectedNetworkScorerWithSessionInfo connectedNetworkScorer =
@@ -822,9 +861,6 @@ public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
             Thread.sleep(500);
 
             savedNetworks = sWifiManager.getPrivilegedConfiguredNetworks();
-            WifiConfiguration testNetwork =
-                    TestHelper.findMatchingSavedNetworksWithBssid(sWifiManager, savedNetworks, 1)
-                            .get(0);
             // Disconnect & disable auto-join on the saved network to prevent auto-connect from
             // interfering with the test.
             sWifiManager.allowAutojoinGlobal(false);
@@ -835,15 +871,15 @@ public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
             PollingCheck.check(
                     "Wifi not disconnected",
                     20000,
-                    () -> sWifiManager.getConnectionInfo().getNetworkId() == -1);
-            assertThat(testNetwork).isNotNull();
+                    () -> sWifiManager.getConnectionInfo().getSupplicantState()
+                    == SupplicantState.DISCONNECTED);
 
             // Register the external scorer.
             sWifiManager.setWifiConnectedNetworkScorer(mExecutor, connectedNetworkScorer);
 
             // Now connect using the provided connection initiator
             sWifiManager.allowAutojoinGlobal(true);
-            networkCallback = connectionInitiator.initiateConnection(testNetwork, executorService);
+            networkCallback = connectionInitiator.initiateConnection(sTestNetwork, executorService);
 
             // We should not receive the start
             assertThat(countDownLatchScorer.await(WAIT_DURATION, TimeUnit.MILLISECONDS)).isFalse();
@@ -860,14 +896,26 @@ public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
             assertThat(connectedNetworkScorer.stopSessionId).isNull();
         } finally {
             executorService.shutdownNow();
-            sWifiManager.clearWifiConnectedNetworkScorer();
+            try {
+                sWifiManager.clearWifiConnectedNetworkScorer();
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to clear wifi scorer", e);
+            }
             if (networkCallback != null) {
-                sConnectivityManager.unregisterNetworkCallback(networkCallback);
+                try {
+                    sConnectivityManager.unregisterNetworkCallback(networkCallback);
+                } catch (Exception e) {
+                    Log.e(TAG, "Failed to unregister network callback", e);
+                }
             }
             // Re-enable the networks after the test.
             if (savedNetworks != null) {
                 for (WifiConfiguration savedNetwork : savedNetworks) {
-                    sWifiManager.enableNetwork(savedNetwork.networkId, false);
+                    try {
+                        sWifiManager.enableNetwork(savedNetwork.networkId, false);
+                    } catch (Exception e) {
+                        Log.e(TAG, "Failed to enable network", e);
+                    }
                 }
             }
             uiAutomation.dropShellPermissionIdentity();
@@ -900,7 +948,7 @@ public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
                     // Connect using wifi network suggestion.
                     WifiNetworkSuggestion.Builder suggestionBuilder =
                             TestHelper
-                                    .createSuggestionBuilderWithCredentialFromSavedNetworkWithBssid(
+                                    .createSuggestionBuilderWithCredentialFromSavedNetwork(
                                     testNetwork);
                     if (restrictedNetworkCapabilities.contains(NET_CAPABILITY_OEM_PAID)) {
                         suggestionBuilder.setOemPaid(true);

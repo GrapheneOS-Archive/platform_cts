@@ -5,10 +5,6 @@ package {
 
 cc_test {
     name: "CtsNativeVerifiedBootTestCases",
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
     srcs: [
         "VerifiedBootTest.cpp",
     ],

@@ -45,12 +45,33 @@ public class Checkers {
     }
 
     @Test
+    public void checkLandscapeOrientationSupported() {
+        PackageManager pm = InstrumentationRegistry.getContext().getPackageManager();
+        assertThat(pm.hasSystemFeature(PackageManager.FEATURE_SCREEN_LANDSCAPE)).isTrue();
+    }
+
+    @Test
+    public void checkPortraitOrientationSupported() {
+        PackageManager pm = InstrumentationRegistry.getContext().getPackageManager();
+        assertThat(pm.hasSystemFeature(PackageManager.FEATURE_SCREEN_PORTRAIT)).isTrue();
+    }
+
+    @Test
     public void checkVibratorPrimitivesTickAndClickAreSupported() {
         Vibrator v = InstrumentationRegistry.getContext().getSystemService(Vibrator.class);
         assertThat(
                         v.areAllPrimitivesSupported(
                                 VibrationEffect.Composition.PRIMITIVE_TICK,
                                 VibrationEffect.Composition.PRIMITIVE_CLICK))
+                .isTrue();
+    }
+
+    @Test
+    public void checkVibratorPredefinedEffectClickSupported() {
+        Vibrator v = InstrumentationRegistry.getContext().getSystemService(Vibrator.class);
+        assertThat(
+                v.areAllEffectsSupported(
+                        VibrationEffect.EFFECT_CLICK) == Vibrator.VIBRATION_EFFECT_SUPPORT_YES)
                 .isTrue();
     }
 

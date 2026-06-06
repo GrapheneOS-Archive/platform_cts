@@ -12,46 +12,70 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "5.7/H-1-2"
+group: GROUP_MEDIA
 name: "Media Drm Security Level Hardware Secure All"
+abbreviated_spec: "SECURITY_LEVEL_HW_SECURE_ALL; various min capabilities"
+specification:
+  "MUST support `MediaDrm.SECURITY_LEVEL_HW_SECURE_ALL` with the below content decryption capabilities.\n"
+  "\n"
+  "<table>\n"
+  "<tbody>\n"
+  "  <tr>\n"
+  "    <td><strong>Minimum Sample size</strong></td>\n"
+  "    <td><strong>4 MiB</strong></td>\n"
+  "  </tr>\n"
+  "  <tr>\n"
+  "    <td><strong>Minimum Number of Subsamples - H264 or HEVC</strong></td>\n"
+  "    <td><strong>32</strong></td>\n"
+  "  </tr>\n"
+  "  <tr>\n"
+  "    <td><strong>Minimum Number of Subsamples - VP9</strong></td>\n"
+  "    <td><strong>9</strong></td>\n"
+  "  </tr>\n"
+  "  <tr>\n"
+  "    <td><strong>Minimum Number of Subsamples - AV1</strong></td>\n"
+  "    <td><strong>288</strong></td>\n"
+  "  </tr>\n"
+  "  <tr>\n"
+  "    <td><strong>Minimum subsample buffer size</strong></td>\n"
+  "    <td><strong>1 MiB</strong></td>\n"
+  "  </tr>\n"
+  "  <tr>\n"
+  "    <td><strong>Minimum Generic crypto buffer size</strong></td>\n"
+  "    <td><strong>500 KiB</strong></td>\n"
+  "  </tr>\n"
+  "  <tr>\n"
+  "    <td><strong>Minimum Number of concurrent sessions</strong></td>\n"
+  "    <td><strong>30</strong></td>\n"
+  "  </tr>\n"
+  "  <tr>\n"
+  "    <td><strong>Minimum Total Number of Keys (all sessions)</strong></td>\n"
+  "    <td><strong>80</strong></td>\n"
+  "  </tr>\n"
+  "  <tr>\n"
+  "    <td><strong>Minimum Total Number of DRM Keys (all sessions)</strong></td>\n"
+  "    <td><strong>6</strong></td>\n"
+  "  </tr>\n"
+  "  <tr>\n"
+  "    <td><strong>Message Size</strong></td>\n"
+  "    <td><strong>16 KiB</strong></td>\n"
+  "  </tr>\n"
+  "  <tr>\n"
+  "    <td><strong>Decrypted Frames per Second</strong></td>\n"
+  "    <td><strong>60 fps</strong></td>\n"
+  "  </tr>\n"
+  "</tbody>\n"
+  "</table>"
 description: "Hardware-backed trusted execution environment"
-test_configs: {
-  key: ""
-  value: {
-    description: "Default test config"
-    proto_field_number: 49
-  }
-}
-measurements: {
-  key: "number_crypto_hw_secure_all_support"
-  value: {
-    description: "Number of crypto hw secure all supported."
-    measurement_type: MEASUREMENT_TYPE_INT
-    comparison: COMPARISON_GREATER_THAN_OR_EQUAL
-    proto_field_number: 3
-  }
-}
 specs {
   key: 33
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_13
-    specification:
-      "MUST support MediaDrm.SECURITY_LEVEL_HW_SECURE_ALL with the below "
-      "content decryption capabilities.\n"
-      "Minimum Sample size        4 MiB\n"
-      "Minimum Number of Subsamples - H264 or HEVC        32\n"
-      "Minimum Number of Subsamples - VP9        9\n"
-      "Minimum Number of Subsamples - AV1        288\n"
-      "Minimum subsample buffer size        1 MiB\n"
-      "Minimum Generic crypto buffer size        500 KiB\n"
-      "Minimum Number of concurrent sessions        30\n"
-      "Minimum Number of keys per session        20\n"
-      "Minimum Total Number of Keys (all sessions)        80\n"
-      "Minimum Total Number of DRM Keys (all sessions)        6\n"
-      "Message Size        16 KiB\n"
-      "Decrypted Frames per Second        60 fps"
+    mpc: MEDIA_PERFORMANCE_CLASS_33
     required_values {
       key: "number_crypto_hw_secure_all_support"
       value {
@@ -63,8 +87,7 @@ specs {
 specs {
   key: 34
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_14
-    specification: "same"
+    mpc: MEDIA_PERFORMANCE_CLASS_34
     required_values {
       key: "number_crypto_hw_secure_all_support"
       value {
@@ -76,8 +99,7 @@ specs {
 specs {
   key: 35
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification: "same"
+    mpc: MEDIA_PERFORMANCE_CLASS_35
     required_values {
       key: "number_crypto_hw_secure_all_support"
       value {
@@ -89,13 +111,28 @@ specs {
 specs {
   key: 37
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification: "same"
+    mpc: MEDIA_PERFORMANCE_CLASS_37
     required_values {
       key: "number_crypto_hw_secure_all_support"
       value {
         int_value: 1
       }
     }
+  }
+}
+measurements {
+  key: "number_crypto_hw_secure_all_support"
+  value {
+    description: "Number of crypto hw secure all supported."
+    measurement_type: MEASUREMENT_TYPE_INT
+    comparison: COMPARISON_GREATER_THAN_OR_EQUAL
+    proto_field_number: 3
+  }
+}
+test_configs {
+  key: ""
+  value {
+    description: "Default test config"
+    proto_field_number: 49
   }
 }

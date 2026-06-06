@@ -28,6 +28,7 @@ android_test {
     test_suites: [
         "cts",
         "general-tests",
+        "dts",
     ],
 }
 
@@ -44,6 +45,7 @@ android_test {
         "general-tests",
         "mcts-media",
         "mts-media",
+        "dts",
     ],
 }
 
@@ -58,10 +60,12 @@ java_defaults {
     srcs: ["src/**/*.java"],
     static_libs: [
         "ctstestrunner-axt",
+        "androidx.media3.media3-extractor",
+        "androidx.media3.media3-test-utils",
         "androidx.test.ext.junit",
         "cts-media-common",
         "exoplayer-cts_media-test_assets",
-        "exoplayer-cts_media-test_utils",
+        "media_mainline_flags_java_lib",
     ],
     libs: [
         "android.test.base.stubs.test",

@@ -30,6 +30,10 @@ java_library {
         "cts-verifier-framework",
         "CtsCameraUtils",
     ],
+    static_libs: [
+        "mediapc-precondition-constants",
+        "mediapc-auto-constants",
+    ],
     plugins: ["auto_value_plugin"],
 }
 
@@ -40,6 +44,7 @@ android_test {
         "compatibility-device-util-axt",
         "MediaPerformanceClassCommon",
         "mediapc-auto-constants",
+        "mediapc-precondition-constants",
         "mediapc-requirements",
     ],
     platform_apis: true,
@@ -51,6 +56,22 @@ android_test {
         "general-tests",
     ],
     min_sdk_version: "30",
+}
+
+genrule {
+    name: "mediapc-precondition-constants-gen",
+    srcs: ["src/android/mediapc/cts/common/PreconditionConstants.java.tmpl"],
+    tools: ["genreqsrc"],
+    tool_files: [":mpc_requirements_binarypb"],
+    cmd: "cat $(in) | $(location genreqsrc) -f $(location :mpc_requirements_binarypb) > $(out) ",
+    out: ["android/mediapc/cts/common/PreconditionConstants.java"],
+}
+
+java_library {
+    name: "mediapc-precondition-constants",
+    srcs: [
+        ":mediapc-precondition-constants-gen",
+    ],
 }
 
 genrule {
@@ -66,6 +87,9 @@ java_library {
     name: "mediapc-auto-constants",
     srcs: [
         ":mediapc-auto-constants-gen",
+    ],
+    static_libs: [
+        "guava",
     ],
 }
 

@@ -17,7 +17,7 @@
 package src.android.provider.cts.media.modern;
 
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.FAV_API_EXCEPTION;
-import static src.android.provider.cts.media.modern.MediaStoreTestUtils.FAV_API_URI;
+import static src.android.provider.cts.media.modern.MediaStoreTestUtils.FAV_API_URIS;
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.FAV_API_VALUE;
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.IS_CALL_SUCCESSFUL;
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.MEDIASTORE_GET_DB_ROW_COUNT_ARG_TRASHED;
@@ -33,6 +33,8 @@ import static src.android.provider.cts.media.modern.MediaStoreTestUtils.MEDIASTO
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.MEDIASTORE_MARK_FILE_AS_TRASHED_EXCEPTION;
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.MEDIASTORE_MARK_FILE_AS_TRASHED_VALUE;
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.MEDIASTORE_MARK_MEDIA_AS_FAV_API_CALL;
+import static src.android.provider.cts.media.modern.MediaStoreTestUtils.MEDIASTORE_QUERY_DELETED_FILES_CALL;
+import static src.android.provider.cts.media.modern.MediaStoreTestUtils.MEDIASTORE_QUERY_DELETED_FILES_VALUE;
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.MEDIA_PROVIDER_INTENT_EXCEPTION;
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.QUERY_TYPE;
 
@@ -44,7 +46,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
 
-import java.util.Collections;
+import java.util.ArrayList;
 
 public class ModernMediaProviderTestHelper extends Activity {
 
@@ -72,6 +74,10 @@ public class ModernMediaProviderTestHelper extends Activity {
                     returnIntent = restoreFileFromTrash(queryType);
                     break;
                 }
+                case MEDIASTORE_QUERY_DELETED_FILES_CALL: {
+                    returnIntent = callQueryDeletedFiles(queryType);
+                    break;
+                }
                 case "null":
                 default:
                     throw new IllegalStateException(
@@ -82,16 +88,43 @@ public class ModernMediaProviderTestHelper extends Activity {
             returnIntent.putExtra(MEDIA_PROVIDER_INTENT_EXCEPTION, ex);
         }
         sendBroadcast(returnIntent);
+        // Finish the activity to ensure it terminates and is not
+        // incorrectly reused in subsequent tests on some devices.
+        finish();
+    }
+
+    private Intent callQueryDeletedFiles(String queryType) {
+        final Intent intent = new Intent(queryType);
+        try (Cursor c =
+                MediaStore.queryDeletedFiles(
+                        getContentResolver(), /* queryArgs= */ null, /* signal= */ null)) {
+            if (c != null) {
+                long[] ids = new long[c.getCount()];
+                int i = 0;
+                int idColumnIndex =
+                        c.getColumnIndexOrThrow(MediaStore.DeletedFiles.DeletedFilesColumns._ID);
+                while (c.moveToNext()) {
+                    ids[i++] = c.getLong(idColumnIndex);
+                }
+                intent.putExtra(MEDIASTORE_QUERY_DELETED_FILES_VALUE, ids);
+                intent.putExtra(IS_CALL_SUCCESSFUL, true);
+            } else {
+                intent.putExtra(IS_CALL_SUCCESSFUL, false);
+            }
+        } catch (Exception ex) {
+            intent.putExtra(IS_CALL_SUCCESSFUL, false);
+            intent.putExtra(MEDIA_PROVIDER_INTENT_EXCEPTION, ex);
+        }
+        return intent;
     }
 
     private Intent callMarkAsFavFromMediaStore(String queryType) {
         final Intent intent = new Intent(queryType);
-        final Uri uri = getIntent().getParcelableExtra(FAV_API_URI);
+        final ArrayList<Uri> uris = getIntent().getParcelableArrayListExtra(FAV_API_URIS);
         final boolean value = getIntent().getBooleanExtra(FAV_API_VALUE, true);
 
         try {
-            MediaStore.markIsFavoriteStatus(getContentResolver(), Collections.singletonList(uri),
-                    value);
+            MediaStore.markIsFavoriteStatus(getContentResolver(), uris, value);
             intent.putExtra(IS_CALL_SUCCESSFUL, true);
         } catch (Exception ex) {
             intent.putExtra(IS_CALL_SUCCESSFUL, false);

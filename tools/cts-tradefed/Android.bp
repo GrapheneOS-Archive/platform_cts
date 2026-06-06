@@ -34,7 +34,43 @@ tradefed_binary_host {
     wrapper: "etc/cts-tradefed",
     short_name: "CTS",
     full_name: "Compatibility Test Suite",
-    version: "16.1_r1",
+    version: "17.1_r1",
     static_libs: ["cts-tradefed-harness"],
     required: ["compatibility-host-util"],
+}
+
+compatibility_test_suite_package {
+    name: "cts",
+    tradefed: "cts-tradefed",
+    dynamic_config: "DynamicConfig.xml",
+    readme: "README",
+    tools: [
+        "ats_console_deploy",
+        "ats_olc_server_local_mode_deploy",
+    ],
+    build_test_list: true,
+    build_metadata: true,
+    phony_deps: [
+        "cts-verifier",
+        "cts_platform_releases_check",
+    ] + select(release_flag("RELEASE_PLATFORM_VERSION_CODENAME"), {
+        "REL": [],
+        default: ["cts_platform_version_check"],
+    }),
+}
+
+compatibility_test_suite_package {
+    name: "cts-sdv",
+    tradefed: "cts-tradefed",
+    dynamic_config: "DynamicConfig.xml",
+    readme: "README",
+    build_test_list: true,
+    build_metadata: true,
+}
+
+phony_rule {
+    name: "cts_v2",
+    phony_deps: [
+        "cts",
+    ],
 }

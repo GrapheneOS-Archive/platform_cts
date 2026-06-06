@@ -70,7 +70,6 @@
   <option name="compatibility:include-filter" value="CtsProviderTestCases"/>
   <option name="compatibility:include-filter" value="CtsAppSearchHostTestCases"/>
   <option name="compatibility:include-filter" value="CtsPerfettoTestCases"/>
-  <option name="compatibility:include-filter" value="CtsAdServicesDebuggableDeviceTestCases"/>
   <option name="compatibility:include-filter" value="CtsWindowManagerBackgroundActivityTestCases"/>
   <option name="compatibility:include-filter" value="CtsSimpleperfTestCases"/>
   <option name="compatibility:include-filter" value="CtsAppExitTestCases"/>
@@ -134,8 +133,6 @@
   <option name="compatibility:include-filter" value="CtsSharedLibsApiSignatureTestCases"/>
   <option name="compatibility:include-filter" value="CtsAdminTestCases"/>
   <option name="compatibility:include-filter" value="CtsPackageManagerParsingHostTestCases"/>
-  <option name="compatibility:include-filter" value="CtsInstalledLoadingProgressHostTests"/>
-  <option name="compatibility:include-filter" value="CtsSandboxedTopicsManagerTests"/>
   <option name="compatibility:include-filter" value="CtsLegacyNotification30TestCases"/>
   <option name="compatibility:include-filter" value="CtsPackageInstallAppOpDeniedTestCases"/>
   <option name="compatibility:include-filter" value="CtsCalendarProviderTestCases"/>
@@ -418,7 +415,6 @@
   <option name="compatibility:include-filter" value="CtsContentProviderTestsWithoutVisibility"/>
   <option name="compatibility:include-filter" value="CtsNetSecPolicyUsesCleartextTrafficUnspecifiedTestCases"/>
   <option name="compatibility:include-filter" value="CtsRebootReadinessTestCases"/>
-  <option name="compatibility:include-filter" value="CtsHealthConnectHostSideDeviceTestCases"/>
   <option name="compatibility:include-filter" value="CtsGrammaticalInflectionTestCases"/>
   <option name="compatibility:include-filter" value="CtsAppFgsTestCases"/>
   <option name="compatibility:include-filter" value="CtsContentProviderTestsWithVisibility"/>
@@ -463,12 +459,10 @@
   <option name="compatibility:include-filter" value="CtsHibernationTestCases"/>
   <option name="compatibility:include-filter" value="CtsTextClassifierTestCases"/>
   <option name="compatibility:include-filter" value="CtsSharesheetTestCases"/>
-  <option name="compatibility:include-filter" value="CtsSandboxedFledgeManagerTests"/>
   <option name="compatibility:include-filter" value="CtsUiAutomationTestCases"/>
   <option name="compatibility:include-filter" value="CtsProtoTestCases"/>
   <option name="compatibility:include-filter" value="CtsAppSetIdEndToEndTest"/>
   <option name="compatibility:include-filter" value="CtsSettingsTestCases"/>
-  <option name="compatibility:include-filter" value="CtsAdServicesPermissionsNoPermEndToEndTests"/>
   <option name="compatibility:include-filter" value="CtsNetSecConfigPrePCleartextTrafficTestCases"/>
   <option name="compatibility:include-filter" value="CtsInstantAppTests"/>
   <option name="compatibility:include-filter" value="ResourceObserverNativeTest"/>
@@ -485,14 +479,13 @@
   <option name="compatibility:include-filter" value="CtsFgsBootCompletedTestCases"/>
   <option name="compatibility:include-filter" value="CtsFgsTimeoutTestCases"/>
   <option name="compatibility:include-filter" value="CtsHealthFitnessDeviceTestCasesRateLimiter"/>
+  <option name="compatibility:include-filter" value="CtsWebkitMultiuserTestCases"/>
 
     <!--Exclude Filters -->
   <option name="compatibility:exclude-filter" value="CtsAccessibilityServiceTestCases android.accessibilityservice.cts.AccessibilityDisplayProxyTest#testGetFocus_proxySetsInputFocus_proxyGetsInputFocus"/>
   <option name="compatibility:exclude-filter" value="CtsAccessibilityServiceTestCases android.accessibilityservice.cts.TouchExplorerTest#testSecondFingerDoubleTapNotTouchExploring_performsClick"/>
   <option name="compatibility:exclude-filter" value="CtsAccessibilityServiceTestCases android.accessibilityservice.cts.TouchExplorerTest#testSecondFingerDoubleTapTouchExploring_performsClick"/>
   <option name="compatibility:exclude-filter" value="CtsActivityRecognitionTestCases android.activityrecognition.cts.RenouncedPermissionsTest#testActivityRecognitionAttributionTagBlaming"/>
-  <option name="compatibility:exclude-filter" value="CtsAdServicesDebuggableDeviceTestCases android.adservices.debuggablects.FledgeCtsDebuggableTest#testFledgeAuctionSelectionFlow_overall_Success"/>
-  <option name="compatibility:exclude-filter" value="CtsAdServicesDebuggableDeviceTestCases android.adservices.debuggablects.GetAdSelectionDataShellCommandCtsTest#testRunSeller_withCustomAudiencesAndSignals_happyPath"/>
   <option name="compatibility:exclude-filter" value="CtsAlarmManagerTestCases android.alarmmanager.cts.AppStandbyTests#testFrequentQuota"/>
   <option name="compatibility:exclude-filter" value="CtsAlarmManagerTestCases android.alarmmanager.cts.AppStandbyTests#testNeverQuota"/>
   <option name="compatibility:exclude-filter" value="CtsAlarmManagerTestCases android.alarmmanager.cts.AppStandbyTests#testRareQuota"/>
@@ -661,7 +654,6 @@
   <option name="compatibility:exclude-filter" value="CtsContactsProviderTestCases android.provider.cts.contacts.ContactsContract_SettingsTest#testSetDefaultAccount_returnedByGetDefaultAccount"/>
   <option name="compatibility:exclude-filter" value="CtsContactsProviderTestCases android.provider.cts.contacts.ContactsContract_SimContactTest#testAddSimAccount_returnedByGetSimAccounts"/>
   <option name="compatibility:exclude-filter" value="CtsDevicePolicyManagerTestCases com.android.cts.devicepolicy.DeviceOwnerTest#testBluetoothRestriction"/>
-  <option name="compatibility:exclude-filter" value="CtsDevicePolicyManagerTestCases com.android.cts.devicepolicy.DeviceOwnerTest#testCreateAndManageUser_LeaveAllSystemApps"/>
   <option name="compatibility:exclude-filter" value="CtsDevicePolicyManagerTestCases com.android.cts.devicepolicy.DeviceOwnerTest#testCreateAndManageUser_RemoveRestrictionSet"/>
   <option name="compatibility:exclude-filter" value="CtsDevicePolicyManagerTestCases com.android.cts.devicepolicy.DeviceOwnerTest#testDevicePolicySafetyCheckerIntegration_unsafeStateException"/>
   <option name="compatibility:exclude-filter" value="CtsDevicePolicyManagerTestCases com.android.cts.devicepolicy.DeviceOwnerTest#testUserAddedOrRemovedBroadcasts"/>
@@ -932,7 +924,6 @@
   <option name="compatibility:exclude-filter" value="CtsHibernationTestCases android.hibernation.cts.AutoRevokeTest#testPermissionEventCleanupService_scrubsEvents"/>
   <option name="compatibility:exclude-filter" value="CtsHibernationTestCases android.hibernation.cts.AutoRevokeTest#testUnusedApp_getsPermissionRevoked"/>
   <option name="compatibility:exclude-filter" value="CtsHibernationTestCases android.hibernation.cts.AutoRevokeTest#testUnusedApp_uninstallApp"/>
-  <option name="compatibility:exclude-filter" value="CtsHostsideWebViewTests com.android.cts.webkit.WebViewHostSideMultipleProfileTest#testSecondaryUser"/>
   <option name="compatibility:exclude-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.KeyboardVisibilityControlTest#testImeState_Visible_EditorDialogLostFocusAfterUnlocked"/>
   <option name="compatibility:exclude-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.NavigationBarColorTest#testDimmingWindow"/>
   <option name="compatibility:exclude-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.NavigationBarColorTest#testLightNavigationBar"/>
@@ -1189,6 +1180,7 @@
   <option name="compatibility:exclude-filter" value="CtsAttributionSourceTestCases android.attributionsource.cts.RenouncedPermissionsTest#testCannotRequestRenouncePermissions"/>
   <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases android.devicepolicy.cts.PreferentialNetworkServiceTest#setPreferentialNetworkServiceEnabled_disableService_noIssueRequest[IncludeRunOnSystemDeviceOwnerUser]"/>
   <option name="compatibility:exclude-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.ImeInsetsControllerTest#testChangeSizeWhileControlling"/>
+  <option name="compatibility:exclude-filter" value="CtsWebkitMultiuserTestCases android.webkitmultiuser.cts.MultipleProfileTest#testSecondaryUser"/>
   //Args with regular expressions
   <option name="compatibility:exclude-filter" value="CtsSecurityHostTestCases android.security.cts.SELinuxNeverallowRulesTest#testNeverallowRules.*"/>
   <option name="compatibility:module-arg" value="CtsDeqpTestCases:exclude-filter:dEQP-EGL.*" />

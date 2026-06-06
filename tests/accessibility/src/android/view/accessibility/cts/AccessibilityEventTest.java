@@ -27,10 +27,10 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import android.accessibility.cts.common.AccessibilityDumpOnFailureRule;
-import android.accessibility.cts.common.InstrumentedAccessibilityServiceTestRule;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
 import android.content.Context;
+import android.graphics.Typeface;
 import android.os.Message;
 import android.os.Parcel;
 import android.os.SystemClock;
@@ -67,6 +67,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeoutException;
+import java.util.stream.Collectors;
 
 /** Class for testing {@link AccessibilityEvent}. */
 // TODO(b/263942937) Re-enable @Presubmit
@@ -89,10 +90,6 @@ public class AccessibilityEventTest {
             new ActivityScenarioRule<>(DummyActivity.class);
     private final AccessibilityDumpOnFailureRule mDumpOnFailureRule =
             new AccessibilityDumpOnFailureRule();
-    private InstrumentedAccessibilityServiceTestRule<SpeakingAccessibilityService>
-            mInstrumentedAccessibilityServiceRule =
-                    new InstrumentedAccessibilityServiceTestRule<>(
-                            SpeakingAccessibilityService.class, false);
 
     private final CheckFlagsRule mCheckFlagsRule =
             DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -100,7 +97,6 @@ public class AccessibilityEventTest {
     @Rule
     public final RuleChain mRuleChain =
             RuleChain.outerRule(mActivityRule)
-                    .around(mInstrumentedAccessibilityServiceRule)
                     .around(mDumpOnFailureRule)
                     .around(mCheckFlagsRule);
 
@@ -114,7 +110,6 @@ public class AccessibilityEventTest {
                 .onActivity(
                         activity ->
                                 mPackageName = activity.getApplicationContext().getPackageName());
-        mInstrumentedAccessibilityServiceRule.enableService();
         sUiAutomation.executeAndWaitForEvent(
                 () -> {
                     try {
@@ -128,6 +123,8 @@ public class AccessibilityEventTest {
                                             mParentView = new EventReportingLinearLayout(activity);
                                             mChildView = new View(activity);
                                             mTextView = new TextView(activity);
+                                            mTextView.setTypeface(
+                                                    Typeface.create("roboto", Typeface.NORMAL));
                                             grandparent.addView(mParentView);
                                             mParentView.addView(mChildView);
                                             mParentView.addView(mTextView);
@@ -312,7 +309,6 @@ public class AccessibilityEventTest {
     @ApiTest(apis = {
             "android.view.accessibility.AccessibilityEvent#CONTENT_CHANGE_TYPE_CHECKED"
     })
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_TRI_STATE_CHECKED)
     public void testContentChangeTypeCheckedEvent() throws Throwable {
         final AccessibilityEvent awaitedEvent = sUiAutomation.executeAndWaitForEvent(
                 () -> {
@@ -372,6 +368,285 @@ public class AccessibilityEventTest {
                         DEFAULT_TIMEOUT_MS);
         assertThat(awaitedEvent.getContentChangeTypes())
                 .isEqualTo(AccessibilityEvent.CONTENT_CHANGE_TYPE_SORT_DIRECTION);
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.accessibility.AccessibilityEvent#setTextChangeTypes",
+                "android.view.accessibility.AccessibilityEvent#getTextChangeTypes",
+                "android.view.accessibility.AccessibilityEvent#TEXT_CHANGE_TYPE_UNDEFINED"
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_A11Y_TEXT_CHANGE_TYPES_API)
+    public void testTextChangeTypeUndefinedEvent() throws Throwable {
+        final AccessibilityEvent awaitedEvent =
+                sUiAutomation.executeAndWaitForEvent(
+                        () -> {
+                            AccessibilityEvent event =
+                                    new AccessibilityEvent(
+                                            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED);
+                            mChildView.sendAccessibilityEventUnchecked(event);
+                        },
+                        event -> event.getEventType() == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
+                        DEFAULT_TIMEOUT_MS);
+        assertThat(awaitedEvent.getTextChangeTypes())
+                .isEqualTo(AccessibilityEvent.TEXT_CHANGE_TYPE_UNDEFINED);
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.accessibility.AccessibilityEvent#setTextChangeTypes",
+                "android.view.accessibility.AccessibilityEvent#getTextChangeTypes",
+                "android.view.accessibility.AccessibilityEvent#TEXT_CHANGE_TYPE_IN_COMPOSITION"
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_A11Y_TEXT_CHANGE_TYPES_API)
+    public void testTextChangeTypeInCompositionEvent() throws Throwable {
+        final AccessibilityEvent awaitedEvent =
+                sUiAutomation.executeAndWaitForEvent(
+                        () -> {
+                            AccessibilityEvent event =
+                                    new AccessibilityEvent(
+                                            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED);
+                            event.setTextChangeTypes(
+                                    AccessibilityEvent.TEXT_CHANGE_TYPE_IN_COMPOSITION);
+                            mChildView.sendAccessibilityEventUnchecked(event);
+                        },
+                        event -> event.getEventType() == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
+                        DEFAULT_TIMEOUT_MS);
+        assertThat(awaitedEvent.getTextChangeTypes())
+                .isEqualTo(AccessibilityEvent.TEXT_CHANGE_TYPE_IN_COMPOSITION);
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.accessibility.AccessibilityEvent#setTextChangeTypes",
+                "android.view.accessibility.AccessibilityEvent#getTextChangeTypes",
+                "android.view.accessibility.AccessibilityEvent#TEXT_CHANGE_TYPE_COMMITTED_BY_IME"
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_A11Y_TEXT_CHANGE_TYPES_API)
+    public void testTextChangeTypeCommittedByIMEEvent() throws Throwable {
+        final AccessibilityEvent awaitedEvent =
+                sUiAutomation.executeAndWaitForEvent(
+                        () -> {
+                            AccessibilityEvent event =
+                                    new AccessibilityEvent(
+                                            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED);
+                            event.setTextChangeTypes(
+                                    AccessibilityEvent.TEXT_CHANGE_TYPE_COMMITTED_BY_IME);
+                            mChildView.sendAccessibilityEventUnchecked(event);
+                        },
+                        event -> event.getEventType() == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
+                        DEFAULT_TIMEOUT_MS);
+        assertThat(awaitedEvent.getTextChangeTypes())
+                .isEqualTo(AccessibilityEvent.TEXT_CHANGE_TYPE_COMMITTED_BY_IME);
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.accessibility.AccessibilityEvent#setTextChangeTypes",
+                "android.view.accessibility.AccessibilityEvent#getTextChangeTypes",
+                "android.view.accessibility.AccessibilityEvent"
+                        + "#TEXT_CHANGE_TYPE_CONVERSION_SUGGESTION_SELECTED_BY_IME"
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_A11Y_TEXT_CHANGE_TYPES_API)
+    public void testTextChangeTypeConversionSuggestionSelectedByIMEEvent() throws Throwable {
+        final int textChangeType =
+                AccessibilityEvent.TEXT_CHANGE_TYPE_CONVERSION_SUGGESTION_SELECTED_BY_IME;
+        final AccessibilityEvent awaitedEvent =
+                sUiAutomation.executeAndWaitForEvent(
+                        () -> {
+                            AccessibilityEvent event =
+                                    new AccessibilityEvent(
+                                            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED);
+                            event.setTextChangeTypes(textChangeType);
+                            mChildView.sendAccessibilityEventUnchecked(event);
+                        },
+                        event -> event.getEventType() == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
+                        DEFAULT_TIMEOUT_MS);
+        assertThat(awaitedEvent.getTextChangeTypes()).isEqualTo(textChangeType);
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.accessibility.AccessibilityEvent#setTextChangeTypes",
+                "android.view.accessibility.AccessibilityEvent#getTextChangeTypes",
+                "android.view.accessibility.AccessibilityEvent#TEXT_CHANGE_TYPE_IN_COMPOSITION",
+                "android.view.accessibility.AccessibilityEvent"
+                        + "#TEXT_CHANGE_TYPE_CONVERSION_SUGGESTION_SELECTED_BY_IME"
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_A11Y_TEXT_CHANGE_TYPES_API)
+    public void testTextChangeMultipleTypesEvent() throws Throwable {
+        final int textChangeTypes =
+                AccessibilityEvent.TEXT_CHANGE_TYPE_IN_COMPOSITION
+                        | AccessibilityEvent.TEXT_CHANGE_TYPE_CONVERSION_SUGGESTION_SELECTED_BY_IME;
+        final AccessibilityEvent awaitedEvent =
+                sUiAutomation.executeAndWaitForEvent(
+                        () -> {
+                            AccessibilityEvent event =
+                                    new AccessibilityEvent(
+                                            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED);
+                            event.setTextChangeTypes(textChangeTypes);
+                            mChildView.sendAccessibilityEventUnchecked(event);
+                        },
+                        event -> event.getEventType() == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
+                        DEFAULT_TIMEOUT_MS);
+        assertThat(awaitedEvent.getTextChangeTypes()).isEqualTo(textChangeTypes);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_RESTRICT_VIEWGROUP_ACCESSIBILITY_EVENT_POPULATION)
+    public void testViewGroupDispatchAccessibilityEvent_childPopulatesByDefault() throws Throwable {
+        final CassowaryView childView = new CassowaryView(mParentView.getContext());
+        sInstrumentation.runOnMainSync(
+                () -> {
+                    childView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+                    mParentView.addView(childView, 0);
+                });
+        sUiAutomation.waitForIdle(IDLE_TIMEOUT_MS, DEFAULT_TIMEOUT_MS);
+
+        sendEventFromParentAndAssertOnChildPresence(/* shouldBePresent= */ true);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_RESTRICT_VIEWGROUP_ACCESSIBILITY_EVENT_POPULATION)
+    public void testViewGroupDispatchAccessibilityEvent_childIsImportantForA11yNo_doesNotPopulate()
+            throws Throwable {
+        final CassowaryView childView = new CassowaryView(mParentView.getContext());
+        sInstrumentation.runOnMainSync(
+                () -> {
+                    childView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                    mParentView.addView(childView, 0);
+                });
+        sUiAutomation.waitForIdle(IDLE_TIMEOUT_MS, DEFAULT_TIMEOUT_MS);
+
+        sendEventFromParentAndAssertOnChildPresence(/* shouldBePresent= */ false);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_RESTRICT_VIEWGROUP_ACCESSIBILITY_EVENT_POPULATION)
+    public void testViewGroupDispatchAccessibilityEvent_childIsA11yDataSensitive_doesNotPopulate()
+            throws Throwable {
+        final CassowaryView childView = new CassowaryView(mParentView.getContext());
+        sInstrumentation.runOnMainSync(
+                () -> {
+                    childView.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES);
+                    mParentView.addView(childView, 0);
+                });
+        sUiAutomation.waitForIdle(IDLE_TIMEOUT_MS, DEFAULT_TIMEOUT_MS);
+
+        sendEventFromParentAndAssertOnChildPresence(/* shouldBePresent= */ false);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_RESTRICT_VIEWGROUP_ACCESSIBILITY_EVENT_POPULATION)
+    public void testViewGroupDispatchAccessibilityEvent_intermediateViewGroupNotImportant_childPopulated()
+            throws Throwable {
+        final LinearLayout intermediateGroup = new LinearLayout(mParentView.getContext());
+        final CassowaryView childView = new CassowaryView(mParentView.getContext());
+        final String intermediateDescription = "Intermediate Group Description";
+
+        sInstrumentation.runOnMainSync(
+                () -> {
+                    intermediateGroup.setImportantForAccessibility(
+                            View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                    // Add a content description to the intermediate group to ensure it's skipped
+                    intermediateGroup.setContentDescription(intermediateDescription);
+
+                    childView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+
+                    intermediateGroup.addView(childView);
+                    mParentView.addView(intermediateGroup, 0);
+                });
+        sUiAutomation.waitForIdle(IDLE_TIMEOUT_MS, DEFAULT_TIMEOUT_MS);
+
+        // Child should be present
+        AccessibilityEvent event =
+                sendEventFromParentAndAssertOnChildPresence(/* shouldBePresent= */ true);
+
+        // Intermediate group should NOT be present in the text
+        List<String> eventText =
+                event.getText().stream().map(CharSequence::toString).collect(Collectors.toList());
+        assertThat(eventText).doesNotContain(intermediateDescription);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_RESTRICT_VIEWGROUP_ACCESSIBILITY_EVENT_POPULATION)
+    public void testViewGroupDispatchAccessibilityEvent_intermediateViewGroupSensitive_childPopulated()
+            throws Throwable {
+        final LinearLayout intermediateGroup = new LinearLayout(mParentView.getContext());
+        final CassowaryView childView = new CassowaryView(mParentView.getContext());
+        final String intermediateDescription = "Intermediate Group Description";
+
+        sInstrumentation.runOnMainSync(
+                () -> {
+                    intermediateGroup.setAccessibilityDataSensitive(
+                            View.ACCESSIBILITY_DATA_SENSITIVE_YES);
+                    // Add a content description to the intermediate group to ensure it's skipped
+                    intermediateGroup.setContentDescription(intermediateDescription);
+
+                    childView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+                    childView.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_NO);
+
+                    intermediateGroup.addView(childView);
+                    mParentView.addView(intermediateGroup, 0);
+                });
+        sUiAutomation.waitForIdle(IDLE_TIMEOUT_MS, DEFAULT_TIMEOUT_MS);
+
+        // Child should be present
+        AccessibilityEvent event =
+                sendEventFromParentAndAssertOnChildPresence(/* shouldBePresent= */ true);
+
+        // Intermediate group should NOT be present in the text
+        List<String> eventText =
+                event.getText().stream().map(CharSequence::toString).collect(Collectors.toList());
+        assertThat(eventText).doesNotContain(intermediateDescription);
+    }
+
+    /**
+     * @return the received AccessibilityEvent if {@code shouldBePresent} is true, null otherwise.
+     */
+    private AccessibilityEvent sendEventFromParentAndAssertOnChildPresence(boolean shouldBePresent)
+            throws TimeoutException {
+        final Runnable sendFocusEventAction =
+                () ->
+                        sInstrumentation.runOnMainSync(
+                                () ->
+                                        mParentView.sendAccessibilityEvent(
+                                                AccessibilityEvent
+                                                        .TYPE_VIEW_ACCESSIBILITY_FOCUSED));
+
+        final UiAutomation.AccessibilityEventFilter childDescriptionFilter =
+                event ->
+                        event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED
+                                && event.getText().stream()
+                                        .anyMatch(
+                                                s ->
+                                                        s.toString()
+                                                                .contains(
+                                                                        CassowaryView.DESCRIPTION));
+
+        if (shouldBePresent) {
+            // Assert that an event with the child's description is received.
+            AccessibilityEvent event =
+                    sUiAutomation.executeAndWaitForEvent(
+                            sendFocusEventAction, childDescriptionFilter, DEFAULT_TIMEOUT_MS);
+            assertThat(event).isNotNull();
+            return event;
+        } else {
+            // Assert that an event with the child's description is NOT received (times out).
+            assertThrows(
+                    TimeoutException.class,
+                    () ->
+                            sUiAutomation.executeAndWaitForEvent(
+                                    sendFocusEventAction,
+                                    childDescriptionFilter,
+                                    DEFAULT_TIMEOUT_MS));
+            return null;
+        }
     }
 
     @Test
@@ -449,6 +724,39 @@ public class AccessibilityEventTest {
         }
     }
     ;
+
+    /*
+     * A very pro-Cassowary view, at least in terms of how it represents itself throughout the
+     * dispatch of AccessibilityEvents.
+     */
+    private static class CassowaryView extends View {
+        static final String DESCRIPTION = "Cassowary";
+
+        CassowaryView(Context context) {
+            super(context);
+            setContentDescription("contentDescription " + DESCRIPTION);
+            setStateDescription("stateDescription " + DESCRIPTION);
+            setSupplementalDescription("supplementalDescription " + DESCRIPTION);
+        }
+
+        @Override
+        public void onInitializeAccessibilityEvent(AccessibilityEvent event) {
+            super.onInitializeAccessibilityEvent(event);
+            event.getText().add("onInitializeAccessibilityEvent " + DESCRIPTION);
+        }
+
+        @Override
+        public void onPopulateAccessibilityEvent(AccessibilityEvent event) {
+            super.onPopulateAccessibilityEvent(event);
+            event.getText().add("onPopulateAccessibilityEvent " + DESCRIPTION);
+        }
+
+        @Override
+        public boolean dispatchPopulateAccessibilityEvent(AccessibilityEvent event) {
+            event.getText().add("dispatchPopulateAccessibilityEvent " + DESCRIPTION);
+            return super.dispatchPopulateAccessibilityEvent(event);
+        }
+    }
 
     private abstract class AccessibilityEventFilter
             implements UiAutomation.AccessibilityEventFilter {

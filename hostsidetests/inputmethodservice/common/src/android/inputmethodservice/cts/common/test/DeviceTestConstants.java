@@ -37,8 +37,6 @@ public final class DeviceTestConstants {
     private static final String SERVICE_TEST =
             "android.inputmethodservice.cts.devicetest.InputMethodServiceDeviceTest";
 
-    public static final TestInfo TEST_CREATE_IME1 =
-            new TestInfo(PACKAGE, SERVICE_TEST, "testCreateIme1");
     public static final TestInfo TEST_SWITCH_NEXT_INPUT =
             new TestInfo(PACKAGE, SERVICE_TEST, "testSwitchToNextInputMethod");
     public static final TestInfo TEST_SWITCH_PREVIOUS_INPUT =
@@ -62,63 +60,4 @@ public final class DeviceTestConstants {
             new TestInfo(PACKAGE, SHELL_TEST, "testShellCommandDump");
     public static final TestInfo TEST_SHELL_COMMAND_HELP =
             new TestInfo(PACKAGE, SHELL_TEST, "testShellCommandHelp");
-
-    /**
-     * Device test class: InputMethodManagerDeviceTest.
-     */
-    private static final String MANAGER_TEST =
-            "android.inputmethodservice.cts.devicetest.InputMethodManagerDeviceTest";
-
-    public static final TestInfo TEST_IME1_IN_INPUT_METHOD_LIST =
-            new TestInfo(PACKAGE, MANAGER_TEST, "testIme1InInputMethodList");
-    public static final TestInfo TEST_IME1_NOT_IN_INPUT_METHOD_LIST =
-            new TestInfo(PACKAGE, MANAGER_TEST, "testIme1NotInInputMethodList");
-    public static final TestInfo TEST_IME1_IN_ENABLED_INPUT_METHOD_LIST =
-            new TestInfo(PACKAGE, MANAGER_TEST, "testIme1InEnabledInputMethodList");
-    public static final TestInfo TEST_IME1_NOT_IN_ENABLED_INPUT_METHOD_LIST =
-            new TestInfo(PACKAGE, MANAGER_TEST, "testIme1NotInEnabledInputMethodList");
-
-    public static final TestInfo TEST_IME1_IN_CURRENT_INPUT_METHOD_INFO =
-            new TestInfo(PACKAGE, MANAGER_TEST, "testIme1InCurrentInputMethodInfo");
-    public static final TestInfo TEST_IME1_NOT_CURRENT_INPUT_METHOD_INFO =
-            new TestInfo(PACKAGE, MANAGER_TEST, "testIme1NotCurrentInputMethodInfo");
-    public static final TestInfo TEST_IME2_IN_CURRENT_INPUT_METHOD_INFO =
-            new TestInfo(PACKAGE, MANAGER_TEST, "testIme2InCurrentInputMethodInfo");
-    public static final TestInfo TEST_IME2_NOT_CURRENT_INPUT_METHOD_INFO =
-            new TestInfo(PACKAGE, MANAGER_TEST, "testIme2NotCurrentInputMethodInfo");
-
-    public static final TestInfo TEST_IS_STYLUS_HANDWRITING_AVAILABLE_FOR_PROFILE_USER =
-            new TestInfo(PACKAGE, MANAGER_TEST, "testIsStylusHandwritingAvailableForProfile");
-
-    public static final TestInfo TEST_IME2_IN_INPUT_METHOD_LIST =
-            new TestInfo(PACKAGE, MANAGER_TEST, "testIme2InInputMethodList");
-    public static final TestInfo TEST_IME2_NOT_IN_INPUT_METHOD_LIST =
-            new TestInfo(PACKAGE, MANAGER_TEST, "testIme2NotInInputMethodList");
-    public static final TestInfo TEST_IME2_IN_ENABLED_INPUT_METHOD_LIST =
-            new TestInfo(PACKAGE, MANAGER_TEST, "testIme2InEnabledInputMethodList");
-    public static final TestInfo TEST_IME2_NOT_IN_ENABLED_INPUT_METHOD_LIST =
-            new TestInfo(PACKAGE, MANAGER_TEST, "testIme2NotInEnabledInputMethodList");
-
-    public static final TestInfo TEST_IME1_IMPLICITLY_ENABLED_SUBTYPE_EXISTS =
-            new TestInfo(PACKAGE, MANAGER_TEST, "testIme1ImplicitlyEnabledSubtypeExists");
-    public static final TestInfo TEST_IME1_IMPLICITLY_ENABLED_SUBTYPE_NOT_EXIST =
-            new TestInfo(PACKAGE, MANAGER_TEST, "testIme1ImplicitlyEnabledSubtypeNotExist");
-
-    /**
-     * Device test class: MultiUserDeviceTest.
-     */
-    private static final String MULTI_USER_TEST =
-            "android.inputmethodservice.cts.devicetest.MultiUserDeviceTest";
-
-    public static final TestInfo TEST_CONNECTING_TO_THE_SAME_USER_IME =
-            new TestInfo(PACKAGE, MULTI_USER_TEST, "testConnectingToTheSameUserIme");
-
-    /**
-     * Device test class: NoOpTest.
-     */
-    private static final String NO_OP_TEST =
-            "android.inputmethodservice.cts.devicetest.NoOpDeviceTest";
-
-    public static final TestInfo TEST_WAIT_15SEC =
-            new TestInfo(PACKAGE, NO_OP_TEST, "testWait15Sec");
 }

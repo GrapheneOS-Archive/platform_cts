@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2025 The Android Open Source Project
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="android.nativeservice.test">
+    <uses-sdk android:minSdkVersion="37" android:targetSdkVersion="37" />
+    <application
+        android:zygotePreloadNativeLib="libctssamplepreloadedlibrary.so"
+        android:zygotePreloadNativeFunc="markPreloaded">
+        <uses-library android:name="android.test.runner" />
+        <service android:name=".NativeService"
+            android:exported="false"
+            android:process=":NTS_native_process"
+            android:nativeService="true"
+            android:isolatedProcess="true">
+          <property android:name="android.app.PROPERTY_NATIVE_SERVICE_LIBRARY_NAME"
+                     android:value="libctssamplenativeservice.so" />
+          <property android:name="android.app.PROPERTY_NATIVE_SERVICE_FUNCTION_NAME"
+                     android:value="native_service_createService" />
+        </service>
+
+        <service android:name=".NativeAppZygoteService"
+            android:exported="false"
+            android:process=":NTS_native_process"
+            android:nativeService="true"
+            android:isolatedProcess="true"
+            android:useAppZygote="true">
+          <property android:name="android.app.PROPERTY_NATIVE_SERVICE_LIBRARY_NAME"
+                     android:value="libctssamplenativeservice.so" />
+          <property android:name="android.app.PROPERTY_NATIVE_SERVICE_FUNCTION_NAME"
+                     android:value="native_service_createService" />
+        </service>
+
+        <service android:name=".NativeAppZygoteService2"
+            android:exported="false"
+            android:process=":NTS_native_process"
+            android:nativeService="true"
+            android:isolatedProcess="true"
+            android:useAppZygote="true">
+          <property android:name="android.app.PROPERTY_NATIVE_SERVICE_LIBRARY_NAME"
+                     android:value="libctssamplenativeservice.so" />
+          <property android:name="android.app.PROPERTY_NATIVE_SERVICE_FUNCTION_NAME"
+                     android:value="native_service_createService" />
+        </service>
+
+        <!-- We declare a managed service using App Zygote here to test if the service with Native
+             App Zygote work in a mixed setup, where native services and managed services are both
+             in the same app. -->
+        <service android:name=".ManagedAppZygoteService"
+            android:isolatedProcess="true"
+            android:useAppZygote="true">
+        </service>
+    </application>
+
+    <instrumentation
+        android:name="androidx.test.runner.AndroidJUnitRunner"
+        android:targetPackage="android.nativeservice.test"
+        android:label="Integration tests for native services" />
+
+</manifest>

@@ -19,7 +19,7 @@ package android.telephonyprovider.cts;
 import static android.telephony.cts.util.DefaultSmsAppHelper.assumeMessaging;
 import static android.telephony.cts.util.DefaultSmsAppHelper.assumeTelephony;
 
-import static androidx.test.InstrumentationRegistry.getInstrumentation;
+import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -34,6 +34,9 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Telephony;
 import android.provider.Telephony.Mms.Draft;
 import android.provider.Telephony.Mms.Inbox;
@@ -46,9 +49,12 @@ import android.util.Log;
 
 import androidx.test.filters.SmallTest;
 
+import com.android.internal.telephony.flags.Flags;
+
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
+import org.junit.Rule;
 import org.junit.Test;
 
 import javax.annotation.Nullable;
@@ -56,6 +62,9 @@ import javax.annotation.Nullable;
 @SmallTest
 public class MmsTest {
     private static final String TAG = "MmsTest";
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static final String[] MMS_ADDRESSES = new String[]{"+1223", "+43234234"};
     private static final String MMS_SUBJECT_ONE = "MMS Subject CTS One";
@@ -112,6 +121,173 @@ public class MmsTest {
         cursor.moveToNext();
         String actualSubject = cursor.getString(cursor.getColumnIndex(Telephony.Mms.SUBJECT));
         assertThat(actualSubject).isEqualTo(expectedSubject);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void testMmsInsert_withRestrictedBitSetToTrue_verifyRestrictedBitIsSet() {
+        Uri uri = insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ true);
+
+        Cursor cursor = mContentResolver.query(uri, null, null, null);
+
+        cursor.moveToNext();
+        String restrictedBit = cursor.getString(cursor.getColumnIndex(
+                Telephony.ReadRestriction.RESTRICTED));
+        assertThat(restrictedBit).isEqualTo("1");
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void testMmsInsert_withRestrictedBitSetToFalse_verifyRestrictedBitIsNotSet() {
+        Uri uri = insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ false);
+
+        Cursor cursor = mContentResolver.query(uri, null, null, null);
+
+        cursor.moveToNext();
+        String restrictedBit = cursor.getString(cursor.getColumnIndex(
+                Telephony.ReadRestriction.RESTRICTED));
+        assertThat(restrictedBit).isEqualTo("0");
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void testMmsInsert_withRestictionBitNotSet_verifyRestrictedBitIsNotSet() {
+        Uri uri = insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT);
+
+        Cursor cursor = mContentResolver.query(uri, null, null, null);
+
+        cursor.moveToNext();
+        String restrictedBit = cursor.getString(cursor.getColumnIndex(
+                Telephony.ReadRestriction.RESTRICTED));
+        assertThat(restrictedBit).isEqualTo("0");
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void queryMms_withRestictionBitNotSet_readRestritionColumnIsHidden() {
+        Uri uri = insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT);
+
+        Cursor cursor = mContentResolver.query(uri, null, null, null);
+
+        cursor.moveToNext();
+
+        assertThat(cursor.getColumnIndex(Telephony.ReadRestriction.READ_RESTRICTION_COLUMN_NAME))
+                .isEqualTo(-1);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void updateUnRestrictedMms_toRestricted_failsWithUnsupportedOperation() {
+        Uri uri = insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ false);
+        ContentValues values = new ContentValues();
+        values.put(Telephony.ReadRestriction.RESTRICTED, true);
+
+        assertThrows(UnsupportedOperationException.class, () -> mContentResolver.update(
+                uri, values, null, null));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void updateRestrictedMms_toUnRestricted_updatesTheRestrictedBit() {
+        Uri uri = insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ true);
+
+        ContentValues values = new ContentValues();
+        values.put(Telephony.ReadRestriction.RESTRICTED, false);
+        mContentResolver.update(uri, values, null, null);
+
+        Cursor cursor = mContentResolver.query(uri, null, null, null);
+        cursor.moveToNext();
+        String restrictedBit = cursor.getString(cursor.getColumnIndex(
+                Telephony.ReadRestriction.RESTRICTED));
+        assertThat(restrictedBit).isEqualTo("0");
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void updateRestrictedMms_toUnRestricted_moreThanOneRowAtOnce_throwsException() {
+        insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ true);
+        insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ true);
+
+        ContentValues values = new ContentValues();
+        values.put(Telephony.ReadRestriction.RESTRICTED, false);
+
+        assertThrows(UnsupportedOperationException.class,
+               () -> mContentResolver.update(Telephony.Mms.CONTENT_URI, values, null, null));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void insertMms_withReadRestriction_throwsException() {
+        final ContentValues mmsValues = new ContentValues();
+        mmsValues.put(Telephony.Mms.TEXT_ONLY, 1);
+        mmsValues.put(Telephony.Mms.MESSAGE_TYPE, Sms.MESSAGE_TYPE_SENT);
+        mmsValues.put(Telephony.Mms.SUBJECT, "subject");
+        mmsValues.put(Telephony.ReadRestriction.READ_RESTRICTION_COLUMN_NAME, "0");
+
+        assertThrows(UnsupportedOperationException.class,
+            () -> mContentResolver.insert(Telephony.Mms.CONTENT_URI, mmsValues));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void queryMms_byRestrictedColumn_returnsMatchingResults() throws Exception {
+        // Grant the AppOp to the test app so it can query restricted messages
+        // even if it is not the default SMS app.
+        getInstrumentation()
+                .getUiAutomation()
+                .executeShellCommand(
+                        "appops set "
+                                + getInstrumentation().getContext().getPackageName()
+                                + " android:read_restricted_messages allow");
+
+        insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ false);
+        insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ false);
+        insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ true);
+
+        try {
+            Cursor restrictedMmsCursor =
+                    mContentResolver.query(
+                            Telephony.Mms.CONTENT_URI,
+                            null,
+                            Telephony.ReadRestriction.RESTRICTED + "=1",
+                            null,
+                            null);
+            Cursor unRestrictedMmsCursor =
+                    mContentResolver.query(
+                            Telephony.Mms.CONTENT_URI,
+                            null,
+                            Telephony.ReadRestriction.RESTRICTED + "=0",
+                            null,
+                            null);
+
+            assertThat(restrictedMmsCursor.getCount()).isEqualTo(1);
+            assertThat(unRestrictedMmsCursor.getCount()).isEqualTo(2);
+        } finally {
+            // Cleanup: Reset the AppOp after the test
+            getInstrumentation()
+                    .getUiAutomation()
+                    .executeShellCommand(
+                            "appops set "
+                                    + getInstrumentation().getContext().getPackageName()
+                                    + " android:read_restricted_messages default");
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void selectionWithReadRestriction_throwsException() {
+        Uri uri = insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ false);
+
+        String selection = "read_restriction=?";
+        String[] selectionArgs = new String[]{"0"};
+
+        assertThrows(IllegalArgumentException.class, () ->
+                mContentResolver.query(uri, null, selection, selectionArgs, null));
+        assertThrows(IllegalArgumentException.class, () ->
+                mContentResolver.update(uri, new ContentValues(), selection,
+                selectionArgs));
+        assertThrows(IllegalArgumentException.class, () ->
+                mContentResolver.delete(uri, selection, selectionArgs));
     }
 
     @Test
@@ -422,6 +598,16 @@ public class MmsTest {
         assertThat(mmsUri).isNotNull();
     }
 
+    private Uri insertIntoMmsTable(String subject, int messageType, boolean isRestricted) {
+        final ContentValues mmsValues = new ContentValues();
+        mmsValues.put(Telephony.Mms.TEXT_ONLY, 1);
+        mmsValues.put(Telephony.Mms.MESSAGE_TYPE, messageType);
+        mmsValues.put(Telephony.Mms.SUBJECT, subject);
+        mmsValues.put(Telephony.ReadRestriction.RESTRICTED, isRestricted ? "1" : "0");
+        final Uri mmsUri = mContentResolver.insert(Telephony.Mms.CONTENT_URI, mmsValues);
+        return mmsUri;
+    }
+
     private Uri insertIntoMmsTable(String subject, int messageType) {
         final ContentValues mmsValues = new ContentValues();
         mmsValues.put(Telephony.Mms.TEXT_ONLY, 1);
@@ -628,6 +814,45 @@ public class MmsTest {
         Log.d(TAG, "testSubqueryNotAllowed: test end");
     }
 
+    @Test
+    public void testMmsInsert_withoutSubId_succeeds() {
+        Uri uri =
+                insertTestMms(
+                        "testMmsInsert_withoutSubId_succeeds", PduHeaders.MESSAGE_TYPE_SEND_REQ);
+        assertThat(uri).isNotNull();
+
+        Cursor cursor = mContentResolver.query(uri, null, null, null);
+        assertThat(cursor.getCount()).isEqualTo(1);
+        cursor.moveToNext();
+        int subId = cursor.getInt(cursor.getColumnIndex(Telephony.Mms.SUBSCRIPTION_ID));
+        Log.d(TAG, "testMmsInsert_withoutSubId_succeeds: subId=" + subId);
+    }
+
+    @Test
+    public void testMmsInsert_withAddressWithoutThreadId_autoCreatesThread() {
+        Uri uri = Telephony.Mms.CONTENT_URI;
+        ContentValues values = new ContentValues();
+        values.put(
+                Telephony.Mms.SUBJECT,
+                "testMmsInsert_withAddressWithoutThreadId_autoCreatesThread");
+        values.put(Telephony.Mms.MESSAGE_TYPE, PduHeaders.MESSAGE_TYPE_SEND_REQ);
+        values.put(Telephony.CanonicalAddressesColumns.ADDRESS, "123456789");
+
+        Uri insertedUri = mContentResolver.insert(uri, values);
+        assertThat(insertedUri).isNotNull();
+
+        Cursor cursor = mContentResolver.query(insertedUri, null, null, null);
+        assertThat(cursor.getCount()).isEqualTo(1);
+        cursor.moveToNext();
+        long threadId = cursor.getLong(cursor.getColumnIndex(Telephony.Mms.THREAD_ID));
+        assertThat(threadId).isGreaterThan(0L);
+
+        long expectedThreadId =
+                Telephony.Threads.getOrCreateThreadId(
+                        getInstrumentation().getContext(), "123456789");
+        assertThat(threadId).isEqualTo(expectedThreadId);
+    }
+
     protected static void waitFor(long timeoutMillis) {
         Object delayTimeout = new Object();
         synchronized (delayTimeout) {
@@ -640,4 +865,3 @@ public class MmsTest {
         }
     }
 }
-

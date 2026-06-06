@@ -16,14 +16,18 @@
 
 package android.mediav2.cts;
 
+import static android.mediav2.common.cts.CodecDecoderTestBase.getRequestedExtractorType;
 import static android.mediav2.common.cts.CodecTestBase.MEDIA_CODEC_LIST_ALL;
 import static android.mediav2.common.cts.CodecTestBase.PER_TEST_TIMEOUT_SMALL_TEST_MS;
 import static android.mediav2.cts.NativeAMediaCodecInfoTest.SPECIAL_CODEC;
 
 import android.media.MediaCodecInfo;
-import android.media.MediaExtractor;
 import android.media.MediaFormat;
 import android.mediav2.common.cts.EncoderConfigParams;
+import android.mediav2.common.cts.IMediaExtractorInterface;
+import android.mediav2.common.cts.MediaExtractorProvider;
+import android.mediav2.common.cts.MediaExtractorProvider.ExtractorType;
+import android.os.Build;
 import android.util.Log;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -31,6 +35,7 @@ import androidx.test.filters.SdkSuppress;
 import androidx.test.filters.SmallTest;
 
 import com.android.compatibility.common.util.ApiTest;
+import com.android.compatibility.common.util.FrameworkSpecificTest;
 import com.android.compatibility.common.util.Preconditions;
 
 import org.junit.Assert;
@@ -52,8 +57,9 @@ import java.util.stream.Stream;
  * check if the information advertised is ok. If the component is actually capable of supporting the
  * advertised information is beyond the scope of the test.
  */
-@SdkSuppress(minSdkVersion = 36)
+@SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
 @SmallTest
+@FrameworkSpecificTest
 @RunWith(AndroidJUnit4.class)
 public class NativeAMediaCodecStoreTest {
     private static final String LOG_TAG = NativeAMediaCodecStoreTest.class.getSimpleName();
@@ -146,10 +152,12 @@ public class NativeAMediaCodecStoreTest {
     @Test(timeout = PER_TEST_TIMEOUT_SMALL_TEST_MS)
     public void testGetNextCodecForFormat() throws IOException {
         ArrayList<MediaFormat> formats = new ArrayList<>();
+        ExtractorType type = getRequestedExtractorType();
         try (Stream<Path> paths = Files.walk(Paths.get(MEDIA_DIR))) {
             paths.forEach(path -> {
                 if (Files.isRegularFile(path)) {
-                    MediaExtractor extractor = new MediaExtractor();
+                    IMediaExtractorInterface extractor =
+                            MediaExtractorProvider.createMediaExtractor(type);
                     try {
                         extractor.setDataSource(path.toString());
                         for (int i = 0; i < extractor.getTrackCount(); i++) {

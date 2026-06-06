@@ -24,7 +24,6 @@ android_test_helper_app {
     sdk_version: "test_current",
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
     srcs: ["src/**/*.java"],
@@ -34,5 +33,7 @@ android_test_helper_app {
         "cts-helpers-core",
         "cts-helpers-interfaces",
         "androidx.test.uiautomator_uiautomator",
+        "android.print.flags-aconfig-java",
+        "printspooler_aconfig_flags_java_lib",
     ],
 }

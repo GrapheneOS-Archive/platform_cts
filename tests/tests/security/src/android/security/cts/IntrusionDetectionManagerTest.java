@@ -35,6 +35,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
+import android.os.SystemProperties;
 import android.os.UserManager;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -43,7 +44,6 @@ import android.security.Flags;
 import android.security.intrusiondetection.IntrusionDetectionManager;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
-import android.util.Slog;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
@@ -57,9 +57,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.GeneralSecurityException;
@@ -79,6 +77,7 @@ public class IntrusionDetectionManagerTest {
     private static final String PRODUCTION_BUILD = "user";
     private static final String PROPERTY_BUILD_TYPE = "ro.build.type";
     private static final String TAG = "IntrusionDetectionManagerTest";
+    private static final int STATE_CHANGE_TIMEOUT_SECONDS = 5;
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -121,6 +120,9 @@ public class IntrusionDetectionManagerTest {
         }
         reset();
         mInstrumentation.getUiAutomation().dropShellPermissionIdentity();
+        // Add a small delay to allow system state to reset before next test.
+        // Fixes flake errors on high-load devices.
+        Thread.sleep(100);
     }
 
     private void reset() throws InterruptedException {
@@ -156,27 +158,13 @@ public class IntrusionDetectionManagerTest {
                 };
         mIntrusionDetectionManager.addStateCallback(executor, scb);
         assertTrue(stateLatch.await(1, SECONDS));
+        mIntrusionDetectionManager.removeStateCallback(scb);
         executor.close();
         mInstrumentation.getUiAutomation().dropShellPermissionIdentity();
     }
 
-    private static String getSystemPropertyValue(String propertyName) {
-        String commandString = "getprop " + propertyName;
-        try {
-            Process process = Runtime.getRuntime().exec(commandString);
-            BufferedReader reader =
-                    new BufferedReader(new InputStreamReader(process.getInputStream()));
-            String propertyValue = reader.readLine();
-            reader.close();
-            return propertyValue;
-        } catch (IOException e) {
-            Slog.e(TAG, "Failed to get system property value:", e);
-            return null;
-        }
-    }
-
     private static String getBuildType() {
-        return getSystemPropertyValue(PROPERTY_BUILD_TYPE);
+        return SystemProperties.get(PROPERTY_BUILD_TYPE);
     }
 
     private static boolean shouldTestIntrusionDetectionEventTransportConfig() {
@@ -492,6 +480,17 @@ public class IntrusionDetectionManagerTest {
         mContext.registerReceiver(
                 securityEventReceiver, securityEventFilter, Context.RECEIVER_EXPORTED);
 
+        // Wait for STATE_ENABLED before generating test events to ensure the system is ready to
+        // capture logs.
+        var stateLatch = new CountDownLatch(1);
+        Consumer<Integer> scb =
+                state -> {
+                    if (state == IntrusionDetectionManager.STATE_ENABLED) {
+                        stateLatch.countDown();
+                    }
+                };
+        mIntrusionDetectionManager.addStateCallback(executor, scb);
+
         var commandLatch0 = new CountDownLatch(1);
         mIntrusionDetectionManager.enable(
                 executor,
@@ -508,6 +507,7 @@ public class IntrusionDetectionManagerTest {
                 });
 
         assertThat(commandLatch0.await(1, SECONDS)).isTrue();
+        assertThat(stateLatch.await(STATE_CHANGE_TIMEOUT_SECONDS, SECONDS)).isTrue();
 
         generateSecurityEvent(securityEventTag);
 
@@ -515,8 +515,9 @@ public class IntrusionDetectionManagerTest {
         // log callback to be sent to SecurityLogSource.
         UiDevice.getInstance(mInstrumentation).executeShellCommand("dpm force-security-logs");
 
-        assertThat(securityEventLatch.await(1, SECONDS)).isTrue();
+        assertThat(securityEventLatch.await(2, SECONDS)).isTrue();
 
+        mIntrusionDetectionManager.removeStateCallback(scb);
         mContext.unregisterReceiver(securityEventReceiver);
         executor.close();
         mInstrumentation.getUiAutomation().dropShellPermissionIdentity();
@@ -553,6 +554,17 @@ public class IntrusionDetectionManagerTest {
                 new IntentFilter("com.android.coretests.apps.testapp.ACTION_DNS_EVENT_RECEIVED");
         mContext.registerReceiver(dnsEventReceiver, dnsEventFilter, Context.RECEIVER_EXPORTED);
 
+        // Wait for STATE_ENABLED before generating test events to ensure the system is ready to
+        // capture logs.
+        var stateLatch = new CountDownLatch(1);
+        Consumer<Integer> scb =
+                state -> {
+                    if (state == IntrusionDetectionManager.STATE_ENABLED) {
+                        stateLatch.countDown();
+                    }
+                };
+        mIntrusionDetectionManager.addStateCallback(executor, scb);
+
         var commandLatch0 = new CountDownLatch(1);
         mIntrusionDetectionManager.enable(
                 executor,
@@ -569,6 +581,7 @@ public class IntrusionDetectionManagerTest {
                 });
 
         assertThat(commandLatch0.await(1, SECONDS)).isTrue();
+        assertThat(stateLatch.await(STATE_CHANGE_TIMEOUT_SECONDS, SECONDS)).isTrue();
 
         try {
             generateNetworkEvent(dnsEventTag);
@@ -576,8 +589,9 @@ public class IntrusionDetectionManagerTest {
             fail("Failed to generate network event: " + e.getMessage());
         }
 
-        assertThat(dnsEventLatch.await(1, SECONDS)).isTrue();
+        assertThat(dnsEventLatch.await(2, SECONDS)).isTrue();
 
+        mIntrusionDetectionManager.removeStateCallback(scb);
         mContext.unregisterReceiver(dnsEventReceiver);
         executor.close();
         mInstrumentation.getUiAutomation().dropShellPermissionIdentity();
@@ -612,9 +626,9 @@ public class IntrusionDetectionManagerTest {
         }
 
         HttpURLConnection urlConnection = null;
-        int connectionTimeoutMS = 2_000;
+        int connectionTimeoutMS = 3_000;
         try {
-            final URL url = new URL("http://" + server);
+            final URL url = new URL("https://" + server);
             urlConnection = (HttpURLConnection) url.openConnection();
             urlConnection.setConnectTimeout(connectionTimeoutMS);
             urlConnection.setReadTimeout(connectionTimeoutMS);

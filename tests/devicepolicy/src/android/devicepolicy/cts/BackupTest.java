@@ -39,23 +39,28 @@ import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnFinancedDeviceOwnerUser;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnProfileOwnerPrimaryUser;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnProfileOwnerProfileWithNoDeviceOwner;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSingleDeviceOwnerUser;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSystemDeviceOwnerUser;
+import com.android.bedstead.enterprise.policies.Backup;
+import com.android.bedstead.enterprise.policies.BackupAppliesToParent;
+import com.android.bedstead.enterprise.policies.SecurityLoggingDelegation;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.EnumTestParameter;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireFeature;
-import com.android.bedstead.harrier.policies.Backup;
-import com.android.bedstead.harrier.policies.BackupAppliesToParent;
-import com.android.bedstead.harrier.policies.SecurityLoggingDelegation;
 import com.android.bedstead.nene.TestApis;
-import com.android.bedstead.nene.exceptions.NeneException;
-import com.android.bedstead.nene.users.UserReference;
 import com.android.bedstead.nene.utils.Poll;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
+import com.android.bedstead.enterprise.annotations.EnsureBackupNotActive;
 import com.android.compatibility.common.util.ApiTest;
 
 import org.junit.ClassRule;
 import org.junit.Rule;
+import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.concurrent.TimeUnit;
@@ -85,9 +90,17 @@ public final class BackupTest {
                 dpc(sDeviceState).componentName())).isFalse();
     }
 
-    @PolicyAppliesTest(policy = Backup.class)
     @Postsubmit(reason = "new test")
     @EnsureHasPermission(BACKUP)
+    @IncludeRunOnSystemDeviceOwnerUser
+    @IncludeRunOnSingleDeviceOwnerUser
+    @IncludeRunOnProfileOwnerProfileWithNoDeviceOwner
+    @IncludeRunOnProfileOwnerPrimaryUser
+    @IncludeRunOnFinancedDeviceOwnerUser
+    @Test
+    // This test cannot currently be run as a PolicyAppliesTest, because it fails the
+    // IncludeRunOnUnaffiliatedProfileOwnerAdditionalUser, because setting the device owner globally
+    // disables the backup service in this specific case.
     public void setBackupServiceEnabled_true_setsBackupServiceEnabled() {
         assumeFalse("Logic is special cased on headless system user",
                 TestApis.users().instrumented().type()
@@ -137,6 +150,7 @@ public final class BackupTest {
     @PolicyDoesNotApplyTest(policy = BackupAppliesToParent.class)
     @Postsubmit(reason = "new test")
     @EnsureHasPermission(BACKUP)
+    @EnsureBackupNotActive
     public void setBackupServiceEnabled_doesNotApply_doesNotSetBackupServiceEnabled() {
         try {
             dpc(sDeviceState).devicePolicyManager().setBackupServiceEnabled(

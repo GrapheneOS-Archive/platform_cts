@@ -54,18 +54,19 @@ import static android.telephony.mockmodem.MockNetworkService.LATCH_TRIGGER_EMERG
 import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN_CHT;
 
 import static junit.framework.Assert.assertNotNull;
-import static junit.framework.Assert.assertTrue;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
-import android.annotation.NonNull;
-import android.annotation.Nullable;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.PersistableBundle;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.telecom.Call;
 import android.telecom.PhoneAccount;
 import android.telecom.TelecomManager;
@@ -81,6 +82,7 @@ import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyCallback;
 import android.telephony.TelephonyManager;
 import android.telephony.cts.InCallServiceStateValidator;
+import android.telephony.cts.ServiceStateRadioStateListener;
 import android.telephony.cts.util.TelephonyUtils;
 import android.telephony.emergency.EmergencyNumber;
 import android.telephony.ims.ImsManager;
@@ -95,15 +97,19 @@ import android.text.TextUtils;
 import android.util.Log;
 import android.util.SparseArray;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.ShellIdentityUtils;
+import com.android.internal.telephony.flags.Flags;
 
 import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -119,6 +125,12 @@ public class EmergencyCallDomainSelectionTestOnMockModem extends ImsCallingBase 
 
     private static final String LOG_TAG = "CtsEmergencyCallDomainSelectionTestOnMockModem";
     private static final boolean VDBG = false;
+    private static final long BITMASK_2G =
+            TelephonyManager.NETWORK_TYPE_BITMASK_GSM
+                    | TelephonyManager.NETWORK_TYPE_BITMASK_GPRS
+                    | TelephonyManager.NETWORK_TYPE_BITMASK_EDGE
+                    | TelephonyManager.NETWORK_TYPE_BITMASK_CDMA
+                    | TelephonyManager.NETWORK_TYPE_BITMASK_1xRTT;
 
     private static final String TEST_DOMAIN_SELECTION_PROPERTY =
             "persist.radio.test_domain_selection";
@@ -152,6 +164,10 @@ public class EmergencyCallDomainSelectionTestOnMockModem extends ImsCallingBase 
 
     private static boolean sVoLteEnabled = false;
 
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule =
+            DeviceFlagsValueProvider.createCheckFlagsRule();
+
     static {
         initializeLatches();
     }
@@ -183,7 +199,11 @@ public class EmergencyCallDomainSelectionTestOnMockModem extends ImsCallingBase 
         MockModemManager.enforceMockModemDeveloperSetting();
         sMockModemManager = new MockModemManager();
         assertNotNull(sMockModemManager);
-        assertTrue(sMockModemManager.connectMockModemService(MOCK_SIM_PROFILE_ID_TWN_CHT));
+        assertTrue(
+                "Failed to connect to MockModemService",
+                sMockModemManager.connectMockModemService());
+        assertTrue("Failed to insert SIM card",
+                sMockModemManager.insertSimCard(sTestSlot, MOCK_SIM_PROFILE_ID_TWN_CHT));
 
         TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
 
@@ -203,7 +223,9 @@ public class EmergencyCallDomainSelectionTestOnMockModem extends ImsCallingBase 
             sTestSub = sub;
         }
 
-        assertTrue(sMockModemManager.changeNetworkService(sTestSlot, 310260, true));
+        assertTrue(
+                "Failed to change network service",
+                sMockModemManager.changeNetworkService(sTestSlot, 310260, true));
 
         TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
 
@@ -216,8 +238,8 @@ public class EmergencyCallDomainSelectionTestOnMockModem extends ImsCallingBase 
 
         TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
 
-        sMockModemManager.notifyEmergencyNumberList(sTestSlot,
-                new String[] { TEST_EMERGENCY_NUMBER });
+        TelephonyUtils.addTestEmergencyNumber(
+                InstrumentationRegistry.getInstrumentation(), TEST_EMERGENCY_NUMBER);
     }
 
     @AfterClass
@@ -243,20 +265,29 @@ public class EmergencyCallDomainSelectionTestOnMockModem extends ImsCallingBase 
 
         // Rebind all interfaces which is binding to MockModemService to default.
         if (sMockModemManager != null) {
-            assertTrue(sMockModemManager.disconnectMockModemService());
+            sMockModemManager.removeSimCard(sTestSlot);
+            assertTrue(
+                    "Failed to disconnect MockModemService",
+                    sMockModemManager.disconnectMockModemService());
             sMockModemManager = null;
 
             TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
         }
 
         TestUtils.clearSystemDialerOverride(InstrumentationRegistry.getInstrumentation());
+        TelephonyUtils.removeTestEmergencyNumber(
+                InstrumentationRegistry.getInstrumentation(), TEST_EMERGENCY_NUMBER);
     }
 
     @Before
     public void beforeTest() throws Exception {
-        assumeTrue(hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
-        assumeTrue(ImsUtils.shouldTestImsService());
-        assumeTrue(sSupportDomainSelection);
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_CALLING",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_CALLING));
+        assumeTrue(
+                "Device does not have HAL_SERVICE_RADIO and FEATURE_TELEPHONY_IMS",
+                ImsUtils.shouldTestImsService());
+        assumeTrue("Device does not support DOMAIN_SELECTION", sSupportDomainSelection);
 
         if (sMockModemManager != null) {
             unsolBarringInfoChanged(false);
@@ -973,9 +1004,13 @@ public class EmergencyCallDomainSelectionTestOnMockModem extends ImsCallingBase 
 
         placeOutgoingCall(TEST_EMERGENCY_NUMBER);
 
-        assertTrue(waitForNetworkLatchCountdown(LATCH_TRIGGER_EMERGENCY_SCAN));
+        assertTrue(
+                "Timed out waiting for emergency scan trigger",
+                waitForNetworkLatchCountdown(LATCH_TRIGGER_EMERGENCY_SCAN));
         assertEquals(EMERGENCY_MODE_WWAN, sMockModemManager.getEmergencyMode(sTestSlot));
-        assertTrue(waitForNetworkLatchCountdown(LATCH_CANCEL_EMERGENCY_SCAN));
+        assertTrue(
+                "Timed out waiting for emergency scan cancel",
+                waitForNetworkLatchCountdown(LATCH_CANCEL_EMERGENCY_SCAN));
 
         TimeUnit.MILLISECONDS.sleep(WAIT_REQUEST_TIMEOUT_MS);
 
@@ -1004,9 +1039,13 @@ public class EmergencyCallDomainSelectionTestOnMockModem extends ImsCallingBase 
 
         placeOutgoingCall(TEST_EMERGENCY_NUMBER);
 
-        assertTrue(waitForNetworkLatchCountdown(LATCH_TRIGGER_EMERGENCY_SCAN));
+        assertTrue(
+                "Timed out waiting for emergency scan trigger",
+                waitForNetworkLatchCountdown(LATCH_TRIGGER_EMERGENCY_SCAN));
         assertEquals(EMERGENCY_MODE_WWAN, sMockModemManager.getEmergencyMode(sTestSlot));
-        assertTrue(waitForNetworkLatchCountdown(LATCH_CANCEL_EMERGENCY_SCAN));
+        assertTrue(
+                "Timed out waiting for emergency scan cancel",
+                waitForNetworkLatchCountdown(LATCH_CANCEL_EMERGENCY_SCAN));
 
         TimeUnit.MILLISECONDS.sleep(WAIT_REQUEST_TIMEOUT_MS);
 
@@ -1035,7 +1074,9 @@ public class EmergencyCallDomainSelectionTestOnMockModem extends ImsCallingBase 
 
         placeOutgoingCall(TEST_EMERGENCY_NUMBER);
 
-        assertTrue(waitForVoiceLatchCountdown(LATCH_EMERGENCY_DIAL));
+        assertTrue(
+                "Timed out waiting for emergency dial",
+                waitForVoiceLatchCountdown(LATCH_EMERGENCY_DIAL));
 
         sMockModemManager.clearAllCalls(sTestSlot, DisconnectCause.CONGESTION);
         unsolBarringInfoChanged(false, true);
@@ -1043,7 +1084,9 @@ public class EmergencyCallDomainSelectionTestOnMockModem extends ImsCallingBase 
 
         TimeUnit.MILLISECONDS.sleep(WAIT_REQUEST_TIMEOUT_MS);
 
-        assertTrue(sMockModemManager.isEmergencyNetworkScanTriggered(sTestSlot));
+        assertTrue(
+                "Emergency network scan was not triggered",
+                sMockModemManager.isEmergencyNetworkScanTriggered(sTestSlot));
 
         unsolEmergencyNetworkScanResult(EUTRAN);
     }
@@ -1097,21 +1140,214 @@ public class EmergencyCallDomainSelectionTestOnMockModem extends ImsCallingBase 
         placeOutgoingCall(TEST_EMERGENCY_NUMBER);
         TimeUnit.MILLISECONDS.sleep(WAIT_REQUEST_TIMEOUT_MS);
 
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Timed out waiting for call added",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
         Call call = getCall(mCurrentCallId);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Timed out waiting for call dialing",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
-        assertTrue(testCb.waitForOutgoingEmergencyCall(TEST_EMERGENCY_NUMBER));
-        assertTrue(testCb.waitForCallActive());
+        assertTrue(
+                "Failed to verify outgoing emergency call",
+                testCb.waitForOutgoingEmergencyCall(TEST_EMERGENCY_NUMBER));
+        assertTrue("Timed out waiting for active call state", testCb.waitForCallActive());
 
         TestImsCallSessionImpl callSession = sServiceConnector.getCarrierService().getMmTelFeature()
                 .getImsCallsession();
         isCallActive(call, callSession);
 
         call.disconnect();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Timed out waiting for call disconnecting",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(call, callSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Timed out waiting for call removed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        waitForUnboundService();
+
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                telephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
+    }
+
+    /**
+     * Enables the 2G network for emergency calls based on the regional configuration defined in the
+     * 'config_enable_2g_for_emergency_call_countries' list within config_telephony.xml. In cases
+     * where the network is unavailable and the region cannot be determined, the system validates
+     * the 'KEY_ENABLE_2G_FOR_EMERGENCY_CALL' carrier config flag.
+     *
+     * <p>Limitation: The 'config_enable_2g_for_emergency_call_countries' list cannot be modified
+     * during runtime, this specific scenario cannot be verified via CTS.
+     *
+     * <p>Test Coverage: Verification is limited to use cases where the radio is off and
+     * 'KEY_ENABLE_2G_FOR_EMERGENCY_CALL' is enabled; in these cases, the 2G network will be enabled
+     * upon initiating an emergency call.
+     */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_KEY_2G_TOGGLE_EMERGENCY)
+    public void testOutGoingEmergencyCall_radioOff_with2gNetworkDisable() throws Exception {
+        // Setup pre-condition
+        PersistableBundle bundle = getDefaultPersistableBundle();
+        bundle.putBoolean(
+                CarrierConfigManager.KEY_CARRIER_DEFAULT_2G_PROTECTION_ENABLED_BOOL, false);
+        bundle.putBoolean(CarrierConfigManager.KEY_ENABLE_2G_FOR_EMERGENCY_CALL, true);
+        overrideCarrierConfig(bundle);
+
+        TelephonyManager telephonyManager =
+                getContext()
+                        .getSystemService(TelephonyManager.class)
+                        .createForSubscriptionId(sTestSub);
+        long currentlyAllowedNetworkTypes =
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        telephonyManager,
+                        (tm) ->
+                                tm.getAllowedNetworkTypesForReason(
+                                        tm.ALLOWED_NETWORK_TYPES_REASON_ENABLE_2G));
+        boolean network2gEnable = (currentlyAllowedNetworkTypes & BITMASK_2G) != 0;
+        if (network2gEnable) {
+            // Disabling the 2G network
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    telephonyManager,
+                    (tm) ->
+                            tm.setAllowedNetworkTypesForReason(
+                                    tm.ALLOWED_NETWORK_TYPES_REASON_ENABLE_2G,
+                                    currentlyAllowedNetworkTypes & ~BITMASK_2G));
+            Log.i(LOG_TAG, "Disabling 2G network.");
+        }
+
+        if (telephonyManager.getRadioPowerState() == TelephonyManager.RADIO_POWER_ON) {
+            turnRadioOff(TelephonyManager.RADIO_POWER_REASON_USER, telephonyManager);
+        }
+
+        MockEmergencyRegResult regResult =
+                getEmergencyRegResult(
+                        EUTRAN,
+                        REGISTRATION_STATE_HOME,
+                        NetworkRegistrationInfo.DOMAIN_CS | NetworkRegistrationInfo.DOMAIN_PS,
+                        true,
+                        true,
+                        0,
+                        0,
+                        "",
+                        "");
+        sMockModemManager.setEmergencyRegResult(sTestSlot, regResult);
+
+        TestTelephonyCallbackForCallStateChange testCb =
+                new TestTelephonyCallbackForCallStateChange();
+
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                telephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
+
+        bindImsService();
+        mServiceCallBack = new ServiceCallBack();
+        InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+
+        // Place outgoing emergency call
+        placeOutgoingCall(TEST_EMERGENCY_NUMBER);
+        TimeUnit.MILLISECONDS.sleep(WAIT_REQUEST_TIMEOUT_MS);
+
+        assertTrue(
+                "Timed out waiting for call added",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        Call call = getCall(mCurrentCallId);
+        assertTrue(
+                "Timed out waiting for call dialing",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+
+        assertTrue(
+                "Failed to verify outgoing emergency call",
+                testCb.waitForOutgoingEmergencyCall(TEST_EMERGENCY_NUMBER));
+        assertTrue("Timed out waiting for active call state", testCb.waitForCallActive());
+
+        TestImsCallSessionImpl callSession =
+                sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
+        isCallActive(call, callSession);
+
+        call.disconnect();
+        assertTrue(
+                "Timed out waiting for call disconnecting",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        isCallDisconnected(call, callSession);
+        assertTrue(
+                "Timed out waiting for call removed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+
+        // Verifying 2G is enabled after call completed.
+        long updatedAllowedNetworkTypes =
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        telephonyManager,
+                        (tm) ->
+                                tm.getAllowedNetworkTypesForReason(
+                                        tm.ALLOWED_NETWORK_TYPES_REASON_ENABLE_2G));
+        boolean updatedNetwork2gEnable = (updatedAllowedNetworkTypes & BITMASK_2G) != 0;
+
+        assertTrue("2G network needs to be enabled", updatedNetwork2gEnable);
+
+        waitForUnboundService();
+
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                telephonyManager, (tm) -> tm.unregisterTelephonyCallback(testCb));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_IGNORE_INCALL_MMI_FOR_EMERGENCY)
+    public void testOutGoingEmergencyCall_InCallMmiCode() throws Exception {
+        // Setup pre-condition
+        PersistableBundle bundle = getDefaultPersistableBundle();
+        overrideCarrierConfig(bundle);
+
+        MockEmergencyRegResult regResult = getEmergencyRegResult(EUTRAN, REGISTRATION_STATE_HOME,
+                NetworkRegistrationInfo.DOMAIN_CS | NetworkRegistrationInfo.DOMAIN_PS,
+                true, true, 0, 0, "", "");
+        sMockModemManager.setEmergencyRegResult(sTestSlot, regResult);
+
+        TestTelephonyCallbackForCallStateChange testCb =
+                new TestTelephonyCallbackForCallStateChange();
+
+        TelephonyManager telephonyManager = (TelephonyManager) getContext()
+                .getSystemService(Context.TELEPHONY_SERVICE);
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                telephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
+
+        bindImsService();
+        mServiceCallBack = new ServiceCallBack();
+        InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+
+        // Place outgoing emergency call
+        placeOutgoingCall(TEST_EMERGENCY_NUMBER);
+        TimeUnit.MILLISECONDS.sleep(WAIT_REQUEST_TIMEOUT_MS);
+
+        assertTrue(
+                "Timed out waiting for call added",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        Call call = getCall(mCurrentCallId);
+        assertTrue(
+                "Timed out waiting for call dialing",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+
+        assertTrue(
+                "Failed to verify outgoing emergency call",
+                testCb.waitForOutgoingEmergencyCall(TEST_EMERGENCY_NUMBER));
+        assertTrue("Timed out waiting for active call state", testCb.waitForCallActive());
+
+        TestImsCallSessionImpl callSession = sServiceConnector.getCarrierService().getMmTelFeature()
+                .getImsCallsession();
+        isCallActive(call, callSession);
+
+        // Send InCall MMI code and ensure it does not affect the ACTIVE emergency call.
+        placeOutgoingCall(TEST_HANGUP_IN_CALL_MMI_CODE);
+        TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
+        isCallActive(call, callSession);
+
+        call.disconnect();
+        assertTrue(
+                "Timed out waiting for call disconnecting",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        isCallDisconnected(call, callSession);
+        assertTrue(
+                "Timed out waiting for call removed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
 
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
@@ -1191,7 +1427,7 @@ public class EmergencyCallDomainSelectionTestOnMockModem extends ImsCallingBase 
 
     private void verifyCsDialed() throws Exception {
         placeOutgoingCall(TEST_EMERGENCY_NUMBER);
-        assertTrue(isCsDialing());
+        assertTrue("Failed to verify CS dialing", isCsDialing());
     }
 
     private boolean isCsDialing() throws Exception {
@@ -1209,7 +1445,7 @@ public class EmergencyCallDomainSelectionTestOnMockModem extends ImsCallingBase 
     private void verifyPsDialed() throws Exception {
         placeOutgoingCall(TEST_EMERGENCY_NUMBER);
         TimeUnit.MILLISECONDS.sleep(WAIT_REQUEST_TIMEOUT_MS);
-        assertTrue(isPsDialing());
+        assertTrue("Failed to verify PS dialing", isPsDialing());
     }
 
     private boolean isPsDialing() throws Exception {
@@ -1244,7 +1480,9 @@ public class EmergencyCallDomainSelectionTestOnMockModem extends ImsCallingBase 
         if (dial) {
             placeOutgoingCall(TEST_EMERGENCY_NUMBER);
         }
-        assertTrue(waitForNetworkLatchCountdown(LATCH_TRIGGER_EMERGENCY_SCAN));
+        assertTrue(
+                "Timed out waiting for emergency scan trigger",
+                waitForNetworkLatchCountdown(LATCH_TRIGGER_EMERGENCY_SCAN));
 
         int scanType = sMockModemManager.getEmergencyNetworkScanType(sTestSlot);
         int[] accessNetwork = sMockModemManager.getEmergencyNetworkScanAccessNetwork(sTestSlot);
@@ -1288,7 +1526,7 @@ public class EmergencyCallDomainSelectionTestOnMockModem extends ImsCallingBase 
                     false, false, 0, 0, "", "");
             sMockModemManager.unsolEmergencyNetworkScanResult(sTestSlot, regResult);
             boolean isDialing = waitForVoiceLatchCountdown(LATCH_EMERGENCY_DIAL);
-            if (!noAssert) assertTrue(isDialing);
+            if (!noAssert) assertTrue("Failed to verify emergency dial", isDialing);
         }
     }
 
@@ -1305,10 +1543,13 @@ public class EmergencyCallDomainSelectionTestOnMockModem extends ImsCallingBase 
 
     public void bindImsServiceUnregistered() throws Exception  {
         // Connect to the ImsService with the MmTel feature.
-        assertTrue(sServiceConnector.connectCarrierImsService(new ImsFeatureConfiguration.Builder()
-                .addFeature(sTestSlot, ImsFeature.FEATURE_MMTEL)
-                .addFeature(sTestSlot, ImsFeature.FEATURE_EMERGENCY_MMTEL)
-                .build()));
+        assertTrue(
+                "Failed to bind Carrier ImsService",
+                sServiceConnector.connectCarrierImsService(
+                        new ImsFeatureConfiguration.Builder()
+                                .addFeature(sTestSlot, ImsFeature.FEATURE_MMTEL)
+                                .addFeature(sTestSlot, ImsFeature.FEATURE_EMERGENCY_MMTEL)
+                                .build()));
         sIsBound = true;
         // The MmTelFeature is created when the ImsService is bound. If it wasn't created, then the
         // Framework did not call it.
@@ -1452,8 +1693,25 @@ public class EmergencyCallDomainSelectionTestOnMockModem extends ImsCallingBase 
         if (noAssert) {
             sMockModemManager.unsolBarringInfoChanged(sTestSlot, serviceInfos);
         } else {
-            assertTrue(sMockModemManager.unsolBarringInfoChanged(sTestSlot, serviceInfos));
+            assertTrue(
+                    "Failed to update barring info",
+                    sMockModemManager.unsolBarringInfoChanged(sTestSlot, serviceInfos));
         }
+    }
+
+    private void turnRadioOff(int reason, TelephonyManager telephonyManager) {
+        ServiceStateRadioStateListener callback =
+                new ServiceStateRadioStateListener(
+                        telephonyManager.getServiceState(), telephonyManager.getRadioPowerState());
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                telephonyManager, tm -> tm.registerTelephonyCallback(Runnable::run, callback));
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                telephonyManager,
+                tm -> tm.requestRadioPowerOffForReason(reason),
+                android.Manifest.permission.MODIFY_PHONE_STATE);
+        callback.waitForRadioStateIntent(TelephonyManager.RADIO_POWER_OFF);
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                telephonyManager, tm -> tm.unregisterTelephonyCallback(callback));
     }
 
     public boolean waitForNetworkLatchCountdown(int latchIndex) {

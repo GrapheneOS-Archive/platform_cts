@@ -36,9 +36,9 @@ import android.test.AndroidTestCase;
 import android.text.TextUtils;
 import android.util.Log;
 
-import com.android.compatibility.common.util.TestUtils;
-
 import androidx.test.InstrumentationRegistry;
+
+import com.android.compatibility.common.util.TestUtils;
 
 import java.io.BufferedReader;
 import java.io.FileReader;
@@ -151,6 +151,11 @@ public class ContactsContract_Wipe extends AndroidTestCase {
     }
 
     public void testCreationTimestamp() throws Exception {
+        // Wipe the provider first to guarantee the database is created with the current system
+        // clock.
+        // This isolates the test from any system clock manipulations performed by prior CTS tests.
+        wipeContactsProvider();
+
         final long originalTimestamp = getDatabaseCreationTimestamp();
 
         Thread.sleep(1);

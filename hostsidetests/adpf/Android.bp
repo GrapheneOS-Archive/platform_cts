@@ -20,7 +20,10 @@ package {
 java_test_host {
     name: "CtsADPFHostTestCases",
     defaults: ["cts_adpf_defaults"],
-    srcs: ["src/**/*.java"],
+    srcs: [
+        "src/**/*.java",
+        "src/**/*.kt",
+    ],
     // tag this module as a cts test artifact
     test_suites: [
         "cts",
@@ -31,8 +34,17 @@ java_test_host {
         "tradefed",
         "compatibility-host-util",
     ],
+    static_libs: [
+        "GpuProfilingDataUtils",
+        "hamcrest-library",
+        "host-libprotobuf-java-full",
+        "perfetto_config-full",
+        "perfetto_trace-full",
+        "platform-test-annotations-host",
+    ],
     device_common_data: [
         ":CtsADPFHintSessionDeviceApp",
+        ":CtsAdpfFixedPerformanceDeviceApp",
     ],
 }
 

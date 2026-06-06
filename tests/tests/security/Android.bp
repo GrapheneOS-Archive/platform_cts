@@ -28,7 +28,10 @@ android_test {
         "androidx.test.runner",
         "androidx.test.uiautomator_uiautomator",
         "android-common",
+        "android.multiuser.flags-aconfig-java",
         "android.security.flags-aconfig-java",
+        "art-aconfig-rw-flags-java-lib",
+        "am_flags_lib",
         "wifi_aconfig_flags_lib",
         "ctstestserver",
         "ctstestrunner-axt",
@@ -45,7 +48,8 @@ android_test {
         "hamcrest-library",
         "NeneInternal",
         "CameraPermissionTestLib",
-        "Harrier",
+        "bedstead-enterprise",
+        "TestParameterInjector",
     ],
     libs: [
         "android.test.runner.stubs.system",
@@ -69,6 +73,7 @@ android_test {
         "libpcre2",
         "libpackagelistparser",
         "libcve_2019_2213_jni",
+        "libread_only_native_lib_jni",
     ],
     host_required: ["CtsBackupHostTestCases"],
     host_common_data: [":CtsBackupHostTestCases"],
@@ -81,6 +86,11 @@ android_test {
         "aidl/android/security/cts/ICertCheckService.aidl",
         "aidl/android/security/cts/CVE_2021_0327/IBadProvider.aidl",
         "testdata/dynamicpermissiontestattackerapp/src/**/*.aidl",
+        ":advanced-protection-config",
+    ],
+    exclude_srcs: [
+        "src/android/security/cts/pcc/PccProcessSecurityTest.java",
+        "src/android/security/cts/pcc/PccService.java",
     ],
     //sdk_version: "current",
     platform_apis: true,
@@ -113,8 +123,39 @@ android_test {
         ":TestIntrusionDetectionApp",
         ":CtsMultiuserCPInitial",
         ":CtsMultiuserCPOther",
+        ":LargeInputMethodTestApp",
+        ":CtsSuspendTestApp",
+        ":ManifestProcessTagWithinLimitTestApp",
+        ":ManifestProcessTagOverLimitTestApp",
     ],
     assets: [":all_apex_certs{.der}"],
+    use_embedded_native_libs: false,
+}
+
+android_test_helper_app {
+    name: "ManifestProcessTagWithinLimitTestApp",
+    manifest: ":process-tags-within-limit",
+}
+
+genrule {
+    name: "process-tags-within-limit",
+    srcs: ["testdata/manifestprocesstaglimittestapp/AndroidManifest.xml"],
+    out: ["testdata/manifestprocesstaglimittestapp/WithinLimitAndroidManifest.xml"],
+    tool_files: ["testdata/manifestprocesstaglimittestapp/inject_process_tags.awk"],
+    cmd: "awk -v num=19 -f $(location) $(in) > $(out)",
+}
+
+android_test_helper_app {
+    name: "ManifestProcessTagOverLimitTestApp",
+    manifest: ":process-tags-over-limit",
+}
+
+genrule {
+    name: "process-tags-over-limit",
+    srcs: ["testdata/manifestprocesstaglimittestapp/AndroidManifest.xml"],
+    out: ["testdata/manifestprocesstaglimittestapp/OverLimitAndroidManifest.xml"],
+    tool_files: ["testdata/manifestprocesstaglimittestapp/inject_process_tags.awk"],
+    cmd: "awk -v num=20 -f $(location) $(in) > $(out)",
 }
 
 android_test_helper_app {
@@ -347,7 +388,7 @@ android_test {
         "platform-test-annotations",
         "hamcrest-library",
         "NeneInternal",
-        "Harrier",
+        "bedstead-enterprise",
     ],
     libs: [
         "android.test.runner.stubs.system",
@@ -367,4 +408,42 @@ android_test {
     ],
     test_config: "AndroidMultiUserTest.xml",
     manifest: "AndroidMultiUserManifest.xml",
+}
+
+android_test {
+    name: "CtsPccSecurityTestCases",
+    team: "trendy_team_private_compute_core",
+
+    defaults: ["cts_defaults"],
+
+    static_libs: [
+        "android.app.privatecompute.flags-aconfig-java",
+        "androidx.test.ext.junit",
+        "androidx.test.rules",
+        "androidx.test.runner",
+        "android-common",
+        "flag-junit",
+        "guava",
+        "platform-test-annotations",
+        "truth",
+    ],
+    libs: [
+        "android.test.runner.stubs.system",
+        "org.apache.http.legacy.stubs.system",
+        "android.test.base.stubs.system",
+    ],
+    sdk_version: "test_current",
+    // Tag this module as a cts test artifact
+    test_suites: [
+        "cts",
+        "general-tests",
+    ],
+    per_testcase_directory: true,
+    srcs: [
+        "src/android/security/cts/pcc/PccProcessSecurityTest.java",
+        "src/android/security/cts/pcc/PccService.java",
+        "aidl/android/security/cts/pcc/IPccService.aidl",
+    ],
+    test_config: "PccProcessSecurityTest.xml",
+    manifest: "AndroidManifestPcc.xml",
 }

@@ -143,8 +143,14 @@ public class MediaProviderTestUtils {
         final StorageVolume vol = InstrumentationRegistry.getInstrumentation().getTargetContext()
                 .getSystemService(StorageManager.class)
                 .getStorageVolume(MediaStore.Files.getContentUri(volumeName));
-        File dir = Environment.buildPath(vol.getDirectory(), "Android", "media",
-                "android.provider.cts");
+        File dir =
+                Environment.buildPath(
+                        vol.getDirectory(),
+                        "Android",
+                        "media",
+                        InstrumentationRegistry.getInstrumentation()
+                                .getTargetContext()
+                                .getPackageName());
         Log.d(TAG, "stageDir(" + volumeName + "): returning " + dir);
         return dir;
     }

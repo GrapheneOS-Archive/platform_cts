@@ -16,6 +16,9 @@
 
 package android.server.biometrics;
 
+import static android.Manifest.permission.INTERACT_ACROSS_USERS_FULL;
+import static android.Manifest.permission.MANAGE_DEFAULT_APPLICATIONS;
+import static android.Manifest.permission.MANAGE_ROLE_HOLDERS;
 import static android.content.pm.PackageManager.FEATURE_AUTOMOTIVE;
 import static android.content.pm.PackageManager.FEATURE_WATCH;
 import static android.os.PowerManager.FULL_WAKE_LOCK;
@@ -42,8 +45,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 import android.app.Instrumentation;
+import android.app.role.RoleManager;
+import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.hardware.biometrics.BiometricManager;
@@ -71,6 +78,7 @@ import android.server.wm.UiDeviceUtils;
 import android.server.wm.WindowManagerState;
 import android.server.wm.WindowManagerStateHelper;
 import android.util.Log;
+import android.util.Pair;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -80,6 +88,7 @@ import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
 
+import com.android.bedstead.nene.TestApis;
 import com.android.server.biometrics.nano.BiometricServiceStateProto;
 
 import org.junit.After;
@@ -89,8 +98,15 @@ import org.mockito.ArgumentCaptor;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Pattern;
 
 /**
  * Base class containing useful functionality. Actual tests should be done in subclasses.
@@ -119,6 +135,7 @@ abstract class BiometricTestBase implements TestSessionList.Idler {
 
     // Fallback Page buttons
     protected static final String FALLBACK_PAGE_CREDENTIAL_BUTTON = "fallback_credential_button";
+    protected static final String MANAGE_IDENTITY_CHECK_BUTTON = "manage_identity_check";
 
     // Credential screen buttons
     protected static final String CREDENTIAL_FALLBACK_BUTTON = "fallback_button";
@@ -132,9 +149,12 @@ abstract class BiometricTestBase implements TestSessionList.Idler {
     protected static final String DESCRIPTION_VIEW = "description";
 
     protected static final String VIEW_ID_PASSWORD_FIELD = "lockPassword";
+    protected static final String VIEW_ID_PIN_PAD = "cred_pin_pad";
     protected static final String KEY_ENTER = "key_enter";
     protected static final String WEAR_KEYPAD_ID_PREFIX = "key_";
-    private static final int VIEW_WAIT_TIME_MS = 10000;
+    protected static final String WEAR_KEYPAD_LEGACY_ID_PREFIX = "button_";
+    protected static final int VIEW_WAIT_TIME_MS = 10000;
+
     @NonNull
     protected final Instrumentation mInstrumentation = getInstrumentation();
     @NonNull
@@ -144,6 +164,7 @@ abstract class BiometricTestBase implements TestSessionList.Idler {
     @NonNull
     protected final BiometricManager mBiometricManager =
             mContext.getSystemService(BiometricManager.class);
+
     @NonNull protected List<SensorProperties> mSensorProperties;
     @Nullable private PowerManager.WakeLock mWakeLock;
     @NonNull protected UiDevice mDevice;
@@ -236,8 +257,7 @@ abstract class BiometricTestBase implements TestSessionList.Idler {
     @Nullable
     protected UiObject2 waitForView(String id) {
         Log.d(TAG, "Waiting for view " + id);
-        return mDevice.wait(Until.findObject(By.res(mBiometricManager.getUiPackage(), id)),
-                VIEW_WAIT_TIME_MS);
+        return mDevice.wait(Until.findObject(By.res(getResourcePattern(id))), VIEW_WAIT_TIME_MS);
     }
 
     protected void waitAndPressButton(String id) {
@@ -246,6 +266,7 @@ abstract class BiometricTestBase implements TestSessionList.Idler {
         Log.d(TAG, "Waiting & clicking button: " + id);
         button.click();
     }
+
     protected void findAndPressButton(String id) {
         final UiObject2 button = findView(id);
         assertNotNull(button);
@@ -372,20 +393,10 @@ abstract class BiometricTestBase implements TestSessionList.Idler {
         Thread.sleep(1000);
 
         final UiObject2 passwordField = findView(VIEW_ID_PASSWORD_FIELD);
-        // Watch hides the password field, showing a custom view instead
-        if (isWatch() && passwordField == null) {
-            Log.d(TAG, "Entering pin digits");
-            for (int i = 0; i < LOCK_CREDENTIAL.length(); i++) {
-                char c = LOCK_CREDENTIAL.charAt(i);
-                final String keyId = WEAR_KEYPAD_ID_PREFIX + c;
-                final UiObject2 key = findView(keyId);
-                assertNotNull("Could not find PIN pad key: " + keyId, key);
-                key.click();
-            }
-        } else {
+        final UiObject2 credentialPinPad = findView(VIEW_ID_PIN_PAD);
+        if (passwordField != null) {
             // Enter credential. AuthSession done, authentication callback received
             Log.d(TAG, "Focusing, entering, submitting credential");
-            assertNotNull("Could not find password field", passwordField);
             passwordField.click();
             passwordField.setText(LOCK_CREDENTIAL);
             if (isCar()) {
@@ -394,11 +405,51 @@ abstract class BiometricTestBase implements TestSessionList.Idler {
             } else {
                 mDevice.pressEnter();
             }
+        } else if (isWatch()) {
+            // Watch hides the password field, showing a custom view instead
+            Log.d(TAG, "Entering pin digits");
+            for (int i = 0; i < LOCK_CREDENTIAL.length(); i++) {
+                char c = LOCK_CREDENTIAL.charAt(i);
+                String keyId = WEAR_KEYPAD_ID_PREFIX + c;
+                UiObject2 key = findView(keyId);
+
+                // Fallback to legacy XML layout ID prefix
+                if (key == null) {
+                    keyId = WEAR_KEYPAD_LEGACY_ID_PREFIX + c;
+                    key = findView(keyId);
+                }
+
+                assertNotNull("Could not find PIN pad key: " + keyId, key);
+                key.click();
+            }
+        } else if (credentialPinPad != null) {
+            Log.d(TAG, "Injecting credential keys");
+            injectCredentialKeys();
+        } else {
+            fail("Could not find password field or credential pin pad");
         }
         waitForState(STATE_AUTH_IDLE);
 
         state = getCurrentState();
         assertEquals(state.toString(), STATE_AUTH_IDLE, state.mState);
+    }
+
+    private void injectCredentialKeys() {
+        for (int i = 0; i < LOCK_CREDENTIAL.length(); i++) {
+            char c = LOCK_CREDENTIAL.charAt(i);
+            int keyCode = Character.getNumericValue(c) + android.view.KeyEvent.KEYCODE_0;
+
+            if (keyCode < android.view.KeyEvent.KEYCODE_0
+                    || keyCode > android.view.KeyEvent.KEYCODE_9) {
+                throw new IllegalStateException(
+                        "Attempting to inject non-numeric PIN via keyboard: " + c);
+            }
+
+            mDevice.pressKeyCode(keyCode);
+        }
+
+        mDevice.waitForIdle();
+        mDevice.pressEnter();
     }
 
     protected void cancelAuthentication(@NonNull CancellationSignal cancel) throws Exception {
@@ -726,11 +777,150 @@ abstract class BiometricTestBase implements TestSessionList.Idler {
 
     private UiObject2 findViewByIdInternal(String id) {
         Log.d(TAG, "Finding view by id internally: " + id);
-        return mDevice.findObject(By.res(mBiometricManager.getUiPackage(), id));
+        return mDevice.findObject(By.res(getResourcePattern(id)));
+    }
+
+    // Helper method to generate a pattern that matches:
+    // 1. "<uiPackage>:id/my_button" (Standard XML)
+    // 2. "my_button" (Compose/No Package)
+    private Pattern getResourcePattern(String id) {
+        final String uiPackage = mBiometricManager.getUiPackage();
+        return Pattern.compile(
+                "(?:" + Pattern.quote(uiPackage) + ":id/)?" + Pattern.quote(id) + "$");
     }
 
     private UiObject2 findViewByTextInternal(String text) {
         Log.d(TAG, "Finding view by text internally: " + text);
         return mDevice.findObject(By.text(text));
+    }
+
+    /**
+     * Sets a specific package as the holder of a given Android role.
+     *
+     * @param packageName The package name to be assigned the role.
+     * @param roleName The name of the role (e.g., {@link RoleManager#ROLE_WALLET}).
+     * @return {@code true} if the role was successfully assigned, {@code false} if the RoleManager
+     *     is unavailable, the role is not supported, or the assignment failed.
+     */
+    protected boolean setRoleHolder(String packageName, String roleName) throws Exception {
+        try (var ignored =
+                TestApis.permissions()
+                        .withPermission(
+                                MANAGE_DEFAULT_APPLICATIONS,
+                                INTERACT_ACROSS_USERS_FULL,
+                                MANAGE_ROLE_HOLDERS)) {
+            RoleManager roleManager = mContext.getSystemService(RoleManager.class);
+            if (roleManager == null || !roleManager.isRoleAvailable(roleName)) {
+                return false;
+            }
+            roleManager.setRoleFallbackEnabled(roleName, false);
+            CountDownLatch latch = new CountDownLatch(1);
+            AtomicReference<Boolean> result = new AtomicReference<>(false);
+            roleManager.setDefaultApplication(
+                    roleName,
+                    packageName,
+                    0, // flags
+                    mContext.getMainExecutor(),
+                    success -> {
+                        result.set(success);
+                        latch.countDown();
+                    });
+            latch.await(2, TimeUnit.SECONDS);
+            return result.get();
+        }
+    }
+
+    /**
+     * Clears all holders of a specific Android role.
+     *
+     * @param roleName The name of the role (e.g., {@link RoleManager#ROLE_WALLET}).
+     * @return {@code true} if the role was successfully cleared, {@code false} otherwise.
+     */
+    protected boolean clearRoleHolders(String roleName) throws Exception {
+        try (var ignored =
+                TestApis.permissions()
+                        .withPermission(
+                                MANAGE_DEFAULT_APPLICATIONS,
+                                INTERACT_ACROSS_USERS_FULL,
+                                MANAGE_ROLE_HOLDERS)) {
+            RoleManager roleManager = mContext.getSystemService(RoleManager.class);
+            if (roleManager == null || !roleManager.isRoleAvailable(roleName)) {
+                return false;
+            }
+            CountDownLatch latch = new CountDownLatch(1);
+            AtomicReference<Boolean> result = new AtomicReference<>(false);
+            roleManager.clearRoleHoldersAsUser(
+                    roleName,
+                    0, // flags
+                    Process.myUserHandle(),
+                    mContext.getMainExecutor(),
+                    success -> {
+                        result.set(success);
+                        latch.countDown();
+                    });
+            latch.await(2, TimeUnit.SECONDS);
+            return result.get();
+        }
+    }
+
+    /**
+     * Retrieves the security strengths of all on-device sensors, grouped by their biometric
+     * modality.
+     *
+     * @param shouldObscure If true, the raw sensor strength values are converted to public-facing
+     *     values.
+     * @return A map where:
+     *     <ul>
+     *       <li><b>Key:</b> The biometric modality bitmask (defined in {@link
+     *           BiometricManager.Authenticators}).
+     *       <li><b>Value:</b> A list of integers representing the security strengths of all sensors
+     *           belonging to that modality.
+     *     </ul>
+     */
+    protected Map<Integer, List<Integer>> getExpectedSensorStrengths(boolean shouldObscure)
+            throws Exception {
+        final Map<Integer, List<Integer>> sensorStrengths = new HashMap<>();
+        for (SensorProperties prop : mSensorProperties) {
+            final SensorStates.SensorState sensorState =
+                    getCurrentState().mSensorStates.sensorStates.get(prop.getSensorId());
+            final int modality = Utils.convertSensorModalityToPublicType(sensorState.getModality());
+            int strength = sensorState.getCurrentStrength();
+            if (shouldObscure) {
+                strength = Utils.convertSensorStrengthForPublicApi(strength);
+            }
+            sensorStrengths.computeIfAbsent(modality, k -> new ArrayList<>()).add(strength);
+        }
+        return sensorStrengths;
+    }
+
+    /**
+     * Registers a {@link BroadcastReceiver} for a specific action and pipes received {@link
+     * Intent}s into a thread-safe {@link LinkedBlockingQueue}.
+     *
+     * <p>Note: This method registers the receiver with {@link Context#RECEIVER_EXPORTED}. You must
+     * eventually unregister the returned {@link BroadcastReceiver} via {@link
+     * Context#unregisterReceiver} to prevent memory leaks and unexpected behavior.
+     *
+     * @param action The broadcast intent action to filter for.
+     * @return A {@link Pair} where:
+     *     <ul>
+     *       <li>{@link Pair#first} is the {@link LinkedBlockingQueue} that will be populated with
+     *           {@link Intent} objects whenever the broadcast is received.
+     *       <li>{@link Pair#second} is the {@link BroadcastReceiver} instance created for this
+     *           registration.
+     *     </ul>
+     */
+    protected Pair<LinkedBlockingQueue<Intent>, BroadcastReceiver> registerBroadcastReceiver(
+            String action) {
+        final LinkedBlockingQueue<Intent> queue = new LinkedBlockingQueue<>();
+        BroadcastReceiver receiver =
+                new BroadcastReceiver() {
+                    @Override
+                    public void onReceive(Context context, Intent intent) {
+                        queue.offer(intent);
+                    }
+                };
+        mContext.registerReceiver(receiver, new IntentFilter(action), Context.RECEIVER_EXPORTED);
+        return new Pair<>(queue, receiver);
     }
 }

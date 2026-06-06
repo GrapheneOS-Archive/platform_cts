@@ -17,8 +17,12 @@
 package android.widget.cts;
 
 import static android.util.TypedValue.COMPLEX_UNIT_DIP;
+import static android.util.TypedValue.COMPLEX_UNIT_PT;
 import static android.util.TypedValue.COMPLEX_UNIT_PX;
+import static android.util.TypedValue.COMPLEX_UNIT_SP;
 import static android.view.View.MeasureSpec.makeMeasureSpec;
+import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
+import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 import static android.view.inputmethod.Flags.FLAG_HOME_SCREEN_HANDWRITING_DELEGATOR;
 import static android.widget.RemoteViews.MARGIN_BOTTOM;
 import static android.widget.RemoteViews.MARGIN_END;
@@ -305,6 +309,11 @@ public class RemoteViewsTest {
                 18,
                 mContext.getResources().getDisplayMetrics()
         );
+        assertEquals(expectedTextSizePx, textView.getTextSize(), 0.001f);
+
+        mRemoteViews.setTextViewTextSize(R.id.remoteView_text, TypedValue.COMPLEX_UNIT_PX, 0);
+        reapplyRemoteViews();
+        expectedTextSizePx = 0;
         assertEquals(expectedTextSizePx, textView.getTextSize(), 0.001f);
 
         mRemoteViews.setTextViewTextSize(R.id.remoteView_absolute, TypedValue.COMPLEX_UNIT_SP, 20);
@@ -1399,6 +1408,10 @@ public class RemoteViewsTest {
         reapplyRemoteViews();
         assertEquals(base2, chronometer.getBase());
 
+        mRemoteViews.setLong(R.id.remoteView_chronometer, "setBase", 0L);
+        reapplyRemoteViews();
+        assertEquals(0L, chronometer.getBase());
+
         mRemoteViews.setLong(R.id.remoteView_absolute, "setBase", base1);
         assertThrowsOnReapply(ActionException.class);
     }
@@ -1411,6 +1424,10 @@ public class RemoteViewsTest {
         mRemoteViews.setFloat(R.id.remoteView_linear, "setWeightSum", 0.5f);
         reapplyRemoteViews();
         assertEquals(0.5f, linearLayout.getWeightSum(), 0.001f);
+
+        mRemoteViews.setFloat(R.id.remoteView_linear, "setWeightSum", 0f);
+        reapplyRemoteViews();
+        assertEquals(0f, linearLayout.getWeightSum(), 0.001f);
 
         mRemoteViews.setFloat(R.id.remoteView_absolute, "setWeightSum", 1.0f);
         assertThrowsOnReapply(ActionException.class);
@@ -1426,6 +1443,10 @@ public class RemoteViewsTest {
         reapplyRemoteViews();
         assertEquals(b, customView.getByteField());
 
+        mRemoteViews.setByte(R.id.remoteView_custom, "setByteField", (byte) 0);
+        reapplyRemoteViews();
+        assertEquals((byte) 0, customView.getByteField());
+
         mRemoteViews.setByte(R.id.remoteView_absolute, "setByteField", b);
         assertThrowsOnReapply(ActionException.class);
     }
@@ -1438,6 +1459,10 @@ public class RemoteViewsTest {
         mRemoteViews.setChar(R.id.remoteView_custom, "setCharField", 'q');
         reapplyRemoteViews();
         assertEquals('q', customView.getCharField());
+
+        mRemoteViews.setChar(R.id.remoteView_custom, "setCharField", (char) 0);
+        reapplyRemoteViews();
+        assertEquals((char) 0, customView.getCharField());
 
         mRemoteViews.setChar(R.id.remoteView_absolute, "setCharField", 'w');
         assertThrowsOnReapply(ActionException.class);
@@ -1452,6 +1477,10 @@ public class RemoteViewsTest {
         reapplyRemoteViews();
         assertEquals(0.5, customView.getDoubleField(), 0.001f);
 
+        mRemoteViews.setDouble(R.id.remoteView_custom, "setDoubleField", 0D);
+        reapplyRemoteViews();
+        assertEquals(0D, customView.getDoubleField(), 0.001f);
+
         mRemoteViews.setDouble(R.id.remoteView_absolute, "setDoubleField", 1.0);
         assertThrowsOnReapply(ActionException.class);
     }
@@ -1465,6 +1494,10 @@ public class RemoteViewsTest {
         mRemoteViews.setShort(R.id.remoteView_custom, "setShortField", s);
         reapplyRemoteViews();
         assertEquals(s, customView.getShortField());
+
+        mRemoteViews.setShort(R.id.remoteView_custom, "setShortField", (short) 0);
+        reapplyRemoteViews();
+        assertEquals((short) 0, customView.getShortField());
 
         mRemoteViews.setShort(R.id.remoteView_absolute, "setShortField", s);
         assertThrowsOnReapply(ActionException.class);
@@ -1605,17 +1638,205 @@ public class RemoteViewsTest {
 
         mRemoteViews.setViewPadding(R.id.remoteView_text, 10, 20, 30, 40);
         reapplyRemoteViews();
-        assertEquals(10, textView.getPaddingLeft());
-        assertEquals(20, textView.getPaddingTop());
-        assertEquals(30, textView.getPaddingRight());
-        assertEquals(40, textView.getPaddingBottom());
+        assertPadding(textView, 10, 20, 30, 40);
 
         mRemoteViews.setViewPadding(R.id.remoteView_text, 40, 30, 20, 10);
         reapplyRemoteViews();
-        assertEquals(40, textView.getPaddingLeft());
-        assertEquals(30, textView.getPaddingTop());
-        assertEquals(20, textView.getPaddingRight());
-        assertEquals(10, textView.getPaddingBottom());
+        assertPadding(textView, 40, 30, 20, 10);
+        mRemoteViews.setViewPadding(R.id.remoteView_text, 0, 0, 0, 0);
+        reapplyRemoteViews();
+        assertPadding(textView, 0, 0, 0, 0);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.appwidget.flags.Flags.FLAG_WIDGET_DISPLAY_CHANGES)
+    public void testSetViewPadding_complexUnits() throws Throwable {
+        View textView = mResult.findViewById(R.id.remoteView_text);
+        DisplayMetrics displayMetrics = textView.getResources().getDisplayMetrics();
+
+        for (int unit :
+                List.of(COMPLEX_UNIT_DIP, COMPLEX_UNIT_PX, COMPLEX_UNIT_SP, COMPLEX_UNIT_PT)) {
+            mRemoteViews.setViewPadding(R.id.remoteView_text, 10, 20, 30, 40, unit);
+            reapplyRemoteViews();
+            assertPadding(
+                    textView,
+                    (int) TypedValue.convertDimensionToPixels(unit, 10, displayMetrics),
+                    (int) TypedValue.convertDimensionToPixels(unit, 20, displayMetrics),
+                    (int) TypedValue.convertDimensionToPixels(unit, 30, displayMetrics),
+                    (int) TypedValue.convertDimensionToPixels(unit, 40, displayMetrics));
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.appwidget.flags.Flags.FLAG_WIDGET_DISPLAY_CHANGES)
+    public void testScalePixelValues() throws Throwable {
+        setRemoteViewsPixelLayoutAttributes(
+                mRemoteViews,
+                R.id.remoteView_text,
+                /* leftPadding= */ 10,
+                /* topPadding= */ 20,
+                /* rightPadding= */ 30,
+                /* bottomPadding= */ 40,
+                /* leftMargin= */ 10,
+                /* topMargin= */ 20,
+                /* rightMargin= */ 30,
+                /* bottomMargin= */ 40,
+                /* width= */ 100,
+                /* height= */ 100,
+                /* textSize= */ 20);
+        // Since the original density is set to twice the current display density, RemoteViews
+        // should scale down the pixel values by half.
+        DisplayMetrics displayMetrics = mContext.getResources().getDisplayMetrics();
+        mRemoteViews.setOriginalDensity(2 * displayMetrics.density);
+        reapplyRemoteViews();
+        TextView textView = mResult.findViewById(R.id.remoteView_text);
+        checkRemoteViewsPixelLayoutAttributes(
+                textView,
+                /* leftPadding= */ 5,
+                /* topPadding= */ 10,
+                /* rightPadding= */ 15,
+                /* bottomPadding= */ 20,
+                /* leftMargin= */ 5,
+                /* topMargin= */ 10,
+                /* rightMargin= */ 15,
+                /* bottomMargin= */ 20,
+                /* width= */ 50,
+                /* height= */ 50,
+                /* textSize= */ 10);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.appwidget.flags.Flags.FLAG_WIDGET_DISPLAY_CHANGES)
+    public void testScalePixelValues_addView() throws Throwable {
+        RemoteViews child = new RemoteViews(mContext.getPackageName(), R.layout.remoteviews_small);
+        setRemoteViewsPixelLayoutAttributes(
+                child,
+                R.id.remoteView_text,
+                /* leftPadding= */ 10,
+                /* topPadding= */ 20,
+                /* rightPadding= */ 30,
+                /* bottomPadding= */ 40,
+                /* leftMargin= */ 10,
+                /* topMargin= */ 20,
+                /* rightMargin= */ 30,
+                /* bottomMargin= */ 40,
+                /* width= */ 100,
+                /* height= */ 100,
+                /* textSize= */ 20);
+        mRemoteViews.addView(R.id.remoteView_linear, child);
+        // Since the original density is set to twice the current display density, RemoteViews
+        // should scale down the pixel values by half.
+        DisplayMetrics displayMetrics = mContext.getResources().getDisplayMetrics();
+        mRemoteViews.setOriginalDensity(2 * displayMetrics.density);
+        reapplyRemoteViews();
+        TextView textView =
+                mResult.findViewById(R.id.remoteView_linear).findViewById(R.id.remoteView_text);
+        checkRemoteViewsPixelLayoutAttributes(
+                textView,
+                /* leftPadding= */ 5,
+                /* topPadding= */ 10,
+                /* rightPadding= */ 15,
+                /* bottomPadding= */ 20,
+                /* leftMargin= */ 5,
+                /* topMargin= */ 10,
+                /* rightMargin= */ 15,
+                /* bottomMargin= */ 20,
+                /* width= */ 50,
+                /* height= */ 50,
+                /* textSize= */ 10);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.appwidget.flags.Flags.FLAG_WIDGET_DISPLAY_CHANGES)
+    public void testScalePixelValues_landscapePortrait() throws Throwable {
+        RemoteViews child = new RemoteViews(mContext.getPackageName(), R.layout.remoteviews_small);
+        setRemoteViewsPixelLayoutAttributes(
+                child,
+                R.id.remoteView_text,
+                /* leftPadding= */ 10,
+                /* topPadding= */ 20,
+                /* rightPadding= */ 30,
+                /* bottomPadding= */ 40,
+                /* leftMargin= */ 10,
+                /* topMargin= */ 20,
+                /* rightMargin= */ 30,
+                /* bottomMargin= */ 40,
+                /* width= */ 100,
+                /* height= */ 100,
+                /* textSize= */ 20);
+        mRemoteViews = new RemoteViews(child, child);
+        // Since the original density is set to twice the current display density, RemoteViews
+        // should scale down the pixel values by half.
+        DisplayMetrics displayMetrics = mContext.getResources().getDisplayMetrics();
+        mRemoteViews.setOriginalDensity(2 * displayMetrics.density);
+        applyRemoteViews();
+        TextView textView = mResult.findViewById(R.id.remoteView_text);
+        checkRemoteViewsPixelLayoutAttributes(
+                textView,
+                /* leftPadding= */ 5,
+                /* topPadding= */ 10,
+                /* rightPadding= */ 15,
+                /* bottomPadding= */ 20,
+                /* leftMargin= */ 5,
+                /* topMargin= */ 10,
+                /* rightMargin= */ 15,
+                /* bottomMargin= */ 20,
+                /* width= */ 50,
+                /* height= */ 50,
+                /* textSize= */ 10);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.appwidget.flags.Flags.FLAG_WIDGET_DISPLAY_CHANGES)
+    public void testScalePixelValues_sizedViews() throws Throwable {
+        RemoteViews child = new RemoteViews(mContext.getPackageName(), R.layout.remoteviews_small);
+        setRemoteViewsPixelLayoutAttributes(
+                child,
+                R.id.remoteView_text,
+                /* leftPadding= */ 10,
+                /* topPadding= */ 20,
+                /* rightPadding= */ 30,
+                /* bottomPadding= */ 40,
+                /* leftMargin= */ 10,
+                /* topMargin= */ 20,
+                /* rightMargin= */ 30,
+                /* bottomMargin= */ 40,
+                /* width= */ 100,
+                /* height= */ 100,
+                /* textSize= */ 20);
+        mRemoteViews = new RemoteViews(Map.of(new SizeF(10, 10), child, new SizeF(20, 20), child));
+        // Since the original density is set to twice the current display density, RemoteViews
+        // should scale down the pixel values by half.
+        DisplayMetrics displayMetrics = mContext.getResources().getDisplayMetrics();
+        mRemoteViews.setOriginalDensity(2 * displayMetrics.density);
+        applyRemoteViews();
+        TextView textView = mResult.findViewById(R.id.remoteView_text);
+        checkRemoteViewsPixelLayoutAttributes(
+                textView,
+                /* leftPadding= */ 5,
+                /* topPadding= */ 10,
+                /* rightPadding= */ 15,
+                /* bottomPadding= */ 20,
+                /* leftMargin= */ 5,
+                /* topMargin= */ 10,
+                /* rightMargin= */ 15,
+                /* bottomMargin= */ 20,
+                /* width= */ 50,
+                /* height= */ 50,
+                /* textSize= */ 10);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.appwidget.flags.Flags.FLAG_WIDGET_DISPLAY_CHANGES)
+    public void testScalePixelValues_dontScaleNegativeSizeValues() throws Throwable {
+        mRemoteViews.setViewLayoutWidth(R.id.remoteView_text, WRAP_CONTENT, COMPLEX_UNIT_PX);
+        mRemoteViews.setViewLayoutHeight(R.id.remoteView_text, MATCH_PARENT, COMPLEX_UNIT_PX);
+        DisplayMetrics displayMetrics = mContext.getResources().getDisplayMetrics();
+        mRemoteViews.setOriginalDensity(2 * displayMetrics.density);
+        applyRemoteViews();
+        View view = mResult.findViewById(R.id.remoteView_text);
+        assertEquals(WRAP_CONTENT, view.getLayoutParams().width);
+        assertEquals(MATCH_PARENT, view.getLayoutParams().height);
     }
 
     @Test
@@ -1980,6 +2201,12 @@ public class RemoteViewsTest {
                 textView.getCompoundDrawablePadding());
 
         mRemoteViews.setIntDimen(R.id.remoteView_text, "setCompoundDrawablePadding",
+                0f, TypedValue.COMPLEX_UNIT_PX);
+        reapplyRemoteViews();
+        assertEquals(resolveDimenSize(0f, TypedValue.COMPLEX_UNIT_PX, displayMetrics),
+                textView.getCompoundDrawablePadding());
+
+        mRemoteViews.setIntDimen(R.id.remoteView_text, "setCompoundDrawablePadding",
                 12f, 123456);
         assertThrowsOnReapply(ActionException.class);
     }
@@ -2062,6 +2289,11 @@ public class RemoteViewsTest {
         assertEquals(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_PX, 3.5f, displayMetrics),
                 textView.getTextScaleX(), 1e-4f);
 
+        mRemoteViews.setFloatDimen(R.id.remoteView_text, "setTextScaleX",
+                0f, TypedValue.COMPLEX_UNIT_PX);
+        reapplyRemoteViews();
+        assertEquals(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_PX, 0f, displayMetrics),
+                textView.getTextScaleX(), 1e-4f);
         mRemoteViews.setFloatDimen(R.id.remoteView_text, "setTextScaleX",
                 3.5f, 123456);
         assertThrowsOnReapply(ActionException.class);
@@ -2280,10 +2512,10 @@ public class RemoteViewsTest {
                 0.1 /* delta */);
 
         mRemoteViews.setViewOutlinePreferredRadius(
-                R.id.remoteViews_good, 16, COMPLEX_UNIT_PX);
+                R.id.remoteViews_good, 16.5f, COMPLEX_UNIT_PX);
         reapplyRemoteViews();
         assertEquals(
-                16,
+                16.5f,
                 ((RemoteViews.RemoteViewOutlineProvider) root.getOutlineProvider()).getRadius(),
                 0.1 /* delta */);
     }
@@ -2574,7 +2806,7 @@ public class RemoteViewsTest {
         }
     }
 
-    private static void assertMargins(View view, int left, int top, int right, int bottom) {
+    static void assertMargins(View view, int left, int top, int right, int bottom) {
         ViewGroup.LayoutParams layoutParams = view.getLayoutParams();
         if (!(layoutParams instanceof ViewGroup.MarginLayoutParams)) {
             fail("View doesn't have MarginLayoutParams");
@@ -2587,6 +2819,13 @@ public class RemoteViewsTest {
         assertEquals("[bottom margin]", bottom, margins.bottomMargin);
     }
 
+    static void assertPadding(View view, int left, int top, int right, int bottom) {
+        assertEquals("[left padding]", left, view.getPaddingLeft());
+        assertEquals("[top padding]", top, view.getPaddingTop());
+        assertEquals("[right padding]", right, view.getPaddingRight());
+        assertEquals("[bottom padding]", bottom, view.getPaddingBottom());
+    }
+
     private static int resolveDimenOffset(float value, int unit, DisplayMetrics displayMetrics) {
         return TypedValue.complexToDimensionPixelOffset(
                 TypedValue.createComplexDimension(value, unit), displayMetrics);
@@ -2595,6 +2834,50 @@ public class RemoteViewsTest {
     private static int resolveDimenSize(float value, int unit, DisplayMetrics displayMetrics) {
         return TypedValue.complexToDimensionPixelSize(
                 TypedValue.createComplexDimension(value, unit), displayMetrics);
+    }
+
+    static void checkRemoteViewsPixelLayoutAttributes(
+            TextView view,
+            int leftPadding,
+            int topPadding,
+            int rightPadding,
+            int bottomPadding,
+            int leftMargin,
+            int topMargin,
+            int rightMargin,
+            int bottomMargin,
+            int width,
+            int height,
+            int textSize) {
+        assertPadding(view, leftPadding, topPadding, rightPadding, bottomPadding);
+        assertMargins(view, leftMargin, topMargin, rightMargin, bottomMargin);
+        assertEquals(height, view.getLayoutParams().height);
+        assertEquals(width, view.getLayoutParams().width);
+        assertEquals(0, Float.compare(10F, view.getTextSize()));
+    }
+
+    static void setRemoteViewsPixelLayoutAttributes(
+            RemoteViews views,
+            int viewId,
+            int leftPadding,
+            int topPadding,
+            int rightPadding,
+            int bottomPadding,
+            int leftMargin,
+            int topMargin,
+            int rightMargin,
+            int bottomMargin,
+            int width,
+            int height,
+            int textSize) {
+        views.setViewPadding(viewId, leftPadding, topPadding, rightPadding, bottomPadding);
+        views.setViewLayoutMargin(viewId, MARGIN_LEFT, leftMargin, COMPLEX_UNIT_PX);
+        views.setViewLayoutMargin(viewId, MARGIN_TOP, topMargin, COMPLEX_UNIT_PX);
+        views.setViewLayoutMargin(viewId, MARGIN_RIGHT, rightMargin, COMPLEX_UNIT_PX);
+        views.setViewLayoutMargin(viewId, MARGIN_BOTTOM, bottomMargin, COMPLEX_UNIT_PX);
+        views.setViewLayoutWidth(viewId, width, COMPLEX_UNIT_PX);
+        views.setViewLayoutHeight(viewId, height, COMPLEX_UNIT_PX);
+        views.setTextViewTextSize(viewId, COMPLEX_UNIT_PX, textSize);
     }
 
     private static final class MockBroadcastReceiver extends BroadcastReceiver {

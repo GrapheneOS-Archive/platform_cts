@@ -22,7 +22,6 @@
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user" />
     <option name="config-descriptor:metadata" key="parameter"
         value="secondary_user_on_secondary_display" />
-    <option name="config-descriptor:metadata" key="parameter" value="run_on_sdk_sandbox" />
 
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
@@ -44,6 +43,12 @@
         <option name="push"
             value="CtsAppSearchIndexerTestAppADynamicSchema.apk->/data/local/tmp/cts/appsearch/CtsAppSearchIndexerTestAppADynamicSchema.apk" />
         <option name="push"
+            value="CtsAppSearchIndexerTestAppADynamicSchemaAppLevel.apk->/data/local/tmp/cts/appsearch/CtsAppSearchIndexerTestAppADynamicSchemaAppLevel.apk" />
+        <option name="push"
+            value="CtsAppSearchIndexerTestAppAAppLevelFunctionsOnly.apk->/data/local/tmp/cts/appsearch/CtsAppSearchIndexerTestAppAAppLevelFunctionsOnly.apk" />
+        <option name="push"
+            value="CtsAppSearchIndexerTestAppAServiceAndAppLevelFunctions.apk->/data/local/tmp/cts/appsearch/CtsAppSearchIndexerTestAppAServiceAndAppLevelFunctions.apk" />
+        <option name="push"
             value="CtsAppSearchIndexerTestAppBDynamicSchema.apk->/data/local/tmp/cts/appsearch/CtsAppSearchIndexerTestAppBDynamicSchema.apk" />
         <option name="push"
             value="CtsAppSearchIndexerTestAppADynamicSchemaFewerTypes.apk->/data/local/tmp/cts/appsearch/CtsAppSearchIndexerTestAppADynamicSchemaFewerTypes.apk" />
@@ -51,6 +56,10 @@
             value="CtsAppSearchIndexerTestAppADynamicSchemaMultipleRootSchemas.apk->/data/local/tmp/cts/appsearch/CtsAppSearchIndexerTestAppADynamicSchemaMultipleRootSchemas.apk" />
         <option name="push"
             value="CtsAppSearchIndexerTestAppAAppFunctionServiceDisabled.apk->/data/local/tmp/cts/appsearch/CtsAppSearchIndexerTestAppAAppFunctionServiceDisabled.apk" />
+        <option name="push"
+            value="CtsAppSearchIndexerTestAppBMultipleAppLevelXml.apk->/data/local/tmp/cts/appsearch/CtsAppSearchIndexerTestAppBMultipleAppLevelXml.apk" />
+        <option name="push"
+            value="CtsAppSearchIndexerTestAppAMultiService.apk->/data/local/tmp/cts/appsearch/CtsAppSearchIndexerTestAppAMultiService.apk" />
     </target_preparer>
 
     <test class="com.android.tradefed.testtype.AndroidJUnitTest">

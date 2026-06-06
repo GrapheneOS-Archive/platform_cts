@@ -19,29 +19,26 @@ package android.telephony.satellite.cts;
 import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN_CHT;
 import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN_FET;
 
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assume.assumeTrue;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeTrue;
 
+import android.content.Context;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-import android.telephony.CarrierConfigManager;
 import android.telephony.SubscriptionManager;
 import android.telephony.satellite.SatelliteManager;
 import android.util.Pair;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.internal.telephony.flags.Flags;
 
 import org.junit.After;
 import org.junit.AfterClass;
-import org.junit.Assert;
 import org.junit.Before;
 import org.junit.BeforeClass;
-import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 
@@ -64,6 +61,7 @@ public class MultiProviderCoexistSatelliteTest extends CarrierRoamingSatelliteTe
 
     /**
      * Setup before all tests.
+     *
      * @throws Exception exception
      */
     @BeforeClass
@@ -74,14 +72,11 @@ public class MultiProviderCoexistSatelliteTest extends CarrierRoamingSatelliteTe
         if (!shouldTestSatelliteWithMockService()) return;
         beforeAllCarrierRoamingTestsBase();
         sIsMultiSimDevice = sTelephonyManager.isMultiSimEnabled();
-
-        grantSatellitePermission();
-        setupMockSatelliteService();
-        assertTrue(sMockSatelliteServiceManager.setCtsMode(true));
     }
 
     /**
      * Cleanup resources after all tests.
+     *
      * @throws Exception exception
      */
     @AfterClass
@@ -93,12 +88,44 @@ public class MultiProviderCoexistSatelliteTest extends CarrierRoamingSatelliteTe
         afterAllCarrierRoamingTestsBase();
     }
 
-
-   @Before
-   public void setUp() throws Exception {
-       logd(TAG, "setUp()");
-       assumeTrue(shouldTestSatelliteWithMockService());
-   }
+    @Before
+    public void setUp() throws Exception {
+        logd(TAG, "setUp()");
+        assumeTrue(
+                "Device does not support satellite with mock service",
+                shouldTestSatelliteWithMockService());
+        grantSatellitePermission();
+        setupMockSatelliteService();
+        assertTrue("Failed to set CTS mode to true", sMockSatelliteServiceManager.setCtsMode(true));
+        if (!isSatelliteSupported()) {
+            logd(
+                    TAG,
+                    "setUp: satellite is not supported yet, waiting for state change...");
+            SatelliteSupportedStateCallbackTest callbackTest =
+                    new SatelliteSupportedStateCallbackTest();
+            Context context = InstrumentationRegistry.getInstrumentation().getContext();
+            assertEquals(
+                    "Failed to register for supported state changed in setUp",
+                    SatelliteManager.SATELLITE_RESULT_SUCCESS,
+                    sSatelliteManager.registerForSupportedStateChanged(
+                            context.getMainExecutor(), callbackTest));
+            try {
+                for (int i = 0; i < 3; i++) {
+                    assertTrue(
+                            "Timeout waiting for supported state change in setUp (attempt " + (i + 1) + ")",
+                            callbackTest.waitUntilResult(1));
+                    if (callbackTest.isSupported) {
+                        break;
+                    }
+                }
+                assertTrue(
+                        "Satellite is still not supported in setUp after waiting 3 times",
+                        callbackTest.isSupported);
+            } finally {
+                sSatelliteManager.unregisterForSupportedStateChanged(callbackTest);
+            }
+        }
+    }
 
     @After
     public void tearDown() throws Exception {
@@ -106,11 +133,12 @@ public class MultiProviderCoexistSatelliteTest extends CarrierRoamingSatelliteTe
     }
 
     @Test
-    public void testSelectBindingSatelliteSubscription_ntnOnly_manualConnect()
-        throws Exception {
+    public void testSelectBindingSatelliteSubscription_ntnOnly_manualConnect() throws Exception {
         logd(TAG, "testSelectBindingSatelliteSubscription_ntnOnly_manualConnect");
-        assumeTrue(shouldTestSatelliteWithMockService());
-        assumeTrue("Skip test on single SIM device", sIsMultiSimDevice);
+        assumeTrue(
+                "Device does not support satellite with mock service",
+                shouldTestSatelliteWithMockService());
+        assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
         assertEquals(getNumberOfActiveSubscriptions(), 0L);
 
         grantSatellitePermission();
@@ -129,21 +157,24 @@ public class MultiProviderCoexistSatelliteTest extends CarrierRoamingSatelliteTe
 
         // Register callback for satellite subscription id changed event
         SelectedNbIotSatelliteSubscriptionCallbackTest
-            selectedNbIotSatelliteSubscriptionCallbackTest =
-                new SelectedNbIotSatelliteSubscriptionCallbackTest();
+                selectedNbIotSatelliteSubscriptionCallbackTest =
+                        new SelectedNbIotSatelliteSubscriptionCallbackTest();
         long registerResult =
-            sSatelliteManager.registerForSelectedNbIotSatelliteSubscriptionChanged(
-                getContext().getMainExecutor(),
-                selectedNbIotSatelliteSubscriptionCallbackTest);
+                sSatelliteManager.registerForSelectedNbIotSatelliteSubscriptionChanged(
+                        getContext().getMainExecutor(),
+                        selectedNbIotSatelliteSubscriptionCallbackTest);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
         selectedNbIotSatelliteSubscriptionCallbackTest.drainPermits();
 
         try {
             if (!isSatelliteSubIdSelected) {
                 // Insert NTN-only SIM and set up NTN-only subscription
-                logd(TAG, "testSelectBindingSatelliteSubscription_ntnOnly_manualConnect: "
-                    + "insert NTN-only SIM and set up NTN-only subscription");
-                setUpNtnOnlyTestEnvironment();
+                logd(
+                        TAG,
+                        "testSelectBindingSatelliteSubscription_ntnOnly_manualConnect: "
+                                + "insert NTN-only SIM and set up NTN-only subscription");
+                setUpNtnOnlyTestEnvironment(
+                        NTN_ONLY_SLOT_ID, NTN_ONLY_SIM_PROFILE_ID, NTN_ONLY_PHONE_NUMBER);
 
                 // The NTN-only subscription should be selected as the binding
                 // satellite subscription.
@@ -152,15 +183,19 @@ public class MultiProviderCoexistSatelliteTest extends CarrierRoamingSatelliteTe
                 ntnOnlySubId = sNtnOnlySubId;
                 selectedNbIotSatelliteSubscriptionCallbackTest.drainPermits();
             } else {
-                logd(TAG, "testSelectBindingSatelliteSubscription_ntnOnly_manualConnect: "
-                    + "no need to set up NTN-only subscription.");
+                logd(
+                        TAG,
+                        "testSelectBindingSatelliteSubscription_ntnOnly_manualConnect: "
+                                + "no need to set up NTN-only subscription.");
             }
 
             // Insert manul-connect SIM and set up eSOS support for the subscription
-            logd(TAG, "testSelectBindingSatelliteSubscription_ntnOnly_manualConnect: "
-                + "insert manual-connect SIM and set up eSOS support for the subscription");
+            logd(
+                    TAG,
+                    "testSelectBindingSatelliteSubscription_ntnOnly_manualConnect: insert"
+                        + " manual-connect SIM and set up eSOS support for the subscription");
             setUpManualConnectTestEnvironment(
-                ESOS_SLOT_ID, ESOS_SIM_PROFILE_ID, ESOS_PHONE_NUMBER, false, false, true);
+                    ESOS_SLOT_ID, ESOS_SIM_PROFILE_ID, ESOS_PHONE_NUMBER, false, false, true);
 
             // The manual-connect subscription should be selected as the binding satellite
             // subscription.
@@ -169,10 +204,13 @@ public class MultiProviderCoexistSatelliteTest extends CarrierRoamingSatelliteTe
             selectedNbIotSatelliteSubscriptionCallbackTest.drainPermits();
 
             // Move the device to out of the geofence region of the manual-connect subscription
-            logd(TAG, "testSelectBindingSatelliteSubscription_ntnOnly_manualConnect: "
-                + "move the device to out of the geofence region of the manual-connect subscription");
-            assertTrue(sMockSatelliteServiceManager.setSatelliteAccessAllowedForSubscriptions(
-                false, null));
+            logd(
+                    TAG,
+                    "testSelectBindingSatelliteSubscription_ntnOnly_manualConnect: move the device"
+                            + " to out of the geofence region of the manual-connect subscription");
+            assertTrue(
+                    sMockSatelliteServiceManager.setSatelliteAccessAllowedForSubscriptions(
+                            false, null));
 
             // The NTN-only subscription should be selected as the binding
             // satellite subscription.
@@ -180,13 +218,15 @@ public class MultiProviderCoexistSatelliteTest extends CarrierRoamingSatelliteTe
                     selectedNbIotSatelliteSubscriptionCallbackTest, ntnOnlySubId);
             selectedNbIotSatelliteSubscriptionCallbackTest.drainPermits();
         } finally {
-            logd(TAG, "testSelectBindingSatelliteSubscription_ntnOnly_manualConnect: "
-                + "clean up test environments");
+            logd(
+                    TAG,
+                    "testSelectBindingSatelliteSubscription_ntnOnly_manualConnect: "
+                            + "clean up test environments");
             grantSatellitePermission();
             sSatelliteManager.unregisterForSelectedNbIotSatelliteSubscriptionChanged(
-                selectedNbIotSatelliteSubscriptionCallbackTest);
+                    selectedNbIotSatelliteSubscriptionCallbackTest);
             cleanUpManualConnectTestEnvironment(ESOS_SLOT_ID, ESOS_SIM_PROFILE_ID);
-            cleanUpNtnOnlyTestEnvironment();
+            cleanUpNtnOnlyTestEnvironment(NTN_ONLY_SLOT_ID, NTN_ONLY_SIM_PROFILE_ID);
         }
     }
 
@@ -194,7 +234,9 @@ public class MultiProviderCoexistSatelliteTest extends CarrierRoamingSatelliteTe
     @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_CARRIER_IDS_IN_GEOFENCE)
     public void testSelectBindingSatelliteSubscription_useCarrierIdInGeofence() throws Exception {
         logd(TAG, "testSelectBindingSatelliteSubscription_useCarrierIdInGeofence");
-        assumeTrue(shouldTestSatelliteWithMockService());
+        assumeTrue(
+                "Device does not support satellite with mock service",
+                shouldTestSatelliteWithMockService());
         assertEquals(getNumberOfActiveSubscriptions(), 0L);
 
         grantSatellitePermission();
@@ -213,21 +255,23 @@ public class MultiProviderCoexistSatelliteTest extends CarrierRoamingSatelliteTe
 
         // Register callback for satellite subscription id changed event
         SelectedNbIotSatelliteSubscriptionCallbackTest
-            selectedNbIotSatelliteSubscriptionCallbackTest =
-                new SelectedNbIotSatelliteSubscriptionCallbackTest();
+                selectedNbIotSatelliteSubscriptionCallbackTest =
+                        new SelectedNbIotSatelliteSubscriptionCallbackTest();
         long registerResult =
-            sSatelliteManager.registerForSelectedNbIotSatelliteSubscriptionChanged(
-                getContext().getMainExecutor(),
-                selectedNbIotSatelliteSubscriptionCallbackTest);
+                sSatelliteManager.registerForSelectedNbIotSatelliteSubscriptionChanged(
+                        getContext().getMainExecutor(),
+                        selectedNbIotSatelliteSubscriptionCallbackTest);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
         selectedNbIotSatelliteSubscriptionCallbackTest.drainPermits();
 
         try {
             // Insert manul-connect SIM and set up eSOS support for the subscription
-            logd(TAG, "testSelectBindingSatelliteSubscription_useCarrierIdInGeofence: "
-                + "insert manual-connect SIM and set up eSOS support for the subscription");
+            logd(
+                    TAG,
+                    "testSelectBindingSatelliteSubscription_useCarrierIdInGeofence: insert"
+                        + " manual-connect SIM and set up eSOS support for the subscription");
             setUpManualConnectTestEnvironment(
-                SLOT_ID_0, ESOS_SIM_PROFILE_ID, ESOS_PHONE_NUMBER, false, false, true);
+                    SLOT_ID_0, ESOS_SIM_PROFILE_ID, ESOS_PHONE_NUMBER, false, false, true);
 
             // The manual-connect subscription should be selected as the binding satellite
             // subscription.
@@ -236,10 +280,13 @@ public class MultiProviderCoexistSatelliteTest extends CarrierRoamingSatelliteTe
             selectedNbIotSatelliteSubscriptionCallbackTest.drainPermits();
 
             // Move the device to out of the geofence region of the manual-connect subscription
-            logd(TAG, "testSelectBindingSatelliteSubscription_useCarrierIdInGeofence: "
-                + "move the device to out of the geofence region of the manual-connect subscription");
-            assertTrue(sMockSatelliteServiceManager.setSatelliteAccessAllowedForSubscriptions(
-                false, null));
+            logd(
+                    TAG,
+                    "testSelectBindingSatelliteSubscription_useCarrierIdInGeofence: move the device"
+                            + " to out of the geofence region of the manual-connect subscription");
+            assertTrue(
+                    sMockSatelliteServiceManager.setSatelliteAccessAllowedForSubscriptions(
+                            false, null));
 
             if (isSatelliteSubIdSelected) {
                 // The NTN-only subscription should be selected as the binding
@@ -254,25 +301,37 @@ public class MultiProviderCoexistSatelliteTest extends CarrierRoamingSatelliteTe
             }
             selectedNbIotSatelliteSubscriptionCallbackTest.drainPermits();
 
-            logd(TAG, "testSelectBindingSatelliteSubscription_useCarrierIdInGeofence: "
-                + "reset the satellite access allowed for subscriptions");
-            assertTrue(sMockSatelliteServiceManager.setSatelliteAccessAllowedForSubscriptions(
-                true, null));
+            logd(
+                    TAG,
+                    "testSelectBindingSatelliteSubscription_useCarrierIdInGeofence: "
+                            + "reset the satellite access allowed for subscriptions");
+            assertTrue(
+                    sMockSatelliteServiceManager.setSatelliteAccessAllowedForSubscriptions(
+                            true, null));
 
-            logd(TAG, "testSelectBindingSatelliteSubscription_useCarrierIdInGeofence: "
-                + "override satellite access control config with carrier id");
-            assertTrue(sMockSatelliteServiceManager.setSatelliteAccessControlOverlayConfigs(false, true,
-                SATELLITE_S2_FILE_WITH_CONFIG_ID, TimeUnit.MINUTES.toNanos(10), "US",
-                SATELLITE_ACCESS_CONFIGURATION_FILE));
+            logd(
+                    TAG,
+                    "testSelectBindingSatelliteSubscription_useCarrierIdInGeofence: "
+                            + "override satellite access control config with carrier id");
+            assertTrue(
+                    sMockSatelliteServiceManager.setSatelliteAccessControlOverlayConfigs(
+                            false,
+                            true,
+                            SATELLITE_S2_FILE_WITH_CONFIG_ID,
+                            TimeUnit.MINUTES.toNanos(10),
+                            "US",
+                            SATELLITE_ACCESS_CONFIGURATION_FILE));
 
-            logd("testSelectBindingSatelliteSubscription_useCarrierIdInGeofence: Set current location "
-                    + "to Google Bangalore office where not support Satellite to clean up "
-                    + "SatelliteController's mCurrentLocationCarrierIds cache");
+            logd(
+                    "testSelectBindingSatelliteSubscription_useCarrierIdInGeofence: Set current"
+                            + " location to Google Bangalore office where not support Satellite to"
+                            + " clean up SatelliteController's mCurrentLocationCarrierIds cache");
             setTestProviderLocation(12.994021769576554, 12.994021769576554);
             verifyIsSatelliteAllowed(false);
 
-            logd("testSelectBindingSatelliteSubscription_useCarrierIdInGeofence: Set current location to"
-                     + " Google San Diego office");
+            logd(
+                    "testSelectBindingSatelliteSubscription_useCarrierIdInGeofence: Set current"
+                            + " location to Google San Diego office");
             setTestProviderLocation(32.909808231041644, -117.18185788819781);
             verifyIsSatelliteAllowed(true);
 
@@ -280,43 +339,20 @@ public class MultiProviderCoexistSatelliteTest extends CarrierRoamingSatelliteTe
              * The carrier ID of MOCK_SIM_PROFILE_ID_TWN_CHT is 1884, which is included in the list
              * of supported carrier IDs in San Diego office. Thus, the manual-connect subscription
              * should be selected as the binding satellite subscription.
-            */
+             */
             waitForSelectedSatelliteSubscriptionChanged(
                     selectedNbIotSatelliteSubscriptionCallbackTest, sEsosSubId);
             selectedNbIotSatelliteSubscriptionCallbackTest.drainPermits();
         } finally {
-            logd(TAG, "testSelectBindingSatelliteSubscription_useCarrierIdInGeofence: "
-                + "clean up test environments");
+            logd(
+                    TAG,
+                    "testSelectBindingSatelliteSubscription_useCarrierIdInGeofence: "
+                            + "clean up test environments");
             grantSatellitePermission();
             sSatelliteManager.unregisterForSelectedNbIotSatelliteSubscriptionChanged(
-                selectedNbIotSatelliteSubscriptionCallbackTest);
+                    selectedNbIotSatelliteSubscriptionCallbackTest);
             cleanUpManualConnectTestEnvironment(SLOT_ID_0, ESOS_SIM_PROFILE_ID);
         }
-    }
-
-    private static void setUpNtnOnlyTestEnvironment() throws Exception {
-        logd(TAG, "setUpNtnOnlyTestEnvironment");
-        assertTrue(sMockModemManager.insertSimCard(NTN_ONLY_SLOT_ID, NTN_ONLY_SIM_PROFILE_ID));
-        TimeUnit.MILLISECONDS.sleep(TIMEOUT);
-        moveSimToInService(NTN_ONLY_SLOT_ID, NTN_ONLY_SIM_PROFILE_ID);
-        sNtnOnlySubId = SubscriptionManager.getSubscriptionId(NTN_ONLY_SLOT_ID);
-        assumeTrue(sNtnOnlySubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
-        logd(TAG, "setUpNtnOnlyTestEnvironment: sNtnOnlySubId=" + sNtnOnlySubId);
-        if (!isActiveSubId(sNtnOnlySubId)) {
-            logd(TAG, "Skip the test because the NTN only subId is not active.");
-            return;
-        }
-        // Set phone number
-        setPhoneNumber(sNtnOnlySubId, NTN_ONLY_PHONE_NUMBER);
-        setUpNtnOnlySubscription();
-    }
-
-    private static void cleanUpNtnOnlyTestEnvironment() throws Exception {
-        logd(TAG, "cleanUpNtnOnlyTestEnvironment");
-        restoreDeviceProvisionedState();
-        restoreNtnOnlySubscriptions();
-        cleanUpMockSim(NTN_ONLY_SLOT_ID, NTN_ONLY_SIM_PROFILE_ID, true);
-        sNtnOnlySubId = SubscriptionManager.INVALID_SUBSCRIPTION_ID;
     }
 
     private static void waitForSelectedSatelliteSubscriptionChanged(

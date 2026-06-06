@@ -106,7 +106,8 @@ public class SystemGestureExclusionRectsTest {
     }
 
     /**
-     * Animate a view from X=0 to X=30px and verify that the static exclusion rect follows.
+     * Animate a view from its initial location (x,y) to (x+30,y) and verify that the static
+     * exclusion rect follows.
      */
     @Test
     public void animatingView() throws Throwable {
@@ -114,9 +115,16 @@ public class SystemGestureExclusionRectsTest {
 
         final List<List<Rect>> results = Collections.synchronizedList(new ArrayList<>());
         final CountDownLatch doneAnimating = new CountDownLatch(1);
+        final CountDownLatch doneReceivingRects = new CountDownLatch(1);
+        final int[] location = new int[2];
 
-        final Consumer<List<Rect>> vtoListener = results::add;
-        int[] location = new int[2];
+        final Consumer<List<Rect>> vtoListener =
+                rects -> {
+                    results.add(rects);
+                    if (rects.getFirst().right == 35 + location[0]) {
+                        doneReceivingRects.countDown();
+                    }
+                };
 
         mActivityRule.runOnUiThread(() -> {
             final View v = activity.findViewById(R.id.animating_view);
@@ -126,10 +134,11 @@ public class SystemGestureExclusionRectsTest {
 
             v.setSystemGestureExclusionRects(
                     Lists.newArrayList(new Rect(0, 0, 5, 5)));
-            v.animate().x(30).setListener(new AnimationDoneListener(doneAnimating));
+            v.animate().xBy(30).setListener(new AnimationDoneListener(doneAnimating));
         });
 
         assertTrue("didn't finish animating", doneAnimating.await(3, SECONDS));
+        assertTrue("didn't receive expected rect", doneReceivingRects.await(1, SECONDS));
 
         // Sloppy size range since these rects are transformed and may straddle pixel boundaries
         List<Integer> sizeRange = Lists.newArrayList(5, 6);

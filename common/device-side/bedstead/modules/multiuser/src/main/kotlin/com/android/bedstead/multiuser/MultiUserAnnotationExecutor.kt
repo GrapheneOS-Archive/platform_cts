@@ -21,21 +21,23 @@ import com.android.bedstead.harrier.UserType
 import com.android.bedstead.multiuser.annotations.EnsureCanAddUser
 import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
 import com.android.bedstead.multiuser.annotations.EnsureHasNoAdditionalUser
+import com.android.bedstead.multiuser.annotations.EnsureOnlySpecifiedUsersExist
 import com.android.bedstead.multiuser.annotations.OtherUser
 import com.android.bedstead.multiuser.annotations.RequireHasMainUser
 import com.android.bedstead.multiuser.annotations.RequireHeadlessSystemUserMode
-import com.android.bedstead.multiuser.annotations.RequireMultiUserSupport
+import com.android.bedstead.multiuser.annotations.RequireMaxRunningUsersAtLeast
 import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode
-import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsers
-import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsersOnDefaultDisplay
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersNotSupported
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundFullUsersOnDefaultDisplayNotSupported
 import com.android.bedstead.multiuser.annotations.RequirePrivateSpaceSupported
 import com.android.bedstead.multiuser.annotations.RequireRunNotOnVisibleBackgroundNonProfileUser
 import com.android.bedstead.multiuser.annotations.RequireRunOnAdditionalUser
 import com.android.bedstead.multiuser.annotations.RequireRunOnSingleUser
 import com.android.bedstead.multiuser.annotations.RequireRunOnVisibleBackgroundNonProfileUser
+import com.android.bedstead.multiuser.annotations.RequireSwitchableUserSupport
 import com.android.bedstead.multiuser.annotations.RequireUserSupported
-import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsers
-import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersOnDefaultDisplay
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersSupported
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundFullUsersOnDefaultDisplaySupported
 import com.android.bedstead.multiuser.annotations.meta.EnsureHasNoProfileAnnotation
 import com.android.bedstead.multiuser.annotations.meta.EnsureHasNoUserAnnotation
 import com.android.bedstead.multiuser.annotations.meta.EnsureHasProfileAnnotation
@@ -71,16 +73,18 @@ class MultiUserAnnotationExecutor(locator: BedsteadServiceLocator) : AnnotationE
             is OtherUser -> usersComponent.handleOtherUser(value)
             is RequireHasMainUser -> logic()
             is RequireRunOnSingleUser -> logic()
-            is RequireMultiUserSupport -> logic()
+            is RequireSwitchableUserSupport -> logic()
             is RequirePrivateSpaceSupported -> logic()
             is RequireNotHeadlessSystemUserMode -> logic()
-            is RequireHeadlessSystemUserMode -> logic()
-            is RequireVisibleBackgroundUsers -> logic()
-            is RequireNotVisibleBackgroundUsers -> logic()
-            is RequireVisibleBackgroundUsersOnDefaultDisplay -> logic()
-            is RequireNotVisibleBackgroundUsersOnDefaultDisplay -> logic()
+            is RequireHeadlessSystemUserMode -> logic(interactive)
+            is RequireVisibleBackgroundUsersSupported -> logic()
+            is RequireVisibleBackgroundUsersNotSupported -> logic()
+            is RequireVisibleBackgroundFullUsersOnDefaultDisplaySupported -> logic()
+            is RequireVisibleBackgroundFullUsersOnDefaultDisplayNotSupported -> logic()
             is RequireRunOnVisibleBackgroundNonProfileUser -> logic()
             is RequireRunNotOnVisibleBackgroundNonProfileUser -> logic()
+            is EnsureOnlySpecifiedUsersExist -> usersComponent.ensureOnlySpecifiedUsersExist()
+            is RequireMaxRunningUsersAtLeast -> logic()
             else -> applyAnnotationUsingReflection(annotation)
         }
     }

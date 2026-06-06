@@ -51,7 +51,7 @@ public final class LauncherAppsProfileTest extends BaseLauncherAppsTest {
 
         removeTestUsers();
         // Create a managed profile
-        mParentUserId = getMainUser(); // TODO(b/435528858): get from UsersOracle
+        mParentUserId = getProfileParentUserId();
         mProfileUserId = createManagedProfile(mParentUserId);
         installAppAsUser(MANAGED_PROFILE_APK, mProfileUserId);
         setProfileOwnerOrFail(MANAGED_PROFILE_PKG + "/" + ADMIN_RECEIVER_TEST_CLASS,

@@ -12,42 +12,25 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "5.1/H-1-14"
+group: GROUP_MEDIA
 name: "AV1 Hardware Decoder"
-description: "AV1 hardware decoder\n- Film grain effect"
-test_configs: {
-  key: ""
-  value: {
-    description: "Default test config"
-    proto_field_number: 28
-  }
-}
-measurements: {
-  key: "av1_decoder_requirement_boolean"
-  value: {
-    description: "Is AV1 hardware decoder supported."
-    measurement_type: MEASUREMENT_TYPE_BOOL
-    comparison: COMPARISON_EQUAL
-    proto_field_number: 3
-  }
-}
-measurements: {
-  key: "av1_frames_without_film_grain"
-  value: {
-    description: "Number of frames without film grain effect."
-    measurement_type: MEASUREMENT_TYPE_INT
-    comparison: COMPARISON_EQUAL
-    proto_field_number: 4
-  }
-}
+abbreviated_spec:
+  "AV1 Main 10, L4.1{{with .av1_film_grain}} with film grain{{end}}"
+  "{{with .av1_film_over_gpu}} over GPU{{end}}"
+description:
+  "AV1 hardware decoder\n"
+  "Film grain effect"
 specs {
   key: 33
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_13
+    mpc: MEDIA_PERFORMANCE_CLASS_33
     specification: "MUST support AV1 hardware decoder Main 10, Level 4.1."
-    required_values: {
+    required_values {
       key: "av1_decoder_requirement_boolean"
       value {
         bool_value: true
@@ -58,51 +41,117 @@ specs {
 specs {
   key: 34
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_14
+    mpc: MEDIA_PERFORMANCE_CLASS_34
     specification: "MUST support AV1 hardware decoder Main 10, Level 4.1 and film grain."
-    required_values: {
+    required_values {
       key: "av1_decoder_requirement_boolean"
       value {
         bool_value: true
       }
     }
+    spec_values {
+      key: "av1_film_grain"
+      value {
+        bool_value: true
+      }
+    }
+    value_diff_explanation: "av1_film_grain is used for templating the specification text."
   }
 }
 specs {
   key: 35
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification: "MUST support AV1 hardware decoder Main 10, Level 4.1 with film grain effect over GPU composition."
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_35
+    specification:
+      "MUST support AV1 hardware decoder Main 10, Level 4.1 and film grain "
+      "with film grain effect over GPU composition."
+    required_values {
       key: "av1_decoder_requirement_boolean"
       value {
         bool_value: true
       }
     }
-    required_values: {
+    required_values {
       key: "av1_frames_without_film_grain"
       value {
         int_value: 0
       }
     }
+    spec_values {
+      key: "av1_film_grain"
+      value {
+        bool_value: true
+      }
+    }
+    spec_values {
+      key: "av1_film_over_gpu"
+      value {
+        bool_value: true
+      }
+    }
+    value_diff_explanation:
+      "av1_film_grain and av1_film_over_gpu are used for templating the "
+      "specification text."
   }
 }
 specs {
   key: 37
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification: "MUST support AV1 hardware decoder Main 10, Level 4.1 with film grain effect over GPU composition."
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_37
+    specification:
+      "MUST support AV1 hardware decoder Main 10, Level 4.1 with film grain "
+      "effect over GPU composition."
+    required_values {
       key: "av1_decoder_requirement_boolean"
       value {
         bool_value: true
       }
     }
-    required_values: {
+    required_values {
       key: "av1_frames_without_film_grain"
       value {
         int_value: 0
       }
     }
+    spec_values {
+      key: "av1_film_grain"
+      value {
+        bool_value: true
+      }
+    }
+    spec_values {
+      key: "av1_film_over_gpu"
+      value {
+        bool_value: true
+      }
+    }
+    value_diff_explanation:
+      "av1_film_grain and av1_film_over_gpu are used for templating the "
+      "specification text."
+  }
+}
+measurements {
+  key: "av1_decoder_requirement_boolean"
+  value {
+    description: "Is AV1 hardware decoder supported."
+    measurement_type: MEASUREMENT_TYPE_BOOL
+    comparison: COMPARISON_EQUAL
+    proto_field_number: 3
+  }
+}
+measurements {
+  key: "av1_frames_without_film_grain"
+  value {
+    description: "Number of frames without film grain effect."
+    measurement_type: MEASUREMENT_TYPE_INT
+    comparison: COMPARISON_EQUAL
+    proto_field_number: 4
+  }
+}
+test_configs {
+  key: ""
+  value {
+    description: "Default test config"
+    proto_field_number: 28
   }
 }

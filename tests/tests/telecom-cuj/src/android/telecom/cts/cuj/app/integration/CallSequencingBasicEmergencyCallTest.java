@@ -20,6 +20,8 @@ import static android.telecom.Call.STATE_ACTIVE;
 import static android.telecom.Call.STATE_DIALING;
 import static android.telecom.Call.STATE_DISCONNECTED;
 import static android.telecom.Call.STATE_HOLDING;
+import static android.telecom.cts.apps.ShellCommandExecutor.COMMAND_WAIT_FOR_AUDIO_OPS_COMPLETE;
+import static android.telecom.cts.apps.ShellCommandExecutor.executeShellCommand;
 import static android.telecom.cts.apps.TelecomTestApp.ConnectionServiceVoipAppMain;
 import static android.telecom.cts.apps.TelecomTestApp.ManagedConnectionServiceApp;
 import static android.telecom.cts.apps.TelecomTestApp.TransactionalVoipAppMain;
@@ -154,6 +156,14 @@ public class CallSequencingBasicEmergencyCallTest extends BaseAppVerifier {
             controls.add(controlWrapperApp1);
             controls.add(controlWrapperApp2);
             tearDownApps(controls);
+            try {
+                executeShellCommand(
+                        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation(),
+                        COMMAND_WAIT_FOR_AUDIO_OPS_COMPLETE);
+            } catch (Exception e) {
+                android.util.Log.e("CallSequencingBasicEmergencyCallTest",
+                        "Error waiting for audio ops complete", e);
+            }
         }
     }
 }

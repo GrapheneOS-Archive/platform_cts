@@ -16,10 +16,12 @@
 
 package com.android.cts.verifier.audio;
 
-import com.android.cts.verifier.PassFailButtons;
-import com.android.cts.verifier.R;
+import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.content.Context;
+import android.graphics.Color;
+import android.graphics.Paint;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioTrack;
@@ -31,20 +33,35 @@ import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
-import android.widget.LinearLayout;
 import android.widget.LinearLayout.LayoutParams;
 import android.widget.PopupWindow;
 import android.widget.TextView;
-import java.util.Arrays;
 
-import com.androidplot.xy.PointLabelFormatter;
+import com.android.compatibility.common.util.CddTest;
+import com.android.compatibility.common.util.ResultType;
+import com.android.compatibility.common.util.ResultUnit;
+import com.android.cts.verifier.CtsVerifierReportLog;
+import com.android.cts.verifier.PassFailButtons;
+import com.android.cts.verifier.R;
+import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
+
+import com.androidplot.ui.AnchorPosition;
+import com.androidplot.ui.DynamicTableModel;
+import com.androidplot.ui.XLayoutStyle;
+import com.androidplot.ui.YLayoutStyle;
+import com.androidplot.ui.widget.TextLabelWidget;
+import com.androidplot.util.PixelUtils;
 import com.androidplot.xy.LineAndPointFormatter;
 import com.androidplot.xy.SimpleXYSeries;
+import com.androidplot.xy.XYLegendWidget;
 import com.androidplot.xy.XYPlot;
 import com.androidplot.xy.XYSeries;
 import com.androidplot.xy.XYStepMode;
 
-import com.android.compatibility.common.util.CddTest;
+import java.util.Arrays;
+
+import org.json.JSONArray;
+import org.json.JSONException;
 
 @CddTest(requirement = "7.8.3/C-1-1,C-1-2,C-2-1")
 public class HifiUltrasoundSpeakerTestActivity extends PassFailButtons.Activity {
@@ -54,6 +71,26 @@ public class HifiUltrasoundSpeakerTestActivity extends PassFailButtons.Activity 
   }
 
   private static final String TAG = "HifiUltrasoundTestActivity";
+
+  // ReportLog Schema
+  private static final String SECTION_HIFI_ULTRASOUND_SPEAKER_TEST
+      = "hifi_ultrasound_speaker_test";
+  private static final String KEY_MIC_SUPPORT = "mic_support";
+  private static final String KEY_SPKR_SUPPORT = "speaker_support";
+  private static final String KEY_RECORD_DB_VALUES = "record_db_values";
+  private static final String KEY_RECORD_NOISE_DB_VALUES = "record_noise_db_values";
+  private static final String KEY_RECORD_THRESHOLD = "record_threshold";
+  private static final String KEY_RECORD_DATA = "record_data";
+  private static final String KEY_RECORD_SAMPLE_RATE = "recording_sample_rate";
+  private static final String KEY_RECORD_SILENCE_THRESHOLD = "recording_silence_threshold";
+  private static final String KEY_TEST_RESULT = "test_result";
+  private static final String KEY_AUDIO_TRACK_STREAM_TYPE = "audio_track_stream_type";
+  private static final String KEY_AUDIO_TRACK_SAMPLE_RATE = "audio_track_sample_rate";
+  private static final String KEY_AUDIO_TRACK_CHANNEL_CONFIG = "audio_track_channel_config";
+  private static final String KEY_AUDIO_TRACK_AUDIO_FORMAT = "audio_track_audio_format";
+  private static final String KEY_AUDIO_TRACK_BUFFER_SIZE = "audio_track_buffer_size";
+
+  private WavAnalyzerTask mWavAnalyzerTask = null;
 
   private Status status = Status.START;
   private boolean onPlotScreen = false;
@@ -119,6 +156,7 @@ public class HifiUltrasoundSpeakerTestActivity extends PassFailButtons.Activity 
         R.string.hifi_ultrasound_speaker_test_info, -1);
     setPassFailButtonClickListeners();
     getPassButton().setEnabled(false);
+        mRequireReportLogToPass = true;
 
     info = (TextView) findViewById(R.id.info_text);
     info.setMovementMethod(new ScrollingMovementMethod());
@@ -155,11 +193,10 @@ public class HifiUltrasoundSpeakerTestActivity extends PassFailButtons.Activity 
     recorderButton = (Button) findViewById(R.id.recorder_button);
     recorderButton.setEnabled(micSupport);
     recorderButton.setOnClickListener(new View.OnClickListener() {
-      private WavAnalyzerTask wavAnalyzerTask = null;
       private void stopRecording() {
         audioRecorder.stop();
-        wavAnalyzerTask = new WavAnalyzerTask(audioRecorder.getByte());
-        wavAnalyzerTask.execute();
+        mWavAnalyzerTask = new WavAnalyzerTask(audioRecorder.getByte());
+        mWavAnalyzerTask.execute();
         status = Status.DONE;
       }
       @Override
@@ -213,7 +250,7 @@ public class HifiUltrasoundSpeakerTestActivity extends PassFailButtons.Activity 
             break;
 
           case DONE:
-            plotResponse(wavAnalyzerTask);
+            plotResponse(mWavAnalyzerTask);
             break;
 
           default: break;
@@ -270,15 +307,29 @@ public class HifiUltrasoundSpeakerTestActivity extends PassFailButtons.Activity 
 
     XYPlot plot = (XYPlot) popupView.findViewById(R.id.responseChart);
     plot.clear();
-    plot.setDomainStep(XYStepMode.INCREMENT_BY_VAL, 2000);
+    // Write the domain step every 6000 Hz
+    plot.setDomainStep(XYStepMode.INCREMENT_BY_VAL, 6000);
+    XYLegendWidget legendWidget = plot.getLegendWidget();
+    // Stack the legend vertically
+    legendWidget.setTableModel(new DynamicTableModel(1 /* numColumns */, 0 /* numRows */));
+    TextLabelWidget domainLabelWidget = plot.getDomainLabelWidget();
+    domainLabelWidget.position(
+        PixelUtils.dpToPix(0),
+        XLayoutStyle.ABSOLUTE_FROM_CENTER,
+        PixelUtils.dpToPix(150), // Absolute position from bottom
+        YLayoutStyle.ABSOLUTE_FROM_BOTTOM,
+        AnchorPosition.BOTTOM_MIDDLE);
 
     Double[] frequencies = new Double[Common.PIP_NUM];
     for (int i = 0; i < Common.PIP_NUM; i++) {
       frequencies[i] = new Double(Common.FREQUENCIES_ORIGINAL[i]);
     }
 
-    if (wavAnalyzerTask != null) {
+    Paint transparentFillPaint = new Paint();
+    transparentFillPaint.setColor(Color.TRANSPARENT);
+    transparentFillPaint.setStyle(Paint.Style.FILL);
 
+    if (wavAnalyzerTask != null) {
       double[][] power = wavAnalyzerTask.getPower();
       for(int i = 0; i < Common.REPETITIONS; i++) {
         Double[] powerWrap = new Double[Common.PIP_NUM];
@@ -288,12 +339,17 @@ public class HifiUltrasoundSpeakerTestActivity extends PassFailButtons.Activity 
         XYSeries series = new SimpleXYSeries(
             Arrays.asList(frequencies),
             Arrays.asList(powerWrap),
-            "");
-        LineAndPointFormatter seriesFormat = new LineAndPointFormatter();
-        seriesFormat.setPointLabelFormatter(new PointLabelFormatter());
-        seriesFormat.configure(getApplicationContext(),
-            R.xml.ultrasound_line_formatter_trials);
-        plot.addSeries(series, seriesFormat);
+            "repetition: " + (i + 1));
+          // Use colors around the color wheel
+          float hue = (360.0f / Common.REPETITIONS) * i;
+          // Use a low saturation and a high value so the median sticks out
+          int trialColorInt = Color.HSVToColor(new float[]{hue, 0.2f, 0.9f});
+          LineAndPointFormatter seriesFormat = new LineAndPointFormatter(
+              trialColorInt /* lineColor */,
+              trialColorInt /* pointColor */,
+              Color.TRANSPARENT /* fillColor */,
+              null /* don't label points */);
+          plot.addSeries(series, seriesFormat);
       }
 
       double[] noiseDB = wavAnalyzerTask.getNoiseDB();
@@ -307,9 +363,10 @@ public class HifiUltrasoundSpeakerTestActivity extends PassFailButtons.Activity 
           Arrays.asList(noiseDBWrap),
           "background noise");
       LineAndPointFormatter noiseSeriesFormat = new LineAndPointFormatter();
-      noiseSeriesFormat.setPointLabelFormatter(new PointLabelFormatter());
+      noiseSeriesFormat.setPointLabelFormatter(null);
       noiseSeriesFormat.configure(getApplicationContext(),
           R.xml.ultrasound_line_formatter_noise);
+      noiseSeriesFormat.setFillPaint(transparentFillPaint);
       plot.addSeries(noiseSeries, noiseSeriesFormat);
 
       double[] dB = wavAnalyzerTask.getDB();
@@ -323,9 +380,10 @@ public class HifiUltrasoundSpeakerTestActivity extends PassFailButtons.Activity 
           Arrays.asList(dBWrap),
           "median");
       LineAndPointFormatter seriesFormat = new LineAndPointFormatter();
-      seriesFormat.setPointLabelFormatter(new PointLabelFormatter());
+      seriesFormat.setPointLabelFormatter(null);
       seriesFormat.configure(getApplicationContext(),
           R.xml.ultrasound_line_formatter_median);
+      seriesFormat.setFillPaint(transparentFillPaint);
       plot.addSeries(series, seriesFormat);
 
       Double[] passX = new Double[] {Common.MIN_FREQUENCY_HZ, Common.MAX_FREQUENCY_HZ};
@@ -333,11 +391,110 @@ public class HifiUltrasoundSpeakerTestActivity extends PassFailButtons.Activity 
       XYSeries passSeries = new SimpleXYSeries(
           Arrays.asList(passX), Arrays.asList(passY), "passing");
       LineAndPointFormatter passSeriesFormat = new LineAndPointFormatter();
-      passSeriesFormat.setPointLabelFormatter(new PointLabelFormatter());
+      passSeriesFormat.setPointLabelFormatter(null);
       passSeriesFormat.configure(getApplicationContext(),
           R.xml.ultrasound_line_formatter_pass);
+      passSeriesFormat.setFillPaint(transparentFillPaint);
       plot.addSeries(passSeries, passSeriesFormat);
     }
+  }
+
+  @Override
+  public void recordTestResults() {
+      CtsVerifierReportLog reportLog = getReportLog();
+      reportLog.addValue(
+              KEY_MIC_SUPPORT,
+              micSupport,
+              ResultType.NEUTRAL,
+              ResultUnit.NONE);
+      reportLog.addValue(
+              KEY_SPKR_SUPPORT,
+              spkrSupport,
+              ResultType.NEUTRAL,
+              ResultUnit.NONE);
+
+      if (mWavAnalyzerTask != null) {
+          reportLog.addValue(
+                  KEY_RECORD_THRESHOLD,
+                  mWavAnalyzerTask.getThreshold(),
+                  ResultType.NEUTRAL,
+                  ResultUnit.NONE);
+          reportLog.addValues(
+                  KEY_RECORD_DB_VALUES,
+                  mWavAnalyzerTask.getDB(),
+                  ResultType.NEUTRAL,
+                  ResultUnit.NONE);
+          reportLog.addValues(
+                  KEY_RECORD_NOISE_DB_VALUES,
+                  mWavAnalyzerTask.getNoiseDB(),
+                  ResultType.NEUTRAL,
+                  ResultUnit.NONE);
+          reportLog.addValue(
+                  KEY_TEST_RESULT,
+                  mWavAnalyzerTask.getResult() ? 1 : 0,
+                  ResultType.NEUTRAL,
+                  ResultUnit.NONE);
+          reportLog.addValue(
+                  KEY_RECORD_SILENCE_THRESHOLD,
+                  mWavAnalyzerTask.getSilenceThreshold(),
+                  ResultType.NEUTRAL,
+                  ResultUnit.NONE);
+          reportLog.addValue(
+                  KEY_RECORD_SAMPLE_RATE,
+                  mWavAnalyzerTask.getSampleRate(),
+                  ResultType.NEUTRAL,
+                  ResultUnit.NONE);
+      }
+
+      if (audioTrack != null) {
+          reportLog.addValue(
+                  KEY_AUDIO_TRACK_STREAM_TYPE,
+                  AudioDeviceUtils.streamTypeToString(audioTrack.getStreamType()),
+                  ResultType.NEUTRAL,
+                  ResultUnit.NONE);
+          reportLog.addValue(
+                  KEY_AUDIO_TRACK_SAMPLE_RATE,
+                  audioTrack.getSampleRate(),
+                  ResultType.NEUTRAL,
+                  ResultUnit.NONE);
+          reportLog.addValue(
+                  KEY_AUDIO_TRACK_CHANNEL_CONFIG,
+                  AudioDeviceUtils.channelConfigToString(audioTrack.getChannelConfiguration()),
+                  ResultType.NEUTRAL,
+                  ResultUnit.NONE);
+          reportLog.addValue(
+                  KEY_AUDIO_TRACK_AUDIO_FORMAT,
+                  AudioDeviceUtils.audioFormatToString(audioTrack.getAudioFormat()),
+                  ResultType.NEUTRAL,
+                  ResultUnit.NONE);
+          reportLog.addValue(
+                  KEY_AUDIO_TRACK_BUFFER_SIZE,
+                  audioTrack.getBufferSizeInFrames(),
+                  ResultType.NEUTRAL,
+                  ResultUnit.FRAMES);
+      }
+
+      reportLog.submit();
+  }
+
+  @Override
+  public String getTestId() {
+      return setTestNameSuffix(sCurrentDisplayMode, getClass().getName());
+  }
+
+  @Override
+  public boolean requiresReportLog() {
+      return true;
+  }
+
+  @Override
+  public String getReportFileName() {
+      return PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME;
+  }
+
+  @Override
+  public final String getReportSectionName() {
+      return setTestNameSuffix(sCurrentDisplayMode, SECTION_HIFI_ULTRASOUND_SPEAKER_TEST);
   }
 
   /**
@@ -372,6 +529,7 @@ public class HifiUltrasoundSpeakerTestActivity extends PassFailButtons.Activity 
 
     private static final String TAG = "WavAnalyzerTask";
     WavAnalyzer wavAnalyzer;
+    private boolean mResult;
 
     public WavAnalyzerTask(byte[] recording) {
       wavAnalyzer = new WavAnalyzer(recording, Common.RECORDING_SAMPLE_RATE_HZ,
@@ -394,10 +552,22 @@ public class HifiUltrasoundSpeakerTestActivity extends PassFailButtons.Activity 
       return wavAnalyzer.getThreshold();
     }
 
+    double getSilenceThreshold() {
+      return wavAnalyzer.SILENCE_THRESHOLD;
+    }
+
+    double[] getData() {
+      return wavAnalyzer.getData();
+    }
+
+    double getSampleRate() {
+      return wavAnalyzer.getSampleRate();
+    }
+
     @Override
     protected String doInBackground(Void... params) {
-      boolean result = wavAnalyzer.doWork();
-      if (result) {
+      mResult = wavAnalyzer.doWork();
+      if (mResult) {
         return getString(R.string.hifi_ultrasound_test_pass);
       }
       return getString(R.string.hifi_ultrasound_test_fail);
@@ -441,6 +611,10 @@ public class HifiUltrasoundSpeakerTestActivity extends PassFailButtons.Activity 
     @Override
     public void sendMessage(String message) {
       publishProgress(message);
+    }
+
+    boolean getResult() {
+      return mResult;
     }
   }
 }

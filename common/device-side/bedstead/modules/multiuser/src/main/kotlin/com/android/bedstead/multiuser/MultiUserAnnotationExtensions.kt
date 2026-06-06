@@ -22,22 +22,25 @@ import android.util.Log
 import com.android.bedstead.harrier.AnnotationExecutorUtil.checkFailOrSkip
 import com.android.bedstead.harrier.AnnotationExecutorUtil.failOrSkip
 import com.android.bedstead.harrier.annotations.FailureMode
+import com.android.bedstead.multiuser.annotations.EnsureCanAddUser
+import com.android.bedstead.multiuser.annotations.RequireHasMainUser
 import com.android.bedstead.multiuser.annotations.RequireHeadlessSystemUserMode
-import com.android.bedstead.multiuser.annotations.RequireMultiUserSupport
+import com.android.bedstead.multiuser.annotations.RequireMaxRunningUsersAtLeast
+import com.android.bedstead.multiuser.annotations.RequireSwitchableUserSupport
 import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode
-import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsers
-import com.android.bedstead.multiuser.annotations.RequireNotVisibleBackgroundUsersOnDefaultDisplay
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersNotSupported
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundFullUsersOnDefaultDisplayNotSupported
 import com.android.bedstead.multiuser.annotations.RequirePrivateSpaceSupported
 import com.android.bedstead.multiuser.annotations.RequireRunNotOnVisibleBackgroundNonProfileUser
 import com.android.bedstead.multiuser.annotations.RequireRunOnSingleUser
 import com.android.bedstead.multiuser.annotations.RequireRunOnVisibleBackgroundNonProfileUser
 import com.android.bedstead.multiuser.annotations.RequireUserSupported
-import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsers
-import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersOnDefaultDisplay
-import com.android.bedstead.multiuser.annotations.EnsureCanAddUser
-import com.android.bedstead.multiuser.annotations.RequireHasMainUser
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundUsersSupported
+import com.android.bedstead.multiuser.annotations.RequireVisibleBackgroundFullUsersOnDefaultDisplaySupported
 import com.android.bedstead.multiuser.annotations.meta.EnsureHasNoUserAnnotation
+import com.android.bedstead.nene.TestApis.resources
 import com.android.bedstead.nene.TestApis.users
+import com.android.bedstead.nene.types.OptionalBoolean
 import com.android.bedstead.nene.users.UserReference
 import com.android.bedstead.nene.users.UserType
 import com.google.errorprone.annotations.CanIgnoreReturnValue
@@ -47,7 +50,7 @@ import org.junit.AssumptionViolatedException
 
 fun RequireHasMainUser.logic() = assumeTrue(reason, users().main() != null)
 
-fun RequireMultiUserSupport.logic() {
+fun RequireSwitchableUserSupport.logic() {
     checkFailOrSkip(
         "This test is only supported on multi user devices",
         users().supportsMultipleUsers(),
@@ -75,11 +78,17 @@ fun RequireNotHeadlessSystemUserMode.logic() {
     assumeFalse(reason, users().isHeadlessSystemUserMode())
 }
 
-fun RequireHeadlessSystemUserMode.logic() {
+fun RequireHeadlessSystemUserMode.logic(interactive: OptionalBoolean) {
     assumeTrue(reason, users().isHeadlessSystemUserMode())
+    val interactiveSystemUser = users().system().canBeSwitchedTo()
+    if (interactive == OptionalBoolean.TRUE) {
+        assumeTrue(reason, interactiveSystemUser)
+    } else if (interactive == OptionalBoolean.FALSE) {
+        assumeFalse(reason, interactiveSystemUser)
+    }
 }
 
-fun RequireVisibleBackgroundUsers.logic() {
+fun RequireVisibleBackgroundUsersSupported.logic() {
     if (!users().isVisibleBackgroundUsersSupported()) {
         failOrSkip(
             "Device does not support visible background users, but test requires it. " +
@@ -89,7 +98,7 @@ fun RequireVisibleBackgroundUsers.logic() {
     }
 }
 
-fun RequireNotVisibleBackgroundUsers.logic() {
+fun RequireVisibleBackgroundUsersNotSupported.logic() {
     if (users().isVisibleBackgroundUsersSupported()) {
         val message = "Device supports visible background users, but test requires that " +
                 "it doesn't. Reason: $reason"
@@ -97,7 +106,7 @@ fun RequireNotVisibleBackgroundUsers.logic() {
     }
 }
 
-fun RequireVisibleBackgroundUsersOnDefaultDisplay.logic() {
+fun RequireVisibleBackgroundFullUsersOnDefaultDisplaySupported.logic() {
     if (!users().isVisibleBackgroundUsersOnDefaultDisplaySupported()) {
         val message = "Device does not support visible background users on default display, " +
                 "but test requires it. Reason: $reason"
@@ -105,7 +114,7 @@ fun RequireVisibleBackgroundUsersOnDefaultDisplay.logic() {
     }
 }
 
-fun RequireNotVisibleBackgroundUsersOnDefaultDisplay.logic() {
+fun RequireVisibleBackgroundFullUsersOnDefaultDisplayNotSupported.logic() {
     if (users().isVisibleBackgroundUsersOnDefaultDisplaySupported()) {
         val message = "Device supports visible background users on default display, " +
                 "but test requires that it doesn't. Reason: $reason"
@@ -147,15 +156,20 @@ fun RequireRunNotOnVisibleBackgroundNonProfileUser.logic() {
  * See [EnsureCanAddUser]
  */
 fun EnsureCanAddUser.logic() {
-    val maxUsers: Int = users().maxNumberOfUsersSupported
-    val currentUsers = users().all().size
+    val resolvedUserType = users().supportedType(value)
+    if (resolvedUserType == null) {
+        failOrSkip("Users of type $value are not supported.", failureMode)
+        return
+    }
 
     // TODO(scottjonathan): Try to remove users until we have space - this will have to take
     // into account other users which have been added during the setup of this test.
+
+    val remainingCount = users().getRemainingCreatableUserCount(resolvedUserType)
     checkFailOrSkip(
-        "The device does not have space for $number additional user(s) " +
-                "($currentUsers current users, $maxUsers max users)",
-        currentUsers + number <= maxUsers,
+        "The device does not have space for $number additional $value user(s). " +
+                "Remaining: $remainingCount",
+        remainingCount >= number,
         failureMode
     )
 }
@@ -190,4 +204,16 @@ fun EnsureHasNoUserAnnotation.logic(usersComponent: UsersComponent) {
         }
         usersComponent.removeAndRecordUser(secondaryUser)
     }
+}
+
+/**
+ * See [RequireMaxRunningUsersAtLeast]
+ */
+fun RequireMaxRunningUsersAtLeast.logic() {
+    val maxRunningUsers = resources().system().getInteger("config_multiuserMaxRunningUsers")
+    checkFailOrSkip(
+        "config_multiuserMaxRunningUsers is lower than $value",
+        maxRunningUsers >= value,
+        FailureMode.SKIP
+    )
 }

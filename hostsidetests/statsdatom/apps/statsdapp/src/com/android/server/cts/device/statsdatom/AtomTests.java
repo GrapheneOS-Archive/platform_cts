@@ -23,6 +23,7 @@ import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assume.assumeNotNull;
+import static org.junit.Assume.assumeTrue;
 
 import android.accounts.Account;
 import android.accounts.AccountManager;
@@ -79,6 +80,10 @@ import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.Log;
 import android.util.StatsEvent;
+import android.telephony.TelephonyManager;
+import android.content.pm.PackageInfo;
+import android.content.pm.Signature;
+import java.security.MessageDigest;
 import android.util.StatsLog;
 
 import androidx.annotation.NonNull;
@@ -115,6 +120,8 @@ public class AtomTests {
 
     private static final String MY_PACKAGE_NAME = "com.android.server.cts.device.statsdatom";
 
+    private static final int ATOM_PROPAGATION_DELAY_MS = 5_000;
+
     @Test
     public void testTlsHandshake() throws Exception {
         TestSSLContext context = TestSSLContext.create();
@@ -125,6 +132,7 @@ public class AtomTests {
         }
         sockets[0].getOutputStream().write(42);
         Assert.assertEquals(42, sockets[1].getInputStream().read());
+        sleep(2_000);
         sockets[0].close();
         sockets[1].close();
     }
@@ -173,7 +181,7 @@ public class AtomTests {
 
     @Test
     public void testBleScanInterrupted() throws Exception {
-        BluetoothLeScanner bleScanner = sEnableBluetoothRule.mAdapter.getBluetoothLeScanner();
+        BluetoothLeScanner bleScanner = sEnableBluetoothRule.getAdapter().getBluetoothLeScanner();
         assertThat(bleScanner).isNotNull();
         ScanSettings scanSettings = new ScanSettings.Builder()
                 .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build();
@@ -241,7 +249,7 @@ public class AtomTests {
 
     private static void performBleScan(ScanSettings scanSettings, List<ScanFilter> scanFilters,
             boolean waitForResult) {
-        BluetoothLeScanner bleScanner = sEnableBluetoothRule.mAdapter.getBluetoothLeScanner();
+        BluetoothLeScanner bleScanner = sEnableBluetoothRule.getAdapter().getBluetoothLeScanner();
         assertThat(bleScanner).isNotNull();
         CountDownLatch resultsLatch = new CountDownLatch(1);
         ScanCallback scanCallback = new ScanCallback() {
@@ -376,7 +384,6 @@ public class AtomTests {
         noteAppOp(appOpsManager, AppOpsManager.OPSTR_COARSE_LOCATION);
         sleep(500);
 
-        // TODO(b/149098800): Start fgs a second time and log OPSTR_CAMERA again
     }
 
     @Test
@@ -483,17 +490,6 @@ public class AtomTests {
             Log.v(TAG, "onLocationChanged: location has been obtained");
             mLatchNetwork.countDown();
         };
-
-        // fetch the networklocation first to make sure the ttff is not flaky
-        if (locManager.getProvider(LocationManager.NETWORK_PROVIDER) != null) {
-            Log.i(TAG, "Request Network Location updates.");
-            locManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER,
-                    0 /* minTime*/,
-                    0 /* minDistance */,
-                    locListener,
-                    Looper.getMainLooper());
-        }
-        waitForReceiver(context, TIMEOUT_IN_MSEC, mLatchNetwork, null);
 
         // TTFF could take up to 90 seconds, thus we need to wait till TTFF does occur if it does
         // not occur in the first SLEEP_TIME_IN_MSEC
@@ -798,7 +794,7 @@ public class AtomTests {
     @Test
     public void testSimpleCpu() {
         long timestamp = System.currentTimeMillis();
-        for (int i = 0; i < 10000; i++) {
+        for (int i = 0; i < 20000; i++) {
             timestamp += i;
         }
         Log.i(TAG, "The answer is " + timestamp);
@@ -1036,6 +1032,52 @@ public class AtomTests {
                         new GameModeConfiguration.Builder()
                                 .setScalingFactor(0.9f)
                                 .setFpsOverride(60).build()));
+    }
+
+    @Test
+    public void testSetCarrierTestOverride() throws Exception {
+        Context context = InstrumentationRegistry.getContext();
+        assumeTrue(context.getPackageManager().hasSystemFeature(
+                PackageManager.FEATURE_TELEPHONY));
+
+        TelephonyManager telephonyManager = context.getSystemService(TelephonyManager.class);
+        if (telephonyManager == null) {
+            return;
+        }
+
+        String packageName = context.getPackageName();
+        String certHash = getCertificateHashAsString(packageName, context);
+
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(telephonyManager,
+            (tm) -> tm.setCarrierTestOverride(
+                null, null, null, null, null, null, null,
+                certHash, null));
+
+        sleep(ATOM_PROPAGATION_DELAY_MS);
+
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(telephonyManager,
+            (tm) -> tm.setCarrierTestOverride(
+                null, null, null, null, null, null, null,
+                null, null));
+    }
+
+    /**
+     * Computes the SHA-256 hash of the app's signing certificate and returns it as a hex string.
+     * This is required to pass the app's certificate hash to setCarrierTestOverride to simulate
+     * carrier privileges to the test app.
+     */
+    private String getCertificateHashAsString(String packageName, Context context) throws Exception {
+        PackageManager pm = context.getPackageManager();
+        PackageInfo info = pm.getPackageInfo(packageName, PackageManager.GET_SIGNATURES);
+        Signature[] signatures = info.signatures;
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        md.update(signatures[0].toByteArray());
+        byte[] digest = md.digest();
+        StringBuilder sb = new StringBuilder();
+        for (byte b : digest) {
+            sb.append(String.format("%02X", b));
+        }
+        return sb.toString();
     }
 
     @Test

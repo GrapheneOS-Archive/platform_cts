@@ -25,6 +25,7 @@ import static com.android.server.biometrics.nano.BiometricServiceStateProto.STAT
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 import static org.mockito.Mockito.any;
@@ -33,10 +34,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 import android.content.DialogInterface;
+import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
 import android.hardware.biometrics.BiometricTestSession;
 import android.hardware.biometrics.FallbackOption;
 import android.hardware.biometrics.Flags;
+import android.hardware.biometrics.IdentityCheckStatus;
 import android.hardware.biometrics.SensorProperties;
 import android.os.CancellationSignal;
 import android.os.Handler;
@@ -57,13 +60,13 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.regex.Pattern;
 
 public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
     private static final String TAG = "BiometricPromptFallbackOptionsTest";
     private static final int MAX_FALLBACK_OPTIONS = 4;
-    private static final int TIMEOUT_MS = 3000;
 
     final BiometricPrompt.AuthenticationCallback mCallback =
             mock(BiometricPrompt.AuthenticationCallback.class);
@@ -80,7 +83,6 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
                 "android.hardware.biometrics.BiometricPrompt.Builder#setAllowedAuthenticators",
                 "android.hardware.biometrics.BiometricPrompt#authenticate",
             })
-    @RequiresFlagsEnabled({Flags.FLAG_BP_FALLBACK_OPTIONS, Flags.FLAG_ADD_FALLBACK})
     @Test
     public void testFallbackOptions_testDefaultCancel() throws Exception {
         for (SensorProperties props : mSensorProperties) {
@@ -110,7 +112,7 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
                 createAndShowPrompt(BIOMETRIC_WEAK, builder, mCallback, executor);
 
                 // Find cancel button
-                final UiObject2 cancelButton = findView(BUTTON_ID_CANCEL);
+                final UiObject2 cancelButton = waitForView(BUTTON_ID_CANCEL);
                 assertThat(cancelButton).isNotNull();
                 assertThat(cancelButton.getVisibleBounds()).isNotNull();
 
@@ -123,7 +125,6 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
     }
 
     @ApiTest(apis = {"android.hardware.biometrics.BiometricPrompt.Builder#addFallbackOption"})
-    @RequiresFlagsEnabled({Flags.FLAG_BP_FALLBACK_OPTIONS, Flags.FLAG_ADD_FALLBACK})
     @Test
     public void testFallbackOptions_testFallbackOptionPageWithCredential() throws Exception {
         for (SensorProperties props : mSensorProperties) {
@@ -154,7 +155,7 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
                         DEVICE_CREDENTIAL | BIOMETRIC_WEAK, builder, mCallback, executor);
 
                 // Find fallback page button
-                final UiObject2 fallbackPageButton = findView(BUTTON_ID_FALLBACK);
+                final UiObject2 fallbackPageButton = waitForView(BUTTON_ID_FALLBACK);
                 assertThat(fallbackPageButton).isNotNull();
                 assertThat(fallbackPageButton.getVisibleBounds()).isNotNull();
 
@@ -163,13 +164,8 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
                 mDevice.waitForIdle();
 
                 // Wait for transition between pages
-                final BySelector credentialSelector = By.res(FALLBACK_PAGE_CREDENTIAL_BUTTON);
-                mDevice.wait(Until.hasObject(credentialSelector), TIMEOUT_MS);
-
-                // Verify credential button is first option
-                final UiObject2 credentialButton = mDevice.findObject(credentialSelector);
+                UiObject2 credentialButton = waitForView(FALLBACK_PAGE_CREDENTIAL_BUTTON);
                 assertThat(credentialButton).isNotNull();
-                assertThat(credentialButton.getVisibleBounds()).isNotNull();
 
                 // Click credential button
                 credentialButton.click();
@@ -181,7 +177,6 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
     }
 
     @ApiTest(apis = {"android.hardware.biometrics.BiometricPrompt.Builder#addFallbackOption"})
-    @RequiresFlagsEnabled({Flags.FLAG_BP_FALLBACK_OPTIONS, Flags.FLAG_ADD_FALLBACK})
     @Test
     public void testFallbackOptions_singleFallbackAsNegativeButton() throws Exception {
         for (SensorProperties props : mSensorProperties) {
@@ -215,7 +210,7 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
                 createAndShowPrompt(BIOMETRIC_WEAK, builder, mCallback, executor);
 
                 // Find fallback as negative button
-                final UiObject2 negativeButton = findView(BUTTON_ID_NEGATIVE);
+                final UiObject2 negativeButton = waitForView(BUTTON_ID_NEGATIVE);
                 assertThat(negativeButton).isNotNull();
                 assertThat(negativeButton.getText()).isEqualTo(fallbackText);
 
@@ -231,7 +226,6 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
     }
 
     @ApiTest(apis = {"android.hardware.biometrics.BiometricPrompt.Builder#addFallbackOption"})
-    @RequiresFlagsEnabled({Flags.FLAG_BP_FALLBACK_OPTIONS, Flags.FLAG_ADD_FALLBACK})
     @Test
     public void testFallbackOptions_testFallbackOptionPressed() throws Exception {
         for (SensorProperties props : mSensorProperties) {
@@ -266,7 +260,7 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
                         DEVICE_CREDENTIAL | BIOMETRIC_WEAK, builder, mCallback, executor);
 
                 // Find fallback page button
-                final UiObject2 fallbackPageButton = findView(BUTTON_ID_FALLBACK);
+                final UiObject2 fallbackPageButton = waitForView(BUTTON_ID_FALLBACK);
                 assertThat(fallbackPageButton).isNotNull();
                 fallbackPageButton.click();
                 mDevice.waitForIdle();
@@ -275,7 +269,7 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
                 final Pattern fallbackPattern =
                         Pattern.compile(Pattern.quote(fallbackText), Pattern.CASE_INSENSITIVE);
                 final BySelector fallbackSelector = By.text(fallbackPattern);
-                mDevice.wait(Until.hasObject(fallbackSelector), TIMEOUT_MS);
+                mDevice.wait(Until.hasObject(fallbackSelector), VIEW_WAIT_TIME_MS);
                 final UiObject2 fallbackButton = mDevice.findObject(fallbackSelector);
                 assertThat(fallbackButton).isNotNull();
                 assertThat(fallbackButton.getText()).matches(fallbackPattern);
@@ -291,8 +285,61 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
         }
     }
 
+    @ApiTest(
+            apis = {
+                "android.hardware.biometrics.BiometricPrompt.Builder#setHideSystemFallbackOption"
+            })
+    @RequiresFlagsEnabled({Flags.FLAG_CLEAR_FALLBACK_OPTION})
+    @Test
+    public void testIdentityCheckFallbackHidden_whenIdentityCheckActive() throws Exception {
+        for (SensorProperties props : mSensorProperties) {
+            if (props.getSensorStrength() != SensorProperties.STRENGTH_STRONG) {
+                continue;
+            }
+
+            Log.d(
+                    TAG,
+                    "testManageIdentityCheckFallbackHidden_whenIdentityCheckActive, sensor: "
+                            + props.getSensorId());
+
+            try (BiometricTestSession session =
+                    mBiometricManager.createTestSession(props.getSensorId())) {
+                mBiometricManager.setIdentityCheckTestStatus(
+                        new IdentityCheckStatus.Builder()
+                                .setIdentityCheckValueForTestAvailable(true)
+                                .setIdentityCheckActive(true)
+                                .build());
+
+                enrollForSensor(session, props.getSensorId());
+
+                final Executor executor = mHandler::post;
+                final BiometricPrompt.Builder builder =
+                        new BiometricPrompt.Builder(mContext)
+                                .setTitle("Title")
+                                .setSubtitle("Subtitle")
+                                .setDescription("Description")
+                                .setConfirmationRequired(true)
+                                .setAllowBackgroundAuthentication(true)
+                                .setHideSystemFallbackOption(
+                                        BiometricPrompt.FALLBACK_TYPE_IDENTITY_CHECK);
+                createAndShowPrompt(
+                        DEVICE_CREDENTIAL | BIOMETRIC_WEAK, builder, mCallback, executor);
+
+                // Find fallback page button
+                final UiObject2 fallbackPageButton = waitForView(BUTTON_ID_FALLBACK);
+                assertThat(fallbackPageButton).isNotNull();
+                fallbackPageButton.click();
+                mDevice.waitForIdle();
+
+                // Find fallback button
+                final UiObject2 manageIdentityCheckButton =
+                        waitForView(MANAGE_IDENTITY_CHECK_BUTTON);
+                assertThat(manageIdentityCheckButton).isNull();
+            }
+        }
+    }
+
     @ApiTest(apis = {"android.hardware.biometrics.BiometricPrompt.Builder#addFallbackOption"})
-    @RequiresFlagsEnabled({Flags.FLAG_BP_FALLBACK_OPTIONS, Flags.FLAG_ADD_FALLBACK})
     @Test
     public void testFallbackOptions_fourFallbacks() throws Exception {
         for (SensorProperties props : mSensorProperties) {
@@ -333,14 +380,14 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
                             DEVICE_CREDENTIAL | BIOMETRIC_WEAK, builder, mCallback, executor);
 
                     // Find fallback page button
-                    final UiObject2 fallbackPageButton = findView(BUTTON_ID_FALLBACK);
+                    final UiObject2 fallbackPageButton = waitForView(BUTTON_ID_FALLBACK);
                     assertThat(fallbackPageButton).isNotNull();
                     fallbackPageButton.click();
                     mDevice.waitForIdle();
 
                     // Test each fallback button
                     final BySelector fallbackSelector = By.text(fallbackTexts[i]);
-                    mDevice.wait(Until.hasObject(fallbackSelector), TIMEOUT_MS);
+                    mDevice.wait(Until.hasObject(fallbackSelector), VIEW_WAIT_TIME_MS);
                     final UiObject2 fallbackButton = mDevice.findObject(fallbackSelector);
                     assertThat(fallbackButton).isNotNull();
                     fallbackButton.click();
@@ -354,7 +401,6 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
     }
 
     @ApiTest(apis = {"android.hardware.biometrics.BiometricPrompt.Builder#addFallbackOption"})
-    @RequiresFlagsEnabled({Flags.FLAG_BP_FALLBACK_OPTIONS, Flags.FLAG_ADD_FALLBACK})
     @Test
     public void testFallbackOptions_customNegativeWithFallback() throws Exception {
         for (SensorProperties props : mSensorProperties) {
@@ -390,7 +436,7 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
                         DEVICE_CREDENTIAL | BIOMETRIC_WEAK, builder, mCallback, executor);
 
                 // Find negative button and verify it is the custom set
-                final UiObject2 negativeButton = findView(BUTTON_ID_NEGATIVE);
+                final UiObject2 negativeButton = waitForView(BUTTON_ID_NEGATIVE);
                 assertThat(negativeButton).isNotNull();
                 assertThat(negativeButton.getText()).isEqualTo(negativeText);
 
@@ -406,7 +452,6 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
     }
 
     @ApiTest(apis = {"android.hardware.biometrics.BiometricPrompt.Builder#addFallbackOption"})
-    @RequiresFlagsEnabled({Flags.FLAG_BP_FALLBACK_OPTIONS, Flags.FLAG_ADD_FALLBACK})
     @Test
     public void testCredentialOnly_singleFallback() throws Exception {
         try (CredentialSession credentialSession = new CredentialSession()) {
@@ -430,7 +475,7 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
             final Pattern fallbackPattern =
                     Pattern.compile(Pattern.quote(fallbackText), Pattern.CASE_INSENSITIVE);
             final BySelector fallbackSelector = By.text(fallbackPattern);
-            mDevice.wait(Until.hasObject(fallbackSelector), TIMEOUT_MS);
+            mDevice.wait(Until.hasObject(fallbackSelector), VIEW_WAIT_TIME_MS);
             final UiObject2 fallbackButton = mDevice.findObject(fallbackSelector);
             assertThat(fallbackButton).isNotNull();
             assertThat(fallbackButton.getText()).matches(fallbackPattern);
@@ -446,7 +491,6 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
     }
 
     @ApiTest(apis = {"android.hardware.biometrics.BiometricPrompt.Builder#addFallbackOption"})
-    @RequiresFlagsEnabled({Flags.FLAG_BP_FALLBACK_OPTIONS, Flags.FLAG_ADD_FALLBACK})
     @Test
     public void testCredentialOnly_multipleFallbacks() throws Exception {
         try (CredentialSession credentialSession = new CredentialSession()) {
@@ -470,14 +514,14 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
             createAndShowPrompt(DEVICE_CREDENTIAL, builder, mCallback, executor);
 
             // Find fallback page button on credential
-            final UiObject2 credentialFallbackButton = findView(CREDENTIAL_FALLBACK_BUTTON);
+            final UiObject2 credentialFallbackButton = waitForView(CREDENTIAL_FALLBACK_BUTTON);
             assertThat(credentialFallbackButton).isNotNull();
             credentialFallbackButton.click();
             mDevice.waitForIdle();
 
             // Find first fallback
             final BySelector fallbackSelector = By.text(fallbackTexts[0]);
-            mDevice.wait(Until.hasObject(fallbackSelector), TIMEOUT_MS);
+            mDevice.wait(Until.hasObject(fallbackSelector), VIEW_WAIT_TIME_MS);
             final UiObject2 fallbackButton = mDevice.findObject(fallbackSelector);
             assertThat(fallbackButton).isNotNull();
 
@@ -494,17 +538,52 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
     @ApiTest(
             apis = {
                 "android.hardware.biometrics.BiometricPrompt.Builder#addFallbackOption",
+                "android.hardware.biometrics.FallbackOption#getIconType"
+            })
+    @RequiresFlagsEnabled({
+        Flags.FLAG_ADD_FALLBACK_ICONS
+    })
+    @Test
+    public void testFallbackOptions_icons() {
+        final String resetText = "Reset Password";
+        final String messageText = "Message";
+        final String supervisedText = "Supervised Account";
+        final int resetIcon = BiometricManager.ICON_TYPE_RESET;
+        final int messageIcon = BiometricManager.ICON_TYPE_MESSAGE;
+        final int supervisedIcon = BiometricManager.ICON_TYPE_SUPERVISED;
+        final Executor executor = mHandler::post;
+        final BiometricPrompt.Builder builder =
+                new BiometricPrompt.Builder(mContext)
+                        .setTitle("Title")
+                        .addFallbackOption(resetText, resetIcon, executor, (dialog, which) -> {})
+                        .addFallbackOption(
+                                messageText, messageIcon, executor, (dialog, which) -> {})
+                        .addFallbackOption(
+                                supervisedText, supervisedIcon, executor, (dialog, which) -> {});
+
+        final BiometricPrompt prompt = builder.build();
+        final List<FallbackOption> fallbackOptions = prompt.getFallbackOptions();
+        assertThat(fallbackOptions.get(0).getText().toString()).isEqualTo(resetText);
+        assertThat(fallbackOptions.get(0).getIconType()).isEqualTo(resetIcon);
+        assertThat(fallbackOptions.get(1).getText().toString()).isEqualTo(messageText);
+        assertThat(fallbackOptions.get(1).getIconType()).isEqualTo(messageIcon);
+        assertThat(fallbackOptions.get(2).getText().toString()).isEqualTo(supervisedText);
+        assertThat(fallbackOptions.get(2).getIconType()).isEqualTo(supervisedIcon);
+    }
+
+    @ApiTest(
+            apis = {
+                "android.hardware.biometrics.BiometricPrompt.Builder#addFallbackOption",
                 "android.hardware.biometrics.BiometricPrompt#getMaxFallbackOptions"
             })
-    @RequiresFlagsEnabled({Flags.FLAG_BP_FALLBACK_OPTIONS, Flags.FLAG_ADD_FALLBACK})
-    @Test(expected = IllegalArgumentException.class)
+    @Test
     public void testFallbackOptions_exceedsMaxOptions() throws Exception {
         for (SensorProperties props : mSensorProperties) {
             if (props.getSensorStrength() == SensorProperties.STRENGTH_CONVENIENCE) {
                 continue;
             }
 
-            Log.d(TAG, "testFallbackOptions_fourFallbacks, sensor: " + props.getSensorId());
+            Log.d(TAG, "testFallbackOptions_exceedsMaxOptions, sensor: " + props.getSensorId());
 
             try (BiometricTestSession session =
                     mBiometricManager.createTestSession(props.getSensorId())) {
@@ -520,16 +599,20 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
                                 .setConfirmationRequired(true)
                                 .setAllowBackgroundAuthentication(true);
 
-                // Add 1 more than max fallback options
-                for (int i = 0; i < BiometricPrompt.getMaxFallbackOptions() + 1; i++) {
-                    builder.addFallbackOption("fallback " + i, 0, executor, (dialog, which) -> {});
-                }
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> {
+                            // Add 1 more than max fallback options
+                            for (int i = 0; i < BiometricPrompt.getMaxFallbackOptions() + 1; i++) {
+                                builder.addFallbackOption(
+                                        "fallback " + i, 0, executor, (dialog, which) -> {});
+                            }
+                        });
             }
         }
     }
 
     @ApiTest(apis = {"android.hardware.biometrics.BiometricPrompt#getMaxFallbackOptions"})
-    @RequiresFlagsEnabled({Flags.FLAG_BP_FALLBACK_OPTIONS, Flags.FLAG_ADD_FALLBACK})
     @Test
     public void testGetMaxFallbackOptions() {
         assertThat(BiometricPrompt.getMaxFallbackOptions()).isEqualTo(MAX_FALLBACK_OPTIONS);
@@ -540,7 +623,6 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
                 "android.hardware.biometrics.BiometricPrompt.Builder#addFallbackOption",
                 "android.hardware.biometrics.BiometricPrompt#getFallbackOptions"
             })
-    @RequiresFlagsEnabled({Flags.FLAG_BP_FALLBACK_OPTIONS, Flags.FLAG_ADD_FALLBACK})
     @Test
     public void testGetFallbackOptions() {
         final String fallback1 = "fallback1";
@@ -564,7 +646,6 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
                 "android.hardware.biometrics.FallbackOption#getIconType",
                 "android.hardware.biometrics.FallbackOption#FallbackOption",
             })
-    @RequiresFlagsEnabled({Flags.FLAG_BP_FALLBACK_OPTIONS, Flags.FLAG_ADD_FALLBACK})
     @Test
     public void testFallbackOptionClass() {
         final String text = "Test Fallback";

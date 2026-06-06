@@ -28,7 +28,12 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.media.cts.MediaProjectionRule;
 import android.media.projection.MediaProjection;
+import android.media.projection.MediaProjectionConfig;
+import android.os.HandlerThread;
 import android.os.UserHandle;
+import android.platform.test.annotations.AppModeFull;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.LockScreenSession;
 import android.server.wm.WindowManagerStateHelper;
 
@@ -42,18 +47,29 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 
+import platform.test.desktop.SimulatedConnectedDisplayTestRule;
+
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Test {@link MediaProjection} stopping behavior.
  *
- * Run with:
- * atest CtsMediaProjectionTestCases:MediaProjectionStoppingTest
+ * <p>Run with: atest CtsMediaProjectionTestCases:MediaProjectionStoppingTest
  */
 @FrameworkSpecificTest
+@AppModeFull(reason = "Cannot get KeyguardManager in instant app mode")
 public class MediaProjectionStoppingTest {
     @Rule public MediaProjectionRule mMediaProjectionRule = new MediaProjectionRule();
+
+    @Rule
+    public SimulatedConnectedDisplayTestRule mConnectedDisplayTestRule =
+            new SimulatedConnectedDisplayTestRule(0);
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private Context mContext;
     private int mTimeoutMs;
@@ -106,8 +122,7 @@ public class MediaProjectionStoppingTest {
             assertWithMessage("MediaProjection not stopped in " + mTimeoutMs + "ms")
                     .that(latch.await(mTimeoutMs, TimeUnit.MILLISECONDS)).isTrue();
         } finally {
-            mLockScreenSession.wakeUpDevice();
-            mLockScreenSession.unlockDevice();
+            mLockScreenSession.unlock();
         }
     }
 
@@ -133,8 +148,72 @@ public class MediaProjectionStoppingTest {
             assertWithMessage("MediaProjection was stopped unexpectedly")
                     .that(latch.await(mTimeoutMs, TimeUnit.MILLISECONDS)).isFalse();
         } finally {
-            mLockScreenSession.wakeUpDevice();
-            mLockScreenSession.unlockDevice();
+            mLockScreenSession.unlock();
+        }
+    }
+
+    @Test
+    public void mediaProjectionOnConnectedDisplay_connectedDisplayRemoved_sessionStops()
+            throws Exception {
+        List<Integer> displays = mConnectedDisplayTestRule.setupTestDisplays(1);
+
+        HandlerThread handlerThread = new HandlerThread("VirtualDisplayHandlerForTest");
+        try {
+            handlerThread.start();
+            mMediaProjectionRule.startMediaProjection(
+                    MediaProjectionConfig.createConfigForDefaultDisplay(), displays.getFirst());
+            mMediaProjectionRule.createVirtualDisplay();
+
+            CountDownLatch latch = new CountDownLatch(1);
+            mMediaProjectionRule.registerCallback(
+                    new MediaProjection.Callback() {
+                        @Override
+                        public void onStop() {
+                            latch.countDown();
+                        }
+                    });
+
+            mConnectedDisplayTestRule.cleanupTestDisplays();
+
+            assertWithMessage("MediaProjection should have been stopped when display was removed")
+                    .that(latch.await(mTimeoutMs, TimeUnit.MILLISECONDS))
+                    .isTrue();
+        } finally {
+            mLockScreenSession.unlock();
+            handlerThread.quit();
+        }
+    }
+
+    @Test
+    public void mediaProjectionOnDefaultDisplay_connectedDisplayRemoved_sessionContinues()
+            throws Exception {
+        mConnectedDisplayTestRule.setupTestDisplays(1);
+
+        HandlerThread handlerThread = new HandlerThread("VirtualDisplayHandlerForTest");
+        try {
+            handlerThread.start();
+
+            mMediaProjectionRule.startMediaProjection();
+            mMediaProjectionRule.createVirtualDisplay();
+
+            AtomicBoolean isStopped = new AtomicBoolean(false);
+            mMediaProjectionRule.registerCallback(
+                    new MediaProjection.Callback() {
+                        @Override
+                        public void onStop() {
+                            isStopped.set(true);
+                        }
+                    });
+
+            mConnectedDisplayTestRule.cleanupTestDisplays();
+
+            assertWithMessage(
+                            "MediaProjection should have not been stopped when display was removed")
+                    .that(isStopped.get())
+                    .isFalse();
+        } finally {
+            mLockScreenSession.unlock();
+            handlerThread.quit();
         }
     }
 }

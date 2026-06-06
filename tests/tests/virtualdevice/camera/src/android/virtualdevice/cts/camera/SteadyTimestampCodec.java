@@ -299,6 +299,7 @@ public class SteadyTimestampCodec implements AutoCloseable {
         };
 
         MediaFormat format = MediaFormat.createVideoFormat(MIMETYPE, mWidth, mHeight);
+        format.setInteger(MediaFormat.KEY_FRAME_RATE, mFps);
 
         MediaCodec decoder = createDecoderByType();
         if (decoder == null) {
@@ -357,6 +358,12 @@ public class SteadyTimestampCodec implements AutoCloseable {
 
     public long getLastRenderTimestampNs() {
         return mLastWrittenTimestampNs;
+    }
+
+    /** Returns the name of the codec used by the encoder. */
+    String getCodecName() {
+        MediaCodec encoder = mEncoderRef.get();
+        return encoder != null ? encoder.getName() : "unknown";
     }
 
     /**

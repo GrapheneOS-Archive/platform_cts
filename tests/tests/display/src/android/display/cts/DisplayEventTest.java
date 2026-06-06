@@ -32,13 +32,13 @@ import android.os.Message;
 import android.os.Messenger;
 import android.os.PowerManager;
 import android.os.RemoteException;
-import android.platform.test.annotations.AppModeSdkSandbox;
 import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.UiDeviceUtils;
 import android.support.test.uiautomator.UiDevice;
+import android.sysprop.SurfaceFlingerProperties;
 import android.util.Log;
 import android.util.Pair;
 import android.view.Display;
@@ -66,7 +66,6 @@ import java.util.concurrent.TimeUnit;
  * Tests that applications can receive display events correctly.
  */
 @RunWith(AndroidJUnit4.class)
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 public class DisplayEventTest extends TestBase {
     private static final float RR_FLOAT_DELTA = 0.01f;
     private static final String TAG = "DisplayEventTest";
@@ -93,12 +92,11 @@ public class DisplayEventTest extends TestBase {
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Rule
-    public AdoptShellPermissionsRule mAdoptShellPermissionsRule = new AdoptShellPermissionsRule(
-            InstrumentationRegistry.getInstrumentation().getUiAutomation(),
-            Manifest.permission.OVERRIDE_DISPLAY_MODE_REQUESTS,
-            Manifest.permission.MODIFY_REFRESH_RATE_SWITCHING_TYPE,
-            Manifest.permission.START_ACTIVITIES_FROM_SDK_SANDBOX);
-
+    public AdoptShellPermissionsRule mAdoptShellPermissionsRule =
+            new AdoptShellPermissionsRule(
+                    InstrumentationRegistry.getInstrumentation().getUiAutomation(),
+                    Manifest.permission.OVERRIDE_DISPLAY_MODE_REQUESTS,
+                    Manifest.permission.MODIFY_REFRESH_RATE_SWITCHING_TYPE);
 
     @Rule
     public ActivityScenarioRule<DisplayEventPropertyChangeActivity> mActivityRule =
@@ -148,7 +146,6 @@ public class DisplayEventTest extends TestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DISPLAY_LISTENER_PERFORMANCE_IMPROVEMENTS)
     public void testDisplayStateChangedEvent() {
         registerDisplayListener((int) DisplayManager.EVENT_TYPE_DISPLAY_STATE);
 
@@ -166,7 +163,6 @@ public class DisplayEventTest extends TestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DISPLAY_LISTENER_PERFORMANCE_IMPROVEMENTS)
     public void testDisplayRefreshRateChangedEvent() {
         assumeTrue(notInConcurrentDisplayState());
         registerDisplayListener((int) DisplayManager.EVENT_TYPE_DISPLAY_REFRESH_RATE);
@@ -314,6 +310,8 @@ public class DisplayEventTest extends TestBase {
     }
 
     private void switchRefreshRate() {
+        assumeTrue("SKIPPED due to frame rate override disabled",
+                    SurfaceFlingerProperties.enable_frame_rate_override().orElse(true));
         flushDisplayEventsQueue();
         mActivityRule
                 .getScenario()

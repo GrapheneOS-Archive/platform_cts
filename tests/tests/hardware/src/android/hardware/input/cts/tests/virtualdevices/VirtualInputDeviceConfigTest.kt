@@ -16,6 +16,7 @@
 package android.hardware.input.cts.tests.virtualdevices
 
 import android.companion.virtualdevice.flags.Flags
+import android.hardware.input.ViewBehaviorConfig
 import android.hardware.input.VirtualDpadConfig
 import android.hardware.input.VirtualKeyboardConfig
 import android.hardware.input.VirtualMouseConfig
@@ -24,9 +25,11 @@ import android.hardware.input.VirtualRotaryEncoderConfig
 import android.hardware.input.VirtualStylusConfig
 import android.hardware.input.VirtualTouchscreenConfig
 import android.os.Parcel
+import android.platform.test.annotations.RequiresFlagsDisabled
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import android.view.MotionEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.google.common.truth.Truth
@@ -41,16 +44,15 @@ class VirtualInputDeviceConfigTest {
     @get:Rule
     val mCheckFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
-    private fun createVirtualDpadConfig(): VirtualDpadConfig {
+    private fun createVirtualDpadConfigBuilder(): VirtualDpadConfig.Builder {
         return VirtualDpadConfig.Builder()
             .setInputDeviceName(DEVICE_NAME)
             .setVendorId(VENDOR_ID)
             .setProductId(PRODUCT_ID)
             .setAssociatedDisplayId(DISPLAY_ID)
-            .build()
     }
 
-    private fun createVirtualKeyboardConfig(): VirtualKeyboardConfig {
+    private fun createVirtualKeyboardConfigBuilder(): VirtualKeyboardConfig.Builder {
         return VirtualKeyboardConfig.Builder()
             .setInputDeviceName(DEVICE_NAME)
             .setVendorId(VENDOR_ID)
@@ -58,57 +60,52 @@ class VirtualInputDeviceConfigTest {
             .setAssociatedDisplayId(DISPLAY_ID)
             .setLanguageTag(VirtualKeyboardConfig.DEFAULT_LANGUAGE_TAG)
             .setLayoutType(VirtualKeyboardConfig.DEFAULT_LAYOUT_TYPE)
-            .build()
     }
 
-    private fun createVirtualMouseConfig(): VirtualMouseConfig {
+    private fun createVirtualMouseConfigBuilder(): VirtualMouseConfig.Builder {
         return VirtualMouseConfig.Builder()
             .setInputDeviceName(DEVICE_NAME)
             .setVendorId(VENDOR_ID)
             .setProductId(PRODUCT_ID)
             .setAssociatedDisplayId(DISPLAY_ID)
-            .build()
     }
 
-    private fun createVirtualTouchscreenConfig(): VirtualTouchscreenConfig {
+    private fun createVirtualTouchscreenConfigBuilder(): VirtualTouchscreenConfig.Builder {
         return VirtualTouchscreenConfig.Builder(WIDTH, HEIGHT)
             .setInputDeviceName(DEVICE_NAME)
             .setVendorId(VENDOR_ID)
             .setProductId(PRODUCT_ID)
             .setAssociatedDisplayId(DISPLAY_ID)
-            .build()
     }
 
-    private fun createVirtualStylusConfig(): VirtualStylusConfig {
+    private fun createVirtualStylusConfigBuilder(): VirtualStylusConfig.Builder {
         return VirtualStylusConfig.Builder(WIDTH, HEIGHT)
             .setInputDeviceName(DEVICE_NAME)
             .setVendorId(VENDOR_ID)
             .setProductId(PRODUCT_ID)
             .setAssociatedDisplayId(DISPLAY_ID)
-            .build()
     }
 
-    private fun createVirtualRotaryEncoderConfig(): VirtualRotaryEncoderConfig {
+    private fun createVirtualRotaryEncoderConfigBuilder(): VirtualRotaryEncoderConfig.Builder {
         return VirtualRotaryEncoderConfig.Builder()
             .setInputDeviceName(DEVICE_NAME)
             .setVendorId(VENDOR_ID)
             .setProductId(PRODUCT_ID)
             .setAssociatedDisplayId(DISPLAY_ID)
-            .build()
     }
 
-    private fun createVirtualNavigationTouchpadConfig(): VirtualNavigationTouchpadConfig {
+    private fun createVirtualNavigationTouchpadConfigBuilder():
+            VirtualNavigationTouchpadConfig.Builder {
         return VirtualNavigationTouchpadConfig.Builder(WIDTH, HEIGHT)
             .setInputDeviceName(DEVICE_NAME)
             .setVendorId(VENDOR_ID)
             .setProductId(PRODUCT_ID)
             .setAssociatedDisplayId(DISPLAY_ID)
-            .build()
     }
 
     @Test
     fun testConstructorAndGetters_virtualDpadConfig() {
-        val config: VirtualDpadConfig = createVirtualDpadConfig()
+        val config: VirtualDpadConfig = createVirtualDpadConfigBuilder().build()
         Truth.assertThat(config.inputDeviceName).isEqualTo(DEVICE_NAME)
         Truth.assertThat(config.vendorId).isEqualTo(VENDOR_ID)
         Truth.assertThat(config.productId).isEqualTo(PRODUCT_ID)
@@ -117,7 +114,7 @@ class VirtualInputDeviceConfigTest {
 
     @Test
     fun testParcel_virtualDpadConfig() {
-        val config: VirtualDpadConfig = createVirtualDpadConfig()
+        val config: VirtualDpadConfig = createVirtualDpadConfigBuilder().build()
         val parcel: Parcel = Parcel.obtain()
         config.writeToParcel(parcel, 0)
         parcel.setDataPosition(0)
@@ -131,7 +128,7 @@ class VirtualInputDeviceConfigTest {
 
     @Test
     fun testConstructorAndGetters_virtualKeyboardConfig() {
-        val config: VirtualKeyboardConfig = createVirtualKeyboardConfig()
+        val config: VirtualKeyboardConfig = createVirtualKeyboardConfigBuilder().build()
         Truth.assertThat(config.inputDeviceName).isEqualTo(DEVICE_NAME)
         Truth.assertThat(config.vendorId).isEqualTo(VENDOR_ID)
         Truth.assertThat(config.productId).isEqualTo(PRODUCT_ID)
@@ -142,7 +139,7 @@ class VirtualInputDeviceConfigTest {
 
     @Test
     fun testParcel_virtualKeyboardConfig() {
-        val config: VirtualKeyboardConfig = createVirtualKeyboardConfig()
+        val config: VirtualKeyboardConfig = createVirtualKeyboardConfigBuilder().build()
         val parcel: Parcel = Parcel.obtain()
         config.writeToParcel(parcel, 0)
         parcel.setDataPosition(0)
@@ -158,7 +155,7 @@ class VirtualInputDeviceConfigTest {
     }
 
     @Test
-    fun testBuilder_virtualKeyboardConfig_defaultValuedUsed() {
+    fun testBuilder_virtualKeyboardConfig_defaultValuesUsed() {
         // TODO(b/262924887): Add end-to-end tests for selecting virtual keyboard layout.
         val config: VirtualKeyboardConfig = VirtualKeyboardConfig.Builder()
             .setInputDeviceName(DEVICE_NAME)
@@ -189,7 +186,7 @@ class VirtualInputDeviceConfigTest {
 
     @Test
     fun testConstructorAndGetters_virtualMouseConfig() {
-        val config: VirtualMouseConfig = createVirtualMouseConfig()
+        val config: VirtualMouseConfig = createVirtualMouseConfigBuilder().build()
         Truth.assertThat(config.inputDeviceName).isEqualTo(DEVICE_NAME)
         Truth.assertThat(config.vendorId).isEqualTo(VENDOR_ID)
         Truth.assertThat(config.productId).isEqualTo(PRODUCT_ID)
@@ -198,7 +195,7 @@ class VirtualInputDeviceConfigTest {
 
     @Test
     fun testParcel_virtualMouseConfig() {
-        val config: VirtualMouseConfig = createVirtualMouseConfig()
+        val config: VirtualMouseConfig = createVirtualMouseConfigBuilder().build()
         val parcel: Parcel = Parcel.obtain()
         config.writeToParcel(parcel, 0)
         parcel.setDataPosition(0)
@@ -213,7 +210,7 @@ class VirtualInputDeviceConfigTest {
 
     @Test
     fun testConstructorAndGetters_virtualTouchscreenConfig() {
-        val config: VirtualTouchscreenConfig = createVirtualTouchscreenConfig()
+        val config: VirtualTouchscreenConfig = createVirtualTouchscreenConfigBuilder().build()
         Truth.assertThat(config.inputDeviceName).isEqualTo(DEVICE_NAME)
         Truth.assertThat(config.vendorId).isEqualTo(VENDOR_ID)
         Truth.assertThat(config.productId).isEqualTo(PRODUCT_ID)
@@ -224,7 +221,7 @@ class VirtualInputDeviceConfigTest {
 
     @Test
     fun testParcel_virtualTouchscreenConfig() {
-        val config: VirtualTouchscreenConfig = createVirtualTouchscreenConfig()
+        val config: VirtualTouchscreenConfig = createVirtualTouchscreenConfigBuilder().build()
         val parcel: Parcel = Parcel.obtain()
         config.writeToParcel(parcel, 0)
         parcel.setDataPosition(0)
@@ -241,7 +238,7 @@ class VirtualInputDeviceConfigTest {
 
     @Test
     fun testConstructorAndGetters_virtualStylusConfig() {
-        val config: VirtualStylusConfig = createVirtualStylusConfig()
+        val config: VirtualStylusConfig = createVirtualStylusConfigBuilder().build()
         Truth.assertThat(config.inputDeviceName).isEqualTo(DEVICE_NAME)
         Truth.assertThat(config.vendorId).isEqualTo(VENDOR_ID)
         Truth.assertThat(config.productId).isEqualTo(PRODUCT_ID)
@@ -252,7 +249,7 @@ class VirtualInputDeviceConfigTest {
 
     @Test
     fun testParcel_virtualStylusConfig() {
-        val config: VirtualStylusConfig = createVirtualStylusConfig()
+        val config: VirtualStylusConfig = createVirtualStylusConfigBuilder().build()
         val parcel: Parcel = Parcel.obtain()
         config.writeToParcel(parcel, 0)
         parcel.setDataPosition(0)
@@ -267,20 +264,18 @@ class VirtualInputDeviceConfigTest {
         Truth.assertThat(configFromParcel.height).isEqualTo(config.height)
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_ROTARY)
     @Test
     fun testConstructorAndGetters_virtualRotaryConfig() {
-        val config: VirtualRotaryEncoderConfig = createVirtualRotaryEncoderConfig()
+        val config: VirtualRotaryEncoderConfig = createVirtualRotaryEncoderConfigBuilder().build()
         Truth.assertThat(config.inputDeviceName).isEqualTo(DEVICE_NAME)
         Truth.assertThat(config.vendorId).isEqualTo(VENDOR_ID)
         Truth.assertThat(config.productId).isEqualTo(PRODUCT_ID)
         Truth.assertThat(config.associatedDisplayId).isEqualTo(DISPLAY_ID)
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_ROTARY)
     @Test
     fun testParcel_virtualRotaryConfig() {
-        val config: VirtualRotaryEncoderConfig = createVirtualRotaryEncoderConfig()
+        val config: VirtualRotaryEncoderConfig = createVirtualRotaryEncoderConfigBuilder().build()
         val parcel: Parcel = Parcel.obtain()
         config.writeToParcel(parcel, 0)
         parcel.setDataPosition(0)
@@ -295,7 +290,8 @@ class VirtualInputDeviceConfigTest {
 
     @Test
     fun testConstructorAndGetters_virtualNavigationTouchpadConfig() {
-        val config: VirtualNavigationTouchpadConfig = createVirtualNavigationTouchpadConfig()
+        val config: VirtualNavigationTouchpadConfig =
+            createVirtualNavigationTouchpadConfigBuilder().build()
         Truth.assertThat(config.inputDeviceName).isEqualTo(DEVICE_NAME)
         Truth.assertThat(config.vendorId).isEqualTo(VENDOR_ID)
         Truth.assertThat(config.productId).isEqualTo(PRODUCT_ID)
@@ -306,7 +302,8 @@ class VirtualInputDeviceConfigTest {
 
     @Test
     fun testParcel_virtualNavigationTouchpadConfig() {
-        val config: VirtualNavigationTouchpadConfig = createVirtualNavigationTouchpadConfig()
+        val config: VirtualNavigationTouchpadConfig =
+            createVirtualNavigationTouchpadConfigBuilder().build()
         val parcel: Parcel = Parcel.obtain()
         config.writeToParcel(parcel, 0)
         parcel.setDataPosition(0)
@@ -353,9 +350,10 @@ class VirtualInputDeviceConfigTest {
     }
 
     @Test
+    @RequiresFlagsDisabled(com.android.hardware.input.Flags.FLAG_CREATE_VIRTUAL_KEYBOARD_API)
     fun virtualDpadConfig_missingDisplayId_throwsException() {
         assertThrows(IllegalArgumentException::class.java) {
-            VirtualKeyboardConfig.Builder()
+            VirtualDpadConfig.Builder()
                 .setVendorId(VENDOR_ID)
                 .setProductId(PRODUCT_ID)
                 .setInputDeviceName(DEVICE_NAME)
@@ -395,6 +393,7 @@ class VirtualInputDeviceConfigTest {
     }
 
     @Test
+    @RequiresFlagsDisabled(com.android.hardware.input.Flags.FLAG_CREATE_VIRTUAL_KEYBOARD_API)
     fun virtualKeyboardConfig_missingDisplayId_throwsException() {
         assertThrows(IllegalArgumentException::class.java) {
             VirtualKeyboardConfig.Builder()
@@ -612,7 +611,6 @@ class VirtualInputDeviceConfigTest {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_ROTARY)
     @Test
     fun virtualRotaryConfig_missingName_throwsException() {
         assertThrows(NullPointerException::class.java) {
@@ -624,7 +622,6 @@ class VirtualInputDeviceConfigTest {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_ROTARY)
     @Test
     fun virtualRotaryConfig_nameLengthExceedsLimit_throwsException() {
         assertThrows(IllegalArgumentException::class.java) {
@@ -645,7 +642,6 @@ class VirtualInputDeviceConfigTest {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_ROTARY)
     @Test
     fun virtualRotaryConfig_missingDisplayId_throwsException() {
         assertThrows(IllegalArgumentException::class.java) {
@@ -655,6 +651,102 @@ class VirtualInputDeviceConfigTest {
                 .setInputDeviceName(DEVICE_NAME)
                 .build()
         }
+    }
+
+    // TODO: b/434658418 - Once the flag FLAG_VIRTUAL_INPUT_VIEW_BEHAVIOR gets cleaned up, remove
+    // the following tests for viewBehavior and merge them with the existing tests for builder and
+    // parcelling/unparcelling.
+
+    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_INPUT_VIEW_BEHAVIOR)
+    @Test
+    fun testVirtualTouchscreenConfig_withDefaultViewBehavior() {
+        val config = createVirtualTouchscreenConfigBuilder().build()
+
+        Truth.assertThat(config.viewBehaviorConfig.primaryDirectionalMotionAxis)
+            .isEqualTo(UNSPECIFIED_PRIMARY_DIRECTIONAL_MOTION_AXIS)
+        Truth.assertThat(config.viewBehaviorConfig.shouldSmoothScroll()).isFalse()
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_INPUT_VIEW_BEHAVIOR)
+    @Test
+    fun testVirtualTouchscreenConfig_withNonDefaultViewBehavior() {
+        val viewBehavior = ViewBehaviorConfig.Builder()
+            .setPrimaryDirectionalMotionAxis(MotionEvent.AXIS_HAT_X)
+            .setShouldSmoothScroll(true)
+            .build()
+        val config = createVirtualTouchscreenConfigBuilder()
+            .setViewBehaviorConfig(viewBehavior)
+            .build()
+
+        Truth.assertThat(config.viewBehaviorConfig.primaryDirectionalMotionAxis)
+            .isEqualTo(MotionEvent.AXIS_HAT_X)
+        Truth.assertThat(config.viewBehaviorConfig.shouldSmoothScroll()).isTrue()
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_INPUT_VIEW_BEHAVIOR)
+    @Test
+    fun testVirtualTouchscreenConfig_parcel_withNonDefaultViewBehavior() {
+        val viewBehavior = ViewBehaviorConfig.Builder()
+            .setPrimaryDirectionalMotionAxis(MotionEvent.AXIS_Y)
+            .build()
+        val config = createVirtualTouchscreenConfigBuilder()
+            .setViewBehaviorConfig(viewBehavior)
+            .build()
+
+        val parcel = Parcel.obtain()
+        config.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+        val configFromParcel = VirtualDpadConfig.CREATOR.createFromParcel(parcel)
+
+        Truth.assertThat(configFromParcel.viewBehaviorConfig.primaryDirectionalMotionAxis)
+            .isEqualTo(MotionEvent.AXIS_Y)
+        Truth.assertThat(configFromParcel.viewBehaviorConfig.shouldSmoothScroll()).isFalse()
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_INPUT_VIEW_BEHAVIOR)
+    @Test
+    fun testVirtualNavigationTouchpadConfig_withDefaultViewBehavior() {
+        val config = createVirtualNavigationTouchpadConfigBuilder().build()
+
+        Truth.assertThat(config.viewBehaviorConfig.primaryDirectionalMotionAxis)
+            .isEqualTo(UNSPECIFIED_PRIMARY_DIRECTIONAL_MOTION_AXIS)
+        Truth.assertThat(config.viewBehaviorConfig.shouldSmoothScroll()).isFalse()
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_INPUT_VIEW_BEHAVIOR)
+    @Test
+    fun testVirtualNavigationTouchpadConfig_withNonDefaultViewBehavior() {
+        val viewBehavior = ViewBehaviorConfig.Builder()
+            .setPrimaryDirectionalMotionAxis(MotionEvent.AXIS_HAT_X)
+            .setShouldSmoothScroll(true)
+            .build()
+        val config = createVirtualNavigationTouchpadConfigBuilder()
+            .setViewBehaviorConfig(viewBehavior)
+            .build()
+
+        Truth.assertThat(config.viewBehaviorConfig.primaryDirectionalMotionAxis)
+            .isEqualTo(MotionEvent.AXIS_HAT_X)
+        Truth.assertThat(config.viewBehaviorConfig.shouldSmoothScroll()).isTrue()
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_INPUT_VIEW_BEHAVIOR)
+    @Test
+    fun testVirtualNavigationTouchpadConfig_parcel_withNonDefaultViewBehavior() {
+        val viewBehavior = ViewBehaviorConfig.Builder()
+            .setPrimaryDirectionalMotionAxis(MotionEvent.AXIS_Y)
+            .build()
+        val config = createVirtualNavigationTouchpadConfigBuilder()
+            .setViewBehaviorConfig(viewBehavior)
+            .build()
+
+        val parcel = Parcel.obtain()
+        config.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+        val configFromParcel = VirtualDpadConfig.CREATOR.createFromParcel(parcel)
+
+        Truth.assertThat(configFromParcel.viewBehaviorConfig.primaryDirectionalMotionAxis)
+            .isEqualTo(MotionEvent.AXIS_Y)
+        Truth.assertThat(configFromParcel.viewBehaviorConfig.shouldSmoothScroll()).isFalse()
     }
 
     companion object {
@@ -676,5 +768,6 @@ class VirtualInputDeviceConfigTest {
         private const val DISPLAY_ID = 2
         private const val WIDTH = 600
         private const val HEIGHT = 800
+        private const val UNSPECIFIED_PRIMARY_DIRECTIONAL_MOTION_AXIS = -1
     }
 }

@@ -17,7 +17,10 @@
 package android.media.metrics.cts;
 
 import static android.media.cts.MediaMetricsTestConstants.LOG_SESSION_ID_KEY;
+import static android.media.metrics.Flags.FLAG_ENABLE_EXTENDED_BUNDLE_METRICS;
 import static android.os.statsd.media.MediaEditingExtensionAtoms.MEDIA_EDITING_ENDED_REPORTED_FIELD_NUMBER;
+import static com.android.media.editing.flags.Flags.FLAG_ADD_UID_TO_MEDIA_METRICS_EDITING;
+import static com.android.media.playback.flags.Flags.FLAG_ADD_UID_TO_MEDIA_METRICS_PLAYBACK;
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
@@ -27,6 +30,11 @@ import android.cts.statsdatom.lib.ConfigUtils;
 import android.cts.statsdatom.lib.DeviceUtils;
 import android.cts.statsdatom.lib.ReportUtils;
 import android.os.statsd.media.MediaEditingExtensionAtoms;
+import android.os.statsd.media.MediaProcessingExtensionAtoms;
+import android.os.statsd.media.MediaSessionExtensionAtoms;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.host.HostFlagsValueProvider;
 
 import com.android.os.AtomsProto;
 import com.android.os.StatsLog;
@@ -47,6 +55,7 @@ import com.google.protobuf.ExtensionRegistry;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -61,6 +70,10 @@ import javax.annotation.Nullable;
 @RunWith(DeviceJUnit4ClassRunner.class)
 public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
 
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule =
+            HostFlagsValueProvider.createCheckFlagsRule(this::getDevice, this.getClass());
+
     private static final String TEST_RUNNER = "androidx.test.runner.AndroidJUnitRunner";
     private static final String TAG = "MediaMetricsAtomTests";
     public static final String TEST_APK = "CtsMediaMetricsHostTestApp.apk";
@@ -69,6 +82,7 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
     private static final String FEATURE_MICROPHONE = "android.hardware.microphone";
     private static final String FEATURE_MIDI = "android.software.midi";
     private static final int MAX_BUFFER_CAPACITY = 30 * 1024 * 1024; // 30M
+    private static final int MEDIA_PROCESSING_EVENT_REPORTED_FIELD_NUMBER = 1279;
 
     @BeforeClassWithInfo
     public static void installApp(TestInformation testInfo)
@@ -135,6 +149,33 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
         assertThat(result.getTimeSincePlaybackCreatedMillis()).isEqualTo(1763L);
     }
 
+    @RequiresFlagsEnabled(FLAG_ADD_UID_TO_MEDIA_METRICS_PLAYBACK)
+    @Test
+    public void testPlaybackStateEventWithUid_default() throws Exception {
+        ConfigUtils.uploadConfigForPushedAtom(getDevice(), TEST_PKG,
+                AtomsProto.Atom.MEDIA_PLAYBACK_STATE_CHANGED_FIELD_NUMBER);
+        ExtensionRegistry registry = ExtensionRegistry.newInstance();
+        MediaEditingExtensionAtoms.registerAllExtensions(registry);
+
+        DeviceUtils.runDeviceTests(
+                getDevice(),
+                TEST_PKG,
+                "android.media.metrics.cts.MediaMetricsAtomHostSideTests",
+                "testPlaybackStateEvent_default",
+                new LogSessionIdListener());
+        RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
+
+        List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
+
+        assertThat(data).hasSize(1);
+        assertThat(data.get(0).getAtom().hasMediaPlaybackStateChanged()).isTrue();
+        AtomsProto.MediaPlaybackStateChanged result = data.get(
+                0).getAtom().getMediaPlaybackStateChanged();
+        assertThat(result.getPlaybackState().toString()).isEqualTo("NOT_STARTED");
+        assertThat(result.getTimeSincePlaybackCreatedMillis()).isEqualTo(-1L);
+        assertThat(result.getUid()).isEqualTo(DeviceUtils.getAppUid(getDevice(), TEST_PKG));
+    }
+
     // same as testPlaybackStateEvent, but we use the BundleSession transport.
     @Test
     public void testBundleSessionPlaybackStateEvent() throws Exception {
@@ -143,6 +184,90 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
         DeviceUtils.runDeviceTests(getDevice(), TEST_PKG,
                 "android.media.metrics.cts.MediaMetricsAtomHostSideTests",
                 "testBundleSessionPlaybackStateEvent",
+                new LogSessionIdListener());
+        RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
+
+        List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
+
+        assertThat(data.size()).isEqualTo(1);
+        assertThat(data.get(0).getAtom().hasMediaPlaybackStateChanged()).isTrue();
+        AtomsProto.MediaPlaybackStateChanged result = data.get(
+                0).getAtom().getMediaPlaybackStateChanged();
+        assertThat(result.getPlaybackState().toString()).isEqualTo("JOINING_FOREGROUND");
+        assertThat(result.getTimeSincePlaybackCreatedMillis()).isEqualTo(1763L);
+    }
+
+    @RequiresFlagsEnabled(FLAG_ENABLE_EXTENDED_BUNDLE_METRICS)
+    @Test
+    public void testPlaybackSessionReportBundleMetrics() throws Exception {
+        ConfigUtils.uploadConfigForPushedAtom(getDevice(), TEST_PKG,
+                AtomsProto.Atom.MEDIA_PLAYBACK_STATE_CHANGED_FIELD_NUMBER);
+        DeviceUtils.runDeviceTests(getDevice(), TEST_PKG,
+                "android.media.metrics.cts.MediaMetricsAtomHostSideTests",
+                "testPlaybackSessionReportBundleMetrics",
+                new LogSessionIdListener());
+        RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
+
+        List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
+
+        assertThat(data.size()).isEqualTo(1);
+        assertThat(data.get(0).getAtom().hasMediaPlaybackStateChanged()).isTrue();
+        AtomsProto.MediaPlaybackStateChanged result = data.get(
+                0).getAtom().getMediaPlaybackStateChanged();
+        assertThat(result.getPlaybackState().toString()).isEqualTo("JOINING_FOREGROUND");
+        assertThat(result.getTimeSincePlaybackCreatedMillis()).isEqualTo(1763L);
+    }
+
+    @RequiresFlagsEnabled(FLAG_ENABLE_EXTENDED_BUNDLE_METRICS)
+    @Test
+    public void testRecordingSessionReportBundleMetrics() throws Exception {
+        ConfigUtils.uploadConfigForPushedAtom(getDevice(), TEST_PKG,
+                AtomsProto.Atom.MEDIA_PLAYBACK_STATE_CHANGED_FIELD_NUMBER);
+        DeviceUtils.runDeviceTests(getDevice(), TEST_PKG,
+                "android.media.metrics.cts.MediaMetricsAtomHostSideTests",
+                "testRecordingSessionReportBundleMetrics",
+                new LogSessionIdListener());
+        RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
+
+        List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
+
+        assertThat(data.size()).isEqualTo(1);
+        assertThat(data.get(0).getAtom().hasMediaPlaybackStateChanged()).isTrue();
+        AtomsProto.MediaPlaybackStateChanged result = data.get(
+                0).getAtom().getMediaPlaybackStateChanged();
+        assertThat(result.getPlaybackState().toString()).isEqualTo("JOINING_FOREGROUND");
+        assertThat(result.getTimeSincePlaybackCreatedMillis()).isEqualTo(1763L);
+    }
+
+    @RequiresFlagsEnabled(FLAG_ENABLE_EXTENDED_BUNDLE_METRICS)
+    @Test
+    public void testEditingSessionReportBundleMetrics() throws Exception {
+        ConfigUtils.uploadConfigForPushedAtom(getDevice(), TEST_PKG,
+                AtomsProto.Atom.MEDIA_PLAYBACK_STATE_CHANGED_FIELD_NUMBER);
+        DeviceUtils.runDeviceTests(getDevice(), TEST_PKG,
+                "android.media.metrics.cts.MediaMetricsAtomHostSideTests",
+                "testEditingSessionReportBundleMetrics",
+                new LogSessionIdListener());
+        RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
+
+        List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
+
+        assertThat(data.size()).isEqualTo(1);
+        assertThat(data.get(0).getAtom().hasMediaPlaybackStateChanged()).isTrue();
+        AtomsProto.MediaPlaybackStateChanged result = data.get(
+                0).getAtom().getMediaPlaybackStateChanged();
+        assertThat(result.getPlaybackState().toString()).isEqualTo("JOINING_FOREGROUND");
+        assertThat(result.getTimeSincePlaybackCreatedMillis()).isEqualTo(1763L);
+    }
+
+    @RequiresFlagsEnabled(FLAG_ENABLE_EXTENDED_BUNDLE_METRICS)
+    @Test
+    public void testTranscodingSessionReportBundleMetrics() throws Exception {
+        ConfigUtils.uploadConfigForPushedAtom(getDevice(), TEST_PKG,
+                AtomsProto.Atom.MEDIA_PLAYBACK_STATE_CHANGED_FIELD_NUMBER);
+        DeviceUtils.runDeviceTests(getDevice(), TEST_PKG,
+                "android.media.metrics.cts.MediaMetricsAtomHostSideTests",
+                "testTranscodingSessionReportBundleMetrics",
                 new LogSessionIdListener());
         RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
 
@@ -179,6 +304,36 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
         assertThat(result.getExceptionStack().startsWith(
                 "android.media.metrics.cts.MediaMetricsAtomHostSideTests"
                         + ".testPlaybackErrorEvent")).isTrue();
+    }
+
+    @RequiresFlagsEnabled(FLAG_ADD_UID_TO_MEDIA_METRICS_PLAYBACK)
+    @Test
+    public void testPlaybackErrorEventWithUid_default() throws Exception {
+        ConfigUtils.uploadConfigForPushedAtom(
+                getDevice(), TEST_PKG, AtomsProto.Atom.MEDIA_PLAYBACK_ERROR_REPORTED_FIELD_NUMBER);
+
+        DeviceUtils.runDeviceTests(
+                getDevice(),
+                TEST_PKG,
+                "android.media.metrics.cts.MediaMetricsAtomHostSideTests",
+                "testPlaybackErrorEvent_default",
+                new LogSessionIdListener());
+        RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
+
+        List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
+
+        assertThat(data).hasSize(1);
+        assertThat(data.get(0).getAtom().hasMediaPlaybackErrorReported()).isTrue();
+        AtomsProto.MediaPlaybackErrorReported result = data.get(
+                0).getAtom().getMediaPlaybackErrorReported();
+
+        assertThat(result.getTimeSincePlaybackCreatedMillis()).isEqualTo(-1L);
+        assertThat(result.getErrorCode().toString()).isEqualTo("ERROR_CODE_UNKNOWN");
+        assertThat(result.getSubErrorCode()).isEqualTo(0);
+        assertThat(result.getExceptionStack().startsWith(
+                "android.media.metrics.cts.MediaMetricsAtomHostSideTests"
+                        + ".testPlaybackErrorEvent")).isTrue();
+        assertThat(result.getUid()).isEqualTo(DeviceUtils.getAppUid(getDevice(), TEST_PKG));
     }
 
     @Test
@@ -234,6 +389,41 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
         assertThat(result.getLanguageRegion()).isEqualTo("");
         assertThat(result.getSampleRate()).isEqualTo(-1);
         assertThat(result.getChannelCount()).isEqualTo(-1);
+    }
+
+    @RequiresFlagsEnabled(FLAG_ADD_UID_TO_MEDIA_METRICS_PLAYBACK)
+    @Test
+    public void testTrackChangeEventWithUid_default() throws Exception {
+        ConfigUtils.uploadConfigForPushedAtom(
+                getDevice(), TEST_PKG, AtomsProto.Atom.MEDIA_PLAYBACK_TRACK_CHANGED_FIELD_NUMBER);
+
+        DeviceUtils.runDeviceTests(
+                getDevice(),
+                TEST_PKG,
+                "android.media.metrics.cts.MediaMetricsAtomHostSideTests",
+                "testTrackChangeEvent_default",
+                new LogSessionIdListener());
+        RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
+
+        List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
+
+        assertThat(data.get(0).getAtom().hasMediaPlaybackTrackChanged()).isTrue();
+        AtomsProto.MediaPlaybackTrackChanged result = data.get(
+                0).getAtom().getMediaPlaybackTrackChanged();
+
+        assertThat(result.getTimeSincePlaybackCreatedMillis()).isEqualTo(-1L);
+        assertThat(result.getState().toString()).isEqualTo("OFF");
+        assertThat(result.getReason().toString()).isEqualTo("REASON_UNKNOWN");
+        assertThat(result.getContainerMimeType()).isEqualTo("");
+        assertThat(result.getSampleMimeType()).isEqualTo("");
+        assertThat(result.getCodecName()).isEqualTo("");
+        assertThat(result.getBitrate()).isEqualTo(-1);
+        assertThat(result.getType().toString()).isEqualTo("AUDIO");
+        assertThat(result.getLanguage()).isEqualTo("");
+        assertThat(result.getLanguageRegion()).isEqualTo("");
+        assertThat(result.getSampleRate()).isEqualTo(-1);
+        assertThat(result.getChannelCount()).isEqualTo(-1);
+        assertThat(result.getUid()).isEqualTo(DeviceUtils.getAppUid(getDevice(), TEST_PKG));
     }
 
     @Test
@@ -347,6 +537,30 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
 
         assertThat(result.getTimeSincePlaybackCreatedMillis()).isEqualTo(-1L);
         assertThat(result.getType().toString()).isEqualTo("NETWORK_TYPE_UNKNOWN");
+    }
+
+    @RequiresFlagsEnabled(FLAG_ADD_UID_TO_MEDIA_METRICS_PLAYBACK)
+    @Test
+    public void testNetworkEventWithUid_default() throws Exception {
+        ConfigUtils.uploadConfigForPushedAtom(
+                getDevice(), TEST_PKG, AtomsProto.Atom.MEDIA_NETWORK_INFO_CHANGED_FIELD_NUMBER);
+
+        DeviceUtils.runDeviceTests(
+                getDevice(),
+                TEST_PKG,
+                "android.media.metrics.cts.MediaMetricsAtomHostSideTests",
+                "testNetworkEvent_default",
+                new LogSessionIdListener());
+        RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
+
+        List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
+        assertThat(data.get(0).getAtom().hasMediaNetworkInfoChanged()).isTrue();
+        AtomsProto.MediaNetworkInfoChanged result = data.get(
+                0).getAtom().getMediaNetworkInfoChanged();
+
+        assertThat(result.getTimeSincePlaybackCreatedMillis()).isEqualTo(-1L);
+        assertThat(result.getType().toString()).isEqualTo("NETWORK_TYPE_UNKNOWN");
+        assertThat(result.getUid()).isEqualTo(DeviceUtils.getAppUid(getDevice(), TEST_PKG));
     }
 
     @Test
@@ -472,6 +686,38 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
         assertThat(atom.getMuxerName()).isEqualTo("");
         assertThat(atom.getFinalState().toString()).isEqualTo("FINAL_STATE_SUCCEEDED");
         assertThat(atom.getErrorCode().toString()).isEqualTo("ERROR_CODE_NONE");
+    }
+
+    @RequiresFlagsEnabled(FLAG_ADD_UID_TO_MEDIA_METRICS_EDITING)
+    @Test
+    public void testEditingEndedEventWithRequesterUid_default() throws Exception {
+        ConfigUtils.uploadConfigForPushedAtom(
+                getDevice(), TEST_PKG, MEDIA_EDITING_ENDED_REPORTED_FIELD_NUMBER);
+        ExtensionRegistry registry = ExtensionRegistry.newInstance();
+        MediaEditingExtensionAtoms.registerAllExtensions(registry);
+
+        DeviceUtils.runDeviceTests(
+                getDevice(),
+                TEST_PKG,
+                "android.media.metrics.cts.MediaMetricsAtomHostSideTests",
+                "testEditingEndedEvent_default",
+                new LogSessionIdListener());
+        RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
+
+        List<StatsLog.EventMetricData> data =
+                ReportUtils.getEventMetricDataList(getDevice(), registry);
+        assertThat(data).hasSize(1);
+        MediaEditingExtensionAtoms.MediaEditingEndedReported atom =
+                data.get(0)
+                        .getAtom()
+                        .getExtension(MediaEditingExtensionAtoms.mediaEditingEndedReported);
+        assertThat(atom.getFinalProgressPercent()).isEqualTo(-1f);
+        assertThat(atom.getTimeSinceEditingCreatedMillis()).isEqualTo(-1L);
+        assertThat(atom.getExporterName()).isEqualTo("");
+        assertThat(atom.getMuxerName()).isEqualTo("");
+        assertThat(atom.getFinalState().toString()).isEqualTo("FINAL_STATE_SUCCEEDED");
+        assertThat(atom.getErrorCode().toString()).isEqualTo("ERROR_CODE_NONE");
+        assertThat(atom.getRequesterUid()).isEqualTo(DeviceUtils.getAppUid(getDevice(), TEST_PKG));
     }
 
     @Test
@@ -610,66 +856,111 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
     @Test
     public void testSessionId() throws Exception {
         ConfigUtils.uploadConfigForPushedAtom(getDevice(), TEST_PKG,
-                AtomsProto.Atom.MEDIAMETRICS_PLAYBACK_REPORTED_FIELD_NUMBER);
+                MediaSessionExtensionAtoms.MEDIA_SESSION_CREATION_REPORTED_FIELD_NUMBER);
+        ExtensionRegistry registry = ExtensionRegistry.newInstance();
+        MediaSessionExtensionAtoms.registerAllExtensions(registry);
+
         DeviceUtils.runDeviceTests(getDevice(), TEST_PKG,
                 "android.media.metrics.cts.MediaMetricsAtomHostSideTests", "testSessionId",
                 new LogSessionIdListener());
         RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
 
-        List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
-        assertThat(data).isEmpty();
+        List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice(), registry);
+        assertThat(data).hasSize(1);
+        MediaSessionExtensionAtoms.MediaSessionCreationReported atom =
+                data.get(0).getAtom().getExtension(MediaSessionExtensionAtoms.mediaSessionCreationReported);
+
+        assertThat(atom.getLogSessionId()).isNotEmpty();
+        assertThat(atom.getSessionType().toString()).isEqualTo("SESSION_TYPE_PLAYBACK");
+        assertThat(atom.getUid()).isEqualTo(DeviceUtils.getAppUid(getDevice(), TEST_PKG));
     }
 
     @Test
     public void testRecordingSession() throws Exception {
         ConfigUtils.uploadConfigForPushedAtom(getDevice(), TEST_PKG,
-                AtomsProto.Atom.MEDIAMETRICS_PLAYBACK_REPORTED_FIELD_NUMBER);
+                MediaSessionExtensionAtoms.MEDIA_SESSION_CREATION_REPORTED_FIELD_NUMBER);
+        ExtensionRegistry registry = ExtensionRegistry.newInstance();
+        MediaSessionExtensionAtoms.registerAllExtensions(registry);
+
         DeviceUtils.runDeviceTests(getDevice(), TEST_PKG,
                 "android.media.metrics.cts.MediaMetricsAtomHostSideTests", "testRecordingSession",
                 new LogSessionIdListener());
         RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
 
-        List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
-        assertThat(data).isEmpty();
+        List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice(), registry);
+        assertThat(data).hasSize(1);
+        MediaSessionExtensionAtoms.MediaSessionCreationReported atom =
+                data.get(0).getAtom().getExtension(MediaSessionExtensionAtoms.mediaSessionCreationReported);
+
+        assertThat(atom.getLogSessionId()).isNotEmpty();
+        assertThat(atom.getSessionType().toString()).isEqualTo("SESSION_TYPE_RECORDING");
+        assertThat(atom.getUid()).isEqualTo(DeviceUtils.getAppUid(getDevice(), TEST_PKG));
     }
 
     @Test
     public void testEditingSession() throws Exception {
         ConfigUtils.uploadConfigForPushedAtom(getDevice(), TEST_PKG,
-                AtomsProto.Atom.MEDIAMETRICS_PLAYBACK_REPORTED_FIELD_NUMBER);
+                MediaSessionExtensionAtoms.MEDIA_SESSION_CREATION_REPORTED_FIELD_NUMBER);
+        ExtensionRegistry registry = ExtensionRegistry.newInstance();
+        MediaSessionExtensionAtoms.registerAllExtensions(registry);
+
         DeviceUtils.runDeviceTests(getDevice(), TEST_PKG,
                 "android.media.metrics.cts.MediaMetricsAtomHostSideTests", "testEditingSession",
                 new LogSessionIdListener());
         RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
 
-        List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
-        assertThat(data).isEmpty();
+        List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice(), registry);
+        assertThat(data).hasSize(1);
+        MediaSessionExtensionAtoms.MediaSessionCreationReported atom =
+                data.get(0).getAtom().getExtension(MediaSessionExtensionAtoms.mediaSessionCreationReported);
+
+        assertThat(atom.getLogSessionId()).isNotEmpty();
+        assertThat(atom.getSessionType().toString()).isEqualTo("SESSION_TYPE_EDITING");
+        assertThat(atom.getUid()).isEqualTo(DeviceUtils.getAppUid(getDevice(), TEST_PKG));
     }
 
     @Test
     public void testTranscodingSession() throws Exception {
         ConfigUtils.uploadConfigForPushedAtom(getDevice(), TEST_PKG,
-                AtomsProto.Atom.MEDIAMETRICS_PLAYBACK_REPORTED_FIELD_NUMBER);
+                MediaSessionExtensionAtoms.MEDIA_SESSION_CREATION_REPORTED_FIELD_NUMBER);
+        ExtensionRegistry registry = ExtensionRegistry.newInstance();
+        MediaSessionExtensionAtoms.registerAllExtensions(registry);
+
         DeviceUtils.runDeviceTests(getDevice(), TEST_PKG,
                 "android.media.metrics.cts.MediaMetricsAtomHostSideTests", "testTranscodingSession",
                 new LogSessionIdListener());
         RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
 
-        List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
-        assertThat(data).isEmpty();
+        List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice(), registry);
+        assertThat(data).hasSize(1);
+        MediaSessionExtensionAtoms.MediaSessionCreationReported atom =
+                data.get(0).getAtom().getExtension(MediaSessionExtensionAtoms.mediaSessionCreationReported);
+
+        assertThat(atom.getLogSessionId()).isNotEmpty();
+        assertThat(atom.getSessionType().toString()).isEqualTo("SESSION_TYPE_TRANSCODING");
+        assertThat(atom.getUid()).isEqualTo(DeviceUtils.getAppUid(getDevice(), TEST_PKG));
     }
 
     @Test
-    public void testBundleSession() throws Exception {
+    public void testSession() throws Exception {
         ConfigUtils.uploadConfigForPushedAtom(getDevice(), TEST_PKG,
-                AtomsProto.Atom.MEDIAMETRICS_PLAYBACK_REPORTED_FIELD_NUMBER);
+                MediaSessionExtensionAtoms.MEDIA_SESSION_CREATION_REPORTED_FIELD_NUMBER);
+        ExtensionRegistry registry = ExtensionRegistry.newInstance();
+        MediaSessionExtensionAtoms.registerAllExtensions(registry);
+
         DeviceUtils.runDeviceTests(getDevice(), TEST_PKG,
                 "android.media.metrics.cts.MediaMetricsAtomHostSideTests", "testBundleSession",
                 new LogSessionIdListener());
         RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
 
-        List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
-        assertThat(data).isEmpty();
+        List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice(), registry);
+        assertThat(data).hasSize(1);
+        MediaSessionExtensionAtoms.MediaSessionCreationReported atom =
+                data.get(0).getAtom().getExtension(MediaSessionExtensionAtoms.mediaSessionCreationReported);
+
+        assertThat(atom.getLogSessionId()).isNotEmpty();
+        assertThat(atom.getSessionType().toString()).isEqualTo("SESSION_TYPE_BUNDLE");
+        assertThat(atom.getUid()).isEqualTo(DeviceUtils.getAppUid(getDevice(), TEST_PKG));
     }
 
     @Test
@@ -933,6 +1224,85 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
         assertThat(result.getDeviceDisconnected()).isFalse();
         assertThat(result.getTotalInputBytes()).isGreaterThan(0);
         assertThat(result.getTotalOutputBytes()).isGreaterThan(0);
+    }
+
+    @Test
+    public void testMediaProcessingEvent_valid() throws Exception {
+        ConfigUtils.uploadConfigForPushedAtom(
+                getDevice(), TEST_PKG, MEDIA_PROCESSING_EVENT_REPORTED_FIELD_NUMBER);
+        ExtensionRegistry registry = ExtensionRegistry.newInstance();
+        MediaProcessingExtensionAtoms.registerAllExtensions(registry);
+        LogSessionIdListener listener = new LogSessionIdListener();
+
+        DeviceUtils.runDeviceTests(
+                getDevice(),
+                TEST_PKG,
+                "android.media.metrics.cts.MediaMetricsAtomHostSideTests",
+                "testMediaProcessingEvent_valid",
+                listener);
+        RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
+        String logSessionId = listener.getLogSessionId();
+
+        List<StatsLog.EventMetricData> data =
+                ReportUtils.getEventMetricDataList(getDevice(), registry);
+        assertThat(data).hasSize(1);
+        MediaProcessingExtensionAtoms.MediaProcessingEventReported atom =
+                data.get(0)
+                        .getAtom()
+                        .getExtension(MediaProcessingExtensionAtoms.mediaProcessingEventReported);
+
+        assertThat(atom.getLogSessionId()).isEqualTo(logSessionId);
+        assertThat(atom.getUid()).isEqualTo(DeviceUtils.getAppUid(getDevice(), TEST_PKG));
+        assertThat(atom.getProcessorName()).isEqualTo("test.processor");
+        assertThat(atom.getEvent().toString()).isEqualTo("EVENT_INITIALIZE");
+        assertThat(atom.getStatus().toString()).isEqualTo("NO_ERROR");
+        assertThat(atom.getComponentsList()).containsExactly(
+                android.media.processing.Enums.Component.COMPONENT_AUDIO_SPEED_ADJUSTMENT);
+        assertThat(atom.getComponentScopesList()).containsExactly(0);
+        assertThat(atom.getFlags()).isEqualTo(123L);
+        assertThat(atom.getMetricsList()).containsExactly(
+                android.media.processing.Enums.Metric.METRIC_AUDIO_SPEED_ADJUSTMENT_FACTOR);
+        assertThat(atom.getMetricValuesList()).containsExactly(15000L);
+    }
+
+    @Test
+    public void testMediaProcessingEvent_invalid_missingComponents() throws Exception {
+        ConfigUtils.uploadConfigForPushedAtom(
+                getDevice(), TEST_PKG, MEDIA_PROCESSING_EVENT_REPORTED_FIELD_NUMBER);
+        ExtensionRegistry registry = ExtensionRegistry.newInstance();
+        MediaProcessingExtensionAtoms.registerAllExtensions(registry);
+
+        DeviceUtils.runDeviceTests(
+                getDevice(),
+                TEST_PKG,
+                "android.media.metrics.cts.MediaMetricsAtomHostSideTests",
+                "testMediaProcessingEvent_invalid_missingComponents",
+                new LogSessionIdListener());
+        RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
+
+        List<StatsLog.EventMetricData> data =
+                ReportUtils.getEventMetricDataList(getDevice(), registry);
+        assertThat(data).isEmpty();
+    }
+
+    @Test
+    public void testMediaProcessingEvent_invalid_metricsMismatch() throws Exception {
+        ConfigUtils.uploadConfigForPushedAtom(
+                getDevice(), TEST_PKG, MEDIA_PROCESSING_EVENT_REPORTED_FIELD_NUMBER);
+        ExtensionRegistry registry = ExtensionRegistry.newInstance();
+        MediaProcessingExtensionAtoms.registerAllExtensions(registry);
+
+        DeviceUtils.runDeviceTests(
+                getDevice(),
+                TEST_PKG,
+                "android.media.metrics.cts.MediaMetricsAtomHostSideTests",
+                "testMediaProcessingEvent_invalid_metricsMismatch",
+                new LogSessionIdListener());
+        RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
+
+        List<StatsLog.EventMetricData> data =
+                ReportUtils.getEventMetricDataList(getDevice(), registry);
+        assertThat(data).isEmpty();
     }
 
     private static <T> List<T> toMyAtoms(List<StatsLog.EventMetricData> data,

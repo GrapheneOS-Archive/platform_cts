@@ -31,6 +31,7 @@ import android.database.sqlite.SQLiteDebug;
 import android.database.sqlite.SQLiteGlobal;
 import android.database.sqlite.SQLiteOpenHelper;
 import android.database.sqlite.SQLiteQuery;
+import android.platform.test.annotations.DisabledOnRavenwood;
 import android.test.AndroidTestCase;
 import android.util.Log;
 
@@ -171,6 +172,7 @@ public class SQLiteOpenHelperTest extends AndroidTestCase {
         assertTrue("No dbstat found for " + dbName, dbStatFound);
     }
 
+    @DisabledOnRavenwood(bug = 515167675, reason = "Requires shell command, dumpsys dbinfo")
     public void testCloseIdleConnection() throws Exception {
         mOpenHelper.setIdleConnectionTimeout(5000);
         mOpenHelper.getReadableDatabase();
@@ -194,6 +196,7 @@ public class SQLiteOpenHelperTest extends AndroidTestCase {
         }
     }
 
+    @DisabledOnRavenwood(bug = 515167675, reason = "Requires shell command, dumpsys dbinfo")
     public void testCloseIdleConnectionDefaultDisabled() throws Exception {
         // Make sure system default timeout is not changed
         assertEquals(30000, SQLiteGlobal.getIdleConnectionTimeout());

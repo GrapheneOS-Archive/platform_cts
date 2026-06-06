@@ -72,7 +72,6 @@ cc_library_shared {
         "libz",
     ],
     cflags: [
-        "-Werror",
         "-Wno-unused-parameter",
     ],
     sdk_version: "current",

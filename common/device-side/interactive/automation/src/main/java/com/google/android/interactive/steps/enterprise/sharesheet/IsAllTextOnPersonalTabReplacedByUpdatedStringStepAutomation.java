@@ -29,7 +29,7 @@ public class IsAllTextOnPersonalTabReplacedByUpdatedStringStepAutomation impleme
     @Override
     public Boolean automate() throws Exception {
         return TestApis.ui().device().findObject(
-                new UiSelector().resourceId("android:id/resolver_empty_state_title")
+                new UiSelector().resourceIdMatches(".*:id/resolver_empty_state_title")
                         .className(TextView.class)).getText().equals("UPDATED STRING");
     }
 }

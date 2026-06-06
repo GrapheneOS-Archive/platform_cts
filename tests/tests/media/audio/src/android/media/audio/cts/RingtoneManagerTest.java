@@ -38,6 +38,7 @@ import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
+import android.media.VolumeShaper;
 import android.media.audio.Flags;
 import android.media.cts.Utils;
 import android.net.Uri;
@@ -47,10 +48,16 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings;
+import android.telecom.PhoneAccount;
+import android.telecom.PhoneAccountHandle;
+import android.telecom.TelecomManager;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+
+import com.android.compatibility.common.util.ApiTest;
+import com.android.compatibility.common.util.ShellIdentityUtils;
 
 import org.junit.After;
 import org.junit.Before;
@@ -59,6 +66,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 @AppModeFull(reason = "TODO: evaluate and port to instant")
 @RunWith(AndroidJUnit4.class)
@@ -66,6 +75,10 @@ public class RingtoneManagerTest {
 
     private static final String PKG = "android.media.audio.cts";
     private static final String TAG = "RingtoneManagerTest";
+    private static final String EMERGENCY_PHONE_ACCOUNT_HANDLE_ID = "E";
+    private static final int RAMPING_RINGER_VIBRATION_DURATION = 5000;
+    private static final int RAMPING_RINGER_DURATION = 10000;
+    private static final float EPSILON = 1e-6f;
 
     private RingtonePickerActivity mActivity;
     private ActivityScenario<RingtonePickerActivity> mActivityScenario;
@@ -74,7 +87,12 @@ public class RingtoneManagerTest {
     private RingtoneManager mRingtoneManager;
     private AudioManager mAudioManager;
     private int mOriginalRingerMode;
+    private int mOriginalVolume;
     private Uri mDefaultUri;
+    private Uri mDefaultUriForPhoneAccountHandle1;
+    private Uri mDefaultUriForPhoneAccountHandle2;
+    private PhoneAccountHandle mPhoneAccountHandle1;
+    private PhoneAccountHandle mPhoneAccountHandle2;
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -101,18 +119,66 @@ public class RingtoneManagerTest {
         mDefaultUri = ContentProvider.maybeAddUserId(
                 RingtoneManager.getActualDefaultRingtoneUri(
                         mContext, RingtoneManager.TYPE_RINGTONE), mContext.getUserId());
+        initPhoneAccountHandle();
+        mDefaultUriForPhoneAccountHandle1 = ContentProvider.maybeAddUserId(
+                RingtoneManager.getRingtoneUriForPhoneAccountHandle(mContext,
+                        mPhoneAccountHandle1),
+                mContext.getUserId());
+        mDefaultUriForPhoneAccountHandle2 = ContentProvider.maybeAddUserId(
+                RingtoneManager.getRingtoneUriForPhoneAccountHandle(mContext,
+                        mPhoneAccountHandle2),
+                mContext.getUserId());
 
         mOriginalRingerMode = mAudioManager.getRingerMode();
+        mOriginalVolume = mAudioManager.getStreamVolume(AudioManager.STREAM_RING);
+
         if (mAudioManager.getRingerMode() != AudioManager.RINGER_MODE_NORMAL) {
             try {
                 Utils.toggleNotificationPolicyAccess(
                         mContext.getPackageName(), mInstrumentation, true);
+                if (mOriginalVolume == 0) {
+                    // set ringer to a non-zero volume
+                    mAudioManager.setStreamVolume(
+                            AudioManager.STREAM_RING, 1, AudioManager.FLAG_ALLOW_RINGER_MODES);
+                }
                 mAudioManager.setRingerMode(AudioManager.RINGER_MODE_NORMAL);
             } finally {
                 Utils.toggleNotificationPolicyAccess(
                         mContext.getPackageName(), mInstrumentation, false);
             }
+
         }
+
+    }
+
+    private void initPhoneAccountHandle() {
+        List<PhoneAccountHandle> accountHandles = getPhoneAccountHandles();
+        if (accountHandles == null || accountHandles.size() == 0) {
+            return;
+        }
+        mPhoneAccountHandle1 = accountHandles.get(0);
+        if (accountHandles.size() > 1) {
+            mPhoneAccountHandle2 = accountHandles.get(1);
+        }
+    }
+
+    private List<PhoneAccountHandle> getPhoneAccountHandles() {
+        TelecomManager telecomManager = (TelecomManager) mContext
+                .getSystemService(Context.TELECOM_SERVICE);
+        List<PhoneAccountHandle> subscriptionAccountHandles = new ArrayList<>();
+        List<PhoneAccountHandle> accountHandles = ShellIdentityUtils
+                .invokeMethodWithShellPermissions(telecomManager,
+                        (tm) -> tm.getCallCapablePhoneAccounts(true));
+        for (PhoneAccountHandle accountHandle : accountHandles) {
+            PhoneAccount phoneAccount = ShellIdentityUtils.invokeMethodWithShellPermissions(
+                    telecomManager, (tm) ->tm.getPhoneAccount(accountHandle));
+            // Emergency phone account also has CAPABILITY_SIM_SUBSCRIPTION, so should exclude it.
+            if (phoneAccount.hasCapabilities(PhoneAccount.CAPABILITY_SIM_SUBSCRIPTION)
+                    && !EMERGENCY_PHONE_ACCOUNT_HANDLE_ID.equals(accountHandle.getId())) {
+                subscriptionAccountHandles.add(accountHandle);
+            }
+        }
+        return subscriptionAccountHandles;
     }
 
     @After
@@ -123,6 +189,12 @@ public class RingtoneManagerTest {
             // restore original ringer settings
             if (mAudioManager != null) {
                 mAudioManager.setRingerMode(mOriginalRingerMode);
+                if (mOriginalVolume == 0) {
+                    mAudioManager.setStreamVolume(
+                            AudioManager.STREAM_RING,
+                            mOriginalVolume,
+                            AudioManager.FLAG_ALLOW_RINGER_MODES);
+                }
             }
         } finally {
             Utils.toggleNotificationPolicyAccess(
@@ -130,6 +202,10 @@ public class RingtoneManagerTest {
         }
         RingtoneManager.setActualDefaultRingtoneUri(mContext, RingtoneManager.TYPE_RINGTONE,
                 mDefaultUri);
+        RingtoneManager.setRingtoneUri(
+                mContext, mDefaultUriForPhoneAccountHandle1, mPhoneAccountHandle1);
+        RingtoneManager.setRingtoneUri(
+                mContext, mDefaultUriForPhoneAccountHandle2, mPhoneAccountHandle2);
         Utils.disableAppOps(mContext.getPackageName(), "android:write_settings", mInstrumentation);
     }
 
@@ -165,10 +241,24 @@ public class RingtoneManagerTest {
         RingtoneManager.setActualDefaultRingtoneUri(mContext, RingtoneManager.TYPE_RINGTONE, uri);
 
         Uri actualDefaultRingtoneUri = ContentProvider.maybeAddUserId(
-                RingtoneManager.getActualDefaultRingtoneUri(
-                        mContext, RingtoneManager.TYPE_RINGTONE), mContext.getUserId());
-
+                RingtoneManager.getActualDefaultRingtoneUri(mContext,
+                        RingtoneManager.TYPE_RINGTONE),
+                mContext.getUserId());
         assertEquals(uri, actualDefaultRingtoneUri);
+
+        RingtoneManager.setRingtoneUri(mContext, uri, mPhoneAccountHandle1);
+        Uri phoneAccountHandle1Uri = ContentProvider.maybeAddUserId(
+                RingtoneManager.getRingtoneUriForPhoneAccountHandle(
+                        mContext, mPhoneAccountHandle1),
+                mContext.getUserId());
+        assertEquals(uri, phoneAccountHandle1Uri);
+
+        RingtoneManager.setRingtoneUri(mContext, uri, mPhoneAccountHandle2);
+        Uri phoneAccountHandle2Uri = ContentProvider.maybeAddUserId(
+                RingtoneManager.getRingtoneUriForPhoneAccountHandle(
+                        mContext, mPhoneAccountHandle2),
+                mContext.getUserId());
+        assertEquals(uri, phoneAccountHandle2Uri);
 
         try (AssetFileDescriptor afd = RingtoneManager.openDefaultRingtoneUri(
                 mActivity, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))) {
@@ -338,5 +428,39 @@ public class RingtoneManagerTest {
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .setHapticChannelsMuted(hapticChannelsMuted)
                 .build();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(com.android.media.flags.Flags.FLAG_RELEASE_RINGTONE_AS_API)
+    @ApiTest(apis = {"android.media.RingtoneManager#getRingtone"})
+    public void testGetRingtone() {
+        AudioAttributes audioAttributes =
+                new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .setHapticChannelsMuted(false)
+                        .build();
+        float silencePoint =
+                (float) (RAMPING_RINGER_VIBRATION_DURATION)
+                        / (float) (RAMPING_RINGER_VIBRATION_DURATION + RAMPING_RINGER_DURATION);
+        VolumeShaper.Configuration volumeShaperConfig =
+                new VolumeShaper.Configuration.Builder()
+                        .setDuration(RAMPING_RINGER_VIBRATION_DURATION + RAMPING_RINGER_DURATION)
+                        .setCurve(
+                                new float[] {
+                                    0.f, silencePoint + EPSILON /*keep monotonicity*/, 1.f
+                                },
+                                new float[] {0.f, 0.f, 1.f})
+                        .setInterpolatorType(VolumeShaper.Configuration.INTERPOLATOR_TYPE_LINEAR)
+                        .build();
+
+        Ringtone ringtone =
+                RingtoneManager.getRingtone(
+                        mContext,
+                        Settings.System.DEFAULT_RINGTONE_URI,
+                        volumeShaperConfig,
+                        audioAttributes);
+        assertNotNull(ringtone);
+        assertEquals(audioAttributes, ringtone.getAudioAttributes());
     }
 }

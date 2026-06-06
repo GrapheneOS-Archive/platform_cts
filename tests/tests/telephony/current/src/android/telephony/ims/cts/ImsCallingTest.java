@@ -25,26 +25,25 @@ import static android.telephony.PreciseCallState.PRECISE_CALL_STATE_HOLDING;
 import static android.telephony.PreciseCallState.PRECISE_CALL_STATE_INCOMING;
 import static android.telephony.PreciseCallState.PRECISE_CALL_STATE_INCOMING_SETUP;
 import static android.telephony.TelephonyManager.SRVCC_STATE_HANDOVER_CANCELED;
+import static android.telephony.TelephonyManager.SRVCC_STATE_HANDOVER_COMPLETED;
 import static android.telephony.TelephonyManager.SRVCC_STATE_HANDOVER_STARTED;
 import static android.telephony.mockmodem.MockImsService.LATCH_WAIT_FOR_SRVCC_CALL_INFO;
 import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN_CHT;
 
 import static junit.framework.Assert.assertNotNull;
-import static junit.framework.Assert.assertTrue;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
 
-import android.annotation.NonNull;
 import android.content.Context;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.PersistableBundle;
-import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -73,6 +72,7 @@ import android.text.TextUtils;
 import android.util.Log;
 import android.util.Pair;
 
+import androidx.annotation.NonNull;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -149,11 +149,13 @@ public class ImsCallingTest extends ImsCallingBase {
         sMockModemManager = new MockModemManager();
         // SLOT 0
         sTestPreconditionsSet =
-                sMockModemManager.connectMockModemService(MOCK_SIM_PROFILE_ID_TWN_CHT);
+                sMockModemManager.connectMockModemService();
         if (!sTestPreconditionsSet) {
             Log.w(LOG_TAG, "beforeAllTests: couldn't connect mock modem");
             return;
         }
+
+        sMockModemManager.insertSimCard(sTestSlot, MOCK_SIM_PROFILE_ID_TWN_CHT);
 
         TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
 
@@ -198,6 +200,7 @@ public class ImsCallingTest extends ImsCallingBase {
 
         // Rebind all interfaces which is binding to MockModemService to default.
         if (sMockModemManager != null) {
+            sMockModemManager.removeSimCard(sTestSlot);
             boolean success = sMockModemManager.disconnectMockModemService();
             if (!success) {
                 Log.w(LOG_TAG, "afterAllTests: couldn't disconnect mock modem");
@@ -209,7 +212,7 @@ public class ImsCallingTest extends ImsCallingBase {
 
     @Before
     public void beforeTest() throws Exception {
-        assumeTrue(ImsUtils.shouldTestImsCall());
+        assumeTrue("IMS calls not supported", ImsUtils.shouldTestImsCall());
         if (!sTestPreconditionsSet) {
             fail("Couldn't set up mock modem, so test can not be run");
         }
@@ -233,6 +236,19 @@ public class ImsCallingTest extends ImsCallingBase {
         if (!ImsUtils.shouldTestImsCall()) {
             return;
         }
+
+        if (sMockModemManager != null) {
+            sMockModemManager.clearAllCalls(sTestSlot, android.telephony.DisconnectCause.LOCAL);
+        }
+
+        if (mServiceCallBack != null && mServiceCallBack.getService() != null) {
+            for (Call call : mServiceCallBack.getService().getCalls()) {
+                call.disconnect();
+            }
+        }
+        mCalls.clear();
+        TimeUnit.MILLISECONDS.sleep(1000);
+
         resetCallSessionObjects();
 
         if (!mCalls.isEmpty() && (mCurrentCallId != null)) {
@@ -270,11 +286,15 @@ public class ImsCallingTest extends ImsCallingBase {
 
         // Place outgoing call
         telecomManager.placeCall(imsUri, extras);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
         Call call = getCall(mCurrentCallId);
         waitForCallSessionToNotBe(null);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
         TestImsCallSessionImpl callSession = sServiceConnector.getCarrierService().getMmTelFeature()
                 .getImsCallsession();
@@ -282,9 +302,13 @@ public class ImsCallingTest extends ImsCallingBase {
         isCallActive(call, callSession);
         call.disconnect();
 
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(call, callSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
@@ -306,7 +330,9 @@ public class ImsCallingTest extends ImsCallingBase {
 
         // Place outgoing call
         telecomManager.placeCall(imsUri, extras);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
         Call call = getCall(mCurrentCallId);
 
@@ -316,9 +342,13 @@ public class ImsCallingTest extends ImsCallingBase {
         assertNotNull("Unable to get callSession, its null", callSession);
         callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_MO_FAILED);
 
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(call, callSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
@@ -333,7 +363,9 @@ public class ImsCallingTest extends ImsCallingBase {
 
         Bundle extras = new Bundle();
         sServiceConnector.getCarrierService().getMmTelFeature().onIncomingCallReceived(extras);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
         Call call = getCall(mCurrentCallId);
         if (call.getDetails().getState() == Call.STATE_RINGING) {
@@ -348,12 +380,13 @@ public class ImsCallingTest extends ImsCallingBase {
         callSession.terminateIncomingCall();
 
         isCallDisconnected(call, callSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
-    @RequiresFlagsEnabled({Flags.FLAG_REUSE_ORIGINAL_CONN_REMOTE_CONF_BEHAVIOR,
-            com.android.server.telecom.flags.Flags.FLAG_MULTI_PARTY_ANCHOR_CONF})
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_MULTI_PARTY_ANCHOR_CONF)
     @Test
     @ApiTest(apis={"android.telecom.Conference#setConferenceables",
             "android.telecom.Conference#onMerge"})
@@ -395,18 +428,19 @@ public class ImsCallingTest extends ImsCallingBase {
          assertParticipantDisconnected(mCall3);
 
         // verify all 3 conference participant connections are connected:
-        assertParticiapantAddedToConference(3);
+        assertParticipantAddedToConference(3);
 
         // disconnect and cleanup the conference call
         mConferenceCall.disconnect();
-        assertParticiapantAddedToConference(0);
+        assertParticipantAddedToConference(0);
         isCallDisconnected(mConferenceCall, mConfCallSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
         overrideCarrierConfig(null);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_REUSE_ORIGINAL_CONN_REMOTE_CONF_BEHAVIOR)
     @Test
     public void testIncomingCallBecomesRemotelyHostedConference() throws Exception {
         if (!ImsUtils.shouldTestImsCall()) {
@@ -419,7 +453,9 @@ public class ImsCallingTest extends ImsCallingBase {
 
         Bundle extras = new Bundle();
         sServiceConnector.getCarrierService().getMmTelFeature().onIncomingCallReceived(extras);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
         Call call = getCall(mCurrentCallId);
         if (call.getDetails().getState() == Call.STATE_RINGING) {
@@ -441,14 +477,24 @@ public class ImsCallingTest extends ImsCallingBase {
         // Ensure the original call was reused for the conference and thus is still ACTIVE:
         isCallActive(call, callSession);
 
+        // Verify that hold capabilities are present.
+        int capabilities = call.getDetails().getCallCapabilities();
+        assertTrue(
+                "Call should have CAPABILITY_SUPPORT_HOLD when in a remotely hosted conf.",
+                (capabilities & Call.Details.CAPABILITY_SUPPORT_HOLD) != 0);
+        assertTrue(
+                "Call should have CAPABILITY_HOLD when in a remotely hosted conf..",
+                (capabilities & Call.Details.CAPABILITY_HOLD) != 0);
+
         // End the conference call and ensure it is cleaned up correctly:
         callSession.terminateIncomingCall();
         isCallDisconnected(call, callSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_REUSE_ORIGINAL_CONN_REMOTE_CONF_BEHAVIOR)
     @Test
     public void testIgnoreStartRemoteConferenceWhenUsingSimCallManager() throws Exception {
         if (!ImsUtils.shouldTestImsCall()) {
@@ -464,7 +510,9 @@ public class ImsCallingTest extends ImsCallingBase {
 
             Bundle extras = new Bundle();
             sServiceConnector.getCarrierService().getMmTelFeature().onIncomingCallReceived(extras);
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Call added latch countdown failed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
             Call call = getCall(mCurrentCallId);
             if (call.getDetails().getState() == Call.STATE_RINGING) {
@@ -494,50 +542,15 @@ public class ImsCallingTest extends ImsCallingBase {
             // End the call and ensure it is cleaned up correctly:
             callSession.terminateIncomingCall();
             isCallDisconnected(call, callSession);
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Call removed latch countdown failed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
             waitForUnboundService();
         } finally {
             overrideCarrierConfig(null);
         }
     }
 
-    @RequiresFlagsDisabled(Flags.FLAG_REUSE_ORIGINAL_CONN_REMOTE_CONF_BEHAVIOR)
-    @Test
-    public void testIncomingCallBecomesRemotelyHostedConferenceLegacy() throws Exception {
-        if (!ImsUtils.shouldTestImsCall()) {
-            return;
-        }
-        bindImsService();
-        mServiceCallBack = new ServiceCallBack();
-        InCallServiceStateValidator.setCallbacks(mServiceCallBack);
-
-        Bundle extras = new Bundle();
-        sServiceConnector.getCarrierService().getMmTelFeature().onIncomingCallReceived(extras);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
-
-        Call call = getCall(mCurrentCallId);
-        if (call.getDetails().getState() == Call.STATE_RINGING) {
-            call.answer(0);
-        }
-
-        waitForCallSessionToNotBe(null);
-        TestImsCallSessionImpl callSession =
-                sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
-
-        isCallActive(call, callSession);
-
-        // Initiate this call becoming a remotely hosted conference call:
-        callSession.changeMultipartyState(true);
-
-        // Ensure that the original call is disconnected when the new conference call is created:
-        waitForCallState(call, Call.STATE_DISCONNECTED);
-
-        // End the conference call and ensure it is cleaned up correctly:
-        callSession.terminateIncomingCall();
-        isCallDisconnected(call, callSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
-        waitForUnboundService();
-    }
 
     @Test
     public void testIncomingCallReturnListener() throws Exception {
@@ -552,7 +565,9 @@ public class ImsCallingTest extends ImsCallingBase {
         ImsCallSessionListener isl = sServiceConnector.getCarrierService().getMmTelFeature()
                 .onIncomingCallReceivedReturnListener(extras);
         assertTrue("failed to get ImsCallSessionListener..", Objects.nonNull(isl));
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
         Call call = getCall(mCurrentCallId);
         if (call.getDetails().getState() == Call.STATE_RINGING) {
@@ -567,7 +582,9 @@ public class ImsCallingTest extends ImsCallingBase {
         callSession.terminateIncomingCall();
 
         isCallDisconnected(call, callSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
@@ -582,7 +599,9 @@ public class ImsCallingTest extends ImsCallingBase {
 
         Bundle extras = new Bundle();
         sServiceConnector.getCarrierService().getMmTelFeature().onIncomingCallReceived(extras);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
         Call call = getCall(mCurrentCallId);
         if (call.getDetails().getState() == Call.STATE_RINGING) {
@@ -594,7 +613,9 @@ public class ImsCallingTest extends ImsCallingBase {
                 sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
 
         isCallDisconnected(call, callSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
@@ -618,10 +639,14 @@ public class ImsCallingTest extends ImsCallingBase {
 
         // Place outgoing call
         telecomManager.placeCall(imsUri, extras);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
         Call call = getCall(mCurrentCallId);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
         waitForCallSessionToNotBe(null);
         TestImsCallSessionImpl callSession =
@@ -630,9 +655,13 @@ public class ImsCallingTest extends ImsCallingBase {
         isCallActive(call, callSession);
         call.disconnect();
 
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(call, callSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
@@ -654,10 +683,14 @@ public class ImsCallingTest extends ImsCallingBase {
 
         // Place outgoing call
         telecomManager.placeCall(imsUri, extras);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
         Call call = getCall(mCurrentCallId);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
         waitForCallSessionToNotBe(null);
         TestImsCallSessionImpl callSession =
@@ -667,7 +700,9 @@ public class ImsCallingTest extends ImsCallingBase {
 
         // Put on hold
         call.hold();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_HOLDING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call holding latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_HOLDING, WAIT_FOR_CALL_STATE));
 
         ImsUtils.waitInCurrentState(WAIT_IN_CURRENT_STATE);
         // Put on resume
@@ -675,9 +710,13 @@ public class ImsCallingTest extends ImsCallingBase {
         isCallActive(call, callSession);
         call.disconnect();
 
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(call, callSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
@@ -699,10 +738,14 @@ public class ImsCallingTest extends ImsCallingBase {
 
         // Place outgoing call
         telecomManager.placeCall(imsUri, extras);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
         Call call = getCall(mCurrentCallId);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
         waitForCallSessionToNotBe(null);
         TestImsCallSessionImpl callSession =
@@ -718,9 +761,13 @@ public class ImsCallingTest extends ImsCallingBase {
 
         call.disconnect();
 
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(call, callSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
@@ -742,10 +789,14 @@ public class ImsCallingTest extends ImsCallingBase {
 
         // Place outgoing call
         telecomManager.placeCall(imsUri, extras);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
         Call call = getCall(mCurrentCallId);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
         waitForCallSessionToNotBe(null);
         TestImsCallSessionImpl callSession =
@@ -755,7 +806,9 @@ public class ImsCallingTest extends ImsCallingBase {
 
         // Put on hold
         call.hold();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_HOLDING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call holding latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_HOLDING, WAIT_FOR_CALL_STATE));
 
         callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_RESUME_FAILED);
         ImsUtils.waitInCurrentState(WAIT_IN_CURRENT_STATE);
@@ -765,9 +818,13 @@ public class ImsCallingTest extends ImsCallingBase {
 
         call.disconnect();
 
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(call, callSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
@@ -788,10 +845,14 @@ public class ImsCallingTest extends ImsCallingBase {
         Bundle extras = new Bundle();
 
         telecomManager.placeCall(imsUri, extras);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
         Call call = getCall(mCurrentCallId);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
         waitForCallSessionToNotBe(null);
         TestImsCallSessionImpl callSession =
@@ -803,21 +864,27 @@ public class ImsCallingTest extends ImsCallingBase {
         callSession.sendHoldReceived();
         assertTrue("Call is not in Active State", (call.getDetails().getState()
                 == Call.STATE_ACTIVE));
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOTELY_HELD, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call remotely held latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOTELY_HELD, WAIT_FOR_CALL_STATE));
 
         // received resume and checking it is still active and received the connection event
         // EVENT_CALL_REMOTELY_UNHELD
         callSession.sendResumeReceived();
         assertTrue("Call is not in Active State", (call.getDetails().getState()
                 == Call.STATE_ACTIVE));
-        assertTrue(
+        assertTrue("Call remotely unheld latch countdown failed",
                 callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOTELY_UNHELD, WAIT_FOR_CALL_STATE));
 
         call.disconnect();
 
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(call, callSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
@@ -839,10 +906,14 @@ public class ImsCallingTest extends ImsCallingBase {
 
         // Place outgoing call
         telecomManager.placeCall(imsUri, extras);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
         Call moCall = getCall(mCurrentCallId);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
         waitForCallSessionToNotBe(null);
         TestImsCallSessionImpl moCallSession =
@@ -856,7 +927,9 @@ public class ImsCallingTest extends ImsCallingBase {
         extras.putString("android:imsCallID", String.valueOf(++sCounter));
         extras.putLong("android:phone_id", 123456);
         sServiceConnector.getCarrierService().getMmTelFeature().onIncomingCallReceived(extras);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
         Call mtCall = null;
         if (mCurrentCallId != null) {
@@ -866,7 +939,9 @@ public class ImsCallingTest extends ImsCallingBase {
             }
         }
 
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_HOLDING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call holding latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_HOLDING, WAIT_FOR_CALL_STATE));
         waitForCallSessionToNotBe(null);
         TestImsCallSessionImpl mtCallSession = sServiceConnector.getCarrierService()
                 .getMmTelFeature().getImsCallsession();
@@ -875,18 +950,26 @@ public class ImsCallingTest extends ImsCallingBase {
                 == Call.STATE_ACTIVE));
 
         mtCall.disconnect();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(mtCall, mtCallSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
 
         isCallActive(moCall, moCallSession);
         assertTrue("Call is not in Active State", (moCall.getDetails().getState()
                 == Call.STATE_ACTIVE));
 
         moCall.disconnect();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(moCall, moCallSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
 
         waitForUnboundService();
     }
@@ -909,10 +992,14 @@ public class ImsCallingTest extends ImsCallingBase {
 
         // Place outgoing call
         telecomManager.placeCall(imsUri, extras);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
         Call moCall = getCall(mCurrentCallId);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
         waitForCallSessionToNotBe(null);
         TestImsCallSessionImpl moCallSession =
@@ -926,7 +1013,9 @@ public class ImsCallingTest extends ImsCallingBase {
         extras.putString("android:imsCallID", String.valueOf(++sCounter));
         extras.putLong("android:phone_id", 123456);
         sServiceConnector.getCarrierService().getMmTelFeature().onIncomingCallReceived(extras);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
         waitForCallSessionToNotBe(null);
         TestImsCallSessionImpl mtCallSession =
                 sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
@@ -945,7 +1034,9 @@ public class ImsCallingTest extends ImsCallingBase {
         // simulate user hanging up the MT call at the same time as accept.
         mtCallSession.terminateIncomingCall();
         isCallDisconnected(mtCall, mtCallSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
 
         // then send hold response, which should be reversed, since MT call was disconnected.
         moCallSession.sendHoldResponse();
@@ -956,9 +1047,13 @@ public class ImsCallingTest extends ImsCallingBase {
                 == Call.STATE_ACTIVE));
 
         moCall.disconnect();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(moCall, moCallSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
 
         waitForUnboundService();
     }
@@ -980,10 +1075,14 @@ public class ImsCallingTest extends ImsCallingBase {
         Bundle extras = new Bundle();
 
         telecomManager.placeCall(imsUri, extras);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
         Call moCall = getCall(mCurrentCallId);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
         waitForCallSessionToNotBe(null);
         TestImsCallSessionImpl moCallSession =
@@ -993,7 +1092,9 @@ public class ImsCallingTest extends ImsCallingBase {
                 == Call.STATE_ACTIVE));
 
         sServiceConnector.getCarrierService().getMmTelFeature().onIncomingCallReceived(extras);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
         waitForCallSessionToNotBe(null);
         TestImsCallSessionImpl mtCallSession =
                 sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
@@ -1011,7 +1112,9 @@ public class ImsCallingTest extends ImsCallingBase {
         // received holdFailed because the other party of the outgoing call terminated the call
         waitCallRenegotiating(moCallSession);
         moCallSession.sendHoldFailRemoteTerminated();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         isCallDisconnected(moCall, moCallSession);
 
         // incoming call accept again
@@ -1021,9 +1124,93 @@ public class ImsCallingTest extends ImsCallingBase {
                 == Call.STATE_ACTIVE));
 
         mtCall.disconnect();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(mtCall, mtCallSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        waitForUnboundService();
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_TARGETED_HOLD_ACTIONS)
+    @Test
+    public void testTargetedSwapConcurrentCalls() throws Exception {
+        if (!ImsUtils.shouldTestImsCall()) {
+            return;
+        }
+
+        bindImsService();
+        mServiceCallBack = new ServiceCallBack();
+        InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+
+        // 1. DUT make a MO call
+        final Uri imsUri1 = Uri.fromParts(PhoneAccount.SCHEME_TEL, String.valueOf(++sCounter), null);
+        Bundle extras1 = new Bundle();
+        TelecomManager telecomManager = (TelecomManager) InstrumentationRegistry
+                .getInstrumentation().getContext().getSystemService(Context.TELECOM_SERVICE);
+        telecomManager.placeCall(imsUri1, extras1);
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+
+        mCall1 = getCall(mCurrentCallId);
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        waitForCallSessionToNotBe(null);
+        mCallSession1 = sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
+        isCallActive(mCall1, mCallSession1);
+
+        // 2. Enable delayed hold response for the first call to mimic race condition
+        mCallSession1.addTestType(TestImsCallSessionImpl.TEST_TYPE_DELAYED_HOLD_RESPONSE);
+
+        // 3. DUT received MT call
+        Bundle extras2 = new Bundle();
+        sServiceConnector.getCarrierService().getMmTelFeature().onIncomingCallReceived(extras2);
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+
+        mCall2 = getCall(mCurrentCallId);
+        assertTrue("Call is not in Ringing State", (mCall2.getDetails().getState()
+                == Call.STATE_RINGING));
+
+        // 4. DUT answer the second call. This will trigger Telecom to hold the first call.
+        // Due to TEST_TYPE_DELAYED_HOLD_RESPONSE, the hold for mCall1 will be slow.
+        mCall2.answer(0);
+
+        // Wait for mCall2 to become active.
+        waitUntilConditionIsTrueOrTimeout(
+                new Condition() {
+                    @Override
+                    public Object expected() {
+                        return true;
+                    }
+
+                    @Override
+                    public Object actual() {
+                        return mCall2.getDetails().getState() == Call.STATE_ACTIVE;
+                    }
+                }, 15000, "Call 2 in Active State");
+
+        // Now mCall2 is ACTIVE, but mCall1 hold is still pending (delayed for 10s).
+        // Telecom still sees mCall1 as ACTIVE.
+        // Mimic Telecom sending a redundant hold request for mCall1.
+        mCall1.hold();
+
+        // Wait a bit more to allow the race condition to occur.
+        Thread.sleep(3000);
+
+        // Assert that mCall2 is STILL active. If the bug is present, it will be in HOLDING
+        // because TelephonyConnection.performHold() will target the "active" call (which is mCall2).
+        assertEquals("Call 2 should still be ACTIVE but it was erroneously HELD",
+                Call.STATE_ACTIVE, mCall2.getDetails().getState());
+
+        // Cleanup
+        mCall1.disconnect();
+        mCall2.disconnect();
         waitForUnboundService();
     }
 
@@ -1041,16 +1228,22 @@ public class ImsCallingTest extends ImsCallingBase {
         // Swap the call
         ImsUtils.waitInCurrentState(WAIT_IN_CURRENT_STATE);
         mCall1.unhold();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_HOLDING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call holding latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_HOLDING, WAIT_FOR_CALL_STATE));
         assertTrue("Call is not in Hold State", (mCall2.getDetails().getState()
                 == Call.STATE_HOLDING));
         isCallActive(mCall1, mCallSession1);
 
         // After successful call swap disconnect the call
         mCall1.disconnect();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(mCall1, mCallSession1);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
 
         //Wait till second call is in active state
         waitUntilConditionIsTrueOrTimeout(
@@ -1069,9 +1262,13 @@ public class ImsCallingTest extends ImsCallingBase {
 
         isCallActive(mCall2, mCallSession2);
         mCall2.disconnect();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(mCall2, mCallSession2);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
@@ -1090,7 +1287,9 @@ public class ImsCallingTest extends ImsCallingBase {
         // Swap the call
         ImsUtils.waitInCurrentState(WAIT_IN_CURRENT_STATE);
         mCall1.unhold();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_HOLDING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call holding latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_HOLDING, WAIT_FOR_CALL_STATE));
         assertTrue("Call is not in Hold State", (mCall1.getDetails().getState()
                 == Call.STATE_HOLDING));
 
@@ -1112,16 +1311,24 @@ public class ImsCallingTest extends ImsCallingBase {
         isCallActive(mCall2, mCallSession2);
         mCallSession1.removeTestType(TestImsCallSessionImpl.TEST_TYPE_RESUME_FAILED);
         mCall2.disconnect();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(mCall2, mCallSession2);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
 
         // Wait till second call is in active state
         isCallActive(mCall1, mCallSession1);
         mCall1.disconnect();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(mCall1, mCallSession1);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
@@ -1140,10 +1347,12 @@ public class ImsCallingTest extends ImsCallingBase {
         //Disconnect the conference call.
         mConferenceCall.disconnect();
 
-        //Verify conference participant connections are disconnected.
-        assertParticiapantAddedToConference(0);
+        // Verify conference participant connections are disconnected.
+        assertParticipantAddedToConference(0);
         isCallDisconnected(mConferenceCall, mConfCallSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
@@ -1169,16 +1378,24 @@ public class ImsCallingTest extends ImsCallingBase {
                 == Call.STATE_HOLDING));
 
         mCall2.disconnect();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(mCall2, mCallSession2);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
 
         //Wait till background call is in active state
         isCallActive(mCall1, mCallSession1);
         mCall1.disconnect();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(mCall1, mCallSession1);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
@@ -1212,9 +1429,13 @@ public class ImsCallingTest extends ImsCallingBase {
                 == Call.STATE_DISCONNECTED));
 
         mCall2.disconnect();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(mCall2, mCallSession2);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
@@ -1235,7 +1456,9 @@ public class ImsCallingTest extends ImsCallingBase {
 
         mCall3.conference(mConferenceCall);
         // Wait for merge complete for the third call:
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_MERGE_COMPLETE, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Merge complete latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_MERGE_COMPLETE, WAIT_FOR_CALL_STATE));
         isCallActive(mConferenceCall, mConfCallSession);
 
         ImsUtils.waitInCurrentState(WAIT_IN_CURRENT_STATE);
@@ -1243,17 +1466,18 @@ public class ImsCallingTest extends ImsCallingBase {
         assertParticipantDisconnected(mCall3);
 
         // verify conference participant connections are connected.
-        assertParticiapantAddedToConference(3);
+        assertParticipantAddedToConference(3);
 
         mConferenceCall.disconnect();
 
-        assertParticiapantAddedToConference(0);
+        assertParticipantAddedToConference(0);
         isCallDisconnected(mConferenceCall, mConfCallSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_CONFERENCE_HOLD_UNHOLD_CHANGED_TO_SEND_MESSAGE)
     @Test
     public void testCallJoinExistingConferenceCallAfterCallSwap() throws Exception {
         if (!ImsUtils.shouldTestImsCall()) {
@@ -1281,16 +1505,24 @@ public class ImsCallingTest extends ImsCallingBase {
 
         // merge call
         mConferenceCall.conference(mCall3);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_MERGE_START, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Merge start latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_MERGE_START, WAIT_FOR_CALL_STATE));
 
         // verify third call disconnected.
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         assertParticipantDisconnected(mCall3);
 
         // verify conference participant connections are connected.
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_MERGE_COMPLETE, WAIT_FOR_CALL_STATE));
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CHILDREN_CHANGED, WAIT_FOR_CALL_STATE));
-        assertParticiapantAddedToConference(3);
+        assertTrue(
+                "Merge complete latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_MERGE_COMPLETE, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Children changed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CHILDREN_CHANGED, WAIT_FOR_CALL_STATE));
+        assertParticipantAddedToConference(3);
 
         isCallActive(mConferenceCall, mConfCallSession);
 
@@ -1298,13 +1530,14 @@ public class ImsCallingTest extends ImsCallingBase {
         mConferenceCall.disconnect();
 
         // verify conference participant connections are disconnected.
-        assertParticiapantAddedToConference(0);
+        assertParticipantAddedToConference(0);
         isCallDisconnected(mConferenceCall, mConfCallSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_CONFERENCE_HOLD_UNHOLD_CHANGED_TO_SEND_MESSAGE)
     @Test
     public void testCallJoinExistingConferenceCallAfterCallSwapFail() throws Exception {
         if (!ImsUtils.shouldTestImsCall()) {
@@ -1345,16 +1578,85 @@ public class ImsCallingTest extends ImsCallingBase {
         mConferenceCall.disconnect();
 
         // verify conference participant connections are disconnected.
-        assertParticiapantAddedToConference(0);
+        assertParticipantAddedToConference(0);
         isCallDisconnected(mConferenceCall, mConfCallSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
 
         // verify third call is active
         isCallActive(mCall3, mCallSession3);
         mCall3.disconnect();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(mCall3, mCallSession3);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        waitForUnboundService();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_SAME_URI_CONFERENCE_SRVCC)
+    public void testConferenceCallSameUri() throws Exception {
+        if (!ImsUtils.shouldTestImsCall()) {
+            return;
+        }
+        bindImsService();
+        mServiceCallBack = new ServiceCallBack();
+        InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+        String address = "5551212";
+        makeConferenceCall(
+                Uri.fromParts(PhoneAccount.SCHEME_TEL, address, null),
+                Uri.fromParts(PhoneAccount.SCHEME_TEL, address, null));
+
+        mConferenceCall.disconnect();
+        isCallDisconnected(mConferenceCall, mConfCallSession);
+        waitForUnboundService();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_SAME_URI_CONFERENCE_SRVCC)
+    public void testConferenceSrvccSameUri() throws Exception {
+        if (!ImsUtils.shouldTestImsCall()) {
+            return;
+        }
+
+        bindImsService();
+        mServiceCallBack = new ServiceCallBack();
+        InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+        String partAddress = "+15555550000";
+
+        makeConferenceCall(
+                Uri.fromParts(PhoneAccount.SCHEME_TEL, partAddress, null),
+                Uri.fromParts(PhoneAccount.SCHEME_TEL, partAddress, null));
+        TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
+        assertEquals(1, mServiceCallBack.getService().getConferenceCallCount());
+        assertEquals(2, mConferenceCall.getChildren().size());
+
+        // Trigger SRVCC for the conference call, the only call tracked in IMS is the ims conf host.
+        verifySrvccStateChange(SRVCC_STATE_HANDOVER_STARTED);
+        verifySrvccStateChange(SRVCC_STATE_HANDOVER_COMPLETED);
+        // followed by the conf participants
+        assertTrue(
+                sMockModemManager.triggerHandoverCall(
+                        sTestSlot, partAddress, true /*isMultiparty*/));
+        assertTrue(
+                sMockModemManager.triggerHandoverCall(
+                        sTestSlot, partAddress, true /*isMultiparty*/));
+
+        // ImsCallSession should be terminated in favor of GsmConnection.
+        isCallSessionTerminated(mConfCallSession);
+        TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
+        // Get the new conference session based on GsmConference
+        mConferenceCall = mServiceCallBack.getService().getLastConferenceCall();
+        assertNotNull("Unable to add conference call, its null", mConferenceCall);
+        assertEquals(1, mServiceCallBack.getService().getConferenceCallCount());
+        assertEquals(2, mConferenceCall.getChildren().size());
+
+        mConferenceCall.disconnect();
+        isCallDisconnected(mConferenceCall, mConfCallSession);
         waitForUnboundService();
     }
 
@@ -1381,10 +1683,14 @@ public class ImsCallingTest extends ImsCallingBase {
 
         // Place outgoing call
         telecomManager.placeCall(imsUri, extras);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
         Call call = getCall(mCurrentCallId);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
         waitForCallSessionToNotBe(null);
         TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
@@ -1402,14 +1708,20 @@ public class ImsCallingTest extends ImsCallingBase {
         assertEquals(AudioManager.MODE_IN_COMMUNICATION, mAudioManager.getMode());
 
         call.disconnect();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
 
         // Place the 2nd outgoing call
         telecomManager.placeCall(imsUri, extras);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
         call = getCall(mCurrentCallId);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
         waitForCallSessionToNotBe(null);
         TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
@@ -1426,9 +1738,13 @@ public class ImsCallingTest extends ImsCallingBase {
 
         call.disconnect();
 
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(call, callSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
@@ -1450,10 +1766,14 @@ public class ImsCallingTest extends ImsCallingBase {
 
         // Place outgoing call
         telecomManager.placeCall(imsUri, extras);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
         Call call = getCall(mCurrentCallId);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
         waitForCallSessionToNotBe(null);
         TestImsCallSessionImpl callSession =
@@ -1510,9 +1830,13 @@ public class ImsCallingTest extends ImsCallingBase {
 
         call.disconnect();
 
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(call, callSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
@@ -1534,10 +1858,14 @@ public class ImsCallingTest extends ImsCallingBase {
 
         // Place outgoing call
         telecomManager.placeCall(imsUri, extras);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
         Call call = getCall(mCurrentCallId);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
         waitForCallSessionToNotBe(null);
         TestImsCallSessionImpl callSession =
@@ -1591,9 +1919,13 @@ public class ImsCallingTest extends ImsCallingBase {
 
         call.disconnect();
 
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(call, callSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
@@ -1619,7 +1951,9 @@ public class ImsCallingTest extends ImsCallingBase {
 
         testCb.setTestEmergencyNumber(TEST_EMERGENCY_NUMBER);
         setupForEmergencyCalling(TEST_EMERGENCY_NUMBER);
-        assertTrue(testCb.waitForTestEmergencyNumberConfigured());
+        assertTrue(
+                "Failed to receive test emergency number configured",
+                testCb.waitForTestEmergencyNumberConfigured());
 
         bindImsService();
         mServiceCallBack = new ServiceCallBack();
@@ -1642,27 +1976,115 @@ public class ImsCallingTest extends ImsCallingBase {
         // Place outgoing emergency call
         telecomManager.placeCall(TEST_EMERGENCY_URI, new Bundle());
 
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
         Call call = getCall(mCurrentCallId);
         waitForCallSessionToNotBe(null);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
-        assertTrue(testCb.waitForOutgoingEmergencyCall(TEST_EMERGENCY_NUMBER));
-        assertTrue(testCb.waitForCallActive());
+        assertTrue(
+                "Failed to receive outgoing emergency call",
+                testCb.waitForOutgoingEmergencyCall(TEST_EMERGENCY_NUMBER));
+        assertTrue("Failed to receive call active state", testCb.waitForCallActive());
 
         TestImsCallSessionImpl callSession = sServiceConnector.getCarrierService().getMmTelFeature()
                 .getImsCallsession();
         isCallActive(call, callSession);
 
         call.disconnect();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(call, callSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_IMS_MMTEL_INTERFACE)
+    @RequiresFlagsEnabled(Flags.FLAG_IGNORE_INCALL_MMI_FOR_EMERGENCY)
+    public void testOutgoingEmergencyCall_InCallMmiCode() throws Exception {
+        if (!ImsUtils.shouldTestImsCall()) {
+            return;
+        }
+
+        boolean supportDomainSelection =
+                ShellIdentityUtils.invokeMethodWithShellPermissions(sTelephonyManager,
+                        (tm) -> tm.isDomainSelectionSupported());
+
+        // A similar test is implemented in EmergencyCallDomainSelectionTestOnMockModem to test the
+        // case where domain selection is supported.
+        if (supportDomainSelection) {
+            return;
+        }
+
+        LinkedBlockingQueue<List<CallState>> queue = new LinkedBlockingQueue<>();
+        ImsCallingTest.TestTelephonyCallbackForCallStateChange testCb =
+                new ImsCallingTest.TestTelephonyCallbackForCallStateChange(queue);
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
+
+        testCb.setTestEmergencyNumber(TEST_EMERGENCY_NUMBER);
+        setupForEmergencyCalling(TEST_EMERGENCY_NUMBER);
+        assertTrue(
+                "Failed to receive test emergency number configured",
+                testCb.waitForTestEmergencyNumberConfigured());
+
+        bindImsService();
+        mServiceCallBack = new ServiceCallBack();
+        InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+
+        TelecomManager telecomManager = (TelecomManager) InstrumentationRegistry
+                .getInstrumentation().getContext().getSystemService(Context.TELECOM_SERVICE);
+
+        // It is possible on some devices (particularly wearables) that
+        // the packages/services/Telephony/res/values/config.xml value
+        // `config_pstnCanPlaceEmergencyCalls` is `FALSE`.  In this case, there will be no
+        // TelephonyConnectionService phone account registered with
+        // `CAPABILITY_PLACE_EMERGENCY_CALLS`; as a consequence this test would fail because Telecom
+        // will not be able to find a phone account capable of placing an emergency call, even
+        // though we're using a test ImsService.
+        assumeTrue(
+                "Device has `config_pstnCanPlaceEmergencyCalls` set `false`, skipping",
+                ImsUtils.hasEmergencyCallCapablePhoneAccount());
+
+        // Place outgoing emergency call
+        telecomManager.placeCall(TEST_EMERGENCY_URI, new Bundle());
+
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        Call call = getCall(mCurrentCallId);
+        waitForCallSessionToNotBe(null);
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+
+        assertTrue(
+                "Failed to receive outgoing emergency call",
+                testCb.waitForOutgoingEmergencyCall(TEST_EMERGENCY_NUMBER));
+        assertTrue("Failed to receive call active state", testCb.waitForCallActive());
+
+        TestImsCallSessionImpl callSession = sServiceConnector.getCarrierService().getMmTelFeature()
+                .getImsCallsession();
+        isCallActive(call, callSession);
+
+        // Send InCall MMI code to hang up the emergency call and ensure it does not affect the
+        // ACTIVE emergency call.
+        telecomManager.placeCall(TEST_HANG_UP_IN_CALL_MMI_URI, new Bundle());
+        TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
+        isCallActive(call, callSession);
+
+        call.disconnect();
+        isCallDisconnected(call, callSession);
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        waitForUnboundService();
+    }
+
+    @Test
     public void testCallSessionTransferred() throws Exception {
         if (!ImsUtils.shouldTestImsCall()) {
             return;
@@ -1695,21 +2117,22 @@ public class ImsCallingTest extends ImsCallingBase {
                     }
                 }, WAIT_FOR_CALL_STATE_ACTIVE, "Notify IMS call session transfer result");
 
-        mCall2.disconnect();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
-        isCallDisconnected(mCall2, mCallSession2);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
-
-        mCall1.disconnect();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(mCall1, mCallSession1);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+
+        // Terminate the other call to mimic network behavior after the call transfer
+        mCallSession2.terminate(ImsReasonInfo.CODE_USER_TERMINATED);
+        isCallDisconnected(mCall2, mCallSession2);
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
 
         waitForUnboundService();
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_IMS_MMTEL_INTERFACE)
     public void testCallSessionTransferFailed() throws Exception {
         if (!ImsUtils.shouldTestImsCall()) {
             return;
@@ -1743,29 +2166,39 @@ public class ImsCallingTest extends ImsCallingBase {
                 }, WAIT_FOR_CONDITION, "Notify IMS call session transfer result");
 
         mCall2.disconnect();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(mCall2, mCallSession2);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
 
         mCall1.disconnect();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(mCall1, mCallSession1);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
 
         waitForUnboundService();
     }
 
     @Test
     public void testSrvccActiveCall() throws Exception {
-        assumeTrue(ImsUtils.shouldTestImsCall());
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS calls not supported", ImsUtils.shouldTestImsCall());
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         bindImsService();
 
         // Place outgoing call
         Call call = placeOutgoingCall();
 
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
         TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
         TestImsCallSessionImpl callSession =
@@ -1797,24 +2230,29 @@ public class ImsCallingTest extends ImsCallingBase {
         ImsUtils.waitInCurrentState(WAIT_IN_CURRENT_STATE);
         call.disconnect();
 
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(call, callSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_IMS_MMTEL_INTERFACE)
     public void testSendAnbrQuery() throws Exception {
-        assumeTrue(ImsUtils.shouldTestImsCall());
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS calls not supported", ImsUtils.shouldTestImsCall());
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         bindImsService();
 
         // Place outgoing call
         Call call = placeOutgoingCall();
 
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
         TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
         TestImsCallSessionImpl callSession =
@@ -1837,19 +2275,18 @@ public class ImsCallingTest extends ImsCallingBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_IMS_MMTEL_INTERFACE)
     public void testNotifyAnbr() throws Exception {
-        assumeTrue(ImsUtils.shouldTestImsCall());
-        assumeTrue(sSupportsImsHal);
-
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS calls not supported", ImsUtils.shouldTestImsCall());
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         bindImsService();
 
         // Place outgoing call
         Call call = placeOutgoingCall();
 
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
         TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
         TestImsCallSessionImpl callSession =
@@ -1858,7 +2295,7 @@ public class ImsCallingTest extends ImsCallingBase {
         isCallActive(call, callSession);
 
         callSession.resetAnbrValues();
-        assertTrue(sMockModemManager.notifyAnbr(sTestSlot, 2, 1, 24400));
+        assertTrue("Notify ANBR failed", sMockModemManager.notifyAnbr(sTestSlot, 2, 1, 24400));
         TimeUnit.MILLISECONDS.sleep(500);
 
         int[] retValues = callSession.getAnbrValues();
@@ -1873,8 +2310,8 @@ public class ImsCallingTest extends ImsCallingBase {
 
     @Test
     public void testSrvccIncomingCall() throws Exception {
-        assumeTrue(ImsUtils.shouldTestImsCall());
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS calls not supported", ImsUtils.shouldTestImsCall());
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         bindImsService();
         mServiceCallBack = new ServiceCallBack();
@@ -1882,7 +2319,9 @@ public class ImsCallingTest extends ImsCallingBase {
 
         Bundle extras = new Bundle();
         sServiceConnector.getCarrierService().getMmTelFeature().onIncomingCallReceived(extras);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
         Call call = getCall(mCurrentCallId);
         if (call.getDetails().getState() == call.STATE_RINGING) {
@@ -1932,14 +2371,16 @@ public class ImsCallingTest extends ImsCallingBase {
         callSession.terminateIncomingCall();
 
         isCallDisconnected(call, callSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
     @Test
     public void testSrvccPreAlertingIncomingCall() throws Exception {
-        assumeTrue(ImsUtils.shouldTestImsCall());
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS calls not supported", ImsUtils.shouldTestImsCall());
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         bindImsService();
 
@@ -1973,15 +2414,17 @@ public class ImsCallingTest extends ImsCallingBase {
 
     @Test
     public void testSrvccHoldingCall() throws Exception {
-        assumeTrue(ImsUtils.shouldTestImsCall());
-        assumeTrue(sSupportsImsHal);
+        assumeTrue("IMS calls not supported", ImsUtils.shouldTestImsCall());
+        assumeTrue("IMS HAL not supported", sSupportsImsHal);
 
         bindImsService();
 
         // Place outgoing call
         Call call = placeOutgoingCall();
 
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
 
         TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
         TestImsCallSessionImpl callSession =
@@ -1992,7 +2435,9 @@ public class ImsCallingTest extends ImsCallingBase {
         ImsUtils.waitInCurrentState(WAIT_IN_CURRENT_STATE);
         // Put on hold
         call.hold();
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_HOLDING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call holding latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_HOLDING, WAIT_FOR_CALL_STATE));
 
         List<SrvccCall> profiles = new ArrayList<>();
         List<SrvccCall> effectiveProfiles = new ArrayList<>();
@@ -2027,9 +2472,13 @@ public class ImsCallingTest extends ImsCallingBase {
         ImsUtils.waitInCurrentState(WAIT_IN_CURRENT_STATE);
         call.disconnect();
 
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
         isCallDisconnected(call, callSession);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
     }
 
@@ -2057,16 +2506,11 @@ public class ImsCallingTest extends ImsCallingBase {
         mediaProfile.setRttMode(ImsStreamMediaProfile.RTT_MODE_FULL);
         callSession.update(profile.getCallType(), mediaProfile);
 
-        ImsUtils.waitInCurrentState(WAIT_IN_CURRENT_STATE);
+        waitForRttActive(call, true);
 
         // Verify that hold capabilities are NOT present.
-        int capabilities = call.getDetails().getCallCapabilities();
-        assertFalse(
-                "Call should NOT have CAPABILITY_SUPPORT_HOLD when RTT hold is disabled.",
-                (capabilities & Call.Details.CAPABILITY_SUPPORT_HOLD) != 0);
-        assertFalse(
-                "Call should NOT have CAPABILITY_HOLD when RTT hold is disabled.",
-                (capabilities & Call.Details.CAPABILITY_HOLD) != 0);
+        waitForCallCapabilitiesToBeRemoved(call, Call.Details.CAPABILITY_SUPPORT_HOLD);
+        waitForCallCapabilitiesToBeRemoved(call, Call.Details.CAPABILITY_HOLD);
 
         call.disconnect();
         waitForUnboundService();
@@ -2097,16 +2541,11 @@ public class ImsCallingTest extends ImsCallingBase {
         mediaProfile.setRttMode(ImsStreamMediaProfile.RTT_MODE_FULL);
         callSession.update(profile.getCallType(), mediaProfile);
 
-        ImsUtils.waitInCurrentState(WAIT_IN_CURRENT_STATE);
+        waitForRttActive(call, true);
 
         // Verify that hold capabilities are present.
-        int capabilities = call.getDetails().getCallCapabilities();
-        assertTrue(
-                "Call should have CAPABILITY_SUPPORT_HOLD when RTT hold is enabled.",
-                (capabilities & Call.Details.CAPABILITY_SUPPORT_HOLD) != 0);
-        assertTrue(
-                "Call should have CAPABILITY_HOLD when RTT hold is enabled and call is active.",
-                (capabilities & Call.Details.CAPABILITY_HOLD) != 0);
+        waitForCallCapabilities(call, Call.Details.CAPABILITY_SUPPORT_HOLD);
+        waitForCallCapabilities(call, Call.Details.CAPABILITY_HOLD);
 
         call.disconnect();
         waitForUnboundService();
@@ -2131,20 +2570,25 @@ public class ImsCallingTest extends ImsCallingBase {
 
         isCallActive(call, callSession);
 
-        ImsUtils.waitInCurrentState(WAIT_IN_CURRENT_STATE);
-
         // Verify that hold capabilities are present.
-        int capabilities = call.getDetails().getCallCapabilities();
-        assertTrue(
-                "Call should have CAPABILITY_SUPPORT_HOLD for non-RTT call.",
-                (capabilities & Call.Details.CAPABILITY_SUPPORT_HOLD) != 0);
-        assertTrue(
-                "Call should have CAPABILITY_HOLD for non-RTT call.",
-                (capabilities & Call.Details.CAPABILITY_HOLD) != 0);
+        waitForCallCapabilities(call, Call.Details.CAPABILITY_SUPPORT_HOLD);
+        waitForCallCapabilities(call, Call.Details.CAPABILITY_HOLD);
 
         call.disconnect();
         waitForUnboundService();
         overrideCarrierConfig(null);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_AUTO_UNHOLD)
+    @Test
+    public void testAutoUnholdBgCallOnRemoteDisconnect_ConfigSupported() throws Exception {
+        verifyAutoUnholdFeature(true /* enableAutoUnhold */);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_AUTO_UNHOLD)
+    @Test
+    public void testAutoUnholdBgCallOnRemoteDisconnect_ConfigNotSupported() throws Exception {
+        verifyAutoUnholdFeature(false /* enableAutoUnhold */);
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_LOG_CALLS_ANSWERED_ELSEWHERE)
@@ -2168,7 +2612,9 @@ public class ImsCallingTest extends ImsCallingBase {
             // Set up incoming call
             Bundle extras = new Bundle();
             sServiceConnector.getCarrierService().getMmTelFeature().onIncomingCallReceived(extras);
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Call added latch countdown failed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
             Call call = getCall(mCurrentCallId);
             waitForCallState(call, Call.STATE_RINGING);
@@ -2185,7 +2631,9 @@ public class ImsCallingTest extends ImsCallingBase {
             assertTrue("EXTRA_DO_NOT_LOG_CALL should be present",
                     callDetailsExtras.getBoolean(TelecomManager.EXTRA_DO_NOT_LOG_CALL));
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Call removed latch countdown failed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
             waitForUnboundService();
         } finally {
             // Cleanup
@@ -2214,7 +2662,9 @@ public class ImsCallingTest extends ImsCallingBase {
             // Set up incoming call
             Bundle extras = new Bundle();
             sServiceConnector.getCarrierService().getMmTelFeature().onIncomingCallReceived(extras);
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Call added latch countdown failed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
             Call call = getCall(mCurrentCallId);
             waitForCallState(call, Call.STATE_RINGING);
@@ -2233,7 +2683,9 @@ public class ImsCallingTest extends ImsCallingBase {
                     callDetailsExtras != null && callDetailsExtras.containsKey(
                             TelecomManager.EXTRA_DO_NOT_LOG_CALL));
 
-            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+            assertTrue(
+                    "Call removed latch countdown failed",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
             waitForUnboundService();
         } finally {
             // Cleanup
@@ -2241,9 +2693,321 @@ public class ImsCallingTest extends ImsCallingBase {
         }
     }
 
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_VT_CALL_LOW_BATTERY_CONFIG)
+    @Test
+    public void testIncomingVideoCallInLowBattery() throws Exception {
+        if (!ImsUtils.shouldTestImsCall()) {
+            return;
+        }
+
+        PersistableBundle bundle = new PersistableBundle();
+        bundle.putBoolean(
+                CarrierConfigManager.KEY_ALLOW_VIDEO_CALL_IN_LOW_BATTERY_BOOL,
+                false);
+
+        overrideCarrierConfig(bundle);
+
+        bindImsService();
+        mServiceCallBack = new ServiceCallBack();
+        InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+
+        try {
+            Bundle extras = new Bundle();
+            extras.putBoolean(ImsCallProfile.EXTRA_LOW_BATTERY, true);
+
+            // Call should be auto rejected when the incoming call is received
+            sServiceConnector
+                    .getCarrierService()
+                    .getMmTelFeature()
+                    .onIncomingCallReceived(extras, ImsCallProfile.CALL_TYPE_VT);
+
+            waitForCallSessionToNotBe(null);
+            TestImsCallSessionImpl callSession =
+                    sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
+            assertNotNull("Unable to get callSession, its null", callSession);
+            // The call is rejected early in ImsPhoneCallTracker and onCreateIncomingConnection
+            // fails in TelephonyConnectionService.
+            // As a result, the call is NEVER added to the InCallService.
+            assertFalse(
+                    "Call should NOT be added to InCallService",
+                    callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        } finally {
+            // Cleanup
+            overrideCarrierConfig(null);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_EXPLICIT_CALL_TRANSFER)
+    public void testBlindTransfer() throws Exception {
+        if (!ImsUtils.shouldTestImsCall()) {
+            return;
+        }
+
+        bindImsService();
+        mServiceCallBack = new ServiceCallBack();
+        InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+
+        TelecomManager telecomManager = (TelecomManager) InstrumentationRegistry
+                .getInstrumentation().getContext().getSystemService(Context.TELECOM_SERVICE);
+
+        final Uri imsUri = Uri.fromParts(PhoneAccount.SCHEME_TEL, String.valueOf(++sCounter), null);
+        Bundle extras = new Bundle();
+
+        // Place outgoing call
+        telecomManager.placeCall(imsUri, extras);
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+
+        Call call = getCall(mCurrentCallId);
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+
+        waitForCallSessionToNotBe(null);
+        TestImsCallSessionImpl callSession =
+                sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
+
+        isCallActive(call, callSession);
+
+        callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_TRANSFERRED);
+
+        final Uri imsTransferUri = Uri.fromParts(PhoneAccount.SCHEME_TEL,
+                                                 String.valueOf(++sCounter), null);
+        call.transfer(imsTransferUri, false);
+
+        // The transferor call had to be terminated
+        isCallDisconnected(call, callSession);
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_EXPLICIT_CALL_TRANSFER)
+    public void testAssuredTransfer() throws Exception {
+        if (!ImsUtils.shouldTestImsCall()) {
+            return;
+        }
+
+
+        bindImsService();
+        mServiceCallBack = new ServiceCallBack();
+        InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+
+        TelecomManager telecomManager = (TelecomManager) InstrumentationRegistry
+                .getInstrumentation().getContext().getSystemService(Context.TELECOM_SERVICE);
+
+        final Uri imsUri = Uri.fromParts(PhoneAccount.SCHEME_TEL, String.valueOf(++sCounter), null);
+        Bundle extras = new Bundle();
+
+        // Place outgoing call
+        telecomManager.placeCall(imsUri, extras);
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+
+        Call call = getCall(mCurrentCallId);
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+
+        waitForCallSessionToNotBe(null);
+        TestImsCallSessionImpl callSession =
+                sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
+
+        isCallActive(call, callSession);
+
+        callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_TRANSFERRED);
+
+        final Uri imsTransferUri = Uri.fromParts(PhoneAccount.SCHEME_TEL,
+                                                 String.valueOf(++sCounter), null);
+        call.transfer(imsTransferUri, true);
+
+        // The transferor call had to be terminated in order to
+        // mimic network behavior after the call transfer
+        isCallDisconnected(call, callSession);
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+
+        waitForUnboundService();
+
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_EXPLICIT_CALL_TRANSFER)
+    public void testAssuredTransferFailed() throws Exception {
+        if (!ImsUtils.shouldTestImsCall()) {
+            return;
+        }
+
+        bindImsService();
+        mServiceCallBack = new ServiceCallBack();
+        InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+
+        TelecomManager telecomManager = (TelecomManager) InstrumentationRegistry
+                .getInstrumentation().getContext().getSystemService(Context.TELECOM_SERVICE);
+
+        final Uri imsUri = Uri.fromParts(PhoneAccount.SCHEME_TEL, String.valueOf(++sCounter), null);
+        Bundle extras = new Bundle();
+
+        // Place outgoing call
+        telecomManager.placeCall(imsUri, extras);
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+
+        Call call = getCall(mCurrentCallId);
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+
+        waitForCallSessionToNotBe(null);
+        TestImsCallSessionImpl callSession =
+                sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
+
+        isCallActive(call, callSession);
+
+        callSession.addTestType(TestImsCallSessionImpl.TEST_TYPE_TRANSFER_FAILED);
+
+        final Uri imsTransferUri = Uri.fromParts(PhoneAccount.SCHEME_TEL,
+                                                 String.valueOf(++sCounter), null);
+        call.transfer(imsTransferUri, true);
+
+        // The transferor call has to be active in order to
+        // mimic network behavior after the call transfer
+        isCallActive(call, callSession);
+
+        call.disconnect();
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        isCallDisconnected(call, callSession);
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+
+        waitForUnboundService();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_EXPLICIT_CALL_TRANSFER)
+    public void testConsultativeTransfer() throws Exception {
+        if (!ImsUtils.shouldTestImsCall()) {
+            return;
+        }
+
+        bindImsService();
+        mServiceCallBack = new ServiceCallBack();
+        InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+
+        // Places 2 outgoing calls. mCall1 and mCall2.
+        // mCall1 is on hold, mCall2 is active
+        addOutgoingCalls();
+
+        // Initiate a Consultative Transfer
+        mCallSession1.addTestType(TestImsCallSessionImpl.TEST_TYPE_TRANSFERRED);
+        mCall2.transfer(mCall1);
+
+
+        // Wait for transfer result notification
+        waitUntilConditionIsTrueOrTimeout(
+                new Condition() {
+                    @Override
+                    public Object expected() {
+                        return true;
+                    }
+
+                    @Override
+                    public Object actual() {
+                        return mCallSession1.isTransferResultNotified();
+                    }
+                }, WAIT_FOR_CALL_STATE_ACTIVE, "Notify IMS call session transfer result");
+
+        // Verify if both the calls are disconnected from Transferor point of view.
+        isCallDisconnected(mCall1, mCallSession1);
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+
+        mCallSession2.terminate(ImsReasonInfo.CODE_USER_TERMINATED);
+
+        isCallDisconnected(mCall2, mCallSession2);
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+
+        waitForUnboundService();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_EXPLICIT_CALL_TRANSFER)
+    public void testConsultativeTransferFailed() throws Exception {
+        if (!ImsUtils.shouldTestImsCall()) {
+            return;
+        }
+
+        bindImsService();
+        mServiceCallBack = new ServiceCallBack();
+        InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+
+        // Places 2 outgoing calls. mCall1 and mCall2.
+        // mCall1 is on hold, mCall2 is active
+        addOutgoingCalls();
+
+        // Initiate a Consultative Transfer
+        mCallSession1.addTestType(TestImsCallSessionImpl.TEST_TYPE_TRANSFER_FAILED);
+        mCall2.transfer(mCall1);
+
+
+        // Wait for transfer result notification
+        waitUntilConditionIsTrueOrTimeout(
+                new Condition() {
+                    @Override
+                    public Object expected() {
+                        return true;
+                    }
+
+                    @Override
+                    public Object actual() {
+                        return mCallSession1.isTransferResultNotified();
+                    }
+                }, WAIT_FOR_CALL_STATE_ACTIVE, "Notify IMS call session transfer result");
+
+        // Verify if both the calls are still held & active since the transfer failed.
+        assertTrue("Call is not in Hold State", (mCall1.getDetails().getState()
+                == Call.STATE_HOLDING));
+
+        assertTrue("Call is not in Active State", (mCall2.getDetails().getState()
+                == Call.STATE_ACTIVE));
+
+        // Disconnect both the calls.
+        mCall2.disconnect();
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        isCallDisconnected(mCall2, mCallSession2);
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+
+        mCall1.disconnect();
+        assertTrue(
+                "Call disconnecting latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        isCallDisconnected(mCall1, mCallSession1);
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+
+        waitForUnboundService();
+    }
 
     private void verifySrvccStateChange(int state) throws Exception {
-        assertTrue(sMockModemManager.srvccStateNotify(sTestSlot, state));
+        assertTrue(
+                "SRVCC state notify failed", sMockModemManager.srvccStateNotify(sTestSlot, state));
         sServiceConnector
                 .getCarrierService()
                 .getMmTelFeature()
@@ -2264,7 +3028,9 @@ public class ImsCallingTest extends ImsCallingBase {
         verifySrvccStateChange(SRVCC_STATE_HANDOVER_STARTED);
 
         sServiceConnector.getCarrierService().getMmTelFeature().notifySrvccCall(profiles);
-        assertTrue(waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_SRVCC_CALL_INFO));
+        assertTrue(
+                "Timed out waiting for SRVCC call info",
+                waitForMockImsStateLatchCountdown(LATCH_WAIT_FOR_SRVCC_CALL_INFO));
 
         List<MockSrvccCall> srvccCalls = sMockModemManager.getSrvccCalls(sTestSlot);
         assertNotNull(srvccCalls);
@@ -2298,7 +3064,9 @@ public class ImsCallingTest extends ImsCallingBase {
 
         // Place outgoing call
         telecomManager.placeCall(imsUri, extras);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
         Call call = getCall(mCurrentCallId);
 
@@ -2331,6 +3099,7 @@ public class ImsCallingTest extends ImsCallingBase {
             TelephonyCallback.OutgoingEmergencyCallListener,
             TelephonyCallback.EmergencyNumberListListener {
         LinkedBlockingQueue<List<CallState>> mTestCallStateListeQueue;
+        LinkedBlockingQueue<PreciseCallState> mPreciseCallStateQueue = new LinkedBlockingQueue<>();
         private EmergencyNumber mLastOutgoingEmergencyNumber;
         private String mTestEmergencyNumber;
         private Semaphore mOutgoingEmergencyCallSemaphore = new Semaphore(0);
@@ -2347,9 +3116,14 @@ public class ImsCallingTest extends ImsCallingBase {
         @Override
         public void onPreciseCallStateChanged(@NonNull PreciseCallState callState) {
             Log.i(LOG_TAG, "onPreciseCallStateChanged: state=" + callState);
+            mPreciseCallStateQueue.offer(callState);
             if (callState.getForegroundCallState() == PreciseCallState.PRECISE_CALL_STATE_ACTIVE) {
                 mActiveCallStateSemaphore.release();
             }
+        }
+
+        public LinkedBlockingQueue<PreciseCallState> getPreciseCallStateQueue() {
+            return mPreciseCallStateQueue;
         }
 
         @Override
@@ -2445,7 +3219,18 @@ public class ImsCallingTest extends ImsCallingBase {
     }
 
     void addConferenceCall(Call call1, Call call2) {
-        InCallServiceStateValidator inCallService = mServiceCallBack.getService();
+        // set the test host number as this device's temporary conference host number.
+        sServiceConnector
+                .getCarrierService()
+                .getImsService()
+                .getRegistrationForSubscription(sTestSlot, sTestSub)
+                .onSubscriberAssociatedUriChanged(
+                        new Uri[] {
+                            Uri.fromParts(
+                                    PhoneAccount.SCHEME_TEL,
+                                    TestImsCallSessionImpl.TEST_CONF_HOST_ADDRESS,
+                                    null)
+                        });
 
         // Verify that the calls have each other on their conferenceable list before proceeding
         List<Call> callConfList = new ArrayList<>();
@@ -2491,35 +3276,45 @@ public class ImsCallingTest extends ImsCallingBase {
                 }, WAIT_FOR_CONDITION, "Call Disconnected");
     }
 
-    private void assertParticiapantAddedToConference(int count) {
+    private void assertParticipantAddedToConference(int count) {
         waitUntilConditionIsTrueOrTimeout(
                 new Condition() {
                     @Override
                     public Object expected() {
-                        return true;
+                        return count;
                     }
 
                     @Override
                     public Object actual() {
-                        return (mParticipantCount == count) ? true : false;
+                        return mParticipantCount;
                     }
-                }, WAIT_FOR_CONDITION, "Call Added");
+                },
+                WAIT_FOR_CONDITION,
+                "Call Added");
     }
 
     private void addOutgoingCalls() throws Exception {
+        addOutgoingCalls(null, null);
+    }
+
+    private void addOutgoingCalls(Uri uri1, Uri uri2) throws Exception {
         TelecomManager telecomManager = (TelecomManager) InstrumentationRegistry
                 .getInstrumentation().getContext().getSystemService(Context.TELECOM_SERVICE);
 
         // Place first outgoing call
-        final Uri imsUri1 = Uri.fromParts(PhoneAccount.SCHEME_TEL, String.valueOf(++sCounter),
-                null);
+        final Uri imsUri1 = (uri1 != null) ? uri1
+                : Uri.fromParts(PhoneAccount.SCHEME_TEL, String.valueOf(++sCounter), null);
         Bundle extras1 = new Bundle();
 
         telecomManager.placeCall(imsUri1, extras1);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
         mCall1 = getCall(mCurrentCallId);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
         waitForCallSessionToNotBe(null);
         mCallSession1 = sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
         isCallActive(mCall1, mCallSession1);
@@ -2527,16 +3322,22 @@ public class ImsCallingTest extends ImsCallingBase {
                 == Call.STATE_ACTIVE));
 
         // Place second outgoing call
-        final Uri imsUri2 = Uri.fromParts(PhoneAccount.SCHEME_TEL, String.valueOf(++sCounter),
-                null);
+        final Uri imsUri2 = (uri2 != null) ? uri2
+                : Uri.fromParts(PhoneAccount.SCHEME_TEL, String.valueOf(++sCounter), null);
         Bundle extras2 = new Bundle();
 
         telecomManager.placeCall(imsUri2, extras2);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
 
         mCall2 = getCall(mCurrentCallId);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_HOLDING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call holding latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_HOLDING, WAIT_FOR_CALL_STATE));
         assertTrue("Call is not in Hold State", (mCall1.getDetails().getState()
                 == Call.STATE_HOLDING));
 
@@ -2557,12 +3358,18 @@ public class ImsCallingTest extends ImsCallingBase {
         Bundle extras3 = new Bundle();
 
         telecomManager.placeCall(imsUri3, extras3);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call added latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
         waitNextCallAdded(String.valueOf(sCounter));
 
         mCall3 = getCall(mCurrentCallId);
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
-        assertTrue(callingTestLatchCountdown(LATCH_IS_CALL_HOLDING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call dialing latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_DIALING, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Call holding latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_CALL_HOLDING, WAIT_FOR_CALL_STATE));
         assertTrue("Call is not in Hold State", (mConferenceCall.getDetails().getState()
                 == Call.STATE_HOLDING));
 
@@ -2624,6 +3431,78 @@ public class ImsCallingTest extends ImsCallingBase {
         );
     }
 
+    /**
+     * Asserts that a call's capabilities are present within the timeout.
+     *
+     * @param call The call.
+     * @param capabilities The expected capabilities.
+     */
+    public void waitForCallCapabilities(final Call call, final int capabilities) {
+        waitUntilConditionIsTrueOrTimeout(
+                new Condition() {
+                    @Override
+                    public Object expected() {
+                        return true;
+                    }
+
+                    @Override
+                    public Object actual() {
+                        return (call.getDetails().getCallCapabilities() & capabilities) == capabilities;
+                    }
+                },
+                WAIT_FOR_CONDITION,
+                "Call should have capabilities " + capabilities
+        );
+    }
+
+    /**
+     * Asserts that a call's capabilities are removed within the timeout.
+     *
+     * @param call The call.
+     * @param capabilities The capabilities expected to be removed.
+     */
+    public void waitForCallCapabilitiesToBeRemoved(final Call call, final int capabilities) {
+        waitUntilConditionIsTrueOrTimeout(
+                new Condition() {
+                    @Override
+                    public Object expected() {
+                        return true;
+                    }
+
+                    @Override
+                    public Object actual() {
+                        return (call.getDetails().getCallCapabilities() & capabilities) == 0;
+                    }
+                },
+                WAIT_FOR_CONDITION,
+                "Call should NOT have capabilities " + capabilities
+        );
+    }
+
+    /**
+     * Asserts that a call's RTT active state is as expected within the timeout.
+     *
+     * @param call The call.
+     * @param expectActive The expected RTT active state.
+     */
+    public void waitForRttActive(final Call call, final boolean expectActive) {
+        waitUntilConditionIsTrueOrTimeout(
+                new Condition() {
+                    @Override
+                    public Object expected() {
+                        return expectActive;
+                    }
+
+                    @Override
+                    public Object actual() {
+                        return call.isRttActive();
+                    }
+                },
+                WAIT_FOR_CONDITION,
+                "Call RTT active state should be " + expectActive
+        );
+    }
+
     private void waitForCallSessionToNotBe(TestImsCallSessionImpl previousCallSession) {
         waitUntilConditionIsTrueOrTimeout(
                 new Condition() {
@@ -2655,15 +3534,19 @@ public class ImsCallingTest extends ImsCallingBase {
                     @Override
                     public Object actual() {
                         if (!actualUri[0].contains(expectedUri)) {
-                            assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CALL_ADDED,
-                                    WAIT_FOR_CALL_STATE));
-                            actualUri[0] = getCall(
-                                    mCurrentCallId).getDetails().getHandle().toString();
+                            assertTrue(
+                                    "Call added latch countdown failed",
+                                    callingTestLatchCountdown(
+                                            LATCH_IS_ON_CALL_ADDED, WAIT_FOR_CALL_STATE));
+                            actualUri[0] =
+                                    getCall(mCurrentCallId).getDetails().getHandle().toString();
                             return false;
                         }
                         return true;
                     }
-                }, WAIT_FOR_CONDITION, "Next Call added");
+                },
+                WAIT_FOR_CONDITION,
+                "Next Call added");
     }
 
     private void waitCallRenegotiating(TestImsCallSessionImpl callSession) {
@@ -2682,22 +3565,32 @@ public class ImsCallingTest extends ImsCallingBase {
     }
 
     private void makeConferenceCall() throws Exception {
+        makeConferenceCall(null, null);
+    }
+
+    private void makeConferenceCall(Uri uri1, Uri uri2) throws Exception {
         // Initialize the MERGE_START latch with a count of 2 (one for each call of the conference):
         overrideLatchCount(LATCH_IS_ON_MERGE_START, 2);
 
-        addOutgoingCalls();
+        addOutgoingCalls(uri1, uri2);
         addConferenceCall(mCall1, mCall2);
 
         // Wait for merge start first and second call
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_MERGE_START, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Merge start latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_MERGE_START, WAIT_FOR_CALL_STATE));
         // Wait for merge complete background call:
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_MERGE_COMPLETE, WAIT_FOR_CALL_STATE));
+        assertTrue(
+                "Merge complete latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_MERGE_COMPLETE, WAIT_FOR_CALL_STATE));
         // Wait for remove first call
         callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE);
         // Wait for merge complete foreground call:
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_MERGE_COMPLETE, WAIT_FOR_CALL_STATE));
-        // Wait for conference call added
         assertTrue(
+                "Merge complete latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_MERGE_COMPLETE, WAIT_FOR_CALL_STATE));
+        // Wait for conference call added
+        assertTrue("Conference call added latch countdown failed",
                 callingTestLatchCountdown(LATCH_IS_ON_CONFERENCE_CALL_ADDED, WAIT_FOR_CALL_STATE));
         // Wait for remove second call
         callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE);
@@ -2719,9 +3612,11 @@ public class ImsCallingTest extends ImsCallingBase {
         assertParticipantDisconnected(mCall1);
         assertParticipantDisconnected(mCall2);
 
-        //Verify conference participant connections are connected.
-        assertTrue(callingTestLatchCountdown(LATCH_IS_ON_CHILDREN_CHANGED, WAIT_FOR_CALL_STATE));
-        assertParticiapantAddedToConference(2);
+        // Verify conference participant connections are connected as well as host.
+        assertTrue(
+                "Children changed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CHILDREN_CHANGED, WAIT_FOR_CALL_STATE));
+        assertParticipantAddedToConference(2);
 
         // Since the conference call has been made, remove session1&2 from the confHelper session.
         confHelper.removeSession(mCallSession1);
@@ -2741,5 +3636,85 @@ public class ImsCallingTest extends ImsCallingBase {
         if (confHelper != null) {
             confHelper.clearSessions();
         }
+    }
+
+    private void verifyAutoUnholdFeature(boolean enableAutoUnhold) throws Exception {
+        bindImsService();
+        PersistableBundle bundle = new PersistableBundle();
+        bundle.putBoolean(CarrierConfigManager.KEY_ALLOW_HOLD_IN_IMS_CALL_BOOL, true);
+        // Disable the corresponding carrier config key to verify that auto-unhold doesn't happen.
+        bundle.putBoolean(
+                CarrierConfigManager.KEY_AUTO_UNHOLD_ON_REMOTE_DISCONNECT_BOOL, enableAutoUnhold);
+        overrideCarrierConfig(bundle);
+
+        // Place outgoing call.
+        Call firstCall = placeOutgoingCall();
+        waitForCallSessionToNotBe(null);
+        TestImsCallSessionImpl firstCallSession =
+                sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
+        isCallActive(firstCall, firstCallSession);
+
+        // Place second call
+        Call secondCall = placeOutgoingCall();
+        waitForCallSessionToNotBe(firstCallSession);
+        TestImsCallSessionImpl secondCallSession =
+                sServiceConnector.getCarrierService().getMmTelFeature().getImsCallsession();
+        // Ensure that the first call is held and the new call is active.
+        isCallHolding(firstCall, firstCallSession);
+        isCallActive(secondCall, secondCallSession);
+
+        // Remotely disconnect the active call.
+        secondCallSession.simulateCallDisconnection(ImsReasonInfo.CODE_USER_TERMINATED_BY_REMOTE);
+        isCallDisconnected(secondCall, secondCallSession);
+
+        // Verify either the bg call was unheld or not depending on the state of the carrier config
+        // (KEY_AUTO_UNHOLD_ON_REMOTE_DISCONNECT_BOOL) value.
+        if (enableAutoUnhold) {
+            isCallActive(firstCall, firstCallSession);
+        } else {
+            assertTrue("Call should be in holding state",
+                    firstCallSession.isSessionOnHold()
+                            && firstCall.getDetails().getState() == Call.STATE_HOLDING);
+        }
+    }
+
+    @Test
+    public void testConferenceHostAsParticipant() throws Exception {
+        if (!ImsUtils.shouldTestImsCall()) {
+            return;
+        }
+
+        bindImsService();
+        mServiceCallBack = new ServiceCallBack();
+        InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+
+        makeConferenceCall(null, null);
+
+        List<Call> children = mConferenceCall.getChildren();
+        Call hostParticipantCall = null;
+        for (Call child : children) {
+            Uri handle = child.getDetails().getHandle();
+            if (handle != null) {
+                String handleNumber = handle.getSchemeSpecificPart();
+                if (handleNumber.contains(TestImsCallSessionImpl.TEST_CONF_HOST_ADDRESS)) {
+                    hostParticipantCall = child;
+                    break;
+                }
+            }
+        }
+
+        if (hostParticipantCall != null) {
+            Bundle callExtras = hostParticipantCall.getDetails().getExtras();
+            assertNotNull(callExtras);
+            assertTrue("TelecomManager.EXTRA_DO_NOT_LOG_CALL should be present",
+                    callExtras.getBoolean(TelecomManager.EXTRA_DO_NOT_LOG_CALL));
+        }
+
+        mConferenceCall.disconnect();
+        isCallDisconnected(mConferenceCall, mConfCallSession);
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+        waitForUnboundService();
     }
 }

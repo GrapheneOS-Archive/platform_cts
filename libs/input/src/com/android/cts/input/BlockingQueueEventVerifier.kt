@@ -42,9 +42,10 @@ private fun <T> peekEvent(queue: BlockingQueue<T>, timeout: Duration): T? {
 }
 
 class BlockingQueueEventVerifier(val queue: BlockingQueue<InputEvent>) {
+    @JvmOverloads
     fun assertReceivedMotion(matcher: Matcher<MotionEvent>, msg: String? = null): MotionEvent {
         val event = getEventOfType(MotionEvent::class.java, msg)
-        assertThat(msg ?: "MotionEvent checks", event, matcher)
+        assertThat(msg ?: "MotionEvent did not match", event, matcher)
         return event
     }
 
@@ -54,7 +55,8 @@ class BlockingQueueEventVerifier(val queue: BlockingQueue<InputEvent>) {
      * This returns the event if the matcher matches and consumes it, or null otherwise.
      *
      * This is useful for skipping no-op events that might be present in a stream, such as
-     * [MotionEvent.ACTION_MOVE] events that don't actually move any pointers.
+     * [MotionEvent.ACTION_MOVE] events that don't actually move any pointers. However, it **adds
+     * a long delay to the test if no event is received**, so use sparingly.
      */
     fun acceptOptionalMotion(matcher: Matcher<MotionEvent>): MotionEvent? {
         val event: InputEvent? = peekEvent(queue, Duration.ofMillis(5000))
@@ -66,9 +68,10 @@ class BlockingQueueEventVerifier(val queue: BlockingQueue<InputEvent>) {
     }
 
     @JvmOverloads
-    fun assertReceivedKey(matcher: Matcher<KeyEvent>, msg: String? = null) {
+    fun assertReceivedKey(matcher: Matcher<KeyEvent>, msg: String? = null): KeyEvent {
         val event = getEventOfType(KeyEvent::class.java, msg)
         assertThat(msg ?: "KeyEvent checks", event, matcher)
+        return event
     }
 
     fun assertNoEvents() {

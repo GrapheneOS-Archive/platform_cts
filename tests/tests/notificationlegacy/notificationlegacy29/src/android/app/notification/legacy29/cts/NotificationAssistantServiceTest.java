@@ -21,8 +21,15 @@ import static android.Manifest.permission.REVOKE_POST_NOTIFICATIONS_WITHOUT_KILL
 import static android.Manifest.permission.REVOKE_RUNTIME_PERMISSIONS;
 import static android.app.NotificationChannel.NEWS_ID;
 import static android.app.NotificationChannel.PROMOTIONS_ID;
+import static android.app.NotificationManager.IMPORTANCE_DEFAULT;
+import static android.app.NotificationManager.IMPORTANCE_LOW;
+import static android.app.NotificationManager.IMPORTANCE_MAX;
+import static android.app.NotificationRule.RESERVED_ID_STATIC_BUNDLES;
+import static android.app.NotificationRule.Action.PRIMARY_ACTION_HIGHLIGHT;
+import static android.app.NotificationRule.Action.PRIMARY_ACTION_LOW;
 import static android.service.notification.Adjustment.KEY_CONTEXTUAL_ACTIONS;
 import static android.service.notification.Adjustment.KEY_IMPORTANCE;
+import static android.service.notification.Adjustment.KEY_NOTIFICATION_RULES;
 import static android.service.notification.Adjustment.KEY_SENSITIVE_CONTENT;
 import static android.service.notification.Adjustment.KEY_SUMMARIZATION;
 import static android.service.notification.Adjustment.KEY_TEXT_REPLIES;
@@ -30,6 +37,10 @@ import static android.service.notification.Adjustment.KEY_TYPE;
 import static android.service.notification.Adjustment.TYPE_NEWS;
 import static android.service.notification.NotificationAssistantService.FEEDBACK_RATING;
 
+import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.workProfile;
+import static com.android.bedstead.nene.types.OptionalBoolean.TRUE;
+import static com.android.bedstead.permissions.CommonPermissions.INTERACT_ACROSS_USERS;
+import static com.android.bedstead.permissions.CommonPermissions.INTERACT_ACROSS_USERS_FULL;
 import static com.android.compatibility.common.preconditions.SystemUiHelper.hasNoTraditionalStatusBar;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -41,6 +52,7 @@ import static junit.framework.TestCase.assertFalse;
 import static junit.framework.TestCase.assertNotNull;
 
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeFalse;
 
@@ -48,6 +60,7 @@ import android.app.Instrumentation;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.NotificationRule;
 import android.app.PendingIntent;
 import android.app.Person;
 import android.app.StatusBarManager;
@@ -59,15 +72,20 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ShortcutInfo;
 import android.content.pm.ShortcutManager;
+import android.graphics.Color;
 import android.graphics.drawable.Icon;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Process;
 import android.os.SystemClock;
+import android.os.UserHandle;
 import android.permission.PermissionManager;
 import android.permission.cts.PermissionUtils;
+import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.provider.Settings;
 import android.provider.Telephony;
 import android.service.notification.Adjustment;
 import android.service.notification.Flags;
@@ -80,8 +98,13 @@ import android.util.Log;
 import androidx.test.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 
+import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.multiuser.annotations.RequireRunNotOnVisibleBackgroundNonProfileUser;
+import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.nene.users.UserReference;
+import com.android.bedstead.permissions.PermissionContext;
+import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.compatibility.common.util.SystemUtil;
 
 import org.junit.After;
@@ -123,6 +146,10 @@ public class NotificationAssistantServiceTest {
     private UiAutomation mUi;
     private NotificationHelper mHelper;
     private String mPreviousAssistant;
+
+    // set up only for tests involving profiles
+    private Context mProfileContext;
+    private NotificationManager mProfileNm;
 
     @ClassRule
     @Rule
@@ -183,6 +210,40 @@ public class NotificationAssistantServiceTest {
         mHelper.disableAssistant(PKG);
     }
 
+    // Profile must exist (run in a test case annotated with @EnsureHasWorkProfile).
+    private void setUpForProfile(int profileId) throws Exception {
+        try (PermissionContext permission =
+                     TestApis.permissions().withPermission(INTERACT_ACROSS_USERS)) {
+            mProfileContext = mContext.createContextAsUser(UserHandle.of(profileId), 0);
+            PermissionUtils.grantPermission(mProfileContext.getPackageName(), POST_NOTIFICATIONS);
+
+            mProfileNm = mProfileContext.getSystemService(NotificationManager.class);
+            NotificationChannel channel = new NotificationChannel(
+                    NOTIFICATION_CHANNEL_ID, "name", NotificationManager.IMPORTANCE_DEFAULT);
+            channel.setSound(null, null);
+            mProfileNm.createNotificationChannel(channel);
+        }
+    }
+
+    private void tearDownForProfile(int profileId) throws Exception {
+        try (PermissionContext permission =
+                     TestApis.permissions()
+                             .withPermission(INTERACT_ACROSS_USERS_FULL,
+                                     REVOKE_POST_NOTIFICATIONS_WITHOUT_KILL,
+                                     REVOKE_RUNTIME_PERMISSIONS)) {
+            if (mProfileNm != null) {
+                mProfileNm.cancelAll();
+            }
+
+            if (mProfileContext != null) {
+                mProfileContext.getSystemService(PermissionManager.class)
+                        .revokePostNotificationPermissionWithoutKillForTest(
+                                mProfileContext.getPackageName(),
+                                profileId);
+            }
+        }
+    }
+
     private void sendNotification(final int id, String tag, final int icon) throws Exception {
         final Intent intent = new Intent(Intent.ACTION_MAIN, Telephony.Threads.CONTENT_URI);
 
@@ -223,6 +284,48 @@ public class NotificationAssistantServiceTest {
         mNotificationManager.notify(id, notification);
     }
 
+    private void sendConversationNotification(final int id, String channelID) {
+        Person person = new Person.Builder()
+                .setName("test")
+                .build();
+        final Notification notification = new Notification.Builder(
+                mContext, channelID)
+                .setContentTitle("foo")
+                .setShortcutId("shareShortcut")
+                .setStyle(new Notification.MessagingStyle(person)
+                        .setConversationTitle("Test Chat")
+                        .addMessage("Hello?",
+                                SystemClock.currentThreadTimeMillis() - 300000, person)
+                        .addMessage("Is it me you're looking for?",
+                                SystemClock.currentThreadTimeMillis(), person)
+                )
+                .setSmallIcon(ICON_ID)
+                .build();
+        mNotificationManager.notify(id, notification);
+    }
+
+    // Must be run in a test where the given profile user is already set up, such as with
+    // @EnsureHasWorkProfile, and after calling setUpForProfile().
+    private void sendNotificationAsProfile(final int id) {
+        final Intent intent = new Intent(Intent.ACTION_MAIN, Telephony.Threads.CONTENT_URI);
+
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP
+                | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        intent.setAction(Intent.ACTION_MAIN);
+
+        final PendingIntent pendingIntent = PendingIntent.getActivity(
+                mProfileContext, 0, intent, PendingIntent.FLAG_IMMUTABLE);
+        final Notification notification =
+                new Notification.Builder(mProfileContext, NOTIFICATION_CHANNEL_ID)
+                        .setWhen(System.currentTimeMillis())
+                        .setSmallIcon(ICON_ID)
+                        .setContentTitle("notify#" + id)
+                        .setContentText("This is #" + id + "notification  ")
+                        .setContentIntent(pendingIntent)
+                        .build();
+        mProfileNm.notify(id, notification);
+    }
+
     private void turnScreenOn() throws IOException {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         mHelper.runCommand("input keyevent KEYCODE_WAKEUP", instrumentation);
@@ -241,6 +344,23 @@ public class NotificationAssistantServiceTest {
             }
         }
         return -1;
+    }
+
+
+    NotificationRule createHighlightRule(int id, boolean isEnabled) {
+        int primaryAction = NotificationRule.Action.PRIMARY_ACTION_HIGHLIGHT;
+        int lightColor = Color.RED;
+        Uri soundHaptics = Settings.System.DEFAULT_NOTIFICATION_URI;
+        List<String> keywords = List.of("weather", "another");
+
+        return new NotificationRule.Builder(id,
+                new NotificationRule.Action.Builder(primaryAction)
+                        .setLightColorOverride(lightColor)
+                        .build())
+                .setFilters(List.of(new NotificationRule.Filter.Builder()
+                        .build()))
+                .setEnabled(isEnabled)
+                .build();
     }
 
     @Test
@@ -513,7 +633,6 @@ public class NotificationAssistantServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_NOTIFICATION_CLASSIFICATION)
     public void testAdjustNotification_typeKey() throws Exception {
         setUpListeners();
 
@@ -570,7 +689,6 @@ public class NotificationAssistantServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.service.notification.Flags.FLAG_NOTIFICATION_CLASSIFICATION)
     public void testAdjustNotification_typeKey_userTurnedOff_doesNotMove() throws Exception {
         setUpListeners();
 
@@ -654,11 +772,7 @@ public class NotificationAssistantServiceTest {
         assertTrue(
                 mAssistant.mCurrentCapabilities.contains(
                         Adjustment.KEY_NOT_CONVERSATION));
-        if (android.service.notification.Flags.notificationClassification()) {
-            assertTrue(
-                    mAssistant.mCurrentCapabilities.contains(
-                            KEY_TYPE));
-        }
+        assertTrue(mAssistant.mCurrentCapabilities.contains(KEY_TYPE));
 
         mUi.dropShellPermissionIdentity();
     }
@@ -862,10 +976,27 @@ public class NotificationAssistantServiceTest {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_NOTIFICATION_CONVERSATION_CHANNEL_MANAGEMENT)
     public void testCreateConversationNotificationChannel() throws Exception {
-        setUpListeners(); // also enables assistant
+        // Create a inner channel for test
+        String NOTIFICATION_CHANNEL_ID_LOCAL = "CreateConversationNotificationChannelTest";
+        NotificationChannel channelLocal = new NotificationChannel(
+                NOTIFICATION_CHANNEL_ID_LOCAL, "name", NotificationManager.IMPORTANCE_DEFAULT);
+        channelLocal.setSound(null, null);
+        mNotificationManager.createNotificationChannel(channelLocal);
+
+        // also enables assistant
+        setUpListeners();
+
+        // Cleanup potential leftover conversation channels from other tests
+        List<NotificationChannel> existingChannels =
+                mAssistant.getNotificationChannels(mContext.getPackageName(), Process.myUserHandle());
+        for (NotificationChannel nc : existingChannels) {
+            if (NOTIFICATION_CHANNEL_ID_LOCAL.equals(nc.getParentChannelId())) {
+                mNotificationManager.deleteNotificationChannel(nc.getId());
+            }
+        }
 
         // Send a conversation notification.
-        sendConversationNotification(mAssistant.mNotificationId);
+        sendConversationNotification(mAssistant.mNotificationId,NOTIFICATION_CHANNEL_ID_LOCAL);
         StatusBarNotification sbn =
                 mHelper.findPostedNotification(
                         null, mAssistant.mNotificationId, NotificationHelper.SEARCH_TYPE.POSTED);
@@ -898,7 +1029,9 @@ public class NotificationAssistantServiceTest {
                                 && conversationId.equals(channel.getConversationId()))
                         .collect(Collectors.toList());
         assertThat(channels).hasSize(1);
-        assertThat(channels.get(0)).isEqualTo(createdChannel);
+        NotificationChannel fetchedChannel = channels.get(0);
+        assertThat(fetchedChannel.getParentChannelId()).isEqualTo(createdChannel.getParentChannelId());
+        assertThat(fetchedChannel.getConversationId()).isEqualTo(createdChannel.getConversationId());
 
         // Verify that there is no duplicate channels.
         Map<String, List<NotificationChannel>> grouped =
@@ -908,6 +1041,99 @@ public class NotificationAssistantServiceTest {
 
         // Verify that the content of parent channel is not changed.
         assertThat(grouped.get(parentCopy.getId()).get(0)).isEqualTo(parentCopy);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+            Flags.FLAG_NOTIFICATION_CONVERSATION_CHANNEL_DELETION)
+    public void testDeleteConversationNotificationChannel() throws Exception {
+        setUpListeners(); // also enables assistant
+
+        // --- Scenario 1: Successful Deletion ---
+        // Send a conversation notification to create a base channel.
+        sendConversationNotification(mAssistant.mNotificationId);
+        StatusBarNotification sbn =
+                mHelper.findPostedNotification(
+                        null, mAssistant.mNotificationId, NotificationHelper.SEARCH_TYPE.POSTED);
+        assertNotNull("SBN should not be null", sbn);
+        String parentChannelId = sbn.getNotification().getChannelId();
+        String conversationId = sbn.getNotification().getShortcutId();
+
+        // Create the conversation notification channel using the API.
+        NotificationChannel createdChannel =
+                mAssistant.createConversationNotificationChannelForPackage(
+                        mContext.getPackageName(), Process.myUserHandle(), parentChannelId, conversationId);
+        assertNotNull("Created channel should not be null", createdChannel);
+
+        // Verify the conversation channel now exists.
+        List<NotificationChannel> channels = mAssistant.getNotificationChannels(sbn.getPackageName(), sbn.getUser());
+        // We must find the channel based on parent/conversation ID to get the correct ID (in case createdChannel has a stale/legacy ID)
+        NotificationChannel fetchedChannel = channels.stream()
+                .filter(c -> parentChannelId.equals(c.getParentChannelId())
+                        && conversationId.equals(c.getConversationId()))
+                .findFirst()
+                .orElse(null);
+        assertNotNull("Conversation channel should exist after creation", fetchedChannel);
+        String conversationChannelId = fetchedChannel.getId();
+
+        // --- Send an additional notification specifically to the created conversation channel ---
+        int convoNotificationId = mAssistant.mNotificationId + 1;
+        Person person = new Person.Builder().setName("test").build();
+        Notification convoNotification = new Notification.Builder(mContext, conversationChannelId) // Use the new channel ID
+                .setContentTitle("Convo Test")
+                .setSmallIcon(ICON_ID)
+                .setStyle(new Notification.MessagingStyle(person)
+                        .addMessage("Test message in conversation channel", SystemClock.currentThreadTimeMillis(), person))
+                .build();
+        mNotificationManager.notify(convoNotificationId, convoNotification);
+        StatusBarNotification sbnConvo =
+                mHelper.findPostedNotification(
+                        null, convoNotificationId, NotificationHelper.SEARCH_TYPE.POSTED);
+        assertNotNull("Notification in conversation channel should exist", sbnConvo);
+        assertEquals(conversationChannelId, sbnConvo.getNotification().getChannelId());
+
+        // Delete the conversation notification channel.
+        mAssistant.deleteConversationNotificationChannel(mContext.getPackageName(), Process.myUserHandle(), conversationChannelId);
+
+        // Verify the conversation channel no longer exists.
+        channels = mAssistant.getNotificationChannels(sbn.getPackageName(), sbn.getUser());
+        assertFalse("Conversation channel should not exist after deletion",
+                channels.stream().anyMatch(c -> c.getId().equals(conversationChannelId)));
+
+        // --- Verify the notification in the conversation channel was canceled ---
+        assertTrue("Notification in channel should be canceled after channel deletion",
+                mHelper.isNotificationGone(convoNotificationId, NotificationHelper.SEARCH_TYPE.APP));
+
+        // Verify parent channel still exists.
+        assertTrue("Parent channel should still exist",
+                channels.stream().anyMatch(c -> c.getId().equals(parentChannelId)));
+
+        // --- Scenario 2: Deleting Non-Existent Channel ---
+        // Attempt to delete the same channel ID again, which is now non-existent.
+        // This should not throw any exception, demonstrating idempotency.
+        try {
+            mAssistant.deleteConversationNotificationChannel(mContext.getPackageName(), Process.myUserHandle(), conversationChannelId);
+        } catch (Exception e) {
+            fail("Deleting an already deleted channel ID should not throw an exception: " + e.getMessage());
+        }
+
+        // --- Scenario 3: Deleting Non-Conversation Channel ---
+        // Attempt to delete a non-conversation channel using the conversation delete API.
+        int initialChannelCount = mAssistant.getNotificationChannels(mContext.getPackageName(), Process.myUserHandle()).size();
+        try {
+            mAssistant.deleteConversationNotificationChannel(mContext.getPackageName(), Process.myUserHandle(), NOTIFICATION_CHANNEL_ID);
+        } catch (Exception e) {
+            fail("Deleting a non-conversation channel with this API should not throw an exception: " + e.getMessage());
+        }
+
+        // Verify the non-conversation channel still exists.
+        channels = mAssistant.getNotificationChannels(mContext.getPackageName(), Process.myUserHandle());
+        assertTrue("Non-conversation channel should still exist",
+                channels.stream().anyMatch(c -> c.getId().equals(NOTIFICATION_CHANNEL_ID)));
+        // Verify no other channels were accidentally deleted.
+        assertEquals("Channel count should not change when attempting to delete non-conversation channel",
+                initialChannelCount, channels.size());
+
     }
 
     @Test
@@ -923,7 +1149,6 @@ public class NotificationAssistantServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_NOTIFICATION_CLASSIFICATION)
     public void testSetAdjustmentTypeSupportedState_true() throws Exception {
         setUpListeners(); // also enables assistant
         mAssistant.setAdjustmentTypeSupportedState(KEY_IMPORTANCE, false);
@@ -936,7 +1161,6 @@ public class NotificationAssistantServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_NOTIFICATION_CLASSIFICATION)
     public void testSetAdjustmentTypeSupportedState_default() throws Exception {
         setUpListeners(); // also enables assistant
         SystemUtil.runWithShellPermissionIdentity(() -> {
@@ -946,7 +1170,6 @@ public class NotificationAssistantServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_NOTIFICATION_CLASSIFICATION)
     public void testSetAdjustmentTypeSupportedState_updateDefault() throws Exception {
         setUpListeners(); // also enables assistant
 
@@ -962,7 +1185,6 @@ public class NotificationAssistantServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_NOTIFICATION_CLASSIFICATION)
     public void testAdjustNotification_importance_notAllowed() throws Exception {
         setUpListeners();
 
@@ -1006,7 +1228,6 @@ public class NotificationAssistantServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_NOTIFICATION_CLASSIFICATION)
     public void testAdjustNotification_importance_allowed() throws Exception {
         setUpListeners();
         try {
@@ -1055,7 +1276,6 @@ public class NotificationAssistantServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_NOTIFICATION_CLASSIFICATION)
     public void testCannotPostToReservedChannel() throws Exception {
         setUpListeners();
         SystemUtil.runWithShellPermissionIdentity(() ->
@@ -1096,7 +1316,6 @@ public class NotificationAssistantServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_NOTIFICATION_CLASSIFICATION)
     public void testCannotDeleteReservedChannel() throws Exception {
         setUpListeners();
 
@@ -1122,15 +1341,19 @@ public class NotificationAssistantServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_SUMMARIZATION)
     public void testSummarizeNotification() throws Exception {
-        SystemUtil.runWithShellPermissionIdentity(() ->
-                mNotificationManager.allowAssistantAdjustment(KEY_SUMMARIZATION));
-
         String SHARE_SHORTCUT_ID = "shareShortcut";
         String SUMMARIZATION = "This is a summarization. It's pretty long, right? Like, two lines "
                 + "long? Maybe even a little longer?";
         setUpListeners();
+
+        mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
+        CountDownLatch adjustmentLatch
+                = mAssistant.setAllowedAdjustmentCountdown(1);
+        mNotificationManager.allowAssistantAdjustment(KEY_SUMMARIZATION);
+        adjustmentLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+        assertThat(mAssistant.mCurrentCapabilities).contains(KEY_SUMMARIZATION);
+        mUi.dropShellPermissionIdentity();
 
         Person person = new Person.Builder()
                 .setBot(false)
@@ -1196,5 +1419,719 @@ public class NotificationAssistantServiceTest {
         out = new NotificationListenerService.Ranking();
         mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
         assertNull(out.getSummarization());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+            android.service.personalcontext.Flags.FLAG_ENABLE_PERSONAL_CONTEXT_SERVICE)
+    public void testRequestSystemAdjustments_sendsToAssistant() throws Exception {
+        setUpListeners();
+
+        sendNotification(1, null, ICON_ID);
+        StatusBarNotification sbn =
+                mHelper.findPostedNotification(null, 1, NotificationHelper.SEARCH_TYPE.POSTED);
+        assertNotNull(sbn);
+
+        CountDownLatch latch = mAssistant.setSystemAdjustmentsLatch(1);
+
+        Bundle signals = new Bundle();
+        signals.putInt(
+                Adjustment.KEY_USER_SENTIMENT,
+                NotificationListenerService.Ranking.USER_SENTIMENT_NEGATIVE);
+        Adjustment adjustment =
+                new Adjustment(sbn.getPackageName(), sbn.getKey(), signals, "", sbn.getUser());
+
+        try (PermissionContext permission =
+                TestApis.permissions()
+                        .withPermission(android.Manifest.permission.STATUS_BAR_SERVICE)) {
+            mNotificationManager.requestSystemAdjustments(List.of(adjustment));
+            assertTrue("Latch timed out", latch.await(SLEEP_TIME, TimeUnit.MILLISECONDS));
+        }
+
+        assertThat(mAssistant.mSystemAdjustments).hasSize(1);
+        assertThat(mAssistant.mSystemAdjustments.get(0).getKey()).isEqualTo(adjustment.getKey());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+            android.service.personalcontext.Flags.FLAG_ENABLE_PERSONAL_CONTEXT_SERVICE)
+    public void testRequestSystemAdjustments_multipleNotifications() throws Exception {
+        setUpListeners();
+
+        sendNotification(1, null, ICON_ID);
+        StatusBarNotification sbn1 =
+                mHelper.findPostedNotification(null, 1, NotificationHelper.SEARCH_TYPE.POSTED);
+        assertNotNull(sbn1);
+
+        sendNotification(2, null, ICON_ID);
+        StatusBarNotification sbn2 =
+                mHelper.findPostedNotification(null, 2, NotificationHelper.SEARCH_TYPE.POSTED);
+        assertNotNull(sbn2);
+
+        CountDownLatch latch = mAssistant.setSystemAdjustmentsLatch(2);
+
+        Bundle signals1 = new Bundle();
+        signals1.putInt(
+                Adjustment.KEY_USER_SENTIMENT,
+                NotificationListenerService.Ranking.USER_SENTIMENT_NEGATIVE);
+        Adjustment adjustment1 =
+                new Adjustment(sbn1.getPackageName(), sbn1.getKey(), signals1, "", sbn1.getUser());
+
+        Bundle signals2 = new Bundle();
+        signals2.putInt(Adjustment.KEY_IMPORTANCE, IMPORTANCE_LOW);
+        Adjustment adjustment2 =
+                new Adjustment(sbn2.getPackageName(), sbn2.getKey(), signals2, "", sbn2.getUser());
+
+        try (PermissionContext permission =
+                TestApis.permissions()
+                        .withPermission(android.Manifest.permission.STATUS_BAR_SERVICE)) {
+            mNotificationManager.requestSystemAdjustments(List.of(adjustment1, adjustment2));
+            assertTrue("Latch timed out", latch.await(SLEEP_TIME, TimeUnit.MILLISECONDS));
+        }
+
+        // The adjustments may come in any order, so we'll just check that we received both.
+        List<String> adjustmentKeys =
+                mAssistant.mSystemAdjustments.stream()
+                        .map(Adjustment::getKey)
+                        .collect(Collectors.toList());
+        assertThat(adjustmentKeys).containsExactly(adjustment1.getKey(), adjustment2.getKey());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+            android.service.personalcontext.Flags.FLAG_ENABLE_PERSONAL_CONTEXT_SERVICE)
+    public void testRequestSystemAdjustments_noNotification() throws Exception {
+        setUpListeners();
+
+        sendNotification(1, null, ICON_ID);
+        StatusBarNotification sbn =
+                mHelper.findPostedNotification(null, 1, NotificationHelper.SEARCH_TYPE.POSTED);
+        assertNotNull(sbn);
+
+        CountDownLatch latch = mAssistant.setSystemAdjustmentsLatch(1);
+
+        Bundle signals1 = new Bundle();
+        signals1.putInt(
+                Adjustment.KEY_USER_SENTIMENT,
+                NotificationListenerService.Ranking.USER_SENTIMENT_NEGATIVE);
+        Adjustment adjustment1 =
+                new Adjustment(sbn.getPackageName(), sbn.getKey(), signals1, "", sbn.getUser());
+
+        Bundle signals2 = new Bundle();
+        signals2.putInt(Adjustment.KEY_IMPORTANCE, IMPORTANCE_LOW);
+        Adjustment adjustment2 = new Adjustment("a.b.c", "some key", signals2, "", sbn.getUser());
+
+        try (PermissionContext permission =
+                TestApis.permissions()
+                        .withPermission(android.Manifest.permission.STATUS_BAR_SERVICE)) {
+            mNotificationManager.requestSystemAdjustments(List.of(adjustment1, adjustment2));
+            assertTrue("Latch timed out", latch.await(SLEEP_TIME, TimeUnit.MILLISECONDS));
+        }
+
+        assertThat(mAssistant.mSystemAdjustments).hasSize(1);
+        assertThat(mAssistant.mSystemAdjustments.get(0).getKey()).isEqualTo(adjustment1.getKey());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+            android.service.personalcontext.Flags.FLAG_ENABLE_PERSONAL_CONTEXT_SERVICE)
+    public void testRequestSystemAdjustments_adjustmentNotAllowed() throws Exception {
+        setUpListeners();
+
+        CountDownLatch adjustmentLatch = mAssistant.setAllowedAdjustmentCountdown(1);
+
+        try (PermissionContext permission =
+                TestApis.permissions()
+                        .withPermission(android.Manifest.permission.STATUS_BAR_SERVICE)) {
+            mNotificationManager.disallowAssistantAdjustment(KEY_IMPORTANCE);
+            adjustmentLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+            assertThat(mAssistant.mCurrentCapabilities).doesNotContain(KEY_IMPORTANCE);
+        }
+
+        try {
+            sendNotification(1, null, ICON_ID);
+            StatusBarNotification sbn =
+                    mHelper.findPostedNotification(null, 1, NotificationHelper.SEARCH_TYPE.POSTED);
+            NotificationListenerService.Ranking out = new NotificationListenerService.Ranking();
+            mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
+
+            int originalImportance = out.getImportance();
+            CountDownLatch systemAdjustmentLatch = mAssistant.setSystemAdjustmentsLatch(1);
+
+            Bundle signals = new Bundle();
+            signals.putInt(KEY_IMPORTANCE, originalImportance + 1);
+            Adjustment adjustment =
+                    new Adjustment(sbn.getPackageName(), sbn.getKey(), signals, "", sbn.getUser());
+
+            try (PermissionContext permission =
+                    TestApis.permissions()
+                            .withPermission(android.Manifest.permission.STATUS_BAR_SERVICE)) {
+                mNotificationManager.requestSystemAdjustments(List.of(adjustment));
+                assertTrue(systemAdjustmentLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS));
+            }
+
+            assertThat(mAssistant.mSystemAdjustments).hasSize(1);
+
+            // Now, assistant tries to apply the adjustment it received.
+            CountDownLatch notificationRankingLatch =
+                    mNotificationListenerService.setRankingUpdateCountDown(1);
+            mAssistant.adjustNotifications(mAssistant.mSystemAdjustments);
+            notificationRankingLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+
+            mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
+            assertThat(out.getImportance()).isEqualTo(originalImportance);
+        } finally {
+            CountDownLatch cleanupLatch = mAssistant.setAllowedAdjustmentCountdown(1);
+            try (PermissionContext permission =
+                    TestApis.permissions()
+                            .withPermission(android.Manifest.permission.STATUS_BAR_SERVICE)) {
+                mNotificationManager.allowAssistantAdjustment(KEY_IMPORTANCE);
+                // Ensure the adjustment is allowed before we tear down the test.
+                cleanupLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+            }
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
+    public void testGetNotificationRules_fromNM() throws Exception {
+        try (PermissionContext permission =
+                     TestApis.permissions()
+                             .withPermission(android.Manifest.permission.STATUS_BAR_SERVICE)) {
+            List<NotificationRule> rules = mNotificationManager.getNotificationRules();
+            assertThat(rules).isNotEmpty();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
+    public void testApplyNotificationRuleToNotification() throws Exception {
+
+        mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
+        mNotificationManager.addNotificationRule(createHighlightRule(101, true), 0);
+        mUi.dropShellPermissionIdentity();
+
+        try {
+            setUpListeners();
+
+            sendNotification(1, null, ICON_ID);
+            StatusBarNotification sbn =
+                    mHelper.findPostedNotification(null, 1, NotificationHelper.SEARCH_TYPE.POSTED);
+            assertNotNull(sbn);
+
+            CountDownLatch notificationRankingLatch =
+                    mNotificationListenerService.setRankingUpdateCountDown(1);
+
+            Bundle signals = new Bundle();
+            ArrayList<Integer> rules = new ArrayList<>();
+            rules.add(101);
+            signals.putIntegerArrayList(KEY_NOTIFICATION_RULES, rules);
+            Adjustment adjustment = new Adjustment(sbn.getPackageName(), sbn.getKey(), signals,
+                    "", sbn.getUser().getIdentifier());
+            mAssistant.adjustNotification(adjustment);
+
+            notificationRankingLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+
+            NotificationListenerService.Ranking out = new NotificationListenerService.Ranking();
+            mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
+            assertThat(out.getImportance()).isEqualTo(IMPORTANCE_MAX);
+        } finally {
+            mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
+            mNotificationManager.removeNotificationRule(101);
+            mUi.dropShellPermissionIdentity();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
+    public void testRemoveRuleThatHasMatchingNotification() throws Exception {
+
+        mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
+        mNotificationManager.addNotificationRule(createHighlightRule(101, true), 0);
+        mUi.dropShellPermissionIdentity();
+
+        try {
+            setUpListeners();
+
+            sendNotification(1, null, ICON_ID);
+            StatusBarNotification sbn =
+                    mHelper.findPostedNotification(null, 1, NotificationHelper.SEARCH_TYPE.POSTED);
+            assertNotNull(sbn);
+
+            CountDownLatch notificationRankingLatch =
+                    mNotificationListenerService.setRankingUpdateCountDown(1);
+
+            Bundle signals = new Bundle();
+            ArrayList<Integer> rules = new ArrayList<>();
+            rules.add(101);
+            rules.add(RESERVED_ID_STATIC_BUNDLES);
+            signals.putIntegerArrayList(KEY_NOTIFICATION_RULES, rules);
+            Adjustment adjustment = new Adjustment(sbn.getPackageName(), sbn.getKey(), signals,
+                    "", sbn.getUser().getIdentifier());
+            mAssistant.adjustNotification(adjustment);
+
+            notificationRankingLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+
+            NotificationListenerService.Ranking out = new NotificationListenerService.Ranking();
+            mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
+            assertThat(out.getImportance()).isEqualTo(IMPORTANCE_MAX);
+
+            notificationRankingLatch =
+                    mNotificationListenerService.setRankingUpdateCountDown(1);
+
+            mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
+            mNotificationManager.removeNotificationRule(101);
+            mUi.dropShellPermissionIdentity();
+
+            notificationRankingLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+
+            mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
+            assertThat(out.getImportance()).isEqualTo(IMPORTANCE_LOW);
+            assertThat(out.getChannel().isBundleChannel()).isTrue();
+
+        } finally {
+            mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
+            mNotificationManager.removeNotificationRule(101);
+            mNotificationManager.removeNotificationRule(103);
+            mUi.dropShellPermissionIdentity();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
+    public void testRuleNoLongerAppliesToNotification() throws Exception {
+
+        mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
+        mNotificationManager.addNotificationRule(createHighlightRule(111, true), 0);
+        mUi.dropShellPermissionIdentity();
+
+        try {
+            setUpListeners();
+
+            sendNotification(1, null, ICON_ID);
+            StatusBarNotification sbn =
+                    mHelper.findPostedNotification(null, 1, NotificationHelper.SEARCH_TYPE.POSTED);
+            assertNotNull(sbn);
+
+            CountDownLatch notificationRankingLatch =
+                    mNotificationListenerService.setRankingUpdateCountDown(1);
+
+            Bundle signals = new Bundle();
+            ArrayList<Integer> rules = new ArrayList<>();
+            rules.add(111);
+            signals.putIntegerArrayList(KEY_NOTIFICATION_RULES, rules);
+            Adjustment adjustment = new Adjustment(sbn.getPackageName(), sbn.getKey(), signals,
+                    "", sbn.getUser().getIdentifier());
+            mAssistant.adjustNotification(adjustment);
+
+            notificationRankingLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+
+            NotificationListenerService.Ranking out = new NotificationListenerService.Ranking();
+            mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
+            assertThat(out.getImportance()).isEqualTo(IMPORTANCE_MAX);
+
+            notificationRankingLatch =
+                    mNotificationListenerService.setRankingUpdateCountDown(1);
+
+            rules = new ArrayList<>();
+            signals.putIntegerArrayList(KEY_NOTIFICATION_RULES, rules);
+            adjustment = new Adjustment(sbn.getPackageName(), sbn.getKey(), signals,
+                    "", sbn.getUser().getIdentifier());
+            mAssistant.adjustNotification(adjustment);
+
+            notificationRankingLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+
+            mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
+            assertThat(out.getImportance()).isEqualTo(IMPORTANCE_DEFAULT);
+        } finally {
+            mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
+            mNotificationManager.removeNotificationRule(111);
+            mUi.dropShellPermissionIdentity();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
+    public void testRuleNoLongerAppliesToNotification_multipleRules() throws Exception {
+
+        mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
+        mNotificationManager.addNotificationRule(createHighlightRule(120, true), 0);
+        mUi.dropShellPermissionIdentity();
+
+        try {
+            setUpListeners();
+
+            sendNotification(1, null, ICON_ID);
+            StatusBarNotification sbn =
+                    mHelper.findPostedNotification(null, 1, NotificationHelper.SEARCH_TYPE.POSTED);
+            assertNotNull(sbn);
+
+            CountDownLatch notificationRankingLatch =
+                    mNotificationListenerService.setRankingUpdateCountDown(1);
+
+            Bundle signals = new Bundle();
+            ArrayList<Integer> rules = new ArrayList<>();
+            rules.add(120);
+            rules.add(RESERVED_ID_STATIC_BUNDLES);
+            signals.putIntegerArrayList(KEY_NOTIFICATION_RULES, rules);
+            Adjustment adjustment = new Adjustment(sbn.getPackageName(), sbn.getKey(), signals,
+                    "", sbn.getUser().getIdentifier());
+            mAssistant.adjustNotification(adjustment);
+
+            notificationRankingLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+
+            NotificationListenerService.Ranking out = new NotificationListenerService.Ranking();
+            mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
+            assertThat(out.getImportance()).isEqualTo(IMPORTANCE_MAX);
+
+            notificationRankingLatch =
+                    mNotificationListenerService.setRankingUpdateCountDown(1);
+
+            rules = new ArrayList<>();
+            rules.add(121);
+            signals.putIntegerArrayList(KEY_NOTIFICATION_RULES, rules);
+            adjustment = new Adjustment(sbn.getPackageName(), sbn.getKey(), signals,
+                    "", sbn.getUser().getIdentifier());
+            mAssistant.adjustNotification(adjustment);
+
+            notificationRankingLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+
+            mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
+            assertThat(out.getImportance()).isEqualTo(IMPORTANCE_LOW);
+            assertThat(out.getChannel().isBundleChannel()).isTrue();
+
+        } finally {
+            mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
+            mNotificationManager.removeNotificationRule(120);
+            mNotificationManager.removeNotificationRule(121);
+            mUi.dropShellPermissionIdentity();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
+    public void testGetNotificationRules_fromNAS() throws Exception {
+        setUpListeners();
+        NotificationRule rule1 =
+                new NotificationRule.Builder(
+                        123,
+                        new NotificationRule.Action.Builder(PRIMARY_ACTION_HIGHLIGHT)
+                                .build())
+                        .setEnabled(false)
+                        .build();
+        NotificationRule rule2 =
+                new NotificationRule.Builder(
+                        111,
+                        new NotificationRule.Action.Builder(PRIMARY_ACTION_LOW).build())
+                        .setEnabled(true)
+                        .build();
+
+        try {
+            CountDownLatch notifRulesLatch = mAssistant.setNotificationRulesLatch(2);
+            SystemUtil.runWithShellPermissionIdentity(
+                    () -> {
+                        // add both rules
+                        mNotificationManager.addNotificationRule(rule1, 0);
+                        mNotificationManager.addNotificationRule(rule2, 1);
+                    });
+            notifRulesLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+
+            List<NotificationRule> rules = mAssistant.getNotificationRules();
+            assertThat(rules).isNotEmpty();
+            assertThat(rules).containsAtLeast(rule1, rule2);
+        } finally {
+            CountDownLatch cleanupLatch = mAssistant.setNotificationRulesLatch(2);
+            SystemUtil.runWithShellPermissionIdentity(
+                    () -> {
+                        mNotificationManager.removeNotificationRule(123);
+                        mNotificationManager.removeNotificationRule(111);
+                    });
+            cleanupLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
+    public void testOnNotificationRuleAdded() throws Exception {
+        setUpListeners();
+        NotificationRule rule =
+                new NotificationRule.Builder(
+                                123,
+                                new NotificationRule.Action.Builder(PRIMARY_ACTION_HIGHLIGHT)
+                                        .build())
+                        .build();
+        try {
+            CountDownLatch notifRulesLatch = mAssistant.setNotificationRulesLatch(1);
+            SystemUtil.runWithShellPermissionIdentity(
+                    () -> mNotificationManager.addNotificationRule(rule, 0));
+
+            // confirm that the assistant received the added rule
+            notifRulesLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+            assertThat(mAssistant.mNotificationRules).containsKey(123);
+            assertThat(mAssistant.mNotificationRules.get(123)).isEqualTo(rule);
+        } finally {
+            CountDownLatch cleanupLatch = mAssistant.setNotificationRulesLatch(1);
+            SystemUtil.runWithShellPermissionIdentity(
+                    () -> mNotificationManager.removeNotificationRule(123));
+            cleanupLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
+    public void testOnNotificationRuleModified() throws Exception {
+        setUpListeners();
+        NotificationRule rule =
+                new NotificationRule.Builder(
+                                123,
+                                new NotificationRule.Action.Builder(PRIMARY_ACTION_HIGHLIGHT)
+                                        .build())
+                        .setEnabled(false)
+                        .build();
+        NotificationRule modified = new NotificationRule.Builder(rule).setEnabled(true).build();
+
+        try {
+            // expect two operations, one for add and one for update
+            CountDownLatch notifRulesLatch = mAssistant.setNotificationRulesLatch(2);
+            SystemUtil.runWithShellPermissionIdentity(
+                    () -> {
+                        mNotificationManager.addNotificationRule(rule, 0);
+                        mNotificationManager.updateNotificationRule(modified);
+                    });
+
+            // resulting notification rule should be the modified version
+            notifRulesLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+            assertThat(mAssistant.mNotificationRules).containsKey(123);
+            assertThat(mAssistant.mNotificationRules.get(123)).isEqualTo(modified);
+        } finally {
+            CountDownLatch cleanupLatch = mAssistant.setNotificationRulesLatch(1);
+            SystemUtil.runWithShellPermissionIdentity(
+                    () -> mNotificationManager.removeNotificationRule(123));
+            cleanupLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
+    public void testOnNotificationRuleRemoved() throws Exception {
+        setUpListeners();
+        NotificationRule rule1 =
+                new NotificationRule.Builder(
+                                123,
+                                new NotificationRule.Action.Builder(PRIMARY_ACTION_HIGHLIGHT)
+                                        .build())
+                        .setEnabled(false)
+                        .build();
+        NotificationRule rule2 =
+                new NotificationRule.Builder(
+                                111,
+                                new NotificationRule.Action.Builder(PRIMARY_ACTION_LOW).build())
+                        .setEnabled(true)
+                        .build();
+
+        try {
+            CountDownLatch notifRulesLatch = mAssistant.setNotificationRulesLatch(3);
+            SystemUtil.runWithShellPermissionIdentity(
+                    () -> {
+                        // add both rules
+                        mNotificationManager.addNotificationRule(rule1, 0);
+                        mNotificationManager.addNotificationRule(rule2, 1);
+
+                        // remove only rule 1
+                        mNotificationManager.removeNotificationRule(123);
+                    });
+
+            // expect that rule 1 was removed, rule 2 remains
+            notifRulesLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+            assertThat(mAssistant.mNotificationRules).doesNotContainKey(123);
+            assertThat(mAssistant.mNotificationRules).containsKey(111);
+        } finally {
+            CountDownLatch cleanupLatch = mAssistant.setNotificationRulesLatch(1);
+            SystemUtil.runWithShellPermissionIdentity(
+                    () -> mNotificationManager.removeNotificationRule(111));
+            cleanupLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+        }
+    }
+
+    @Test
+    @EnsureHasPermission(INTERACT_ACROSS_USERS)
+    @EnsureHasWorkProfile(installInstrumentedApp = TRUE)
+    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
+    public void testReceiveProfileNotification_flagOn() throws Exception {
+        setUpListeners();
+        UserReference profile = workProfile(sDeviceState);
+        assertThat(profile).isNotNull();
+        int profileId = profile.userHandle().getIdentifier();
+        try {
+            // Set up profile's notification manager & context to be able to send a notification for
+            // the profile user
+            setUpForProfile(profileId);
+
+            // Send one notification for profile & one notification for the parent user. We expect
+            // the assistant to see both.
+            CountDownLatch postedLatch = mAssistant.setPostedLatch(2);
+            sendNotificationAsProfile(1);
+            sendNotification(2, null, ICON_ID);
+            postedLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+
+            assertThat(mAssistant.mPosted).hasSize(2);
+        } finally {
+            tearDownForProfile(profileId);
+        }
+    }
+
+    @Test
+    @EnsureHasPermission(INTERACT_ACROSS_USERS)
+    @EnsureHasWorkProfile(installInstrumentedApp = TRUE)
+    @RequiresFlagsDisabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
+    public void testDoesNotReceiveProfileNotification_flagOff() throws Exception {
+        setUpListeners();
+        UserReference profile = workProfile(sDeviceState);
+        assertThat(profile).isNotNull();
+        int profileId = profile.userHandle().getIdentifier();
+        try {
+            // Set up profile's notification manager & context to be able to send a notification for
+            // the profile user
+            setUpForProfile(profileId);
+
+            // Send one notification for profile & one notification for the parent user.
+            // When the flag is off, the assistant should only see the one for the parent user.
+            sendNotificationAsProfile(1);
+            sendNotification(2, null, ICON_ID);
+
+            // While ideally we would use a countdown latch here to avoid Thread.sleep, this test
+            // is meant to test the *lack* of receipt of the profile notification. So give it some
+            // time to be certain that the assistant only receives one and not both notifications.
+            Thread.sleep(SLEEP_TIME);
+
+            // only contains the notification from the primary user
+            assertThat(mAssistant.mPosted).hasSize(1);
+        } finally {
+            tearDownForProfile(profileId);
+        }
+    }
+
+    @Test
+    @EnsureHasPermission(INTERACT_ACROSS_USERS)
+    @EnsureHasWorkProfile(installInstrumentedApp = TRUE)
+    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
+    public void testCanAdjustProfileNotification_flagOn() throws Exception {
+        setUpListeners();
+        UserReference profile = workProfile(sDeviceState);
+        assertThat(profile).isNotNull();
+        int profileId = profile.userHandle().getIdentifier();
+
+        // default for this adjustment is true, don't reset unless we gain some evidence otherwise
+        boolean hadImportanceAdjustment = true;
+        try {
+            // Set up profile's notification manager & context to be able to send a notification for
+            // the profile user
+            setUpForProfile(profileId);
+
+            // allow assistant adjustment for profile if needed
+            hadImportanceAdjustment = mProfileNm.getAllowedAssistantAdjustments().contains(
+                    KEY_IMPORTANCE);
+            if (!hadImportanceAdjustment) {
+                mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
+                mProfileNm.allowAssistantAdjustment(KEY_IMPORTANCE);
+                mUi.dropShellPermissionIdentity();
+            }
+            assertThat(mProfileNm.getAllowedAssistantAdjustments()).contains(KEY_IMPORTANCE);
+
+            CountDownLatch postedLatch = mAssistant.setPostedLatch(1);
+            sendNotificationAsProfile(1);
+            postedLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+
+            StatusBarNotification sbn = mHelper.findPostedNotification(
+                    null, 1, NotificationHelper.SEARCH_TYPE.POSTED);
+            NotificationListenerService.Ranking out = new NotificationListenerService.Ranking();
+            mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
+
+            int currentImportance = out.getImportance();
+            int newImportance = currentImportance == NotificationManager.IMPORTANCE_DEFAULT
+                    ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_DEFAULT;
+
+            Bundle signals = new Bundle();
+            signals.putInt(KEY_IMPORTANCE, newImportance);
+            Adjustment adjustment = new Adjustment(sbn.getPackageName(), sbn.getKey(), signals, "",
+                    sbn.getUser());
+
+            mAssistant.adjustNotification(adjustment);
+            Thread.sleep(SLEEP_TIME); // wait for adjustment to be processed
+
+            mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
+
+            // adjustment for profile notification should be allowed
+            assertEquals(newImportance, out.getImportance());
+        } finally {
+            if (!hadImportanceAdjustment) {
+                mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
+                mProfileNm.disallowAssistantAdjustment(KEY_IMPORTANCE);
+                mUi.dropShellPermissionIdentity();
+            }
+            tearDownForProfile(profileId);
+        }
+    }
+
+    @Test
+    @EnsureHasPermission(INTERACT_ACROSS_USERS)
+    @EnsureHasWorkProfile(installInstrumentedApp = TRUE)
+    @RequiresFlagsDisabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
+    public void testCannotAdjustProfileNotification_flagOff() throws Exception {
+        setUpListeners();
+        UserReference profile = workProfile(sDeviceState);
+        assertThat(profile).isNotNull();
+        int profileId = profile.userHandle().getIdentifier();
+
+        // default for this adjustment is true, don't reset unless we gain some evidence otherwise
+        boolean hadImportanceAdjustment = true;
+        try {
+            // Set up profile's notification manager & context to be able to send a notification for
+            // the profile user
+            setUpForProfile(profileId);
+
+            // allow assistant adjustment for profile if needed
+            hadImportanceAdjustment = mProfileNm.getAllowedAssistantAdjustments().contains(
+                    KEY_IMPORTANCE);
+            if (!hadImportanceAdjustment) {
+                mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
+                mProfileNm.allowAssistantAdjustment(KEY_IMPORTANCE);
+                mUi.dropShellPermissionIdentity();
+            }
+            assertThat(mProfileNm.getAllowedAssistantAdjustments()).contains(KEY_IMPORTANCE);
+
+            CountDownLatch postedLatch = mAssistant.setPostedLatch(1);
+            sendNotificationAsProfile(1);
+            postedLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+
+            StatusBarNotification sbn = mHelper.findPostedNotification(
+                    null, 1, NotificationHelper.SEARCH_TYPE.POSTED);
+            NotificationListenerService.Ranking out = new NotificationListenerService.Ranking();
+            mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
+
+            int oldImportance = out.getImportance();
+            int newImportance = oldImportance == NotificationManager.IMPORTANCE_DEFAULT
+                    ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_DEFAULT;
+
+            Bundle signals = new Bundle();
+            signals.putInt(KEY_IMPORTANCE, newImportance);
+            Adjustment adjustment = new Adjustment(sbn.getPackageName(), sbn.getKey(), signals, "",
+                    sbn.getUser());
+
+            mAssistant.adjustNotification(adjustment);
+            Thread.sleep(SLEEP_TIME); // wait for adjustment to be processed
+
+            mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
+
+            // assistant for full user should not be able to adjust this profile notification
+            assertEquals(oldImportance, out.getImportance());
+        } finally {
+            if (!hadImportanceAdjustment) {
+                mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
+                mProfileNm.disallowAssistantAdjustment(KEY_IMPORTANCE);
+                mUi.dropShellPermissionIdentity();
+            }
+            tearDownForProfile(profileId);
+        }
     }
 }

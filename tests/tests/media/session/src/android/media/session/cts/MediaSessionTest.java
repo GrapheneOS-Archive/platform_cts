@@ -33,10 +33,13 @@ import static com.android.compatibility.common.util.ShellUtils.runShellCommand;
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
+import static org.junit.Assert.assertThrows;
+
 import android.Manifest;
 import android.app.PendingIntent;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
@@ -45,6 +48,7 @@ import android.media.MediaMetadata;
 import android.media.MediaSession2;
 import android.media.Rating;
 import android.media.VolumeProvider;
+import android.media.cts.ResourceReleaser;
 import android.media.cts.Utils;
 import android.media.session.MediaController;
 import android.media.session.MediaSession;
@@ -60,23 +64,33 @@ import android.os.Process;
 import android.os.SystemClock;
 import android.os.UserManager;
 import android.platform.test.annotations.AppModeFull;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.text.TextUtils;
+import android.util.Size;
 import android.view.KeyEvent;
 
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.UserType;
 import com.android.bedstead.harrier.annotations.UserTest;
+import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission;
+import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.compatibility.common.util.FrameworkSpecificTest;
+import com.android.media.mediasession.flags.Flags;
 
 import com.google.common.collect.ImmutableList;
 
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
+import org.junit.ClassRule;
 import org.junit.Ignore;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -101,6 +115,7 @@ public class MediaSessionTest {
     private static final String TEST_VALUE = "test-val";
     private static final String TEST_SESSION_EVENT = "test-session-event";
     private static final String TEST_VOLUME_CONTROL_ID = "test-volume-control-id";
+    private static final String DIFFERENT_PACKAGE_NAME = "com.different.package";
     private static final int TEST_CURRENT_VOLUME = 10;
     private static final int TEST_MAX_VOLUME = 11;
     private static final long TEST_QUEUE_ID = 12L;
@@ -109,6 +124,7 @@ public class MediaSessionTest {
     private static final boolean SUPPORTS_MULTIPLE_USERS = UserManager.supportsMultipleUsers();
 
     private AudioManager mAudioManager;
+    private MediaSessionManager mSessionManager;
     private Handler mHandler = new Handler(Looper.getMainLooper());
     private Object mWaitLock = new Object();
     private MediaControllerCallback mCallback = new MediaControllerCallback();
@@ -116,6 +132,13 @@ public class MediaSessionTest {
     private RemoteUserInfo mKeyDispatcherInfo;
     private Context mContext;
     private Optional<Integer> mCloneProfileId = Optional.empty();
+
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
+
+    @Rule public final ResourceReleaser mResourceReleaser = new ResourceReleaser();
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private Context getContext() {
         return InstrumentationRegistry.getInstrumentation().getContext();
@@ -125,6 +148,7 @@ public class MediaSessionTest {
     public void setUp() {
         mContext = getContext();
         mAudioManager = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+        mSessionManager = mContext.getSystemService(MediaSessionManager.class);
         mSession = new MediaSession(getContext(), TEST_SESSION_TAG);
         mKeyDispatcherInfo = new MediaSessionManager.RemoteUserInfo(
                 getContext().getPackageName(), Process.myPid(), Process.myUid());
@@ -146,7 +170,7 @@ public class MediaSessionTest {
         InstrumentationRegistry
             .getInstrumentation().getUiAutomation().adoptShellPermissionIdentity();
         UserManager userManager = mContext.getSystemService(UserManager.class);
-        boolean isCloneProfileEnabled = userManager.isUserTypeEnabled(USER_TYPE_PROFILE_CLONE);
+        boolean isCloneProfileEnabled = userManager.isUserTypeSupported(USER_TYPE_PROFILE_CLONE);
         InstrumentationRegistry
             .getInstrumentation().getUiAutomation().dropShellPermissionIdentity();
         Assume.assumeTrue(isCloneProfileEnabled);
@@ -208,6 +232,64 @@ public class MediaSessionTest {
                 anotherSession.release();
             }
         }
+    }
+
+    /** Tests that a session with a different package name resolves to the real package name. */
+    @Test
+    @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    public void testCreateSessionWithDifferentPackageName_resolvesToRealPackageName() {
+        Context fakeContext = new ContextWrapper(getContext()) {
+            @Override
+            public String getPackageName() {
+                return DIFFERENT_PACKAGE_NAME;
+            }
+            @Override
+            public String getOpPackageName() {
+                return DIFFERENT_PACKAGE_NAME;
+            }
+        };
+
+        MediaSession session = new MediaSession(fakeContext, TEST_SESSION_TAG);
+        try {
+            MediaController controller = session.getController();
+            assertThat(controller.getPackageName()).isEqualTo(getContext().getPackageName());
+        } finally {
+            session.release();
+        }
+    }
+
+    @Test
+    @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @RequiresFlagsEnabled(
+            com.android.media.mediasession.flags.Flags.FLAG_OVERRIDE_MEDIA_SESSION_OWNER)
+    @EnsureDoesNotHavePermission(Manifest.permission.OVERRIDE_MEDIA_SESSION_OWNER)
+    public void testMediaSessionForPackage_fails() {
+        assertThrows(
+                "Expected security exception for unauthorized calls to override owner of session",
+                SecurityException.class,
+                () ->
+                        new MediaSession(
+                                getContext(),
+                                TEST_SESSION_TAG,
+                                /* sessionInfo= */ null,
+                                DIFFERENT_PACKAGE_NAME));
+    }
+
+    @Test
+    @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @RequiresFlagsEnabled(
+            com.android.media.mediasession.flags.Flags.FLAG_OVERRIDE_MEDIA_SESSION_OWNER)
+    @EnsureHasPermission(Manifest.permission.OVERRIDE_MEDIA_SESSION_OWNER)
+    public void testMediaSessionForPackage_withPermissionPasses() {
+        MediaSession mediaSession =
+                new MediaSession(
+                        getContext(),
+                        TEST_SESSION_TAG,
+                        /* sessionInfo= */ null,
+                        DIFFERENT_PACKAGE_NAME);
+        MediaController controller = mediaSession.getController();
+
+        assertThat(controller.getPackageName()).isEqualTo(DIFFERENT_PACKAGE_NAME);
     }
 
     /** Tests MediaSession.Token created in the constructor of MediaSession. */
@@ -633,6 +715,16 @@ public class MediaSessionTest {
         }
     }
 
+    @Test
+    @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    public void testSetMediaButtonBroadcastReceiver_withNull_doesNotThrow() {
+        try {
+            mSession.setMediaButtonBroadcastReceiver(null);
+        } finally {
+            MediaButtonBroadcastReceiver.setCallback(null);
+        }
+    }
+
     /** Test public APIs of {@link VolumeProvider}. */
     @Test
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
@@ -888,6 +980,18 @@ public class MediaSessionTest {
                 anotherSession = null;
             }
         }
+    }
+
+    private void simulateVolumeKeyEvent(int keycode) {
+        long downTime = System.currentTimeMillis();
+        mSessionManager.dispatchVolumeKeyEvent(
+                new KeyEvent(downTime, downTime, KeyEvent.ACTION_DOWN, keycode, /* repeat= */ 0),
+                AudioManager.USE_DEFAULT_STREAM_TYPE,
+                false);
+        mSessionManager.dispatchVolumeKeyEvent(
+                new KeyEvent(downTime, downTime, KeyEvent.ACTION_UP, keycode, /* repeat= */ 0),
+                AudioManager.USE_DEFAULT_STREAM_TYPE,
+                false);
     }
 
     // This uses public APIs to dispatch key events, so sessions would consider this as
@@ -1213,14 +1317,94 @@ public class MediaSessionTest {
         boolean hasGcTestSessions = true;
         while (hasGcTestSessions && SystemClock.elapsedRealtime() < timeoutTimeMs) {
             List<MediaController> activeSessions =
-                    new MediaSessionManager(mContext)
-                            .getActiveSessions(new ComponentName(mContext, MediaSessionTest.class));
+                    mSessionManager.getActiveSessions(
+                            new ComponentName(mContext, MediaSessionTest.class));
             hasGcTestSessions =
                     activeSessions.stream()
                             .anyMatch(controller -> controller.getTag().startsWith("gc_test_"));
         }
 
         assertThat(hasGcTestSessions).isFalse();
+    }
+
+    @Test
+    @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @RequiresFlagsEnabled(Flags.FLAG_EXPOSE_BITMAP_SIZE_LIMIT_API)
+    public void getBitmapSizeLimit_isReasonable() {
+        Size limit = MediaSession.getBitmapSizeLimit(mContext);
+        assertThat(limit.getWidth()).isGreaterThan(0);
+        assertThat(limit.getWidth()).isAtMost(4096);
+        assertThat(limit.getHeight()).isGreaterThan(0);
+        assertThat(limit.getHeight()).isAtMost(4096);
+    }
+
+    @Test
+    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
+    public void volumeAdjustmentKeyPress_reachesRemoteMediaSession() throws Exception {
+        int volume = 10;
+        int maxVolume = 20;
+        CountDownLatch mediaSessionReadyLatch = new CountDownLatch(1);
+        MediaSessionManager.OnActiveSessionsChangedListener activeSessionsChangedListener =
+                controllers -> {
+                    for (MediaController controller : controllers) {
+                        if (controller.getTag().equals(TEST_SESSION_TAG)) {
+                            mediaSessionReadyLatch.countDown();
+                            return;
+                        }
+                    }
+                };
+        // This listener confirms the system has registered the session before we dispatch volume
+        // adjustment events. This way we avoid a race condition where the system hasn't yet
+        // registered the session and the dispatched volume adjustment events would not get to our
+        // volume provider.
+        mSessionManager.addOnActiveSessionsChangedListener(
+                activeSessionsChangedListener, /* notificationListener= */ null, mHandler);
+        mResourceReleaser.add(
+                () ->
+                        mSessionManager.removeOnActiveSessionsChangedListener(
+                                activeSessionsChangedListener));
+        CountDownLatch volumeAdjustedLatch = new CountDownLatch(1);
+        VolumeProvider volumeProvider =
+                new VolumeProvider(
+                        VolumeProvider.VOLUME_CONTROL_RELATIVE,
+                        maxVolume,
+                        volume,
+                        /* volumeControlId= */ null) {
+                    @Override
+                    public void onAdjustVolume(int direction) {
+                        super.onAdjustVolume(direction);
+                        setCurrentVolume(getCurrentVolume() + direction);
+                        volumeAdjustedLatch.countDown();
+                    }
+
+                    @Override
+                    public void onSetVolumeTo(int volume) {
+                        super.onSetVolumeTo(volume);
+                        setCurrentVolume(volume);
+                        volumeAdjustedLatch.countDown();
+                    }
+                };
+        mSession.setPlaybackToRemote(volumeProvider);
+        int originalVolume = volumeProvider.getCurrentVolume();
+        // Necessary to get to the top of the priority stack.
+        PlaybackState playbackState =
+                new PlaybackState.Builder()
+                        .setState(
+                                PlaybackState.STATE_PLAYING,
+                                /* position= */ 0L,
+                                /* playbackSpeed= */ 0.0f)
+                        .build();
+        mSession.setPlaybackState(playbackState);
+        // Necessary for us to get the volume adjustment event.
+        mSession.setCallback(new MediaSession.Callback() {}, mHandler);
+        mSession.setActive(true);
+        assertThat(mediaSessionReadyLatch.await(TIME_OUT_MS, TimeUnit.MILLISECONDS)).isTrue();
+
+        simulateVolumeKeyEvent(KeyEvent.KEYCODE_VOLUME_DOWN);
+
+        assertThat(volumeAdjustedLatch.await(TIME_OUT_MS, TimeUnit.MILLISECONDS)).isTrue();
+        assertThat(originalVolume).isEqualTo(volume);
+        assertThat(volumeProvider.getCurrentVolume()).isEqualTo(volume - 1);
     }
 
     /**

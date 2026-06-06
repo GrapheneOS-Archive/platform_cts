@@ -22,7 +22,6 @@ import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.os.RemoteException;
-import android.platform.test.annotations.AppModeNonSdkSandbox;
 import android.telephony.CellIdentity;
 import android.telephony.CellInfo;
 import android.telephony.CellLocation;
@@ -48,7 +47,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
-@AppModeNonSdkSandbox(reason = "SDK sandboxes do not have location access permissions")
 public class TelephonyLocationTests {
     private static final String LOCATION_ACCESS_APP_CURRENT_PACKAGE =
             CtsLocationAccessService.class.getPackage().getName();
@@ -64,7 +62,9 @@ public class TelephonyLocationTests {
     public void setUp() {
         Context context = InstrumentationRegistry.getContext();
         PackageManager pm = context.getPackageManager();
-        assumeTrue(pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY));
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY",
+                pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY));
         try {
             context.getSystemService(TelephonyManager.class)
                     .getHalVersion(TelephonyManager.HAL_SERVICE_RADIO);

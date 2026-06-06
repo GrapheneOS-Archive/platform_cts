@@ -16,30 +16,35 @@
 
 package android.bluetooth.cts
 
+import android.bluetooth.test_utils.TestUtil.hasBluetooth
 import android.os.BluetoothServiceManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlin.test.assertFailsWith
 import libcore.util.SneakyThrow
-import org.junit.Assert.assertThrows
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.Mockito.mock
+import org.mockito.kotlin.mock
 
 @SmallTest
 @RunWith(AndroidJUnit4::class)
 class BluetoothServiceManagerTest {
+
+    private val context = InstrumentationRegistry.getInstrumentation().context
+
     @Test
     fun fakeCoverage() {
-        assumeTrue(TestUtils.hasBluetooth())
+        assumeTrue(context.hasBluetooth())
 
-        val serviceManager = mock(BluetoothServiceManager::class.java)
-        serviceManager.getBluetoothManagerServiceRegisterer()
+        val serviceManager = mock<BluetoothServiceManager>()
+        serviceManager.bluetoothManagerServiceRegisterer
     }
 
     @Test
     fun sneakyThrow() {
-        assertThrows(IllegalArgumentException::class.java) {
+        assertFailsWith<IllegalArgumentException> {
             SneakyThrow.sneakyThrow(IllegalArgumentException())
         }
     }

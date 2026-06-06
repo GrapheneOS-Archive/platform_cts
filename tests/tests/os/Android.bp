@@ -40,6 +40,8 @@ java_defaults {
         "device-time-shell-utils",
         "flag-junit",
         "ravenwood-junit",
+        "android.app.privatecompute.flags-aconfig-java",
+        "android.location.flags-aconfig-java",
         "android.os.flags-aconfig-java",
         "android.crashrecovery.flags-aconfig-java",
         "android.permission.flags-aconfig-java",
@@ -48,6 +50,8 @@ java_defaults {
         "cts_backported_fixes",
         "cts_backported_fixes_support",
         "power_flags_lib",
+        "libcore-aconfig-flags-lib",
+        "mediapc-auto-constants",
     ],
     libs: [
         "android.test.runner.stubs.test",
@@ -79,6 +83,7 @@ android_test {
         "src/android/os/cts/ISecondary.aidl",
         "src/android/os/cts/ISharedMemoryService.aidl",
         "src/android/os/cts/IParcelExceptionService.aidl",
+        "//frameworks/base:supplemental_security_patches_xsd",
     ],
     // Set its own test config to prevent sharing with cts-platform-version-check
     test_config: "CtsOsTestCases.xml",
@@ -94,6 +99,53 @@ android_test {
     aaptflags: ["-0 .policy"],
     min_sdk_version: "29",
     per_testcase_directory: true,
+    static_libs: [
+        "guava-android-testlib",
+    ],
+}
+
+android_test {
+    name: "CtsPowerManagerPccTestCases",
+    team: "trendy_team_framework_bpm",
+    defaults: [
+        "cts_defaults",
+    ],
+    // Explicitly compile ONLY the PowerManager tests
+    srcs: [
+        "src/android/os/cts/PowerManagerTest.java",
+    ],
+    test_config: "AndroidTest-pcc.xml",
+    manifest: "AndroidManifest-pcc.xml",
+
+    test_suites: [
+        "cts",
+        "general-tests",
+        "sts",
+        "mts-documentsui",
+        "mcts-documentsui",
+    ],
+    sdk_version: "test_current",
+    // Do not compress minijail policy files.
+    aaptflags: ["-0 .policy"],
+    min_sdk_version: "29",
+    per_testcase_directory: true,
+    static_libs: [
+        "androidx.test.ext.junit",
+        "androidx.test.rules",
+        "androidx.test.uiautomator_uiautomator",
+        "compatibility-device-util-axt",
+        "ctstestrunner-axt",
+        "junit",
+        "guava-android-testlib",
+        "flag-junit",
+        "power_flags_lib",
+        "android.os.flags-aconfig-java",
+        "android.sdk.flags-aconfig-java",
+    ],
+    libs: [
+        "android.test.runner.stubs",
+        "android.test.base.stubs",
+    ],
 }
 
 android_ravenwood_test {
@@ -111,6 +163,7 @@ android_ravenwood_test {
         "src/android/os/cts/BinderTest.java",
         "src/android/os/cts/BuildTest.java",
         "src/android/os/cts/BundleTest.java",
+        "src/android/os/cts/CountDownTimerTest.java",
         "src/android/os/cts/DeadObjectExceptionTest.java",
         "src/android/os/cts/EnvironmentTest.java",
         "src/android/os/cts/HandlerTest.java",
@@ -136,10 +189,12 @@ android_ravenwood_test {
         "src/android/os/cts/UserHandleTest.java",
     ],
     auto_gen_config: true,
-    team: "trendy_team_ravenwood",
     ravenizer: {
         strip_mockito: true,
     },
+    static_libs: [
+        "guava-android-testlib",
+    ],
 }
 
 test_module_config {
@@ -215,7 +270,6 @@ test_module_config {
         "android.os.cts.FileObserverTest#testConstructor",
         "android.os.storage.cts.StorageManagerTest#testAttemptMountNonObb",
         // TODO(b/265922604)
-        "android.os.cts.VibratorTest",
         "android.os.cts.DebugTest#testStartMethodTracingDefaultExternalStorage",
         // TODO(b/213570804)
         "android.os.cts.AutoRevokeTest#testInstallGrants_notRevokedImmediately",

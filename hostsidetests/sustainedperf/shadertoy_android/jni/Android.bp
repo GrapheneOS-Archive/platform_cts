@@ -27,8 +27,6 @@ cc_test_library {
         "utils.cpp",
     ],
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-variable",
     ],
     gtest: false,

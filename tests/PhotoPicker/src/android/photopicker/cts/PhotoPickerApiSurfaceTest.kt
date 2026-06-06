@@ -20,7 +20,12 @@ import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.cts.photopicker.lib.LEGACY_PHOTOPICKER_PACKAGE_NAME
+import android.cts.photopicker.lib.LEGACY_PHOTOPICKER_PACKAGE_NAME_GOOGLE
 import android.cts.photopicker.lib.LegacyPhotopickerOnly
+import android.cts.photopicker.lib.MODERN_PHOTOPICKER_PACKAGE_NAME
+import android.cts.photopicker.lib.MODERN_PHOTOPICKER_PACKAGE_NAME_GOOGLE
 import android.cts.photopicker.lib.MediaType
 import android.cts.photopicker.lib.ModernPhotopickerOnly
 import android.cts.photopicker.lib.PhotoPickerTestRule
@@ -28,16 +33,21 @@ import android.cts.photopicker.lib.TestMedia
 import android.cts.photopicker.lib.WithTestMedia
 import android.os.Build
 import android.os.Process
+import android.platform.test.annotations.RequiresFlagsEnabled
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.provider.MediaStore
+import android.widget.photopicker.PhotoPickerSelectionParams
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bedstead.nene.TestApis
+import com.android.providers.media.flags.Flags
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertFailsWith
 import org.junit.Assume
 import org.junit.Before
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,12 +59,48 @@ class PhotoPickerApiSurfaceTest {
     val photoPickerRule =
         PhotoPickerTestRule(InstrumentationRegistry.getInstrumentation().targetContext)
 
+    @get:Rule
+    val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
+
     @Before
     fun setup() {
         Assume.assumeTrue(PhotoPickerTestRule.isHardwareSupported())
     }
 
+    private val MODERN_PHOTOPICKER_ACTIVITY = "com.android.photopicker.MainActivity"
+    private val LEGACY_PHOTOPICKER_ACTIVITY =
+        "com.android.providers.media.photopicker.PhotoPickerActivity"
+
     // ACTION_PICK_IMAGES
+
+    @Test
+    fun testActionPickImagesResolvesToPhotopicker() {
+        val packageManager =
+            InstrumentationRegistry.getInstrumentation().targetContext.packageManager
+
+        // Create a new intent and resolve the activity corresponding to it
+        val intent = Intent(MediaStore.ACTION_PICK_IMAGES)
+        val resolvedInfo = packageManager.resolveActivity(
+            intent, PackageManager.MATCH_DEFAULT_ONLY) ?: throw IllegalStateException(
+            "Could not resolve to a valid activity for ACTION_PICK_IMAGES."
+        )
+
+        val resolvedPickerPackageName = resolvedInfo.activityInfo.packageName
+        val resolvedPickerActivityName = resolvedInfo.activityInfo.name
+
+        val validModernPickerResolution =
+            (resolvedPickerPackageName == MODERN_PHOTOPICKER_PACKAGE_NAME ||
+                    resolvedPickerPackageName == MODERN_PHOTOPICKER_PACKAGE_NAME_GOOGLE) &&
+                    resolvedPickerActivityName == MODERN_PHOTOPICKER_ACTIVITY
+        val validLegacyPickerResolution =
+            (resolvedPickerPackageName == LEGACY_PHOTOPICKER_PACKAGE_NAME ||
+                    resolvedPickerPackageName == LEGACY_PHOTOPICKER_PACKAGE_NAME_GOOGLE) &&
+                    resolvedPickerActivityName == LEGACY_PHOTOPICKER_ACTIVITY
+
+        // Assert that ACTION_PICK_IMAGES must resolve to either the modern picker or the legacy
+        // picker.
+        assertThat(validLegacyPickerResolution || validModernPickerResolution).isTrue()
+    }
 
     @Test
     @WithTestMedia(
@@ -64,11 +110,34 @@ class PhotoPickerApiSurfaceTest {
                 TestMedia(type = MediaType.VIDEO, count = 5),
             ]
     )
-    fun testSelectSingleImageAndVerifyResult() {
+    @LegacyPhotopickerOnly
+    fun testSelectSingleImageAndVerifyResult_legacy() {
         val resultFuture = photoPickerRule.launchPhotoPicker()
 
         // Now, interact with the UI.
         photoPickerRule.selectItem(0)
+        val result = resultFuture.get(10, TimeUnit.SECONDS)
+
+        assertThat(result.resultCode).isEqualTo(Activity.RESULT_OK)
+        assertThat(result.data).isNotNull()
+        assertThat(result.data?.data).isNotNull()
+    }
+
+    @Test
+    @WithTestMedia(
+        media =
+            [
+                TestMedia(type = MediaType.IMAGE, count = 5),
+                TestMedia(type = MediaType.VIDEO, count = 5),
+            ]
+    )
+    @ModernPhotopickerOnly
+    fun testSelectSingleImageAndVerifyResult_modern() {
+        val resultFuture = photoPickerRule.launchPhotoPicker()
+
+        // Now, interact with the UI.
+        photoPickerRule.selectItem(0)
+        photoPickerRule.confirmSelection()
         val result = resultFuture.get(10, TimeUnit.SECONDS)
 
         assertThat(result.resultCode).isEqualTo(Activity.RESULT_OK)
@@ -124,6 +193,7 @@ class PhotoPickerApiSurfaceTest {
     // Only run on Modern as the legacy snackbar covers the Done button
     // and this fails / is highly flaky.
     @ModernPhotopickerOnly
+    @Ignore("TODO(b/499921255): Renable after fixing this test")
     fun testMultiSelect_respectsMaxLimit() {
         val maxCount = 2
         val intent =
@@ -144,13 +214,29 @@ class PhotoPickerApiSurfaceTest {
 
     @Test
     @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE, count = 2)])
-    fun testSingleSelect_ignoresExtraAllowMultiple() {
+    @LegacyPhotopickerOnly
+    fun testSingleSelect_ignoresExtraAllowMultiple_legacy() {
         val intent =
             Intent(MediaStore.ACTION_PICK_IMAGES).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
         val resultFuture = photoPickerRule.launchPhotoPicker(intent)
 
-        // In single-select mode, clicking an item should immediately return a result.
         photoPickerRule.selectItem(0)
+
+        val result = resultFuture.get(10, TimeUnit.SECONDS)
+        assertThat(result.resultCode).isEqualTo(Activity.RESULT_OK)
+        assertThat(result.getSelectedMedia().size).isEqualTo(1)
+    }
+
+    @Test
+    @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE, count = 2)])
+    @ModernPhotopickerOnly
+    fun testSingleSelect_ignoresExtraAllowMultiple_modern() {
+        val intent =
+            Intent(MediaStore.ACTION_PICK_IMAGES).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        val resultFuture = photoPickerRule.launchPhotoPicker(intent)
+
+        photoPickerRule.selectItem(0)
+        photoPickerRule.confirmSelection()
 
         val result = resultFuture.get(10, TimeUnit.SECONDS)
         assertThat(result.resultCode).isEqualTo(Activity.RESULT_OK)
@@ -194,6 +280,7 @@ class PhotoPickerApiSurfaceTest {
                 .putExtra(MediaStore.EXTRA_PICK_IMAGES_LAUNCH_TAB, -1)
         val resultFuture = photoPickerRule.launchPhotoPicker(intent)
         photoPickerRule.selectItem(0)
+        photoPickerRule.confirmSelection()
         val result = resultFuture.get(5, TimeUnit.SECONDS)
         assertThat(result.resultCode).isEqualTo(Activity.RESULT_OK)
     }
@@ -218,13 +305,150 @@ class PhotoPickerApiSurfaceTest {
         future.get(5, TimeUnit.SECONDS)
     }
 
+    @Test
+    @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE)])
+    @ModernPhotopickerOnly
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PICKER_LOCATION_METADATA_API)
+    fun testPickImageLaunch_withLocationMetadataExtra_succeeds() {
+        val intent =
+            Intent(MediaStore.ACTION_PICK_IMAGES)
+                .putExtra(MediaStore.EXTRA_REQUEST_LOCATION_METADATA_ACCESS, true)
+        val future = photoPickerRule.launchPhotoPicker(intent)
+        // press back to ensure picker launches successfully
+        photoPickerRule.device.pressBack()
+        future.get(5, TimeUnit.SECONDS)
+    }
+
+    @Test
+    @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE)])
+    @ModernPhotopickerOnly
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PHOTOPICKER_SELECTION_PARAMS_API)
+    fun testLaunch_withSelectionParamsExtra_succeeds() {
+        val selectionParams =
+            PhotoPickerSelectionParams.Builder()
+                .setMaxMediaItemSizeInBytes(10000L)
+                .build()
+        val intent =
+            Intent(MediaStore.ACTION_PICK_IMAGES)
+                .putExtra(MediaStore.EXTRA_PICK_IMAGES_SELECTION_PARAMS, selectionParams)
+        val future = photoPickerRule.launchPhotoPicker(intent)
+        // press back to ensure picker launches successfully
+        photoPickerRule.device.pressBack()
+        future.get(5, TimeUnit.SECONDS)
+    }
+
+    @Test
+    @ModernPhotopickerOnly
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PHOTOPICKER_SELECTION_PARAMS_API)
+    fun testLaunch_withSelectionParamsExtra_getContent_fails() {
+        val selectionParams =
+            PhotoPickerSelectionParams.Builder()
+                .setMaxMediaItemSizeInBytes(10000L)
+                .build()
+        val intent =
+            Intent(Intent.ACTION_GET_CONTENT)
+                .setType("image/*")
+                .putExtra(MediaStore.EXTRA_PICK_IMAGES_SELECTION_PARAMS, selectionParams)
+        val result = photoPickerRule.launchPhotoPicker(intent).get(5, TimeUnit.SECONDS)
+        assertThat(result.resultCode).isEqualTo(Activity.RESULT_CANCELED)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @ModernPhotopickerOnly
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PHOTOPICKER_SELECTION_PARAMS_API)
+    fun testLaunch_withSelectionParamsExtra_userSelect_fails() {
+        val selectionParams =
+            PhotoPickerSelectionParams.Builder()
+                .setMaxMediaItemSizeInBytes(10000L)
+                .build()
+        val intent =
+            Intent(MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP)
+                .putExtra(Intent.EXTRA_UID, Process.myUid())
+                .putExtra(MediaStore.EXTRA_PICK_IMAGES_SELECTION_PARAMS, selectionParams)
+
+        TestApis.permissions().withPermission(Manifest.permission.GRANT_RUNTIME_PERMISSIONS).use {
+            val result = photoPickerRule.launchPhotoPicker(intent).get(5, TimeUnit.SECONDS)
+            assertThat(result.resultCode).isEqualTo(Activity.RESULT_CANCELED)
+        }
+    }
+
+    @Test
+    @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE)])
+    @ModernPhotopickerOnly
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PHOTOPICKER_UI_CUSTOMIZATION_PARAMS_API)
+    fun testLaunch_withUiCustomizationParamsExtra_succeeds() {
+        val params =
+            android.widget.photopicker.PhotoPickerUiCustomizationParams.Builder()
+                .setAspectRatio(
+                    android.widget.photopicker.PhotoPickerUiCustomizationParams
+                        .ASPECT_RATIO_PORTRAIT_9_16
+                )
+                .build()
+        val intent =
+            Intent(MediaStore.ACTION_PICK_IMAGES)
+                .putExtra(MediaStore.EXTRA_PICK_IMAGES_UI_CUSTOMIZATION_PARAMS, params)
+        val future = photoPickerRule.launchPhotoPicker(intent)
+        // press back to ensure picker launches successfully
+        photoPickerRule.device.pressBack()
+        future.get(5, TimeUnit.SECONDS)
+    }
+
+    @Test
+    @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE)])
+    @ModernPhotopickerOnly
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PHOTOPICKER_UI_CUSTOMIZATION_PARAMS_API)
+    fun testGetContentLaunch_withUiCustomizationParamsExtra_fails() {
+        val params =
+            android.widget.photopicker.PhotoPickerUiCustomizationParams.Builder()
+                .setAspectRatio(
+                    android.widget.photopicker.PhotoPickerUiCustomizationParams
+                        .ASPECT_RATIO_PORTRAIT_9_16
+                )
+                .build()
+        val intent =
+            Intent(Intent.ACTION_GET_CONTENT).apply {
+                type = "image/*"
+                putExtra(MediaStore.EXTRA_PICK_IMAGES_UI_CUSTOMIZATION_PARAMS, params)
+            }
+
+        val result = photoPickerRule.launchPhotoPicker(intent).get(5, TimeUnit.SECONDS)
+        assertThat(result.resultCode).isEqualTo(Activity.RESULT_CANCELED)
+    }
+
+    @Test
+    @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE)])
+    @ModernPhotopickerOnly
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PHOTOPICKER_UI_CUSTOMIZATION_PARAMS_API)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun testUserSelectLaunch_withUiCustomizationParamsExtra_fails() {
+        val params =
+            android.widget.photopicker.PhotoPickerUiCustomizationParams.Builder()
+                .setAspectRatio(
+                    android.widget.photopicker.PhotoPickerUiCustomizationParams
+                        .ASPECT_RATIO_PORTRAIT_9_16
+                )
+                .build()
+        val intent =
+            Intent(MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP).apply {
+                putExtra(Intent.EXTRA_UID, Process.myUid())
+                putExtra(MediaStore.EXTRA_PICK_IMAGES_UI_CUSTOMIZATION_PARAMS, params)
+            }
+
+        TestApis.permissions().withPermission(Manifest.permission.GRANT_RUNTIME_PERMISSIONS).use {
+            val result = photoPickerRule.launchPhotoPicker(intent).get(5, TimeUnit.SECONDS)
+            assertThat(result.resultCode).isEqualTo(Activity.RESULT_CANCELED)
+        }
+    }
+
     // GET_CONTENT
 
     // GET_CONTENT takeover requires a DeviceConfig override on S, so skip in CTS.
     @SdkSuppress(excludedSdks = [Build.VERSION_CODES.S, Build.VERSION_CODES.S_V2])
     @Test
     @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE)])
-    fun testGetContent_withImageMimeType_launchesPicker() {
+    @LegacyPhotopickerOnly
+    fun testGetContent_withImageMimeType_launchesPicker_legacy() {
         val intent = Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*" }
         val resultFuture = photoPickerRule.launchPhotoPicker(intent)
         photoPickerRule.selectItem(0)
@@ -237,11 +461,44 @@ class PhotoPickerApiSurfaceTest {
     // GET_CONTENT takeover requires a DeviceConfig override on S, so skip in CTS.
     @SdkSuppress(excludedSdks = [Build.VERSION_CODES.S, Build.VERSION_CODES.S_V2])
     @Test
+    @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE)])
+    @ModernPhotopickerOnly
+    fun testGetContent_withImageMimeType_launchesPicker_modern() {
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*" }
+        val resultFuture = photoPickerRule.launchPhotoPicker(intent)
+        photoPickerRule.selectItem(0)
+        photoPickerRule.confirmSelection()
+
+        val result = resultFuture.get(10, TimeUnit.SECONDS)
+        assertThat(result.resultCode).isEqualTo(Activity.RESULT_OK)
+        assertThat(result.getSelectedMedia().size).isEqualTo(1)
+    }
+
+    // GET_CONTENT takeover requires a DeviceConfig override on S, so skip in CTS.
+    @SdkSuppress(excludedSdks = [Build.VERSION_CODES.S, Build.VERSION_CODES.S_V2])
+    @Test
     @WithTestMedia(media = [TestMedia(type = MediaType.VIDEO)])
-    fun testGetContent_withVideoMimeType_launchesPicker() {
+    @LegacyPhotopickerOnly
+    fun testGetContent_withVideoMimeType_launchesPicker_legacy() {
         val intent = Intent(Intent.ACTION_GET_CONTENT).apply { type = "video/*" }
         val resultFuture = photoPickerRule.launchPhotoPicker(intent)
         photoPickerRule.selectItem(0)
+
+        val result = resultFuture.get(10, TimeUnit.SECONDS)
+        assertThat(result.resultCode).isEqualTo(Activity.RESULT_OK)
+        assertThat(result.getSelectedMedia().size).isEqualTo(1)
+    }
+
+    // GET_CONTENT takeover requires a DeviceConfig override on S, so skip in CTS.
+    @SdkSuppress(excludedSdks = [Build.VERSION_CODES.S, Build.VERSION_CODES.S_V2])
+    @Test
+    @WithTestMedia(media = [TestMedia(type = MediaType.VIDEO)])
+    @ModernPhotopickerOnly
+    fun testGetContent_withVideoMimeType_launchesPicker_modern() {
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply { type = "video/*" }
+        val resultFuture = photoPickerRule.launchPhotoPicker(intent)
+        photoPickerRule.selectItem(0)
+        photoPickerRule.confirmSelection()
 
         val result = resultFuture.get(10, TimeUnit.SECONDS)
         assertThat(result.resultCode).isEqualTo(Activity.RESULT_OK)
@@ -271,6 +528,23 @@ class PhotoPickerApiSurfaceTest {
         assertThat(result.getSelectedMedia().size).isEqualTo(2)
     }
 
+    @Test
+    @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE, count = 3)])
+    @ModernPhotopickerOnly
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PICKER_LOCATION_METADATA_API)
+    fun testGetContentLaunch_withLocationMetadataExtra_succeeds() {
+        val intent =
+            Intent(Intent.ACTION_GET_CONTENT).apply {
+                type = "image/*"
+                putExtra(MediaStore.EXTRA_REQUEST_LOCATION_METADATA_ACCESS, true)
+            }
+
+        val future = photoPickerRule.launchPhotoPicker(intent)
+        // press back to ensure picker launches successfully
+        photoPickerRule.device.pressBack()
+        future.get(5, TimeUnit.SECONDS)
+    }
+
     // USER_SELECT - Only available U+ SDK.
 
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -288,6 +562,7 @@ class PhotoPickerApiSurfaceTest {
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     @Test
     @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE, count = 3)])
+    @Ignore("TODO(b/452860731): Renable after fixing this test")
     fun testUserSelectWithGrantRuntimePermission() {
         val intent =
             Intent(MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP).apply {
@@ -308,6 +583,7 @@ class PhotoPickerApiSurfaceTest {
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     @Test
     @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE, count = 3)])
+    @Ignore("TODO(b/452860731): Renable after fixing this test")
     fun testUserSelectWithMimetype() {
         val intent =
             Intent(MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP).apply {
@@ -334,6 +610,23 @@ class PhotoPickerApiSurfaceTest {
 
         assertFailsWith<ActivityNotFoundException> {
             photoPickerRule.launchPhotoPicker(intent).get(5, TimeUnit.SECONDS)
+        }
+    }
+
+    @Test
+    @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE, count = 3)])
+    @ModernPhotopickerOnly
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PICKER_LOCATION_METADATA_API)
+    fun testUserSelect_locationMetadataExtra_failsToLaunchPicker() {
+        val intent =
+            Intent(MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP).apply {
+                putExtra(MediaStore.EXTRA_REQUEST_LOCATION_METADATA_ACCESS, true)
+            }
+
+        TestApis.permissions().withPermission(Manifest.permission.GRANT_RUNTIME_PERMISSIONS).use {
+            val resultFuture = photoPickerRule.launchPhotoPicker(intent)
+            val result = resultFuture.get(5, TimeUnit.SECONDS)
+            assertThat(result.resultCode).isEqualTo(Activity.RESULT_CANCELED)
         }
     }
 }

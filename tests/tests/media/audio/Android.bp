@@ -59,14 +59,31 @@ cc_test_library {
     ],
     stl: "libc++_static",
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-deprecated-declarations",
     ],
     gtest: false,
     // this test suite will run on sdk 29 as part of MTS, make sure it's compatible
     // (revisit if/when we add features to this library that require newer sdk.
     sdk_version: "29",
+}
+
+cc_test_library {
+    name: "libaudiocts_aaudio_jni",
+    srcs: [
+        "jni/audio-offload-native.cpp",
+    ],
+    shared_libs: [
+        "libaaudio",
+        "libandroid",
+        "liblog",
+        "libnativehelper_compat_libc++",
+    ],
+    sdk_version: "current",
+    stl: "libc++_static",
+    cflags: [
+        "-Wthread-safety",
+        "-Wno-deprecated-declarations",
+    ],
 }
 
 android_test {
@@ -78,6 +95,7 @@ android_test {
         "android.media.audio-aconfig-java",
         "com.android.media.audio-aconfig-java",
         "com.android.media.audioserver-aconfig-java",
+        "com_android_systemui_shared_flags_lib",
         "CtsVirtualDeviceCommonLib",
         "androidx.test.ext.junit",
         "compatibility-device-util-axt",
@@ -93,9 +111,11 @@ android_test {
         "platform-test-annotations",
         "testng",
         "bedstead",
+        "kotlinx-coroutines-android",
     ],
     jni_libs: [
         "libaudiocts_jni",
+        "libaudiocts_aaudio_jni",
     ],
     resource_dirs: ["res"],
     srcs: [
@@ -117,6 +137,9 @@ android_test {
     ],
     target_sdk_version: "31",
     min_sdk_version: "31",
+    lint: {
+        baseline_filename: "lint-baseline.xml",
+    },
 }
 
 test_module_config {

@@ -52,7 +52,7 @@ class AutoframingTest(its_base_test.ItsBaseTest):
         faces_cropped, opencv_faces, img, img_name)
 
   def get_image_data(self, cap, props, faces):
-    img = image_processing_utils.convert_capture_to_rgb_image(
+    img = image_processing_utils.convert_capture_to_rgb_uint8_image(
         cap, props=props)
     img_name = os.path.join(self.log_path, _NAME) + '.jpg'
 

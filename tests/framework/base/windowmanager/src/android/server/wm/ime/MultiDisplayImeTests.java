@@ -22,7 +22,6 @@ import static android.server.wm.InputMethodVisibilityVerifier.expectImeVisible;
 import static android.server.wm.MockImeHelper.createManagedMockImeSession;
 import static android.server.wm.UiDeviceUtils.pressBackButton;
 import static android.server.wm.WindowManagerState.STATE_RESUMED;
-import static android.view.Display.DEFAULT_DISPLAY;
 import static android.view.WindowManager.DISPLAY_IME_POLICY_FALLBACK_DISPLAY;
 import static android.view.WindowManager.DISPLAY_IME_POLICY_HIDE;
 import static android.view.WindowManager.DISPLAY_IME_POLICY_LOCAL;
@@ -43,6 +42,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
@@ -78,7 +78,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.android.compatibility.common.util.ApiTest;
-import com.android.compatibility.common.util.PollingCheck;
 import com.android.cts.input.UinputTouchScreen;
 import com.android.cts.mockime.ImeCommand;
 import com.android.cts.mockime.ImeEventStream;
@@ -104,7 +103,8 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static final long NOT_EXPECT_TIMEOUT = TimeUnit.SECONDS.toMillis(2);
-    private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(5);
+    private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(10) * HW_TIMEOUT_MULTIPLIER;
+    private static final long PENDING_REQUESTS_TIMEOUT = TimeUnit.SECONDS.toMillis(3);
 
     @Before
     @Override
@@ -113,16 +113,6 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
 
         assumeTrue(supportsMultiDisplay());
         assumeTrue(MSG_NO_MOCK_IME, supportsInstallableIme());
-    }
-
-    // TODO(b/383228193): Remove this method once fallbackDisplayForSecondaryUserOnSecondaryDisplay
-    //     flag is promoted.
-    @Override
-    protected int getMainDisplayId() {
-        if (!android.view.inputmethod.Flags.fallbackDisplayForSecondaryUserOnSecondaryDisplay()) {
-            return DEFAULT_DISPLAY;
-        }
-        return super.getMainDisplayId();
     }
 
     @Test
@@ -146,7 +136,7 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
             assertWithMessage("Window geometry should become stable")
                     .that(
                             CtsWindowInfoUtils.waitForStableWindowGeometry(
-                                    Duration.ofSeconds(HW_TIMEOUT_MULTIPLIER * TIMEOUT)))
+                                    Duration.ofMillis(TIMEOUT)))
                     .isTrue();
             assertWithMessage("Activity1 window should be visible")
                     .that(
@@ -173,7 +163,7 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
             assertWithMessage("Window geometry should become stable")
                     .that(
                             CtsWindowInfoUtils.waitForStableWindowGeometry(
-                                    Duration.ofSeconds(HW_TIMEOUT_MULTIPLIER * TIMEOUT)))
+                                    Duration.ofMillis(TIMEOUT)))
                     .isTrue();
             assertWithMessage("Activity2 window should be visible")
                     .that(
@@ -213,7 +203,7 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
             assertWithMessage("Window geometry should become stable")
                     .that(
                             CtsWindowInfoUtils.waitForStableWindowGeometry(
-                                    Duration.ofSeconds(HW_TIMEOUT_MULTIPLIER * TIMEOUT)))
+                                    Duration.ofMillis(TIMEOUT)))
                     .isTrue();
             assertWithMessage("Activity window should be visible")
                     .that(
@@ -228,8 +218,11 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
             activitySession.runOnMainSyncAndWait(activity::showSoftInput);
 
             expectImeVisible(TIMEOUT);
-            PollingCheck.waitFor(() -> !imeSession.hasPendingImeVisibilityRequests(),
-                    "No pending requests should remain after the IME is visible");
+            try {
+                imeSession.waitUntilNoPendingRequests(PENDING_REQUESTS_TIMEOUT);
+            } catch (Exception e) {
+                fail("No pending requests should remain after the IME is visible" + e);
+            }
         }
     }
 
@@ -249,7 +242,7 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
             assertWithMessage("Window geometry should become stable")
                     .that(
                             CtsWindowInfoUtils.waitForStableWindowGeometry(
-                                    Duration.ofSeconds(HW_TIMEOUT_MULTIPLIER * TIMEOUT)))
+                                    Duration.ofMillis(TIMEOUT)))
                     .isTrue();
             assertWithMessage("Activity window should be visible")
                     .that(
@@ -306,7 +299,7 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
                 assertWithMessage("Window geometry should become stable")
                         .that(
                                 CtsWindowInfoUtils.waitForStableWindowGeometry(
-                                        Duration.ofSeconds(HW_TIMEOUT_MULTIPLIER * TIMEOUT)))
+                                        Duration.ofMillis(TIMEOUT)))
                         .isTrue();
                 assertWithMessage("Activity1 window should be visible")
                         .that(
@@ -318,7 +311,7 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
                 assertWithMessage("Window geometry should become stable")
                         .that(
                                 CtsWindowInfoUtils.waitForStableWindowGeometry(
-                                        Duration.ofSeconds(HW_TIMEOUT_MULTIPLIER * TIMEOUT)))
+                                        Duration.ofMillis(TIMEOUT)))
                         .isTrue();
                 assertWithMessage("Activity2 window should be visible")
                         .that(
@@ -393,7 +386,7 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
             assertWithMessage("Window geometry should become stable")
                     .that(
                             CtsWindowInfoUtils.waitForStableWindowGeometry(
-                                    Duration.ofSeconds(HW_TIMEOUT_MULTIPLIER * TIMEOUT)))
+                                    Duration.ofMillis(TIMEOUT)))
                     .isTrue();
             assertWithMessage("Activity window should be visible")
                     .that(
@@ -451,7 +444,7 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
             assertWithMessage("Window geometry should become stable")
                     .that(
                             CtsWindowInfoUtils.waitForStableWindowGeometry(
-                                    Duration.ofSeconds(HW_TIMEOUT_MULTIPLIER * TIMEOUT)))
+                                    Duration.ofMillis(TIMEOUT)))
                     .isTrue();
             assertWithMessage("Activity window should be visible")
                     .that(
@@ -494,7 +487,7 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
             assertWithMessage("Window geometry should become stable")
                     .that(
                             CtsWindowInfoUtils.waitForStableWindowGeometry(
-                                    Duration.ofSeconds(HW_TIMEOUT_MULTIPLIER * TIMEOUT)))
+                                    Duration.ofMillis(TIMEOUT)))
                     .isTrue();
             assertWithMessage("Activity window should be visible")
                     .that(
@@ -539,7 +532,7 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
             assertWithMessage("Window geometry should become stable")
                     .that(
                             CtsWindowInfoUtils.waitForStableWindowGeometry(
-                                    Duration.ofSeconds(HW_TIMEOUT_MULTIPLIER * TIMEOUT)))
+                                    Duration.ofMillis(TIMEOUT)))
                     .isTrue();
             assertWithMessage("Regular activity window should be visible")
                     .that(
@@ -563,7 +556,7 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
                 assertWithMessage("Window geometry should become stable")
                         .that(
                                 CtsWindowInfoUtils.waitForStableWindowGeometry(
-                                        Duration.ofSeconds(HW_TIMEOUT_MULTIPLIER * TIMEOUT)))
+                                        Duration.ofMillis(TIMEOUT)))
                         .isTrue();
                 assertWithMessage("Activity window should be visible")
                         .that(
@@ -598,6 +591,7 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
                             .allowMultipleInstances(false)
                             .setDisplayId(defDisplayId)
                             .execute();
+                    mWmState.waitForAppTransitionIdleOnDisplay(defDisplayId);
                     waitAndAssertResumedAndFocusedActivityOnDisplay(
                             componentName,
                             defDisplayId,
@@ -609,10 +603,13 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
                             .isFalse();
 
                     final ImeEventStream stream = imeSession.openEventStream();
-                    touch2.tapOnViewCenter(activity.getWindow().getDecorView());
-                    mWmState.waitForWithAmState(
-                            state -> state.getFocusedDisplayId() == defDisplayId,
-                            "Default display should be focused");
+                    touch1.tapOnViewCenter(activity.getWindow().getDecorView());
+                    waitAndAssertResumedAndFocusedActivityOnDisplay(
+                            componentName,
+                            defDisplayId,
+                            "Test activity should still be top-resumed on displayId: "
+                                    + defDisplayId);
+
                     expectEvent(
                             stream,
                             editorMatcher(
@@ -654,7 +651,7 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
             assertWithMessage("Window geometry should become stable")
                     .that(
                             CtsWindowInfoUtils.waitForStableWindowGeometry(
-                                    Duration.ofSeconds(HW_TIMEOUT_MULTIPLIER * TIMEOUT)))
+                                    Duration.ofMillis(TIMEOUT)))
                     .isTrue();
             assertWithMessage("Activity2 window should be visible")
                     .that(
@@ -686,7 +683,7 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
                     assertWithMessage("Window geometry should become stable")
                             .that(
                                     CtsWindowInfoUtils.waitForStableWindowGeometry(
-                                            Duration.ofSeconds(HW_TIMEOUT_MULTIPLIER * TIMEOUT)))
+                                            Duration.ofMillis(TIMEOUT)))
                             .isTrue();
                     assertWithMessage("Activity1 window should be visible")
                             .that(
@@ -750,8 +747,7 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
                         assertWithMessage("Window geometry should become stable")
                                 .that(
                                         CtsWindowInfoUtils.waitForStableWindowGeometry(
-                                                Duration.ofSeconds(
-                                                        HW_TIMEOUT_MULTIPLIER * TIMEOUT)))
+                                                Duration.ofMillis(TIMEOUT)))
                                 .isTrue();
                         assertWithMessage("Activity1 window should be visible")
                                 .that(
@@ -850,7 +846,7 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
             assertWithMessage("Window geometry should become stable")
                     .that(
                             CtsWindowInfoUtils.waitForStableWindowGeometry(
-                                    Duration.ofSeconds(HW_TIMEOUT_MULTIPLIER * TIMEOUT)))
+                                    Duration.ofMillis(TIMEOUT)))
                     .isTrue();
             assertWithMessage("Activity window should be visible")
                     .that(
@@ -880,7 +876,7 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
             assertWithMessage("Window geometry should become stable")
                     .that(
                             CtsWindowInfoUtils.waitForStableWindowGeometry(
-                                    Duration.ofSeconds(HW_TIMEOUT_MULTIPLIER * TIMEOUT)))
+                                    Duration.ofMillis(TIMEOUT)))
                     .isTrue();
             assertWithMessage("Activity window should be visible")
                     .that(

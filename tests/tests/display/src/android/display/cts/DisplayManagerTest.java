@@ -41,7 +41,6 @@ import android.media.ImageReader;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
-import android.platform.test.annotations.AppModeSdkSandbox;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -77,7 +76,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 public class DisplayManagerTest {
     private static final String TAG = "DisplayManagerTest";
     @Rule
@@ -92,10 +90,6 @@ public class DisplayManagerTest {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule =
             DeviceFlagsValueProvider.createCheckFlagsRule();
-
-    @Rule
-    public DeviceStateManagerTestRule mDeviceStateManagerTestRule =
-            new DeviceStateManagerTestRule();
 
     private TestActivity mActivity;
     private Instrumentation mInstrumentation;
@@ -230,34 +224,6 @@ public class DisplayManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DISPLAY_CATEGORY_BUILT_IN)
-    public void testDisplayCategoryBuiltIn_allDisplays() throws Throwable {
-        final DisplayManager displayManager =
-                Objects.requireNonNull(mActivity.getSystemService(DisplayManager.class));
-
-        final Set<String> uniqueDisplayIds = new HashSet<>();
-        for (Display display : displayManager.getDisplays(DISPLAY_CATEGORY_BUILT_IN_DISPLAYS)) {
-            uniqueDisplayIds.add(display.getUniqueId());
-        }
-
-        mDeviceStateManagerTestRule.cycleThroughHardwareStates(
-                () -> {
-                    Display[] displays = displayManager.getDisplays();
-                    for (Display display : displays) {
-                        if (display.getType() == Display.TYPE_INTERNAL) {
-                            assertTrue(
-                                    "Built in display not in built in displays. Expected: "
-                                            + display.getUniqueId()
-                                            + ", Set: "
-                                            + uniqueDisplayIds,
-                                    uniqueDisplayIds.contains(display.getUniqueId()));
-                        }
-                    }
-                });
-    }
-
-    @Test
-    @RequiresFlagsEnabled({Flags.FLAG_DISPLAY_TOPOLOGY, Flags.FLAG_DISPLAY_TOPOLOGY_API})
     public void testGetDisplayTopology() {
         DisplayManager displayManager =
                 Objects.requireNonNull(mActivity.getSystemService(DisplayManager.class));

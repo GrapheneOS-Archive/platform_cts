@@ -27,6 +27,7 @@ import static android.accessibilityservice.cts.utils.CtsTestUtils.DEFAULT_IDLE_T
 import static android.accessibilityservice.cts.utils.CtsTestUtils.isAutomotive;
 import static android.accessibilityservice.cts.utils.DisplayUtils.VirtualDisplaySession;
 import static android.accessibilityservice.cts.utils.WindowCreationUtils.TOP_WINDOW_TITLE;
+import static android.content.pm.PackageManager.FEATURE_LEANBACK;
 import static android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE;
 import static android.view.accessibility.AccessibilityEvent.TYPE_WINDOWS_CHANGED;
 import static android.view.accessibility.AccessibilityEvent.WINDOWS_CHANGE_ACCESSIBILITY_FOCUSED;
@@ -85,6 +86,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.SystemUtil;
+import com.android.compatibility.common.util.TestUtils;
 
 import org.junit.After;
 import org.junit.AfterClass;
@@ -95,7 +97,6 @@ import org.junit.Test;
 import org.junit.rules.RuleChain;
 import org.junit.runner.RunWith;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
@@ -274,6 +275,10 @@ public class AccessibilityWindowReportingTest {
                 .hasSystemFeature(FEATURE_PICTURE_IN_PICTURE)) {
             return;
         }
+        // TODO(b/434237438) Remove once TV sends AccessibilityEvent.WINDOWS_CHANGE_PIP
+        assumeFalse(sInstrumentation.getContext().getPackageManager()
+                .hasSystemFeature(FEATURE_LEANBACK));
+
         sUiAutomation.executeAndWaitForEvent(
                 () ->
                         mActivityRule
@@ -283,34 +288,17 @@ public class AccessibilityWindowReportingTest {
                                                 activity.enterPictureInPictureMode(
                                                         new PictureInPictureParams.Builder()
                                                                 .build())),
-                (event) -> {
-                    if (event.getEventType() != TYPE_WINDOWS_CHANGED) return false;
-                    // Look for a picture-in-picture window
-                    final List<AccessibilityWindowInfo> windows = sUiAutomation.getWindows();
-                    final int windowCount = windows.size();
-                    for (int i = 0; i < windowCount; i++) {
-                        if (windows.get(i).isInPictureInPictureMode()) {
-                            return true;
-                        }
-                    }
-                    return false;
-                },
+                (event) -> event.getEventType() == TYPE_WINDOWS_CHANGED,
                 TIMEOUT_ASYNC_PROCESSING);
+        TestUtils.waitUntil(
+                "Waiting for picture-in-picture window",
+                TIMEOUT_ASYNC_PROCESSING / 1000,
+                () ->
+                        sUiAutomation.getWindows().stream()
+                                .anyMatch(AccessibilityWindowInfo::isInPictureInPictureMode));
         // wait for activity fully enter picture in picture mode, so that the ActivityScenario
         // recognize it and able to close it properly after the test finishes.
         sUiAutomation.waitForIdle(DEFAULT_IDLE_TIMEOUT_MS, DEFAULT_GLOBAL_TIMEOUT_MS);
-
-        // There should be exactly one picture-in-picture window now
-        int numPictureInPictureWindows = 0;
-        final List<AccessibilityWindowInfo> windows = sUiAutomation.getWindows();
-        final int windowCount = windows.size();
-        for (int i = 0; i < windowCount; i++) {
-            final AccessibilityWindowInfo window = windows.get(i);
-            if (window.isInPictureInPictureMode()) {
-                numPictureInPictureWindows++;
-            }
-        }
-        assertThat(numPictureInPictureWindows).isAtLeast(1);
     }
 
     @Test
@@ -397,6 +385,23 @@ public class AccessibilityWindowReportingTest {
             // Window manager changed the behavior of focused window at a virtual display. A window
             // at virtual display needs to be touched then it becomes to be focused one. Adding this
             // touch event on the activity window of the virtual display to pass this test case.
+            AtomicReference<AccessibilityWindowInfo> activityWindowOnVirtualDisplay =
+                    new AtomicReference<>();
+            TestUtils.waitUntil(
+                    "Waiting for activityWindow on virtual display",
+                    TIMEOUT_ASYNC_PROCESSING / 1000,
+                    () -> {
+                        AccessibilityWindowInfo window =
+                                findWindowByTitleAndDisplay(
+                                        sUiAutomation,
+                                        activityTitleOnVirtualDisplay.get(),
+                                        virtualDisplayId);
+                        if (window != null) {
+                            activityWindowOnVirtualDisplay.set(window);
+                            return true;
+                        }
+                        return false;
+                    });
             sUiAutomation.executeAndWaitForEvent(
                     () ->
                             DisplayUtils.touchDisplay(
@@ -407,12 +412,10 @@ public class AccessibilityWindowReportingTest {
                             WINDOWS_CHANGE_FOCUSED | WINDOWS_CHANGE_ACTIVE),
                     TIMEOUT_ASYNC_PROCESSING);
 
-            // Make sure activityWindow on virtual display is focused.
-            AccessibilityWindowInfo activityWindowOnVirtualDisplay =
-                    findWindowByTitleAndDisplay(
-                            sUiAutomation, activityTitleOnVirtualDisplay.get(), virtualDisplayId);
-            // Windows may have changed - refresh.
-            activityWindow = findWindowByTitle(sUiAutomation, mActivityTitle);
+            // Windows should have changed - refresh the window objects
+            assertThat(activityWindow.refresh()).isTrue();
+            assertThat(activityWindowOnVirtualDisplay.get().refresh()).isTrue();
+
             if (!perDisplayFocusEnabled()) {
                 assertThat(activityWindow.isActive()).isFalse();
                 assertThat(activityWindow.isFocused()).isFalse();
@@ -420,8 +423,9 @@ public class AccessibilityWindowReportingTest {
                 assertThat(activityWindow.isActive()).isTrue();
                 assertThat(activityWindow.isFocused()).isTrue();
             }
-            assertThat(activityWindowOnVirtualDisplay.isActive()).isTrue();
-            assertThat(activityWindowOnVirtualDisplay.isFocused()).isTrue();
+            // Make sure activityWindow on virtual display is active and focused.
+            assertThat(activityWindowOnVirtualDisplay.get().isActive()).isTrue();
+            assertThat(activityWindowOnVirtualDisplay.get().isFocused()).isTrue();
         } finally {
             if (activityOnVirtualDisplay.get() != null) {
                 activityOnVirtualDisplay.get().close();
@@ -579,31 +583,26 @@ public class AccessibilityWindowReportingTest {
     private void launchNotTouchableWindowTestActivityFromShell() {
         SystemUtil.runWithShellPermissionIdentity(
                 sUiAutomation,
-                () ->
-                        sUiAutomation.executeAndWaitForEvent(
-                                () -> {
-                                    final ComponentName componentName =
-                                            new ComponentName(
-                                                    sInstrumentation.getContext(),
-                                                    NotTouchableWindowTestActivity.class);
+                () -> {
+                    final ComponentName componentName =
+                            new ComponentName(
+                                    sInstrumentation.getContext(),
+                                    NotTouchableWindowTestActivity.class);
 
-                                    String command =
-                                            "am start -n " + componentName.flattenToString();
-                                    try {
-                                        SystemUtil.runShellCommand(sUiAutomation, command);
-                                    } catch (IOException e) {
-                                        throw new RuntimeException(e);
-                                    }
-                                },
-                                (event) -> {
-                                    final AccessibilityWindowInfo window =
-                                            findWindowByTitleAndDisplay(
-                                                    sUiAutomation,
-                                                    NotTouchableWindowTestActivity.TITLE,
-                                                    0);
-                                    return window != null;
-                                },
-                                TIMEOUT_ASYNC_PROCESSING),
+                    String command = "am start -n " + componentName.flattenToString();
+                    SystemUtil.runShellCommand(sUiAutomation, command);
+                    TestUtils.waitUntil(
+                            "Waiting for NotTouchableWindowTestActivity window",
+                            TIMEOUT_ASYNC_PROCESSING / 1000,
+                            () -> {
+                                final AccessibilityWindowInfo window =
+                                        findWindowByTitleAndDisplay(
+                                                sUiAutomation,
+                                                NotTouchableWindowTestActivity.TITLE,
+                                                0);
+                                return window != null;
+                            });
+                },
                 Manifest.permission.INTERNAL_SYSTEM_WINDOW);
     }
 
@@ -646,17 +645,22 @@ public class AccessibilityWindowReportingTest {
         return Settings.Global.getFloat(context.getContentResolver(), constantName, -1);
     }
 
-    private View showTopWindowAndWaitForItToShowUp() throws TimeoutException {
+    private View showTopWindowAndWaitForItToShowUp() throws Exception {
         final WindowManager.LayoutParams paramsForTop =
                 WindowCreationUtils.layoutParamsForWindowOnTop(
                         sInstrumentation, mActivity, TOP_WINDOW_TITLE);
         final Button button = new Button(mActivity);
         button.setText(R.string.button1);
 
-        WindowCreationUtils.addWindowAndWaitForEvent(sUiAutomation, sInstrumentation, mActivity,
-                button, paramsForTop, (event) -> (event.getEventType() == TYPE_WINDOWS_CHANGED)
-                        && (findWindowByTitle(sUiAutomation, mActivityTitle) != null)
-                        && (findWindowByTitle(sUiAutomation, TOP_WINDOW_TITLE) != null));
+        sInstrumentation.runOnMainSync(
+                () -> mActivity.getWindowManager().addView(button, paramsForTop));
+
+        TestUtils.waitUntil(
+                "Waiting for top window to show up",
+                TIMEOUT_ASYNC_PROCESSING / 1000,
+                () ->
+                        (findWindowByTitle(sUiAutomation, mActivityTitle) != null)
+                                && (findWindowByTitle(sUiAutomation, TOP_WINDOW_TITLE) != null));
         return button;
     }
 

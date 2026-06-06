@@ -18,7 +18,6 @@ package com.android.queryable.info;
 
 import android.app.Service;
 import android.content.IntentFilter;
-import android.os.Bundle;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -32,7 +31,7 @@ import java.util.Set;
 public final class ServiceInfo extends ClassInfo {
 
     private final Set<IntentFilter> mIntentFilters;
-    private Set<Bundle> mMetadata;
+    private Set<MetadataInfo> mMetadata;
 
     /** Return a new builder for {@link ServiceInfo}. */
     public static Builder builder() {
@@ -46,7 +45,7 @@ public final class ServiceInfo extends ClassInfo {
     }
 
     private ServiceInfo(String serviceClass, Set<IntentFilter> intentFilters,
-            Set<Bundle> metadata) {
+            Set<MetadataInfo> metadata) {
         super(serviceClass);
         if (intentFilters == null) {
             mIntentFilters = new HashSet<>();
@@ -66,7 +65,7 @@ public final class ServiceInfo extends ClassInfo {
     }
 
     /** Return the metadata of this service. */
-    public Set<Bundle> metadata() {
+    public Set<MetadataInfo> metadata() {
         return mMetadata;
     }
 
@@ -83,7 +82,7 @@ public final class ServiceInfo extends ClassInfo {
     public static final class Builder {
         String mServiceClass;
         Set<IntentFilter> mIntentFilters;
-        Set<Bundle> mMetadata;
+        Set<MetadataInfo> mMetadata;
 
         /** Set the serviceClassName with the class name provided. */
         public Builder serviceClass(String serviceClassName) {
@@ -108,7 +107,7 @@ public final class ServiceInfo extends ClassInfo {
         }
 
         /** Set the metadata with the set of metadata provided */
-        public ServiceInfo.Builder metadata(Set<Bundle> metadata) {
+        public ServiceInfo.Builder metadata(Set<MetadataInfo> metadata) {
             mMetadata = metadata;
             return this;
         }

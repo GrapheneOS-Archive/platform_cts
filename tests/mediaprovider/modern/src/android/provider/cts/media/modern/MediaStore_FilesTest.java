@@ -21,12 +21,15 @@ import static android.provider.cts.media.modern.MediaProviderTestUtils.createMed
 import static android.provider.cts.media.modern.MediaProviderTestUtils.resolveVolumeName;
 import static android.provider.cts.media.modern.MediaStoreTest.TAG;
 
+import static com.google.common.truth.Truth.assertThat;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.content.ContentProviderOperation;
@@ -47,6 +50,7 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.MediaStore;
 import android.provider.MediaStore.Files.FileColumns;
 import android.provider.MediaStore.MediaColumns;
+import android.provider.cts.ProviderTestUtils;
 import android.util.Log;
 
 import androidx.test.InstrumentationRegistry;
@@ -67,6 +71,7 @@ import org.junit.runners.Parameterized.Parameters;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -574,6 +579,245 @@ public class MediaStore_FilesTest {
             fail("Should not be able to call bulkUpdateOemMetadataInNextScan without permission.");
         } catch (SecurityException e) {
             // expected
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SPECIAL_FORMAT_COLUMN)
+    public void testSpecialFormatMediaColumn_enabled() throws Exception {
+        final Uri uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL);
+        final File file =
+                new File(
+                        MediaProviderTestUtils.stageDownloadDir(mVolumeName),
+                        "test" + System.nanoTime() + ".jpg");
+
+        MediaProviderTestUtils.stageFile(R.raw.test_motion_photo, file);
+        Uri imageUri = MediaStore.scanFile(mResolver, file);
+
+        String[] projection = new String[] {FileColumns.MIME_TYPE, FileColumns.SPECIAL_FORMAT};
+        String selection = FileColumns.DATA + " LIKE ?";
+        String[] selectionArgs = new String[] {file.getAbsolutePath()};
+
+        try (Cursor c = mResolver.query(uri, projection, selection, selectionArgs, null)) {
+            assertTrue(c.moveToFirst());
+            assertEquals("image/jpeg", c.getString(0));
+            assertEquals(FileColumns.SPECIAL_FORMAT_MOTION_PHOTO, c.getLong(1));
+        } finally {
+            mResolver.delete(imageUri, null);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SPECIAL_FORMAT_COLUMN)
+    public void testSpecialFormatMediaColumn_defaultValueNone() throws Exception {
+        final Uri uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL);
+        final File file =
+                new File(
+                        MediaProviderTestUtils.stageDownloadDir(mVolumeName),
+                        "test" + System.nanoTime() + ".mp3");
+
+        MediaProviderTestUtils.stageFile(R.raw.iso88591_11, file);
+        Uri imageUri = MediaStore.scanFile(mResolver, file);
+
+        String[] projection = new String[] {FileColumns.MIME_TYPE, FileColumns.SPECIAL_FORMAT};
+        String selection = FileColumns.DATA + " LIKE ?";
+        String[] selectionArgs = new String[] {file.getAbsolutePath()};
+
+        try (Cursor c = mResolver.query(uri, projection, selection, selectionArgs, null)) {
+            assertTrue(c.moveToFirst());
+            assertEquals("audio/mpeg", c.getString(0));
+            assertEquals(FileColumns.SPECIAL_FORMAT_NONE, c.getLong(1));
+        } finally {
+            mResolver.delete(imageUri, null);
+        }
+    }
+
+    /**
+     * Verifies that staging a file in a default directory (after deletion) results in the
+     * recreation of that directory and successful file creation.
+     */
+    @Test
+    public void testDefaultFolderCreationWhenFileCreatedInDefaultFolder() throws Exception {
+        // Staging audio files (MP3) in generic-supported directories
+        String[] genericSupportedDirs = {
+            Environment.DIRECTORY_DOWNLOADS, Environment.DIRECTORY_DOCUMENTS
+        };
+        for (String relativePath : genericSupportedDirs) {
+            verifyFolderCreationFlow(
+                    relativePath, MediaStore.Files.getContentUri(mVolumeName), "audio/mpeg", "mp3");
+        }
+
+        // Staging music files (MP3) in Audio-supported directories
+        String[] audioSupportedDirs = {
+            Environment.DIRECTORY_MUSIC,
+            Environment.DIRECTORY_PODCASTS,
+            Environment.DIRECTORY_RINGTONES,
+            Environment.DIRECTORY_ALARMS,
+            Environment.DIRECTORY_NOTIFICATIONS,
+            Environment.DIRECTORY_AUDIOBOOKS,
+            Environment.DIRECTORY_RECORDINGS
+        };
+        for (String relativePath : audioSupportedDirs) {
+            verifyFolderCreationFlow(
+                    relativePath,
+                    MediaStore.Audio.Media.getContentUri(mVolumeName),
+                    "audio/mpeg",
+                    "mp3");
+        }
+
+        // Staging image files (JPG) in Image-supported directories
+        String[] imageSupportedDirs = {Environment.DIRECTORY_DCIM, Environment.DIRECTORY_PICTURES};
+        for (String relativePath : imageSupportedDirs) {
+            verifyFolderCreationFlow(
+                    relativePath,
+                    MediaStore.Images.Media.getContentUri(mVolumeName),
+                    "image/jpeg",
+                    "jpg");
+        }
+
+        // Staging video files (MP4) in Video-supported directories
+        String[] videoSupportedDirs = {Environment.DIRECTORY_MOVIES};
+        for (String relativePath : videoSupportedDirs) {
+            verifyFolderCreationFlow(
+                    relativePath,
+                    MediaStore.Video.Media.getContentUri(mVolumeName),
+                    "video/mp4",
+                    "mp4");
+        }
+    }
+
+    private void verifyFolderCreationFlow(String relativePath, Uri collectionUri,
+            String mimeType, String extension) throws Exception {
+        assumeFalse(MediaStore.VOLUME_EXTERNAL.equals(mVolumeName));
+        File volumePath = MediaProviderTestUtils.getVolumePath(mVolumeName);
+        File targetDir = new File(volumePath, relativePath);
+        String fileName = "cts_recreation_test_" + System.currentTimeMillis() + "." + extension;
+
+        // 1. Attempt to delete directory safely if it exists
+        if (targetDir.exists()) {
+            ProviderTestUtils.executeShellCommand("rm -rf " + targetDir.getAbsolutePath());
+        }
+        assertFalse(relativePath + " was not deleted", targetDir.exists());
+
+        // 2. Insert file using ContentResolver
+        // This forces MediaProvider to evaluate permissions
+        ContentValues values = new ContentValues();
+        values.put(MediaColumns.DISPLAY_NAME, fileName);
+        values.put(MediaColumns.MIME_TYPE, mimeType);
+        values.put(MediaColumns.RELATIVE_PATH, relativePath + "/");
+
+        Uri fileUri = null;
+        try {
+            fileUri = mResolver.insert(collectionUri, values);
+            assertNotNull("Failed to insert file via MediaStore", fileUri);
+
+            // Try to open stream to actually write and force physical creation
+            try (OutputStream os = mResolver.openOutputStream(fileUri)) {
+                os.write(0);
+            }
+
+            // 3. Check that the directory and file successfully exist
+            File stagedFile = new File(targetDir, fileName);
+            assertTrue("Directory was not recreated: " + relativePath, targetDir.exists());
+            assertTrue("File was not created in directory: " + fileName, stagedFile.exists());
+        } finally {
+            if (fileUri != null) {
+                mResolver.delete(fileUri, null, null);
+            }
+            if (targetDir.exists()) {
+                ProviderTestUtils.executeShellCommand("rm -rf " + targetDir.getAbsolutePath());
+            }
+        }
+    }
+
+    /**
+     * Verifies metadata stored inside various media formats (images, videos, audio) is correctly
+     * extracted and indexed after a scan pass.
+     */
+    @Test
+    public void testMetadataExtraction() throws Exception {
+        final File dir = MediaProviderTestUtils.stageDir(mVolumeName);
+        final long timestamp = System.currentTimeMillis();
+
+        // 1. Stage files with timestamp-based unique names
+        final File imageFile = new File(dir, "cts_metadata_test_" + timestamp + ".jpg");
+        final File videoFile = new File(dir, "cts_metadata_test_" + timestamp + ".mp4");
+        final File audioFile = new File(dir, "cts_metadata_test_" + timestamp + ".mp3");
+
+        MediaProviderTestUtils.stageFile(R.raw.lg_g4_iso_800_jpg, imageFile);
+        MediaProviderTestUtils.stageFile(R.raw.testvideo_meta, videoFile);
+        MediaProviderTestUtils.stageFile(R.raw.iso88591_11, audioFile);
+
+        try {
+            // Scan the staged assets
+            final Uri imageUri = MediaStore.scanFile(mResolver, imageFile);
+            final Uri videoUri = MediaStore.scanFile(mResolver, videoFile);
+            final Uri audioUri = MediaStore.scanFile(mResolver, audioFile);
+
+            MediaProviderTestUtils.waitForIdle();
+
+            assertNotNull("Failed to obtain Uri for image", imageUri);
+            assertNotNull("Failed to obtain Uri for video", videoUri);
+            assertNotNull("Failed to obtain Uri for audio", audioUri);
+
+            // 2. Verify complete image Exif metadata
+            try (Cursor c =
+                    mResolver.query(
+                            imageUri,
+                            new String[] {
+                                MediaStore.Images.ImageColumns.DATE_TAKEN,
+                                MediaStore.Images.ImageColumns.WIDTH,
+                                MediaStore.Images.ImageColumns.HEIGHT
+                            },
+                            /* selection= */ null,
+                            /* selectionArgs= */ null,
+                            /* sortOrder= */ null)) {
+                assertTrue("Image cursor should not be empty", c.moveToFirst());
+                assertThat(c.getLong(0)).isGreaterThan(0L); // Date Taken
+                assertThat(c.getInt(1)).isGreaterThan(0); // Width
+                assertThat(c.getInt(2)).isGreaterThan(0); // Height
+            }
+
+            // 3. Verify complete video XMP/ISO metadata
+            try (Cursor c =
+                    mResolver.query(
+                            videoUri,
+                            new String[] {
+                                MediaStore.Video.VideoColumns.DATE_TAKEN,
+                                MediaStore.Video.VideoColumns.DURATION,
+                                MediaStore.Video.VideoColumns.WIDTH,
+                                MediaStore.Video.VideoColumns.HEIGHT
+                            },
+                            /* selection= */ null,
+                            /* selectionArgs= */ null,
+                            /* sortOrder= */ null)) {
+                assertTrue("Video cursor should not be empty", c.moveToFirst());
+                assertThat(c.getLong(0)).isGreaterThan(0L); // Date Taken
+                assertThat(c.getLong(1)).isGreaterThan(0L); // Duration
+                assertThat(c.getInt(2)).isGreaterThan(0); // Width
+                assertThat(c.getInt(3)).isGreaterThan(0); // Height
+            }
+
+            // 4. Verify complete audio structural metadata
+            try (Cursor c =
+                    mResolver.query(
+                            audioUri,
+                            new String[] {
+                                MediaStore.Audio.AudioColumns.TRACK,
+                                MediaStore.Audio.AudioColumns.DURATION
+                            },
+                            /* selection= */ null,
+                            /* selectionArgs= */ null,
+                            /* sortOrder= */ null)) {
+                assertTrue("Audio cursor should not be empty", c.moveToFirst());
+                assertThat(c.getInt(0)).isGreaterThan(0); // Track ID
+                assertThat(c.getLong(1)).isGreaterThan(0L); // Duration
+            }
+
+        } finally {
+            imageFile.delete();
+            videoFile.delete();
+            audioFile.delete();
         }
     }
 

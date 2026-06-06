@@ -18,6 +18,7 @@ package android.text.cts;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -36,20 +37,32 @@ import android.text.TextShaper;
 import android.text.style.AbsoluteSizeSpan;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.TypefaceSpan;
+import android.util.Log;
 import android.util.Pair;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
+import androidx.test.platform.app.InstrumentationRegistry;
 
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TestName;
 import org.junit.runner.RunWith;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 
 @SmallTest
 @RunWith(AndroidJUnit4.class)
 public class TextShaperTest {
+
+    @Rule public final TestName mTestName = new TestName();
+
+    private int mDrawCallCount = 0;
 
     private List<Pair<PositionedGlyphs, TextPaint>> shapeText(CharSequence text, TextPaint paint) {
         ArrayList<Pair<PositionedGlyphs, TextPaint>> result = new ArrayList<>();
@@ -116,6 +129,7 @@ public class TextShaperTest {
 
     public void assertSameDrawResult(CharSequence text, TextPaint paint,
             TextDirectionHeuristic textDir) {
+        mDrawCallCount++;
         // For some reasons, StaticLayout breaks text even if we give the exact the same amount
         // of width. To avoid unexpected line breaking, adding 10px as a workaround.
         int width = (int) Math.ceil(Layout.getDesiredWidth(text, paint)) + 10;
@@ -159,7 +173,33 @@ public class TextShaperTest {
                         );
                     }
                 });
-        assertThat(glyphsResult.sameAs(layoutResult)).isTrue();
+        boolean isSame = glyphsResult.sameAs(layoutResult);
+        if (!isSame) {
+            saveBitmap(layoutResult, mDrawCallCount + "_expected");
+            saveBitmap(glyphsResult, mDrawCallCount + "_actual");
+        }
+        assertThat(isSame).isTrue();
+    }
+
+    private void saveBitmap(Bitmap bitmap, String suffix) {
+        String testName = mTestName.getMethodName();
+        String fileName =
+                String.format(
+                        "%s_%s_%s.png", TextShaperTest.class.getSimpleName(), testName, suffix);
+
+        Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        File captureDir = new File(ctx.getExternalFilesDir(null), "captures");
+        if (!captureDir.exists()) {
+            captureDir.mkdirs();
+        }
+        File file = new File(captureDir, fileName);
+
+        try (OutputStream os = new FileOutputStream(file)) {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, os);
+            Log.i("TextShaperTest", "Saved bitmap to: " + file.getAbsolutePath());
+        } catch (IOException e) {
+            Log.e("TextShaperTest", "Failed to save bitmap to " + file.getAbsolutePath(), e);
+        }
     }
 
     @Test

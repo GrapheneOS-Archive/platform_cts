@@ -31,6 +31,7 @@ java_defaults {
         "ctstestrunner-axt",
         "cts-mediaprojection-common",
         "cts-wm-util",
+        "desktop-test-lib",
         "frameworks-base-testutils",
         "flag-junit",
         "junit",
@@ -48,6 +49,7 @@ java_defaults {
     test_suites: [
         "cts",
         "general-tests",
+        "dts",
     ],
     host_required: ["cts-dynamic-config"],
     host_common_data: [":cts-dynamic-config"],
@@ -59,8 +61,8 @@ android_test {
     srcs: [
         "src/android/media/projection/cts/*.java",
     ],
-    min_sdk_version: "33",
-    target_sdk_version: "33",
+    min_sdk_version: "current",
+    target_sdk_version: "current",
     data: [
         ":CtsMediaProjectionTestCasesHelperApp",
     ],

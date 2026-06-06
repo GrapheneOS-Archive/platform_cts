@@ -17,17 +17,14 @@
 package android.mediav2.cts;
 
 import static android.media.MediaCodecInfo.CodecCapabilities.FEATURE_MultipleFrames;
-import static android.media.codec.Flags.FLAG_LARGE_AUDIO_FRAME_FINISH;
 import static android.media.MediaCodecInfo.CodecProfileLevel.AACObjectELD;
 import static android.media.MediaCodecInfo.CodecProfileLevel.AACObjectHE;
 import static android.media.MediaCodecInfo.CodecProfileLevel.AACObjectLC;
 import static android.mediav2.common.cts.CodecTestBase.SupportClass.CODEC_OPTIONAL;
 import static android.mediav2.common.cts.MuxerUtils.getMuxerFormatForMediaType;
 import static android.mediav2.common.cts.MuxerUtils.getTempFilePath;
-import static android.mediav2.cts.AudioEncoderTest.flattenParams;
 import static android.mediav2.cts.CodecDecoderMultiAccessUnitTest.getCompressionRatio;
-
-import static com.android.media.codec.flags.Flags.FLAG_LARGE_AUDIO_FRAME;
+import static android.mediav2.cts.CodecEncoderBlockModelTest.flattenParams;
 
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -43,7 +40,6 @@ import android.mediav2.common.cts.EncoderConfigParams;
 import android.mediav2.common.cts.OutputManager;
 import android.os.Build;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.util.Log;
 import android.util.Pair;
 
@@ -79,9 +75,8 @@ import java.util.List;
  * The test runs the component in MultipleFrames mode and normal mode and expects same output for
  * a given input.
  **/
-@SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM, codeName = "VanillaIceCream")
+@SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
 @AppModeFull(reason = "Instant apps cannot access the SD card")
-@RequiresFlagsEnabled({FLAG_LARGE_AUDIO_FRAME, FLAG_LARGE_AUDIO_FRAME_FINISH})
 @RunWith(Parameterized.class)
 public class CodecEncoderMultiAccessUnitTest extends CodecEncoderTestBase {
     private static final String LOG_TAG = CodecEncoderMultiAccessUnitTest.class.getSimpleName();
@@ -96,7 +91,13 @@ public class CodecEncoderMultiAccessUnitTest extends CodecEncoderTestBase {
     private CodecAsyncHandlerMultiAccessUnits mAsyncHandleMultiAccessUnits;
     private int mMaxOutputSizeBytes;
 
-    @Parameterized.Parameters(name = "{index}_{0}_{1}_{3}")
+    /**
+     * Parameter Map:
+     * 0: encoder
+     * 1: mediaType
+     * 3: testLabel
+     */
+    @Parameterized.Parameters(name = "{0}_{1}_{3}")
     public static Collection<Object[]> input() {
         List<Object[]> defArgsList = new ArrayList<>(Arrays.asList(new Object[][]{
                 // mediaType, arrays of bit-rates, sample rate, channel counts, pcm encoding,

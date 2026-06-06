@@ -65,6 +65,7 @@ public final class CarPackageManagerTest extends AbstractCarTestCase {
     }
 
     @Test
+    @ApiTest(apis = {"android.car.content.pm.CarPackageManager#getTargetCarVersion"})
     public void testgetTargetCarVersion_noPackage() throws Exception {
         String pkg = "I can't believe a package with this name exist. If so, well, too bad!";
 
@@ -75,11 +76,13 @@ public final class CarPackageManagerTest extends AbstractCarTestCase {
     }
 
     @Test
+    @ApiTest(apis = {"android.car.Car#getCarManager"})
     public void testCreate() throws Exception {
         assertThat(mCarPm).isNotNull();
     }
 
     @Test
+    @ApiTest(apis = {"android.car.content.pm.CarPackageManager#getTargetCarVersion"})
     public void testGetTargetCarVersion_self() throws Exception {
         CarVersion apiVersion = mCarPm.getTargetCarVersion();
 
@@ -89,6 +92,7 @@ public final class CarPackageManagerTest extends AbstractCarTestCase {
     }
 
     @Test
+    @ApiTest(apis = {"android.car.content.pm.CarPackageManager#getTargetCarVersion"})
     public void testGetTargetCarMajorAndMinorVersion_set() throws Exception {
         String pkg = mContext.getPackageName();
 
@@ -104,6 +108,7 @@ public final class CarPackageManagerTest extends AbstractCarTestCase {
     }
 
     @Test
+    @ApiTest(apis = {"android.car.content.pm.CarPackageManager#isActivityDistractionOptimized"})
     public void testActivityDistractionOptimized() throws Exception {
         assertThat(mCarPm.isActivityDistractionOptimized("com.basic.package", "DummyActivity"))
                 .isFalse();
@@ -129,6 +134,7 @@ public final class CarPackageManagerTest extends AbstractCarTestCase {
     }
 
     @Test
+    @ApiTest(apis = {"android.car.content.pm.CarPackageManager#isActivityDistractionOptimized"})
     public void testDistractionOptimizedActivityIsAllowed() {
         assertThat(mCarPm.isActivityDistractionOptimized("com.android.car",
                 "com.android.car.DistractionOptimizedActivityForTesting")).isTrue();
@@ -159,6 +165,7 @@ public final class CarPackageManagerTest extends AbstractCarTestCase {
     }
 
     @Test
+    @ApiTest(apis = {"android.car.content.pm.CarPackageManager#isServiceDistractionOptimized"})
     public void testIsServiceDistractionOptimized() {
         assertThat(mCarPm.isServiceDistractionOptimized("com.android.car",
                 "anything.anything")).isTrue();
@@ -173,6 +180,7 @@ public final class CarPackageManagerTest extends AbstractCarTestCase {
     }
 
     @Test
+    @ApiTest(apis = {"android.car.content.pm.CarPackageManager#isActivityDistractionOptimized"})
     public void testNonDistractionOptimizedActivityNotAllowed() {
         // Not distraction optimized, but from system app
         assertThat(mCarPm.isActivityDistractionOptimized("com.android.car",
@@ -183,6 +191,8 @@ public final class CarPackageManagerTest extends AbstractCarTestCase {
     }
 
     @Test
+    @ApiTest(apis = {
+        "android.car.content.pm.CarPackageManager#isPendingIntentDistractionOptimized"})
     public void testPendingIntentToDistractionOptimizedActivityIsAllowed() {
         assertThat(mCarPm.isPendingIntentDistractionOptimized(
                 createIntent("com.android.car", ".DistractionOptimizedActivityForTesting")))
@@ -190,6 +200,8 @@ public final class CarPackageManagerTest extends AbstractCarTestCase {
     }
 
     @Test
+    @ApiTest(apis = {
+        "android.car.content.pm.CarPackageManager#isPendingIntentDistractionOptimized"})
     public void testPendingIntentToNonDistractionOptimizedActivityNotAllowed() {
         assertThat(mCarPm.isPendingIntentDistractionOptimized(
                 createIntent("com.android.car", ".NonDistractionOptimizedActivityForTesting")))

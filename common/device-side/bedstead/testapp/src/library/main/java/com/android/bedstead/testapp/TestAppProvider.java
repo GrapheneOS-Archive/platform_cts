@@ -165,12 +165,18 @@ public final class TestAppProvider {
 
         for (int i = 0; i < app.getMetadataCount(); i++) {
             TestappProtos.Metadata metadataEntry = app.getMetadata(i);
+            // This is duplicated from parseMetadata so it can also deal with policies - we should
+            // remove support for policies (they can rely directly on xml filtering) and remove
+            // this duplicate code.
             MetadataInfo metadataInfo = MetadataInfo.builder().key(metadataEntry.getName())
                     .value(MetadataValue.builder().value(metadataEntry.getValue()).build())
                     .build();
 
             if (!metadataEntry.getResource().isEmpty()) {
-                String resourceName = metadataEntry.getValue();
+                String resourceName = metadataEntry.getResource();
+                if (resourceName.contains("/")) {
+                    resourceName = resourceName.substring(resourceName.indexOf('/') + 1);
+                }
                 if (!resourceName.isEmpty()) {
                     // TODO(b/273291850): enable parsing of non-xml resources as well.
                     try (InputStream inputStream =
@@ -182,6 +188,12 @@ public final class TestAppProvider {
                         if (policies != null) {
                             details.mPolicies.addAll(policies);
                         }
+                    } catch (java.io.FileNotFoundException e) {
+                        throw new RuntimeException(
+                                "Missing resource file: " + resourceName + ".xml. "
+                                + "Please ensure it is added to the 'out' list of the "
+                                + "'TestApp_Metadata_Resources' genrule in "
+                                + "cts/common/device-side/bedstead/testapp/Android.bp.", e);
                     }
                 }
             }
@@ -222,20 +234,27 @@ public final class TestAppProvider {
 
         for (int i = 0; i < app.getServicesCount(); i++) {
             TestappProtos.Service serviceEntry = app.getServices(i);
+            Set<MetadataInfo> metadataSet = new HashSet<>();
+            for (int j = 0; j < serviceEntry.getMetadataCount(); j++) {
+                metadataSet.add(parseMetadata(serviceEntry.getMetadata(j)));
+            }
             details.mServices.add(ServiceInfo.builder()
                     .serviceClass(serviceEntry.getName())
                     .intentFilters(intentFilterSetFromProtoList(
                             serviceEntry.getIntentFiltersList()))
-                    .metadata(metadataSetFromProtoList(
-                            serviceEntry.getMetadataList()))
+                    .metadata(metadataSet)
                     .build());
         }
 
         for (int i = 0; i < app.getReceiversCount(); i++) {
             TestappProtos.Receiver receiverEntry = app.getReceivers(i);
+            Set<MetadataInfo> metadataSet = new HashSet<>();
+            for (int j = 0; j < receiverEntry.getMetadataCount(); j++) {
+                metadataSet.add(parseMetadata(receiverEntry.getMetadata(j)));
+            }
             details.mReceivers.add(ReceiverInfo.builder()
                     .name(receiverEntry.getName())
-                    .metadata(metadataSetFromProtoList(receiverEntry.getMetadataList()))
+                    .metadata(metadataSet)
                     .build());
         }
 
@@ -314,6 +333,40 @@ public final class TestAppProvider {
             return builder.parse(new InputSource(new StringReader(xmlString)));
         } catch (ParserConfigurationException | IOException | SAXException e) {
             throw new RuntimeException(e);
+        }
+    }
+
+    private static MetadataInfo parseMetadata(TestappProtos.Metadata metadataEntry) {
+        try {
+        MetadataInfo metadataInfo = MetadataInfo.builder().key(metadataEntry.getName())
+                    .value(MetadataValue.builder().value(metadataEntry.getValue()).build())
+                    .build();
+
+            if (!metadataEntry.getResource().isEmpty()) {
+                String resourceName = metadataEntry.getResource();
+                if (resourceName.contains("/")) {
+                    resourceName = resourceName.substring(resourceName.indexOf('/') + 1);
+                }
+                if (!resourceName.isEmpty()) {
+                    // TODO(b/273291850): enable parsing of non-xml resources as well.
+                    try (InputStream inputStream =
+                                 sContext.getAssets().open("resources/" + resourceName + ".xml")) {
+                        String content =
+                                new String(ByteStreams.toByteArray(inputStream), StandardCharsets.UTF_8);
+                        metadataInfo.setResource(ResourceInfo.builder().content(content).build());
+                    } catch (java.io.FileNotFoundException e) {
+                        throw new RuntimeException(
+                                "Missing resource file: " + resourceName + ".xml. "
+                                + "Please ensure it is added to the 'out' list of the "
+                                + "'TestApp_Metadata_Resources' genrule in "
+                                + "cts/common/device-side/bedstead/testapp/Android.bp.", e);
+                    }
+                }
+            }
+
+            return metadataInfo;
+        } catch (IOException e) {
+            throw new RuntimeException("Error loading testapp metadata", e);
         }
     }
 

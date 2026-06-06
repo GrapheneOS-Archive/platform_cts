@@ -64,8 +64,6 @@ cc_test_library {
     sdk_version: "29",
     cflags: [
         "-DEGL_EGLEXT_PROTOTYPES",
-        "-Wall",
-        "-Werror",
     ],
     stl: "libc++_static",
     gtest: false,
@@ -88,31 +86,11 @@ cc_test_library {
     stl: "libc++_static",
     cflags: [
         "-DEGL_EGLEXT_PROTOTYPES",
-        "-Wall",
-        "-Werror",
     ],
     gtest: false,
     // this test suite will run on sdk 29 as part of MTS, make sure it's compatible
     // (revisit if/when we add features to this library that require newer sdk.
     sdk_version: "29",
-}
-
-// packaged separately so ctsmediav2common can use this routine
-// without including cts-media-common
-// since cts-media-common depends on ctsmediav2common, resulting in a dependency loop.
-
-java_library {
-    name: "ctsmediaTestUtils",
-    srcs: [
-        "src/android/media/cts/TestUtils.java",
-    ],
-    static_libs: [
-        "compatibility-device-util-axt",
-        "platform-test-annotations",
-    ],
-    sdk_version: "test_current",
-    min_sdk_version: "29",
-    target_sdk_version: "31",
 }
 
 android_library {
@@ -125,7 +103,6 @@ android_library {
         "androidx.test.core",
         "androidx.test.ext.junit",
         "compatibility-device-util-axt",
-        "ctsmediav2common",
         "junit",
         "platform-test-annotations",
     ],

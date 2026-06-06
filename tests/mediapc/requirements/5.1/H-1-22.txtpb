@@ -12,36 +12,42 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "5.1/H-1-22"
+group: GROUP_MEDIA
 name: "Video Codec Portrait Resolution"
+abbreviated_spec: "Portrait resolution @{{.max_resolution}}; AV1 {{.av1_max_resolution}}"
 description: "Video codec portrait resolution"
-test_configs: {
-  key: ""
-  value: {
-    description: "Default test config"
-    proto_field_number: 36
-  }
-}
-measurements: {
-  key: "portrait_resolution"
-  value: {
-    description: "Is Portrait Resolution supported."
-    measurement_type: MEASUREMENT_TYPE_BOOL
-    comparison: COMPARISON_EQUAL
-    proto_field_number: 3
-  }
-}
+specification:
+  "MUST support encoding, decoding, GPU-editing and displaying video content "
+  "in portrait aspect ratio regardless of the rotation metadata for the "
+  "largest Camera supported resolution or {{.max_resolution}} whichever is "
+  "less. Note: this includes HDR profiles if codec supports HDR. AV1 codecs "
+  "are only required to support {{.av1_max_resolution}} resolution. This "
+  "requirement is only for hardware codecs, GPU and the DPU."
 specs {
   key: 35
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification: "MUST support encoding, decoding, GPU-editing and displaying video content in portrait aspect ratio regardless of the rotation metadata for the largest Camera supported resolution or 4K whichever is less. Note: this includes HDR profiles if codec supports HDR. AV1 codecs are only required to support 1080p resolution. This requirement is only for hardware codecs, GPU and the DPU."
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_35
+    required_values {
       key: "portrait_resolution"
       value {
         bool_value: true
+      }
+    }
+    spec_values {
+      key: "max_resolution"
+      value {
+        string_value: "4K"
+      }
+    }
+    spec_values {
+      key: "av1_max_resolution"
+      value {
+        string_value: "1080p"
       }
     }
   }
@@ -49,13 +55,40 @@ specs {
 specs {
   key: 37
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification: "MUST support encoding, decoding, GPU-editing and displaying video content in portrait aspect ratio regardless of the rotation metadata for the largest Camera supported resolution or 4K whichever is less. Note: this includes HDR profiles if codec supports HDR. AV1 codecs are only required to support 1080p resolution. This requirement is only for hardware codecs, GPU and the DPU."
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_37
+    required_values {
       key: "portrait_resolution"
       value {
         bool_value: true
       }
     }
+    spec_values {
+      key: "max_resolution"
+      value {
+        string_value: "4K"
+      }
+    }
+    spec_values {
+      key: "av1_max_resolution"
+      value {
+        string_value: "1080p"
+      }
+    }
+  }
+}
+measurements {
+  key: "portrait_resolution"
+  value {
+    description: "Is Portrait Resolution supported."
+    measurement_type: MEASUREMENT_TYPE_BOOL
+    comparison: COMPARISON_EQUAL
+    proto_field_number: 3
+  }
+}
+test_configs {
+  key: ""
+  value {
+    description: "Default test config"
+    proto_field_number: 36
   }
 }

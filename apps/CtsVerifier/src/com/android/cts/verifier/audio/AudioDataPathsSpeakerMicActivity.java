@@ -16,6 +16,9 @@
 
 package com.android.cts.verifier.audio;
 
+import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
+
 import android.media.AudioDeviceInfo;
 import android.os.Bundle;
 
@@ -29,20 +32,33 @@ import org.hyphonate.megaaudio.recorder.Recorder;
 import org.hyphonate.megaaudio.recorder.sinks.AppCallbackAudioSinkProvider;
 
 public class AudioDataPathsSpeakerMicActivity extends AudioDataPathsBaseActivity {
+    // ReportLog Schema
+    private static final String SECTION_DATAPATHS_SPEAKERMIC = "data_paths_speaker_mic";
+    private static final int DELAY_START_TIME_MILLIS = 5000;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         setContentView(R.layout.audio_datapaths_speakermic);
 
         super.onCreate(savedInstanceState);
 
-        setInfoResources(R.string.audio_datapaths_speakermic_test,
-                R.string.audio_datapaths_speakermic_info, -1);
+        setInfoResources(
+                R.string.audio_datapaths_speakermic_test,
+                R.string.audio_datapaths_speakermic_info,
+                -1,
+                "file:///android_asset/html/AudioDataPathsSpeakerMicInfo.html");
+        setTestStartDelay(DELAY_START_TIME_MILLIS);
 
         getPassButton().setEnabled(passBtnEnabled());
     }
 
     protected String getTestCategory() {
         return "Audio Datapaths Speaker/Mic Test";
+    }
+
+    @Override
+    public String getReportSectionName() {
+        return setTestNameSuffix(sCurrentDisplayMode, SECTION_DATAPATHS_SPEAKERMIC);
     }
 
     void gatherTestModules(TestManager testManager) {
@@ -76,8 +92,8 @@ public class AudioDataPathsSpeakerMicActivity extends AudioDataPathsBaseActivity
                     AudioDeviceInfo.TYPE_BUILTIN_MIC, 48000, 1);
             testModule.setSectionTitle("Mono");
             testModule.setSources(sinSourceProvider, micSinkProvider);
-            testModule.setInputPreset(Recorder.INPUT_PRESET_NONE);
-            testModule.setDescription("Spkr:1 Mic:1:PRESET_NONE");
+            testModule.setInputPreset(Recorder.INPUT_PRESET_VOICERECOGNITION);
+            testModule.setDescription("Spkr:1 Mic:1:PRESET_VOICERECOGNITION");
             testManager.addTestModule(testModule);
 
             if (forceFailure) {
@@ -86,66 +102,33 @@ public class AudioDataPathsSpeakerMicActivity extends AudioDataPathsBaseActivity
                         AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, 48000, 1,
                         AudioDeviceInfo.TYPE_BUILTIN_MIC, 42, 1);
                 testModule.setSources(sinSourceProvider, micSinkProvider);
-                testModule.setInputPreset(Recorder.INPUT_PRESET_NONE);
-                testModule.setDescription("Spkr:1 Mic:1:PRESET_NONE");
+                testModule.setInputPreset(Recorder.INPUT_PRESET_VOICERECOGNITION);
+                testModule.setDescription("Spkr:1 Mic:1:PRESET_VOICERECOGNITION");
                 testManager.addTestModule(testModule);
             }
         }
 
         if (doInputPresets) {
-            // These three ALWAYS fail on Pixel. They require special system permissions.
-            // INPUT_PRESET_VOICE_UPLINK, INPUT_PRESET_VOICE_DOWNLINK, INPUT_PRESET_VOICE_CALL
-            // INPUT_PRESET_REMOTE_SUBMIX requires special system setup
-            // INPUT_PRESET_VOICECOMMUNICATION - the aggressive AEC always causes it to fail
-
+            // Test using presets unaffected by effects.
             testModule = new TestModule(
                     AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, 48000, 1,
                     AudioDeviceInfo.TYPE_BUILTIN_MIC, 48000, 1);
             testModule.setSectionTitle("Input Presets");
             testModule.setSources(sinSourceProvider, micSinkProvider);
-            testModule.setInputPreset(Recorder.INPUT_PRESET_DEFAULT);
-            testModule.setDescription("Spkr:1 Mic:1:PRESET_DEFAULT");
-            testManager.addTestModule(testModule);
-
-            testModule = new TestModule(
-                    AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, 48000, 1,
-                    AudioDeviceInfo.TYPE_BUILTIN_MIC, 48000, 1);
-            testModule.setSources(sinSourceProvider, micSinkProvider);
-            testModule.setInputPreset(Recorder.INPUT_PRESET_GENERIC);
-            testModule.setDescription("Spkr:1 Mic:1:PRESET_GENERIC");
-            testManager.addTestModule(testModule);
-
-            testModule = new TestModule(
-                    AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, 48000, 1,
-                    AudioDeviceInfo.TYPE_BUILTIN_MIC, 48000, 1);
-            testModule.setSources(sinSourceProvider, micSinkProvider);
             testModule.setInputPreset(Recorder.INPUT_PRESET_UNPROCESSED);
             testModule.setDescription("Spkr:1 Mic:1:PRESET_UNPROCESSED");
             testManager.addTestModule(testModule);
 
-            testModule = new TestModule(
-                    AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, 48000, 1,
-                    AudioDeviceInfo.TYPE_BUILTIN_MIC, 48000, 1);
-            testModule.setSources(sinSourceProvider, micSinkProvider);
-            testModule.setInputPreset(Recorder.INPUT_PRESET_CAMCORDER);
-            testModule.setDescription("Spkr:1 Mic:1:PRESET_CAMCORDER");
-            testManager.addTestModule(testModule);
-
-            testModule = new TestModule(
-                    AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, 48000, 1,
-                    AudioDeviceInfo.TYPE_BUILTIN_MIC, 48000, 1);
-            testModule.setSources(sinSourceProvider, micSinkProvider);
-            testModule.setInputPreset(Recorder.INPUT_PRESET_VOICERECOGNITION);
-            testModule.setDescription("Spkr:1 Mic:1:PRESET_VOICERECOGNITION");
-            testManager.addTestModule(testModule);
-
-            testModule = new TestModule(
-                    AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, 48000, 1,
-                    AudioDeviceInfo.TYPE_BUILTIN_MIC, 48000, 1);
-            testModule.setSources(sinSourceProvider, micSinkProvider);
-            testModule.setInputPreset(Recorder.INPUT_PRESET_VOICEPERFORMANCE);
-            testModule.setDescription("Spkr:1 Mic:1:PRESET_VOICEPERFORMANCE");
-            testManager.addTestModule(testModule);
+            // Ensure VOICERECOGNITION is tested even if mono test is disabled.
+            if (!doMono) {
+                testModule = new TestModule(
+                        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, 48000, 1,
+                        AudioDeviceInfo.TYPE_BUILTIN_MIC, 48000, 1);
+                testModule.setSources(sinSourceProvider, micSinkProvider);
+                testModule.setInputPreset(Recorder.INPUT_PRESET_VOICERECOGNITION);
+                testModule.setDescription("Spkr:1 Mic:1:PRESET_VOICERECOGNITION");
+                testManager.addTestModule(testModule);
+            }
         }
 
         // - Stereo, channels individually
@@ -155,6 +138,7 @@ public class AudioDataPathsSpeakerMicActivity extends AudioDataPathsBaseActivity
                     AudioDeviceInfo.TYPE_BUILTIN_MIC, 48000, 1);
             testModule.setSectionTitle("Stereo");
             testModule.setSources(leftSineSourceProvider, micSinkProvider);
+            testModule.setInputPreset(Recorder.INPUT_PRESET_VOICERECOGNITION);
             testModule.setDescription("Spkr:2:Left Mic:1");
             testManager.addTestModule(testModule);
 
@@ -162,6 +146,7 @@ public class AudioDataPathsSpeakerMicActivity extends AudioDataPathsBaseActivity
                     AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, 48000, 2,
                     AudioDeviceInfo.TYPE_BUILTIN_MIC, 48000, 1);
             testModule.setSources(rightSineSourceProvider, micSinkProvider);
+            testModule.setInputPreset(Recorder.INPUT_PRESET_VOICERECOGNITION);
             testModule.setDescription("Spkr:2:Right Mic:1");
             testManager.addTestModule(testModule);
         }
@@ -175,6 +160,7 @@ public class AudioDataPathsSpeakerMicActivity extends AudioDataPathsBaseActivity
                     AudioDeviceInfo.TYPE_BUILTIN_MIC, 48000, 1);
             testModule.setSectionTitle("Sample Rates");
             testModule.setSources(sinSourceProvider, micSinkProvider);
+            testModule.setInputPreset(Recorder.INPUT_PRESET_VOICERECOGNITION);
             testModule.setDescription("Spkr:2:11025 Mic:1:48000");
             testManager.addTestModule(testModule);
 
@@ -182,6 +168,7 @@ public class AudioDataPathsSpeakerMicActivity extends AudioDataPathsBaseActivity
                     AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, 48000, 2,
                     AudioDeviceInfo.TYPE_BUILTIN_MIC, 44100, 1);
             testModule.setSources(sinSourceProvider, micSinkProvider);
+            testModule.setInputPreset(Recorder.INPUT_PRESET_VOICERECOGNITION);
             testModule.setDescription("Spkr:2:48000 Mic:1:44100");
             testManager.addTestModule(testModule);
 
@@ -189,6 +176,7 @@ public class AudioDataPathsSpeakerMicActivity extends AudioDataPathsBaseActivity
                     AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, 44100, 2,
                     AudioDeviceInfo.TYPE_BUILTIN_MIC, 48000, 1);
             testModule.setSources(sinSourceProvider, micSinkProvider);
+            testModule.setInputPreset(Recorder.INPUT_PRESET_VOICERECOGNITION);
             testModule.setDescription("Spkr:2:44100 Mic:1:48000");
             testManager.addTestModule(testModule);
 
@@ -196,6 +184,7 @@ public class AudioDataPathsSpeakerMicActivity extends AudioDataPathsBaseActivity
                     AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, 96000, 2,
                     AudioDeviceInfo.TYPE_BUILTIN_MIC, 48000, 1);
             testModule.setSources(sinSourceProvider, micSinkProvider);
+            testModule.setInputPreset(Recorder.INPUT_PRESET_VOICERECOGNITION);
             testModule.setDescription("Spkr:2:96000 Mic:1:48000");
             testManager.addTestModule(testModule);
         }
@@ -209,6 +198,7 @@ public class AudioDataPathsSpeakerMicActivity extends AudioDataPathsBaseActivity
                     AudioDeviceInfo.TYPE_BUILTIN_MIC, speakerSafeSampleRate, 1);
             testModule.setSectionTitle("Speaker Safe");
             testModule.setSources(leftSineSourceProvider, micSinkProvider);
+            testModule.setInputPreset(Recorder.INPUT_PRESET_VOICERECOGNITION);
             testModule.setDescription("SpeakerSafe:2:Left Mic:1");
             testManager.addTestModule(testModule);
 
@@ -217,6 +207,7 @@ public class AudioDataPathsSpeakerMicActivity extends AudioDataPathsBaseActivity
                     AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE, speakerSafeSampleRate, 2,
                     AudioDeviceInfo.TYPE_BUILTIN_MIC, speakerSafeSampleRate, 1);
             testModule.setSources(rightSineSourceProvider, micSinkProvider);
+            testModule.setInputPreset(Recorder.INPUT_PRESET_VOICERECOGNITION);
             testModule.setDescription("SpeakerSafe:2:Right Mic:1");
             testManager.addTestModule(testModule);
         }

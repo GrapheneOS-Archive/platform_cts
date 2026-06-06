@@ -154,7 +154,7 @@ public final class FakeAppSearchConfig implements ServiceAppSearchConfig {
     @Override
     public int getCachedApiCallStatsLimit() {
         throwIfClosed();
-        return DEFAULT_DISABLED_API_CALL_STATS_LIMIT;
+        return DEFAULT_ENABLED_API_CALL_STATS_LIMIT;
     }
 
     @Override
@@ -265,15 +265,33 @@ public final class FakeAppSearchConfig implements ServiceAppSearchConfig {
     }
 
     @Override
-    public int getIntegerIndexBucketSplitThreshold() {
+    public long getCachedCheckOptimizeDelayMillis() {
         throwIfClosed();
-        return DEFAULT_INTEGER_INDEX_BUCKET_SPLIT_THRESHOLD;
+        return defaultCheckOptimizeDelayMillis();
     }
 
     @Override
-    public boolean getLiteIndexSortAtIndexing() {
+    public long getCachedMaintainAnnIndexDelayMillis() {
         throwIfClosed();
-        return DEFAULT_LITE_INDEX_SORT_AT_INDEXING;
+        return defaultMaintainAnnIndexDelayMillis();
+    }
+
+    @Override
+    public long getCachedMaxBytesOptimizeThreshold() {
+        throwIfClosed();
+        return DEFAULT_MAX_BYTES_OPTIMIZE_THRESHOLD;
+    }
+
+    @Override
+    public long getCachedMaxDocCountOptimizeThreshold() {
+        throwIfClosed();
+        return DEFAULT_MAX_DOC_COUNT_OPTIMIZE_THRESHOLD;
+    }
+
+    @Override
+    public int getIntegerIndexBucketSplitThreshold() {
+        throwIfClosed();
+        return DEFAULT_INTEGER_INDEX_BUCKET_SPLIT_THRESHOLD;
     }
 
     @Override
@@ -292,12 +310,6 @@ public final class FakeAppSearchConfig implements ServiceAppSearchConfig {
     public boolean shouldRetrieveParentInfo() {
         throwIfClosed();
         return DEFAULT_SHOULD_RETRIEVE_PARENT_INFO;
-    }
-
-    @Override
-    public boolean getUseNewQualifiedIdJoinIndex() {
-        throwIfClosed();
-        return DEFAULT_USE_NEW_QUALIFIED_ID_JOIN_INDEX;
     }
 
     @Override
@@ -335,6 +347,12 @@ public final class FakeAppSearchConfig implements ServiceAppSearchConfig {
     public int getCompressionThresholdBytes() {
         throwIfClosed();
         return DEFAULT_COMPRESSION_THRESHOLD_BYTES;
+    }
+
+    @Override
+    public int getEmbeddingIndexNumShards() {
+        throwIfClosed();
+        return DEFAULT_EMBEDDING_INDEX_NUM_SHARDS;
     }
 
     private void throwIfClosed() {

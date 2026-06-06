@@ -58,6 +58,7 @@
     <uses-permission android:name="android.permission.MODIFY_PHONE_STATE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <uses-permission android:name="android.permission.MANAGE_ROLE_HOLDERS" />
 
     <permission android:name="android.telephony.embms.cts.permission.TEST_BROADCAST"
          android:protectionLevel="signature"/>
@@ -92,10 +93,10 @@
         </receiver>
 
         <!-- BroadcastReceiver that listens for ACTION_SATELLITE_SUBSCRIBER_ID_LIST_CHANGED intent -->
-        <receiver android:name=".SatelliteReceiver"
+        <receiver android:name="android.telephony.satellite.cts.SatelliteReceiver"
              android:exported="true">
             <intent-filter>
-                <action android:name="android.telephony.action.ACTION_SATELLITE_SUBSCRIBER_ID_LIST_CHANGED"/>
+                <action android:name="android.telephony.satellite.action.SATELLITE_SUBSCRIBER_ID_LIST_CHANGED"/>
             </intent-filter>
         </receiver>
 
@@ -351,6 +352,9 @@
     <queries>
         <intent>
             <action android:name="android.service.carrier.CarrierMessagingService" />
+        </intent>
+        <intent>
+            <action android:name="android.service.messaging.MessageUpgradeService"/>
         </intent>
         <intent>
             <action android:name="android.telephony.cts.embmstestapp.ACTION_CONTROL_MIDDLEWARE" />

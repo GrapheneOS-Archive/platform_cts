@@ -12,70 +12,54 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# proto-file: third_party/android/mediapc_requirements/requirements.proto
+# proto-file: cts/tests/mediapc/requirements/requirements.proto
 # proto-message: Requirement
+# txtpbfmt: wrap_strings_at_column=80
+# txtpbfmt: wrap_strings_after_newlines=true
 id: "5.1/H-1-9"
+group: GROUP_MEDIA
 name: "Secure Video Decoder Sessions"
+abbreviated_spec:
+  "{{.instance_count}} instances @1080p{{.fps}}{{if .is_hdr}} for SDR & "
+  "HDR{{end}}{{if .frame_drops_per_sec}}; ≤{{.frame_drops_per_sec}} dropped "
+  "frame/s{{end}}"
 description: "Secure hardware decoders"
-test_configs: {
-  key: ""
-  value: {
-    description: "Default test config"
-    proto_field_number: 21
-  }
-}
-test_configs: {
-  key: "HDR"
-  value: {
-    description: "Test config for hdr tests"
-    proto_field_number: 22
-  }
-}
-measurements: {
-  key: "concurrent_fps"
-  value: {
-    description: "Achieved FPS"
-    measurement_type: MEASUREMENT_TYPE_DOUBLE
-    comparison: COMPARISON_GREATER_THAN_OR_EQUAL
-    proto_field_number: 3
-  }
-}
-measurements: {
-  key: "frame_drops_per_sec"
-  value: {
-    description: "Number of frame drops per second"
-    measurement_type: MEASUREMENT_TYPE_DOUBLE
-    comparison: COMPARISON_LESS_THAN_OR_EQUAL
-    proto_field_number: 4
-  }
-}
-measurements: {
-  key: "is_hdr"
-  value: {
-    description: "Whether the test is HDR or not"
-    measurement_type: MEASUREMENT_TYPE_BOOL
-    comparison: COMPARISON_CONFIG
-    proto_field_number: 5
-  }
-}
+specification:
+  "MUST support {{.instance_count}} instances of secure hardware video decoder "
+  "sessions (AVC, HEVC, VP9, AV1, or later) in any codec combination running "
+  "concurrently at 1080p resolution@{{.fps}} fps{{if .is_hdr}} for both 8-bit "
+  "(SDR) and 10-bit HDR content{{end}}.{{if .frame_drops_per_sec}} For all "
+  "sessions, there MUST NOT be more than {{.frame_drops_per_sec}} frame "
+  "dropped per second.{{end}}"
+comment:
+  "frame_drops_per_sec is only required for MPC 35 and higher. concurrent_fps "
+  "is calculated as instance_count * 30 * .95 = 57.0"
 specs {
   key: 33
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_13
-    specification:
-      "MUST support 2 instances of secure hardware video decoder sessions "
-      "(AVC, HEVC, VP9, AV1 or later) in any codec combination running "
-      "concurrently at 1080p resolution@30 fps."
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_33
+    required_values {
       key: "concurrent_fps"
       value {
-        double_value: 57  # 2 decoders * 30 fps * 0.95 tolerance factor
+        double_value: 57.0
       }
     }
-    required_values: {
+    required_values {
       key: "is_hdr"
       value {
         bool_value: false
+      }
+    }
+    spec_values {
+      key: "instance_count"
+      value {
+        int_value: 2
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
       }
     }
   }
@@ -83,86 +67,146 @@ specs {
 specs {
   key: 34
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_14
-    specification:
-      "MUST support 2 instances of secure hardware video decoder sessions "
-      "(AVC, HEVC, VP9, AV1 or later) in any codec combination running "
-      "concurrently at 1080p resolution@30 fps for both 8-bit "
-      "(SDR) and 10-bit HDR content."
-    test_config_id: "HDR"
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_34
+    required_values {
       key: "concurrent_fps"
       value {
-        double_value: 57  # 2 decoders * 30 fps * 0.95 tolerance factor
+        double_value: 57.0
       }
     }
-    required_values: {
+    required_values {
       key: "is_hdr"
       value {
         bool_value: true
       }
     }
+    spec_values {
+      key: "instance_count"
+      value {
+        int_value: 2
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
+      }
+    }
+    test_config_id: "HDR"
   }
 }
 specs {
   key: 35
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_15
-    specification:
-      "MUST support 2 instances of secure hardware video decoder sessions "
-      "(AVC, HEVC, VP9, AV1, or later) in any codec combination running "
-      "concurrently at 1080p resolution@30 fps for both 8-bit "
-      "(SDR) and 10-bit HDR content. For all sessions, there MUST NOT be "
-      "more than 1 frame dropped per second."
-    test_config_id: "HDR"
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_35
+    required_values {
       key: "concurrent_fps"
       value {
-        double_value: 57  # 2 decoders * 30 fps * 0.95 tolerance factor
+        double_value: 57.0
       }
     }
-    required_values: {
+    required_values {
       key: "frame_drops_per_sec"
       value {
-        double_value: 1
+        double_value: 1.0
       }
     }
-    required_values: {
+    required_values {
       key: "is_hdr"
       value {
         bool_value: true
       }
     }
+    spec_values {
+      key: "instance_count"
+      value {
+        int_value: 2
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
+      }
+    }
+    test_config_id: "HDR"
   }
 }
 specs {
   key: 37
   value {
-    mpc: MEDIA_PERFORMANCE_CLASS_17
-    specification:
-      "MUST support 2 instances of secure hardware video decoder sessions "
-      "(AVC, HEVC, VP9, AV1, or later) in any codec combination running "
-      "concurrently at 1080p resolution@30 fps for both 8-bit "
-      "(SDR) and 10-bit HDR content. For all sessions, there MUST NOT be "
-      "more than 1 frame dropped per second."
-    test_config_id: "HDR"
-    required_values: {
+    mpc: MEDIA_PERFORMANCE_CLASS_37
+    required_values {
       key: "concurrent_fps"
       value {
-        double_value: 57  # 2 decoders * 30 fps * 0.95 tolerance factor
+        double_value: 57.0
       }
     }
-    required_values: {
+    required_values {
       key: "frame_drops_per_sec"
       value {
-        double_value: 1
+        double_value: 1.0
       }
     }
-    required_values: {
+    required_values {
       key: "is_hdr"
       value {
         bool_value: true
       }
     }
+    spec_values {
+      key: "instance_count"
+      value {
+        int_value: 2
+      }
+    }
+    spec_values {
+      key: "fps"
+      value {
+        int_value: 30
+      }
+    }
+    test_config_id: "HDR"
+  }
+}
+measurements {
+  key: "concurrent_fps"
+  value {
+    description: "Achieved FPS"
+    measurement_type: MEASUREMENT_TYPE_DOUBLE
+    comparison: COMPARISON_GREATER_THAN_OR_EQUAL
+    proto_field_number: 3
+  }
+}
+measurements {
+  key: "frame_drops_per_sec"
+  value {
+    description: "Number of frame drops per second"
+    measurement_type: MEASUREMENT_TYPE_DOUBLE
+    comparison: COMPARISON_LESS_THAN_OR_EQUAL
+    proto_field_number: 4
+  }
+}
+measurements {
+  key: "is_hdr"
+  value {
+    description: "Whether the test is HDR or not"
+    measurement_type: MEASUREMENT_TYPE_BOOL
+    comparison: COMPARISON_CONFIG
+    proto_field_number: 5
+  }
+}
+test_configs {
+  key: ""
+  value {
+    description: "Default test config"
+    proto_field_number: 21
+  }
+}
+test_configs {
+  key: "HDR"
+  value {
+    description: "Test config for HDR tests"
+    proto_field_number: 22
   }
 }

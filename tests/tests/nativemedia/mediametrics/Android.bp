@@ -48,11 +48,7 @@ cc_test {
     test_suites: [
         "cts",
         "general-tests",
-    ],
-
-    cflags: [
-        "-Werror",
-        "-Wall",
+        "dts",
     ],
 
 }

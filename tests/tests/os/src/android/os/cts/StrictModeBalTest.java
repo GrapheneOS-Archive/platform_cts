@@ -29,7 +29,6 @@ import android.os.StrictMode;
 import android.os.UserManager;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.AppModeSdkSandbox;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 
 import androidx.test.runner.AndroidJUnit4;
 
@@ -46,7 +45,6 @@ public class StrictModeBalTest extends StrictModeTestBase {
     private static final String BACKGROUND_ACTIVITY_LAUNCH = "BackgroundActivityLaunch";
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_BAL_STRICT_MODE_RO)
     public void testBackgroundBalAborted_ThrowsViolation() throws Exception {
         assumeNotHeadlessSystemUserMode();
         StrictMode.setVmPolicy(
@@ -66,7 +64,6 @@ public class StrictModeBalTest extends StrictModeTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_BAL_STRICT_MODE_RO)
     public void testBackgroundBalAborted_IgnoresViolation() throws Exception {
         assumeNotHeadlessSystemUserMode();
         StrictMode.setVmPolicy(
@@ -87,7 +84,6 @@ public class StrictModeBalTest extends StrictModeTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_BAL_STRICT_MODE_RO)
     public void testBackgroundBalAborted_NoViolation() throws Exception {
         assumeNotHeadlessSystemUserMode();
         StrictMode.setVmPolicy(

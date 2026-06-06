@@ -27,7 +27,6 @@ import opencv_processing_utils
 
 _MAX_IMG_SIZE = (1920, 1080)
 _NAME = os.path.splitext(os.path.basename(__file__))[0]
-_NUM_RAW_CHANNELS = 4  # r, gr, gb, b
 _PATCH_H = 0.1  # center 10%
 _PATCH_W = 0.1
 _PATCH_X = 0.5 - _PATCH_W/2
@@ -37,15 +36,17 @@ _THRESHOLD_MAX_RMS_DIFF = 0.035
 
 
 def convert_and_compare_captures(cap_raw, cap_yuv, props,
-                                 log_path_with_name, raw_fmt):
+                                 log_path_with_name, raw_fmt,
+                                 marginal_pass_msgs=None):
   """Helper function to convert and compare RAW and YUV captures.
 
   Args:
-   cap_raw: capture request object with RAW/RAW10/RAW12 format specified
+   cap_raw: capture request object with RAW/RAW10/RAW12/RAW14 format specified
    cap_yuv: capture capture request object with YUV format specified
    props: object from its_session_utils.get_camera_properties().
    log_path_with_name: logging path where artifacts should be stored.
-   raw_fmt: string 'raw', 'raw10', or 'raw12' to include in file name
+   raw_fmt: string 'raw', 'raw10', 'raw12' or 'raw14' to include in file name
+   marginal_pass_msgs: list to append marginal pass messages to
 
   Returns:
     string "PASS" if test passed, else message for AssertionError.
@@ -92,13 +93,20 @@ def convert_and_compare_captures(cap_raw, cap_yuv, props,
   if rms_diff >= _THRESHOLD_MAX_RMS_DIFF:
     return f'{msg}, spec: {_THRESHOLD_MAX_RMS_DIFF}'
   else:
+    if marginal_pass_msgs is not None:
+      marginal_pass_tol = (_THRESHOLD_MAX_RMS_DIFF *
+                           its_session_utils.MARGINAL_PASS_FACTOR)
+      if rms_diff >= marginal_pass_tol:
+        marginal_pass_msgs.append(
+            f'{raw_fmt} {msg}, ATOL: {marginal_pass_tol:.4f}'
+        )
     return 'PASS'
 
 
 class YuvPlusRawTest(its_base_test.ItsBaseTest):
   """Test capturing a single frame as both YUV and various RAW formats.
 
-  Tests RAW, RAW10 and RAW12 as available.
+  Tests RAW, RAW10, RAW12 and RAW14 as available.
   """
 
   def test_yuv_plus_raw(self):
@@ -141,7 +149,11 @@ class YuvPlusRawTest(its_base_test.ItsBaseTest):
         raw_formats.append('raw12')
       else:
         logging.debug('Skipping test_yuv_plus_raw12')
-
+      if camera_properties_utils.raw14(props):
+        raw_formats.append('raw14')
+      else:
+        logging.debug('Skipping test_yuv_plus_raw14')
+      marginal_pass_msgs = []
       for raw_fmt in raw_formats:
         req = capture_request_utils.auto_capture_request(
             linear_tonemap=True, props=props, do_af=False)
@@ -166,9 +178,15 @@ class YuvPlusRawTest(its_base_test.ItsBaseTest):
           req['android.control.zoomRatio'] = minimum_zoom_ratio
         cap_raw, cap_yuv = cam.do_capture(req, out_surfaces)
         msg = convert_and_compare_captures(cap_raw, cap_yuv, props,
-                                           log_path, raw_fmt)
+                                           log_path, raw_fmt,
+                                           marginal_pass_msgs)
         if msg != 'PASS':
           failure_messages.append(msg)
+
+      if marginal_pass_msgs:
+        for msg in marginal_pass_msgs:
+          logging.warning('%s\n%s',
+                          its_session_utils.MARGINAL_PASSING_MESSAGE, msg)
 
       if failure_messages:
         raise AssertionError('\n'.join(failure_messages))

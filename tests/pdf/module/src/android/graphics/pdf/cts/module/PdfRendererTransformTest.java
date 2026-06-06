@@ -37,6 +37,7 @@ import androidx.test.filters.SmallTest;
 
 import com.android.modules.utils.build.SdkLevel;
 
+import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -116,6 +117,81 @@ public class PdfRendererTransformTest {
         return params;
     }
 
+    private static PdfRenderer sRendererOld;
+    private static Page sPageOld;
+    private static PdfRenderer sRendererNew;
+    private static Page sPageNew;
+    private static PdfRendererPreV sRendererPreV;
+    private static PdfRendererPreV.Page sPagePreV;
+    private static int sLastDocResOld = -1;
+    private static int sLastDocResNew = -1;
+    private static int sLastDocResPreV = -1;
+
+    private static Page getSharedPage(int docRes, Context context, boolean useNewConstructor) throws Exception {
+        if (useNewConstructor) {
+            if (sRendererNew == null || sLastDocResNew != docRes) {
+                if (sPageNew != null) sPageNew.close();
+                if (sRendererNew != null) sRendererNew.close();
+                sRendererNew = Utils.createRendererUsingNewConstructor(docRes, context,
+                        Utils.SAMPLE_LOAD_PARAMS_FOR_TESTING_NEW_CONSTRUCTOR);
+                sPageNew = sRendererNew.openPage(0);
+                sLastDocResNew = docRes;
+            }
+            return sPageNew;
+        } else {
+            if (sRendererOld == null || sLastDocResOld != docRes) {
+                if (sPageOld != null) sPageOld.close();
+                if (sRendererOld != null) sRendererOld.close();
+                sRendererOld = Utils.createRenderer(docRes, context);
+                sPageOld = sRendererOld.openPage(0);
+                sLastDocResOld = docRes;
+            }
+            return sPageOld;
+        }
+    }
+
+    private static PdfRendererPreV.Page getSharedPreVPage(int docRes, Context context) throws Exception {
+        if (sRendererPreV == null || sLastDocResPreV != docRes) {
+            if (sPagePreV != null) sPagePreV.close();
+            if (sRendererPreV != null) sRendererPreV.close();
+            sRendererPreV = Utils.createPreVRenderer(docRes, context, null);
+            sPagePreV = sRendererPreV.openPage(0);
+            sLastDocResPreV = docRes;
+        }
+        return sPagePreV;
+    }
+
+    @AfterClass
+    public static void tearDownClass() {
+        if (sPageOld != null) {
+            sPageOld.close();
+            sPageOld = null;
+        }
+        if (sRendererOld != null) {
+            sRendererOld.close();
+            sRendererOld = null;
+        }
+        if (sPageNew != null) {
+            sPageNew.close();
+            sPageNew = null;
+        }
+        if (sRendererNew != null) {
+            sRendererNew.close();
+            sRendererNew = null;
+        }
+        if (sPagePreV != null) {
+            sPagePreV.close();
+            sPagePreV = null;
+        }
+        if (sRendererPreV != null) {
+            sRendererPreV.close();
+            sRendererPreV = null;
+        }
+        sLastDocResOld = -1;
+        sLastDocResNew = -1;
+        sLastDocResPreV = -1;
+    }
+
     @Before
     public void setup() {
         mContext = InstrumentationRegistry.getTargetContext();
@@ -126,15 +202,18 @@ public class PdfRendererTransformTest {
     @SmallTest
     @Test
     public void test() throws Exception {
-        renderAndCompare(mWidth, mHeight, mDocRes, mClipping, mTransformation, mRenderMode,
+        Page page = getSharedPage(mDocRes, mContext, false);
+        Utils.renderAndCompare(page, mWidth, mHeight, mDocRes, mClipping, mTransformation, mRenderMode,
                 RenderParams.FLAG_RENDER_TEXT_ANNOTATIONS, false, mContext);
 
         // Test's PreV API.
-        renderPreVAndCompare(mWidth, mHeight, mDocRes, mClipping, mTransformation, mRenderMode,
+        PdfRendererPreV.Page preVPage = getSharedPreVPage(mDocRes, mContext);
+        Utils.renderPreVAndCompare(preVPage, mWidth, mHeight, mDocRes, mClipping, mTransformation, mRenderMode,
                 RenderParams.FLAG_RENDER_TEXT_ANNOTATIONS, mContext);
 
         if (SdkLevel.isAtLeastV()) {
-            renderAndCompare(mWidth, mHeight, mDocRes, mClipping, mTransformation, mRenderMode,
+            page = getSharedPage(mDocRes, mContext, true);
+            Utils.renderAndCompare(page, mWidth, mHeight, mDocRes, mClipping, mTransformation, mRenderMode,
                     RenderParams.FLAG_RENDER_TEXT_ANNOTATIONS, true, mContext);
         }
     }

@@ -51,23 +51,26 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.database.ContentObserver;
+import android.hardware.radio.network.NetworkInfo;
 import android.location.Location;
 import android.location.LocationManager;
+import android.location.LocationRequest;
 import android.location.provider.ProviderProperties;
 import android.net.wifi.WifiManager;
 import android.nfc.NfcAdapter;
+import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.OutcomeReceiver;
 import android.os.PersistableBundle;
 import android.os.Process;
+import android.os.UserManager;
 import android.provider.Settings;
 import android.telephony.CarrierConfigManager;
 import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
-import android.telephony.cts.SatelliteReceiver;
-import android.telephony.cts.TelephonyManagerTest.ServiceStateRadioStateListener;
+import android.telephony.cts.ServiceStateRadioStateListener;
 import android.telephony.satellite.EarfcnRange;
 import android.telephony.satellite.EnableRequestAttributes;
 import android.telephony.satellite.NtnSignalStrength;
@@ -99,6 +102,7 @@ import android.uwb.UwbManager;
 import androidx.test.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.LocationUtils;
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.telephony.SmsApplication;
@@ -125,6 +129,7 @@ public class SatelliteManagerTestBase {
     protected static final String TOKEN = "TEST_TOKEN";
     protected static final long TIMEOUT = TimeUnit.SECONDS.toMillis(5);
     public static final int RADIO_HAL_VERSION_2_3 = makeRadioVersion(2, 3);
+    public static final int RADIO_HAL_VERSION_2_4 = makeRadioVersion(2, 4);
 
     /**
      * Since SST sets waiting time up to 10 seconds for the power off radio, the timer waiting for
@@ -143,8 +148,8 @@ public class SatelliteManagerTestBase {
     protected NfcAdapter mNfcAdapter = null;
     protected BluetoothAdapter mBluetoothAdapter = null;
 
-    protected static List<SatelliteSubscriberInfo> sSatelliteSubscriberInfosToBeDeprovisioned
-        = new ArrayList<>();
+    protected static List<SatelliteSubscriberInfo> sSatelliteSubscriberInfosToBeDeprovisioned =
+            new ArrayList<>();
     protected static List<Integer> sEsosSubIdsToBeRestored = new ArrayList<>();
     protected static List<Integer> sNtnOnlySubIdsToBeRestored = new ArrayList<>();
     protected static Map<Integer, String[]> sOriginalSupportedMsgAppsPerSubId = new HashMap<>();
@@ -182,6 +187,9 @@ public class SatelliteManagerTestBase {
         sEsosSubIdsToBeRestored.clear();
         sNtnOnlySubIdsToBeRestored.clear();
         sOriginalSupportedMsgAppsPerSubId.clear();
+        assertTrue(
+                "Failed to set satellite ignore PLMN list from storage",
+                sMockSatelliteServiceManager.setSatelliteIgnorePlmnListFromStorage(true));
 
         sCarrierConfigReceiver = new CarrierConfigReceiver();
         IntentFilter filter = new IntentFilter(CarrierConfigManager.ACTION_CARRIER_CONFIG_CHANGED);
@@ -192,6 +200,11 @@ public class SatelliteManagerTestBase {
     }
 
     protected static void afterAllTestsBase() {
+        if (sMockSatelliteServiceManager != null) {
+            assertTrue(
+                    "Failed to reset satellite ignore PLMN list from storage",
+                    sMockSatelliteServiceManager.setSatelliteIgnorePlmnListFromStorage(false));
+        }
         sPackageManager = null;
         sSatelliteManager = null;
         sTelephonyManager = null;
@@ -221,6 +234,11 @@ public class SatelliteManagerTestBase {
     }
 
     protected static boolean shouldTestSatelliteWithMockService() {
+        UserManager userManager = getContext().getSystemService(UserManager.class);
+        if (userManager.isHeadlessSystemUserMode()) {
+            logd("Skipping tests because HSUM device is not available");
+            return false;
+        }
         if (!getContext().getPackageManager().hasSystemFeature(
                 PackageManager.FEATURE_TELEPHONY)) {
             logd("Skipping tests because FEATURE_TELEPHONY is not available");
@@ -243,6 +261,18 @@ public class SatelliteManagerTestBase {
         if (sActiveSubscriptionRequired
                 && getDefaultActiveSubIdForSatelliteTest() == INVALID_SUBSCRIPTION_ID) {
             logd("Skipping tests because the device has no active subscription");
+            return false;
+        }
+
+        // Check if the device has a default SMS app.
+        String defaultSmsApp = null;
+        ComponentName defaultSmsAppComp =
+                SmsApplication.getDefaultSmsApplication(getContext(), false);
+        if (defaultSmsAppComp != null) {
+            defaultSmsApp = defaultSmsAppComp.getPackageName();
+        }
+        if (defaultSmsApp == null) {
+            logd("Skipping tests because the device has no default SMS app");
             return false;
         }
         return true;
@@ -275,6 +305,15 @@ public class SatelliteManagerTestBase {
                         Manifest.permission.DUMP);
     }
 
+    protected static void grantSatelliteAndReadPrivilegedPhoneStatePermissions() {
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(
+                        Manifest.permission.SATELLITE_COMMUNICATION,
+                        Manifest.permission.DUMP,
+                        Manifest.permission.READ_PRIVILEGED_PHONE_STATE);
+    }
+
     protected static void grantSatelliteAndSendSmsPermissions() {
         InstrumentationRegistry.getInstrumentation()
                 .getUiAutomation()
@@ -283,6 +322,7 @@ public class SatelliteManagerTestBase {
                         Manifest.permission.SEND_SMS,
                         Manifest.permission.DUMP);
     }
+
     protected static class SatelliteTransmissionUpdateCallbackTest implements
             SatelliteTransmissionUpdateCallback {
 
@@ -301,7 +341,8 @@ public class SatelliteManagerTestBase {
                 this.datagramType = DATAGRAM_TYPE_UNKNOWN;
             }
 
-            DatagramStateChangeArgument(int datagramType, int state, int pendingCount, int errorCode) {
+            DatagramStateChangeArgument(
+                    int datagramType, int state, int pendingCount, int errorCode) {
                 this.datagramType = datagramType;
                 this.state = state;
                 this.pendingCount = pendingCount;
@@ -314,7 +355,7 @@ public class SatelliteManagerTestBase {
                 if (other == null || getClass() != other.getClass()) return false;
                 DatagramStateChangeArgument that = (DatagramStateChangeArgument) other;
                 return state == that.state
-                        && pendingCount  == that.pendingCount
+                        && pendingCount == that.pendingCount
                         && errorCode == that.errorCode;
             }
 
@@ -693,6 +734,9 @@ public class SatelliteManagerTestBase {
         private final Semaphore mSemaphore = new Semaphore(0);
         private final Semaphore mModemOffSemaphore = new Semaphore(0);
         private final Semaphore mModemIdleOrNotConnectedSemaphore = new Semaphore(0);
+        private boolean mIsEmergency = false;
+        private final Object mEmergencyModeLock = new Object();
+        private final Semaphore mEmergencyModeSemaphore = new Semaphore(0);
 
         @Override
         public void onSatelliteModemStateChanged(int state) {
@@ -715,7 +759,7 @@ public class SatelliteManagerTestBase {
                             + "releasing mModemOffSemaphore, ex=" + ex);
                 }
             } else if (state == SATELLITE_MODEM_STATE_IDLE
-                           || state == SATELLITE_MODEM_STATE_NOT_CONNECTED) {
+                    || state == SATELLITE_MODEM_STATE_NOT_CONNECTED) {
                 try {
                     mModemIdleOrNotConnectedSemaphore.release();
                 } catch (Exception ex) {
@@ -723,6 +767,34 @@ public class SatelliteManagerTestBase {
                             + "releasing mModemIdleSemaphore, ex=" + ex);
                 }
             }
+        }
+
+        @Override
+        public void onEmergencyModeChanged(boolean isEmergency) {
+            logd("onEmergencyModeChanged: enabled=" + isEmergency);
+            synchronized (mEmergencyModeLock) {
+                mIsEmergency = isEmergency;
+            }
+            try {
+                mEmergencyModeSemaphore.release();
+            } catch (Exception ex) {
+                loge("onEmergencyModeChanged: Got exception, ex=" + ex);
+            }
+        }
+
+        public boolean waitForEmergencyModeChanged(int expectedNumberOfEvents) {
+            for (int i = 0; i < expectedNumberOfEvents; i++) {
+                try {
+                    if (!mEmergencyModeSemaphore.tryAcquire(TIMEOUT, TimeUnit.MILLISECONDS)) {
+                        loge("Timeout to receive onEmergencyModeChanged");
+                        return false;
+                    }
+                } catch (Exception ex) {
+                    loge("onEmergencyModeChanged: Got exception=" + ex);
+                    return false;
+                }
+            }
+            return true;
         }
 
         public boolean waitUntilResult(int expectedNumberOfEvents) {
@@ -774,8 +846,10 @@ public class SatelliteManagerTestBase {
                     return false;
                 }
             } catch (Exception ex) {
-                loge("Waiting for satellite modem idle/not_connected event:"
-                    + " Got exception=" + ex);
+                loge(
+                        "Waiting for satellite modem idle/not_connected event:"
+                                + " Got exception="
+                                + ex);
                 return false;
             }
             return true;
@@ -789,6 +863,10 @@ public class SatelliteManagerTestBase {
                 mModemOffSemaphore.drainPermits();
                 mModemIdleOrNotConnectedSemaphore.drainPermits();
             }
+            synchronized (mEmergencyModeLock) {
+                logd("onSatelliteModemStateChanged: clearEmergencyModes");
+                mEmergencyModeSemaphore.drainPermits();
+            }
         }
 
         public int getModemState(int index) {
@@ -800,6 +878,12 @@ public class SatelliteManagerTestBase {
                             + ", mModemStates.size=" + mModemStates.size());
                     return -1;
                 }
+            }
+        }
+
+        public boolean getEmergencyMode() {
+            synchronized (mEmergencyModeLock) {
+                return mIsEmergency;
             }
         }
 
@@ -1109,8 +1193,9 @@ public class SatelliteManagerTestBase {
 
         @Override
         public void onSatelliteDisallowedReasonsChanged(@NonNull int[] disallowedReasons) {
-            logd("onSatelliteDisallowedReasonsChanged: disallowedReasons="
-                     + Arrays.toString(disallowedReasons));
+            logd(
+                    "onSatelliteDisallowedReasonsChanged: disallowedReasons="
+                            + Arrays.toString(disallowedReasons));
             mSatelliteDisabledReasons = disallowedReasons;
             try {
                 mSemaphore.release();
@@ -1132,6 +1217,16 @@ public class SatelliteManagerTestBase {
                 }
             }
             return true;
+        }
+
+        public boolean waitUntilReasonCleared(int reason, int maxRetry) {
+            for (int i = 0; i < maxRetry; i++) {
+                if (!hasSatelliteDisabledReason(reason)) {
+                    return true;
+                }
+                waitUntilResult(1);
+            }
+            return !hasSatelliteDisabledReason(reason);
         }
 
         public void drainPermits() {
@@ -1191,8 +1286,9 @@ public class SatelliteManagerTestBase {
         public boolean setSatelliteModeRadios(String expectedSatelliteModeRadios) {
             logd("setSatelliteModeRadios: expectedSatelliteModeRadios="
                     + expectedSatelliteModeRadios);
-            String originalSatelliteModeRadios =  Settings.Global.getString(
-                    mContext.getContentResolver(), Settings.Global.SATELLITE_MODE_RADIOS);
+            String originalSatelliteModeRadios =
+                    Settings.Global.getString(
+                            mContext.getContentResolver(), Settings.Global.SATELLITE_MODE_RADIOS);
             if (TextUtils.equals(expectedSatelliteModeRadios, originalSatelliteModeRadios)) {
                 logd("setSatelliteModeRadios: satellite radios mode is already as expected");
                 return true;
@@ -1296,7 +1392,9 @@ public class SatelliteManagerTestBase {
         sSatelliteManager.requestIsProvisioned(
                 getContext().getMainExecutor(), receiver);
         try {
-            assertTrue(latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+            assertTrue(
+                    "Timed out waiting for requestIsProvisioned",
+                    latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
         } catch (InterruptedException ex) {
             loge("isSatelliteProvisioned ex=" + ex);
             return false;
@@ -1344,7 +1442,9 @@ public class SatelliteManagerTestBase {
         sSatelliteManager.requestIsEnabled(
                 getContext().getMainExecutor(), receiver);
         try {
-            assertTrue(latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+            assertTrue(
+                    "Timed out waiting for requestIsEnabled",
+                    latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
         } catch (InterruptedException ex) {
             loge("isSatelliteEnabled ex=" + ex);
             return false;
@@ -1384,7 +1484,9 @@ public class SatelliteManagerTestBase {
         sSatelliteManager.requestIsDemoModeEnabled(
                 getContext().getMainExecutor(), receiver);
         try {
-            assertTrue(latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+            assertTrue(
+                    "Timed out waiting for requestIsDemoModeEnabled",
+                    latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
         } catch (InterruptedException ex) {
             loge("isSatelliteDemoModeEnabled ex=" + ex);
             return false;
@@ -1515,6 +1617,28 @@ public class SatelliteManagerTestBase {
         assertEquals(expectedError, (long) errorCode);
     }
 
+    protected static void requestSatelliteEnabledWithEmergencyMode(
+            boolean enabled, boolean demoEnabled, boolean emergencyEnabled, int expectedError) {
+        LinkedBlockingQueue<Integer> error = new LinkedBlockingQueue<>(1);
+        sSatelliteManager.requestEnabled(
+                new EnableRequestAttributes.Builder(enabled)
+                        .setDemoMode(demoEnabled)
+                        .setEmergencyMode(emergencyEnabled)
+                        .build(),
+                getContext().getMainExecutor(),
+                error::offer);
+        Integer errorCode;
+        try {
+            errorCode = error.poll(TIMEOUT, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException ex) {
+            fail("requestSatelliteEnabled failed with ex=" + ex);
+            return;
+        }
+        logd("requestSatelliteEnabled: errorCode=" + errorCode);
+        assertNotNull(errorCode);
+        assertEquals(expectedError, (long) errorCode);
+    }
+
     protected static void verifyEmergencyMode(boolean expectedEmergencyMode) {
         final AtomicReference<Boolean> emergency = new AtomicReference<>();
         final AtomicReference<Integer> errorCode = new AtomicReference<>();
@@ -1537,7 +1661,9 @@ public class SatelliteManagerTestBase {
         sSatelliteManager.requestIsEmergencyModeEnabled(getContext().getMainExecutor(),
                 receiver);
         try {
-            assertTrue(latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+            assertTrue(
+                    "Timed out waiting for requestIsEmergencyModeEnabled",
+                    latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
         } catch (InterruptedException ex) {
             fail("Got InterruptedException for requestIsEmergencyModeEnabled, ex=" + ex);
         }
@@ -1575,7 +1701,9 @@ public class SatelliteManagerTestBase {
         sSatelliteManager.requestIsDemoModeEnabled(getContext().getMainExecutor(),
                 receiver);
         try {
-            assertTrue(latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+            assertTrue(
+                    "Timed out waiting for requestIsDemoModeEnabled",
+                    latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
         } catch (InterruptedException ex) {
             fail("Got InterruptedException for requestIsEmergencyModeEnabled, ex=" + ex);
         }
@@ -1616,6 +1744,18 @@ public class SatelliteManagerTestBase {
     }
 
     protected static boolean isSatelliteSupported() {
+        return isSatelliteSupported(true);
+    }
+
+    /**
+     * Checks if satellite is supported by the framework.
+     *
+     * @param assertOnTimeout If true, asserts that the request completes within the timeout.
+     *                        If false, logs a warning and returns false on timeout, allowing
+     *                        callers to retry.
+     * @return true if satellite is supported, false otherwise.
+     */
+    private static boolean isSatelliteSupported(boolean assertOnTimeout) {
         final AtomicReference<Boolean> supported = new AtomicReference<>();
         final AtomicReference<Integer> errorCode = new AtomicReference<>();
         CountDownLatch latch = new CountDownLatch(1);
@@ -1637,7 +1777,13 @@ public class SatelliteManagerTestBase {
         sSatelliteManager.requestIsSupported(getContext().getMainExecutor(),
                 receiver);
         try {
-            assertTrue(latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+            boolean success = latch.await(TIMEOUT, TimeUnit.MILLISECONDS);
+            if (assertOnTimeout) {
+                assertTrue("Timed out waiting for requestIsSupported", success);
+            } else if (!success) {
+                loge("Timed out waiting for requestIsSupported");
+                return false;
+            }
         } catch (InterruptedException ex) {
             loge("isSatelliteSupported ex=" + ex);
             return false;
@@ -1665,6 +1811,8 @@ public class SatelliteManagerTestBase {
                 tm -> tm.requestRadioPowerOffForReason(TelephonyManager.RADIO_POWER_REASON_USER),
                 android.Manifest.permission.MODIFY_PHONE_STATE);
         callback.waitForRadioStateIntent(TelephonyManager.RADIO_POWER_OFF);
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                sTelephonyManager, tm -> tm.unregisterTelephonyCallback(callback));
     }
 
     protected static void turnRadioOn() {
@@ -1676,6 +1824,8 @@ public class SatelliteManagerTestBase {
                 tm -> tm.clearRadioPowerOffForReason(TelephonyManager.RADIO_POWER_REASON_USER),
                 android.Manifest.permission.MODIFY_PHONE_STATE);
         callback.waitForRadioStateIntent(TelephonyManager.RADIO_POWER_ON);
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                sTelephonyManager, tm -> tm.unregisterTelephonyCallback(callback));
     }
 
     protected class UwbAdapterStateCallback implements UwbManager.AdapterStateCallback {
@@ -1684,25 +1834,18 @@ public class SatelliteManagerTestBase {
         private boolean mUwbExpectedState = false;
 
         public String toString(int state) {
-            switch (state) {
-                case UwbManager.AdapterStateCallback.STATE_DISABLED:
-                    return "Disabled";
-
-                case UwbManager.AdapterStateCallback.STATE_ENABLED_INACTIVE:
-                    return "Inactive";
-
-                case UwbManager.AdapterStateCallback.STATE_ENABLED_ACTIVE:
-                    return "Active";
-
-                default:
-                    return "";
-            }
+            return switch (state) {
+                case UwbManager.AdapterStateCallback.STATE_DISABLED -> "Disabled";
+                case UwbManager.AdapterStateCallback.STATE_ENABLED_INACTIVE -> "Inactive";
+                case UwbManager.AdapterStateCallback.STATE_ENABLED_ACTIVE -> "Active";
+                default -> "";
+            };
         }
 
         @Override
         public void onStateChanged(int state, int reason) {
             logd("UwbAdapterStateCallback onStateChanged() called, state = " + toString(state));
-            logd("Adapter state changed reason " + String.valueOf(reason));
+            logd("Adapter state changed reason " + reason);
 
             synchronized (mUwbExpectedStateLock) {
                 if (mUwbExpectedState == mUwbManager.isUwbEnabled()) {
@@ -1916,9 +2059,9 @@ public class SatelliteManagerTestBase {
         int satelliteModeEnabled = Settings.Global.getInt(getContext().getContentResolver(),
                 Settings.Global.SATELLITE_MODE_ENABLED, 0);
         if (enabled) {
-            assertEquals(satelliteModeEnabled, 1);
+            assertEquals(1, satelliteModeEnabled);
         } else {
-            assertEquals(satelliteModeEnabled, 0);
+            assertEquals(0, satelliteModeEnabled);
         }
         logd("requestSatelliteEnabled: " + enabled
                 + " : satelliteModeEnabled from settings: " + satelliteModeEnabled);
@@ -1960,7 +2103,7 @@ public class SatelliteManagerTestBase {
         // Couldn't resolve a default. We can try to resolve a default using the active
         // subscriptions.
         if (!infos.isEmpty()) {
-            return infos.get(0).getSubscriptionId();
+            return infos.getFirst().getSubscriptionId();
         }
         loge("getActiveSubIDForCarrierSatelliteTest: use invalid subscription ID");
         // There must be at least one active subscription.
@@ -1973,13 +2116,14 @@ public class SatelliteManagerTestBase {
         List<SubscriptionInfo> infoList = ShellIdentityUtils.invokeMethodWithShellPermissions(sm,
                 SubscriptionManager::getAvailableSubscriptionInfoList);
 
-        int subId = infoList.stream()
-                .filter(info -> info.isOnlyNonTerrestrialNetwork())
-                .mapToInt(SubscriptionInfo::getSubscriptionId)
-                .findFirst()
-                .orElse(SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+        int subId =
+                infoList.stream()
+                        .filter(SubscriptionInfo::isOnlyNonTerrestrialNetwork)
+                        .mapToInt(SubscriptionInfo::getSubscriptionId)
+                        .findFirst()
+                        .orElse(SubscriptionManager.INVALID_SUBSCRIPTION_ID);
         if (subId == SubscriptionManager.INVALID_SUBSCRIPTION_ID && !infoList.isEmpty()) {
-            subId = infoList.get(0).getSubscriptionId();
+            subId = infoList.getFirst().getSubscriptionId();
         }
         logd("getNtnOnlySubscriptionId: subId=" + subId);
         // Restore satellite permission
@@ -2017,7 +2161,9 @@ public class SatelliteManagerTestBase {
         sSatelliteManager.requestSatelliteSubscriberProvisionStatus(
                 getContext().getMainExecutor(), receiver);
         try {
-            assertTrue(latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+            assertTrue(
+                    "Timed out waiting for requestSatelliteSubscriberProvisionStatus",
+                    latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
         } catch (InterruptedException ex) {
             loge("requestSatelliteSubscriberProvisionStatus ex=" + ex);
             return null;
@@ -2025,9 +2171,9 @@ public class SatelliteManagerTestBase {
 
         Integer error = errorCode.get();
         if (error == null) {
-            return new Pair<>(list.get(), error);
+            return new Pair<>(list.get(), null);
         } else {
-            assertFalse(list.get().size() > 0);
+            assertTrue("Result list should be empty on error", list.get().isEmpty());
             return null;
         }
     }
@@ -2059,7 +2205,9 @@ public class SatelliteManagerTestBase {
         sSatelliteManager.requestSelectedNbIotSatelliteSubscriptionId(
                 getContext().getMainExecutor(), receiver);
         try {
-            assertTrue(latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+            assertTrue(
+                    "Timed out waiting for requestSelectedNbIotSatelliteSubscriptionId",
+                    latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
         } catch (InterruptedException e) {
             fail(e.toString());
         }
@@ -2092,7 +2240,9 @@ public class SatelliteManagerTestBase {
         sSatelliteManager.requestSatelliteDisplayName(
                 getContext().getMainExecutor(), receiver);
         try {
-            assertTrue(latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+            assertTrue(
+                    "Timed out waiting for requestSatelliteDisplayName",
+                    latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
         } catch (InterruptedException e) {
             fail(e.toString());
         }
@@ -2122,7 +2272,9 @@ public class SatelliteManagerTestBase {
 
         sSatelliteManager.provisionSatellite(list, getContext().getMainExecutor(), receiver);
         try {
-            assertTrue(latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+            assertTrue(
+                    "Timed out waiting for provisionSatellite",
+                    latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
         } catch (InterruptedException e) {
             fail(e.toString());
         }
@@ -2153,7 +2305,9 @@ public class SatelliteManagerTestBase {
 
         sSatelliteManager.deprovisionSatellite(list, getContext().getMainExecutor(), receiver);
         try {
-            assertTrue(latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+            assertTrue(
+                    "Timed out waiting for deprovisionSatellite",
+                    latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
         } catch (InterruptedException e) {
             fail(e.toString());
         }
@@ -2201,8 +2355,7 @@ public class SatelliteManagerTestBase {
 
         boolean waitUntilChanged() {
             try {
-                if (!mSemaphore.tryAcquire(
-                        TimeUnit.SECONDS.toMillis(TIMEOUT), TimeUnit.MILLISECONDS)) {
+                if (!mSemaphore.tryAcquire(65, TimeUnit.SECONDS)) {
                     logd("SatelliteReceiver: Timeout to receive");
                     return false;
                 }
@@ -2227,11 +2380,13 @@ public class SatelliteManagerTestBase {
         SatelliteAccessConfiguration configuration1;
         if (Flags.supportCarrierIdsInGeofence()) {
             List<Integer> carrierIdList1 = new ArrayList<>(List.of(1, 2, 1884));
-            configuration1 = new SatelliteAccessConfiguration(
-                new ArrayList<>(List.of(satelliteInfo1)), tagIdList1, carrierIdList1);
+            configuration1 =
+                    new SatelliteAccessConfiguration(
+                            new ArrayList<>(List.of(satelliteInfo1)), tagIdList1, carrierIdList1);
         } else {
-            configuration1 = new SatelliteAccessConfiguration(
-                new ArrayList<>(List.of(satelliteInfo1)), tagIdList1);
+            configuration1 =
+                    new SatelliteAccessConfiguration(
+                            new ArrayList<>(List.of(satelliteInfo1)), tagIdList1);
         }
 
         UUID uuid2 = UUID.fromString("1dec24f8-9223-4196-ad7a-a03002db7af7");
@@ -2247,11 +2402,13 @@ public class SatelliteManagerTestBase {
                 new ArrayList<>(List.of(satelliteInfo2)), tagIdList2);
         if (Flags.supportCarrierIdsInGeofence()) {
             List<Integer> carrierIdList2 = new ArrayList<>(List.of(3, 4, 5));
-            configuration2 = new SatelliteAccessConfiguration(
-                new ArrayList<>(List.of(satelliteInfo2)), tagIdList2, carrierIdList2);
+            configuration2 =
+                    new SatelliteAccessConfiguration(
+                            new ArrayList<>(List.of(satelliteInfo2)), tagIdList2, carrierIdList2);
         } else {
-            configuration2 = new SatelliteAccessConfiguration(
-                new ArrayList<>(List.of(satelliteInfo2)), tagIdList2);
+            configuration2 =
+                    new SatelliteAccessConfiguration(
+                            new ArrayList<>(List.of(satelliteInfo2)), tagIdList2);
         }
 
         UUID uuid3 = UUID.fromString("f60cb479-d85b-4f4e-b050-cc428f5eb4a4");
@@ -2489,8 +2646,10 @@ public class SatelliteManagerTestBase {
         List<Integer> actualBandList = Arrays.stream(actualSystemSelectionSpecifier.getBands())
                 .boxed().collect(Collectors.toList());
 
-        List<Integer> actualEarfcnList = Arrays.stream(actualSystemSelectionSpecifier.getEarfcns())
-                .boxed().collect(Collectors.toList());
+        List<Integer> actualEarfcnList =
+                Arrays.stream(actualSystemSelectionSpecifier.getEarfcns())
+                        .boxed()
+                        .collect(Collectors.toList());
 
         SatelliteInfo[] expectedSatelliteInfoArray =
                 expectedConfiguration.getSatelliteInfos().toArray(new SatelliteInfo[0]);
@@ -2507,6 +2666,16 @@ public class SatelliteManagerTestBase {
         assertEquals(expectedTagIdList, actualTagIdList);
     }
 
+    protected static void verifySystemSelectionSpecifier(
+            @NonNull SystemSelectionSpecifier actualSystemSelectionSpecifier,
+            @NonNull List<String> expectedMccMncs,
+            @NonNull String expectedIccId,
+            @NonNull String expectedMccMnc) {
+        assertEquals(expectedMccMncs, Arrays.asList(actualSystemSelectionSpecifier.getMccMncs()));
+        assertEquals(expectedMccMnc, actualSystemSelectionSpecifier.getMccMnc());
+        assertEquals(expectedIccId, actualSystemSelectionSpecifier.getIccId());
+    }
+
     /** Get HAL version for the given HAL service. */
     public static int getHalVersion(int halService) {
         Pair<Integer, Integer> halVersion = sTelephonyManager.getHalVersion(halService);
@@ -2519,27 +2688,41 @@ public class SatelliteManagerTestBase {
     }
 
     protected static SatelliteSubscriberIdListChangedReceiver
-        registerSatelliteSubscriberIdListChangedReceiver() {
+            registerSatelliteSubscriberIdListChangedReceiver() {
         SatelliteSubscriberIdListChangedReceiver receiver =
-            new SatelliteSubscriberIdListChangedReceiver();
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_EVALUATE_ESOS_PROFILES_PRIORITIZATION_DURATION_MILLIS, 5));
+                new SatelliteSubscriberIdListChangedReceiver();
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        false,
+                        TIMEOUT_TYPE_EVALUATE_ESOS_PROFILES_PRIORITIZATION_DURATION_MILLIS,
+                        5));
         Context context = getContext();
-        assertTrue(sMockSatelliteServiceManager.setSatelliteSubscriberIdListChangedIntentComponent(
-                "package"));
-        assertTrue(sMockSatelliteServiceManager.setSatelliteSubscriberIdListChangedIntentComponent(
-                "class"));
+        assertTrue(
+                "Failed to set satellite subscriber ID list changed intent component",
+                sMockSatelliteServiceManager.setSatelliteSubscriberIdListChangedIntentComponent(
+                        "package"));
+        assertTrue(
+                "Failed to set satellite subscriber ID list changed intent component",
+                sMockSatelliteServiceManager.setSatelliteSubscriberIdListChangedIntentComponent(
+                        "class"));
         context.registerReceiver(receiver, new IntentFilter(SatelliteReceiver.TEST_INTENT),
                 Context.RECEIVER_EXPORTED);
         return receiver;
     }
 
     protected static void unregisterSatelliteSubscriberIdListChangedReceiver(
-        Context context, SatelliteSubscriberIdListChangedReceiver receiver) {
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_EVALUATE_ESOS_PROFILES_PRIORITIZATION_DURATION_MILLIS, 0));
-        assertTrue(sMockSatelliteServiceManager
-                .setSatelliteSubscriberIdListChangedIntentComponent("reset"));
+            Context context, SatelliteSubscriberIdListChangedReceiver receiver) {
+        assertTrue(
+                "Failed to restore satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        true,
+                        TIMEOUT_TYPE_EVALUATE_ESOS_PROFILES_PRIORITIZATION_DURATION_MILLIS,
+                        0));
+        assertTrue(
+                "Failed to reset satellite subscriber ID list changed intent component",
+                sMockSatelliteServiceManager.setSatelliteSubscriberIdListChangedIntentComponent(
+                        "reset"));
         context.unregisterReceiver(receiver);
     }
 
@@ -2556,11 +2739,12 @@ public class SatelliteManagerTestBase {
         Pair<List<SatelliteSubscriberProvisionStatus>, Integer> pairResult =
                 requestSatelliteSubscriberProvisionStatus();
         if (pairResult == null) {
-            fail("provisionSatelliteSubscription "
-                    + "List<SatelliteSubscriberProvisionStatus> null");
+            fail(
+                    "provisionSatelliteSubscription "
+                            + "List<SatelliteSubscriberProvisionStatus> null");
             return false;
         }
-        if (pairResult.first.size() > 0) {
+        if (!pairResult.first.isEmpty()) {
             List<SatelliteSubscriberInfo> toBeProvisionedSubscriberList = new ArrayList<>();
 
             for (SatelliteSubscriberProvisionStatus provisionStatus : pairResult.first) {
@@ -2575,8 +2759,10 @@ public class SatelliteManagerTestBase {
                 }
             }
             if (toBeProvisionedSubscriberList.isEmpty()) {
-                logd("provisionSatelliteSubscription: subId=" + subId
-                         + " is not a satellite subscription");
+                logd(
+                        "provisionSatelliteSubscription: subId="
+                                + subId
+                                + " is not a satellite subscription");
                 return false;
             }
 
@@ -2584,12 +2770,12 @@ public class SatelliteManagerTestBase {
             Pair<Integer, Integer> selectedSatelliteSubIdPairResult =
                     requestSelectedNbIotSatelliteSubscriptionId();
             boolean shouldWaitForSelectedSatelliteSubChanged =
-                (selectedSatelliteSubIdPairResult.first == null
-                    || selectedSatelliteSubIdPairResult.first
-                    == SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+                    (selectedSatelliteSubIdPairResult.first == null
+                            || selectedSatelliteSubIdPairResult.first
+                                    == SubscriptionManager.INVALID_SUBSCRIPTION_ID);
             SelectedNbIotSatelliteSubscriptionCallbackTest
-                selectedNbIotSatelliteSubscriptionCallbackTest =
-                        new SelectedNbIotSatelliteSubscriptionCallbackTest();
+                    selectedNbIotSatelliteSubscriptionCallbackTest =
+                            new SelectedNbIotSatelliteSubscriptionCallbackTest();
 
             /* Register callback for satellite subscription id changed event */
             registerError =
@@ -2597,26 +2783,36 @@ public class SatelliteManagerTestBase {
                             getContext().getMainExecutor(),
                             selectedNbIotSatelliteSubscriptionCallbackTest);
             assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerError);
-            assertTrue(selectedNbIotSatelliteSubscriptionCallbackTest.waitUntilResult(1));
+            assertTrue(
+                    "Timed out waiting for selected satellite subscription change",
+                    selectedNbIotSatelliteSubscriptionCallbackTest.waitUntilResult(1));
             selectedNbIotSatelliteSubscriptionCallbackTest.drainPermits();
 
             Pair<Boolean, Integer> pairResultForProvisionSatellite = provisionSatellite(
                     toBeProvisionedSubscriberList);
-            assertTrue(callback.waitUntilResult(1));
-            assertTrue(pairResultForProvisionSatellite.first);
-            assertTrue(callback.getResultList().get(0).isProvisioned());
-            sSatelliteSubscriberInfosToBeDeprovisioned.add(toBeProvisionedSubscriberList.get(0));
+            assertTrue("Timed out waiting for provision state change", callback.waitUntilResult(1));
+            assertTrue("Provisioning should be successful", pairResultForProvisionSatellite.first);
+            assertTrue(
+                    "Subscription should be provisioned",
+                    callback.getResultList().getFirst().isProvisioned());
+            sSatelliteSubscriberInfosToBeDeprovisioned.add(
+                    toBeProvisionedSubscriberList.getFirst());
 
             if (shouldWaitForSelectedSatelliteSubChanged) {
                 /* The device should have selected a binding satellite subscription. */
-                assertTrue(selectedNbIotSatelliteSubscriptionCallbackTest.waitUntilResult(1));
-                logd("provisionSatelliteSubscription: selectedSatelliteSubId="
-                         + selectedNbIotSatelliteSubscriptionCallbackTest.mSelectedSubId);
+                assertTrue(
+                        "Timed out waiting for selected satellite subscription change",
+                        selectedNbIotSatelliteSubscriptionCallbackTest.waitUntilResult(1));
+                logd(
+                        "provisionSatelliteSubscription: selectedSatelliteSubId="
+                                + selectedNbIotSatelliteSubscriptionCallbackTest.mSelectedSubId);
                 assertNotEquals(SubscriptionManager.INVALID_SUBSCRIPTION_ID,
                         selectedNbIotSatelliteSubscriptionCallbackTest.mSelectedSubId);
             } else {
-                logd("provisionSatelliteSubscription: selectedSatelliteSubId="
-                         + selectedSatelliteSubIdPairResult.first + " is valid");
+                logd(
+                        "provisionSatelliteSubscription: selectedSatelliteSubId="
+                                + selectedSatelliteSubIdPairResult.first
+                                + " is valid");
             }
             /* Unregister the callback */
             sSatelliteManager.unregisterForSelectedNbIotSatelliteSubscriptionChanged(
@@ -2634,7 +2830,7 @@ public class SatelliteManagerTestBase {
         if (sShouldDeprovisionDevice) {
             logd("restoreDeviceProvisionedState: deprovisioning device");
             grantSatellitePermission();
-            assertTrue(deprovisionSatellite());
+            assertTrue("Failed to deprovision satellite", deprovisionSatellite());
             sShouldDeprovisionDevice = false;
         }
         return true;
@@ -2645,9 +2841,10 @@ public class SatelliteManagerTestBase {
      * during the test.
      */
     protected static void restoreProvisionedStates() {
-        if (sSatelliteSubscriberInfosToBeDeprovisioned.size() == 0) {
-            logd("restoreProvisionedStates: no provisioned satellite"
-                     + " subscription to be restored");
+        if (sSatelliteSubscriberInfosToBeDeprovisioned.isEmpty()) {
+            logd(
+                    "restoreProvisionedStates: no provisioned satellite"
+                            + " subscription to be restored");
             return;
         }
         logd("restoreProvisionedStates: "
@@ -2657,9 +2854,9 @@ public class SatelliteManagerTestBase {
             logd("SatelliteSubscriberInfo: " + info);
         }
         Pair<Boolean, Integer> pairResult =
-            deprovisionSatellite(sSatelliteSubscriberInfosToBeDeprovisioned);
+                deprovisionSatellite(sSatelliteSubscriberInfosToBeDeprovisioned);
         assertNotNull(pairResult);
-        assertTrue(pairResult.first);
+        assertTrue("Deprovisioning should be successful", pairResult.first);
         sSatelliteSubscriberInfosToBeDeprovisioned.clear();
     }
 
@@ -2667,8 +2864,9 @@ public class SatelliteManagerTestBase {
         int i = 0;
         while (i < 10) {
             List<SubscriptionInfo> subscriptionInfoList =
-                ShellIdentityUtils.invokeMethodWithShellPermissions(sSubscriptionManager,
-                    SubscriptionManager::getAvailableSubscriptionInfoList);
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            sSubscriptionManager,
+                            SubscriptionManager::getAvailableSubscriptionInfoList);
             for (SubscriptionInfo info : subscriptionInfoList) {
                 if (info.getSubscriptionId() == subId
                         && info.isOnlyNonTerrestrialNetwork()) {
@@ -2685,14 +2883,36 @@ public class SatelliteManagerTestBase {
         fail("NTN only subscription is not available for subId=" + subId);
     }
 
+    protected static void waitForNonNtnOnlySubscriptionAvailable(int subId) {
+        int i = 0;
+        while (i < 10) {
+            List<SubscriptionInfo> subscriptionInfoList =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            sSubscriptionManager,
+                            SubscriptionManager::getAvailableSubscriptionInfoList);
+            for (SubscriptionInfo info : subscriptionInfoList) {
+                if (info.getSubscriptionId() == subId
+                        && !info.isOnlyNonTerrestrialNetwork()) {
+                    logd("waitForNonNtnOnlySubscriptionAvailable: NTN only property for"
+                            + " subscription " + info + " is disabled");
+                    // Restore satellite permission
+                    grantSatellitePermission();
+                    return;
+                }
+            }
+            i++;
+            waitFor(500);
+        }
+        fail("NTN only subscription is still available for subId=" + subId);
+    }
+
     protected static void enableNtnOnlySubscription(int subId) {
-        assumeTrue(subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+        assumeTrue("Invalid subscription ID", subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
         boolean isNtnOnly =
-                sSubscriptionManager.getBooleanSubscriptionProperty(subId,
-                        SubscriptionManager.IS_ONLY_NTN,
-                        false,
-                        getContext());
-        logd("enableNtnOnlySubscription: sOriginalNtnOnlyState="
+                SubscriptionManager.getBooleanSubscriptionProperty(
+                        subId, SubscriptionManager.IS_ONLY_NTN, false, getContext());
+        logd(
+                "enableNtnOnlySubscription: sOriginalNtnOnlyState="
                         + isNtnOnly
                         + ", sNtnOnlySubId="
                         + sNtnOnlySubId);
@@ -2704,13 +2924,40 @@ public class SatelliteManagerTestBase {
         UiAutomation ui = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         try {
             ui.adoptShellPermissionIdentity();
-            sSubscriptionManager.setSubscriptionProperty(subId,
-                    SubscriptionManager.IS_ONLY_NTN, String.valueOf(1));
+            SubscriptionManager.setSubscriptionProperty(
+                    subId, SubscriptionManager.IS_ONLY_NTN, String.valueOf(1));
         } finally {
             ui.dropShellPermissionIdentity();
         }
         waitForNtnOnlySubscriptionAvailable(subId);
         sNtnOnlySubIdsToBeRestored.add(subId);
+    }
+
+    protected static void disableNtnOnlySubscription(int subId) {
+        assumeTrue("Invalid subscription ID", subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+        boolean isNtnOnly =
+                SubscriptionManager.getBooleanSubscriptionProperty(
+                        subId, SubscriptionManager.IS_ONLY_NTN, false, getContext());
+        logd(
+                "disableNtnOnlySubscription: isNtnOnly="
+                        + isNtnOnly
+                        + ", subId="
+                        + subId);
+        if (!isNtnOnly) {
+            logd("disableNtnOnlySubscription: subId=" + subId + " is already not NTN only");
+            return;
+        }
+
+        UiAutomation ui = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        try {
+            ui.adoptShellPermissionIdentity();
+            SubscriptionManager.setSubscriptionProperty(
+                    subId, SubscriptionManager.IS_ONLY_NTN, "0");
+        } finally {
+            ui.dropShellPermissionIdentity();
+        }
+        waitForNonNtnOnlySubscriptionAvailable(subId);
+        sNtnOnlySubIdsToBeRestored.remove(Integer.valueOf(subId));
     }
 
     protected static void restoreNtnOnlySubscriptions() {
@@ -2725,8 +2972,8 @@ public class SatelliteManagerTestBase {
             ui.adoptShellPermissionIdentity();
             for (int subId : sNtnOnlySubIdsToBeRestored) {
                 logd("restoreNtnOnlySubscriptions: subId=" + subId);
-                sSubscriptionManager.setSubscriptionProperty(
-                    subId, SubscriptionManager.IS_ONLY_NTN, "0");
+                SubscriptionManager.setSubscriptionProperty(
+                        subId, SubscriptionManager.IS_ONLY_NTN, "0");
             }
         } finally {
             ui.dropShellPermissionIdentity();
@@ -2737,8 +2984,9 @@ public class SatelliteManagerTestBase {
         int i = 0;
         while (i < 10) {
             List<SubscriptionInfo> subscriptionInfoList =
-                ShellIdentityUtils.invokeMethodWithShellPermissions(sSubscriptionManager,
-                    SubscriptionManager::getAvailableSubscriptionInfoList);
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            sSubscriptionManager,
+                            SubscriptionManager::getAvailableSubscriptionInfoList);
             for (SubscriptionInfo info : subscriptionInfoList) {
                 if (info.getSubscriptionId() == subId
                         && info.isSatelliteESOSSupported()) {
@@ -2768,19 +3016,26 @@ public class SatelliteManagerTestBase {
      */
     protected static void enableEsosSupportForActiveSubscription(int subId) {
         logd("enableEsosSupportForActiveSubscription: subId=" + subId);
-        assumeTrue(subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+        assumeTrue("Invalid subscription ID", subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
 
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_EVALUATE_ESOS_PROFILES_PRIORITIZATION_DURATION_MILLIS, 5));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        false,
+                        TIMEOUT_TYPE_EVALUATE_ESOS_PROFILES_PRIORITIZATION_DURATION_MILLIS,
+                        5));
 
-        boolean isEsosSupported = getConfigForSubId(getContext(), subId,
-                    CarrierConfigManager.KEY_SATELLITE_ESOS_SUPPORTED_BOOL).getBoolean(
-                    CarrierConfigManager.KEY_SATELLITE_ESOS_SUPPORTED_BOOL, false);
+        boolean isEsosSupported =
+                getConfigForSubId(
+                                getContext(),
+                                subId,
+                                CarrierConfigManager.KEY_SATELLITE_ESOS_SUPPORTED_BOOL)
+                        .getBoolean(CarrierConfigManager.KEY_SATELLITE_ESOS_SUPPORTED_BOOL, false);
 
         grantSatellitePermission();
         if (!isEsosSupported) {
             SatelliteSubscriberIdListChangedReceiver satelliteSubIdChangedReceiver =
-                registerSatelliteSubscriberIdListChangedReceiver();
+                    registerSatelliteSubscriberIdListChangedReceiver();
             try {
                 satelliteSubIdChangedReceiver.clearQueue();
 
@@ -2793,26 +3048,30 @@ public class SatelliteManagerTestBase {
 
             } finally {
                 unregisterSatelliteSubscriberIdListChangedReceiver(
-                    getContext(), satelliteSubIdChangedReceiver);
+                        getContext(), satelliteSubIdChangedReceiver);
             }
         } else {
-            logd("enableEsosSupportForActiveSubscription: eSOS is already supported for subId="
-                     + subId);
+            logd(
+                    "enableEsosSupportForActiveSubscription: eSOS is already supported for subId="
+                            + subId);
         }
     }
 
     protected static void waitUntilSatelliteSubscriptionAvailable(
-        SatelliteSubscriberIdListChangedReceiver satelliteReceiver) {
+            SatelliteSubscriberIdListChangedReceiver satelliteReceiver) {
         int i = 0;
         for (; i < 3; i++) {
-            assertTrue(satelliteReceiver.waitUntilChanged());
+            assertTrue(
+                    "Timed out waiting for satellite subscription list change",
+                    satelliteReceiver.waitUntilChanged());
             // Make sure there is at least one satellite subscription
             Pair<List<SatelliteSubscriberProvisionStatus>, Integer> pairResult =
                     requestSatelliteSubscriberProvisionStatus();
             if (pairResult == null) {
-                fail("waitUntilSatelliteSubscriptionAvailable "
-                        + "List<SatelliteSubscriberProvisionStatus> null");
-            } else if (pairResult.first.size() > 0) {
+                fail(
+                        "waitUntilSatelliteSubscriptionAvailable "
+                                + "List<SatelliteSubscriberProvisionStatus> null");
+            } else if (!pairResult.first.isEmpty()) {
                 break;
             }
         }
@@ -2835,8 +3094,12 @@ public class SatelliteManagerTestBase {
         for (int subId : sEsosSubIdsToBeRestored) {
             overrideCarrierConfig(subId, bundle);
         }
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                    TIMEOUT_TYPE_EVALUATE_ESOS_PROFILES_PRIORITIZATION_DURATION_MILLIS, 0));
+        assertTrue(
+                "Failed to restore satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        true,
+                        TIMEOUT_TYPE_EVALUATE_ESOS_PROFILES_PRIORITIZATION_DURATION_MILLIS,
+                        0));
         resetSatelliteAccessForSatelliteSubscriptions();
         sEsosSubIdsToBeRestored.clear();
     }
@@ -2851,36 +3114,44 @@ public class SatelliteManagerTestBase {
     }
 
     protected static SelectedNbIotSatelliteSubscriptionCallbackTest
-        registerForSelectedNbIotSatelliteSubscriptionChanged() {
+            registerForSelectedNbIotSatelliteSubscriptionChanged() {
         SelectedNbIotSatelliteSubscriptionCallbackTest
-        selectedNbIotSatelliteSubscriptionCallbackTest =
-                new SelectedNbIotSatelliteSubscriptionCallbackTest();
+                selectedNbIotSatelliteSubscriptionCallbackTest =
+                        new SelectedNbIotSatelliteSubscriptionCallbackTest();
         long registerError =
                 sSatelliteManager.registerForSelectedNbIotSatelliteSubscriptionChanged(
                         getContext().getMainExecutor(),
                         selectedNbIotSatelliteSubscriptionCallbackTest);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerError);
-        assertTrue(selectedNbIotSatelliteSubscriptionCallbackTest.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for selected satellite subscription change",
+                selectedNbIotSatelliteSubscriptionCallbackTest.waitUntilResult(1));
         selectedNbIotSatelliteSubscriptionCallbackTest.drainPermits();
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_EVALUATE_ESOS_PROFILES_PRIORITIZATION_DURATION_MILLIS, 5));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        false,
+                        TIMEOUT_TYPE_EVALUATE_ESOS_PROFILES_PRIORITIZATION_DURATION_MILLIS,
+                        5));
         return selectedNbIotSatelliteSubscriptionCallbackTest;
     }
 
     protected static void overrideSatelliteAccessForNtnOnlySubscription(int subId) {
-        assumeTrue(subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+        assumeTrue("Invalid subscription ID", subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
         String subIdListStr = String.valueOf(subId);
         logd("overrideSatelliteAccessForNtnOnlySubscription: subIdListStr=" + subIdListStr);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteAccessAllowedForSubscriptions(
-                false, subIdListStr));
+        assertTrue(
+                "Failed to set satellite access for subscriptions",
+                sMockSatelliteServiceManager.setSatelliteAccessAllowedForSubscriptions(
+                        false, subIdListStr));
     }
 
     protected static void enableSatelliteAccessForEsosSubscription(int subId) {
-        assumeTrue(subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+        assumeTrue("Invalid subscription ID", subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
         grantSatellitePermission();
         // Check if device has selected a binding satellite subscription
         boolean shouldWaitForSelectedSatelliteSubChanged =
-            !isSatelliteSubscriptionSelected() && isSatelliteProvisionedForSubId(subId);
+                !isSatelliteSubscriptionSelected() && isSatelliteProvisionedForSubId(subId);
 
         // Register callback for satellite subscription id changed event
         SelectedNbIotSatelliteSubscriptionCallbackTest selectedNbIotSatelliteSubCallback = null;
@@ -2891,16 +3162,21 @@ public class SatelliteManagerTestBase {
 
         String subIdListStr = String.valueOf(subId);
         logd("overrideSatelliteAccessForEsosSubscription: subIdListStr=" + subIdListStr);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteAccessAllowedForSubscriptions(
-                false, subIdListStr));
+        assertTrue(
+                "Failed to set satellite access for subscriptions",
+                sMockSatelliteServiceManager.setSatelliteAccessAllowedForSubscriptions(
+                        false, subIdListStr));
 
-        if (shouldWaitForSelectedSatelliteSubChanged)  {
-            // Overrding satellite access for a provisioned ESOS subscription should trigger the
+        if (shouldWaitForSelectedSatelliteSubChanged) {
+            // Overriding satellite access for a provisioned ESOS subscription should trigger the
             // selected satellite subscription changed event.
             assertNotNull(selectedNbIotSatelliteSubCallback);
-            assertTrue(selectedNbIotSatelliteSubCallback.waitUntilResult(1));
-            logd("overrideSatelliteAccessForEsosSubscription: selectedSatelliteSubId="
-                    + selectedNbIotSatelliteSubCallback.mSelectedSubId);
+            assertTrue(
+                    "Timed out waiting for selected satellite subscription change",
+                    selectedNbIotSatelliteSubCallback.waitUntilResult(1));
+            logd(
+                    "overrideSatelliteAccessForEsosSubscription: selectedSatelliteSubId="
+                            + selectedNbIotSatelliteSubCallback.mSelectedSubId);
             assertEquals(subId, selectedNbIotSatelliteSubCallback.mSelectedSubId);
 
             // Unregister the callback
@@ -2911,30 +3187,39 @@ public class SatelliteManagerTestBase {
 
     protected static void resetSatelliteAccessForSatelliteSubscriptions() {
         logd("resetSatelliteAccessForSatelliteSubscriptions");
-        assertTrue(sMockSatelliteServiceManager.setSatelliteAccessAllowedForSubscriptions(true, null));
+        assertTrue(
+                "Failed to reset satellite access for subscriptions",
+                sMockSatelliteServiceManager.setSatelliteAccessAllowedForSubscriptions(true, null));
     }
 
     /**
      * Enables the default SMS app support for an active subscription.
      *
-     * <p> This method should be called only after the binding satellite subscription is selected.
+     * <p>This method should be called only after the binding satellite subscription is selected.
      *
      * @param subId The subscription ID of the active subscription.
      * @param supportCtsSmsApp Whether to support the CTS SMS app.
      */
     protected static void enableDefaultSmsAppSupportForActiveSubscription(
-        int subId, boolean supportCtsSmsApp) {
-        assumeTrue(subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+            int subId, boolean supportCtsSmsApp) {
+        assumeTrue("Invalid subscription ID", subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
 
         logd("enableDefaultSmsAppSupportForActiveSubscription: subId=" + subId
                 + ", supportCtsSmsApp=" + supportCtsSmsApp);
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(false,
-                TIMEOUT_TYPE_EVALUATE_ESOS_PROFILES_PRIORITIZATION_DURATION_MILLIS, 5));
+        assertTrue(
+                "Failed to set satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        false,
+                        TIMEOUT_TYPE_EVALUATE_ESOS_PROFILES_PRIORITIZATION_DURATION_MILLIS,
+                        5));
 
-        String[] originalSupportedMsgApps = getConfigForSubId(getContext(), subId,
-            CarrierConfigManager.KEY_SATELLITE_SUPPORTED_MSG_APPS_STRING_ARRAY)
-            .getStringArray(
-                CarrierConfigManager.KEY_SATELLITE_SUPPORTED_MSG_APPS_STRING_ARRAY);
+        String[] originalSupportedMsgApps =
+                getConfigForSubId(
+                                getContext(),
+                                subId,
+                                CarrierConfigManager.KEY_SATELLITE_SUPPORTED_MSG_APPS_STRING_ARRAY)
+                        .getStringArray(
+                                CarrierConfigManager.KEY_SATELLITE_SUPPORTED_MSG_APPS_STRING_ARRAY);
 
         String defaultSmsApp = null;
         ComponentName defaultSmsAppComp =
@@ -2942,9 +3227,13 @@ public class SatelliteManagerTestBase {
         if (defaultSmsAppComp != null) {
             defaultSmsApp = defaultSmsAppComp.getPackageName();
         }
-        logd("enableDefaultSmsAppSupportForActiveSubscription: defaultSmsApp=" + defaultSmsApp
-                 + ", originalSupportedMsgApps=" + (originalSupportedMsgApps == null
-                     ? "null" : Arrays.toString(originalSupportedMsgApps)));
+        logd(
+                "enableDefaultSmsAppSupportForActiveSubscription: defaultSmsApp="
+                        + defaultSmsApp
+                        + ", originalSupportedMsgApps="
+                        + (originalSupportedMsgApps == null
+                                ? "null"
+                                : Arrays.toString(originalSupportedMsgApps)));
 
         int existingLength =
                 originalSupportedMsgApps == null ? 0 : originalSupportedMsgApps.length;
@@ -2955,8 +3244,10 @@ public class SatelliteManagerTestBase {
                     || !containString(originalSupportedMsgApps, defaultSmsApp)) {
                 newLength++;
             } else {
-                logd("enableDefaultSmsAppSupportForActiveSubscription: defaultSmsApp="
-                        + defaultSmsApp + " is already supported");
+                logd(
+                        "enableDefaultSmsAppSupportForActiveSubscription: defaultSmsApp="
+                                + defaultSmsApp
+                                + " is already supported");
                 isDefaultSmsAppSupported = true;
             }
         } else {
@@ -2969,7 +3260,11 @@ public class SatelliteManagerTestBase {
 
         String[] newSupportedMsgApps = new String[newLength];
         if (existingLength > 0) {
-            System.arraycopy(originalSupportedMsgApps, 0, newSupportedMsgApps, 0,
+            System.arraycopy(
+                    originalSupportedMsgApps,
+                    0,
+                    newSupportedMsgApps,
+                    0,
                     originalSupportedMsgApps.length);
         }
         if (newLength > existingLength) {
@@ -2978,17 +3273,18 @@ public class SatelliteManagerTestBase {
                 newSupportedMsgApps[index++] = defaultSmsApp;
             }
             if (supportCtsSmsApp) {
-                newSupportedMsgApps[index]= CTS_SMS_APP_PACKAGE_NAME;
+                newSupportedMsgApps[index] = CTS_SMS_APP_PACKAGE_NAME;
             }
         }
-        logd("enableDefaultSmsAppSupportForActiveSubscription: newSupportedMsgApps="
-                 + Arrays.toString(newSupportedMsgApps));
+        logd(
+                "enableDefaultSmsAppSupportForActiveSubscription: newSupportedMsgApps="
+                        + Arrays.toString(newSupportedMsgApps));
 
         SatelliteDisallowedReasonsCallbackTest disallowedReasonsCallback =
                 registerForSatelliteDisallowedReasonsChanged();
         boolean hasUnsupportedDefaultMsgAppDisallowedReason =
-            disallowedReasonsCallback.hasSatelliteDisabledReason(
-                SATELLITE_DISALLOWED_REASON_UNSUPPORTED_DEFAULT_MSG_APP);
+                disallowedReasonsCallback.hasSatelliteDisabledReason(
+                        SATELLITE_DISALLOWED_REASON_UNSUPPORTED_DEFAULT_MSG_APP);
         disallowedReasonsCallback.drainPermits();
 
         try {
@@ -2999,23 +3295,27 @@ public class SatelliteManagerTestBase {
 
                 PersistableBundle bundle = new PersistableBundle();
                 bundle.putStringArray(
-                    CarrierConfigManager.KEY_SATELLITE_SUPPORTED_MSG_APPS_STRING_ARRAY,
-                    newSupportedMsgApps);
+                        CarrierConfigManager.KEY_SATELLITE_SUPPORTED_MSG_APPS_STRING_ARRAY,
+                        newSupportedMsgApps);
                 overrideCarrierConfig(subId, bundle);
                 sOriginalSupportedMsgAppsPerSubId.put(subId, originalSupportedMsgApps);
 
                 if (hasUnsupportedDefaultMsgAppDisallowedReason) {
-                    assertTrue(disallowedReasonsCallback.waitUntilResult(1));
-                    assertFalse(disallowedReasonsCallback.hasSatelliteDisabledReason(
+                    assertTrue(
+                            "Timed out waiting for disallowed reasons change",
+                            disallowedReasonsCallback.waitUntilResult(1));
+                    assertFalse(
+                            disallowedReasonsCallback.hasSatelliteDisabledReason(
                                     SATELLITE_DISALLOWED_REASON_UNSUPPORTED_DEFAULT_MSG_APP));
                 }
             } else {
-                logd("enableDefaultSmsAppSupportForActiveSubscription: no need to update default"
+                logd(
+                        "enableDefaultSmsAppSupportForActiveSubscription: no need to update default"
                                 + " SMS app");
             }
         } finally {
             sSatelliteManager.unregisterForSatelliteDisallowedReasonsChanged(
-                disallowedReasonsCallback);
+                    disallowedReasonsCallback);
         }
     }
 
@@ -3048,14 +3348,20 @@ public class SatelliteManagerTestBase {
             overrideCarrierConfig(subId, bundle);
         }
 
-        assertTrue(sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(true,
-                TIMEOUT_TYPE_EVALUATE_ESOS_PROFILES_PRIORITIZATION_DURATION_MILLIS, 0));
+        assertTrue(
+                "Failed to restore satellite controller timeout duration",
+                sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(
+                        true,
+                        TIMEOUT_TYPE_EVALUATE_ESOS_PROFILES_PRIORITIZATION_DURATION_MILLIS,
+                        0));
         sOriginalSupportedMsgAppsPerSubId.clear();
     }
 
     protected static void setUpNtnOnlySubscription() {
         logd("setUpNtnOnlySubscription");
-        assumeTrue(sNtnOnlySubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+        assumeTrue(
+                "NTN-only subscription not found",
+                sNtnOnlySubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
 
         grantSatellitePermission();
         // Check if device has selected a binding satellite subscription
@@ -3071,16 +3377,19 @@ public class SatelliteManagerTestBase {
         grantSatellitePermission();
         overrideSatelliteAccessForNtnOnlySubscription(sNtnOnlySubId);
 
-        if (shouldWaitForSelectedSatelliteSubChanged)  {
+        if (shouldWaitForSelectedSatelliteSubChanged) {
             // Enabling NTN only subscription and overriding satellite access for this subscription
             // should trigger the selected satellite subscription changed event.
             assertNotNull(selectedNbIotSatelliteSubCallback);
             try {
-                assertTrue(selectedNbIotSatelliteSubCallback.waitUntilResult(1));
+                assertTrue(
+                        "Timed out waiting for selected satellite subscription change",
+                        selectedNbIotSatelliteSubCallback.waitUntilResult(1));
                 logd("setUpNtnOnlySubscription: selectedSatelliteSubId="
                         + selectedNbIotSatelliteSubCallback.mSelectedSubId);
-                assertNotEquals(SubscriptionManager.INVALID_SUBSCRIPTION_ID,
-                    selectedNbIotSatelliteSubCallback.mSelectedSubId);
+                assertNotEquals(
+                        SubscriptionManager.INVALID_SUBSCRIPTION_ID,
+                        selectedNbIotSatelliteSubCallback.mSelectedSubId);
             } finally {
                 // Unregister the callback
                 sSatelliteManager.unregisterForSelectedNbIotSatelliteSubscriptionChanged(
@@ -3092,23 +3401,26 @@ public class SatelliteManagerTestBase {
             SatelliteDisallowedReasonsCallbackTest disallowedReasonsCallback =
                     registerForSatelliteDisallowedReasonsChanged();
             boolean hasNotProvisionedDisallowedReason =
-                disallowedReasonsCallback.hasSatelliteDisabledReason(
-                    SATELLITE_DISALLOWED_REASON_NOT_PROVISIONED);
+                    disallowedReasonsCallback.hasSatelliteDisabledReason(
+                            SATELLITE_DISALLOWED_REASON_NOT_PROVISIONED);
             disallowedReasonsCallback.drainPermits();
 
             logd("setUpNtnOnlySubscription: Provision satellite");
-            assertTrue(provisionSatellite());
+            assertTrue("Failed to provision satellite", provisionSatellite());
             sShouldDeprovisionDevice = true;
 
             try {
                 if (hasNotProvisionedDisallowedReason) {
-                    assertTrue(disallowedReasonsCallback.waitUntilResult(1));
-                    assertFalse(disallowedReasonsCallback.hasSatelliteDisabledReason(
+                    assertTrue(
+                            "Timed out waiting for disallowed reasons change",
+                            disallowedReasonsCallback.waitUntilResult(1));
+                    assertFalse(
+                            disallowedReasonsCallback.hasSatelliteDisabledReason(
                                     SATELLITE_DISALLOWED_REASON_NOT_PROVISIONED));
                 }
             } finally {
                 sSatelliteManager.unregisterForSatelliteDisallowedReasonsChanged(
-                    disallowedReasonsCallback);
+                        disallowedReasonsCallback);
             }
         } else {
             logd("setUpNtnOnlySubscription: Satellite already provisioned");
@@ -3119,41 +3431,47 @@ public class SatelliteManagerTestBase {
 
     protected static void setUpEsosSubscription(boolean supportCtsSmsApp) {
         logd("setUpEsosSubscription: supportCtsSmsApp=" + supportCtsSmsApp);
-        assumeTrue(sEsosSubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+        assumeTrue(
+                "ESOS subscription ID is invalid",
+                sEsosSubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
         enableEsosSupportForActiveSubscription(sEsosSubId);
         enableSatelliteAccessForEsosSubscription(sEsosSubId);
         if (!isSatelliteProvisionedForSubId(sEsosSubId)) {
             logd("setUpEsosSubscription: Provision satellite for subId=" + sEsosSubId);
             SelectedNbIotSatelliteSubscriptionCallbackTest selectedNbIotSatelliteSubCallback =
-                registerForSelectedNbIotSatelliteSubscriptionChanged();
+                    registerForSelectedNbIotSatelliteSubscriptionChanged();
             SatelliteDisallowedReasonsCallbackTest disallowedReasonsCallback =
                     registerForSatelliteDisallowedReasonsChanged();
             boolean hasNotProvisionedDisallowedReason =
-                disallowedReasonsCallback.hasSatelliteDisabledReason(
-                    SATELLITE_DISALLOWED_REASON_NOT_PROVISIONED);
+                    disallowedReasonsCallback.hasSatelliteDisabledReason(
+                            SATELLITE_DISALLOWED_REASON_NOT_PROVISIONED);
             disallowedReasonsCallback.drainPermits();
 
             try {
-                assertTrue(provisionSatelliteForSubId(sEsosSubId));
-                assertTrue(selectedNbIotSatelliteSubCallback.waitUntilResult(1));
+                assertTrue(
+                        "Failed to provision satellite for subId",
+                        provisionSatelliteForSubId(sEsosSubId));
+                assertTrue(
+                        "Timed out waiting for selected satellite subscription change",
+                        selectedNbIotSatelliteSubCallback.waitUntilResult(1));
                 logd("setUpEsosSubscription: selectedSatelliteSubId="
                         + selectedNbIotSatelliteSubCallback.mSelectedSubId);
                 assertEquals(sEsosSubId, selectedNbIotSatelliteSubCallback.mSelectedSubId);
 
                 if (hasNotProvisionedDisallowedReason) {
-                    assertTrue(disallowedReasonsCallback.waitUntilResult(1));
-                    assertFalse(disallowedReasonsCallback.hasSatelliteDisabledReason(
-                                    SATELLITE_DISALLOWED_REASON_NOT_PROVISIONED));
+                    assertTrue(
+                            "Timed out waiting for reason to be cleared",
+                            disallowedReasonsCallback.waitUntilReasonCleared(
+                                    SATELLITE_DISALLOWED_REASON_NOT_PROVISIONED, 5));
                 }
             } finally {
                 sSatelliteManager.unregisterForSelectedNbIotSatelliteSubscriptionChanged(
-                    selectedNbIotSatelliteSubCallback);
+                        selectedNbIotSatelliteSubCallback);
                 sSatelliteManager.unregisterForSatelliteDisallowedReasonsChanged(
-                    disallowedReasonsCallback);
+                        disallowedReasonsCallback);
             }
         } else {
-            logd("setUpEsosSubscription: Satellite already provisioned for subId="
-                     + sEsosSubId);
+            logd("setUpEsosSubscription: Satellite already provisioned for subId=" + sEsosSubId);
         }
         // Binding satellite subscription need to be selected before this step
         enableDefaultSmsAppSupportForActiveSubscription(sEsosSubId, supportCtsSmsApp);
@@ -3167,7 +3485,9 @@ public class SatelliteManagerTestBase {
             sCarrierConfigReceiver.setSubId(subId);
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(carrierConfigManager,
                     (m) -> m.overrideConfig(subId, bundle));
-            assertTrue(sCarrierConfigReceiver.waitForCarrierConfigChanged());
+            assertTrue(
+                    "Timed out waiting for carrier config change",
+                    sCarrierConfigReceiver.waitForCarrierConfigChanged());
         } catch (Exception ex) {
             loge("overrideCarrierConfig(), ex=" + ex);
         } finally {
@@ -3181,33 +3501,66 @@ public class SatelliteManagerTestBase {
                 new SatelliteDisallowedReasonsCallbackTest();
         sSatelliteManager.registerForSatelliteDisallowedReasonsChanged(
                 getContext().getMainExecutor(), callback);
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue("Timed out waiting for disallowed reasons change", callback.waitUntilResult(1));
         return callback;
+    }
+
+    protected static void prepareForCarrierConfigChanged(int slotId) {
+        sCarrierConfigReceiver.setSlotId(slotId);
+    }
+
+    protected static void waitForCarrierConfigChanged() {
+        assertTrue("Timed out waiting for carrier config changed",
+                sCarrierConfigReceiver.waitForCarrierConfigChanged());
     }
 
     private static class CarrierConfigReceiver extends BroadcastReceiver {
         private final Semaphore mSemaphore = new Semaphore(0);
-        private final Object mSubIdLock = new Object();
-        @GuardedBy("mSubIdLock")
-        private int mSubId;
+        private final Object mLock = new Object();
+        @GuardedBy("mLock")
+        private int mSubId = INVALID_SUBSCRIPTION_ID;
+        @GuardedBy("mLock")
+        private int mSlotId = SubscriptionManager.INVALID_SIM_SLOT_INDEX;
+        @GuardedBy("mLock")
+        private boolean mUseSlotId = false;
 
         @Override
         public void onReceive(Context context, Intent intent) {
             if (CarrierConfigManager.ACTION_CARRIER_CONFIG_CHANGED.equals(intent.getAction())) {
-                int subId = intent.getIntExtra(CarrierConfigManager.EXTRA_SUBSCRIPTION_INDEX, -1);
-                logd("CarrierConfigReceiver onReceive() subId:" + subId);
-                synchronized (mSubIdLock) {
-                    if (mSubId == subId) {
-                        mSemaphore.release();
+                int subId = intent.getIntExtra(CarrierConfigManager.EXTRA_SUBSCRIPTION_INDEX,
+                        SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+                int slotId = intent.getIntExtra(CarrierConfigManager.EXTRA_SLOT_INDEX,
+                        SubscriptionManager.INVALID_SIM_SLOT_INDEX);
+                logd("CarrierConfigReceiver onReceive() subId:" + subId + " slotId:" + slotId);
+                synchronized (mLock) {
+                    if (mUseSlotId) {
+                        if (mSlotId == slotId
+                                && subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                            mSemaphore.release();
+                        }
+                    } else {
+                        if (mSubId == subId) {
+                            mSemaphore.release();
+                        }
                     }
                 }
             }
         }
 
         public void setSubId(int subId) {
-            synchronized (mSubIdLock) {
+            synchronized (mLock) {
                 logd("CarrierConfigReceiver setSubId() subId:" + subId);
                 mSubId = subId;
+                mUseSlotId = false;
+                mSemaphore.drainPermits();
+            }
+        }
+
+        void setSlotId(int slotId) {
+            synchronized (mLock) {
+                logd("CarrierConfigReceiver setSlotId() slotId:" + slotId);
+                mSlotId = slotId;
+                mUseSlotId = true;
                 mSemaphore.drainPermits();
             }
         }
@@ -3215,7 +3568,7 @@ public class SatelliteManagerTestBase {
         public boolean waitForCarrierConfigChanged() {
             logd("CarrierConfigReceiver waitForCarrierConfigChanged()");
             try {
-                if (!mSemaphore.tryAcquire(TIMEOUT, TimeUnit.MILLISECONDS)) {
+                if (!mSemaphore.tryAcquire(EXTERNAL_DEPENDENT_TIMEOUT, TimeUnit.MILLISECONDS)) {
                     loge("Timeout to receive ACTION_CARRIER_CONFIG_CHANGED");
                     return false;
                 }
@@ -3227,11 +3580,39 @@ public class SatelliteManagerTestBase {
     }
 
     protected static void setUpSatelliteAccessAllowedAtDefaultTestLocation() {
+        grantSatellitePermission();
         logd("setUpSatelliteAccessAllowedAtDefaultTestLocation...");
-        assertTrue(sMockSatelliteServiceManager
-                .setIsSatelliteCommunicationAllowedForCurrentLocationCache("disable"));
-        assertTrue(sMockSatelliteServiceManager.setCountryCodes(false, "US", null, null, 0));
+        if (!isSatelliteSupported()) {
+            logd("setUpSatelliteAccessAllowedAtDefaultTestLocation: satellite is not supported");
+            SatelliteSupportedStateCallbackTest satelliteSupportedStateCallbackTest =
+                    new SatelliteSupportedStateCallbackTest();
+            /* Register callback for satellite supported state changed event */
+            @SatelliteManager.SatelliteResult int registerError =
+                    sSatelliteManager.registerForSupportedStateChanged(
+                            getContext().getMainExecutor(), satelliteSupportedStateCallbackTest);
+            assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerError);
+            assertTrue(
+                    "Timed out waiting for supported state change",
+                    satelliteSupportedStateCallbackTest.waitUntilResult(1));
+
+            if (!satelliteSupportedStateCallbackTest.isSupported) {
+                assertTrue(
+                        "Timed out waiting for supported state change",
+                        satelliteSupportedStateCallbackTest.waitUntilResult(1));
+                assertTrue(
+                        "Satellite should be supported",
+                        satelliteSupportedStateCallbackTest.isSupported);
+            }
+        }
         assertTrue(
+                "Failed to disable satellite communication allowed cache",
+                sMockSatelliteServiceManager
+                        .setIsSatelliteCommunicationAllowedForCurrentLocationCache("disable"));
+        assertTrue(
+                "Failed to set country codes",
+                sMockSatelliteServiceManager.setCountryCodes(false, "US", null, null, 0));
+        assertTrue(
+                "Failed to set satellite access control overlay configs",
                 sMockSatelliteServiceManager.setSatelliteAccessControlOverlayConfigs(
                         false, true, SATELLITE_S2_FILE, TimeUnit.MINUTES.toNanos(60), "US", null));
 
@@ -3243,9 +3624,13 @@ public class SatelliteManagerTestBase {
 
     protected static void resetSatelliteAccessControlOverlayConfigs() {
         logd("resetSatelliteAccessControlOverlayConfigs");
-        assertTrue(sMockSatelliteServiceManager.setCountryCodes(true, null, null, null, 0));
-        assertTrue(sMockSatelliteServiceManager.setSatelliteAccessControlOverlayConfigs(
-                true, true, null, 0, null, null));
+        assertTrue(
+                "Failed to reset country codes",
+                sMockSatelliteServiceManager.setCountryCodes(true, null, null, null, 0));
+        assertTrue(
+                "Failed to reset satellite access control overlay configs",
+                sMockSatelliteServiceManager.setSatelliteAccessControlOverlayConfigs(
+                        true, true, null, 0, null, null));
     }
 
     protected static Pair<Boolean, Integer> requestIsCommunicationAllowedForCurrentLocation() {
@@ -3272,7 +3657,9 @@ public class SatelliteManagerTestBase {
         sSatelliteManager.requestIsCommunicationAllowedForCurrentLocation(
                 getContext().getMainExecutor(), receiver);
         try {
-            assertTrue(latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+            assertTrue(
+                    "Timed out waiting for requestIsCommunicationAllowedForCurrentLocation",
+                    latch.await(EXTERNAL_DEPENDENT_TIMEOUT, TimeUnit.MILLISECONDS));
         } catch (InterruptedException e) {
             fail("isSatelliteAllowed: ex=" + e);
         }
@@ -3327,7 +3714,9 @@ public class SatelliteManagerTestBase {
         sSatelliteManager.requestSatelliteAccessConfigurationForCurrentLocation(
                 getContext().getMainExecutor(), receiver);
         try {
-            assertTrue(latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+            assertTrue(
+                    "Timed out waiting for requestSatelliteAccessConfigurationForCurrentLocation",
+                    latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
         } catch (InterruptedException e) {
             fail(e.toString());
         }
@@ -3405,7 +3794,7 @@ public class SatelliteManagerTestBase {
                 break;
             }
         }
-        assumeTrue(i < 3);
+        assumeTrue("Expected i < 3, but actual i = " + i, i < 3);
     }
 
     @Nullable
@@ -3423,7 +3812,7 @@ public class SatelliteManagerTestBase {
     }
 
     protected static boolean isTheSameLocation(
-        @Nullable Location location1, @Nullable Location location2) {
+            @Nullable Location location1, @Nullable Location location2) {
         if (location1 == null && location2 == null) {
             return true;
         }
@@ -3444,13 +3833,13 @@ public class SatelliteManagerTestBase {
     protected static void deprovisionSatelliteForDevice() {
         List<SatelliteSubscriberInfo> provisionedSubscriberList =
                 getSatelliteSubscriberInfoList(true);
-        if (provisionedSubscriberList.size() == 0) {
+        if (provisionedSubscriberList.isEmpty()) {
             logd("Device is not provisioned");
             return;
         }
         Pair<Boolean, Integer> pairResult = deprovisionSatellite(provisionedSubscriberList);
         assertNotNull(pairResult);
-        assertTrue(pairResult.first);
+        assertTrue("Deprovisioning should be successful", pairResult.first);
     }
 
     protected static List<SatelliteSubscriberInfo> getSatelliteSubscriberInfoList(
@@ -3471,7 +3860,9 @@ public class SatelliteManagerTestBase {
     }
 
     protected static void setupMockSatelliteService() {
-        assertTrue(sMockSatelliteServiceManager.connectSatelliteService());
+        assertTrue(
+                "Failed to connect to MockSatelliteService",
+                sMockSatelliteServiceManager.connectSatelliteService());
 
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
         int count = 0;
@@ -3482,15 +3873,28 @@ public class SatelliteManagerTestBase {
             count++;
             waitFor(500);
         }
-        assertTrue(callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for modem state change callback", callback.waitUntilResult(1));
         if (callback.modemState == SatelliteManager.SATELLITE_MODEM_STATE_OFF) {
             waitFor(2000);
         } else {
-            assertTrue(callback.waitUntilModemOff(EXTERNAL_DEPENDENT_TIMEOUT));
+            assertTrue(
+                    "Timed out waiting for modem to turn off",
+                    callback.waitUntilModemOff(EXTERNAL_DEPENDENT_TIMEOUT));
         }
         sSatelliteManager.unregisterForModemStateChanged(callback);
 
-        assertTrue(isSatelliteSupported());
+        // Use PollingCheck to wait for the satellite support framework to be ready.
+        // During setup, transient system busy-ness (like modem log flushes) can delay
+        // the response. Polling ensures we wait out the jitter without failing immediately.
+        try {
+            PollingCheck.check(
+                    "Satellite not supported after mock service setup",
+                    TIMEOUT,
+                    () -> isSatelliteSupported(false));
+        } catch (Exception e) {
+            throw new AssertionError("setupMockSatelliteService failed", e);
+        }
     }
 
     protected static boolean provisionSatelliteForSubId(int subId) {
@@ -3503,7 +3907,7 @@ public class SatelliteManagerTestBase {
                     + "List<SatelliteSubscriberProvisionStatus> null");
             return false;
         }
-        if (pairResult.first.size() > 0) {
+        if (!pairResult.first.isEmpty()) {
             SatelliteSubscriberInfo testSubscriberInfo = null;
             boolean provisioned = false;
             for (SatelliteSubscriberProvisionStatus status : pairResult.first) {
@@ -3515,8 +3919,10 @@ public class SatelliteManagerTestBase {
                 }
             }
             if (testSubscriberInfo == null) {
-                logd("provisionSatelliteForSubId: subId " + subId
-                        + " is not a satellite subscriber");
+                logd(
+                        "provisionSatelliteForSubId: subId "
+                                + subId
+                                + " is not a satellite subscriber");
                 return false;
             }
             if (provisioned) {
@@ -3530,7 +3936,7 @@ public class SatelliteManagerTestBase {
             Pair<Boolean, Integer> pairResultForProvisionSatellite =
                     provisionSatellite(toBeProvisionedSubscriberList);
             assertNotNull(pairResultForProvisionSatellite.first);
-            assertTrue(pairResultForProvisionSatellite.first);
+            assertTrue("Provisioning should be successful", pairResultForProvisionSatellite.first);
             sSatelliteSubscriberInfosToBeDeprovisioned.add(testSubscriberInfo);
         } else {
             logd("provisionSatelliteForSubId: no satellite subscription available");
@@ -3551,7 +3957,7 @@ public class SatelliteManagerTestBase {
                     + "List<SatelliteSubscriberProvisionStatus> null");
             return false;
         }
-        if (pairResult.first.size() > 0) {
+        if (!pairResult.first.isEmpty()) {
             SatelliteSubscriberInfo testSubscriberInfo = null;
             boolean provisioned = true;
             for (SatelliteSubscriberProvisionStatus status : pairResult.first) {
@@ -3563,8 +3969,10 @@ public class SatelliteManagerTestBase {
                 }
             }
             if (testSubscriberInfo == null) {
-                logd("deprovisionSatelliteForSubId: subId " + subId
-                        + " is not a satellite subscriber");
+                logd(
+                        "deprovisionSatelliteForSubId: subId "
+                                + subId
+                                + " is not a satellite subscriber");
                 return false;
             }
             if (!provisioned) {
@@ -3578,7 +3986,8 @@ public class SatelliteManagerTestBase {
             Pair<Boolean, Integer> pairResultForProvisionSatellite =
                     deprovisionSatellite(toBeDeprovisionedSubscriberList);
             assertNotNull(pairResultForProvisionSatellite.first);
-            assertTrue(pairResultForProvisionSatellite.first);
+            assertTrue(
+                    "Deprovisioning should be successful", pairResultForProvisionSatellite.first);
         } else {
             logd("deprovisionSatelliteForSubId: "
                     + "no satellite subscription available");
@@ -3595,11 +4004,12 @@ public class SatelliteManagerTestBase {
         Pair<List<SatelliteSubscriberProvisionStatus>, Integer> pairResult =
                 requestSatelliteSubscriberProvisionStatus();
         if (pairResult == null) {
-            fail("isSatelliteProvisionedForSubId "
-                    + "List<SatelliteSubscriberProvisionStatus> null");
+            fail(
+                    "isSatelliteProvisionedForSubId "
+                            + "List<SatelliteSubscriberProvisionStatus> null");
             return false;
         }
-        if (pairResult.first.size() > 0) {
+        if (!pairResult.first.isEmpty()) {
             SatelliteSubscriberInfo testSubscriberInfo = null;
             for (SatelliteSubscriberProvisionStatus status : pairResult.first) {
                 SatelliteSubscriberInfo info = status.getSatelliteSubscriberInfo();
@@ -3617,17 +4027,55 @@ public class SatelliteManagerTestBase {
         return false;
     }
 
+    protected static boolean waitForSubscriptionActive(int subId) {
+        logd("waitForSubscriptionActive: subId=" + subId);
+        if (isActiveSubId(subId)) {
+            return true;
+        }
+
+        final CountDownLatch latch = new CountDownLatch(1);
+        SubscriptionManager.OnSubscriptionsChangedListener listener =
+                new SubscriptionManager.OnSubscriptionsChangedListener() {
+                    @Override
+                    public void onSubscriptionsChanged() {
+                        if (isActiveSubId(subId)) {
+                            latch.countDown();
+                        }
+                    }
+                };
+        sSubscriptionManager.addOnSubscriptionsChangedListener(
+                getContext().getMainExecutor(), listener);
+        try {
+            if (!latch.await(TIMEOUT, TimeUnit.MILLISECONDS)) {
+                logd("waitForSubscriptionActive: Timeout waiting for subId=" + subId
+                        + " to become active");
+                return false;
+            }
+        } catch (InterruptedException e) {
+            logd("waitForSubscriptionActive: Got InterruptedException, e=" + e);
+            return false;
+        } finally {
+            sSubscriptionManager.removeOnSubscriptionsChangedListener(listener);
+        }
+        return true;
+    }
+
     protected static boolean isActiveSubId(int subId) {
         Context context = InstrumentationRegistry.getInstrumentation().getContext();
         SubscriptionManager sm = context.getSystemService(SubscriptionManager.class);
-        int[] allSubs = ShellIdentityUtils.invokeMethodWithShellPermissions(
-            sm, SubscriptionManager::getActiveSubscriptionIdList);
-        List<Integer> allSubsList = Arrays.stream(allSubs)
-                .boxed()
-                .collect(Collectors.toList());
-        logd("Number of active subscriptions: " + allSubsList.size() + ", ativce sub ID list: "
-                + allSubsList.stream().map(String::valueOf).collect(Collectors.joining(", "))
-                + ", input subId: " + subId);
+        int[] allSubs =
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        sm, SubscriptionManager::getActiveSubscriptionIdList);
+        List<Integer> allSubsList = Arrays.stream(allSubs).boxed().toList();
+        logd(
+                "Number of active subscriptions: "
+                        + allSubsList.size()
+                        + ", active sub ID list: "
+                        + allSubsList.stream()
+                                .map(String::valueOf)
+                                .collect(Collectors.joining(", "))
+                        + ", input subId: "
+                        + subId);
 
         // Restore satellite permission
         grantSatellitePermission();
@@ -3656,7 +4104,9 @@ public class SatelliteManagerTestBase {
             long registerResult = sSatelliteManager.registerForModemStateChanged(
                     getContext().getMainExecutor(), callback);
             assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-            assertTrue(callback.waitUntilResult(1));
+            assertTrue(
+                    "Timed out waiting for modem state change callback",
+                    callback.waitUntilResult(1));
 
             int i = 0;
             while (requestSatelliteEnabledWithResult(true, EXTERNAL_DEPENDENT_TIMEOUT)
@@ -3666,8 +4116,10 @@ public class SatelliteManagerTestBase {
                 logd("requestSatelliteEnabledWithResult failed, retrying, iteration=" + i);
             }
 
-            assertTrue(callback.waitUntilModemIdleOrNotConnected());
-            assertTrue(isSatelliteEnabled());
+            assertTrue(
+                    "Timed out waiting for modem to be idle or not connected",
+                    callback.waitUntilModemIdleOrNotConnected());
+            assertTrue("Satellite should be enabled", isSatelliteEnabled());
             sSatelliteManager.unregisterForModemStateChanged(callback);
         }
     }
@@ -3679,13 +4131,15 @@ public class SatelliteManagerTestBase {
             long registerResult = sSatelliteManager.registerForModemStateChanged(
                     getContext().getMainExecutor(), callback);
             assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-            assertTrue(callback.waitUntilResult(1));
+            assertTrue(
+                    "Timed out waiting for modem state change callback",
+                    callback.waitUntilResult(1));
 
             logd("moveSatelliteToOffState: Moving satellite to off state");
             callback.clearModemStates();
             sMockSatelliteServiceManager.sendOnSatelliteModemStateChanged(
-                SatelliteModemState.SATELLITE_MODEM_STATE_OFF);
-            assertTrue(callback.waitUntilModemOff());
+                    SatelliteModemState.SATELLITE_MODEM_STATE_OFF);
+            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
             sSatelliteManager.unregisterForModemStateChanged(callback);
         } else {
             logd("moveSatelliteToOffState: Satellite is already off");
@@ -3720,19 +4174,25 @@ public class SatelliteManagerTestBase {
 
     protected static void assertSingleSendDatagramStateChanged(
             SatelliteTransmissionUpdateCallbackTest transmissionUpdateCallback,
-            int expectedTransferState, int expectedPendingCount, int expectedErrorCode) {
-        assertTrue(transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(1));
+            int expectedTransferState,
+            int expectedPendingCount,
+            int expectedErrorCode) {
+        assertTrue(
+                "Timed out waiting for send datagram state change",
+                transmissionUpdateCallback.waitUntilOnSendDatagramStateChanged(1));
         assertThat(transmissionUpdateCallback.getNumOfSendDatagramStateChanges()).isEqualTo(1);
-        assertThat(transmissionUpdateCallback.getSendDatagramStateChange(0)).isEqualTo(
-                new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
-                        expectedTransferState, expectedPendingCount, expectedErrorCode));
+        assertThat(transmissionUpdateCallback.getSendDatagramStateChange(0))
+                .isEqualTo(
+                        new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
+                                expectedTransferState, expectedPendingCount, expectedErrorCode));
     }
 
     protected static void assertSingleReceiveDatagramStateChanged(
             SatelliteTransmissionUpdateCallbackTest transmissionUpdateCallback,
             int expectedTransferState, int expectedPendingCount, int expectedErrorCode) {
-        assertTrue(transmissionUpdateCallback
-                .waitUntilOnReceiveDatagramStateChanged(1));
+        assertTrue(
+                "Timed out waiting for receive datagram state change",
+                transmissionUpdateCallback.waitUntilOnReceiveDatagramStateChanged(1));
         assertThat(transmissionUpdateCallback.getNumOfReceiveDatagramStateChanges())
                 .isEqualTo(1);
         assertThat(transmissionUpdateCallback.getReceiveDatagramStateChange(0)).isEqualTo(
@@ -3745,10 +4205,8 @@ public class SatelliteManagerTestBase {
             logd("isNtnOnlySubscription: subId is invalid");
             return false;
         }
-        return sSubscriptionManager.getBooleanSubscriptionProperty(subId,
-                        SubscriptionManager.IS_ONLY_NTN,
-                        false,
-                        getContext());
+        return sSubscriptionManager.getBooleanSubscriptionProperty(
+                subId, SubscriptionManager.IS_ONLY_NTN, false, getContext());
     }
 
     protected static boolean isEsosSubscription(int subId) {
@@ -3756,15 +4214,15 @@ public class SatelliteManagerTestBase {
             logd("isEsosSubscription: subId is invalid");
             return false;
         }
-        return getConfigForSubId(getContext(), subId,
-                    CarrierConfigManager.KEY_SATELLITE_ESOS_SUPPORTED_BOOL).getBoolean(
-                    CarrierConfigManager.KEY_SATELLITE_ESOS_SUPPORTED_BOOL, false);
+        return getConfigForSubId(
+                        getContext(), subId, CarrierConfigManager.KEY_SATELLITE_ESOS_SUPPORTED_BOOL)
+                .getBoolean(CarrierConfigManager.KEY_SATELLITE_ESOS_SUPPORTED_BOOL, false);
     }
 
     protected static long getNumberOfActiveSubscriptions() {
         List<SubscriptionInfo> subscriptionInfoList =
-            ShellIdentityUtils.invokeMethodWithShellPermissions(sSubscriptionManager,
-                    SubscriptionManager::getActiveSubscriptionInfoList);
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        sSubscriptionManager, SubscriptionManager::getActiveSubscriptionInfoList);
         // Restore satellite permission
         grantSatellitePermission();
         return subscriptionInfoList != null ? subscriptionInfoList.size() : 0;
@@ -3795,5 +4253,117 @@ public class SatelliteManagerTestBase {
             }
         }
         return true;
+    }
+
+    protected static boolean areNetworkInfoListsTheSame(
+            @Nullable List<NetworkInfo> list1, @Nullable List<NetworkInfo> list2) {
+        if (list1 == null && list2 == null) return true;
+        if (list1 == null || list2 == null) return false;
+        if (list1.size() != list2.size()) return false;
+
+        for (NetworkInfo element1 : list1) {
+            boolean found = false;
+            for (NetworkInfo element2 : list2) {
+                if (isNetworkInfoSame(element1, element2)) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) return false;
+        }
+        return true;
+    }
+
+    protected static boolean haveNoCommonNetworkInfoItems(
+            @Nullable List<NetworkInfo> list1, @Nullable List<NetworkInfo> list2) {
+        if (list1 == null || list2 == null || list1.isEmpty() || list2.isEmpty()) {
+            return true;
+        }
+
+        for (NetworkInfo item1 : list1) {
+            for (NetworkInfo item2 : list2) {
+                if (isNetworkInfoSame(item1, item2)) {
+                    logd("Found common item: " + logNetworkInfo(item1));
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    protected static boolean isNetworkInfoSame(NetworkInfo n1, NetworkInfo n2) {
+        if (n1 == n2) return true;
+        if (n1 == null || n2 == null) return false;
+
+        return TextUtils.equals(n1.plmn, n2.plmn)
+                && n1.satelliteTechnology == n2.satelliteTechnology
+                && n1.accessNetwork == n2.accessNetwork
+                && n1.hasSamePriorityAsTn == n2.hasSamePriorityAsTn
+                && Arrays.equals(n1.arfcns, n2.arfcns);
+    }
+
+    protected static String logNetworkInfo(android.hardware.radio.network.NetworkInfo info) {
+        if (info == null) {
+            logd("NetworkInfo is null");
+            return "";
+        }
+        return "NetworkInfo { "
+                + "plmn='"
+                + info.plmn
+                + "', "
+                + "satelliteTechnology="
+                + info.satelliteTechnology
+                + ", "
+                + "accessNetwork="
+                + info.accessNetwork
+                + ", "
+                + "arfcns="
+                + Arrays.toString(info.arfcns)
+                + ", "
+                + "hasSamePriorityAsTn="
+                + info.hasSamePriorityAsTn
+                + " }";
+    }
+
+    protected static String logNetworkInfoList(
+            List<android.hardware.radio.network.NetworkInfo> networkInfoList) {
+        if (networkInfoList == null) {
+            return "networkInfoList is null";
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("networkInfoList (Size: ").append(networkInfoList.size()).append(")\n");
+        for (int i = 0; i < networkInfoList.size(); i++) {
+            android.hardware.radio.network.NetworkInfo info = networkInfoList.get(i);
+            sb.append("  [").append(i).append("]: ");
+            if (info != null) {
+                sb.append(logNetworkInfo(info));
+            } else {
+                sb.append("null");
+            }
+            sb.append("\n");
+        }
+        return sb.toString();
+    }
+
+    protected List<android.hardware.radio.network.NetworkInfo> getDefaultNetworkInfoList(
+            List<String> plmnList) {
+        Log.d(TAG, "getDefaultNetworkInfoList: " + plmnList);
+        List<android.hardware.radio.network.NetworkInfo> networkInfoList =
+                new java.util.ArrayList<>();
+        if (plmnList == null) {
+            return networkInfoList;
+        }
+        for (String plmn : plmnList) {
+            android.hardware.radio.network.NetworkInfo info =
+                    new android.hardware.radio.network.NetworkInfo();
+            info.plmn = plmn;
+            info.accessNetwork = android.hardware.radio.AccessNetwork.UNKNOWN;
+            info.arfcns = new int[] {};
+            info.satelliteTechnology =
+                    android.hardware.radio.network.SatelliteTechnology.SAT_TECH_NONE;
+            info.hasSamePriorityAsTn = false;
+            networkInfoList.add(info);
+        }
+        return networkInfoList;
     }
 }

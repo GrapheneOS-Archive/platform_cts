@@ -7,9 +7,6 @@
       "name": "CtsExtractNativeLibsHostTestCases"
     },
     {
-      "name": "CtsInstalledLoadingProgressHostTests"
-    },
-    {
       "name": "CtsPackageManagerMultiUserHostTestCases"
     },
     {
@@ -53,6 +50,9 @@
     },
     {
       "name": "CtsDynamicMimeChangedGroupAppUpdateHostTestCases"
+    },
+    {
+      "name": "CtsStopAndKillHostTest"
     }
   ],
   "postsubmit": [
@@ -64,6 +64,9 @@
     },
     {
       "name": "CtsAppMetadataHostTestCases"
+    },
+    {
+      "name": "CtsDeveloperVerificationHostTestCases"
     }
   ]
 }

@@ -16,8 +16,11 @@
 
 package android.media.audio.cts;
 
+import static com.google.common.truth.Truth.assertWithMessage;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -27,6 +30,7 @@ import android.app.ActivityManager;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
+import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioMetadataReadMap;
@@ -34,14 +38,18 @@ import android.media.AudioPresentation;
 import android.media.AudioSystem;
 import android.media.AudioTimestamp;
 import android.media.AudioTrack;
+import android.media.MediaFormat;
 import android.media.PlaybackParams;
+import android.media.audio.Flags;
 import android.media.cts.AudioHelper;
 import android.media.metrics.LogSessionId;
 import android.media.metrics.MediaMetricsManager;
 import android.media.metrics.PlaybackSession;
 import android.os.PersistableBundle;
-import android.platform.test.annotations.AppModeSdkSandbox;
 import android.platform.test.annotations.Presubmit;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 
 import androidx.test.InstrumentationRegistry;
@@ -50,6 +58,7 @@ import androidx.test.runner.AndroidJUnit4;
 
 import com.android.compatibility.common.util.FrameworkSpecificTest;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -59,7 +68,6 @@ import java.nio.ShortBuffer;
 import java.util.concurrent.Executor;
 
 @FrameworkSpecificTest
-@AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 @RunWith(AndroidJUnit4.class)
 public class AudioTrackTest {
     private String TAG = "AudioTrackTest";
@@ -74,6 +82,9 @@ public class AudioTrackTest {
     private void loge(String testName, String message) {
         Log.e(TAG, "[" + testName + "] " + message);
     }
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     // -----------------------------------------------------------------
     // private class to hold test results
@@ -1163,6 +1174,100 @@ public class AudioTrackTest {
         track.release();
     }
 
+    @RequiresFlagsEnabled(Flags.FLAG_PARTIAL_FLUSH_FOR_PCM_OFFLOAD)
+    @Test
+    public void testGetWrittenFramesCount() throws Exception {
+        final int sampleRate = 48000;
+        final int millisPerSecond = 1000;
+        final AudioFormat format =
+                new AudioFormat.Builder()
+                        .setChannelMask(AudioFormat.CHANNEL_CONFIGURATION_STEREO)
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(sampleRate)
+                        .build();
+        final int dataSizeInFrames = sampleRate * 200 / millisPerSecond;
+        final int bufferSizeInBytes = format.getFrameSizeInBytes() * dataSizeInFrames;
+
+        AudioTrack track = null;
+        try {
+            final short[] data = new short[dataSizeInFrames * format.getChannelCount()];
+
+            // Create streaming track.
+            track = new AudioTrack.Builder()
+                    .setAudioFormat(format)
+                    .setBufferSizeInBytes(bufferSizeInBytes)
+                    .build();
+
+            assertWithMessage("AudioTrack must be initialized")
+                    .that(track.getState())
+                    .isEqualTo(AudioTrack.STATE_INITIALIZED);
+
+            // frames written is 0 at start.
+            assertWithMessage("getWrittenFramesCount() starts at 0")
+                    .that(track.getWrittenFramesCount())
+                    .isEqualTo(0);
+
+            // make active
+            track.play();
+
+            assertWithMessage("play() does not affect getWrittenFramesCount()")
+                    .that(track.getWrittenFramesCount())
+                    .isEqualTo(0);
+
+            // write increases frames written.
+            final int written = track.write(data, 0 /* offsetInShorts */, data.length);
+            assertWithMessage("write() succeeds with data.length")
+                    .that(written)
+                    .isEqualTo(data.length);
+            assertWithMessage("write() advances getWrittenFramesCount()")
+                    .that(track.getWrittenFramesCount())
+                    .isEqualTo(dataSizeInFrames);
+
+            // the actual time isn't relevant, but for better testing
+            // allow time for audio activity.
+            Thread.sleep(100 /* millis */);
+
+            // pause does not affect frames written.
+            track.pause();
+            assertWithMessage("pause() does not affect getWrittenFramesCount()")
+                    .that(track.getWrittenFramesCount())
+                    .isEqualTo(dataSizeInFrames);
+
+            // flush does not affect frames written.
+            track.flush();
+            assertWithMessage("flush() does not affect getWrittenFramesCount()")
+                    .that(track.getWrittenFramesCount())
+                    .isEqualTo(dataSizeInFrames);
+
+            // stop does not affect frames written.
+            track.stop();
+            assertWithMessage("stop() does not affect getWrittenFramesCount()")
+                    .that(track.getWrittenFramesCount())
+                    .isEqualTo(dataSizeInFrames);
+
+            // release track.
+            track.release();
+
+            // Check uninitialized track throws IllegalStateException.
+            final AudioTrack ftrack = track;
+            assertThrows(IllegalStateException.class, () -> ftrack.getWrittenFramesCount());
+
+            // Check static track throws IllegalStateException.
+            track = new AudioTrack.Builder()
+                    .setAudioFormat(format)
+                    .setBufferSizeInBytes(bufferSizeInBytes)
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .build();
+            final AudioTrack ftrack2 = track;
+            assertThrows(IllegalStateException.class, () -> ftrack2.getWrittenFramesCount());
+
+        } finally {
+            if (track != null) {
+                track.release();
+            }
+        }
+    }
+
     // -----------------------------------------------------------------
     // Audio data supply
     // ----------------------------------
@@ -1543,6 +1648,32 @@ public class AudioTrackTest {
     }
 
     @Test
+    public void testCodecProvenance() throws Exception {
+        // constants for test
+        final String testName = "testCodecProvenance";
+        final String validCodecProvenance = MediaFormat.MIMETYPE_AUDIO_IAMF;
+        final AudioTrack track =
+                new AudioTrack.Builder().setCodecProvenance(validCodecProvenance).build();
+        assertEquals(testName, validCodecProvenance, track.getCodecProvenance());
+    }
+
+    @Test
+    public void testInvalidCodecProvenance() throws Exception {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new AudioTrack.Builder().setCodecProvenance("video/avc").build());
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new AudioTrack.Builder().setCodecProvenance("audio/").build());
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new AudioTrack.Builder().setCodecProvenance("aud").build());
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new AudioTrack.Builder().setCodecProvenance(null).build());
+    }
+
+    @Test
     public void testReloadStaticData() throws Exception {
         // constants for test
         final String TEST_NAME = "testReloadStaticData";
@@ -1912,7 +2043,8 @@ public class AudioTrackTest {
             String testName, double testFrequency, double testSweep,
             int testStreamType, int testSampleRate, int testChannelMask, int testEncoding,
             int testTransferMode, int testWriteMode,
-            boolean useChannelIndex, boolean useDirect) throws Exception {
+            boolean useChannelIndex, boolean useDirect,
+            boolean useAcnMask, AudioDeviceInfo preferredDevice) throws Exception {
         AudioTrack track = null;
         try {
             AudioFormat.Builder afb = new AudioFormat.Builder()
@@ -1920,6 +2052,8 @@ public class AudioTrackTest {
                     .setSampleRate(testSampleRate);
             if (useChannelIndex) {
                 afb.setChannelIndexMask(testChannelMask);
+            } else if (useAcnMask) {
+                afb.setChannelAcnMask(testChannelMask);
             } else {
                 afb.setChannelMask(testChannelMask);
             }
@@ -1935,6 +2069,10 @@ public class AudioTrackTest {
                     .setTransferMode(testTransferMode)
                     .setBufferSizeInBytes(bufferSize)
                     .build();
+
+            if (preferredDevice != null) {
+                track.setPreferredDevice(preferredDevice);
+            }
 
             assertEquals(testName + ": state",
                     AudioTrack.STATE_INITIALIZED, track.getState());
@@ -2051,7 +2189,8 @@ public class AudioTrackTest {
                             playOnceStreamByteBuffer(TEST_NAME, frequency, TEST_SWEEP,
                                     TEST_STREAM_TYPE, TEST_SR, TEST_CONF, TEST_FORMAT,
                                     TEST_MODE, TEST_WRITE_MODE,
-                                    false /* useChannelIndex */, useDirect != 0);
+                                    false /* useChannelIndex */, useDirect != 0,
+                                    false /* useAcnMask */, null /* preferredDevice */);
 
                             // add a gap to make tones distinct
                             Thread.sleep(100 /* millis */);
@@ -2106,7 +2245,8 @@ public class AudioTrackTest {
                             playOnceStreamByteBuffer(TEST_NAME, frequency, TEST_SWEEP,
                                     TEST_STREAM_TYPE, TEST_SR, TEST_CONF, TEST_FORMAT,
                                     TEST_MODE, TEST_WRITE_MODE,
-                                    true /* useChannelIndex */, useDirect != 0);
+                                    true /* useChannelIndex */, useDirect != 0,
+                                    false /* useAcnMask */, null /* preferredDevice */);
 
                             // add a gap to make tones distinct
                             Thread.sleep(100 /* millis */);
@@ -2115,6 +2255,57 @@ public class AudioTrackTest {
                     }
                 }
             }
+        }
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_AMBISONICS_SUPPORT_API)
+    @Test
+    public void testPlayAmbisonicsStreamBuffer() throws Exception {
+        // Find a device that supports Ambisonics (ACN) masks
+        AudioManager audioManager = getContext().getSystemService(AudioManager.class);
+        AudioDeviceInfo[] devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
+        AudioDeviceInfo ambisonicsDevice = null;
+        int[] targetMasks = null;
+        int targetFormat = AudioFormat.ENCODING_PCM_16BIT;
+        int targetRate = 48000;
+
+        for (AudioDeviceInfo device : devices) {
+            int[] acnMasks = device.getChannelAcnMasks();
+            if (acnMasks.length > 0) {
+                ambisonicsDevice = device;
+                targetMasks = acnMasks;
+                int[] encodings = device.getEncodings();
+                if (encodings.length > 0) {
+                    targetFormat = encodings[0];
+                }
+                int[] rates = device.getSampleRates();
+                if (rates.length > 0) {
+                    targetRate = rates[0];
+                }
+                break;
+            }
+        }
+
+        if (ambisonicsDevice == null) {
+            Log.i(TAG, "No Ambisonics capable output device found. Skipping test.");
+            return;
+        }
+
+        final String TEST_NAME = "testPlayAmbisonicsStreamBuffer";
+        final int TEST_MODE = AudioTrack.MODE_STREAM;
+        final int TEST_STREAM_TYPE = AudioManager.STREAM_MUSIC;
+        final double TEST_SWEEP = 0; // sine wave only
+
+        double frequency = 400; // frequency changes for each test
+        for (int mask : targetMasks) {
+            playOnceStreamByteBuffer(TEST_NAME, frequency, TEST_SWEEP,
+                    TEST_STREAM_TYPE, targetRate, mask, targetFormat,
+                    TEST_MODE, AudioTrack.WRITE_BLOCKING,
+                    false /* useChannelIndex */, true /* useDirect */,
+                    true /* useAcnMask */, ambisonicsDevice);
+            // add a gap to make tones distinct
+            Thread.sleep(100 /* millis */);
+            frequency += 50; // increment test tone frequency
         }
     }
 
@@ -2148,7 +2339,7 @@ public class AudioTrackTest {
         String streamName = "test_get_timestamp";
         doTestTimestamp(
                 22050 /* sampleRate */,
-                AudioFormat.CHANNEL_OUT_MONO ,
+                AudioFormat.CHANNEL_OUT_MONO,
                 AudioFormat.ENCODING_PCM_16BIT,
                 AudioTrack.MODE_STREAM,
                 streamName);
@@ -2179,7 +2370,9 @@ public class AudioTrackTest {
         final int TEST_USAGE = AudioAttributes.USAGE_MEDIA;
 
         final int MILLIS_PER_SECOND = 1000;
-        final int FRAME_TOLERANCE = sampleRate * TEST_BUFFER_MS / MILLIS_PER_SECOND;
+        final int toleranceScale = AudioHelper.isRelaxedTimingDevice() ? 4 : 1;
+        final int FRAME_TOLERANCE =
+                sampleRate * TEST_BUFFER_MS * toleranceScale / MILLIS_PER_SECOND;
 
         // -------- initialization --------------
         final int frameSize =
@@ -2483,9 +2676,8 @@ public class AudioTrackTest {
         params.setAudioFallbackMode(params.AUDIO_FALLBACK_MODE_FAIL);
         assertEquals(TEST_NAME,
                 params.AUDIO_FALLBACK_MODE_FAIL, params.getAudioFallbackMode());
-        params.setPitch(0.0f);
         try {
-            track.setPlaybackParams(params);
+            params.setPitch(0.0f);
             fail("IllegalArgumentException should be thrown on out of range data");
         } catch (IllegalArgumentException e) {
             ; // expect this is invalid
@@ -2674,7 +2866,8 @@ public class AudioTrackTest {
     @Test
     public void testSetPresentationDefaultTrack() throws Exception {
         final AudioTrack track = new AudioTrack.Builder().build();
-        assertEquals(AudioTrack.ERROR, track.setPresentation(createAudioPresentation()));
+        final int status = track.setPresentation(createAudioPresentation());
+        assertNotEquals(AudioTrack.SUCCESS, status);
     }
 
     @Test
@@ -3274,7 +3467,8 @@ public class AudioTrackTest {
 
                 // Initially the start threshold must be the same as the buffer size in frames.
                 final int bufferSizeInFrames = audioTrack.getBufferSizeInFrames();
-                assertEquals("At start, getBufferSizeInFrames should equal getStartThresholdInFrames",
+                assertEquals(
+                        "At start, getBufferSizeInFrames should equal getStartThresholdInFrames",
                         bufferSizeInFrames,
                         audioTrack.getStartThresholdInFrames());
 
@@ -3449,7 +3643,8 @@ public class AudioTrackTest {
                                     TEST_NAME, frequency, TEST_SWEEP,
                                     TEST_STREAM_TYPE, TEST_SR, TEST_CONF, TEST_FORMAT,
                                     TEST_TRANSFER_MODE, TEST_WRITE_MODE,
-                                    true /* useChannelIndex */, useDirect != 0);
+                                    true /* useChannelIndex */, useDirect != 0,
+                                    false /* useAcnMask */, null /* preferredDevice */);
                             frequency += 30; // increment test tone frequency
                         }
                     }

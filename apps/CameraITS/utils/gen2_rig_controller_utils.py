@@ -13,19 +13,21 @@
 # limitations under the License.
 """Utility functions for gen2 rig hardware."""
 
+import enum
 import logging
 import os
 import struct
 import subprocess
 import time
 
-import capture_request_utils
 import cv2
+import capture_request_utils
 import image_processing_utils
 import ip_chart_extraction_utils as ce
 import ip_chart_pattern_detector as pd
 import numpy as np
 import pyudev
+import sensor_fusion_utils
 import serial
 
 
@@ -85,10 +87,20 @@ _ORTHOGONAL_CAPTURE_FORMAT_STR = 'yuv'
 _ORTHOGONAL_POSITION_MAX_TRIES = 5
 _ROTATION_WAIT_TIME = 3  # seconds
 
-_ARDUINO_BRIGHTNESS_MAX = 1
-_ARDUINO_BRIGHTNESS_MIN = 0
-_ARDUINO_LIGHT_START_BYTE = 100
-_ARDUINO_CMD_LENGTH = 3
+class LightingStartByte(enum.IntEnum):
+  """Start byte for gen2 rig lighting."""
+  LUX_1000 = 100
+  LUX_200 = 101
+  LUX_3 = 99
+
+
+class BrightnessLevel(enum.IntEnum):
+  """Brightness level of the gen2 rig lights."""
+  OFF = 0
+  LUX_1000 = 1
+  LUX_200 = 2
+  LUX_3 = 3
+
 _WAIT_FOR_ROTATOR_MOVEMENT = 2
 _WAIT_FOR_CMD_COMPLETION = 1
 _WAIT_FOR_CONFIG_COMPLETION = 0.2
@@ -97,8 +109,8 @@ _WAIT_FOR_CONFIG_COMPLETION = 0.2
 _ARDUINO_STR = 'Arduino'
 _LIGHTS_STR = 'lights'
 _ROTATOR_STR = 'rotator'
-_STR_340 = '340'
-_MEGA_STR = 'Mega'
+STR_340 = '340'
+MEGA_STR = 'Mega'
 DEFAULT_GEN2_ROTATOR_NAME = 'gen2_rotator'
 DEFAULT_GEN2_LIGHTS_NAME = 'gen2_lights'
 
@@ -163,16 +175,20 @@ def get_usb_devices_connected():
       logging.exception(error)
 
 
-def find_serial_port(name):
+def find_serial_port(name, port=None):
   """Determine the serial port for gen2 rig controllers and open.
 
   serial port details: udevadm info -q property --name=<port-name>
 
   Args:
     name: str; string of device to locate (ie. 'gen2_motor', 'gen2_lights')
+    port: str; port name to use (ie. 'ttyUSB0'). If None, will use the first
+      matching port found.
   Returns:
     serial port object
   """
+  if port is not None:
+    logging.debug('Searching for port: %s', port)
   port_name = None
   devices = pyudev.Context()
   for device in devices.list_devices(subsystem='tty', ID_BUS='usb'):
@@ -180,19 +196,23 @@ def find_serial_port(name):
     if _LIGHTS_STR in name:
       logging.debug('Finding serial port for lights')
       if _ARDUINO_STR in device['ID_VENDOR_FROM_DATABASE']:
-        if _MEGA_STR in  device['ID_MODEL_FROM_DATABASE']:
-          port_name = device['DEVNAME']
-          logging.debug('Lighting controller port_name: %s', port_name)
-          return serial.Serial(port_name, _ARDUINO_BAUDRATE, timeout=1)
+        if MEGA_STR in  device['ID_MODEL_FROM_DATABASE']:
+          if port is None or port in device['DEVNAME']:
+            port_name = device['DEVNAME']
+            logging.debug('Lighting controller port_name: %s', port_name)
+            return serial.Serial(port_name, _ARDUINO_BAUDRATE, timeout=1)
 
     if _ROTATOR_STR in name:
       logging.debug('Finding serial port for rotator')
-      if _STR_340 in device['ID_MODEL_FROM_DATABASE']:
-        port_name = device['DEVNAME']
-        logging.debug('Rotator controller port_name: %s', port_name)
-        return serial.Serial(port_name, _ROTATOR_BAUDRATE, timeout=1)
+      if STR_340 in device['ID_MODEL_FROM_DATABASE']:
+        if port is None or port in device['DEVNAME']:
+          port_name = device['DEVNAME']
+          logging.debug('Rotator controller port_name: %s', port_name)
+          return serial.Serial(port_name, _ROTATOR_BAUDRATE, timeout=1)
 
   if port_name is None:
+    if port is not None:
+      raise ValueError(f'Port {port} requested, but not found.')
     logging.debug('Failed to find the serial port.')
     return None
 
@@ -453,8 +473,29 @@ def _reset_params_to_default(serial_port, channel):
   time.sleep(_WAIT_FOR_CONFIG_COMPLETION)
 
 
-def rotation_rig(rotate_cntl, rotate_ch, num_rotations, angles):
-  """Rotate the phone n times using rotate_cntl and rotate_ch defined.
+def _do_rotation_cycle(serial_port, channel, angles, stop_event=None):
+  """Helper function to do one rotation cycle."""
+  if stop_event and stop_event.is_set():
+    return
+  # Move to target angle
+  _move_to_timed(
+      serial_port, channel, angles[1] + _OVERSHOOT_ANGLE_SF, _MOVE_TIME_SF)
+  time.sleep(_WAIT_TIME_SF)
+  # limp
+  _rotator_write(serial_port, channel, _LSS_ACTION_LIMP)
+  time.sleep(_OVERSHOOT_LIMP_TIME)
+  # Move back to starting angle
+  _move_to_timed(
+      serial_port, channel, angles[0] - _OVERSHOOT_ANGLE_SF, _MOVE_TIME_SF)
+  time.sleep(_WAIT_TIME_SF)
+  # limp
+  _rotator_write(serial_port, channel, _LSS_ACTION_LIMP)
+  time.sleep(_OVERSHOOT_LIMP_TIME)
+
+
+def rotation_rig(
+    rotate_cntl, rotate_ch, num_rotations, angles, port=None, stop_event=None):
+  """Rotate the phone n times or continuously using rotate_cntl and rotate_ch.
 
   rotate_ch is hard wired and must be determined from physical setup.
   If using Gen2 rig, serial port must be initialized and communication must be
@@ -467,8 +508,11 @@ def rotation_rig(rotate_cntl, rotate_ch, num_rotations, angles):
   Args:
     rotate_cntl: str to identify 'gen2_rotator' controller.
     rotate_ch: str to identify rotation channel number.
-    num_rotations: int number of rotations.
+    num_rotations: int number of rotations. Not used if stop_event is set.
     angles: list of ints; servo angle to move to.
+    port: str; port name to use (ie. 'ttyUSB0'). If None, will use the first
+      matching port found.
+    stop_event: threading.Event; event to signal stopping the rotation.
   """
 
   logging.debug('Controller: %s, ch: %s', rotate_cntl, rotate_ch)
@@ -476,7 +520,7 @@ def rotation_rig(rotate_cntl, rotate_ch, num_rotations, angles):
     raise ValueError(
         f'angles should contain 2 values, but it contains {len(angles)}')
   try:
-    serial_port = find_serial_port(rotate_cntl)
+    serial_port = find_serial_port(rotate_cntl, port=port)
     logging.debug('found serial port')
     channel = int(rotate_ch)
     _check_channel(channel)
@@ -487,22 +531,16 @@ def rotation_rig(rotate_cntl, rotate_ch, num_rotations, angles):
     _move_to(serial_port, channel, angles[0] * _SERVO_ANGLE_SCALE_FACTOR)
 
     # rotate phone
-    for _ in range(num_rotations):
-      # Move to target angle
-      _move_to_timed(
-          serial_port, channel, angles[1] + _OVERSHOOT_ANGLE_SF, _MOVE_TIME_SF)
-      time.sleep(_WAIT_TIME_SF)
-      # limp
-      _rotator_write(serial_port, channel, _LSS_ACTION_LIMP)
-      time.sleep(_OVERSHOOT_LIMP_TIME)
-      # Move back to starting angle
-      _move_to_timed(
-          serial_port, channel, angles[0] - _OVERSHOOT_ANGLE_SF, _MOVE_TIME_SF)
-      time.sleep(_WAIT_TIME_SF)
-      # limp
-      _rotator_write(serial_port, channel, _LSS_ACTION_LIMP)
-      time.sleep(_OVERSHOOT_LIMP_TIME)
-    logging.debug('Finished rotations')
+    if stop_event:
+      logging.debug('Starting continuous rotations')
+      while not stop_event.is_set():
+        _do_rotation_cycle(serial_port, channel, angles, stop_event)
+      logging.debug('Finished continuous rotations')
+    else:
+      logging.debug('Rotating phone %dx', num_rotations)
+      for _ in range(num_rotations):
+        _do_rotation_cycle(serial_port, channel, angles)
+      logging.debug('Finished rotations')
 
     # reset rotator parameters and move back to origin
     _reset_params_to_default(serial_port, channel)
@@ -519,18 +557,36 @@ def set_light_brightness(serial_port, channel, brightness_level, delay=0):
   Args:
     serial_port: object; serial port
     channel: str for lighting channel
-    brightness_level: int value of brightness.
+    brightness_level: BrightnessLevel enum value.
     delay: int; time in seconds
   """
   def to_char(digit):
     return digit + ord('0')
 
-  cmd = [struct.pack('B', i) for i in [
-      _ARDUINO_LIGHT_START_BYTE, to_char(channel), to_char(brightness_level)]]
-  logging.debug('Lighting cmd: %s', cmd)
-  for item in cmd:
-    serial_port.write(item)
-  time.sleep(delay)
+  brightness_mapping = {
+      BrightnessLevel.OFF: (
+          [LightingStartByte.LUX_3, LightingStartByte.LUX_1000,
+           LightingStartByte.LUX_200], BrightnessLevel.OFF),
+      BrightnessLevel.LUX_1000: (
+          [LightingStartByte.LUX_1000], BrightnessLevel.LUX_1000),
+      BrightnessLevel.LUX_200: (
+          [LightingStartByte.LUX_200], BrightnessLevel.LUX_1000),
+      BrightnessLevel.LUX_3: (
+          [LightingStartByte.LUX_3], BrightnessLevel.LUX_1000),
+  }
+
+  if brightness_level not in brightness_mapping:
+    raise ValueError(f'Invalid brightness level: {brightness_level}')
+
+  start_bytes, cmd_brightness_level = brightness_mapping[brightness_level]
+
+  for entry in start_bytes:
+    cmd = [struct.pack('B', i) for i in [
+        entry, to_char(channel), to_char(cmd_brightness_level)]]
+    logging.debug('Lighting cmd: %s', cmd)
+    for item in cmd:
+      serial_port.write(item)
+    time.sleep(delay)
 
 
 def set_lighting_state(serial_port, channel, state):
@@ -542,12 +598,72 @@ def set_lighting_state(serial_port, channel, state):
     state: str 'ON/OFF'
   """
   logging.debug('Setting the lights state to: %s', state)
-  if state == 'ON':
-    level = 1
-  elif state == 'OFF':
-    level = 0
-  else:
+  state_mapping = {
+      'ON': BrightnessLevel.LUX_1000,
+      'OFF': BrightnessLevel.OFF,
+  }
+  if state not in state_mapping:
     raise ValueError(f'Lighting state not defined correctly: {state}')
-  set_light_brightness(serial_port, channel, level,
+  set_light_brightness(serial_port, channel, state_mapping[state],
                        delay=_WAIT_FOR_CMD_COMPLETION)
+
+
+def setup_gen2_rig(rotator_ch, lighting_ch):
+  """Set up the gen2 rig and establish communication with ports.
+
+  Args:
+    rotator_ch: str to identify rotation channel number.
+    lighting_ch: str to identify lighting channel number.
+  Returns:
+    motor_port: serial port object for rotator
+    lights_port: serial port object for lights
+  """
+  motor_channel = int(rotator_ch)
+  lights_channel = int(lighting_ch)
+  lights_port = find_serial_port(DEFAULT_GEN2_LIGHTS_NAME)
+  if lights_port:
+    sensor_fusion_utils.establish_serial_comm(lights_port)
+    set_lighting_state(lights_port, lights_channel, 'ON')
+  motor_port = find_serial_port(DEFAULT_GEN2_ROTATOR_NAME)
+  if motor_port:
+    configure_rotator(motor_port, motor_channel)
+    rotate(motor_port, motor_channel)
+  return motor_port, lights_port
+
+
+def setup_gen2_rig_with_cam(self, cam):
+  """Set up the gen2 rig and establish communication with ports.
+
+  Args:
+    self: ItsBaseTest object; used for lighting and motor control.
+    cam: its_session_utils.ItsSession camera object.
+  """
+  # Configure and setup gen2 rig
+  logging.debug('Setting up gen2 rig')
+  if self.lighting_cntl == 'None':
+    logging.debug('Gen2 rig lights is not available.')
+    self.lighting_port = None
+    self.lighting_channel = None
+  else:
+    lights_channel = int(self.lighting_ch)
+    lights_port = find_serial_port(self.lighting_cntl)
+    if lights_port:
+      sensor_fusion_utils.establish_serial_comm(lights_port)
+      set_lighting_state(lights_port, lights_channel, 'ON')
+      logging.debug('Successfully configured and turned ON the gen2 rig lights.')
+
+  if self.rotator_cntl == 'None':
+    logging.debug('Gen2 rig motor is not available.')
+    self.motor_port = None
+    self.motor_channel = None
+  else:
+    self.motor_channel = int(self.rotator_ch)
+    self.motor_port = find_serial_port(
+        self.rotator_cntl)
+    if self.motor_port:
+      configure_rotator(self.motor_port, self.motor_channel)
+      rotate(self.motor_port, self.motor_channel)
+      logging.debug('Successfully configured and rotated the gen2 rig.')
+      rotate_to_orthogonal_position(
+          cam, self.log_path, self.motor_port, self.motor_channel)
 

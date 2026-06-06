@@ -31,6 +31,7 @@ import static android.os.PowerExemptionManager.REASON_UNKNOWN;
 import static com.android.compatibility.common.util.SystemUtil.runShellCommand;
 import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
 
+import static junit.framework.Assert.assertEquals;
 import static junit.framework.Assert.assertNotNull;
 import static junit.framework.Assert.assertNull;
 import static junit.framework.Assert.assertTrue;
@@ -38,12 +39,12 @@ import static junit.framework.Assert.fail;
 
 import static org.junit.Assume.assumeFalse;
 
-import android.accessibilityservice.AccessibilityService;
 import android.app.ActivityManager;
 import android.app.BroadcastOptions;
 import android.app.ForegroundServiceStartNotAllowedException;
 import android.app.Instrumentation;
 import android.app.cts.CtsAppTestUtils;
+import android.app.fgstesthelper.FgsTestHelper;
 import android.app.stubs.shared.CommandReceiver;
 import android.app.stubs.shared.LocalForegroundService;
 import android.app.stubs.shared.LocalForegroundServiceLocation;
@@ -68,6 +69,7 @@ import android.os.SystemClock;
 import android.permission.cts.PermissionUtils;
 import android.platform.test.annotations.AsbSecurityTest;
 import android.platform.test.annotations.Presubmit;
+import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.DeviceConfig;
@@ -204,9 +206,7 @@ public final class ActivityManagerFgsBgStartTest {
             SystemUtil.runWithShellPermissionIdentity(() -> am.forceStopPackage(pkgName));
         }
         // Make sure we are in Home screen
-        mInstrumentation
-                .getUiAutomation()
-                .performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME);
+        FgsTestHelper.navigateToHome(mContext, mUserHelper.getMainDisplayId());
     }
 
     static boolean toggleBgFgsTypeStartPermissionEnforcement(Boolean enforce) {
@@ -699,6 +699,24 @@ public final class ActivityManagerFgsBgStartTest {
                         mInstrumentation, app1Info.uid, WAITFOR_MSEC, PROCESS_CAPABILITY_ALL);
 
         try {
+            // Grant required runtime permissions to APP1
+            PermissionUtils.grantPermission(PACKAGE_NAME_APP1,
+                    android.Manifest.permission.ACCESS_FINE_LOCATION);
+            TestUtils.waitUntil("Failed to grant ACCESS_FINE_LOCATION", WAITFOR_MSEC,
+                    () -> PermissionUtils.isGranted(PACKAGE_NAME_APP1,
+                            android.Manifest.permission.ACCESS_FINE_LOCATION));
+
+            PermissionUtils.grantPermission(PACKAGE_NAME_APP1, android.Manifest.permission.CAMERA);
+            TestUtils.waitUntil("Failed to grant CAMERA", WAITFOR_MSEC,
+                    () -> PermissionUtils.isGranted(PACKAGE_NAME_APP1,
+                            android.Manifest.permission.CAMERA));
+
+            PermissionUtils.grantPermission(PACKAGE_NAME_APP1,
+                    android.Manifest.permission.RECORD_AUDIO);
+            TestUtils.waitUntil("Failed to grant RECORD_AUDIO", WAITFOR_MSEC,
+                    () -> PermissionUtils.isGranted(PACKAGE_NAME_APP1,
+                            android.Manifest.permission.RECORD_AUDIO));
+
             WaitForBroadcast waiter = createBroadcastWaiter(ACTION_START_FGSL_RESULT);
             // APP1 is in BG state, bind FGSL in APP1 first.
             enableFgsRestriction(false, true, null);
@@ -755,6 +773,12 @@ public final class ActivityManagerFgsBgStartTest {
                     Integer.valueOf(PROCESS_CAPABILITY_NONE));
         } finally {
             uid1Watcher.finish();
+            PermissionUtils.revokePermission(PACKAGE_NAME_APP1,
+                    android.Manifest.permission.ACCESS_FINE_LOCATION);
+            PermissionUtils.revokePermission(PACKAGE_NAME_APP1,
+                    android.Manifest.permission.CAMERA);
+            PermissionUtils.revokePermission(PACKAGE_NAME_APP1,
+                    android.Manifest.permission.RECORD_AUDIO);
         }
     }
 
@@ -1864,8 +1888,21 @@ public final class ActivityManagerFgsBgStartTest {
                     PACKAGE_NAME_APP2,
                     0,
                     null);
-            uidWatcher.waitFor(WatchUidRunner.CMD_CACHED, null);
+            // Wait for the process to lose STATE_FG_SERVICE. The process state can be either
+            // STATE_LAST (uid state is cached) or STATE_IMPORTANT_BG if the host task is
+            // perceptible (by IActivityTaskManager#setTaskIsPerceptible) in desktop environment.
+            uidWatcher.waitFor(createCachedOrImportantBgPredicate(), null /* failurePredicate */);
         }
+    }
+
+    private WatchUidRunner.WatchUidPredicate createCachedOrImportantBgPredicate() {
+        final WatchUidRunner.WatchUidPredicate perceptibleTaskPredicate =
+                new WatchUidRunner.WatchUidPredicate.Builder(WatchUidRunner.CMD_PROCSTATE)
+                        .setExpectedProcState(WatchUidRunner.STATE_IMPORTANT_BG)
+                        .build();
+        return new WatchUidRunner.WatchUidPredicate.Builder(WatchUidRunner.CMD_CACHED)
+                .orPredicate(perceptibleTaskPredicate)
+                .build();
     }
 
     /**
@@ -2082,6 +2119,18 @@ public final class ActivityManagerFgsBgStartTest {
                     Integer.valueOf(PROCESS_CAPABILITY_ALL));
             allowBgActivityStart(PACKAGE_NAME_APP1, false);
 
+            // Grant required runtime permissions to APP1
+            PermissionUtils.grantPermission(PACKAGE_NAME_APP1,
+                    android.Manifest.permission.RECORD_AUDIO);
+            TestUtils.waitUntil("Failed to grant RECORD_AUDIO", WAITFOR_MSEC,
+                    () -> PermissionUtils.isGranted(PACKAGE_NAME_APP1,
+                            android.Manifest.permission.RECORD_AUDIO));
+
+            PermissionUtils.grantPermission(PACKAGE_NAME_APP1, android.Manifest.permission.CAMERA);
+            TestUtils.waitUntil("Failed to grant CAMERA", WAITFOR_MSEC,
+                    () -> PermissionUtils.isGranted(PACKAGE_NAME_APP1,
+                            android.Manifest.permission.CAMERA));
+
             // APP2 is in the background, from APP2, call startForeground() second time.
             // When APP2 calls Context.startService(), setFgsRestrictionLocked() is called,
             // because APP2 is in the background, mAllowStartForeground is set to false.
@@ -2131,6 +2180,10 @@ public final class ActivityManagerFgsBgStartTest {
                     Integer.valueOf(PROCESS_CAPABILITY_NONE));
         } finally {
             uid1Watcher.finish();
+            PermissionUtils.revokePermission(PACKAGE_NAME_APP1,
+                    android.Manifest.permission.RECORD_AUDIO);
+            PermissionUtils.revokePermission(PACKAGE_NAME_APP1,
+                    android.Manifest.permission.CAMERA);
         }
     }
 
@@ -2716,9 +2769,8 @@ public final class ActivityManagerFgsBgStartTest {
                     PACKAGE_NAME_APP1,
                     0,
                     null);
-            mInstrumentation
-                    .getUiAutomation()
-                    .performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME);
+
+            FgsTestHelper.navigateToHome(mContext, mUserHelper.getMainDisplayId());
 
             // APP1 should have been cached state now.
             uid1Watcher.waitFor(WatchUidRunner.CMD_PROCSTATE, WatchUidRunner.STATE_CACHED_EMPTY);
@@ -3084,6 +3136,81 @@ public final class ActivityManagerFgsBgStartTest {
             uidWatcher.finish();
             // DEFAULT_MEDIA_SESSION_CALLBACK_FGS_WHILE_IN_USE_TEMP_ALLOW_DURATION_MS = 10000ms
             SystemClock.sleep(10000);
+        }
+    }
+
+    /**
+     * Test a FGS can start from BG if the app is temp allowlisted with reasonCode {@link
+     * PowerExemptionManager#REASON_TILE_ONCLICK}.
+     */
+    @Presubmit
+    @Test
+    public void testTempAllowListReasonCodeTileOnClick() throws Exception {
+        PermissionUtils.grantPermission(PACKAGE_NAME_APP1, android.Manifest.permission.CAMERA);
+        PermissionUtils.grantPermission(PACKAGE_NAME_APP1,
+                android.Manifest.permission.RECORD_AUDIO);
+        ApplicationInfo app1Info =
+                mContext.getPackageManager().getApplicationInfo(PACKAGE_NAME_APP1, 0);
+        WatchUidRunner uid1Watcher =
+                new WatchUidRunner(mInstrumentation, app1Info.uid, WAITFOR_MSEC);
+        try {
+            // Enable the FGS background startForeground() restriction.
+            enableFgsRestriction(true, true, null);
+            WaitForBroadcast waiter = createBroadcastWaiter(ACTION_START_FGS_RESULT);
+            final Bundle bundle = new Bundle();
+            bundle.putInt(LocalForegroundService.EXTRA_FOREGROUND_SERVICE_TYPE,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+                            | ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+            runWithShellPermissionIdentity(
+                    () -> {
+                        final BroadcastOptions options = BroadcastOptions.makeBasic();
+                        options.setTemporaryAppAllowlist(
+                                WAITFOR_MSEC,
+                                PowerExemptionManager
+                                        .TEMPORARY_ALLOW_LIST_TYPE_FOREGROUND_SERVICE_ALLOWED,
+                                PowerExemptionManager.REASON_TILE_ONCLICK,
+                                "");
+                        CommandReceiver.sendCommandWithBroadcastOptions(
+                                mContext,
+                                CommandReceiver.COMMAND_START_FOREGROUND_SERVICE,
+                                PACKAGE_NAME_APP1,
+                                PACKAGE_NAME_APP1,
+                                0,
+                                bundle,
+                                options);
+                    });
+            // The FGS should start and get while-in-use capabilities.
+            waiter.doWait(WAITFOR_MSEC);
+            uid1Watcher.waitFor(WatchUidRunner.CMD_PROCSTATE, WatchUidRunner.STATE_FG_SERVICE);
+
+            // Explicitly check the capabilities as requested.
+            runWithShellPermissionIdentity(() -> {
+                final ActivityManager am = mContext.getSystemService(ActivityManager.class);
+                final int capability = am.getUidProcessCapabilities(app1Info.uid);
+                final int expectedCapability =
+                        PROCESS_CAPABILITY_FOREGROUND_CAMERA
+                                | PROCESS_CAPABILITY_FOREGROUND_MICROPHONE;
+                assertEquals("While-in-use capabilities should be granted",
+                        expectedCapability, capability & expectedCapability);
+            });
+
+            // Stop the FGS.
+            CommandReceiver.sendCommand(
+                    mContext,
+                    CommandReceiver.COMMAND_STOP_FOREGROUND_SERVICE,
+                    PACKAGE_NAME_APP1,
+                    PACKAGE_NAME_APP1,
+                    0,
+                    null);
+            uid1Watcher.waitFor(WatchUidRunner.CMD_PROCSTATE, WatchUidRunner.STATE_CACHED_EMPTY);
+        } finally {
+            uid1Watcher.finish();
+            // Sleep to let the temp allowlist expire so it won't affect next test case.
+            SystemClock.sleep(WAITFOR_MSEC);
+            PermissionUtils.revokePermission(PACKAGE_NAME_APP1,
+                    android.Manifest.permission.CAMERA);
+            PermissionUtils.revokePermission(PACKAGE_NAME_APP1,
+                    android.Manifest.permission.RECORD_AUDIO);
         }
     }
 

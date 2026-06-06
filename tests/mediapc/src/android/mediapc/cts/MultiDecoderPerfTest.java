@@ -16,11 +16,12 @@
 
 package android.mediapc.cts;
 
-import static android.mediapc.cts.CodecTestBase.codecFilter;
-import static android.mediapc.cts.CodecTestBase.codecPrefix;
-import static android.mediapc.cts.CodecTestBase.mediaTypePrefix;
+import static android.mediav2.common.cts.CodecTestBase.codecFilter;
+import static android.mediav2.common.cts.CodecTestBase.codecPrefix;
+import static android.mediav2.common.cts.CodecTestBase.mediaTypePrefix;
 
 import android.media.MediaFormat;
+import android.mediapc.cts.common.AutoConstants;
 import android.mediapc.cts.common.CodecMetrics;
 import android.mediapc.cts.common.PerformanceClassEvaluator;
 import android.mediapc.cts.common.PerformanceClassTestRule;
@@ -30,6 +31,7 @@ import android.mediapc.cts.common.Requirements.ConcurrentVideoDecoderSessionsReq
 import android.mediapc.cts.common.Requirements.SecureVideoDecoderSessionsRequirement;
 import android.mediapc.cts.common.Requirements.VideoDecoderInstancesRequirement;
 import android.mediapc.cts.common.Utils;
+import android.mediav2.common.cts.CodecTestBase;
 import android.util.Pair;
 
 import androidx.test.filters.LargeTest;
@@ -94,15 +96,20 @@ public class MultiDecoderPerfTest extends MultiCodecPerfTestBase {
     }
 
     /**
-     * This test validates that the decoder can support at least 6 concurrent 720p 30fps
-     * decoder instances. Also ensures that all the concurrent sessions succeed in decoding
-     * with meeting the expected frame rate.
+     * This test validates that the decoder can support the required concurrent 720p 30fps decoder
+     * instances based on the Media Performance Class (e.g., 2 for MPC 10, 4 for MPC 20, 6 for MPC
+     * 30 and above). Also ensures that all the concurrent sessions succeed in decoding with meeting
+     * the expected frame rate.
      */
     @LargeTest
     @Test(timeout = CodecTestBase.PER_TEST_TIMEOUT_LARGE_TEST_MS)
     @CddTest(requirements = {"2.2.7.1/5.1/H-1-1", "2.2.7.1/5.1/H-1-2"})
     public void test720p() throws Exception {
-        Assume.assumeTrue(Utils.isSPerfClass() || Utils.isRPerfClass() || !Utils.isPerfClass());
+        Utils.assumeMpcIfDeclaredIsAnyOf(
+                AutoConstants.MPC_10,
+                AutoConstants.MPC_20,
+                AutoConstants.MPC_30,
+                AutoConstants.MPC_31);
         Assume.assumeFalse("Skipping regular performance tests for secure codecs",
                 isSecureSupportedCodec(mDecoderName, mMediaType));
         boolean hasVP9 = mMediaType.equals(MediaFormat.MIMETYPE_VIDEO_VP9);
@@ -122,7 +129,7 @@ public class MultiDecoderPerfTest extends MultiCodecPerfTestBase {
             "2.2.7.1/5.1/H-1-2",
             "2.2.7.1/5.1/H-1-9",})
     public void test1080p() throws Exception {
-        Assume.assumeTrue(Utils.isTPerfClass() || !Utils.isPerfClass());
+        Utils.assumeMpcIfDeclaredIsAnyOf(AutoConstants.MPC_33);
         if (isSecureSupportedCodec(mDecoderName, mMediaType)) {
             testCodec(m1080pWidevineTestFiles, 1080, 1920,
                     REQUIRED_MIN_CONCURRENT_SECURE_INSTANCES);
@@ -144,7 +151,7 @@ public class MultiDecoderPerfTest extends MultiCodecPerfTestBase {
             "2.2.7.1/5.1/H-1-2",
             "2.2.7.1/5.1/H-1-9",})
     public void test4k() throws Exception {
-        Assume.assumeTrue(Utils.isUPerfClass() || Utils.isVPerfClass() || !Utils.isPerfClass());
+        Utils.assumeMpcIfDeclaredIsAtLeast(AutoConstants.MPC_34);
 
         if (isSecureSupportedCodec(mDecoderName, mMediaType)) {
             testCodec(m1080pWidevineTestFiles, 2160, 3840,
@@ -163,7 +170,7 @@ public class MultiDecoderPerfTest extends MultiCodecPerfTestBase {
     @Test(timeout = CodecTestBase.PER_TEST_TIMEOUT_LARGE_TEST_MS)
     @CddTest(requirements = {"2.2.7.1/5.1/H-1-9"})
     public void test1080pHbd() throws Exception {
-        Assume.assumeTrue(Utils.isUPerfClass() || Utils.isVPerfClass() || !Utils.isPerfClass());
+        Utils.assumeMpcIfDeclaredIsAtLeast(AutoConstants.MPC_34);
         Assume.assumeTrue("Skipping regular performance tests for non-secure codecs",
                 isSecureSupportedCodec(mDecoderName, mMediaType));
         testCodec(m1080pWidevine10bitTestFiles, 2160, 3840,

@@ -26,10 +26,11 @@ import android.os.UserManager;
 
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.multiuser.annotations.EnsureCanAddUser;
 import com.android.bedstead.multiuser.annotations.EnsureHasNoCloneProfile;
+import com.android.bedstead.nene.users.UserType;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile;
-import com.android.bedstead.multiuser.annotations.RequireMultiUserSupport;
 import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode;
 import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser;
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner;
@@ -44,6 +45,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 @RequireNotHeadlessSystemUserMode(reason = "Requires full system user")
+@EnsureCanAddUser(UserType.CLONE_PROFILE_TYPE_NAME)
 @RunWith(BedsteadJUnit4.class)
 public final class CloneProfileTest {
     @ClassRule
@@ -57,7 +59,6 @@ public final class CloneProfileTest {
     @EnsureHasDeviceOwner
     @EnsureHasPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @RequireRunOnInitialUser
-    @RequireMultiUserSupport
     @EnsureHasNoCloneProfile
     public void createCloneProfile_hasDeviceOwner_fails() {
         assertThrows(NeneException.class, () -> createCloneProfile());
@@ -71,7 +72,6 @@ public final class CloneProfileTest {
     @EnsureHasPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @EnsureHasNoCloneProfile
     @RequireRunOnInitialUser
-    @RequireMultiUserSupport
     public void createCloneProfile_noDeviceOwner_succeeds() {
         try (UserReference cloneUser = createCloneProfile()) {
             assertThat(cloneUser.exists()).isTrue();
@@ -83,7 +83,6 @@ public final class CloneProfileTest {
     @EnsureHasPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @EnsureHasNoCloneProfile
     @RequireRunOnInitialUser
-    @RequireMultiUserSupport
     public void createCloneProfile_deviceHasWorkProfile_succeeds() {
         try (UserReference cloneProfile = createCloneProfile()) {
             assertThat(cloneProfile.exists()).isTrue();
@@ -95,7 +94,6 @@ public final class CloneProfileTest {
     @EnsureHasPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @EnsureHasNoCloneProfile
     @RequireRunOnInitialUser
-    @RequireMultiUserSupport
     public void createCloneProfile_deviceHasOrganizationOwnedWorkProfile_succeeds() {
         try (UserReference cloneProfile = createCloneProfile()) {
             assertThat(cloneProfile.exists()).isTrue();

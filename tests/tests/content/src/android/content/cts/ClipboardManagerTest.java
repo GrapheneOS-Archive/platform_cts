@@ -16,6 +16,9 @@
 
 package android.content.cts;
 
+import static android.content.pm.PackageManager.FEATURE_AUTOMOTIVE;
+import static android.content.pm.PackageManager.FEATURE_CAR_SPLITSCREEN_MULTITASKING;
+
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertEquals;
@@ -24,6 +27,8 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
+
+import com.android.compatibility.common.util.FeatureUtil;
 
 import android.Manifest;
 import android.app.Activity;
@@ -38,7 +43,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.platform.test.annotations.AppModeNonSdkSandbox;
 import android.platform.test.annotations.DisabledOnRavenwood;
 import android.platform.test.ravenwood.RavenwoodRule;
 
@@ -49,6 +53,7 @@ import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.Until;
 
 import com.android.compatibility.common.util.SystemUtil;
+import com.android.compatibility.common.util.UserHelper;
 
 import org.junit.After;
 import org.junit.Before;
@@ -60,26 +65,37 @@ import java.util.concurrent.TimeUnit;
 
 @RunWith(AndroidJUnit4.class)
 //@AppModeFull // TODO(Instant) Should clip board data be visible?
-@AppModeNonSdkSandbox(reason = "SDK sandboxes cannot access ClipboardManager.")
 public class ClipboardManagerTest {
     private Context mContext;
     private ClipboardManager mClipboardManager;
     private UiDevice mUiDevice;
+    private boolean mIsVisibleBackgroundUser = false;
 
     @Before
     public void setUp() throws Exception {
-        assumeTrue("Skipping Test: Wear-Os does not support ClipboardService", hasAutoFillFeature());
+        assumeTrue(
+                "Skipping Test: Wear-Os does not support ClipboardService", hasAutoFillFeature());
 
         mContext = InstrumentationRegistry.getTargetContext();
         mClipboardManager = mContext.getSystemService(ClipboardManager.class);
 
         if (!RavenwoodRule.isOnRavenwood()) {
+            // Decide if the test is running as a visible background user.
+            mIsVisibleBackgroundUser = new UserHelper().isVisibleBackgroundUser();
+
             mUiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
             mUiDevice.wakeUp();
 
             // Clear any dialogs and launch an activity as focus is needed to access clipboard.
-            mUiDevice.pressHome();
-            mUiDevice.pressBack();
+            launchHome();
+            mUiDevice.waitForIdle();
+            if (!hasAutomotiveSplitscreenMultitaskingFeature() && !FeatureUtil.isTV()) {
+                // In automotive splitscreen multitasking, pressing back is not needed and can
+                // interfere with the test setup instead.
+                // On Television, pressing back on the home screen triggers the screensaver.
+                mUiDevice.pressBack();
+                mUiDevice.waitForIdle();
+            }
             launchActivity(MockActivity.class);
         }
     }
@@ -90,6 +106,11 @@ public class ClipboardManagerTest {
             mClipboardManager.clearPrimaryClip();
         }
         dropShellPermissionIdentity();
+    }
+
+    protected boolean hasAutomotiveSplitscreenMultitaskingFeature() {
+        return mContext.getPackageManager().hasSystemFeature(FEATURE_CAR_SPLITSCREEN_MULTITASKING)
+                && mContext.getPackageManager().hasSystemFeature(FEATURE_AUTOMOTIVE);
     }
 
     @Test
@@ -282,8 +303,8 @@ public class ClipboardManagerTest {
                 new String[] {ClipDescription.MIMETYPE_TEXT_PLAIN},
                 new ExpectedClipItem("Text1", null, null));
 
-        // Press the home button to unfocus the app.
-        mUiDevice.pressHome();
+        // Launch home to unfocus the app.
+        launchHome();
         mUiDevice.wait(Until.gone(By.pkg(MockActivity.class.getPackageName())), 5000);
 
         // We should see an empty clipboard now.
@@ -319,8 +340,8 @@ public class ClipboardManagerTest {
         ClipData clip = ClipData.newPlainText("TextLabel", "Text1");
         mClipboardManager.setPrimaryClip(clip);
 
-        // Press the home button to unfocus the app.
-        mUiDevice.pressHome();
+        // Launch home to unfocus the app.
+        launchHome();
         mUiDevice.wait(Until.gone(By.pkg(MockActivity.class.getPackageName())), 5000);
 
         // Without the READ_CLIPBOARD_IN_BACKGROUND permission, we should see an empty clipboard.
@@ -368,6 +389,18 @@ public class ClipboardManagerTest {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         mContext.startActivity(intent);
         mUiDevice.wait(Until.hasObject(By.pkg(clazz.getPackageName())), 15000);
+    }
+
+    private void launchHome() {
+        // For a visible background user, send HOME intent instead of sending a key event.
+        if (mIsVisibleBackgroundUser) {
+            Intent intent = new Intent(Intent.ACTION_MAIN);
+            intent.addCategory(Intent.CATEGORY_HOME);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            mContext.startActivityAsUser(intent, mContext.getUser());
+        } else {
+            mUiDevice.pressHome();
+        }
     }
 
     private class ExpectedClipItem {

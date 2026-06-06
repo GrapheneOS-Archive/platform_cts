@@ -46,8 +46,6 @@ cc_test_library {
         "liblog",
     ],
     cflags: [
-        "-Wall",
-        "-Werror",
         "-Wno-unused-parameter",
         "-Wno-sign-compare",
         "-Wno-unused-function",

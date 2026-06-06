@@ -19,18 +19,22 @@ package {
 
 java_test_host {
     name: "CtsGpuProfilingDataTestCases",
-    srcs: ["src/**/*.java"],
+    srcs: [
+        "src/**/CtsFrameTracerDataSourceTest.java",
+        "src/**/CtsGpuProfilingDataTest.kt",
+    ],
     // tag this module as a cts test artifact
     test_suites: [
         "cts",
         "general-tests",
     ],
     libs: [
+        "compatibility-host-util",
         "cts-tradefed",
         "tradefed",
-        "compatibility-host-util",
     ],
     static_libs: [
+        "GpuProfilingDataUtils",
         "hamcrest-library",
         "host-libprotobuf-java-full",
         "perfetto_config-full",
@@ -41,4 +45,5 @@ java_test_host {
         ":CtsGraphicsProfilingDataApp",
     ],
     per_testcase_directory: true,
+    test_config: "CtsGpuProfilingDataTestCases.xml",
 }

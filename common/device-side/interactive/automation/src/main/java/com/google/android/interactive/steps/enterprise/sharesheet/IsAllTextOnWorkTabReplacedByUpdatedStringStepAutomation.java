@@ -30,10 +30,10 @@ public class IsAllTextOnWorkTabReplacedByUpdatedStringStepAutomation implements 
     @Override
     public Boolean automate() throws Exception {
         String emptyStateTitle = TestApis.ui().device().findObject(
-                new UiSelector().resourceId("android:id/resolver_empty_state_title")
+                new UiSelector().resourceIdMatches(".*:id/resolver_empty_state_title")
                         .className(TextView.class)).getText();
         String emptyStateSubtitle = TestApis.ui().device().findObject(
-                new UiSelector().resourceId("android:id/resolver_empty_state_subtitle")
+                new UiSelector().resourceIdMatches(".*:id/resolver_empty_state_subtitle")
                         .className(TextView.class)).getText();
 
         Log.i("InteractiveAutomation", "Empty state title: "

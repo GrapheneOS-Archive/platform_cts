@@ -42,11 +42,19 @@ android_test {
         "cts-input-lib",
         "cts-wm-util",
         "permission-test-util-lib",
-        "androidx.test.uiautomator_uiautomator",
         "aconfig_settingslib_flags_java_lib",
         "com_android_systemui_flags_lib",
         "ui-trace-collector",
         "collector-device-lib",
+        "libmonet",
+        "androidx.compose.ui_ui-unit",
+        "androidx.compose.foundation_foundation",
+        "androidx.compose.runtime_runtime",
+        "androidx.compose.ui_ui-test-junit4",
+        "platform-screenshot-diff-core",
+        "ravenwood-junit",
+        "android.app.flags-aconfig-java",
+        "android.systemserver.flags-aconfig-java",
     ],
     srcs: [
         "src/**/*.java",
@@ -70,8 +78,6 @@ test_module_config {
     exclude_filters: [
         "android.systemui.cts.WindowInsetsBehaviorTests#tappableElements_tapSamplePoints_notExcludeViewRects_withoutAnyCancel",
         "android.systemui.cts.WindowInsetsBehaviorTests#swipeOutsideLimit_immersiveSticky_noEventCanceled",
-        // TODO(b/238861307)
-        "android.systemui.cts.MediaOutputDialogTest#mediaOutputDialog_correctDialog",
         // TODO(b/186201470)
         "android.systemui.cts.LightBarTests#testLightBarIsNotAllowed_fitStatusBar",
         "android.systemui.cts.WindowInsetsBehaviorTests#tappableElements_tapSamplePoints_excludeViewRects_withoutAnyCancel",

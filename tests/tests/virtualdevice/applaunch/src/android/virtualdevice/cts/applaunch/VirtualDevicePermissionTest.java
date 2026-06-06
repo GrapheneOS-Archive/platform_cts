@@ -32,6 +32,7 @@ import static com.google.common.truth.Truth.assertThat;
 import android.Manifest;
 import android.companion.virtual.VirtualDeviceManager.VirtualDevice;
 import android.companion.virtual.VirtualDeviceParams;
+import android.companion.virtualdevice.flags.Flags;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -40,6 +41,7 @@ import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.os.UserHandle;
 import android.platform.test.annotations.AppModeFull;
+import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.virtualdevice.cts.applaunch.AppComponents.EmptyActivity;
 import android.virtualdevice.cts.common.VirtualDeviceRule;
 
@@ -213,6 +215,38 @@ public class VirtualDevicePermissionTest {
                 VirtualDeviceParams.DEVICE_POLICY_DEFAULT);
         mVirtualDevice.addActivityPolicyExemption(getPermissionDialogComponentName());
         verifyComponentShownAfterPermissionRequest(BLOCKED_ACTIVITY_COMPONENT);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_DEVICE_OWNER_SELF_PERMISSIONS)
+    public void ownerSelfPermissions_customCameraPolicy_cameraGranted() {
+        VirtualDeviceParams params =
+                new VirtualDeviceParams.Builder()
+                        .setDevicePolicy(
+                                VirtualDeviceParams.POLICY_TYPE_CAMERA,
+                                VirtualDeviceParams.DEVICE_POLICY_CUSTOM)
+                        .build();
+        VirtualDevice device = mRule.createManagedVirtualDevice(params);
+        Context deviceContext = mContext.createDeviceContext(device.getDeviceId());
+
+        assertThat(deviceContext.checkSelfPermission(Manifest.permission.CAMERA))
+                .isEqualTo(PackageManager.PERMISSION_GRANTED);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_DEVICE_OWNER_SELF_PERMISSIONS)
+    public void ownerSelfPermissions_customAudioPolicy_audioGranted() {
+        VirtualDeviceParams params =
+                new VirtualDeviceParams.Builder()
+                        .setDevicePolicy(
+                                VirtualDeviceParams.POLICY_TYPE_AUDIO,
+                                VirtualDeviceParams.DEVICE_POLICY_CUSTOM)
+                        .build();
+        VirtualDevice device = mRule.createManagedVirtualDevice(params);
+        Context deviceContext = mContext.createDeviceContext(device.getDeviceId());
+
+        assertThat(deviceContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO))
+                .isEqualTo(PackageManager.PERMISSION_GRANTED);
     }
 
     @Test

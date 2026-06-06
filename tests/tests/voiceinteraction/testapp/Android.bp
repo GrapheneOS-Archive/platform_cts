@@ -13,7 +13,7 @@
 // limitations under the License.
 
 package {
-    default_team: "trendy_team_machine_learning",
+    default_team: "trendy_team_private_compute_core",
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
@@ -29,7 +29,6 @@ android_test_helper_app {
     sdk_version: "test_current",
     // Tag this module as a cts test artifact
     test_suites: [
-        "cts",
         "general-tests",
     ],
 }

@@ -1,4 +1,4 @@
-/*
+    /*
  * Copyright (C) 2019 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -66,6 +66,7 @@ import android.content.pm.ConfigurationInfo;
 import android.content.pm.FeatureInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.graphics.PixelFormat;
 import android.graphics.Point;
 import android.graphics.Rect;
@@ -89,6 +90,7 @@ import android.server.wm.scvh.Components;
 import android.server.wm.scvh.ICrossProcessSurfaceControlViewHostTestService;
 import android.util.ArrayMap;
 import android.view.Gravity;
+import android.view.InputEvent;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.SurfaceControl;
@@ -97,11 +99,13 @@ import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.window.InputTransferToken;
 import android.window.WindowInfosListenerForTest.WindowInfo;
@@ -111,9 +115,10 @@ import androidx.annotation.Nullable;
 import androidx.test.InstrumentationRegistry;
 import androidx.test.rule.ActivityTestRule;
 
-import com.android.compatibility.common.util.CtsTouchUtils;
+import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.FeatureUtil;
 import com.android.compatibility.common.util.PollingCheck;
+import com.android.cts.input.BlockingQueueEventVerifier;
 import com.android.cts.input.UinputTouchDevice;
 import com.android.cts.input.UinputTouchScreen;
 import com.android.cts.mockime.ImeEventStream;
@@ -131,7 +136,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -156,6 +163,13 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
             if (keyguardManager.isKeyguardLocked()) {
                 keyguardManager.requestDismissKeyguard(this, null);
             }
+            getWindow().getDecorView().setOnApplyWindowInsetsListener((v, insets) -> {
+                Insets systemBars = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                v.setPadding(systemBars.left, systemBars.top,
+                        systemBars.right, systemBars.bottom);
+                return WindowInsets.CONSUMED;
+            });
         }
     }
 
@@ -178,18 +192,14 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
     public final CheckFlagsRule mCheckFlagsRule =
             DeviceFlagsValueProvider.createCheckFlagsRule();
 
-    private Instrumentation mInstrumentation;
-    private CtsTouchUtils mCtsTouchUtils;
+    private Instrumentation mInstrumentation = InstrumentationRegistry.getInstrumentation();
     private Activity mActivity;
     private SurfaceView mSurfaceView;
     private ViewGroup mViewParent;
 
     private SurfaceControlViewHost mVr;
     private View mEmbeddedView;
-    private WindowManager.LayoutParams mEmbeddedLayoutParams;
 
-    private volatile boolean mClicked = false;
-    private volatile boolean mPopupClicked = false;
     private volatile PopupWindow mPopupWindow;
 
     private SurfaceControlViewHost.SurfacePackage mRemoteSurfacePackage;
@@ -214,6 +224,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
     Consumer<MotionEvent> mSurfaceViewMotionConsumer = null;
 
     private CountDownLatch mSvCreatedLatch;
+    private ViewInitializer mViewInitializer;
 
     UinputTouchDevice mTouchScreen;
 
@@ -240,17 +251,15 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
     @Before
     public void setUp() throws Exception {
         super.setUp();
-        mClicked = false;
-        mEmbeddedLayoutParams = null;
         mPopupWindow = null;
         mRemoteSurfacePackage = null;
+        mViewInitializer =
+                (host, view) -> host.setView(view, mEmbeddedViewWidth, mEmbeddedViewHeight);
 
         if (supportsInstallableIme()) {
             mImeSession = createManagedMockImeSession(this);
         }
 
-        mInstrumentation = InstrumentationRegistry.getInstrumentation();
-        mCtsTouchUtils = new CtsTouchUtils(mInstrumentation.getTargetContext());
         mActivity = mActivityRule.launchActivity(null);
         mDisplayId = mActivity.getDisplayId();
         mTouchScreen = new UinputTouchScreen(mInstrumentation, mActivity.getDisplay());
@@ -265,6 +274,60 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         mSvCreatedLatch = new CountDownLatch(1);
     }
 
+    /**
+     * A button that keeps track of clicks that occur. This allows tests to assert that a click
+     * happened (or did not happen) in a thread-safe manner.
+     */
+    private static class ClickableButton extends Button {
+        // Keep track of clicks that this view receives.
+        private final BlockingQueue<Object> mClicks = new LinkedBlockingQueue<>();
+
+        ClickableButton(Context context) {
+            super(context);
+            setOnClickListener(
+                    v -> {
+                        try {
+                            mClicks.put(new Object());
+                        } catch (InterruptedException e) {
+                            fail("Interrupted unexpectedly: " + e);
+                        }
+                    });
+        }
+
+        private void assertClicked(boolean shouldBeClicked, Duration timeout, String message) {
+            try {
+                final Object click = mClicks.poll(timeout.toMillis(), TimeUnit.MILLISECONDS);
+                if (shouldBeClicked) {
+                    assertNotNull(message, click);
+                } else {
+                    assertNull(message, click);
+                }
+            } catch (InterruptedException e) {
+                fail("Interrupted while waiting for click: " + e);
+            }
+        }
+
+        /**
+         * Asserts that the button was clicked.
+         *
+         * <p>This will wait up to 5 seconds for the click to be registered. This long timeout is
+         * used to avoid flakiness in tests, as the click event is asynchronous.
+         */
+        void assertClicked() {
+            assertClicked(true, Duration.ofSeconds(5), "Button was not clicked within the timeout");
+        }
+
+        /**
+         * Asserts that the button was not clicked.
+         *
+         * <p>This will wait for a short duration (50ms) to ensure no click event occurred. This
+         * short timeout is used to keep tests fast when verifying the absence of a click.
+         */
+        void assertNotClicked() {
+            assertClicked(false, Duration.ofMillis(50), "Button was clicked unexpectedly");
+        }
+    }
+
     @After
     public void tearDown() throws Throwable {
         for (FutureConnection<ICrossProcessSurfaceControlViewHostTestService> connection :
@@ -273,7 +336,9 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         }
         mConnections.clear();
         mInstrumentation.getUiAutomation().dropShellPermissionIdentity();
-        mTouchScreen.close();
+        if (mTouchScreen != null) {
+            mTouchScreen.close();
+        }
         Components.forceStopPackage();
     }
 
@@ -306,7 +371,9 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
 
     private void globalTapOnWindowCorner(@NonNull Supplier<IBinder> windowTokenSupplier)
             throws InterruptedException {
-        globalTapOnWindow(windowTokenSupplier, 0 /*xOffset*/, 0 /*yOffset*/);
+        // offset the tap towards the bottom-right to avoid the top-left rounded corner
+        Point offset = new Point(DEFAULT_SURFACE_VIEW_WIDTH - 1, DEFAULT_SURFACE_VIEW_HEIGHT - 1);
+        globalTapOnWindow(windowTokenSupplier, offset.x /*xOffset*/, offset.y /*yOffset*/);
     }
 
     private void globalTapOnWindow(@NonNull Supplier<IBinder> windowTokenSupplier, int xOffset,
@@ -321,15 +388,21 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         pointer.lift();
     }
 
-    private void addSurfaceView(int width, int height) throws Throwable {
-        addSurfaceView(width, height, true /* onTop */);
-    }
-
-    private void addSurfaceView(int width, int height, boolean onTop) throws Throwable {
+    private void addSurfaceViewAbove(int width, int height) throws Throwable {
         addSurfaceView(
                 width,
                 height,
-                onTop,
+                true /* onTop */,
+                0 /* leftMargin */,
+                0 /* topMargin */,
+                false /* asNewWindow */);
+    }
+
+    private void addSurfaceViewBelow(int width, int height) throws Throwable {
+        addSurfaceView(
+                width,
+                height,
+                false /* onTop */,
                 0 /* leftMargin */,
                 0 /* topMargin */,
                 false /* asNewWindow */);
@@ -370,14 +443,14 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
                 });
     }
 
-    private void addViewToSurfaceView(SurfaceView sv, View v, int width, int height) {
+    private interface ViewInitializer {
+        void initView(SurfaceControlViewHost host, View view);
+    }
+
+    private void addViewToSurfaceView(SurfaceView sv, View v) {
         mVr = new SurfaceControlViewHost(mActivity, mActivity.getDisplay(), sv.getHostToken());
 
-        if (mEmbeddedLayoutParams == null) {
-            mVr.setView(v, width, height);
-        } else {
-            mVr.setView(v, mEmbeddedLayoutParams);
-        }
+        mViewInitializer.initView(mVr, v);
 
         sv.setChildSurfacePackage(mVr.getSurfacePackage());
 
@@ -397,6 +470,31 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         }
     }
 
+    private void waitForEmbeddedWindowInfo(String timeoutMessage, Predicate<WindowInfo> predicate)
+            throws InterruptedException {
+        waitForEmbeddedWindowInfo(timeoutMessage, false /* remote */, predicate);
+    }
+
+    private void waitForEmbeddedWindowInfo(
+            String timeoutMessage, boolean remote, Predicate<WindowInfo> predicate)
+            throws InterruptedException {
+        Supplier<IBinder> tokenSupplier =
+                remote
+                        ? () -> {
+                            try {
+                                return mTestService.getWindowToken();
+                            } catch (RemoteException e) {
+                                return null;
+                            }
+                        }
+                        : mEmbeddedView::getWindowToken;
+        assertTrue(
+                timeoutMessage,
+                waitForWindowInfo(
+                        predicate, Duration.ofSeconds(WAIT_TIMEOUT_S), tokenSupplier, mDisplayId));
+    }
+
+
     private void waitUntilViewDrawn(View view) throws Throwable {
         // We use frameCommitCallback because we need to ensure HWUI
         // has actually queued the frame.
@@ -414,7 +512,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
     }
 
     private void waitForEmbeddedWindowComposited(boolean onTop, boolean remote) throws Throwable {
-        Duration timeout = Duration.ofSeconds(HW_TIMEOUT_MULTIPLIER * 5L);
+        Duration timeout = Duration.ofSeconds(WAIT_TIMEOUT_S);
 
         Supplier<IBinder> windowTokenSupplier;
         if (remote) {
@@ -439,32 +537,31 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         assertTrue("Failed to wait for the embedded window to be composited", success);
     }
 
-    private String getTouchableRegionFromDump() {
-        final String output = runCommandAndPrintOutput("dumpsys window windows");
-        boolean foundWindow = false;
-        for (String line : output.split("\\n")) {
-            if (line.contains("SurfaceControlViewHostTests$TestActivity")) {
-                foundWindow = true;
-            }
-            if (foundWindow && line.contains("touchable region")) {
-                return line;
-            }
-        }
-        return null;
+    private Region getTouchableRegion(Supplier<IBinder> windowTokenSupplier)
+            throws InterruptedException {
+        Region[] region = new Region[1];
+        waitForWindowInfo(
+                windowInfo -> {
+                    region[0] = new Region(windowInfo.touchableRegion);
+                    return true;
+                },
+                Duration.ofSeconds(WAIT_TIMEOUT_S),
+                windowTokenSupplier,
+                mDisplayId);
+        assertNotNull("Failed to get touchable region", region[0]);
+        return region[0];
     }
 
-    private boolean waitForTouchableRegionChanged(String originalTouchableRegion) {
-        int retries = 0;
-        while (retries < 50) {
-            if (getTouchableRegionFromDump() != originalTouchableRegion) {
-                return true;
-            }
-            try {
-                Thread.sleep(100);
-            } catch (Exception e) {
-            }
-        }
-        return false;
+    private void waitForTouchableRegionChanged(
+            Supplier<IBinder> windowTokenSupplier, Region originalRegion)
+            throws InterruptedException {
+        assertTrue(
+                "Touchable region never changed from " + originalRegion,
+                waitForWindowInfo(
+                        windowInfo -> !Objects.equals(windowInfo.touchableRegion, originalRegion),
+                        Duration.ofSeconds(WAIT_TIMEOUT_S),
+                        windowTokenSupplier,
+                        mDisplayId));
     }
 
     public static boolean waitForViewFocus(final View view, boolean hasViewFocus) {
@@ -484,7 +581,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         });
 
         try {
-            if (!latch.await(3, TimeUnit.SECONDS)) {
+            if (!latch.await(WAIT_TIMEOUT_S, TimeUnit.SECONDS)) {
                 return false;
             }
         } catch (InterruptedException e) {
@@ -497,8 +594,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
     public void surfaceCreated(SurfaceHolder holder) {
         if (mTestService == null) {
             if (mEmbeddedView != null) {
-                addViewToSurfaceView(mSurfaceView, mEmbeddedView,
-                        mEmbeddedViewWidth, mEmbeddedViewHeight);
+                addViewToSurfaceView(mSurfaceView, mEmbeddedView);
             }
         } else if (mRemoteSurfacePackage == null) {
             try {
@@ -523,18 +619,15 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
 
     @Test
     public void testEmbeddedViewReceivesInput() throws Throwable {
-        mEmbeddedView = new Button(mActivity);
-        mEmbeddedView.setOnClickListener((View v) -> {
-            mClicked = true;
-        });
+        mEmbeddedView = new ClickableButton(mActivity);
 
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mInstrumentation.waitForIdleSync();
         waitUntilEmbeddedViewDrawn();
         waitForEmbeddedWindowComposited(true /*onTop*/, false /*remote*/);
 
-        mCtsTouchUtils.emulateTapOnViewCenter(mInstrumentation, mActivityRule, mSurfaceView);
-        assertTrue(mClicked);
+        globalTapOnViewCenter(mSurfaceView);
+        ((ClickableButton) mEmbeddedView).assertClicked();
     }
 
     @Test
@@ -566,6 +659,8 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
             mInstrumentation.waitForIdleSync();
             waitUntilEmbeddedViewDrawn();
             waitForEmbeddedWindowComposited(true /*onTop*/, false /*remote*/);
+            waitForEmbeddedWindowInfo(
+                    "Embedded window not touchable", windowInfo -> windowInfo.isTouchable);
 
             final int[] surfaceLocation = new int[2];
             mSurfaceView.getLocationOnScreen(surfaceLocation);
@@ -620,11 +715,8 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
             return;
         }
         mEmbeddedView = new Button(mActivity);
-        mEmbeddedView.setOnClickListener((View v) -> {
-            mClicked = true;
-        });
 
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mInstrumentation.waitForIdleSync();
 
         // If we don't support hardware acceleration on the main activity the embedded
@@ -638,90 +730,98 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
 
     @Test
     public void testEmbeddedViewResizes() throws Throwable {
-        mEmbeddedView = new Button(mActivity);
-        mEmbeddedView.setOnClickListener((View v) -> {
-            mClicked = true;
-        });
+        mEmbeddedView = new ClickableButton(mActivity);
 
         final int bigEdgeLength = mEmbeddedViewWidth * 3;
 
         // We make the SurfaceView more than twice as big as the embedded view
         // so that a touch in the middle of the SurfaceView won't land
         // on the embedded view.
-        addSurfaceView(bigEdgeLength, bigEdgeLength);
+        addSurfaceViewAbove(bigEdgeLength, bigEdgeLength);
         mInstrumentation.waitForIdleSync();
         waitForEmbeddedWindowComposited(true /*onTop*/, false /*remote*/);
 
-        mCtsTouchUtils.emulateTapOnViewCenter(mInstrumentation, mActivityRule, mSurfaceView);
-        assertFalse(mClicked);
+        globalTapOnViewCenter(mSurfaceView);
+        ((ClickableButton) mEmbeddedView).assertNotClicked();
 
         mActivityRule.runOnUiThread(() -> {
             mVr.relayout(bigEdgeLength, bigEdgeLength);
         });
-        mInstrumentation.waitForIdleSync();
+        waitForEmbeddedWindowInfo(
+                "Failed to wait for embedded window to resize",
+                windowInfo ->
+                        windowInfo.bounds.width() == bigEdgeLength
+                                && windowInfo.bounds.height() == bigEdgeLength);
         waitUntilEmbeddedViewDrawn();
 
+        // wait for input to get the updated touch regions
+        mInstrumentation.getUiAutomation().syncInputTransactions(true);
+
         // But after the click should hit.
-        mCtsTouchUtils.emulateTapOnViewCenter(mInstrumentation, mActivityRule, mSurfaceView);
-        assertTrue(mClicked);
+        globalTapOnViewCenter(mSurfaceView);
+        ((ClickableButton) mEmbeddedView).assertClicked();
     }
 
     @Test
     public void testEmbeddedViewReleases() throws Throwable {
-        mEmbeddedView = new Button(mActivity);
-        mEmbeddedView.setOnClickListener((View v) -> {
-            mClicked = true;
-        });
+        mEmbeddedView = new ClickableButton(mActivity);
 
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mInstrumentation.waitForIdleSync();
         waitForEmbeddedWindowComposited(true /*onTop*/, false /*remote*/);
 
-        mCtsTouchUtils.emulateTapOnViewCenter(mInstrumentation, mActivityRule, mSurfaceView);
-        assertTrue(mClicked);
+        globalTapOnViewCenter(mSurfaceView);
+        ((ClickableButton) mEmbeddedView).assertClicked();
 
         mActivityRule.runOnUiThread(() -> {
             mVr.release();
         });
         mInstrumentation.waitForIdleSync();
 
-        mClicked = false;
-        mCtsTouchUtils.emulateTapOnViewCenter(mInstrumentation, mActivityRule, mSurfaceView);
-        assertFalse(mClicked);
+        globalTapOnViewCenter(mSurfaceView);
+        ((ClickableButton) mEmbeddedView).assertNotClicked();
     }
 
     @Test
     public void testDisableInputTouch() throws Throwable {
-        mEmbeddedView = new Button(mActivity);
-        mEmbeddedView.setOnClickListener((View v) -> {
-            mClicked = true;
-        });
+        mEmbeddedView = new ClickableButton(mActivity);
 
-        mEmbeddedLayoutParams = new WindowManager.LayoutParams(mEmbeddedViewWidth,
-                mEmbeddedViewHeight, WindowManager.LayoutParams.TYPE_APPLICATION, 0,
-                PixelFormat.OPAQUE);
+        final WindowManager.LayoutParams embeddedLayoutParams =
+                new WindowManager.LayoutParams(
+                        mEmbeddedViewWidth,
+                        mEmbeddedViewHeight,
+                        WindowManager.LayoutParams.TYPE_APPLICATION,
+                        0,
+                        PixelFormat.OPAQUE);
+        mViewInitializer = (host, view) -> host.setView(view, embeddedLayoutParams);
 
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mInstrumentation.waitForIdleSync();
         waitForEmbeddedWindowComposited(true /*onTop*/, false /*remote*/);
 
-        mActivityRule.runOnUiThread(() -> {
-            mEmbeddedLayoutParams.flags |= FLAG_NOT_TOUCHABLE;
-            mVr.relayout(mEmbeddedLayoutParams);
-        });
-        mInstrumentation.waitForIdleSync();
+        mActivityRule.runOnUiThread(
+                () -> {
+                    embeddedLayoutParams.flags |= FLAG_NOT_TOUCHABLE;
+                    mVr.relayout(embeddedLayoutParams);
+                });
+        waitForEmbeddedWindowInfo(
+                "Failed to wait for embedded window to become non-touchable",
+                windowInfo -> !windowInfo.isTouchable);
 
-        mCtsTouchUtils.emulateTapOnViewCenter(mInstrumentation, mActivityRule, mSurfaceView);
-        assertFalse(mClicked);
+        globalTapOnViewCenter(mSurfaceView);
+        ((ClickableButton) mEmbeddedView).assertNotClicked();
 
-        mActivityRule.runOnUiThread(() -> {
-            mEmbeddedLayoutParams.flags &= ~FLAG_NOT_TOUCHABLE;
-            mVr.relayout(mEmbeddedLayoutParams);
-        });
-        mInstrumentation.waitForIdleSync();
+        mActivityRule.runOnUiThread(
+                () -> {
+                    embeddedLayoutParams.flags &= ~FLAG_NOT_TOUCHABLE;
+                    mVr.relayout(embeddedLayoutParams);
+                });
+        waitForEmbeddedWindowInfo(
+                "Failed to wait for embedded window to become touchable",
+                windowInfo -> windowInfo.isTouchable);
 
-        mCtsTouchUtils.emulateTapOnViewCenter(mInstrumentation, mActivityRule, mSurfaceView);
-        assertTrue(mClicked);
+        globalTapOnViewCenter(mSurfaceView);
+        ((ClickableButton) mEmbeddedView).assertClicked();
     }
 
     @Test
@@ -735,9 +835,14 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
             return true;
         });
 
-        mEmbeddedLayoutParams = new WindowManager.LayoutParams(mEmbeddedViewWidth,
-                mEmbeddedViewHeight, WindowManager.LayoutParams.TYPE_APPLICATION, 0,
-                PixelFormat.OPAQUE);
+        final WindowManager.LayoutParams embeddedLayoutParams =
+                new WindowManager.LayoutParams(
+                        mEmbeddedViewWidth,
+                        mEmbeddedViewHeight,
+                        WindowManager.LayoutParams.TYPE_APPLICATION,
+                        0,
+                        PixelFormat.OPAQUE);
+        mViewInitializer = (host, view) -> host.setView(view, embeddedLayoutParams);
 
         final int marginLeft = 20;
         final int marginTop = 20;
@@ -751,10 +856,11 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         mInstrumentation.waitForIdleSync();
         waitForEmbeddedWindowComposited(true /*onTop*/, false /*remote*/);
 
-        mActivityRule.runOnUiThread(() -> {
-            mEmbeddedLayoutParams.flags |= FLAG_WATCH_OUTSIDE_TOUCH;
-            mVr.relayout(mEmbeddedLayoutParams);
-        });
+        mActivityRule.runOnUiThread(
+                () -> {
+                    embeddedLayoutParams.flags |= FLAG_WATCH_OUTSIDE_TOUCH;
+                    mVr.relayout(embeddedLayoutParams);
+                });
         mInstrumentation.waitForIdleSync();
 
         // Tap outside the embedded window.
@@ -765,7 +871,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
     @Test
     public void testFocusable() throws Throwable {
         mEmbeddedView = new Button(mActivity);
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mInstrumentation.waitForIdleSync();
         waitUntilEmbeddedViewDrawn();
 
@@ -789,7 +895,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
                 + "test fails on android15", hasAutomotiveSplitscreenMultitaskingFeature());
 
         mEmbeddedView = new Button(mActivity);
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mInstrumentation.waitForIdleSync();
         waitUntilEmbeddedViewDrawn();
         waitForEmbeddedWindowComposited(true /*onTop*/, false /*remote*/);
@@ -818,7 +924,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         mEmbeddedView.setBackgroundColor(Color.BLUE);
         View embeddedViewChild = new Button(mActivity);
         embeddedViewChild.setBackgroundColor(Color.RED);
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mInstrumentation.waitForIdleSync();
         waitUntilEmbeddedViewDrawn();
 
@@ -835,8 +941,15 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         assertTrue(
                 "Failed to wait for the embedded child window to be composited",
                 waitForWindowOnTop(
-                        Duration.ofSeconds(HW_TIMEOUT_MULTIPLIER * 5L),
+                        Duration.ofSeconds(WAIT_TIMEOUT_S),
                         embeddedViewChild::getWindowToken));
+        assertTrue(
+                "Failed to wait for child window to be touchable/focusable",
+                waitForWindowInfo(
+                        windowInfo -> windowInfo.isTouchable && windowInfo.isFocusable,
+                        Duration.ofSeconds(WAIT_TIMEOUT_S),
+                        embeddedViewChild::getWindowToken,
+                        mDisplayId));
 
         globalTapOnWindowCenter(embeddedViewChild::getWindowToken);
         // When tapping on the child embedded window, it should gain focus.
@@ -865,9 +978,14 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         mTestService = getService();
         assertNotNull(mTestService);
 
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mSvCreatedLatch.await(5, TimeUnit.SECONDS);
         waitForEmbeddedWindowComposited(true /*onTop*/, true /*remote*/);
+
+        waitForEmbeddedWindowInfo(
+                "Remote window not ready",
+                true /*remote*/,
+                windowInfo -> windowInfo.isTouchable && windowInfo.isFocusable);
 
         // Tap where the embedded window is placed to ensure focus is given via touch
         globalTapOnWindowCenter(() -> {
@@ -892,7 +1010,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
     @Test
     public void testWindowResumes_FocusTransfersToEmbedded() throws Throwable {
         mEmbeddedView = new Button(mActivity);
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mInstrumentation.waitForIdleSync();
         waitUntilEmbeddedViewDrawn();
 
@@ -931,7 +1049,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         mEmbeddedView = editText;
         editText.setBackgroundColor(Color.BLUE);
         editText.setPrivateImeOptions(getImeTestMarker());
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mInstrumentation.waitForIdleSync();
         waitUntilEmbeddedViewDrawn();
         waitForEmbeddedWindowComposited(true /*onTop*/, false /*remote*/);
@@ -942,7 +1060,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         // assert host does not have focus
         assertWindowFocused(mSurfaceView, false);
 
-        mCtsTouchUtils.emulateTapOnViewCenter(mInstrumentation, mActivityRule, mSurfaceView);
+        globalTapOnViewCenter(mSurfaceView);
         final ImeEventStream stream = mImeSession.openEventStream();
         expectEvent(stream, editorMatcher("onStartInputView",
                 editText.getPrivateImeOptions()), TIMEOUT_MS);
@@ -956,7 +1074,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         mEmbeddedView = editText;
         editText.setBackgroundColor(Color.BLUE);
         editText.setPrivateImeOptions(getImeTestMarker());
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT, /*onTop*/ false);
+        addSurfaceViewBelow(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mInstrumentation.waitForIdleSync();
         waitUntilEmbeddedViewDrawn();
 
@@ -994,7 +1112,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         mEmbeddedView = editText;
         editText.setBackgroundColor(Color.BLUE);
         editText.setPrivateImeOptions(getImeTestMarker());
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT, false /*onTop*/);
+        addSurfaceViewBelow(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mInstrumentation.waitForIdleSync();
         waitUntilEmbeddedViewDrawn();
         waitForEmbeddedWindowComposited(false /*onTop*/, false /*remote*/);
@@ -1020,7 +1138,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         // wait for input to get the updated touch regions
         mInstrumentation.getUiAutomation().syncInputTransactions(true);
 
-        mCtsTouchUtils.emulateTapOnViewCenter(mInstrumentation, mActivityRule, mSurfaceView);
+        globalTapOnViewCenter(mSurfaceView);
         final ImeEventStream stream = mImeSession.openEventStream();
         expectEvent(
                 stream,
@@ -1054,7 +1172,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         // assert host does not have focus
         assertWindowFocused(mSurfaceView, false);
 
-        mCtsTouchUtils.emulateTapOnViewCenter(mInstrumentation, mActivityRule, mSurfaceView);
+        globalTapOnViewCenter(mSurfaceView);
 
         // Verify that IME is z-ordered above the embedded window
         Predicate<List<WindowInfo>> imeInExpectedLocation =
@@ -1081,15 +1199,23 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
     @Test
     public void testNotFocusable() throws Throwable {
         mEmbeddedView = new Button(mActivity);
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
-        mEmbeddedLayoutParams = new WindowManager.LayoutParams(mEmbeddedViewWidth,
-                mEmbeddedViewHeight, WindowManager.LayoutParams.TYPE_APPLICATION, 0,
-                PixelFormat.OPAQUE);
-        mActivityRule.runOnUiThread(() -> {
-            mEmbeddedLayoutParams.flags |= FLAG_NOT_FOCUSABLE;
-            mVr.relayout(mEmbeddedLayoutParams);
-        });
-        mInstrumentation.waitForIdleSync();
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        final WindowManager.LayoutParams embeddedLayoutParams =
+                new WindowManager.LayoutParams(
+                        mEmbeddedViewWidth,
+                        mEmbeddedViewHeight,
+                        WindowManager.LayoutParams.TYPE_APPLICATION,
+                        0,
+                        PixelFormat.OPAQUE);
+        mViewInitializer = (host, view) -> host.setView(view, embeddedLayoutParams);
+        mActivityRule.runOnUiThread(
+                () -> {
+                    embeddedLayoutParams.flags |= FLAG_NOT_FOCUSABLE;
+                    mVr.relayout(embeddedLayoutParams);
+                });
+        waitForEmbeddedWindowInfo(
+                "Failed to wait for embedded window to become non-focusable",
+                windowInfo -> !windowInfo.isFocusable);
         waitUntilEmbeddedViewDrawn();
 
         // When surface view is focused, nothing should happen since the embedded view is not
@@ -1102,17 +1228,17 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
 
     @Test
     public void testFocusBeforeAddingEmbedded() throws Throwable {
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         // Request focus to the SV before adding the embedded.
         requestSurfaceViewFocus();
         mSvCreatedLatch.await();
         assertTrue("Failed to wait for sv to gain focus", waitForViewFocus(mSurfaceView, true));
 
         mEmbeddedView = new Button(mActivity);
-        mActivityRule.runOnUiThread(() -> {
-            addViewToSurfaceView(mSurfaceView, mEmbeddedView, mEmbeddedViewWidth,
-                    mEmbeddedViewHeight);
-        });
+        mActivityRule.runOnUiThread(
+                () -> {
+                    addViewToSurfaceView(mSurfaceView, mEmbeddedView);
+                });
         waitForWindowVisible(mEmbeddedView);
         assertWindowFocused(mEmbeddedView, true);
         assertWindowFocused(mSurfaceView, false);
@@ -1120,14 +1246,13 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
 
     @Test
     public void testViewHostParentRemainConnected() throws Throwable {
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         requestSurfaceViewFocus();
         mSvCreatedLatch.await();
         Button embeddedView = new Button(mActivity);
         mActivityRule.runOnUiThread(
                 () -> {
-                    addViewToSurfaceView(
-                            mSurfaceView, embeddedView, mEmbeddedViewWidth, mEmbeddedViewHeight);
+                    addViewToSurfaceView(mSurfaceView, embeddedView);
                 });
         waitForWindowVisible(embeddedView);
         assertWindowFocused(embeddedView, true);
@@ -1180,25 +1305,32 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
 
         // Create a surface view and wait for its surface to be created.
         CountDownLatch surfaceCreated = new CountDownLatch(1);
-        mActivityRule.runOnUiThread(() -> {
-            final FrameLayout content = new FrameLayout(mActivity);
-            mSurfaceView = new SurfaceView(mActivity);
-            mSurfaceView.setZOrderOnTop(true);
-            content.addView(mSurfaceView, new FrameLayout.LayoutParams(
-                    DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT,
-                    Gravity.LEFT | Gravity.TOP));
-            mActivity.setContentView(content, new ViewGroup.LayoutParams(DEFAULT_SURFACE_VIEW_WIDTH,
-                    DEFAULT_SURFACE_VIEW_HEIGHT));
-            mSurfaceView.getHolder().addCallback(new SurfaceCreatedCallback(surfaceCreated));
+        mActivityRule.runOnUiThread(
+                () -> {
+                    final FrameLayout content = new FrameLayout(mActivity);
+                    mSurfaceView = new SurfaceView(mActivity);
+                    mSurfaceView.setZOrderOnTop(true);
+                    content.addView(
+                            mSurfaceView,
+                            new FrameLayout.LayoutParams(
+                                    DEFAULT_SURFACE_VIEW_WIDTH,
+                                    DEFAULT_SURFACE_VIEW_HEIGHT,
+                                    Gravity.LEFT | Gravity.TOP));
+                    mActivity.setContentView(
+                            content,
+                            new ViewGroup.LayoutParams(
+                                    DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT));
+                    mSurfaceView
+                            .getHolder()
+                            .addCallback(new SurfaceCreatedCallback(surfaceCreated));
 
-            // Create an embedded view.
-            mVr = new SurfaceControlViewHost(mActivity, mActivity.getDisplay(),
-                    mSurfaceView.getHostToken());
-            mEmbeddedView = new Button(mActivity);
-            mEmbeddedView.setOnClickListener((View v) -> mClicked = true);
-            mVr.setView(mEmbeddedView, mEmbeddedViewWidth, mEmbeddedViewHeight);
-
-        });
+                    // Create an embedded view.
+                    mVr =
+                            new SurfaceControlViewHost(
+                                    mActivity, mActivity.getDisplay(), mSurfaceView.getHostToken());
+                    mEmbeddedView = new ClickableButton(mActivity);
+                    mVr.setView(mEmbeddedView, mEmbeddedViewWidth, mEmbeddedViewHeight);
+                });
         assertTrue("Failed to wait for SurfaceView created",
                 surfaceCreated.await(WAIT_TIMEOUT_S, TimeUnit.SECONDS));
 
@@ -1224,7 +1356,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         // Check if SurfacePackage copy remains valid even though the original package has
         // been released.
         globalTapOnWindowCenter(mEmbeddedView::getWindowToken);
-        PollingCheck.waitFor(() -> mClicked);
+        ((ClickableButton) mEmbeddedView).assertClicked();
     }
 
     @Test
@@ -1237,48 +1369,58 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         AtomicReference<SurfacePackage> surfacePackageCopyRef = new AtomicReference<>(null);
         AtomicReference<SurfaceView> secondSurfaceRef = new AtomicReference<>(null);
 
-        mActivityRule.runOnUiThread(() -> {
-            final FrameLayout content = new FrameLayout(mActivity);
-            mSurfaceView = new SurfaceView(mActivity);
-            mSurfaceView.setZOrderOnTop(true);
-            content.addView(mSurfaceView, new FrameLayout.LayoutParams(DEFAULT_SURFACE_VIEW_WIDTH,
-                    DEFAULT_SURFACE_VIEW_HEIGHT, Gravity.LEFT | Gravity.TOP));
-            mActivity.setContentView(content, new ViewGroup.LayoutParams(DEFAULT_SURFACE_VIEW_WIDTH,
-                    DEFAULT_SURFACE_VIEW_HEIGHT));
-            mSurfaceView.getHolder().addCallback(new SurfaceCreatedCallback(surfaceCreated));
+        mActivityRule.runOnUiThread(
+                () -> {
+                    final FrameLayout content = new FrameLayout(mActivity);
+                    mSurfaceView = new SurfaceView(mActivity);
+                    mSurfaceView.setZOrderOnTop(true);
+                    content.addView(
+                            mSurfaceView,
+                            new FrameLayout.LayoutParams(
+                                    DEFAULT_SURFACE_VIEW_WIDTH,
+                                    DEFAULT_SURFACE_VIEW_HEIGHT,
+                                    Gravity.LEFT | Gravity.TOP));
+                    mActivity.setContentView(
+                            content,
+                            new ViewGroup.LayoutParams(
+                                    DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT));
+                    mSurfaceView
+                            .getHolder()
+                            .addCallback(new SurfaceCreatedCallback(surfaceCreated));
 
-            // Create an embedded view.
-            mVr = new SurfaceControlViewHost(mActivity, mActivity.getDisplay(),
-                    mSurfaceView.getHostToken());
-            mEmbeddedView = new Button(mActivity);
-            mEmbeddedView.setOnClickListener((View v) -> mClicked = true);
-            mVr.setView(mEmbeddedView, mEmbeddedViewWidth, mEmbeddedViewHeight);
+                    // Create an embedded view.
+                    mVr =
+                            new SurfaceControlViewHost(
+                                    mActivity, mActivity.getDisplay(), mSurfaceView.getHostToken());
+                    mEmbeddedView = new ClickableButton(mActivity);
+                    mVr.setView(mEmbeddedView, mEmbeddedViewWidth, mEmbeddedViewHeight);
 
-            SurfacePackage surfacePackage = mVr.getSurfacePackage();
-            surfacePackageRef.set(surfacePackage);
-            surfacePackageCopyRef.set(new SurfacePackage(surfacePackage));
+                    SurfacePackage surfacePackage = mVr.getSurfacePackage();
+                    surfacePackageRef.set(surfacePackage);
+                    surfacePackageCopyRef.set(new SurfacePackage(surfacePackage));
 
-            // Assign the surface package to the first surface
-            mSurfaceView.setChildSurfacePackage(surfacePackage);
+                    // Assign the surface package to the first surface
+                    mSurfaceView.setChildSurfacePackage(surfacePackage);
 
-            // Create the second surface view to which we'll assign the surface package copy
-            SurfaceView secondSurface = new SurfaceView(mActivity);
-            secondSurfaceRef.set(secondSurface);
+                    // Create the second surface view to which we'll assign the surface package copy
+                    SurfaceView secondSurface = new SurfaceView(mActivity);
+                    secondSurfaceRef.set(secondSurface);
 
-            mSurfaceView.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-                @Override
-                public void onViewAttachedToWindow(View v) {
-                }
+                    mSurfaceView.addOnAttachStateChangeListener(
+                            new View.OnAttachStateChangeListener() {
+                                @Override
+                                public void onViewAttachedToWindow(View v) {}
 
-                @Override
-                public void onViewDetachedFromWindow(View v) {
-                    viewDetached.countDown();
-                }
-            });
+                                @Override
+                                public void onViewDetachedFromWindow(View v) {
+                                    viewDetached.countDown();
+                                }
+                            });
 
-            secondSurface.getHolder().addCallback(new SurfaceCreatedCallback(surface2Created));
-
-        });
+                    secondSurface
+                            .getHolder()
+                            .addCallback(new SurfaceCreatedCallback(surface2Created));
+                });
         surfaceCreated.await();
 
         // Add the second surface view and assign it the surface package copy
@@ -1303,9 +1445,8 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
 
         // Check if SurfacePackage copy remains valid even though the original package has
         // been released and the original surface view removed.
-        mCtsTouchUtils.emulateTapOnViewCenter(mInstrumentation, mActivityRule,
-                secondSurfaceRef.get());
-        assertTrue(mClicked);
+        globalTapOnViewCenter(secondSurfaceRef.get());
+        ((ClickableButton) mEmbeddedView).assertClicked();
     }
 
     @Test
@@ -1340,16 +1481,17 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
 
         CountDownLatch hostReady = new CountDownLatch(1);
         // Create a second surface view and wait for its surface to be created.
-        mActivityRule.runOnUiThread(() -> {
-            // Create an embedded view.
-            mVr = new SurfaceControlViewHost(mActivity, mActivity.getDisplay(),
-                    mSurfaceView.getHostToken());
-            mEmbeddedView = new Button(mActivity);
-            mEmbeddedView.setOnClickListener((View v) -> mClicked = true);
-            mVr.setView(mEmbeddedView, mEmbeddedViewWidth, mEmbeddedViewHeight);
-            hostReady.countDown();
-            mSurfaceView.setChildSurfacePackage(mVr.getSurfacePackage());
-        });
+        mActivityRule.runOnUiThread(
+                () -> {
+                    // Create an embedded view.
+                    mVr =
+                            new SurfaceControlViewHost(
+                                    mActivity, mActivity.getDisplay(), mSurfaceView.getHostToken());
+                    mEmbeddedView = new ClickableButton(mActivity);
+                    mVr.setView(mEmbeddedView, mEmbeddedViewWidth, mEmbeddedViewHeight);
+                    hostReady.countDown();
+                    mSurfaceView.setChildSurfacePackage(mVr.getSurfacePackage());
+                });
         hostReady.await();
         mInstrumentation.waitForIdleSync();
         waitUntilEmbeddedViewDrawn();
@@ -1358,34 +1500,23 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         // Check to see if the click went through - this only would happen if the surface package
         // was replaced
         globalTapOnWindowCenter(mEmbeddedView::getWindowToken);
-        PollingCheck.waitFor(() -> mClicked);
+        ((ClickableButton) mEmbeddedView).assertClicked();
     }
 
     class MotionRecordingSurfaceView extends SurfaceView {
-        boolean mGotEvent = false;
+        private final BlockingQueue<InputEvent> mMotionEvents = new LinkedBlockingQueue<>();
+        public final BlockingQueueEventVerifier verifier =
+                new BlockingQueueEventVerifier(mMotionEvents);
 
         MotionRecordingSurfaceView(Context c) {
             super(c);
         }
 
+        @Override
         public boolean onTouchEvent(MotionEvent e) {
             super.onTouchEvent(e);
-            synchronized (this) {
-                mGotEvent = true;
-            }
+            mMotionEvents.add(MotionEvent.obtain(e));
             return true;
-        }
-
-        boolean gotEvent() {
-            synchronized (this) {
-                return mGotEvent;
-            }
-        }
-
-        void reset() {
-            synchronized (this) {
-                mGotEvent = false;
-            }
         }
     }
 
@@ -1487,20 +1618,22 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         addMotionRecordingSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mInstrumentation.waitForIdleSync();
         waitUntilEmbeddedViewDrawn();
-        mCtsTouchUtils.emulateTapOnViewCenter(mInstrumentation, mActivityRule, mSurfaceView);
+        globalTapOnViewCenter(mSurfaceView);
         mInstrumentation.waitForIdleSync();
 
         MotionRecordingSurfaceView mrsv = (MotionRecordingSurfaceView) mSurfaceView;
-        assertFalse(mrsv.gotEvent());
+        mrsv.verifier.assertNoEvents();
         mActivityRule.runOnUiThread(() -> {
             tpv.punchHoleInTouchableRegion();
         });
         mInstrumentation.waitForIdleSync();
         waitForEmbeddedWindowComposited(true /*onTop*/, false /*remote*/);
 
-        mCtsTouchUtils.emulateTapOnViewCenter(mInstrumentation, mActivityRule, mSurfaceView);
+        globalTapOnViewCenter(mSurfaceView);
         mInstrumentation.waitForIdleSync();
-        assertTrue(mrsv.gotEvent());
+        mrsv.verifier.assertReceivedMotion(withMotionAction(MotionEvent.ACTION_DOWN));
+        mrsv.verifier.assertReceivedMotion(withMotionAction(MotionEvent.ACTION_UP));
+        mrsv.verifier.assertNoEvents();
     }
 
     @Test
@@ -1553,12 +1686,9 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
                 + "lack of a correct display coordinates transform from logical to physical this "
                 + "test fails on android15", hasAutomotiveSplitscreenMultitaskingFeature());
 
-        mEmbeddedView = new Button(mActivity);
-        mEmbeddedView.setOnClickListener((View v) -> {
-            mClicked = true;
-        });
+        mEmbeddedView = new ClickableButton(mActivity);
 
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT, false /*onTop*/);
+        addSurfaceViewBelow(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mInstrumentation.waitForIdleSync();
         waitUntilEmbeddedViewDrawn();
         waitForEmbeddedWindowComposited(false /*onTop*/, false /*remote*/);
@@ -1566,26 +1696,18 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         // We should receive no input until we punch a hole
         globalTapOnViewCenter(mSurfaceView);
         mInstrumentation.waitForIdleSync();
-        assertFalse(mClicked);
+        ((ClickableButton) mEmbeddedView).assertNotClicked();
 
-        String originalRegion = getTouchableRegionFromDump();
+        Region originalRegion = getTouchableRegion(mSurfaceView::getWindowToken);
 
         mActivityRule.runOnUiThread(() -> {
             mSurfaceView.getRootSurfaceControl().setTouchableRegion(new Region(0, 0, 1, 1));
         });
         mInstrumentation.waitForIdleSync();
-        // ViewRootImpl sends the touchable region to the WM via a one-way call, which is great
-        // for performance...however not so good for testability, we have no way
-        // to verify it has arrived! It doesn't make so much sense to bloat
-        // the system image size with a completion callback for just this one test
-        // so we settle for some inelegant spin-polling on the WM dump.
-        // In the future when we revisit WM/Client interface and transactionalize
-        // everything, we should have a standard way to wait on the completion of async
-        // operations
-        waitForTouchableRegionChanged(originalRegion);
+        waitForTouchableRegionChanged(mSurfaceView::getWindowToken, originalRegion);
 
         globalTapOnViewCenter(mSurfaceView);
-        PollingCheck.waitFor(() -> mClicked);
+        ((ClickableButton) mEmbeddedView).assertClicked();
     }
 
     private ICrossProcessSurfaceControlViewHostTestService getService() throws Exception {
@@ -1621,7 +1743,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         mTestService = getService();
         assertTrue(mTestService != null);
 
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT, false /*onTop*/);
+        addSurfaceViewBelow(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         assertTrue("Failed to wait for SV to get created",
                 mSvCreatedLatch.await(5, TimeUnit.SECONDS));
         mActivityRule.runOnUiThread(() -> {
@@ -1636,6 +1758,19 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
                 mDisplayId));
 
         waitForEmbeddedWindowComposited(false /*onTop*/, true /*remote*/);
+        assertTrue(
+                "Remote window not touchable",
+                waitForWindowInfo(
+                        windowInfo -> windowInfo.isTouchable,
+                        Duration.ofSeconds(WAIT_TIMEOUT_S),
+                        () -> {
+                            try {
+                                return mTestService.getWindowToken();
+                            } catch (RemoteException e) {
+                                return null;
+                            }
+                        },
+                        mDisplayId));
         globalTapOnViewCenter(mSurfaceView);
 
         MotionEvent motionEvent = mTestService.getMotionEvent();
@@ -1660,7 +1795,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         mRemoteSurfacePackage = mTestService.getSurfacePackage(new Binder());
         assertTrue(mRemoteSurfacePackage != null);
 
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT, false);
+        addSurfaceViewBelow(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         assertTrue("Failed to wait for SV to get created",
                 mSvCreatedLatch.await(5, TimeUnit.SECONDS));
         mActivityRule.runOnUiThread(() -> {
@@ -1681,24 +1816,17 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
 
     @Test
     public void testPopupWindowReceivesInput() throws Throwable {
-        mEmbeddedView = new Button(mActivity);
-        mEmbeddedView.setOnClickListener((View v) -> {
-            mClicked = true;
-        });
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        mEmbeddedView = new ClickableButton(mActivity);
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mInstrumentation.waitForIdleSync();
         waitUntilEmbeddedViewDrawn();
 
-        Button[] popupButton = {null};
+        ClickableButton[] popupButton = {null};
         mActivityRule.runOnUiThread(
                 () -> {
                     PopupWindow pw = new PopupWindow();
                     mPopupWindow = pw;
-                    popupButton[0] = new Button(mActivity);
-                    popupButton[0].setOnClickListener(
-                            (View v) -> {
-                                mPopupClicked = true;
-                            });
+                    popupButton[0] = new ClickableButton(mActivity);
                     pw.setWidth(DEFAULT_SURFACE_VIEW_WIDTH);
                     pw.setHeight(DEFAULT_SURFACE_VIEW_HEIGHT);
                     pw.setContentView(popupButton[0]);
@@ -1706,28 +1834,34 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
                 });
         assertTrue(
                 waitForWindowOnTop(
-                        Duration.ofSeconds(HW_TIMEOUT_MULTIPLIER * 5L),
+                        Duration.ofSeconds(WAIT_TIMEOUT_S),
                         popupButton[0]::getWindowToken));
+        assertTrue(
+                "Popup window not touchable",
+                waitForWindowInfo(
+                        windowInfo -> windowInfo.isTouchable,
+                        Duration.ofSeconds(WAIT_TIMEOUT_S),
+                        popupButton[0]::getWindowToken,
+                        mDisplayId));
         mInstrumentation.waitForIdleSync();
 
-        mCtsTouchUtils.emulateTapOnViewCenter(mInstrumentation, mActivityRule, mSurfaceView);
-        assertTrue(mPopupClicked);
-        assertFalse(mClicked);
+        globalTapOnViewCenter(mSurfaceView);
+        popupButton[0].assertClicked();
+        ((ClickableButton) mEmbeddedView).assertNotClicked();
 
         mActivityRule.runOnUiThread(() -> {
             mPopupWindow.dismiss();
         });
         mInstrumentation.waitForIdleSync();
 
-        mCtsTouchUtils.emulateTapOnViewCenter(mInstrumentation, mActivityRule, mSurfaceView);
-        mInstrumentation.waitForIdleSync();
-        assertTrue(mClicked);
+        globalTapOnViewCenter(mSurfaceView);
+        ((ClickableButton) mEmbeddedView).assertClicked();
     }
 
     @Test
     public void testPopupWindowPosition() throws Throwable {
         mEmbeddedView = new View(mActivity);
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mInstrumentation.waitForIdleSync();
         waitUntilEmbeddedViewDrawn();
 
@@ -1780,7 +1914,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
     @Test
     public void testFloatingWindowWrapContent() throws Throwable {
         mEmbeddedView = new View(mActivity);
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mInstrumentation.waitForIdleSync();
         waitUntilEmbeddedViewDrawn();
 
@@ -1818,7 +1952,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         mEmbeddedView = new View(mActivity);
         mEmbeddedViewWidth = 50;
         mEmbeddedViewHeight = 50;
-        addSurfaceView(100, 100);
+        addSurfaceViewAbove(100, 100);
         mInstrumentation.waitForIdleSync();
 
         View popupView = new FrameLayout(mActivity);
@@ -1913,7 +2047,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         TouchTransferringView ttv = new TouchTransferringView(mActivity,
                 useTransferTouchGestureApi);
         mEmbeddedView = ttv;
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mInstrumentation.waitForIdleSync();
         waitUntilEmbeddedViewDrawn();
         waitForEmbeddedWindowComposited(true /*onTop*/, false /*remote*/);
@@ -1930,23 +2064,20 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         // on-screen.
         final int[] viewOnScreenXY = new int[2];
         mSurfaceView.getLocationOnScreen(viewOnScreenXY);
-        final int injectedX = viewOnScreenXY[0] + 1;
-        final int injectedY = viewOnScreenXY[1] + 1;
-        final UiAutomation uiAutomation = mInstrumentation.getUiAutomation();
-        long downTime = SystemClock.uptimeMillis();
+        // offset the inject towards the bottom-right to avoid the top-left rounded corner
+        final int injectedX = viewOnScreenXY[0] + DEFAULT_SURFACE_VIEW_WIDTH - 1;
+        final int injectedY = viewOnScreenXY[1] + DEFAULT_SURFACE_VIEW_HEIGHT - 1;
 
         // We inject a down event
-        mCtsTouchUtils.injectDownEvent(mInstrumentation, downTime, injectedX, injectedY, null);
-
+        UinputTouchDevice.Pointer pointer = mTouchScreen.touchDown(injectedX, injectedY);
 
         // And this down event should arrive on the embedded view, which should transfer the touch
         // focus
         ttv.waitForEmbeddedTouch();
         ttv.waitForCancel();
 
-        downTime = SystemClock.uptimeMillis();
         // Now we inject an up event
-        mCtsTouchUtils.injectUpEvent(mInstrumentation, downTime, false, injectedX, injectedY, null);
+        pointer.lift();
         // This should arrive on the host now, since we have transferred the touch focus
         synchronized (this) {
             if (!mHostGotEvent) {
@@ -1965,7 +2096,6 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         testEmbeddedWindowCanTransferTouchGestureToHost(false);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_SURFACE_CONTROL_INPUT_RECEIVER)
     @Test
     public void testEmbeddedWindowCanTransferTouchGestureToHost_transferTouchGesture()
             throws Throwable {
@@ -1977,7 +2107,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         mTestService = getService();
         assertNotNull(mTestService);
 
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mSvCreatedLatch.await(5, TimeUnit.SECONDS);
 
         InputTransferToken hostInputTransferToken = Objects.requireNonNull(
@@ -1993,7 +2123,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         mTestService = getService();
         assertNotNull(mTestService);
 
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mSvCreatedLatch.await(5, TimeUnit.SECONDS);
 
         InputTransferToken hostInputTransferToken = Objects.requireNonNull(
@@ -2009,7 +2139,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
     @Test
     public void testKeepScreenOn() throws Throwable {
         mEmbeddedView = new Button(mActivity);
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mInstrumentation.waitForIdleSync();
         waitUntilEmbeddedViewDrawn();
 
@@ -2051,7 +2181,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         mTestService = getService();
         assertNotNull(mTestService);
 
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mSvCreatedLatch.await(5, TimeUnit.SECONDS);
 
         mWmState.computeState();
@@ -2086,7 +2216,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
     public void testKeepScreenOnAfterDetachSCVH() throws Throwable {
         mEmbeddedView = new Button(mActivity);
         mEmbeddedView.setKeepScreenOn(true);
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         mInstrumentation.waitForIdleSync();
         waitUntilEmbeddedViewDrawn();
 
@@ -2109,13 +2239,13 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         assertNotEquals(FLAG_KEEP_SCREEN_ON, (windowState.getFlags() & FLAG_KEEP_SCREEN_ON));
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_SURFACE_CONTROL_INPUT_RECEIVER)
     @Test
     public void testTransferHostTouchGestureToEmbedded() throws Throwable {
         mEmbeddedView = new Button(mActivity);
-        addSurfaceView(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT, false /* onTop */);
+        addSurfaceViewBelow(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
         waitUntilEmbeddedViewDrawn();
         waitForEmbeddedWindowComposited(false /*onTop*/, false /*remote*/);
+        mInstrumentation.getUiAutomation().syncInputTransactions(true);
 
         CountDownLatch receivedTouches = new CountDownLatch(1);
         boolean[] hostGotEvent = new boolean[1];
@@ -2142,7 +2272,10 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
 
         final int[] viewInWindow = new int[2];
         mSurfaceView.getLocationInWindow(viewInWindow);
-        Point point = new Point(viewInWindow[0] + 1, viewInWindow[1] + 1);
+        Point point =
+                new Point(
+                        viewInWindow[0] + mSurfaceView.getWidth() / 2,
+                        viewInWindow[1] + mSurfaceView.getHeight() / 2);
 
         CtsWindowInfoUtils.tapOnWindow(mInstrumentation, mSurfaceView::getWindowToken, point,
                 mDisplayId);
@@ -2181,8 +2314,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
                     mVr =
                             new SurfaceControlViewHost(
                                     (Context) mActivity, mActivity.getDisplay(), (IBinder) null);
-                    mEmbeddedView = new Button(mActivity);
-                    mEmbeddedView.setOnClickListener((View v) -> mClicked = true);
+                    mEmbeddedView = new ClickableButton(mActivity);
                     mVr.setView(mEmbeddedView, mEmbeddedViewWidth, mEmbeddedViewHeight);
                 });
         assertTrue(
@@ -2206,6 +2338,9 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         waitUntilEmbeddedViewDrawn();
 
         // When surface view is focused, it should transfer focus to the embedded view.
+        assertTrue(
+                "Failed to wait for embedded window to be visible",
+                waitForWindowVisible(mEmbeddedView));
         requestSurfaceViewFocus();
         assertWindowFocused(mEmbeddedView, true);
         // assert host does not have focus
@@ -2216,5 +2351,225 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         assertWindowFocused(mEmbeddedView, false);
         // assert host has focus
         assertWindowFocused(mSurfaceView, true);
+    }
+
+    @ApiTest(
+            apis = {
+                "android.view.SurfaceControlViewHost#setView",
+                "android.view.SurfaceControlViewHost#relayout",
+                "android.view.SurfaceControlViewHost.LayoutParams#LayoutParams",
+                "android.view.SurfaceControlViewHost.LayoutParams#setFocusable"
+            })
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SCVH_SET_FOCUSABLE_API)
+    public void testLayoutParams_setFocusable() throws Throwable {
+        mEmbeddedView = new Button(mActivity);
+
+        final SurfaceControlViewHost.LayoutParams embeddedLayoutParams =
+                new SurfaceControlViewHost.LayoutParams(
+                        mEmbeddedViewWidth, mEmbeddedViewHeight, true /* focusable */);
+        mViewInitializer = (host, view) -> host.setView(view, embeddedLayoutParams);
+
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        mInstrumentation.waitForIdleSync();
+        waitUntilEmbeddedViewDrawn();
+
+        // The embedded view should be focusable by default.
+        requestSurfaceViewFocus();
+        assertWindowFocused(mEmbeddedView, true);
+        assertWindowFocused(mSurfaceView, false);
+
+        // Make the embedded view non-focusable.
+        mActivityRule.runOnUiThread(
+                () -> {
+                    SurfaceControlViewHost.LayoutParams lp =
+                            new SurfaceControlViewHost.LayoutParams(
+                                    mEmbeddedViewWidth,
+                                    mEmbeddedViewHeight,
+                                    /* focusable= */ false);
+                    mVr.relayout(lp);
+                });
+        waitForEmbeddedWindowInfo(
+                "Failed to wait for embedded window to become non-focusable",
+                windowInfo -> !windowInfo.isFocusable);
+
+        // The embedded view should not be focusable.
+        requestSurfaceViewFocus();
+        assertWindowFocused(mEmbeddedView, false);
+        assertWindowFocused(mSurfaceView, true);
+
+        // Make the embedded view focusable again.
+        mActivityRule.runOnUiThread(
+                () -> {
+                    SurfaceControlViewHost.LayoutParams lp =
+                            new SurfaceControlViewHost.LayoutParams(
+                                    mEmbeddedViewWidth, mEmbeddedViewHeight, /* focusable= */ true);
+                    mVr.relayout(lp);
+                });
+        waitForEmbeddedWindowInfo(
+                "Failed to wait for embedded window to become focusable",
+                windowInfo -> windowInfo.isFocusable);
+
+        // The embedded view should be focusable.
+        requestSurfaceViewFocus();
+        assertWindowFocused(mEmbeddedView, true);
+        assertWindowFocused(mSurfaceView, false);
+    }
+
+    @ApiTest(
+            apis = {
+                "android.view.SurfaceControlViewHost#relayout",
+                "android.view.SurfaceControlViewHost#getLayoutParams",
+                "android.view.SurfaceControlViewHost.LayoutParams#LayoutParams",
+                "android.view.SurfaceControlViewHost.LayoutParams#isFocusable",
+                "android.view.SurfaceControlViewHost.LayoutParams#getWidth",
+                "android.view.SurfaceControlViewHost.LayoutParams#getHeight",
+                "android.view.SurfaceControlViewHost.LayoutParams#setTitle",
+                "android.view.SurfaceControlViewHost.LayoutParams#getTitle"
+            })
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SCVH_SET_FOCUSABLE_API)
+    public void testGetLayoutParams() throws Throwable {
+        mEmbeddedView = new Button(mActivity);
+        addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
+        mInstrumentation.waitForIdleSync();
+        waitUntilEmbeddedViewDrawn();
+
+        // Check default layout params.
+        SurfaceControlViewHost.LayoutParams lp = mVr.getLayoutParams();
+        assertEquals(mEmbeddedViewWidth, lp.getWidth());
+        assertEquals(mEmbeddedViewHeight, lp.getHeight());
+        assertTrue(lp.isFocusable());
+        assertEquals("", lp.getTitle());
+
+        // Change layout params and check again.
+        mActivityRule.runOnUiThread(
+                () -> {
+                    SurfaceControlViewHost.LayoutParams newLp =
+                            new SurfaceControlViewHost.LayoutParams(200, 300, false);
+                    newLp.setTitle("SCVH-Test");
+                    mVr.relayout(newLp);
+                });
+        mInstrumentation.waitForIdleSync();
+
+        lp = mVr.getLayoutParams();
+        assertEquals(200, lp.getWidth());
+        assertEquals(300, lp.getHeight());
+        assertFalse(lp.isFocusable());
+        assertEquals("SCVH-Test", lp.getTitle());
+    }
+
+    private void assertViewHasFocus(String message, View view) {
+        if (!waitForViewFocus(view, true)) {
+            final StringBuilder currentFocusInfo = new StringBuilder();
+            try {
+                mActivityRule.runOnUiThread(
+                        () -> {
+                            View hostFocus = mActivity.getCurrentFocus();
+                            currentFocusInfo.append("Host focus: ").append(hostFocus);
+                            if (mVr != null && mVr.getView() != null) {
+                                View embeddedFocus = mVr.getView().findFocus();
+                                currentFocusInfo.append(", Embedded focus: ").append(embeddedFocus);
+                            }
+                        });
+            } catch (Throwable t) {
+                currentFocusInfo.append("Error getting focus info: ").append(t);
+            }
+            fail(message + ". " + currentFocusInfo.toString());
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.view.flags.Flags.FLAG_ENABLE_WINDOWLESS_WINDOW_FOCUS_NAVIGATION)
+    public void testFocusNavigationWithKeys() throws Throwable {
+        mEmbeddedViewWidth = 200;
+        mEmbeddedViewHeight = 200;
+
+        LinearLayout embeddedLayout = new LinearLayout(mActivity);
+        embeddedLayout.setOrientation(LinearLayout.VERTICAL);
+        Button embeddedButton1 = new Button(mActivity);
+        embeddedLayout.addView(embeddedButton1);
+        Button embeddedButton2 = new Button(mActivity);
+        embeddedLayout.addView(embeddedButton2);
+        mEmbeddedView = embeddedLayout;
+
+        final Button hostButton1 = new Button(mActivity);
+        final Button hostButton2 = new Button(mActivity);
+
+        mActivityRule.runOnUiThread(
+                () -> {
+                    LinearLayout hostLayout = new LinearLayout(mActivity);
+                    hostLayout.setOrientation(LinearLayout.VERTICAL);
+                    hostLayout.addView(hostButton1);
+                    mSurfaceView = new MotionConsumingSurfaceView(mActivity);
+                    mSurfaceView.setZOrderOnTop(true);
+                    mSurfaceView.setFocusable(true);
+                    hostLayout.addView(
+                            mSurfaceView,
+                            new LinearLayout.LayoutParams(mEmbeddedViewWidth, mEmbeddedViewHeight));
+                    hostLayout.addView(hostButton2);
+                    mViewParent = hostLayout;
+                    mActivity.setContentView(hostLayout);
+                    mSurfaceView.getHolder().addCallback(this);
+                });
+        mInstrumentation.waitForIdleSync();
+        waitUntilEmbeddedViewDrawn();
+
+        // Request focus on the first host button
+        mActivityRule.runOnUiThread(hostButton1::requestFocus);
+        assertViewHasFocus("Host button 1 should have focus", hostButton1);
+
+        // Tab into the embedded window (EmbeddedButton1)
+        mInstrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB);
+        assertViewHasFocus("Host mSurfaceView should have focus", mSurfaceView);
+        assertWindowFocused(mEmbeddedView, true);
+        assertViewHasFocus("Embedded button 1 should have focus", embeddedButton1);
+
+        // Tab to next view in embedded window (EmbeddedButton2)
+        mInstrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB);
+        assertViewHasFocus("Embedded button 2 should have focus", embeddedButton2);
+
+        // Tab out of embedded window back to SurfaceView then HostButton2
+        mInstrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB);
+        assertWindowFocused(mSurfaceView, true);
+        assertViewHasFocus("Host button 2 should have focus", hostButton2);
+
+        // To keep things interesting we provide embedded button 1 instead of 2 focused.
+        // This is a limitation with the existing implementation of the focus search. Fix
+        // is tracked by b/464073515
+        // Shift+Tab to previous view in embedded window (EmbeddedButton1)
+        sendShiftTab();
+        assertViewHasFocus("Embedded button 1 should have focus", embeddedButton1);
+
+        // Shift+Tab out of embedded window to HostButton1
+        sendShiftTab();
+        assertWindowFocused(mSurfaceView, true);
+        assertViewHasFocus("Host button 1 should have focus", hostButton1);
+    }
+
+    private void sendShiftTab() {
+        long downTime = SystemClock.uptimeMillis();
+        long eventTime = SystemClock.uptimeMillis();
+        KeyEvent down =
+                new KeyEvent(
+                        downTime,
+                        eventTime,
+                        KeyEvent.ACTION_DOWN,
+                        KeyEvent.KEYCODE_TAB,
+                        0,
+                        KeyEvent.META_SHIFT_ON);
+        mInstrumentation.sendKeySync(down);
+
+        downTime = SystemClock.uptimeMillis();
+        eventTime = SystemClock.uptimeMillis();
+        KeyEvent up =
+                new KeyEvent(
+                        downTime,
+                        eventTime,
+                        KeyEvent.ACTION_UP,
+                        KeyEvent.KEYCODE_TAB,
+                        0,
+                        KeyEvent.META_SHIFT_ON);
+        mInstrumentation.sendKeySync(up);
     }
 }

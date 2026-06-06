@@ -20,7 +20,6 @@
     <option name="config-descriptor:metadata" key="parameter" value="not_multi_abi" />
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user" />
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user_on_secondary_display" />
-    <option name="config-descriptor:metadata" key="parameter" value="run_on_sdk_sandbox" />
     <option name="config-descriptor:metadata" key="mainline-param" value="com.google.android.permission.apex" />
     <object type="module_controller" class="com.android.tradefed.testtype.suite.module.Sdk30ModuleController" />
     <target_preparer class="com.android.tradefed.targetprep.DeviceSetup">
@@ -45,8 +44,12 @@
 
         <!-- Set log tags for debuggability -->
         <option name="run-command" value="setprop log.tag.HibernationPolicy VERBOSE" />
+        <option name="run-command" value="setprop log.tag.GetUnusedAppsUseCase VERBOSE" />
+        <option name="run-command" value="setprop log.tag.PermissionAutoRevokeController VERBOSE" />
         <!-- Doesn't seem to be a way to reset the command to set to highest level -->
         <option name="teardown-command" value="setprop log.tag.HibernationPolicy ASSERT" />
+        <option name="teardown-command" value="setprop log.tag.GetUnusedAppsUseCase ASSERT" />
+        <option name="teardown-command" value="setprop log.tag.PermissionAutoRevokeController ASSERT" />
     </target_preparer>
     <!-- Load additional APKs onto device -->
     <target_preparer class="com.android.compatibility.common.tradefed.targetprep.FilePusher">

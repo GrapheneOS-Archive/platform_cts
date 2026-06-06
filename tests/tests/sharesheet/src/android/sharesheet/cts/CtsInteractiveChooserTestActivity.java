@@ -17,6 +17,7 @@
 package android.sharesheet.cts;
 
 import static android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+import static android.service.chooser.Flags.interactiveChooserDefaultBounds;
 
 import android.app.ActionBar;
 import android.app.Activity;
@@ -37,6 +38,9 @@ import android.widget.Button;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 
 public class CtsInteractiveChooserTestActivity extends Activity {
@@ -60,6 +64,9 @@ public class CtsInteractiveChooserTestActivity extends Activity {
     @Nullable
     private ChooserSession mChooserSession;
 
+    private final Map<Integer, Runnable> mOnButtonClickedCallbacks =
+            Collections.synchronizedMap(new HashMap<>());
+
     private final ChooserSession.StateListener mChooserSessionStateListener =
             new ChooserSession.StateListener() {
                 @Override
@@ -69,7 +76,12 @@ public class CtsInteractiveChooserTestActivity extends Activity {
 
                 @Override
                 public void onBoundsChanged(@NonNull Rect bounds) {
-                    onChooserBoundsChanged(bounds);
+                    ChooserSession chooserSession = mChooserSession;
+                    onChooserBoundsChanged(
+                            bounds,
+                            interactiveChooserDefaultBounds() && chooserSession != null
+                                    ? chooserSession.getInitialRestingBounds()
+                                    : null);
                 }
             };
 
@@ -84,7 +96,19 @@ public class CtsInteractiveChooserTestActivity extends Activity {
         IBinder binder =
                 extras == null ? null : extras.getBinder(PARAM_ACTIVITY_CONTROLLER_CALLBACK);
         if (binder instanceof InteractiveTestActivityControllerCallback controllerCallback) {
-            controllerCallback.setTestActivityController(this::createTestReport);
+            controllerCallback.setTestActivityController(
+                    new InteractiveTestActivityController() {
+                        @Override
+                        public InteractiveTestActivityReport getReport() {
+                            return createTestReport();
+                        }
+
+                        @Override
+                        public void registerOnButtonClicked(
+                                int buttonId, @NonNull Runnable callback) {
+                            mOnButtonClickedCallbacks.put(buttonId, callback);
+                        }
+                    });
         } else {
             Log.e(TAG, "Controller callback was not provided");
             finish();
@@ -109,23 +133,49 @@ public class CtsInteractiveChooserTestActivity extends Activity {
                                 systemInsets.bottom);
                         return WindowInsets.CONSUMED;
                     });
+
+            ViewLocationLogger logger = new ViewLocationLogger();
+            contentView.addOnLayoutChangeListener(
+                    (v, l, t, r, b, ol, ot, or, ob) -> {
+                        logger.logButtonLocations(v);
+                    });
         }
         mLaunchChooser = findViewById(R.id.launch_chooser);
-        mLaunchChooser.setOnClickListener((v) -> launchChooser());
+        mLaunchChooser.setOnClickListener(
+                (v) -> {
+                    launchChooser();
+                    onButtonClicked(v.getId());
+                });
 
         mChooserActionRow = findViewById(R.id.chooser_action_row);
 
         Button closeChooser = findViewById(R.id.close_chooser);
-        closeChooser.setOnClickListener((v) -> closeChooser());
+        closeChooser.setOnClickListener(
+                (v) -> {
+                    closeChooser();
+                    onButtonClicked(v.getId());
+                });
 
         Button updateChooser = findViewById(R.id.update_chooser);
-        updateChooser.setOnClickListener((v) -> updateChooser());
+        updateChooser.setOnClickListener(
+                (v) -> {
+                    updateChooser();
+                    onButtonClicked(v.getId());
+                });
 
         Button unsubscribe = findViewById(R.id.unsubscribe);
-        unsubscribe.setOnClickListener((v) -> removeSessionStateListener());
+        unsubscribe.setOnClickListener(
+                (v) -> {
+                    removeSessionStateListener();
+                    onButtonClicked(v.getId());
+                });
 
         Button disableButton = findViewById(R.id.target_status);
-        disableButton.setOnClickListener((v) -> toggleTargetEnableStatus((Button) v));
+        disableButton.setOnClickListener(
+                (v) -> {
+                    toggleTargetEnableStatus((Button) v);
+                    onButtonClicked(v.getId());
+                });
 
         onSessionActiveStateChanged(mChooserSession != null);
     }
@@ -152,9 +202,10 @@ public class CtsInteractiveChooserTestActivity extends Activity {
         }
     }
 
-    private void onChooserBoundsChanged(Rect bounds) {
+    private void onChooserBoundsChanged(Rect bounds, Rect defaultBounds) {
         Log.d(TAG, "Chooser bounds changed; bounds: " + bounds);
         mReportBuilder.addReportedBound(bounds);
+        mReportBuilder.addReportedDefaultBounds(defaultBounds);
     }
 
     private InteractiveTestActivityReport createTestReport() {
@@ -163,6 +214,13 @@ public class CtsInteractiveChooserTestActivity extends Activity {
                 windowMetrics.getWindowInsets().getInsets(WindowInsets.Type.systemBars()));
         mReportBuilder.setWindowHeight(windowMetrics.getBounds().height());
         return mReportBuilder.build();
+    }
+
+    private void onButtonClicked(int buttonId) {
+        Runnable callback = mOnButtonClickedCallbacks.remove(buttonId);
+        if (callback != null) {
+            callback.run();
+        }
     }
 
     private void launchChooser() {
@@ -232,5 +290,49 @@ public class CtsInteractiveChooserTestActivity extends Activity {
         intent.setType(type);
         intent.addCategory(TEST_CATEGORY);
         return intent;
+    }
+
+    private static class ViewLocationLogger {
+        private final Map<String, Rect> mPreviousLocations = new HashMap<>();
+        private final Rect mTempRect = new Rect();
+        private final int[] mTempLocation = new int[2];
+
+        private static final int[] BUTTON_IDS = {
+            R.id.launch_chooser,
+            R.id.close_chooser,
+            R.id.update_chooser,
+            R.id.unsubscribe,
+            R.id.target_status
+        };
+
+        private static final String[] BUTTON_LABELS = {
+            "launchChooser", "closeChooser", "updateChooser", "unsubscribe", "targetStatus"
+        };
+
+        void logButtonLocations(View contentView) {
+            for (int i = 0; i < BUTTON_IDS.length; i++) {
+                View v = contentView.findViewById(BUTTON_IDS[i]);
+                if (v == null || v.getVisibility() != View.VISIBLE) {
+                    continue;
+                }
+                v.getLocationInWindow(mTempLocation);
+                mTempRect.set(
+                        mTempLocation[0],
+                        mTempLocation[1],
+                        mTempLocation[0] + v.getWidth(),
+                        mTempLocation[1] + v.getHeight());
+                String label = BUTTON_LABELS[i];
+                Rect prev = mPreviousLocations.get(label);
+
+                if (prev == null) {
+                    prev = new Rect(mTempRect);
+                    mPreviousLocations.put(label, prev);
+                    Log.d(TAG, "Location for " + label + ": " + prev);
+                } else if (!prev.equals(mTempRect)) {
+                    Log.d(TAG, "Location changed for " + label + ": " + mTempRect);
+                    prev.set(mTempRect);
+                }
+            }
+        }
     }
 }

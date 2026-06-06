@@ -20,8 +20,6 @@ import static android.hardware.biometrics.BiometricManager.Authenticators.BIOMET
 import static android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK;
 import static android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL;
 import static android.hardware.biometrics.BiometricManager.Authenticators.IDENTITY_CHECK;
-import static android.hardware.biometrics.BiometricManager.TYPE_FACE;
-import static android.hardware.biometrics.BiometricManager.TYPE_FINGERPRINT;
 import static android.hardware.biometrics.SensorProperties.STRENGTH_STRONG;
 import static android.hardware.biometrics.SensorProperties.STRENGTH_WEAK;
 
@@ -33,8 +31,10 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -44,6 +44,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
+import android.app.role.RoleManager;
+import android.content.BroadcastReceiver;
+import android.content.ComponentName;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.hardware.biometrics.BiometricEnrollmentStatus;
 import android.hardware.biometrics.BiometricManager;
@@ -61,7 +65,9 @@ import android.server.biometrics.util.BiometricServiceState;
 import android.server.biometrics.util.SensorStates;
 import android.server.biometrics.util.TestSessionList;
 import android.server.biometrics.util.Utils;
+import android.server.biometrics.util.WalletTestHelperConstants;
 import android.util.Log;
+import android.util.Pair;
 
 import androidx.test.uiautomator.UiObject2;
 
@@ -73,9 +79,13 @@ import org.junit.Ignore;
 import org.junit.Test;
 
 import java.io.File;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -84,6 +94,7 @@ import java.util.concurrent.TimeUnit;
 @Presubmit
 public class BiometricSimpleTests extends BiometricTestBase {
     private static final String TAG = "BiometricTests/Simple";
+    private static final long BROADCAST_TIMEOUT_SECONDS = 5L;
 
     /**
      * Tests that enrollments created via {@link BiometricTestSession} show up in the
@@ -120,6 +131,7 @@ public class BiometricSimpleTests extends BiometricTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_MOVE_FM_API_TO_BM)
     public void testGetEnrollmentCount() throws Exception {
+        assumeFalse(isCar() || isWatch());
         assumeTrue(Utils.isFirstApiLevel29orGreater());
         mBiometricManager
                 .getEnrollmentStatus()
@@ -130,16 +142,8 @@ public class BiometricSimpleTests extends BiometricTestBase {
             final SensorStates.SensorState currentSensor =
                     getCurrentState().mSensorStates.sensorStates.get(sensorId);
             final int sensorModality = currentSensor.getModality();
+            final int expectedModality = Utils.convertSensorModalityToPublicType(sensorModality);
             final int sensorStrength = currentSensor.getCurrentStrength();
-
-            int enrolledModality = 0;
-
-            if (sensorModality == SensorStateProto.FINGERPRINT) {
-                enrolledModality = TYPE_FINGERPRINT;
-            } else if (sensorModality == SensorStateProto.FACE) {
-                enrolledModality = TYPE_FACE;
-            }
-            final int expectedModality = enrolledModality;
 
             try (BiometricTestSession session = mBiometricManager.createTestSession(sensorId)) {
                 enrollForSensor(session, sensorId);
@@ -175,6 +179,294 @@ public class BiometricSimpleTests extends BiometricTestBase {
     }
 
     /**
+     * Tests whether {@link BiometricManager#getBiometricSensorStrengths} returns correct mappings
+     * from biometric modality to sensor security strength when the caller is an allowed wallet role
+     * holder.
+     *
+     * <p>Note that just like {@link BiometricManager#getEnrollmentStatus}, {@link
+     * BiometricManager#getBiometricSensorStrengths} does not consider the uncommon cases where
+     * there are multiple sensors with different sensor strengths for a single biometric modality.
+     * Thus, this test does not assert that {@link #mSensorProperties} has a 1:1 information match
+     * with {@link BiometricManager#getBiometricSensorStrengths} regarding the mapping from modality
+     * to sensor strength, but only asserts that no biometric modalities are missing and that there
+     * exists at least one correct mapping for each biometric modality on the device.
+     */
+    @ApiTest(apis = {"android.hardware.biometrics.BiometricManager#getBiometricSensorStrengths"})
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_GET_BIOMETRIC_SENSOR_STRENGTHS)
+    public void testGetBiometricSensorStrengths_allowedWalletRoleHolder() throws Exception {
+        assumeTrue(Utils.isFirstApiLevel29orGreater());
+
+        // Grant wallet role to the wallet test helper app.
+        boolean setWalletRoleResult =
+                setRoleHolder(WalletTestHelperConstants.PACKAGE_NAME, RoleManager.ROLE_WALLET);
+        assumeTrue(
+                String.format(
+                        "Failed to grant %s to the test helper app %s. Skipping test.",
+                        RoleManager.ROLE_WALLET, WalletTestHelperConstants.PACKAGE_NAME),
+                setWalletRoleResult);
+
+        Map<Integer, List<Integer>> expectedSensorStrengths = getExpectedSensorStrengths(true);
+        final Pair<LinkedBlockingQueue<Intent>, BroadcastReceiver> receiverRegistration =
+                registerBroadcastReceiver(WalletTestHelperConstants.INTENT_RESULT);
+        final LinkedBlockingQueue<Intent> broadcastQueue = receiverRegistration.first;
+        final BroadcastReceiver broadcastReceiver = receiverRegistration.second;
+
+        try (ActivitySession activitySession =
+                new ActivitySession(
+                        this,
+                        new ComponentName(
+                                WalletTestHelperConstants.PACKAGE_NAME,
+                                WalletTestHelperConstants.ACTIVITY_NAME))) {
+            // Launch the wallet test helper activity and wait for the broadcast result intent.
+            launchActivityAndWaitForResumed(activitySession);
+            Intent resultIntent = broadcastQueue.poll(BROADCAST_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            assertNotNull(
+                    String.format(
+                            "Timed out waiting for result from test helper app %s.",
+                            WalletTestHelperConstants.PACKAGE_NAME),
+                    resultIntent);
+            if (resultIntent.hasExtra(WalletTestHelperConstants.INTENT_EXTRA_EXCEPTION)) {
+                Exception e =
+                        resultIntent.getSerializableExtra(
+                                WalletTestHelperConstants.INTENT_EXTRA_EXCEPTION, Exception.class);
+                fail(
+                        String.format(
+                                "Test helper app %s encountered an exception \"%s\".",
+                                WalletTestHelperConstants.PACKAGE_NAME, e.toString()));
+            }
+
+            // Reconstruct the received biometric sensor strengths.
+            int[] modalities =
+                    resultIntent.getIntArrayExtra(
+                            WalletTestHelperConstants.INTENT_EXTRA_MODALITIES);
+            int[] strengths =
+                    resultIntent.getIntArrayExtra(WalletTestHelperConstants.INTENT_EXTRA_STRENGTHS);
+            Map<Integer, Integer> actualSensorStrengths = new HashMap<>();
+            for (int i = 0; i < modalities.length; i++) {
+                actualSensorStrengths.put(modalities[i], strengths[i]);
+            }
+
+            // Assert that no modalities are missing and the retrieved biometric sensor strengths
+            // for each modality truly exist.
+            assertEquals(expectedSensorStrengths.size(), actualSensorStrengths.size());
+            actualSensorStrengths.forEach(
+                    (modality, strength) -> {
+                        assertTrue(expectedSensorStrengths.get(modality).contains(strength));
+                    });
+        } finally {
+            mContext.unregisterReceiver(broadcastReceiver);
+            clearRoleHolders(RoleManager.ROLE_WALLET);
+        }
+    }
+
+    /**
+     * Tests whether {@link BiometricManager#getBiometricSensorStrengths} throws a security
+     * exception when the caller does not hold any of the required Android roles (e.g., the wallet
+     * role).
+     */
+    @ApiTest(apis = {"android.hardware.biometrics.BiometricManager#getBiometricSensorStrengths"})
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_GET_BIOMETRIC_SENSOR_STRENGTHS)
+    public void testGetBiometricSensorStrengths_nonRoleHolder_throwsSecurityException()
+            throws Exception {
+        assumeTrue(Utils.isFirstApiLevel29orGreater());
+
+        final Pair<LinkedBlockingQueue<Intent>, BroadcastReceiver> receiverRegistration =
+                registerBroadcastReceiver(WalletTestHelperConstants.INTENT_RESULT);
+        final LinkedBlockingQueue<Intent> broadcastQueue = receiverRegistration.first;
+        final BroadcastReceiver broadcastReceiver = receiverRegistration.second;
+
+        try (ActivitySession activitySession =
+                new ActivitySession(
+                        this,
+                        new ComponentName(
+                                WalletTestHelperConstants.PACKAGE_NAME,
+                                WalletTestHelperConstants.ACTIVITY_NAME))) {
+            // Directly launch the wallet test helper activity without granting the wallet role
+            // to the wallet test helper app and wait for the broadcast result intent.
+            launchActivityAndWaitForResumed(activitySession);
+            Intent resultIntent = broadcastQueue.poll(BROADCAST_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            assertNotNull(
+                    String.format(
+                            "Timed out waiting for result from test helper app %s.",
+                            WalletTestHelperConstants.PACKAGE_NAME),
+                    resultIntent);
+
+            // Assert that a security exception is thrown.
+            Exception e =
+                    resultIntent.getSerializableExtra(
+                            WalletTestHelperConstants.INTENT_EXTRA_EXCEPTION, Exception.class);
+            assertThat(e).isInstanceOf(SecurityException.class);
+        } finally {
+            mContext.unregisterReceiver(broadcastReceiver);
+        }
+    }
+
+    /**
+     * Tests whether {@link BiometricManager#getBiometricSensorStrengths} throws a security
+     * exception when the caller does not declare the {@link
+     * android.Manifest.permission#ACCESS_BIOMETRIC_SENSOR_STRENGTHS} permission.
+     */
+    @ApiTest(apis = {"android.hardware.biometrics.BiometricManager#getBiometricSensorStrengths"})
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_GET_BIOMETRIC_SENSOR_STRENGTHS)
+    public void testGetBiometricSensorStrengths_withoutApiPermission_throwsSecurityException()
+            throws Exception {
+        assumeTrue(Utils.isFirstApiLevel29orGreater());
+
+        // Grant wallet role to the no API permission wallet test helper app.
+        boolean setWalletRoleResult =
+                setRoleHolder(
+                        WalletTestHelperConstants.NO_API_PERMISSION_PACKAGE_NAME,
+                        RoleManager.ROLE_WALLET);
+        assumeTrue(
+                String.format(
+                        "Failed to grant %s to the test helper app %s. Skipping test.",
+                        RoleManager.ROLE_WALLET,
+                        WalletTestHelperConstants.NO_API_PERMISSION_PACKAGE_NAME),
+                setWalletRoleResult);
+
+        final Pair<LinkedBlockingQueue<Intent>, BroadcastReceiver> receiverRegistration =
+                registerBroadcastReceiver(WalletTestHelperConstants.INTENT_RESULT);
+        final LinkedBlockingQueue<Intent> broadcastQueue = receiverRegistration.first;
+        final BroadcastReceiver broadcastReceiver = receiverRegistration.second;
+
+        try (ActivitySession activitySession =
+                new ActivitySession(
+                        this,
+                        new ComponentName(
+                                WalletTestHelperConstants.NO_API_PERMISSION_PACKAGE_NAME,
+                                WalletTestHelperConstants.ACTIVITY_NAME))) {
+            // Launch the wallet test helper activity and wait for the broadcast result intent.
+            launchActivityAndWaitForResumed(activitySession);
+            Intent resultIntent = broadcastQueue.poll(BROADCAST_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            assertNotNull(
+                    String.format(
+                            "Timed out waiting for result from test helper app %s.",
+                            WalletTestHelperConstants.NO_API_PERMISSION_PACKAGE_NAME),
+                    resultIntent);
+
+            // Assert that a security exception is thrown.
+            Exception e =
+                    resultIntent.getSerializableExtra(
+                            WalletTestHelperConstants.INTENT_EXTRA_EXCEPTION, Exception.class);
+            assertThat(e).isInstanceOf(SecurityException.class);
+        } finally {
+            mContext.unregisterReceiver(broadcastReceiver);
+            clearRoleHolders(RoleManager.ROLE_WALLET);
+        }
+    }
+
+    /**
+     * Tests whether {@link BiometricManager#getBiometricSensorStrengths} throws a security
+     * exception when the caller does not declare the {@link
+     * android.Manifest.permission#USE_BIOMETRIC} permission.
+     */
+    @ApiTest(apis = {"android.hardware.biometrics.BiometricManager#getBiometricSensorStrengths"})
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_GET_BIOMETRIC_SENSOR_STRENGTHS)
+    public void testGetBiometricSensorStrengths_withoutBioPermission_throwsSecurityException()
+            throws Exception {
+        assumeTrue(Utils.isFirstApiLevel29orGreater());
+
+        // Grant wallet role to the no biometric permission wallet test helper app.
+        boolean setWalletRoleResult =
+                setRoleHolder(
+                        WalletTestHelperConstants.NO_BIO_PERMISSION_PACKAGE_NAME,
+                        RoleManager.ROLE_WALLET);
+        assumeTrue(
+                String.format(
+                        "Failed to grant %s to the test helper app %s. Skipping test.",
+                        RoleManager.ROLE_WALLET,
+                        WalletTestHelperConstants.NO_BIO_PERMISSION_PACKAGE_NAME),
+                setWalletRoleResult);
+
+        final Pair<LinkedBlockingQueue<Intent>, BroadcastReceiver> receiverRegistration =
+                registerBroadcastReceiver(WalletTestHelperConstants.INTENT_RESULT);
+        final LinkedBlockingQueue<Intent> broadcastQueue = receiverRegistration.first;
+        final BroadcastReceiver broadcastReceiver = receiverRegistration.second;
+
+        try (ActivitySession activitySession =
+                new ActivitySession(
+                        this,
+                        new ComponentName(
+                                WalletTestHelperConstants.NO_BIO_PERMISSION_PACKAGE_NAME,
+                                WalletTestHelperConstants.ACTIVITY_NAME))) {
+            // Launch the wallet test helper activity and wait for the broadcast result intent.
+            launchActivityAndWaitForResumed(activitySession);
+            Intent resultIntent = broadcastQueue.poll(BROADCAST_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            assertNotNull(
+                    String.format(
+                            "Timed out waiting for result from test helper app %s.",
+                            WalletTestHelperConstants.NO_BIO_PERMISSION_PACKAGE_NAME),
+                    resultIntent);
+
+            // Assert that a security exception is thrown.
+            Exception e =
+                    resultIntent.getSerializableExtra(
+                            WalletTestHelperConstants.INTENT_EXTRA_EXCEPTION, Exception.class);
+            assertThat(e).isInstanceOf(SecurityException.class);
+        } finally {
+            mContext.unregisterReceiver(broadcastReceiver);
+            clearRoleHolders(RoleManager.ROLE_WALLET);
+        }
+    }
+
+    /**
+     * Tests whether {@link BiometricManager#getBiometricSensorStrengths} throws a security
+     * exception when the caller is in the background.
+     */
+    @ApiTest(apis = {"android.hardware.biometrics.BiometricManager#getBiometricSensorStrengths"})
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_GET_BIOMETRIC_SENSOR_STRENGTHS)
+    public void testGetBiometricSensorStrengths_backgroundCaller_throwsSecurityException()
+            throws Exception {
+        assumeTrue(Utils.isFirstApiLevel29orGreater());
+
+        // Grant wallet role to the wallet test helper app.
+        boolean setWalletRoleResult =
+                setRoleHolder(WalletTestHelperConstants.PACKAGE_NAME, RoleManager.ROLE_WALLET);
+        assumeTrue(
+                String.format(
+                        "Failed to grant %s to the test helper app %s. Skipping test.",
+                        RoleManager.ROLE_WALLET, WalletTestHelperConstants.PACKAGE_NAME),
+                setWalletRoleResult);
+
+        final Pair<LinkedBlockingQueue<Intent>, BroadcastReceiver> receiverRegistration =
+                registerBroadcastReceiver(WalletTestHelperConstants.BACKGROUND_INTENT_RESULT);
+        final LinkedBlockingQueue<Intent> broadcastQueue = receiverRegistration.first;
+        final BroadcastReceiver broadcastReceiver = receiverRegistration.second;
+
+        try {
+            // Send a broadcast intent to trigger the background thread and wait for the
+            // broadcast result intent. Note that initially the app is in a stopped state, so an
+            // extra intent flag needs to be added to reach the test helper broadcast receiver.
+            Intent triggerIntent = new Intent(WalletTestHelperConstants.BACKGROUND_INTENT_TRIGGER);
+            triggerIntent.setPackage(WalletTestHelperConstants.PACKAGE_NAME);
+            triggerIntent.addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
+            mContext.sendBroadcast(triggerIntent);
+            Intent resultIntent = broadcastQueue.poll(BROADCAST_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            assertNotNull(
+                    String.format(
+                            "Timed out waiting for result from background thread of test helper app"
+                                    + " %s.",
+                            WalletTestHelperConstants.PACKAGE_NAME),
+                    resultIntent);
+
+            // Assert that a security exception is thrown.
+            Exception e =
+                    resultIntent.getSerializableExtra(
+                            WalletTestHelperConstants.BACKGROUND_INTENT_EXTRA_EXCEPTION,
+                            Exception.class);
+            assertThat(e).isInstanceOf(SecurityException.class);
+        } finally {
+            mContext.unregisterReceiver(broadcastReceiver);
+            clearRoleHolders(RoleManager.ROLE_WALLET);
+        }
+    }
+
+    /**
      * Tests that the sensorIds retrieved via {@link BiometricManager#getSensorProperties()} and the
      * dumpsys are consistent with each other.
      */
@@ -203,10 +495,11 @@ public class BiometricSimpleTests extends BiometricTestBase {
         assumeTrue(Utils.isFirstApiLevel29orGreater());
         final BiometricServiceState state = getCurrentState();
         final PackageManager pm = mContext.getPackageManager();
+        final File initGsiRc = new File("/system/system_ext/etc/init/init.gsi.rc");
+
         if (mSensorProperties.isEmpty()) {
             assertTrue(state.mSensorStates.sensorStates.isEmpty());
 
-            final File initGsiRc = new File("/system/system_ext/etc/init/init.gsi.rc");
             if (!initGsiRc.exists()) {
                 assertFalse(pm.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT));
                 assertFalse(pm.hasSystemFeature(PackageManager.FEATURE_FACE));
@@ -215,11 +508,14 @@ public class BiometricSimpleTests extends BiometricTestBase {
 
             assertTrue(state.mSensorStates.sensorStates.isEmpty());
         } else {
-            assertEquals(pm.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT),
+            assertEquals(
+                    pm.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT),
                     state.mSensorStates.containsModality(SensorStateProto.FINGERPRINT));
-            assertEquals(pm.hasSystemFeature(PackageManager.FEATURE_FACE),
+            assertEquals(
+                    pm.hasSystemFeature(PackageManager.FEATURE_FACE),
                     state.mSensorStates.containsModality(SensorStateProto.FACE));
-            assertEquals(pm.hasSystemFeature(PackageManager.FEATURE_IRIS),
+            assertEquals(
+                    pm.hasSystemFeature(PackageManager.FEATURE_IRIS),
                     state.mSensorStates.containsModality(SensorStateProto.IRIS));
         }
     }
@@ -418,11 +714,7 @@ public class BiometricSimpleTests extends BiometricTestBase {
                 "android.hardware.biometrics.BiometricPrompt.Builder#setAllowedAuthenticators",
                 "android.hardware.biometrics.BiometricPrompt#authenticate",
             })
-    @RequiresFlagsEnabled({
-        Flags.FLAG_IDENTITY_CHECK_API,
-        Flags.FLAG_IDENTITY_CHECK_TEST_API,
-        Flags.FLAG_BP_FALLBACK_OPTIONS
-    })
+    @RequiresFlagsEnabled({Flags.FLAG_IDENTITY_CHECK_API, Flags.FLAG_IDENTITY_CHECK_TEST_API})
     @Test
     public void
             testBiometricAuth_identityCheckAndDeviceCredential_identityCheckActive_negativeButtonClicked()
@@ -567,6 +859,16 @@ public class BiometricSimpleTests extends BiometricTestBase {
                     IDENTITY_CHECK | BIOMETRIC_WEAK, authenticationCallback);
             waitForState(STATE_AUTH_STARTED_UI_SHOWING);
 
+            final boolean isWeakSensorBusy =
+                    getCurrentState()
+                            .mSensorStates
+                            .sensorStates
+                            .get(getWeakSensorProperties().getSensorId())
+                            .isBusy();
+
+            // TODO(b/454953332): Remove this once test is updated.
+            assumeTrue(isWeakSensorBusy);
+
             successfullyAuthenticate(
                     Objects.requireNonNull(
                             sessionList.find(getWeakSensorProperties().getSensorId())),
@@ -580,12 +882,7 @@ public class BiometricSimpleTests extends BiometricTestBase {
                 "android.hardware.biometrics.BiometricPrompt.Builder#setAllowedAuthenticators",
                 "android.hardware.biometrics.BiometricPrompt#authenticate",
             })
-    @RequiresFlagsEnabled({
-        Flags.FLAG_IDENTITY_CHECK_API,
-        Flags.FLAG_IDENTITY_CHECK_TEST_API,
-        Flags.FLAG_IDENTITY_CHECK_ALL_SURFACES,
-        Flags.FLAG_BP_FALLBACK_OPTIONS
-    })
+    @RequiresFlagsEnabled({Flags.FLAG_IDENTITY_CHECK_API, Flags.FLAG_IDENTITY_CHECK_TEST_API})
     @Test
     public void testBiometricAuth_biometricWeakAndDeviceCredential_identityCheckActive()
             throws Exception {
@@ -627,12 +924,7 @@ public class BiometricSimpleTests extends BiometricTestBase {
                 "android.hardware.biometrics.BiometricPrompt.Builder#setAllowedAuthenticators",
                 "android.hardware.biometrics.BiometricPrompt#authenticate",
             })
-    @RequiresFlagsEnabled({
-        Flags.FLAG_IDENTITY_CHECK_API,
-        Flags.FLAG_IDENTITY_CHECK_TEST_API,
-        Flags.FLAG_IDENTITY_CHECK_ALL_SURFACES,
-        Flags.FLAG_BP_FALLBACK_OPTIONS
-    })
+    @RequiresFlagsEnabled({Flags.FLAG_IDENTITY_CHECK_API, Flags.FLAG_IDENTITY_CHECK_TEST_API})
     @Test
     public void testBiometricAuth_biometricStrongAndDeviceCredential_identityCheckActive()
             throws Exception {
@@ -670,12 +962,7 @@ public class BiometricSimpleTests extends BiometricTestBase {
                 "android.hardware.biometrics.BiometricPrompt.Builder#setAllowedAuthenticators",
                 "android.hardware.biometrics.BiometricPrompt#authenticate",
             })
-    @RequiresFlagsEnabled({
-        Flags.FLAG_IDENTITY_CHECK_API,
-        Flags.FLAG_IDENTITY_CHECK_TEST_API,
-        Flags.FLAG_IDENTITY_CHECK_ALL_SURFACES,
-        Flags.FLAG_BP_FALLBACK_OPTIONS
-    })
+    @RequiresFlagsEnabled({Flags.FLAG_IDENTITY_CHECK_API, Flags.FLAG_IDENTITY_CHECK_TEST_API})
     @Test
     public void testBiometricAuth_deviceCredential_identityCheckActive() throws Exception {
         if (!hasWeakAndStrongSensor()) {
@@ -783,6 +1070,7 @@ public class BiometricSimpleTests extends BiometricTestBase {
 
         //TODO(b/347123256): Update once mandatory biometrics becomes public
         final int mandatoryBiometricsBit = 1 << 16;
+        final int deviceCredentialAndIdentityCheck = 1 << 17;
         for (int i = 0; i < 32; i++) {
             final int authenticator = 1 << i;
             // If it's a public constant, no need to test
@@ -791,6 +1079,10 @@ public class BiometricSimpleTests extends BiometricTestBase {
             }
 
             if (authenticator == mandatoryBiometricsBit && !Flags.identityCheckApi()) {
+                continue;
+            }
+
+            if (Flags.doubleAuth() && authenticator == deviceCredentialAndIdentityCheck) {
                 continue;
             }
 
@@ -1060,20 +1352,18 @@ public class BiometricSimpleTests extends BiometricTestBase {
      * Tests that the values specified through the public APIs are shown on the BiometricPrompt UI
      * when credential auth is requested.
      *
-     * Upon successful authentication, checks that the result is
-     * {@link BiometricPrompt#AUTHENTICATION_RESULT_TYPE_BIOMETRIC}
+     * <p>Upon successful authentication, checks that the result is {@link
+     * BiometricPrompt#AUTHENTICATION_RESULT_TYPE_BIOMETRIC}
      */
-    @ApiTest(apis = {
-            "android.hardware.biometrics."
-                    + "BiometricPrompt.Builder#setTitle",
-            "android.hardware.biometrics."
-                    + "BiometricPrompt.Builder#setSubtitle",
-            "android.hardware.biometrics."
-                    + "BiometricPrompt.Builder#setDescription",
-            "android.hardware.biometrics."
-                    + "BiometricPrompt#authenticate",
-            "android.hardware.biometrics."
-                    + "BiometricPrompt.AuthenticationResult#getAuthenticationType"})
+    @ApiTest(
+            apis = {
+                "android.hardware.biometrics." + "BiometricPrompt.Builder#setTitle",
+                "android.hardware.biometrics." + "BiometricPrompt.Builder#setSubtitle",
+                "android.hardware.biometrics." + "BiometricPrompt.Builder#setDescription",
+                "android.hardware.biometrics." + "BiometricPrompt#authenticate",
+                "android.hardware.biometrics."
+                        + "BiometricPrompt.AuthenticationResult#getAuthenticationType"
+            })
     @Test
     public void testSimpleCredentialAuth() throws Exception {
         assumeTrue(Utils.isFirstApiLevel29orGreater());

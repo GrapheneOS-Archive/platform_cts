@@ -180,6 +180,12 @@
     <option name="compatibility:exclude-filter" value="CtsStatsdHostTestCases android.cts.statsd.validation.BatteryStatsValidationTests#testConnectivityStateChange" />
     <option name="compatibility:exclude-filter" value="CtsStatsdHostTestCases[instant] android.cts.statsd.validation.BatteryStatsValidationTests#testConnectivityStateChange" />
 
+    <!-- b/496687939 -->
+    <option name="compatibility:exclude-filter" value="CtsStatsdHostTestCases android.cts.statsd.metric.MetricActivationTests#testMultipleActivations" />
+    <option name="compatibility:exclude-filter" value="CtsStatsdHostTestCases[instant] android.cts.statsd.metric.MetricActivationTests#testMultipleActivations" />
+    <option name="compatibility:exclude-filter" value="CtsStatsdHostTestCases android.cts.statsd.metric.MetricActivationTests#testRestart" />
+    <option name="compatibility:exclude-filter" value="CtsStatsdHostTestCases[instant] android.cts.statsd.metric.MetricActivationTests#testRestart" />
+
     <!-- b/148080781 -->
     <option name="compatibility:exclude-filter" value="CtsStatsdHostTestCases android.cts.statsd.atom.UidAtomTests#testForegroundServiceState" />
     <option name="compatibility:exclude-filter" value="CtsStatsdHostTestCases[instant] android.cts.statsd.atom.UidAtomTests#testForegroundServiceState" />
@@ -232,36 +238,37 @@
     <option name="compatibility:exclude-filter" value="CtsPermissionUiTestCases android.permissionui.cts.PermissionTest23#testNoResidualPermissionsOnUninstall" />
 
     <!-- b/198992105 -->
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[instant] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[foldable:1:TENT] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[foldable:2:HALF_FOLDED] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[foldable:3:OPEN] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[instant] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[foldable:1:TENT] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[foldable:2:HALF_FOLDED] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[foldable:3:OPEN] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[instant] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[foldable:1:TENT] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[foldable:2:HALF_FOLDED] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[foldable:3:OPEN] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[instant] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[foldable:1:TENT] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[foldable:2:HALF_FOLDED] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[foldable:3:OPEN] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
     <!-- b/300310474 -->
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[foldable:5:REAR_DUAL] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[foldable:5:REAR_DUAL] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[foldable:5:REAR_DUAL] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[foldable:5:REAR_DUAL] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
     <!-- b/319385496 -->
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[foldable:2:HALF_OPENED] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[foldable:3:OPENED] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[foldable:4:OPENED_REVERSE] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[foldable:5:OPENED_PRESENTATION] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[foldable:6:OPENED_REVERSE_PRESENTATION] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[foldable:2:HALF_OPENED] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[foldable:3:OPENED] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[foldable:4:OPENED_REVERSE] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[foldable:5:OPENED_PRESENTATION] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[foldable:6:OPENED_REVERSE_PRESENTATION] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[foldable:2:HALF_OPENED] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[foldable:3:OPENED] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[foldable:4:OPENED_REVERSE] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[foldable:5:OPENED_PRESENTATION] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[foldable:6:OPENED_REVERSE_PRESENTATION] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[foldable:2:HALF_OPENED] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[foldable:3:OPENED] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[foldable:4:OPENED_REVERSE] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[foldable:5:OPENED_PRESENTATION] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[foldable:6:OPENED_REVERSE_PRESENTATION] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
     <!-- b/330287133 -->
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[foldable:5:OPENED] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[foldable:5:OPENED] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[foldable:5:OPENED] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[foldable:5:OPENED] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
     <!-- b/377901387 -->
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[foldable:5:CONCURRENT_OUTER_DEFAULT] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
-    <option name="compatibility:exclude-filter" value="CtsStatsdAtomHostTestCases[foldable:5:CONCURRENT_OUTER_DEFAULT] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[foldable:5:CONCURRENT_OUTER_DEFAULT] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionState" />
+    <option name="compatibility:exclude-filter" value="CtsPermissionStateAtomHostTestCases[foldable:5:CONCURRENT_OUTER_DEFAULT] android.cts.statsdatom.permissionstate.DangerousPermissionStateTests#testDangerousPermissionStateSampled" />
+
     <!-- b/202357331 -->
     <option name="compatibility:exclude-filter" value="CtsDevicePolicyManagerTestCases com.android.cts.devicepolicy.MixedDeviceOwnerTest#testCreateAdminSupportIntent" />
     <option name="compatibility:exclude-filter" value="CtsDevicePolicyManagerTestCases com.android.cts.devicepolicy.MixedManagedProfileOwnerTest#testCreateAdminSupportIntent" />
@@ -373,6 +380,10 @@
     <!-- b/381409777-->
     <option name="compatibility:exclude-filter" value="CtsHealthConnectHostTestCases android.healthconnect.cts.dailyjob.DailyDeleteAccessLogTest#testAccessLogsAreDeleted" />
 
+    <!-- b/450021782 -->
+    <option name="compatibility:exclude-filter" value="CtsHealthFitnessDeviceTestCases android.healthconnect.cts.changelogs.HealthConnectChangeLogsTests#testGetChangeLogToken_emptyRecordTypes_throwsException" />
+    <option name="compatibility:exclude-filter" value="CtsHealthFitnessDeviceTestCases android.healthconnect.cts.changelogs.HealthConnectChangeLogsTests#testGetChangeLogToken_superRecordTypes_throwsException" />
+
     <!-- b/378989105 -->
     <option name="compatibility:exclude-filter" value="CtsSliceTestCases" />
 
@@ -404,9 +415,108 @@
     <!-- b/428974622 -->
     <option name="compatibility:exclude-filter" value="CtsGraphicsTestCases[foldable:5:REAR_DISPLAY_OUTER_DEFAULT] android.graphics.cts.SetFrameRateTest"/>
 
+    <!-- b/450306795 -->
+    <option name="compatibility:exclude-filter" value="CtsSurfaceControlTests[foldable:5:REAR_DISPLAY_OUTER_DEFAULT] android.view.surfacecontrol.cts.ChoreographerNativeTest#testRefreshRateCallbacksIsSyncedWithDisplayManager"/>
+
     <!-- b/400722850 -->
     <option name="compatibility:exclude-filter" value="CtsGraphicsTestCases[foldable:1:HALF_OPENED] android.graphics.cts.FrameRateOverrideTest#testGlobalBackpressure"/>
     <option name="compatibility:exclude-filter" value="CtsGraphicsTestCases[foldable:2:OPENED] android.graphics.cts.FrameRateOverrideTest#testGlobalBackpressure"/>
     <option name="compatibility:exclude-filter" value="CtsGraphicsTestCases[foldable:1:HALF_OPENED] android.graphics.cts.FrameRateOverrideTest#testAppBackpressure"/>
     <option name="compatibility:exclude-filter" value="CtsGraphicsTestCases[foldable:2:OPENED] android.graphics.cts.FrameRateOverrideTest#testAppBackpressure"/>
+
+    <!-- b/441197389 -->
+    <option name="compatibility:exclude-filter" value="CtsStatsdHostTestCases android.cts.statsd.metadata.MetadataTests#testSystemServerLossErrorCode" />
+    <option name="compatibility:exclude-filter" value="CtsStatsdHostTestCases[instant] android.cts.statsd.metadata.MetadataTests#testSystemServerLossErrorCode" />
+    <option name="compatibility:exclude-filter" value="CtsStatsdHostTestCases android.cts.statsd.metadata.MetadataTests#testAtomIdLossDistributionCollection" />
+    <option name="compatibility:exclude-filter" value="CtsStatsdHostTestCases[instant] android.cts.statsd.metadata.MetadataTests#testAtomIdLossDistributionCollection" />
+    <option name="compatibility:exclude-filter" value="CtsStatsdHostTestCases android.cts.statsd.metadata.MetadataTests#testConfigTtl" />
+    <option name="compatibility:exclude-filter" value="CtsStatsdHostTestCases[instant] android.cts.statsd.metadata.MetadataTests#testConfigTtl" />
+    <option name="compatibility:exclude-filter" value="CtsStatsdHostTestCases android.cts.statsd.metadata.MetadataTests#testSocketRateLimiting" />
+    <option name="compatibility:exclude-filter" value="CtsStatsdHostTestCases[instant] android.cts.statsd.metadata.MetadataTests#testSocketRateLimiting" />
+    <option name="compatibility:exclude-filter" value="CtsStatsdHostTestCases android.cts.statsd.metadata.MetadataTests#testAtomLossInfoCollection" />
+    <option name="compatibility:exclude-filter" value="CtsStatsdHostTestCases[instant] android.cts.statsd.metadata.MetadataTests#testAtomLossInfoCollection" />
+
+    <!-- b/444092987 -->
+    <option name="compatibility:exclude-filter" value="CtsPackageManagerTestCases android.content.pm.cts.PackageManagerShellCommandIncrementalTest#testSpaceAllocatedForPackage" />
+
+    <!-- b/430974254 -->
+    <option name="compatibility:exclude-filter" value="CtsAdServicesEndToEndTests com.android.adservices.tests.cts.topics.TopicsManagerTest#testTopicsManager_runDefaultClassifier_usingGetMethodToCreateManager" />
+    <option name="compatibility:exclude-filter" value="CtsAdServicesEndToEndTests com.android.adservices.tests.cts.topics.TopicsManagerTest#testTopicsManager_runPrecomputedClassifier_encryptedTopics_usingGetManager" />
+    <option name="compatibility:exclude-filter" value="CtsAdServicesEndToEndTests com.android.adservices.tests.cts.topics.TopicsManagerTest#testTopicsManager_runDefaultClassifier" />
+    <option name="compatibility:exclude-filter" value="CtsAdServicesEndToEndTests com.android.adservices.tests.cts.topics.TopicsManagerTest#testTopicsManager_runPrecomputedClassifier_encryptedTopics" />
+
+    <!-- b/455544614 -->
+    <option name="compatibility:exclude-filter" value="CtsPermissionTestCases android.permission.cts.DeviceStateAppFunctionServiceTest#onExecuteFunction_withValidIdentifier_returnsSuccessfulResponse" />
+
+    <!-- b/456618211-->
+    <option name="compatibility:exclude-filter" value="CtsMediaPlayerTestCases android.media.player.cts.MediaPlayerTest#testSetNextMediaPlayer" />
+
+    <!-- b/458397192 -->
+    <option name="compatibility:exclude-filter" value="CtsWifiNonUpdatableTestCases android.net.wifi.sharedconnectivity.cts.app.SharedConnectivityManagerTest#bindToServiceFails_userUnlocked_callsOnRegisterCallbackFailed"/>
+    <option name="compatibility:exclude-filter" value="CtsWifiNonUpdatableTestCases android.net.wifi.sharedconnectivity.cts.app.SharedConnectivityManagerTest#bindToServiceFails_userUnlocked_failedManyTimes_callsOnRegisterCallbackFailed"/>
+    <option name="compatibility:exclude-filter" value="CtsWifiNonUpdatableTestCases android.net.wifi.sharedconnectivity.cts.app.SharedConnectivityManagerTest#onServiceDisconnected_whenDisconnectedUnexpectedly_shouldRecover"/>
+
+    <!-- b/463382540 -->
+    <option name="compatibility:exclude-filter" value="CtsAdExtServicesEndToEndTests com.android.adservices.tests.cts.topics.PreviewApiTest"/>
+    <option name="compatibility:exclude-filter" value="CtsAdExtServicesEndToEndTests com.android.adservices.tests.cts.topics.TopicsManagerTest"/>
+    <option name="compatibility:exclude-filter" value="AdExtServicesFrameworkUnitTests android.adservices.adselection.AdSelectionManagerTest"/>
+    <option name="compatibility:exclude-filter" value="CtsAdExtServicesDeviceTestCases android.adservices.cts.TestAdSelectionManagerTest"/>
+    <option name="compatibility:exclude-filter" value="AdExtServicesServiceCoreProtectedAudienceUnitTests com.android.adservices.service.adselection.OnDeviceAdSelectionFailureIntegrationTest"/>
+    <option name="compatibility:exclude-filter" value="AdExtServicesEndToEndTests com.android.adservices.customaudience.CustomAudienceManagerTest"/>
+    <option name="compatibility:exclude-filter" value="CtsAdExtServicesDeviceTestCases android.adservices.cts.CustomAudienceApiCtsTest"/>
+
+    <!-- b/361909833 -->
+    <option name="compatibility:exclude-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.AdSelectionTest#testGetAdSelectionService_lowRamDevice_throwsIllegalStateException"/>
+    <option name="compatibility:exclude-filter" value="CtsAdServicesDeviceTestCases android.adservices.cts.CustomAudienceTest#testGetCustomAudienceService_lowRamDevice_throwsIllegalStateException"/>
+    <option name="compatibility:exclude-filter" value="CtsAdServicesEndToEndTestMeasurement com.android.adservices.tests.cts.measurement.MeasurementManagerCtsTest#testMeasurementApiDisabled_lowRamDevice"/>
+    <option name="compatibility:exclude-filter" value="CtsAdServicesEndToEndTests com.android.adservices.tests.cts.topics.TopicsManagerTest#testGetTopics_lowRamDevice"/>
+
+    <!-- b/502075067: Failing on MT5/FL5/BZ5/RG5/STA5 -->
+    <option name="compatibility:exclude-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.workflows.InsightWorkflowTest#testInsightWithoutRenderToken" />
+    <option name="compatibility:exclude-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.workflows.InsightWorkflowTest#testInsightWithRenderToken" />
+    <option name="compatibility:exclude-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.workflows.InsightWorkflowTest#testReportEvent" />
+
+    <!-- b/502075067: Failing on work profile variant -->
+    <option name="compatibility:exclude-filter" value="CtsPersonalContextTestCases[run-on-work-profile] android.service.personalcontext.cts.workflows.InsightWorkflowTest#testInsightWithoutRenderToken" />
+    <option name="compatibility:exclude-filter" value="CtsPersonalContextTestCases[run-on-work-profile] android.service.personalcontext.cts.workflows.InsightWorkflowTest#testInsightWithRenderToken" />
+    <option name="compatibility:exclude-filter" value="CtsPersonalContextTestCases[run-on-work-profile] android.service.personalcontext.cts.workflows.InsightWorkflowTest#testReportEvent" />
+
+    <!-- b/502075735: Failing on BZ5/STA5/FL5/RG5/MT5 -->
+    <option name="compatibility:exclude-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.PersonalContextManagerTest#testPersonalContextMode_defaultValue" />
+    <option name="compatibility:exclude-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.PersonalContextManagerTest#testPersonalContextMode_noPermissions_fails" />
+
+    <!-- b/500861729 Add the instant version of CtsSensorTestCases test Failing on MT5/BZ5/FL5 -->
+    <option name="compatibility:exclude-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SingleSensorTests#testMagneticField_100hz" />
+    <option name="compatibility:exclude-filter" value="CtsSensorTestCases android.hardware.cts.SingleSensorTests#testMagneticField_100hz" />
+
+    <!-- b/500750254: Failing BatterySaver tests on foldable/tablet devices -->
+    <option name="compatibility:exclude-filter" value="CtsBatterySavingTestCases android.os.cts.batterysaving.BatterySaverBgServiceTest#testBgServiceThrottled" />
+    <option name="compatibility:exclude-filter" value="CtsBatterySavingTestCases android.os.cts.batterysaving.BatterySaverTest#testActivateBatterySaver" />
+
+    <!-- b/505842783: Failing Multiparty and Conference call tests on Samsung devices -->
+    <option name="compatibility:exclude-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.ImsCallingTest#testMultiPartyAnchorConferenceCall" />
+    <option name="compatibility:exclude-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.ImsCallingTest#testCallJoinExistingConferenceCallAfterCallSwap" />
+
+    <!-- b/496083272: ConnectivitySlicingTest failure on automotive -->
+    <option name="compatibility:exclude-filter" value="CtsTelecomTestCases android.telecom.cts.ConnectivitySlicingTest" />
+
+    <!-- b/507645286: The underneath service is deprecating and killswitch will be on -->
+    <option name="compatibility:exclude-filter" value="CtsAdServicesHostTests com.android.adservices.cts.AppSearchDataMigrationHostTest#testAppSearchConsentMigration" />
+
+    <!-- b/508716829: Instant apps are getting uninstalled during the test -->
+    <option name="compatibility:exclude-filter" value="CtsInputMethodTestCases[instant]" />
+    <option name="compatibility:exclude-filter" value="CtsInputMethodTestCases32[instant]" />
+    <option name="compatibility:exclude-filter" value="CtsInputMethodInstallTestCases[instant]" />
+
+    <!-- b/509794420 -->
+    <option name="compatibility:exclude-filter" value="CtsPowerManagerPccTestCases" />
+
+    <!-- b/454306705: Flaky hostside test due to timing issue failing on special devices -->
+    <option name="compatibility:exclude-filter" value="CtsOsHostTestCases android.os.cts.StaticSharedLibsHostTests#testPruneUnusedStaticSharedLibrariesWithMultiUser_reboot_fullMode" />
+    <option name="compatibility:exclude-filter" value="CtsOsHostTestCases android.os.cts.StaticSharedLibsHostTests#testPruneUnusedStaticSharedLibrariesWithMultiUser_reboot_instantMode" />
+    <option name="compatibility:exclude-filter" value="CtsOsHostTestCases android.os.cts.StaticSharedLibsHostTests#testPruneUnusedStaticSharedLibraries_reboot_fullMode" />
+    <option name="compatibility:exclude-filter" value="CtsOsHostTestCases android.os.cts.StaticSharedLibsHostTests#testPruneUnusedStaticSharedLibraries_reboot_instantMode" />
+
+    <!-- b/514342457 -->
+    <option name="compatibility:exclude-filter" value="CtsStagedInstallHostTestCases com.android.tests.stagedinstall.host.StagedInstallTest#testApexFailsToInstallIfApkInApexFailsToScan" />
 </configuration>

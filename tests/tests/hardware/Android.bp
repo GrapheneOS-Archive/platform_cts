@@ -83,6 +83,7 @@ android_test {
         "hwui_flags_java_lib",
         "ui-trace-collector",
         "collector-device-lib",
+        "lights_flags_lib",
     ],
     jni_libs: [
         "libctshardware_jni",
@@ -96,6 +97,9 @@ android_test {
         ":TestIme",
     ],
     sdk_version: "test_current",
+    lint: {
+        baseline_filename: "lint-baseline.xml",
+    },
 }
 
 test_module_config {

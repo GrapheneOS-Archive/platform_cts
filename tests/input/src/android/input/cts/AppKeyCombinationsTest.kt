@@ -21,12 +21,12 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
-import com.android.compatibility.common.util.PollingCheck
 import com.android.compatibility.common.util.ShellUtils
+import com.android.compatibility.common.util.WindowUtil
 import com.android.cts.input.CaptureEventActivity
-import com.android.cts.input.inputeventmatchers.withKeyFlags
 import com.android.cts.input.inputeventmatchers.withKeyAction
 import com.android.cts.input.inputeventmatchers.withKeyCode
+import com.android.cts.input.inputeventmatchers.withKeyFlags
 import com.android.cts.input.inputeventmatchers.withModifierState
 import org.hamcrest.Matchers.allOf
 import org.junit.Before
@@ -51,7 +51,7 @@ class AppKeyCombinationsTest {
             activity = it
         }
         activity.getSystemService(InputManager::class.java).resetLockedModifierState()
-        PollingCheck.waitFor { activity.hasWindowFocus() }
+        WindowUtil.waitForFocus(activity)
         instrumentation.uiAutomation.syncInputTransactions()
     }
 
