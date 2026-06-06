@@ -19,12 +19,17 @@ package android.location.cts.privileged;
 import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 
 import android.Manifest;
 import android.content.Context;
 import android.location.LocationManager;
 import android.os.Build.VERSION;
 import android.os.Build.VERSION_CODES;
+import android.location.flags.Flags;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -32,12 +37,16 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 
 @RunWith(AndroidJUnit4.class)
 public class PrivilegedLocationPermissionTest {
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private Context mContext;
     private LocationManager mLocationManager;
@@ -82,5 +91,32 @@ public class PrivilegedLocationPermissionTest {
         // Reset the original extra location controller package.
         mLocationManager.setExtraLocationControllerPackage(originalPackageName);
         mLocationManager.setExtraLocationControllerPackageEnabled(originalPackageEnabeld);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_PREVENT_EXTRA_LOCATION_CONTROLLER_SANDBOX_ESCAPE)
+    @Test
+    public void testExtraLocationControllerPackage_noPermission() {
+        if (VERSION.SDK_INT <= VERSION_CODES.CINNAMON_BUN) {
+            return;
+        }
+
+        // Drop shell permission identity to test without LOCATION_HARDWARE
+        InstrumentationRegistry.getInstrumentation().getUiAutomation()
+                .dropShellPermissionIdentity();
+
+        try {
+            assertThrows(SecurityException.class,
+                    () -> mLocationManager.getExtraLocationControllerPackage());
+            assertThrows(SecurityException.class,
+                    () -> mLocationManager.isExtraLocationControllerPackageEnabled());
+            assertThrows(SecurityException.class,
+                    () -> mLocationManager.setExtraLocationControllerPackage(""));
+            assertThrows(SecurityException.class,
+                    () -> mLocationManager.setExtraLocationControllerPackageEnabled(true));
+        } finally {
+            // Restore permission for tearDown / other tests
+            InstrumentationRegistry.getInstrumentation().getUiAutomation()
+                    .adoptShellPermissionIdentity(Manifest.permission.LOCATION_HARDWARE);
+        }
     }
 }
