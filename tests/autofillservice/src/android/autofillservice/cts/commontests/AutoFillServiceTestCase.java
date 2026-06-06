@@ -320,23 +320,6 @@ public final class AutoFillServiceTestCase {
 
         private final AutofillLoggingTestRule mLoggingRule = new AutofillLoggingTestRule(TAG);
 
-        @Rule(order = Integer.MIN_VALUE)
-        // Clear global autofill options before any other rule runs to prevent state leakage.
-        public final TestRule mClearOptionsRule =
-                new TestRule() {
-                    @Override
-                    public Statement apply(Statement base, Description description) {
-                        return new Statement() {
-                            @Override
-                            public void evaluate() throws Throwable {
-                                Log.v(TAG, "mClearOptionsRule: clearing options");
-                                Helper.clearApplicationAutofillOptions(sContext);
-                                base.evaluate();
-                            }
-                        };
-                    }
-                };
-
         protected final SafeCleanerRule mSafeCleanerRule = new SafeCleanerRule()
                 .setDumper(mLoggingRule)
                 .run(() -> sReplier.assertNoUnhandledFillRequests())
