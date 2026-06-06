@@ -26,7 +26,6 @@ import android.content.pm.PackageManager
 import android.os.Build.VERSION.SDK_INT
 import com.android.bedstead.harrier.AnnotationExecutorUtil.checkFailOrSkip
 import com.android.bedstead.harrier.AnnotationExecutorUtil.failOrSkip
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence.MIDDLE
 import com.android.bedstead.harrier.annotations.EnsureNoPackageRespondsToIntent
 import com.android.bedstead.harrier.annotations.EnsurePackageNotInstalled
 import com.android.bedstead.harrier.annotations.EnsureScreenIsOn
@@ -293,7 +292,6 @@ fun EnsureNoPackageRespondsToIntent.logic(userTypeResolver: UserTypeResolver) {
         EnsurePackageNotInstalled(
             value = packageName,
             onUser = user,
-            priority = MIDDLE
         ).logic(userTypeResolver)
     }
 }

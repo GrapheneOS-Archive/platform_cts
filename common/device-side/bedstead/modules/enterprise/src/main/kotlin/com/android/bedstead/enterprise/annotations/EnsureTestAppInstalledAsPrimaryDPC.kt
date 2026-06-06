@@ -16,7 +16,7 @@
 package com.android.bedstead.enterprise.annotations
 
 import com.android.bedstead.harrier.UserType
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor
 import com.android.bedstead.testapps.annotations.EnsureTestAppInstalled
 import com.android.queryable.annotations.Query
@@ -36,9 +36,8 @@ import com.android.queryable.annotations.Query
     AnnotationTarget.FUNCTION,
     AnnotationTarget.CLASS
 )
-@Retention(
-    AnnotationRetention.RUNTIME
-)
+@Retention(AnnotationRetention.RUNTIME)
+@AnnotationPriority(AnnotationPriority.MIDDLE)
 @JvmRepeatable(
     EnsureTestAppInstalledAsPrimaryDPCGroup::class
 )
@@ -60,25 +59,10 @@ annotation class EnsureTestAppInstalledAsPrimaryDPC(
      * The user the testApp should be installed on.
      */
     val onUser: UserType = UserType.INSTRUMENTED_USER,
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     *
-     * Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     *
-     * If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     *
-     * Priority can be set to a [AnnotationPriorityRunPrecedence] constant, or to any [int].
-     */
-    val priority: Int = AnnotationPriorityRunPrecedence.MIDDLE
 ) {
     companion object {
         const val ENSURE_TEST_APP_INSTALLED_AS_PRIMARY_DPC_PRIORITY: Int =
-            AnnotationPriorityRunPrecedence.MIDDLE
+            AnnotationPriority.MIDDLE
     }
 }
 

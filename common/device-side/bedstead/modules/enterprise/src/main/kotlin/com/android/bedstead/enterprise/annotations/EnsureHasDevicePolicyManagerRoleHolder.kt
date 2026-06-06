@@ -15,9 +15,10 @@
  */
 package com.android.bedstead.enterprise.annotations
 
+import com.android.bedstead.enterprise.annotations.EnsureHasDevicePolicyManagerRoleHolder.Companion.ENSURE_HAS_DEVICE_POLICY_MANAGER_ROLE_HOLDER_PRIORITY
 import com.android.bedstead.harrier.UserType
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence
 import com.android.bedstead.harrier.annotations.RequireNotInstantApp
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor
 import com.google.auto.value.AutoAnnotation
 import kotlin.annotation.AnnotationRetention.RUNTIME
@@ -37,6 +38,7 @@ import kotlin.annotation.AnnotationTarget.PROPERTY_SETTER
  */
 @Target(FUNCTION, PROPERTY_GETTER, PROPERTY_SETTER, ANNOTATION_CLASS, CLASS)
 @Retention(RUNTIME)
+@AnnotationPriority(ENSURE_HAS_DEVICE_POLICY_MANAGER_ROLE_HOLDER_PRIORITY)
 @RequireNotInstantApp(reason = "Instant Apps cannot run Enterprise Tests")
 // TODO(276740719): Support custom queries
 @UsesAnnotationExecutor(UsesAnnotationExecutor.ENTERPRISE)
@@ -49,25 +51,13 @@ annotation class EnsureHasDevicePolicyManagerRoleHolder(
      * Only one policy manager per test should be marked as primary.
      */
     val isPrimary: Boolean = false,
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * Priority can be set to a [AnnotationPriorityRunPrecedence] constant, or to any [int].
-     */
-    val priority: Int = ENSURE_HAS_DEVICE_POLICY_MANAGER_ROLE_HOLDER_PRIORITY
 ) {
     companion object {
         /**
          * We want the isPrimary here to take precedence over any other
          */
         const val ENSURE_HAS_DEVICE_POLICY_MANAGER_ROLE_HOLDER_PRIORITY: Int =
-            AnnotationPriorityRunPrecedence.LATE
+            AnnotationPriority.LATE
     }
 }
 

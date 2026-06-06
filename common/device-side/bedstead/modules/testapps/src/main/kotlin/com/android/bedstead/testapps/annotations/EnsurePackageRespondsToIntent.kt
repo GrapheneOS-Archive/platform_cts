@@ -17,10 +17,10 @@
 package com.android.bedstead.testapps.annotations
 
 import com.android.bedstead.harrier.UserType
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence
 import com.android.bedstead.harrier.annotations.FailureMode
 import com.android.bedstead.harrier.annotations.Intent
 import com.android.bedstead.harrier.annotations.RequirePackageRespondsToIntent
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor
 import com.google.auto.value.AutoAnnotation
 
@@ -40,6 +40,7 @@ import com.google.auto.value.AutoAnnotation
     AnnotationTarget.CLASS,
 )
 @Retention(AnnotationRetention.RUNTIME)
+@AnnotationPriority(AnnotationPriority.EARLY)
 @UsesAnnotationExecutor(UsesAnnotationExecutor.TEST_APPS)
 annotation class EnsurePackageRespondsToIntent (
 
@@ -51,19 +52,6 @@ annotation class EnsurePackageRespondsToIntent (
 
     /** The action to be taken if can't install the [TestApp] which responds to the intent. */
     val failureMode: FailureMode = FailureMode.FAIL,
-
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * <p>Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * <p>If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * <p>Priority can be set to a {@link AnnotationPriorityRunPrecedence} constant, or to any {@link int}.
-     */
-    val priority: Int = AnnotationPriorityRunPrecedence.EARLY,
 )
 
 /**

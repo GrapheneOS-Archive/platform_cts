@@ -15,52 +15,35 @@
  */
 package com.android.bedstead.harrier
 
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence
-import com.android.bedstead.nene.exceptions.NeneException
-import java.lang.reflect.InvocationTargetException
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
+import kotlin.reflect.KClass
 
-private val ANNOTATION_PRIORITY_CACHE = mutableMapOf<Annotation, Int>()
+private val ANNOTATION_PRIORITY_CACHE = mutableMapOf<KClass<out Annotation>, Int>()
 
 /**
  * Returns the run priority for this annotation.
  *
  * If no priority is defined,
- * [AnnotationPriorityRunPrecedence.PRECEDENCE_NOT_IMPORTANT] is returned.
+ * [AnnotationPriority.PRECEDENCE_NOT_IMPORTANT] is returned.
  */
-fun Annotation.priority() = ANNOTATION_PRIORITY_CACHE.getOrPut(this) {
-    computeAnnotationPriority()
-}
-
-private fun Annotation.computeAnnotationPriority(): Int {
+fun Annotation.priority(): Int {
     if (this is DynamicParameterizedAnnotation) {
-        return priority
+        return AnnotationPriority.PRECEDENCE_NOT_IMPORTANT
     }
-
-    return try {
-        return annotationClass.java.getMethod("priority").invoke(this) as Int
-    } catch (ignored: NoSuchMethodException) {
-        AnnotationPriorityRunPrecedence.PRECEDENCE_NOT_IMPORTANT
-    } catch (exception: Exception) {
-        when (exception) {
-            is IllegalAccessException,
-            is InvocationTargetException,
-            is ClassCastException -> {
-                throw NeneException(
-                    "Failed to invoke priority on this annotation: $this",
-                    exception
-                )
-            }
-
-            else -> throw exception
-        }
+    return ANNOTATION_PRIORITY_CACHE.getOrPut(annotationClass) {
+        computeAnnotationPriority()
     }
 }
+
+private fun Annotation.computeAnnotationPriority(): Int = annotationClass.java.getAnnotation(
+    AnnotationPriority::class.java
+)?.value ?: AnnotationPriority.PRECEDENCE_NOT_IMPORTANT
 
 /**
  * Sorts the provided list of annotations using the priority method added to an annotation.
  * Lower priority numbers are earlier in the list.
  * If a priority is not provided,
- * [AnnotationPriorityRunPrecedence.PRECEDENCE_NOT_IMPORTANT] will be used.
+ * [AnnotationPriority.PRECEDENCE_NOT_IMPORTANT] will be used.
  */
 fun List<Annotation>.sortedByPriority(): MutableList<Annotation> = sortedBy {
     it.priority()

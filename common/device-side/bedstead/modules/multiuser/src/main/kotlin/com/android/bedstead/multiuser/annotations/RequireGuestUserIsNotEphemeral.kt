@@ -15,8 +15,8 @@
  */
 package com.android.bedstead.multiuser.annotations
 
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence
 import com.android.bedstead.harrier.annotations.RequireResourcesBooleanValue
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 
 /**
  * Mark that a test method should only run
@@ -32,18 +32,6 @@ import com.android.bedstead.harrier.annotations.RequireResourcesBooleanValue
     AnnotationTarget.CLASS
 )
 @Retention(AnnotationRetention.RUNTIME)
+@AnnotationPriority(AnnotationPriority.FIRST)
 @RequireResourcesBooleanValue(configName = "config_guestUserEphemeral", requiredValue = false)
-annotation class RequireGuestUserIsNotEphemeral(
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * Priority can be set to a [AnnotationPriorityRunPrecedence] constant, or to any [Int].
-     */
-    val priority: Int = AnnotationPriorityRunPrecedence.FIRST
-)
+annotation class RequireGuestUserIsNotEphemeral

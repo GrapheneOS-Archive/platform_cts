@@ -15,36 +15,21 @@
  */
 package com.android.xts.root.annotations
 
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence
 import com.android.bedstead.harrier.annotations.FailureMode
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor
 import com.google.auto.value.AutoAnnotation
 
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.RUNTIME)
+// This executes immediately after RequireAdbRoot
+@AnnotationPriority(AnnotationPriority.FIRST + 1)
 @UsesAnnotationExecutor(UsesAnnotationExecutor.ROOT)
 @RequireAdbRoot(reason = "adb root is a prerequisite of root instrumentation")
 annotation class RequireRootInstrumentation(
     val reason: String,
 
     val failureMode: FailureMode = FailureMode.SKIP,
-
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     *
-     * Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     *
-     * If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     *
-     * Priority can be set to a [AnnotationPriorityRunPrecedence] constant, or to any [int].
-     */
-    // This executes immediately after RequireAdbRoot
-    val priority: Int = AnnotationPriorityRunPrecedence.FIRST + 1
 )
 
 @AutoAnnotation

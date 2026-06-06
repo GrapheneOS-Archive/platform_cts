@@ -15,7 +15,6 @@
  */
 package com.android.bedstead.enterprise.annotations
 
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence
 import com.android.bedstead.harrier.annotations.meta.BedsteadTest
 import com.android.bedstead.harrier.annotations.meta.RequiresBedsteadJUnit4
 import com.android.bedstead.harrier.annotations.meta.UsesParameterizedTestGenerator
@@ -118,21 +117,6 @@ annotation class CanSetPolicyTest(
      * By default, all states where the policy can be set will be included.
      */
     val singleTestOnly: Boolean = false,
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     *
-     * Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     *
-     * If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     *
-     * Priority can be set to a [AnnotationPriorityRunPrecedence] constant, or to any [Int].
-     */
-    val priority: Int = AnnotationPriorityRunPrecedence.PRECEDENCE_NOT_IMPORTANT
 )
 
 @AutoAnnotation

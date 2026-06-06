@@ -17,8 +17,8 @@ package com.android.bedstead.enterprise.annotations.parameterized
 
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDelegate
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence
 import com.android.bedstead.harrier.annotations.ParameterizedAnnotationScope
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.annotations.meta.ParameterizedAnnotation
 import com.android.bedstead.multiuser.annotations.RequireRunOnSecondaryUser
 import com.google.auto.value.AutoAnnotation
@@ -34,24 +34,12 @@ import kotlin.annotation.AnnotationTarget.PROPERTY_SETTER
  */
 @Target(FUNCTION, PROPERTY_GETTER, PROPERTY_SETTER, CLASS)
 @Retention(RUNTIME)
+@AnnotationPriority(AnnotationPriority.EARLY)
 @ParameterizedAnnotation(scope = ParameterizedAnnotationScope.ENTERPRISE)
 @RequireRunOnSecondaryUser
 @EnsureHasDeviceOwner(isPrimary = true, affiliationIds = [], key = "dpc")
 @EnsureHasNoDelegate
-annotation class IncludeRunOnUnaffiliatedDeviceOwnerSecondaryUser(
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * Priority can be set to a [AnnotationPriorityRunPrecedence] constant, or to any [int].
-     */
-    val priority: Int = AnnotationPriorityRunPrecedence.EARLY
-)
+annotation class IncludeRunOnUnaffiliatedDeviceOwnerSecondaryUser
 
 @AutoAnnotation
 fun includeRunOnUnaffiliatedDeviceOwnerSecondaryUser(): IncludeRunOnUnaffiliatedDeviceOwnerSecondaryUser {

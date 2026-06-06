@@ -21,8 +21,8 @@ import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner
 import com.android.bedstead.enterprise.annotations.EnsureHasNoProfileOwner
 import com.android.bedstead.enterprise.annotations.RequireRunOnWorkProfile
 import com.android.bedstead.harrier.UserType
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence
 import com.android.bedstead.harrier.annotations.ParameterizedAnnotationScope
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.annotations.meta.ParameterizedAnnotation
 import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
 import com.google.auto.value.AutoAnnotation
@@ -36,6 +36,7 @@ import kotlin.annotation.AnnotationTarget.PROPERTY_SETTER
  * device policy management role holder set on the parent.  */
 @Target(FUNCTION, PROPERTY_GETTER, PROPERTY_SETTER, CLASS)
 @Retention(RUNTIME)
+@AnnotationPriority(AnnotationPriority.EARLY)
 @ParameterizedAnnotation(scope = ParameterizedAnnotationScope.ENTERPRISE)
 @RequireRunOnWorkProfile
 @EnsureHasAdditionalUser
@@ -44,20 +45,7 @@ import kotlin.annotation.AnnotationTarget.PROPERTY_SETTER
 @EnsureHasNoDeviceOwner
 @EnsureHasDevicePolicyManagerRoleHolder(onUser = UserType.INITIAL_USER, isPrimary = true)
 @EnsureHasNoDelegate
-annotation class IncludeRunOnDevicePolicyManagementRoleHolderProfile(
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * Priority can be set to a [AnnotationPriorityRunPrecedence] constant, or to any [int].
-     */
-    val priority: Int = AnnotationPriorityRunPrecedence.EARLY
-)
+annotation class IncludeRunOnDevicePolicyManagementRoleHolderProfile
 
 @AutoAnnotation
 fun includeRunOnDevicePolicyManagementRoleHolderProfile(): IncludeRunOnDevicePolicyManagementRoleHolderProfile {

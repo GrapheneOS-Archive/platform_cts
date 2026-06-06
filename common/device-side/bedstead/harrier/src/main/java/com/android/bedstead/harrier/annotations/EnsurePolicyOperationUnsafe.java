@@ -16,8 +16,9 @@
 
 package com.android.bedstead.harrier.annotations;
 
-import static com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence.LATE;
+import static com.android.bedstead.harrier.annotations.meta.AnnotationPriority.LATE;
 
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority;
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor;
 import com.android.bedstead.nene.devicepolicy.CommonDevicePolicy;
 
@@ -31,6 +32,7 @@ import java.lang.annotation.Target;
  */
 @Target({ElementType.METHOD, ElementType.ANNOTATION_TYPE, ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
+@AnnotationPriority(LATE)
 @UsesAnnotationExecutor(UsesAnnotationExecutor.MAIN)
 public @interface EnsurePolicyOperationUnsafe {
 
@@ -39,17 +41,4 @@ public @interface EnsurePolicyOperationUnsafe {
 
     /** Safety reason. */
     CommonDevicePolicy.OperationSafetyReason reason();
-    
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * <p>Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * <p>If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * <p>Priority can be set to a {@link AnnotationPriorityRunPrecedence} constant, or to any {@link int}.
-     */
-    int priority() default LATE;
 }

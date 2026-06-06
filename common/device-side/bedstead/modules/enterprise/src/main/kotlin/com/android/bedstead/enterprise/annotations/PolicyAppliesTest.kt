@@ -15,7 +15,7 @@
  */
 package com.android.bedstead.enterprise.annotations
 
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.annotations.meta.BedsteadTest
 import com.android.bedstead.harrier.annotations.meta.RequiresBedsteadJUnit4
 import com.android.bedstead.harrier.annotations.meta.UsesParameterizedTestGenerator
@@ -31,6 +31,7 @@ import kotlin.reflect.KClass
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.RUNTIME)
+@AnnotationPriority(AnnotationPriority.EARLY)
 @RequiresBedsteadJUnit4
 @UsesParameterizedTestGenerator(UsesParameterizedTestGenerator.ENTERPRISE)
 @BedsteadTest
@@ -46,21 +47,6 @@ annotation class PolicyAppliesTest(
      * This is used to calculate which states are required to be tested.
      */
     val policy: Array<KClass<*>>,
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     *
-     * Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     *
-     * If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     *
-     * Priority can be set to a [AnnotationPriorityRunPrecedence] constant, or to any [int].
-     */
-    val priority: Int = AnnotationPriorityRunPrecedence.EARLY
 )
 
 @AutoAnnotation

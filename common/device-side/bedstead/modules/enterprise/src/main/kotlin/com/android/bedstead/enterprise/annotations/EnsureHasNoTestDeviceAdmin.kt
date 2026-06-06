@@ -16,8 +16,8 @@
 package com.android.bedstead.enterprise.annotations
 
 import com.android.bedstead.harrier.UserType
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence
 import com.android.bedstead.harrier.annotations.RequireNotInstantApp
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor
 
 /**
@@ -53,4 +53,4 @@ annotation class EnsureHasNoTestDeviceAdmin(
          *
          * Weight can be set to a `AnnotationPriorityRunPrecedence` constant, or to any [int].
          */
-        val weight: Int = AnnotationPriorityRunPrecedence.LATE)
+        val weight: Int = AnnotationPriority.LATE)

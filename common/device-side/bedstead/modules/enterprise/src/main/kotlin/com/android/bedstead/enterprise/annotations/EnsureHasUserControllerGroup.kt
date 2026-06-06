@@ -16,7 +16,7 @@
 
 package com.android.bedstead.enterprise.annotations
 
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.annotations.meta.RepeatingAnnotation
 import kotlin.annotation.AnnotationTarget.ANNOTATION_CLASS
 import kotlin.annotation.AnnotationTarget.CLASS
@@ -24,22 +24,8 @@ import kotlin.annotation.AnnotationTarget.FUNCTION
 
 @Target(FUNCTION, ANNOTATION_CLASS, CLASS)
 @Retention(AnnotationRetention.RUNTIME)
+@AnnotationPriority(AnnotationPriority.MIDDLE)
 @RepeatingAnnotation
 annotation class EnsureHasUserControllerGroup(
     vararg val value: EnsureHasUserController,
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     *
-     * Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     *
-     * If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     *
-     * Priority can be set to a [AnnotationPriorityRunPrecedence] constant, or to any [int].
-     */
-    val priority: Int = AnnotationPriorityRunPrecedence.MIDDLE
 )

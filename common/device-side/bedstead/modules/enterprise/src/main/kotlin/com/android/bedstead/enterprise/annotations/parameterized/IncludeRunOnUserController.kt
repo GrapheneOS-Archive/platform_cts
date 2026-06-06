@@ -17,33 +17,22 @@
 package com.android.bedstead.enterprise.annotations.parameterized
 
 import com.android.bedstead.enterprise.annotations.EnsureHasUserController
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence.EARLY
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority.Companion.EARLY
 import com.android.bedstead.harrier.annotations.ParameterizedAnnotationScope
 import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.annotations.meta.ParameterizedAnnotation
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor
 import com.google.auto.value.AutoAnnotation
 
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.TYPE)
 @Retention(AnnotationRetention.RUNTIME)
+@AnnotationPriority(EARLY)
 @ParameterizedAnnotation(scope = ParameterizedAnnotationScope.ENTERPRISE)
 @RequireRunOnInitialUser
 @EnsureHasUserController(isPrimary = true)
 @UsesAnnotationExecutor(UsesAnnotationExecutor.ENTERPRISE)
-annotation class IncludeRunOnUserController(
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * <p>Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * <p>If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * <p>Priority can be set to a {@link AnnotationPriorityRunPrecedence} constant, or to any {@link int}.
-     */
-    val priority: Int = EARLY
-)
+annotation class IncludeRunOnUserController
 
 @AutoAnnotation
 fun includeRunOnUserController(): IncludeRunOnUserController {

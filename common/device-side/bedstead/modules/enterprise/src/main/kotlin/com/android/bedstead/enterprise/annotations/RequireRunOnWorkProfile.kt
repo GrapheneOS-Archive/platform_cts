@@ -12,8 +12,8 @@
  */
 package com.android.bedstead.enterprise.annotations
 
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence
 import com.android.bedstead.harrier.annotations.RequireFeature
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.annotations.meta.RequireRunOnAnnotation
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor
 import com.android.bedstead.nene.packages.CommonPackages
@@ -40,9 +40,8 @@ import com.google.auto.value.AutoAnnotation
     AnnotationTarget.ANNOTATION_CLASS,
     AnnotationTarget.CLASS
 )
-@Retention(
-    AnnotationRetention.RUNTIME
-)
+@Retention(AnnotationRetention.RUNTIME)
+@AnnotationPriority(AnnotationPriority.REQUIRE_RUN_ON_PRECEDENCE)
 @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
 @RequireRunOnAnnotation
 @UsesAnnotationExecutor(UsesAnnotationExecutor.ENTERPRISE)
@@ -84,19 +83,6 @@ annotation class RequireRunOnWorkProfile(
      * ANY will be treated as TRUE if no other annotation has forced a switch.
      */
     val switchedToParentUser: OptionalBoolean = OptionalBoolean.TRUE,
-
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * Priority can be set to a [AnnotationPriorityRunPrecedence] constant, or to any [Int].
-     */
-    val priority: Int = AnnotationPriorityRunPrecedence.REQUIRE_RUN_ON_PRECEDENCE
 ) {
     companion object {
         const val DEFAULT_KEY: String = "profileOwner"
