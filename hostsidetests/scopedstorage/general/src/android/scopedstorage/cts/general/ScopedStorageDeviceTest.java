@@ -127,6 +127,8 @@ import android.Manifest;
 import android.app.AppOpsManager;
 import android.content.ContentResolver;
 import android.content.ContentValues;
+import android.content.Context;
+import android.content.pm.PackageManager;
 import android.content.pm.ProviderInfo;
 import android.database.Cursor;
 import android.net.Uri;
@@ -136,7 +138,10 @@ import android.os.Environment;
 import android.os.FileUtils;
 import android.os.ParcelFileDescriptor;
 import android.os.Process;
+import android.os.SystemClock;
 import android.os.SystemProperties;
+import android.os.UserHandle;
+import android.os.UserManager;
 import android.os.storage.StorageManager;
 import android.provider.DocumentsContract;
 import android.provider.MediaStore;
@@ -149,6 +154,7 @@ import android.util.Log;
 
 import androidx.annotation.Nullable;
 import androidx.test.filters.SdkSuppress;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.FeatureUtil;
 import com.android.cts.install.lib.TestApp;
@@ -3647,5 +3653,211 @@ public class ScopedStorageDeviceTest extends ScopedStorageBaseDeviceTest {
                         ? Build.VERSION.DEVICE_INITIAL_SDK_INT
                         : SystemProperties.getInt("ro.product.first_api_level", 0);
         return deviceInitialSdkInt >= Build.VERSION_CODES.R;
+    }
+
+    @Test
+    public void testWorkProfileUserIsolation() throws Exception {
+        runUserIsolationTest(true);
+    }
+
+    @Test
+    public void testSecondaryUserIsolation() throws Exception {
+        runUserIsolationTest(false);
+    }
+
+    private void runUserIsolationTest(boolean isManaged) throws Exception {
+        // Only run on primary external volume
+        assumeTrue(mVolumeName.equals(MediaStore.VOLUME_EXTERNAL));
+
+        final Context context = getContext();
+        if (isManaged) {
+            assumeTrue(
+                    "Device doesn't support managed profiles",
+                    context.getPackageManager()
+                            .hasSystemFeature(PackageManager.FEATURE_MANAGED_USERS));
+        } else {
+            final UserManager userManager = context.getSystemService(UserManager.class);
+            assumeTrue(
+                    "Device doesn't support multiple users", userManager.supportsMultipleUsers());
+        }
+
+        final ContentResolver resolver = getContentResolver();
+        final int primaryUserId = UserHandle.myUserId();
+        int secondaryUserId = -1;
+        final String userName = isManaged ? "WorkProfile" : "SecondaryUser";
+
+        final List<UserHandle> usersBefore = getAllUsers();
+
+        try {
+            // Create User via shell
+            final String createCmd =
+                    isManaged
+                            ? "pm create-user --profileOf "
+                                    + primaryUserId
+                                    + " --managed "
+                                    + userName
+                            : "pm create-user " + userName;
+
+            final String userOutput = executeShellCommand(createCmd).trim();
+
+            final List<UserHandle> usersAfter = getAllUsers();
+            for (UserHandle userHandle : usersAfter) {
+                if (!usersBefore.contains(userHandle)) {
+                    secondaryUserId = userHandle.getIdentifier();
+                    break;
+                }
+            }
+
+            // skip if environment doesn't support secondary user
+            assumeTrue("Failed to create user: " + userOutput, secondaryUserId != -1);
+
+            executeShellCommand("am start-user " + secondaryUserId);
+            // Wait 10 seconds for the user to be fully started and unlocked
+            SystemClock.sleep(5000);
+
+            // Stage three different files in the Primary User's Download directory
+            stageFileForUser(primaryUserId, "primary_img.jpg");
+            stageFileForUser(primaryUserId, "primary_vid.mp4");
+            stageFileForUser(primaryUserId, "primary_aud.mp3");
+
+            // Stage three different files in the Secondary User's Download directory
+            stageFileForUser(secondaryUserId, "secondary_img.jpg");
+            stageFileForUser(secondaryUserId, "secondary_vid.mp4");
+            stageFileForUser(secondaryUserId, "secondary_aud.mp3");
+
+            // Use MediaStore.scanVolume and waitForIdle
+            // Scan current user's volume
+            MediaStore.scanVolume(resolver, MediaStore.VOLUME_EXTERNAL_PRIMARY);
+            // Trigger scan for the work profile via shell to handle cross-user boundary
+            executeShellCommand(
+                    "content call --user "
+                            + secondaryUserId
+                            + " --uri content://media --method scan_volume --arg external_primary");
+            SystemClock.sleep(5000);
+
+            // Wait for all background metadata extraction to finish
+            MediaStore.waitForIdle(resolver);
+
+            // Ensure files are correctly indexed but isolated
+            verifyUserIsolation(resolver, secondaryUserId);
+
+        } finally {
+            // Remove the user and primary files
+            if (secondaryUserId != -1) {
+                executeShellCommand("pm remove-user " + secondaryUserId);
+            }
+            executeShellCommand("rm -rf /sdcard/Download/primary_*");
+        }
+    }
+
+    private void stageFileForUser(int userId, String name) throws Exception {
+        // Determine MediaStore URI type based on file extension
+        String mimeType = "";
+        String uriType = "files";
+        if (name.endsWith(".jpg") || name.endsWith(".png")) {
+            mimeType = "image/jpeg";
+            uriType = "images";
+        } else if (name.endsWith(".mp4") || name.endsWith(".3gp")) {
+            mimeType = "video/mp4";
+            uriType = "video";
+        } else if (name.endsWith(".mp3")) {
+            mimeType = "audio/mpeg";
+            uriType = "audio";
+        }
+        String targetUri = "content://media/external/" + uriType + "/media";
+
+        // Insert metadata via 'content insert' to allocate physical path
+        String displayName = name + "_" + NONCE;
+        String relativePath = Environment.DIRECTORY_DOWNLOADS + "/";
+
+        String insertCmd =
+                String.format(
+                        "content insert --user %d --uri %s --bind _display_name:s:%s --bind"
+                                + " relative_path:s:%s --bind mime_type:s:%s",
+                        userId, targetUri, displayName, relativePath, mimeType);
+
+        executeShellCommand(insertCmd);
+
+        // Query to get the allocated row ID
+        int rowId = getRowIdForFile(userId, targetUri, displayName);
+        String rowUri = targetUri + "/" + rowId;
+
+        // Touch the file by writing empty content via shell redirect from /dev/null
+        String writeCmd =
+                String.format("content write --uri %s --user %d < /dev/null", rowUri, userId);
+        executeShellCommand(writeCmd);
+    }
+
+    private int getRowIdForFile(int userId, String targetUri, String displayName) throws Exception {
+        String queryCmd =
+                String.format(
+                        "content query --user %d --uri %s --projection _id:_display_name",
+                        userId, targetUri);
+        String queryOutput = executeShellCommand(queryCmd);
+        for (String line : queryOutput.split("\n")) {
+            if (line.contains("_display_name=" + displayName)) {
+                int idStart = line.indexOf("_id=") + 4;
+                int idEnd = line.indexOf(",", idStart);
+                if (idEnd == -1) {
+                    idEnd = line.length();
+                }
+                return Integer.parseInt(line.substring(idStart, idEnd).trim());
+            }
+        }
+        throw new FileNotFoundException(
+                "Failed to find row ID for file: " + displayName + " in output:\n" + queryOutput);
+    }
+
+    private void verifyUserIsolation(ContentResolver resolver, int secondaryUserId)
+            throws Exception {
+
+        // Query as the Primary user (User 0)
+        try (Cursor c =
+                resolver.query(
+                        MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+                        new String[] {MediaStore.MediaColumns.DISPLAY_NAME},
+                        /* selection */ null,
+                        /* selectionArgs */ null,
+                        /* sortOrder */ null)) {
+            if (c != null) {
+                final int displayNameIndex =
+                        c.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME);
+                while (c.moveToNext()) {
+                    String name = c.getString(displayNameIndex);
+                    // Primary user MUST NOT see any secondary user files
+                    assertFalse(
+                            "Data leak: Personal user saw work profile file: " + name,
+                            name.startsWith("secondary_"));
+                }
+            }
+        }
+
+        // Query secondary user's database via shell 'content query'
+        String output =
+                executeShellCommand(
+                        "content query --user "
+                                + secondaryUserId
+                                + " --uri content://media/external/file --projection"
+                                + " _display_name");
+
+        // Work Profile MUST NOT see any "primary_*" files
+        assertFalse("Work profile saw personal user data", output.contains("primary_"));
+        assertTrue(
+                "Work profile missing its own staged file. Output:\n" + output,
+                output.contains("secondary_"));
+    }
+
+    private List<UserHandle> getAllUsers() {
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity("android.permission.CREATE_USERS");
+        try {
+            UserManager userManager = getContext().getSystemService(UserManager.class);
+            return userManager.getUserHandles(true);
+        } finally {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .dropShellPermissionIdentity();
+        }
     }
 }
