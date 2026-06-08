@@ -51,7 +51,7 @@ class StringPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                     override val invalidValueTestCases by lazy {
                         listOf(
                             InvalidValueTestCase("value \n value", expectedError="Unprintable characters are not allowed"),
-                            InvalidValueTestCase("\r\n\t", expectedError="Pure whitespace or unprintable characters are not allowed"),
+                            InvalidValueTestCase("\r\n\t", expectedError="Unprintable characters are not allowed"),
                         ) }
 
                     override fun getDeviceState() = deviceState
@@ -94,7 +94,7 @@ class StringPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                         listOf(
                             InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase("value \n value", expectedError="Unprintable characters are not allowed"),
-                            InvalidValueTestCase("\r\n\t", expectedError="Pure whitespace or unprintable characters are not allowed"),
+                            InvalidValueTestCase("\r\n\t", expectedError="Unprintable characters are not allowed"),
                         ) }
 
                     override fun getDeviceState() = deviceState
@@ -137,7 +137,7 @@ class StringPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                     override val invalidValueTestCases by lazy {
                         listOf(
                             InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
-                            InvalidValueTestCase("\r\n\t", expectedError="Pure whitespace or unprintable characters are not allowed"),
+                            InvalidValueTestCase("\r\n\t", expectedError="Unprintable characters are not allowed"),
                         ) }
 
                     override fun getDeviceState() = deviceState
@@ -180,7 +180,7 @@ class StringPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                         listOf(
                             InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase("value \n value", expectedError="Unprintable characters are not allowed"),
-                            InvalidValueTestCase("\r\n\t", expectedError="Pure whitespace or unprintable characters are not allowed"),
+                            InvalidValueTestCase("\r\n\t", expectedError="Unprintable characters are not allowed"),
                         ) }
 
                     override fun getDeviceState() = deviceState
@@ -221,7 +221,7 @@ class StringPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                         listOf(
                             InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase("value \n value", expectedError="Unprintable characters are not allowed"),
-                            InvalidValueTestCase("\r\n\t", expectedError="Pure whitespace or unprintable characters are not allowed"),
+                            InvalidValueTestCase("\r\n\t", expectedError="Unprintable characters are not allowed"),
                         ) }
 
                     override fun getDeviceState() = deviceState
@@ -262,7 +262,7 @@ class StringPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                             InvalidValueTestCase("", expectedError="Empty string is not allowed"),
                             InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase("value \n value", expectedError="Unprintable characters are not allowed"),
-                            InvalidValueTestCase("\r\n\t", expectedError="Pure whitespace or unprintable characters are not allowed"),
+                            InvalidValueTestCase("\r\n\t", expectedError="Unprintable characters are not allowed"),
                         ) }
 
                     override fun getDeviceState() = deviceState
@@ -304,7 +304,7 @@ class StringPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                             InvalidValueTestCase("aaaaaa", expectedError="String length exceeds max length"),
                             InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase("value \n value", expectedError="Unprintable characters are not allowed"),
-                            InvalidValueTestCase("\r\n\t", expectedError="Pure whitespace or unprintable characters are not allowed"),
+                            InvalidValueTestCase("\r\n\t", expectedError="Unprintable characters are not allowed"),
                         ) }
 
                     override fun getDeviceState() = deviceState
