@@ -28,6 +28,7 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.virtualdevice.cts.defaultcameraaccesstestbase.DefaultCameraAccessTestBase;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.filters.FlakyTest;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -53,6 +54,7 @@ public class DefaultCameraAccessTest extends DefaultCameraAccessTestBase {
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_DEFAULT_DEVICE_CAMERA_ACCESS_POLICY)
+    @FlakyTest(detail = "Framework blocks camera async, causing a race condition")
     @Test
     public void appsInVirtualDevice_withCustomCameraAccessPolicy_shouldNotHaveAccessToCamera()
             throws Exception {

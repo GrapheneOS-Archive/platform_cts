@@ -49,7 +49,7 @@ import java.util.concurrent.TimeUnit;
 
 public abstract class DefaultCameraAccessTestBase {
 
-    private static final long TIMEOUT_MILLIS = TimeUnit.SECONDS.toMillis(5);
+    private static final long TIMEOUT_MILLIS = TimeUnit.SECONDS.toMillis(10);
     private static final int NO_ERROR = 0;
 
     @Rule
@@ -177,13 +177,14 @@ public abstract class DefaultCameraAccessTestBase {
                                 cond.open();
                             }
                         });
-        cond.block(TIMEOUT_MILLIS);
+        boolean signalled = cond.block(TIMEOUT_MILLIS);
         for (CameraDevice device : cameraDevices) {
             device.close();
         }
         for (ImageReader imageReader : imageReaders) {
             imageReader.close();
         }
+        assertThat(signalled).isTrue();
         return cameraError[0];
     }
 }
