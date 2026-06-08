@@ -172,6 +172,31 @@ class FrameworkMethodSorterTest {
         Assert.fail("NeneException was not thrown as expected.")
     }
 
+    @Test
+    fun testSort_EmptyList_ReturnsEmptyList() {
+        // Verifies that sorting an empty list works correctly and returns an empty list.
+        // This covers the base initialization of the TreeMap and empty iteration.
+        val methods = arrayListOf<FrameworkMethod>()
+
+        val sorted = FrameworkMethodSorter.sort(methods)
+
+        Assert.assertTrue("Sorting an empty list should return an empty list", sorted.isEmpty())
+    }
+
+    @Test
+    fun testSort_SameTestOrder_MaintainsInsertionOrder() {
+        // Verifies that methods with the same TestOrder priority and identical/no cost annotations
+        // are grouped into the same ArrayList and maintain their original insertion order (stable sort).
+        val m1 = getFrameworkMethod("methodSameOrder1")
+        val m2 = getFrameworkMethod("methodSameOrder2")
+        val m3 = getFrameworkMethod("methodSameOrder3")
+        val methods = arrayListOf(m1, m2, m3)
+
+        val sorted = FrameworkMethodSorter.sort(methods)
+
+        assertOrder(sorted, m1, m2, m3)
+    }
+
     @Retention(AnnotationRetention.RUNTIME)
     @Target(AnnotationTarget.FUNCTION)
     internal annotation class LowCost(val cost: Int = AnnotationCostRunPrecedence.LOW)
@@ -234,6 +259,19 @@ class FrameworkMethodSorterTest {
 
         @TestOrder(order = TestOrder.LAST)
         fun methodOrderLast() {
+        }
+
+        // For testing stable sort with identical priorities
+        @TestOrder(order = 5)
+        fun methodSameOrder1() {
+        }
+
+        @TestOrder(order = 5)
+        fun methodSameOrder2() {
+        }
+
+        @TestOrder(order = 5)
+        fun methodSameOrder3() {
         }
 
         // For "Bedstead" (cost) sorting
