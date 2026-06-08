@@ -1,4 +1,4 @@
-/**
+/*
  * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -134,7 +134,7 @@ public class ExpressionTest {
     public void testListExpression() {
         Operand operand1 = Operand.key(Constants.CONTACT_PINNED_POSITION);
         Operand operand2 = Operand.key(Constants.SHORTCUT_RANK);
-        Operand operand3 = Operand.key(Constants.SHORTCUT_APP_POPULARITY);
+        Operand operand3 = Operand.key(Constants.SHORTCUT_IS_PINNED);
         Operator operator = new Operator.Builder(Operator.SUM).setReduce(true).build();
 
         Expression expression =
@@ -159,7 +159,7 @@ public class ExpressionTest {
         Operand operand1 = Operand.key(Constants.CONTACT_IS_STARRED);
         Operand operand2 = Operand.key(Constants.CONTACT_METHOD_IS_PRIMARY);
         Operand operand3 = Operand.key(Constants.SHORTCUT_RANK);
-        Operand operand4 = Operand.key(Constants.SHORTCUT_APP_POPULARITY);
+        Operand operand4 = Operand.key(Constants.SHORTCUT_RANK);
         Operand operand5 = Operand.key(1001);
         Operand operand6 = Operand.key(1002);
         Operator operator1 = new Operator.Builder(Operator.SUB).build();
