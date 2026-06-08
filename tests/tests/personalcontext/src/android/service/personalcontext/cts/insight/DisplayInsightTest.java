@@ -22,7 +22,6 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.service.personalcontext.Flags;
-import android.service.personalcontext.insight.ContextInsight;
 import android.service.personalcontext.insight.DisplayInsight;
 import android.service.personalcontext.insight.InsightDisplayDetails;
 
@@ -48,25 +47,18 @@ public class DisplayInsightTest {
                 "android.service.personalcontext.insight.DisplayInsight#hashCode",
             })
     @Test
-    public void testDisplayInsight_bundleUnbundle() {
+    public void testDisplayInsight_parcelUnparce() {
         final InsightDisplayDetails displayDetails =
                 new InsightDisplayDetails.Builder("title")
                         .setContentDescription("content description")
                         .build();
         final DisplayInsight originalInsight = new DisplayInsight.Builder(displayDetails).build();
 
-        final ContextInsight outputInsight = bundleUnbundle(originalInsight);
-
-        assertThat(outputInsight).isInstanceOf(DisplayInsight.class);
-        final DisplayInsight outputDisplayInsight = (DisplayInsight) outputInsight;
+        final DisplayInsight outputDisplayInsight =
+                ContextInsightTestUtils.assertParcelUnparcel(originalInsight);
 
         assertThat(originalInsight.getDetails()).isEqualTo(outputDisplayInsight.getDetails());
         assertThat(outputDisplayInsight).isEqualTo(originalInsight);
         assertThat(outputDisplayInsight.hashCode()).isEqualTo(originalInsight.hashCode());
-    }
-
-    /** Bundles then unbundles the given {@link ContextInsight}. */
-    public ContextInsight bundleUnbundle(ContextInsight insight) {
-        return ContextInsight.createInsightFromBundle(insight.toBundle());
     }
 }

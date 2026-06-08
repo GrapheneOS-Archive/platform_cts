@@ -24,16 +24,14 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.service.personalcontext.Flags;
 import android.service.personalcontext.PersonalContextManager;
-import android.service.personalcontext.Token;
 import android.service.personalcontext.cts.Util;
 import android.service.personalcontext.hint.BundleHint;
 import android.service.personalcontext.hint.PublishedContextHint;
 import android.service.personalcontext.insight.BundleInsight;
-import android.service.personalcontext.insight.ContextInsight;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.RequiredServiceRule;
 
@@ -50,7 +48,7 @@ import javax.crypto.spec.SecretKeySpec;
 
 /** Build/Install/Run: atest CtsPersonalContextTestCases:ContextInsightTest */
 @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PERSONAL_CONTEXT_SERVICE)
-@RunWith(AndroidJUnit4.class)
+@RunWith(BedsteadJUnit4.class)
 public class ContextInsightTest {
     @Rule
     public final CheckFlagsRule checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -85,9 +83,7 @@ public class ContextInsightTest {
                 "android.service.personalcontext.insight.ContextInsight#getTags"
             })
     @Test
-    public void testContextInsightBundleUnbundle() throws GeneralSecurityException {
-        final Token tokenA = mPersonalContextManager.mintToken();
-        final Token tokenB = mPersonalContextManager.mintToken();
+    public void testContextInsightParcelUnparcel() throws GeneralSecurityException {
         final int inputValue = 1234;
         final String dataKey = "test-key";
         final BundleHint hint = new BundleHint.Builder().build();
@@ -98,14 +94,10 @@ public class ContextInsightTest {
         final BundleInsight insight =
                 new BundleInsight.Builder()
                         .addOriginHint(signedHint)
-                        .addToken(tokenA)
-                        .addToken(tokenB)
                         .build();
-        ContextInsight outputInsight = bundleUnbundle(insight);
+        BundleInsight outputInsight = ContextInsightTestUtils.assertParcelUnparcel(insight);
 
-        assertThat(outputInsight).isInstanceOf(BundleInsight.class);
         assertThat(insight.getInsightId()).isEqualTo(outputInsight.getInsightId());
-        assertThat(insight.getTokens()).containsExactly(tokenA, tokenB);
         assertThat(insight.getCreationTime()).isGreaterThan(Instant.ofEpochMilli(0));
         assertThat(insight.getCreationTime().toEpochMilli())
                 .isEqualTo(outputInsight.getCreationTime().toEpochMilli());
@@ -124,7 +116,7 @@ public class ContextInsightTest {
                 "android.service.personalcontext.insight.BundleInsight#getDataBundle",
             })
     @Test
-    public void testBundleInsightBundleUnbundle() {
+    public void testBundleInsightParcelUnparcel() {
         final int inputValue = 1234;
         final String dataKey = "test-key";
         final Bundle data = new Bundle();
@@ -135,15 +127,9 @@ public class ContextInsightTest {
                         .setDataBundle(data)
                         .build();
 
-        ContextInsight outputInsight = bundleUnbundle(insight);
-        assertThat(outputInsight).isInstanceOf(BundleInsight.class);
+        BundleInsight outputInsight = ContextInsightTestUtils.assertParcelUnparcel(insight);
         final int outputValue = ((BundleInsight) outputInsight).getDataBundle().getInt(dataKey);
 
         assertThat(outputValue).isEqualTo(inputValue);
-    }
-
-    /** Bundles then unbundles the given {@link ContextInsight}. */
-    public ContextInsight bundleUnbundle(ContextInsight insight) {
-        return ContextInsight.createInsightFromBundle(insight.toBundle());
     }
 }

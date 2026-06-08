@@ -34,6 +34,7 @@ import android.service.personalcontext.insight.InsightDisplayDetails;
 import androidx.test.InstrumentationRegistry;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.ApiTest;
 
 import org.junit.Rule;
@@ -68,77 +69,84 @@ public class InsightCollectionTest {
                 "android.service.personalcontext.insight.InsightCollection#hashCode",
             })
     @Test
-    public void testInsightCollection_bundleUnbundle_sameInsightType() {
-        final InsightActionDetails actionDetails1 =
-                new InsightActionDetails.Builder()
-                        .setPendingIntent(createFakePendingIntent())
-                        .build();
-        final InsightDisplayDetails displayDetails1 =
-                new InsightDisplayDetails.Builder("title1")
-                        .setContentDescription("content description 1")
-                        .build();
-        final ActionableInsight actionableInsight1 =
-                new ActionableInsight.Builder(actionDetails1, displayDetails1).build();
+    public void testInsightCollection_parcelUnparcel_sameInsightType() {
+        try (var p =
+                TestApis.permissions()
+                        .withPermission("android.permission.GET_INTENT_SENDER_INTENT")) {
 
-        final InsightActionDetails actionDetails2 =
-                new InsightActionDetails.Builder()
-                        .setPendingIntent(createFakePendingIntent())
-                        .build();
-        final InsightDisplayDetails displayDetails2 =
-                new InsightDisplayDetails.Builder("title2")
-                        .setContentDescription("content description 2")
-                        .build();
-        final ActionableInsight actionableInsight2 =
-                new ActionableInsight.Builder(actionDetails2, displayDetails2).build();
+            final InsightActionDetails actionDetails1 =
+                    new InsightActionDetails.Builder()
+                            .setPendingIntent(createFakePendingIntent())
+                            .build();
+            final InsightDisplayDetails displayDetails1 =
+                    new InsightDisplayDetails.Builder("title1")
+                            .setContentDescription("content description 1")
+                            .build();
+            final ActionableInsight actionableInsight1 =
+                    new ActionableInsight.Builder(actionDetails1, displayDetails1).build();
 
-        final InsightCollection originalInsight =
-                new InsightCollection.Builder()
-                        .addInsight(actionableInsight1)
-                        .addInsight(actionableInsight2)
-                        .build();
+            final InsightActionDetails actionDetails2 =
+                    new InsightActionDetails.Builder()
+                            .setPendingIntent(createFakePendingIntent())
+                            .build();
+            final InsightDisplayDetails displayDetails2 =
+                    new InsightDisplayDetails.Builder("title2")
+                            .setContentDescription("content description 2")
+                            .build();
+            final ActionableInsight actionableInsight2 =
+                    new ActionableInsight.Builder(actionDetails2, displayDetails2).build();
 
-        final ContextInsight outputInsight = bundleUnbundle(originalInsight);
+            final InsightCollection originalInsight =
+                    new InsightCollection.Builder()
+                            .addInsight(actionableInsight1)
+                            .addInsight(actionableInsight2)
+                            .build();
 
-        assertThat(outputInsight).isInstanceOf(InsightCollection.class);
-        final InsightCollection outputCollection = (InsightCollection) outputInsight;
+            final InsightCollection outputCollection =
+                    ContextInsightTestUtils.assertParcelUnparcel(originalInsight);
 
-        assertThat(outputCollection.getInsights())
-                .containsExactly(actionableInsight1, actionableInsight2)
-                .inOrder();
-        assertThat(outputCollection).isEqualTo(originalInsight);
-        assertThat(outputCollection.hashCode()).isEqualTo(originalInsight.hashCode());
+            assertThat(outputCollection.getInsights())
+                    .containsExactly(actionableInsight1, actionableInsight2)
+                    .inOrder();
+            assertThat(outputCollection).isEqualTo(originalInsight);
+            assertThat(outputCollection.hashCode()).isEqualTo(originalInsight.hashCode());
+        }
     }
 
     @Test
-    public void testInsightCollection_bundleUnbundle_differentInsightTypes() {
-        final InsightActionDetails actionDetails =
-                new InsightActionDetails.Builder()
-                        .setPendingIntent(createFakePendingIntent())
-                        .build();
-        final InsightDisplayDetails displayDetails =
-                new InsightDisplayDetails.Builder("title")
-                        .setContentDescription("content description")
-                        .build();
+    public void testInsightCollection_parcelUnparcel_differentInsightTypes() {
+        try (var p =
+                TestApis.permissions()
+                        .withPermission("android.permission.GET_INTENT_SENDER_INTENT")) {
 
-        final ActionableInsight actionableInsight =
-                new ActionableInsight.Builder(actionDetails, displayDetails).build();
-        final DisplayInsight displayInsight = new DisplayInsight.Builder(displayDetails).build();
+            final InsightActionDetails actionDetails =
+                    new InsightActionDetails.Builder()
+                            .setPendingIntent(createFakePendingIntent())
+                            .build();
+            final InsightDisplayDetails displayDetails =
+                    new InsightDisplayDetails.Builder("title")
+                            .setContentDescription("content description")
+                            .build();
 
-        final InsightCollection originalInsight =
-                new InsightCollection.Builder()
-                        .addInsight(actionableInsight)
-                        .addInsight(displayInsight)
-                        .build();
+            final ActionableInsight actionableInsight =
+                    new ActionableInsight.Builder(actionDetails, displayDetails).build();
+            final DisplayInsight displayInsight =
+                    new DisplayInsight.Builder(displayDetails).build();
 
-        final ContextInsight outputInsight = bundleUnbundle(originalInsight);
+            final InsightCollection originalInsight =
+                    new InsightCollection.Builder()
+                            .addInsight(actionableInsight)
+                            .addInsight(displayInsight)
+                            .build();
 
-        assertThat(outputInsight).isInstanceOf(InsightCollection.class);
-        final InsightCollection outputCollection = (InsightCollection) outputInsight;
+            final InsightCollection outputCollection =
+                    ContextInsightTestUtils.assertParcelUnparcel(originalInsight);
 
-        assertThat(outputCollection.getInsights())
-                .containsExactly(actionableInsight, displayInsight)
-                .inOrder();
-        assertThat(outputCollection).isEqualTo(originalInsight);
+            assertThat(outputCollection.getInsights())
+                    .containsExactly(actionableInsight, displayInsight)
+                    .inOrder();
+            assertThat(outputCollection).isEqualTo(originalInsight);
+        }
     }
 
     @Test
@@ -166,10 +174,5 @@ public class InsightCollectionTest {
         }
 
         assertThat(insightsFromIterator).containsExactly(actionableInsight, displayInsight);
-    }
-
-    /** Bundles then unbundles the given {@link ContextInsight}. */
-    private ContextInsight bundleUnbundle(ContextInsight insight) {
-        return ContextInsight.createInsightFromBundle(insight.toBundle());
     }
 }

@@ -19,9 +19,12 @@ package android.personalcontext.cts.testapp;
 import android.os.Bundle;
 import android.os.ParcelUuid;
 import android.service.personalcontext.RenderToken;
+import android.service.personalcontext.hint.ContextHintWrapper;
 import android.service.personalcontext.hint.HintFilter;
 import android.service.personalcontext.hint.PublishedContextHintWrapper;
+import android.service.personalcontext.insight.ContextInsightWrapper;
 import android.service.personalcontext.insight.InsightFilter;
+import android.service.personalcontext.insight.PublishedContextInsightWrapper;
 import android.service.personalcontext.insight.interaction.InsightEvent;
 
 /** Callback for ITestAppController. */
@@ -32,16 +35,17 @@ interface ITestAppComponentListener {
     // Refiner callbacks.
     void onRefinerConnected();
     HintFilter onRefinerInitializeFilter();
-    List<Bundle> onRefinerRefine(in List<Bundle> hints);
+    List<ContextHintWrapper> onRefinerRefine(in List<ContextHintWrapper> hints);
 
     // Understander callbacks.
     void onUnderstanderConnected();
     HintFilter onUnderstanderInitializeFilter();
-    List<Bundle> onUnderstanderUnderstand(in List<PublishedContextHintWrapper> hints);
+    List<ContextInsightWrapper> onUnderstanderUnderstand(
+        in List<PublishedContextHintWrapper> hints);
     void onUnderstanderEvent(String packageName, in InsightEvent event);
 
     // Renderer callbacks.
     void onRendererConnected(in RenderToken renderToken);
     InsightFilter onRendererInitializeFilter();
-    void onRendererRender(in Bundle insight, in RenderToken renderToken);
+    void onRendererRender(in PublishedContextInsightWrapper insight, in RenderToken renderToken);
 }

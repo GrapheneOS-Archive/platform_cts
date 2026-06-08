@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package android.service.personalcontext.cts;
+package android.service.personalcontext.cts.hint;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -22,7 +22,6 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.service.personalcontext.Flags;
-import android.service.personalcontext.hint.ContextHint;
 import android.service.personalcontext.hint.TextClassificationHint;
 import android.view.textclassifier.TextClassification;
 
@@ -57,21 +56,10 @@ public class TextClassificationHintTest {
                                 inputSessionId)
                         .build();
 
-        final ContextHint outputHint = bundleUnbundle(hint);
-        assertThat(outputHint).isInstanceOf(TextClassificationHint.class);
-        assertThat(outputHint).isEqualTo(hint);
-        String outputValue =
-                ((TextClassificationHint) outputHint)
-                        .getTextClassificationRequest()
-                        .getText()
-                        .toString();
+        final TextClassificationHint outputHint = ContextHintTestUtils.assertParcelUnparcel(hint);
+        String outputValue = outputHint.getTextClassificationRequest().getText().toString();
         assertThat(outputValue).isEqualTo(inputValue);
-        String outputSessionId = ((TextClassificationHint) outputHint).getSessionId();
+        String outputSessionId = outputHint.getSessionId();
         assertThat(outputSessionId).isEqualTo(inputSessionId);
-    }
-
-    /** Bundles then unbundles the given {@link ContextHint}. */
-    private ContextHint bundleUnbundle(ContextHint hint) {
-        return ContextHint.createHintFromBundle(hint.toBundle());
     }
 }

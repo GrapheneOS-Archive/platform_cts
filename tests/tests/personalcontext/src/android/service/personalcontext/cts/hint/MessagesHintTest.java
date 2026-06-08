@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package android.service.personalcontext.cts;
+package android.service.personalcontext.cts.hint;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -25,7 +25,6 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.service.personalcontext.Flags;
 import android.service.personalcontext.hint.ChatMessageData;
-import android.service.personalcontext.hint.ContextHint;
 import android.service.personalcontext.hint.MessagesHint;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -76,18 +75,15 @@ public class MessagesHintTest {
                 "android.service.personalcontext.hint.MessagesHint#toString",
             })
     @Test
-    public void testMessagesHint_bundleUnbundle() {
+    public void testMessagesHint_parcelUnparcel() {
         final MessagesHint hint =
                 new MessagesHint.Builder(PACKAGE_NAME)
                         .setChatMessages(List.of(CHAT_MESSAGE_DATA, CHAT_MESSAGE_DATA_2))
                         .build();
         assertThat(hint.getHintId()).isNotNull();
 
-        final ContextHint outputHint = bundleUnbundle(hint);
-        assertThat(outputHint).isInstanceOf(MessagesHint.class);
-        assertThat(outputHint.getHintId()).isEqualTo(hint.getHintId());
+        final MessagesHint outputMessagesHint = ContextHintTestUtils.assertParcelUnparcel(hint);
 
-        final MessagesHint outputMessagesHint = (MessagesHint) outputHint;
         assertThat(outputMessagesHint).isEqualTo(hint);
         assertThat(outputMessagesHint.hashCode()).isEqualTo(hint.hashCode());
         assertThat(outputMessagesHint.toString()).isEqualTo(hint.toString());
@@ -111,10 +107,5 @@ public class MessagesHintTest {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> new MessagesHint.Builder(PACKAGE_NAME).setChatMessages(List.of()).build());
-    }
-
-    /** Bundles then unbundles the given {@link ContextHint}. */
-    public ContextHint bundleUnbundle(ContextHint hint) {
-        return ContextHint.createHintFromBundle(hint.toBundle());
     }
 }

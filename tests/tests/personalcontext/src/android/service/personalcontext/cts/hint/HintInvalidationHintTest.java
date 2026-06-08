@@ -23,7 +23,6 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.service.personalcontext.Flags;
 import android.service.personalcontext.hint.BundleHint;
-import android.service.personalcontext.hint.ContextHint;
 import android.service.personalcontext.hint.HintInvalidationHint;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -50,14 +49,9 @@ public class HintInvalidationHintTest {
     public void testHintInvalidationHintId() {
         final BundleHint hint = new BundleHint.Builder().build();
         final HintInvalidationHint invalidationHint =
-                (HintInvalidationHint)
-                        bundleUnbundle(new HintInvalidationHint.Builder(hint).build());
+                ContextHintTestUtils.assertParcelUnparcel(
+                        new HintInvalidationHint.Builder(hint).build());
 
         assertThat(invalidationHint.getInvalidatedHintId()).isEqualTo(hint.getHintId());
-    }
-
-    /** Bundles then unbundles the given {@link ContextHint}. */
-    public ContextHint bundleUnbundle(ContextHint hint) {
-        return ContextHint.createHintFromBundle(hint.toBundle());
     }
 }

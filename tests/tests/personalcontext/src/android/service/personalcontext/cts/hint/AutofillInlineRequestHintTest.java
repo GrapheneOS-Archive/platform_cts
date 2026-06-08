@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package android.service.personalcontext.cts;
+package android.service.personalcontext.cts.hint;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -28,9 +28,8 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.service.autofill.FillEventHistory;
 import android.service.personalcontext.Flags;
 import android.service.personalcontext.PersonalContextManager;
-import android.service.personalcontext.Token;
+import android.service.personalcontext.cts.Util;
 import android.service.personalcontext.hint.AutofillInlineRequestHint;
-import android.service.personalcontext.hint.ContextHint;
 import android.util.Size;
 import android.view.autofill.AutofillId;
 import android.view.autofill.AutofillValue;
@@ -66,15 +65,12 @@ public class AutofillInlineRequestHintTest {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
-    private Token mToken;
-
     @Before
     public void setUp() throws RemoteException {
         PersonalContextManager personalContextManager =
                 InstrumentationRegistry.getInstrumentation()
                         .getContext()
                         .getSystemService(PersonalContextManager.class);
-        mToken = personalContextManager.mintToken();
     }
 
     @ApiTest(
@@ -118,7 +114,7 @@ public class AutofillInlineRequestHintTest {
                 "android.service.personalcontext.hint.AutofillInlineRequestHint#hashCode",
             })
     @Test
-    public void testAutofillInlineRequestHint_bundleUnbundle() throws RemoteException {
+    public void testAutofillInlineRequestHint_parcelUnparcel() throws RemoteException {
         final int sessionId = 6;
         final int taskId = 7;
         final Instant requestTimestamp = Instant.ofEpochSecond(500);
@@ -141,14 +137,12 @@ public class AutofillInlineRequestHintTest {
                                 autofillValue,
                                 inlineSuggestionsRequest,
                                 new Binder())
-                        .addToken(mToken)
                         .setFillEventHistory(fillEventHistory)
                         .build();
 
-        final ContextHint outputHint = bundleUnbundle(hint);
-        assertThat(outputHint).isInstanceOf(AutofillInlineRequestHint.class);
+        final AutofillInlineRequestHint outputAutofillHint =
+                ContextHintTestUtils.assertParcelUnparcel(hint);
 
-        final AutofillInlineRequestHint outputAutofillHint = (AutofillInlineRequestHint) outputHint;
         assertThat(outputAutofillHint.getSessionId()).isEqualTo(sessionId);
         assertThat(outputAutofillHint.getTaskId()).isEqualTo(taskId);
         assertThat(outputAutofillHint.getRequestTimestamp()).isEqualTo(requestTimestamp);
@@ -158,14 +152,8 @@ public class AutofillInlineRequestHintTest {
         assertThat(outputAutofillHint.getInlineSuggestionsRequest())
                 .isEqualTo(inlineSuggestionsRequest);
         assertThat(outputAutofillHint.getFillEventHistory()).isEqualTo(fillEventHistory);
-        assertThat(outputAutofillHint.getTokens()).containsExactly(mToken);
 
         assertThat(outputAutofillHint).isEqualTo(hint);
         assertThat(outputAutofillHint.hashCode()).isEqualTo(hint.hashCode());
-    }
-
-    /** Bundles then unbundles the given {@link ContextHint}. */
-    public ContextHint bundleUnbundle(ContextHint hint) {
-        return ContextHint.createHintFromBundle(hint.toBundle());
     }
 }

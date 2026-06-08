@@ -9232,9 +9232,6 @@
     <!-- CtsPermissionsHostTestCases -->
     <option name="compatibility:include-filter" value="CtsPermissionsHostTestCases android.appsecurity.cts.AccessSerialNumberTest#testGetSerialReturnsExpectedFormat"/>
     <!-- CtsPersonalContextTestCases -->
-    <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.AutofillInlineRequestHintTest#testAutofillInlineRequestHint_bundleUnbundle"/>
-    <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.ContentCaptureConversationHintTest#testConversationHint_enterEvent_bundleUnbundle"/>
-    <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.MessagesHintTest#testMessagesHint_builder"/>
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.PersonalContextManagerTest#testIsDisabled"/>
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.PersonalContextManagerTest#testIsEnabled"/>
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.PersonalContextManagerTest#testPersonalContextMode_setPersonalContextModeEnabled_succeeds"/>
@@ -9245,8 +9242,11 @@
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.embedded.InsightSurfaceClientTest#testClientBuilder"/>
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.embedded.InsightSurfaceClientUpdateTest#testCreateUpdate"/>
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.embedded.InsightSurfaceClientUpdateTest#testUpdateDefaults"/>
+    <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.hint.AutofillInlineRequestHintTest#testAutofillInlineRequestHint_bundleUnbundle"/>
+    <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.hint.ContentCaptureConversationHintTest#testConversationHint_enterEvent_bundleUnbundle"/>
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.hint.ContextHintTest#testContextHintBundleUnbundle"/>
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.hint.NotificationHintTest#testNotificationHintBundleUnbundle"/>
+    <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.hint.MessagesHintTest#testMessagesHint_builder"/>
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.hint.autofill.AutofillInlineRequestHintConsumerTest#test"/>
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.insight.ActionableInsightTest#testReturnHintReporter"/>
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.insight.ContextInsightTest#testBundleInsightBundleUnbundle"/>
