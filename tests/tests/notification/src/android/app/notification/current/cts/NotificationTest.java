@@ -1888,6 +1888,63 @@ public class NotificationTest {
         assertThat(n.hasPromotableCharacteristics()).isFalse();
     }
 
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_STATUS_BAR_AGENT_ICON)
+    public void testAgentInteractionFlagsBuilder() {
+        // Default
+        Notification notification = new Notification.Builder(mContext, "test").build();
+        assertThat(notification.getAgentInteractionFlags()).isEqualTo(0);
+
+        notification =
+                new Notification.Builder(mContext, "test")
+                        .setAgentInteractionFlags(
+                                Notification.FLAG_AGENT_TASK_INTERACTION_HIDE_STATUS_BAR_ICON)
+                        .build();
+        assertThat(notification.getAgentInteractionFlags())
+                .isEqualTo(Notification.FLAG_AGENT_TASK_INTERACTION_HIDE_STATUS_BAR_ICON);
+
+        notification =
+                new Notification.Builder(mContext, "test")
+                        .setAgentInteractionFlags(
+                                Notification.FLAG_AGENT_TASK_INTERACTION_HIDE_VISUAL_ALERTS)
+                        .build();
+        assertThat(notification.getAgentInteractionFlags())
+                .isEqualTo(Notification.FLAG_AGENT_TASK_INTERACTION_HIDE_VISUAL_ALERTS);
+
+        notification =
+                new Notification.Builder(mContext, "test")
+                        .setAgentInteractionFlags(
+                                Notification.FLAG_AGENT_TASK_INTERACTION_HIDE_STATUS_BAR_ICON
+                                        | Notification
+                                                .FLAG_AGENT_TASK_INTERACTION_HIDE_VISUAL_ALERTS)
+                        .build();
+        assertThat(notification.getAgentInteractionFlags())
+                .isEqualTo(
+                        Notification.FLAG_AGENT_TASK_INTERACTION_HIDE_STATUS_BAR_ICON
+                                | Notification.FLAG_AGENT_TASK_INTERACTION_HIDE_VISUAL_ALERTS);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_STATUS_BAR_AGENT_ICON)
+    public void testAgentInteractionFlagsParcel() {
+        Notification notification =
+                new Notification.Builder(mContext, "test")
+                        .setAgentInteractionFlags(
+                                Notification.FLAG_AGENT_TASK_INTERACTION_HIDE_STATUS_BAR_ICON
+                                        | Notification
+                                                .FLAG_AGENT_TASK_INTERACTION_HIDE_VISUAL_ALERTS)
+                        .build();
+
+        Parcel parcel = Parcel.obtain();
+        notification.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+
+        Notification parceled = Notification.CREATOR.createFromParcel(parcel);
+        assertThat(parceled.getAgentInteractionFlags())
+                .isEqualTo(notification.getAgentInteractionFlags());
+        parcel.recycle();
+    }
+
     private static void assertMessageEquals(
             Notification.MessagingStyle.Message expected,
             Notification.MessagingStyle.Message actual) {
