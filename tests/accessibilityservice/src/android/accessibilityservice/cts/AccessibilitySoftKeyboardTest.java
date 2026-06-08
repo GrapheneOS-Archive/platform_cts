@@ -18,6 +18,7 @@ import static android.accessibility.cts.common.InstrumentedAccessibilityService.
 import static android.accessibilityservice.AccessibilityService.SHOW_MODE_AUTO;
 import static android.accessibilityservice.AccessibilityService.SHOW_MODE_HIDDEN;
 import static android.accessibilityservice.AccessibilityService.SHOW_MODE_IGNORE_HARD_KEYBOARD;
+import static android.accessibilityservice.AccessibilityService.SoftKeyboardController.ENABLE_IME_FAIL_BY_ADMIN;
 import static android.accessibilityservice.AccessibilityService.SoftKeyboardController.ENABLE_IME_SUCCESS;
 
 import static org.junit.Assert.assertEquals;
@@ -53,6 +54,7 @@ import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.SystemUtil;
 
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -204,6 +206,13 @@ public class AccessibilitySoftKeyboardTest {
             // Enable the placeholder IME.
             int result = controller.setInputMethodEnabled(ImeId, true);
             enabledIMEs = getEnabledInputMethods();
+
+            // Skip test if test profile lacks the proper permissions.
+            // This normally shouldn't happen,
+            // but another test that can change policy could fail without resetting it.
+            Assume.assumeTrue(
+                    "IME change not permitted by device policy",
+                    result != ENABLE_IME_FAIL_BY_ADMIN);
 
             // The placeholder IME should be enabled;
             assertEquals(ENABLE_IME_SUCCESS, result);
