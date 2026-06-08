@@ -26,12 +26,18 @@ import android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest.Co
 import android.app.appfunctions.flags.Flags
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.CtsApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.DynamicSchemaHelperApp
+import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.LegacySchemaHelperApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.UpdatableHelperApp
+import android.app.appfunctions.testutils.AppFunctionUtils.TestAllowlistPackage
 import android.app.appfunctions.testutils.AppFunctionUtils.assertAppFunctionPackageMetadataEquals
 import android.app.appfunctions.testutils.AppFunctionUtils.assertFunctionEnabledState
 import android.app.appfunctions.testutils.AppFunctionUtils.getAllAppFunctionPackages
 import android.app.appfunctions.testutils.AppFunctionUtils.installExistingPackageAsUser
+import android.app.appfunctions.testutils.AppFunctionUtils.clearInteractionAllowlist
+import android.app.appfunctions.testutils.AppFunctionUtils.isAppFunctionEnabled
 import android.app.appfunctions.testutils.AppFunctionUtils.installPackage
+import android.app.appfunctions.testutils.AppFunctionUtils.runWithInteractionAllowlisted
+import android.app.appfunctions.testutils.AppFunctionUtils.setInteractionAllowlist
 import android.app.appfunctions.testutils.AppFunctionUtils.searchAppFunctions
 import android.app.appfunctions.testutils.AppFunctionUtils.setAppFunctionEnabled
 import android.app.appfunctions.testutils.AppFunctionUtils.setAppFunctionEnabledRemote
@@ -141,7 +147,12 @@ class ObserveAppFunctionsTest {
         Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM,
     )
     fun packageInstalled_withExecuteAndQueryAllPermissions_shouldSeeUpdate() = doBlocking {
-        assertPackageInstallationNotified()
+        runWithInteractionAllowlisted(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(UpdatableHelperApp.TEST_ALLOWLIST_PACKAGE),
+        ) {
+            assertPackageInstallationNotified()
+        }
     }
 
     @Test
@@ -157,7 +168,10 @@ class ObserveAppFunctionsTest {
     )
     @RequireRootInstrumentation("To remove EXECUTE_APP_FUNCTIONS which is granted in manifest")
     fun packageInstalled_withDiscoverAndQueryAllPermissions_shouldSeeUpdate() = doBlocking {
-        assertPackageInstallationNotified()
+        runWithInteractionAllowlisted(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(UpdatableHelperApp.TEST_ALLOWLIST_PACKAGE),
+        ) {assertPackageInstallationNotified()}
     }
 
     @Test
@@ -173,7 +187,12 @@ class ObserveAppFunctionsTest {
     )
     @RequireRootInstrumentation("To remove EXECUTE_APP_FUNCTIONS which is granted in manifest")
     fun packageInstalled_withExecuteSystemAndQueryAllPermissions_shouldSeeUpdate() = doBlocking {
-        assertPackageInstallationNotified()
+        runWithInteractionAllowlisted(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(UpdatableHelperApp.TEST_ALLOWLIST_PACKAGE),
+        ) {
+            assertPackageInstallationNotified()
+        }
     }
 
     @Test
@@ -464,24 +483,29 @@ class ObserveAppFunctionsTest {
         Manifest.permission.QUERY_ALL_PACKAGES,
     )
     fun changeEnabledState_withExecuteAndQueryAllPermission_shouldSeeAllUpdates() = doBlocking {
-        val observer = TestClientObserver()
-        var observation: AppFunctionObservation? = null
-        try {
-            observation = observeAppFunctions(observer)
+        runWithInteractionAllowlisted(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+        ) {
+            val observer = TestClientObserver()
+            var observation: AppFunctionObservation? = null
+            try {
+                observation = observeAppFunctions(observer)
 
-            assertChangedEnabledStateNotified(
-                observer,
-                CtsApp.FunctionNames.ADD,
-                AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
-            )
-            assertChangedEnabledStateNotified(
-                observer,
-                DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT,
-                AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
-            )
-        } finally {
-            observation?.cancel()
-            resetEnabledStates()
+                assertChangedEnabledStateNotified(
+                    observer,
+                    CtsApp.FunctionNames.ADD,
+                    AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
+                )
+                assertChangedEnabledStateNotified(
+                    observer,
+                    DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT,
+                    AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
+                )
+            } finally {
+                observation?.cancel()
+                resetEnabledStates()
+            }
         }
     }
 
@@ -572,6 +596,47 @@ class ObserveAppFunctionsTest {
         } finally {
             observation?.cancel()
             resetEnabledStates()
+        }
+    }
+
+    @Test
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
+    @IncludeRunOnSecondaryUser
+    @IncludeRunOnPrimaryUser
+    @EnsureHasNoDeviceOwner
+    @EnsureHasPermission(
+        Manifest.permission.EXECUTE_APP_FUNCTIONS,
+        Manifest.permission.QUERY_ALL_PACKAGES,
+    )
+    @EnsureDoesNotHavePermission(
+        Manifest.permission.DISCOVER_APP_FUNCTIONS,
+        Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM,
+    )
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ALLOWLIST_IN_GET_STATE_API)
+    fun changeEnabledState_notAllowlistedWithExecutePermission_shouldOnlySeeSelfUpdate() = doBlocking {
+        runWithInteractionAllowlisted(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(TestAllowlistPackage("some.other.package", CtsApp.CERTIFICATE)),
+        ) {
+            val observer = TestClientObserver()
+            var observation: AppFunctionObservation? = null
+            try {
+                observation = observeAppFunctions(observer)
+
+                assertChangedEnabledStateNotified(
+                    observer,
+                    CtsApp.FunctionNames.ADD,
+                    AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
+                )
+                assertChangedEnabledStateNotNotified(
+                    observer,
+                    DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT,
+                    AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
+                )
+            } finally {
+                observation?.cancel()
+                resetEnabledStates()
+            }
         }
     }
 
@@ -974,42 +1039,47 @@ class ObserveAppFunctionsTest {
         Manifest.permission.QUERY_ALL_PACKAGES,
     )
     fun onPackageDataCleared_initialRuntimeStateDefault_doesNotNotify() = doBlocking {
-        val observer = TestClientObserver()
-        var observation: AppFunctionObservation? = null
-        val targetPackage = DynamicSchemaHelperApp.PACKAGE_NAME
-        val functionEnabledByDefault = DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT
+        runWithInteractionAllowlisted(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+        ) {
+            val observer = TestClientObserver()
+            var observation: AppFunctionObservation? = null
+            val targetPackage = DynamicSchemaHelperApp.PACKAGE_NAME
+            val functionEnabledByDefault = DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT
 
-        try {
-            setAppFunctionEnabledRemote(
-                targetPackage,
-                functionEnabledByDefault.functionIdentifier,
-                AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
-            )
-
-            observation = observeAppFunctions(observer)
-            assertThat(observer.updatedFunctionStatesHistory).isEmpty()
-
-            ShellCommand.builder(
-                    "pm clear --user ${TestApis.users().current().id()} $targetPackage"
+            try {
+                setAppFunctionEnabledRemote(
+                    targetPackage,
+                    functionEnabledByDefault.functionIdentifier,
+                    AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
                 )
-                .execute()
 
-            // Trigger an unrelated notification wait for it to be dispatched, to ensure preceding
-            // notifications, if any, have already been dispatched.
-            val sentinelFunction = CtsApp.FunctionNames.ADD
-            manager.setAppFunctionEnabled(
-                sentinelFunction.functionIdentifier,
-                AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
-            )
-            retryAssert {
-                assertThat(observer.updatedFunctionStatesHistory.flatten())
-                    .contains(sentinelFunction)
-                assertThat(observer.updatedFunctionStatesHistory.flatten())
-                    .doesNotContain(functionEnabledByDefault)
+                observation = observeAppFunctions(observer)
+                assertThat(observer.updatedFunctionStatesHistory).isEmpty()
+
+                ShellCommand.builder(
+                        "pm clear --user ${TestApis.users().current().id()} $targetPackage"
+                    )
+                    .execute()
+
+                // Trigger an unrelated notification wait for it to be dispatched, to ensure preceding
+                // notifications, if any, have already been dispatched.
+                val sentinelFunction = CtsApp.FunctionNames.ADD
+                manager.setAppFunctionEnabled(
+                    sentinelFunction.functionIdentifier,
+                    AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
+                )
+                retryAssert {
+                    assertThat(observer.updatedFunctionStatesHistory.flatten())
+                        .contains(sentinelFunction)
+                    assertThat(observer.updatedFunctionStatesHistory.flatten())
+                        .doesNotContain(functionEnabledByDefault)
+                }
+            } finally {
+                observation?.cancel()
+                resetEnabledStates()
             }
-        } finally {
-            observation?.cancel()
-            resetEnabledStates()
         }
     }
 

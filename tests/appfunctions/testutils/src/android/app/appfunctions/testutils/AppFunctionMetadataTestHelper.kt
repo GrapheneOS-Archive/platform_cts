@@ -450,6 +450,8 @@ class AppFunctionMetadataTestHelper {
 
     object UpdatableHelperApp {
         const val PACKAGE_NAME: String = "com.android.cts.appsearch.indexertestapp.a"
+        const val CERTIFICATE = "a90b80bd307b71bb4029674c5c4fe18066994e352eac933b7b68266210cafb53"
+        val TEST_ALLOWLIST_PACKAGE = TestAllowlistPackage(PACKAGE_NAME, CERTIFICATE)
 
         object FunctionNames {
             val PRINT_1 = AppFunctionName(PACKAGE_NAME, "com.example.utils#print1")
