@@ -23,7 +23,6 @@ import android.database.Cursor;
 import android.provider.ContactsContract;
 import android.provider.ContactsContract.CommonDataKinds.StructuredName;
 import android.provider.ContactsContract.ProviderStatus;
-import android.provider.ContactsContract.RawContacts;
 import android.provider.cts.contacts.ContactsContract_TestDataBuilder.TestRawContact;
 import android.test.AndroidTestCase;
 
@@ -56,8 +55,6 @@ public class ContactsContract_ProviderStatus extends AndroidTestCase {
     public void testProviderStatus_addedContacts() throws Exception {
         // Setup: add a contact to CP2.
         TestRawContact rawContact1 = mBuilder.newRawContact()
-                .with(RawContacts.ACCOUNT_TYPE, "test_account")
-                .with(RawContacts.ACCOUNT_NAME, "test_name")
                 .insert();
         rawContact1.newDataRow(StructuredName.CONTENT_ITEM_TYPE)
                 .with(StructuredName.GIVEN_NAME, "first1")
