@@ -32,6 +32,8 @@ import android.hardware.biometrics.SensorProperties
 import android.os.OutcomeReceiver
 import android.platform.test.annotations.Presubmit
 import android.platform.test.annotations.RequiresFlagsEnabled
+import android.platform.test.flag.junit.CheckFlagsRule
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.provider.Settings
 import android.security.Flags
 import android.security.Flags.secureLockDevice
@@ -113,6 +115,9 @@ class AuthenticationPolicyManagerTest {
 
         @JvmField @ClassRule @Rule val deviceState: DeviceState = DeviceState()
     }
+
+    @get:Rule
+    val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     @Before
     fun setUp() {
