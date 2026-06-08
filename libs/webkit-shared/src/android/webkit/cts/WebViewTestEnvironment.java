@@ -400,14 +400,6 @@ public final class WebViewTestEnvironment {
                                 });
                     }
 
-                    public String getAppCacheUrl() {
-                        return ExceptionWrapper.wrap(
-                                () -> {
-                                    assertNotNull("The WebServer needs to be started", mWebServer);
-                                    return mWebServer.getAppCacheUrl();
-                                });
-                    }
-
                     public int getRequestCount() {
                         return ExceptionWrapper.wrap(
                                 () -> {
