@@ -100,6 +100,7 @@ public final class CompatChangesValidConfigTest extends CompatChangeGatingTestCa
                     "OVERRIDE_ANY_ORIENTATION",
                     "OVERRIDE_ANY_ORIENTATION_TO_USER",
                     "OVERRIDE_AUTO_RESTART_ON_DISPLAY_MOVE",
+                    "OVERRIDE_CAMERA_ALLOW_LANDSCAPE_TO_PORTRAIT_OPT_IN_ONLY",
                     "OVERRIDE_CAMERA_COMPAT_DISABLE_FORCE_ROTATION",
                     "OVERRIDE_CAMERA_COMPAT_DISABLE_REFRESH",
                     "OVERRIDE_CAMERA_COMPAT_DISABLE_SIMULATE_REQUESTED_ORIENTATION",
