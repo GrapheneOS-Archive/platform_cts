@@ -16,10 +16,17 @@
 
 package com.android.cts.pcc.egresstests.shared;
 
+import java.util.Arrays;
+
 /** Shared constants between CTS egress tests and helper app. */
 public final class EgressTestConstants {
     private EgressTestConstants() {}
 
     public static final String DELAY_QUERY_STRING = "delay_12000";
     public static final int WATCHDOG_DELAY_MS = 12000;
+    private static final byte[] TEST_METADATA = new byte[] {0x01, 0x02, 0x03, 0x04};
+
+    public static byte[] getTestMetadata() {
+        return Arrays.copyOf(TEST_METADATA, TEST_METADATA.length);
+    }
 }
