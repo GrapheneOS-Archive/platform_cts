@@ -123,13 +123,6 @@ public final class SharedSdkWebServer {
         });
     }
 
-    /** Returns the url to the app cache. */
-    public String getAppCacheUrl() {
-        return ExceptionWrapper.unwrap(() -> {
-            return mWebServer.getAppCacheUrl();
-        });
-    }
-
     /** Returns how many requests have been made. */
     public int getRequestCount() {
         return ExceptionWrapper.unwrap(() -> {
