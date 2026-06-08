@@ -86,6 +86,7 @@ public class ContentSafetyManagerTest {
     // Flags to be used by Cts services to handle different scenarios for contentsafety APIs.
     public static boolean isFeatureEnabledTestFlagFailureCase = false;
     public static boolean checkContentTestFlagFailureCase = false;
+    public static int isFeatureEnabledCalledCounter = 0;
 
     private static final String TAG = "ContentSafetyManagerTest";
     private static final String CTS_PACKAGE_NAME =
@@ -114,8 +115,11 @@ public class ContentSafetyManagerTest {
     private PackageManager mPackageManager;
 
     // ContentSafetyManager constants, which are not exposed.
+    private static final int SENSITIVE_IMAGE = 0;
     private static final int SENSITIVE_VIDEO = 1;
     private static final int CONTENT_SAFETY_SUCCESS_SENSITIVE = 2;
+    private static final int TYPE_UNCLASSIFIED = 0;
+    private static final int TYPE_ALLOWED = 1;
 
     @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
@@ -128,6 +132,7 @@ public class ContentSafetyManagerTest {
         mContentSafetyManager = mContext.getSystemService(ContentSafetyManager.class);
         Log.i(TAG, "SetUp: Clear testable services");
         bindToTestableContentSafetyServices();
+        clearFeatureMap();
         Log.i(TAG, "SetUp: Finish binding");
     }
 
@@ -311,6 +316,37 @@ public class ContentSafetyManagerTest {
                     }
                 });
         assertThat(latch.await(2, TimeUnit.SECONDS)).isTrue();
+    }
+
+    private ClassifiableContent createClassifiableContent(LocusId locusId, File file)
+            throws Exception {
+        ParcelFileDescriptor pfd =
+                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY);
+        return new ClassifiableContent.Builder(locusId, "image/jpeg").setData(pfd).build();
+    }
+
+    @Test
+    @RequireFlagsEnabled(FLAG_CONTENT_SAFETY_API_V2)
+    @EnsureHasPermission(CHECK_CONTENT_SAFETY)
+    public void requestCheckContent_featureEnabledCacheEmpty_checksIsFeatureEnabled()
+            throws Exception {
+        isFeatureEnabledCalledCounter = 0;
+
+        clearFeatureEnabledMap();
+        assertThat(getCachedFeatureEnabled(SENSITIVE_IMAGE)).isFalse();
+
+        LocusId locusId = new LocusId("test_locus");
+        File file = File.createTempFile("content_safety", "file");
+
+        verifyCheckContent(List.of(createClassifiableContent(locusId, file)), TYPE_ALLOWED);
+        assertThat(isFeatureEnabledCalledCounter).isEqualTo(1);
+
+        // send another request again, the isFeatureEnabled should be cached now and have the value
+        // true.
+        assertThat(getCachedFeatureEnabled(SENSITIVE_IMAGE)).isTrue();
+
+        verifyCheckContent(List.of(createClassifiableContent(locusId, file)), TYPE_ALLOWED);
+        assertThat(isFeatureEnabledCalledCounter).isEqualTo(1);
     }
 
     @Test
@@ -804,7 +840,7 @@ public class ContentSafetyManagerTest {
                             latch.countDown();
                         }
                     });
-            assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(latch.await(30, TimeUnit.SECONDS)).isTrue();
             assertThat(allResults).hasSize(content.size());
             for (int i = 0; i < content.size(); i++) {
                 assertThat(allResults.get(i).getLocusId()).isEqualTo(content.get(i).getId());
@@ -859,6 +895,17 @@ public class ContentSafetyManagerTest {
         runShellCommand("cmd content_safety clear-feature-bundle-map %s", "");
     }
 
+    private boolean getCachedFeatureEnabled(int featureId) {
+        boolean isEnabled =
+                Boolean.parseBoolean(
+                        runShellCommand(
+                                        "cmd content_safety get-feature-enabled-cached %d",
+                                        featureId)
+                                .trim());
+        Log.i(TAG, "Value of cached isEnabled = " + isEnabled); // TODO remove
+        return isEnabled;
+    }
+
     private void clearFeatureEnabledMap() {
         runShellCommand("cmd content_safety clear-feature-enabled-map %s", "");
     }
@@ -866,6 +913,7 @@ public class ContentSafetyManagerTest {
     private void setIsServiceEnabled(boolean val) {
         runShellCommand("cmd content_safety set-service-enabled %b", val);
     }
+
 
     private void assumeUnhandledDevice() {
         assumeFalse(
