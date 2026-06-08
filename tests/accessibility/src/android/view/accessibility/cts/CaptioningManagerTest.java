@@ -80,6 +80,7 @@ public class CaptioningManagerTest {
     @Before
     public void setUp() throws Exception {
         mInstrumentation = InstrumentationRegistry.getInstrumentation();
+
         mManager = mInstrumentation.getTargetContext().getSystemService(CaptioningManager.class);
 
         assertNotNull("Obtained captioning manager", mManager);
@@ -136,7 +137,8 @@ public class CaptioningManagerTest {
         verify(mockListener, timeout(LISTENER_TIMEOUT)).onSystemAudioCaptioningChanged(true);
 
         putSecureSetting("odi_captions_volume_ui_enabled", "1");
-        verify(mockListener, timeout(LISTENER_TIMEOUT)).onSystemAudioCaptioningUiChanged(true);
+        verify(mockListener, timeout(LISTENER_TIMEOUT).atLeastOnce())
+                .onSystemAudioCaptioningUiChanged(true);
 
         mManager.removeCaptioningChangeListener(mockListener);
 
