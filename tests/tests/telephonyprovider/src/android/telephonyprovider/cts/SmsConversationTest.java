@@ -58,6 +58,7 @@ public class SmsConversationTest {
 
     private static final String TEST_ADDRESS = "+19998880001";
     private static final String TEST_SMS_BODY = "TEST_SMS_BODY";
+    private static final String TEST_SMS_BODY_RESTRICTED = "TEST_SMS_BODY_RESTRICTED";
     private Context mContext;
     private ContentResolver mContentResolver;
 
@@ -133,6 +134,49 @@ public class SmsConversationTest {
                     /* cancellationSignal= */ null);
 
         assertThat(unrestrictedMessagesCursor.getCount()).isEqualTo(2);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void testQueryConversation_usingSmsConversationIdPath_returnsRestrictedMessages() {
+        saveToTelephony(TEST_SMS_BODY, TEST_ADDRESS, /* isRestricted= */ false);
+        saveToTelephony(TEST_SMS_BODY_RESTRICTED, TEST_ADDRESS, /* isRestricted= */ true);
+        saveToTelephony(TEST_SMS_BODY_RESTRICTED, TEST_ADDRESS, /* isRestricted= */ true);
+
+        Cursor conversationCursor = mContentResolver.query(
+                Uri.parse("content://mms-sms/threadID?recipient=" + TEST_ADDRESS),
+                    null, null, null);
+        conversationCursor.moveToFirst();
+        int threadId = conversationCursor.getInt(conversationCursor.getColumnIndex(Threads._ID));
+        Uri queryConversationIdUri = Uri.parse("content://sms/conversations/" + threadId);
+        Cursor defaultSmsAppCursor = mContentResolver
+                .query(queryConversationIdUri,
+                        /* projection= */ null,
+                        /* selection= */ null,
+                        /* selectionArgs= */ null,
+                        /* sortOrder= */ null,
+                        /* cancellationSignal= */ null);
+        assertThat(defaultSmsAppCursor.getCount()).isEqualTo(3);
+
+        try {
+            stopBeingDefaultSmsApp();
+
+            Cursor nonDefaultSmsAppCursor = mContentResolver
+                    .query(
+                        queryConversationIdUri,
+                        /* projection= */ null,
+                        /* selection= */ null,
+                        /* selectionArgs= */ null,
+                        /* sortOrder= */ null,
+                        /* cancellationSignal= */ null);
+            assertThat(nonDefaultSmsAppCursor.getCount()).isEqualTo(1);
+            nonDefaultSmsAppCursor.moveToFirst();
+            assertThat(nonDefaultSmsAppCursor.getString(
+                            nonDefaultSmsAppCursor.getColumnIndex(Telephony.Sms.BODY)))
+                    .isEqualTo(TEST_SMS_BODY);
+        } finally {
+            ensureDefaultSmsApp();
+        }
     }
 
     /**
