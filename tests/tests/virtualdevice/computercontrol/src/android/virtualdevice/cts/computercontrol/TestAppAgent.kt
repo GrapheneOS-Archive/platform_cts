@@ -219,6 +219,18 @@ class TestAppAgent(
         session.handOverApplications()
     }
 
+    fun notifyBlocked() {
+        session.notifyBlocked()
+    }
+
+    fun notifySuspend() {
+        session.notifySuspend()
+    }
+
+    fun requestResume(): Boolean {
+        return session.requestResume()
+    }
+
     private fun executeInteraction(
         interaction: (
             CancellationSignal?,
