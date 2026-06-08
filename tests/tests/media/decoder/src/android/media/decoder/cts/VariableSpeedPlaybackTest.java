@@ -95,6 +95,7 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
     private static final String MIME_VIDEO_PREFIX = "video/";
     private static final String MIME_AUDIO_PREFIX = "audio/";
     private static final long EOS_TIMESTAMP_TUNNEL_MODE = Long.MAX_VALUE;
+    private static final float UNSUPPORTED_SPEED = 30.0f;
 
     static {
         System.loadLibrary("ctsmediadecodertest_jni");
@@ -350,6 +351,209 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
         testVariableSpeedPlayback(AVC_VIDEO_360P_25FPS, 2.00f, 25);
+    }
+
+    /**
+     * Test attempting to set an unsupported speed after a successful speed change for HEVC.
+     */
+    @Test
+    public void testUnsupportedSpeedAfterSuccessfulSpeedChangeHevc() throws Exception {
+        Assume.assumeTrue("First API level is not Android 14 or later.",
+                WAS_LAUNCHED_ON_U_OR_LATER);
+        testUnsupportedSpeedAfterSuccessfulSpeedChange(HEVC_VIDEO_720P_25FPS, 1.50f, 25);
+    }
+
+    /**
+     * Test attempting to set an unsupported speed after a successful speed change for AVC.
+     */
+    @Test
+    public void testUnsupportedSpeedAfterSuccessfulSpeedChangeAvc() throws Exception {
+        Assume.assumeTrue("First API level is not Android 14 or later.",
+                WAS_LAUNCHED_ON_U_OR_LATER);
+        testUnsupportedSpeedAfterSuccessfulSpeedChange(AVC_VIDEO_360P_25FPS, 1.50f, 25);
+    }
+
+    /**
+     * Test attempting to set an unsupported speed after a successful speed change for VP9.
+     */
+    @Test
+    public void testUnsupportedSpeedAfterSuccessfulSpeedChangeVp9() throws Exception {
+        Assume.assumeTrue("First API level is not Android 14 or later.",
+                WAS_LAUNCHED_ON_U_OR_LATER);
+        testUnsupportedSpeedAfterSuccessfulSpeedChange(VP9_VIDEO_360P_30FPS, 1.50f, 30);
+    }
+
+    private void testUnsupportedSpeedAfterSuccessfulSpeedChange(String fileName,
+            final float validSpeed, final int frameRatePerSecond) throws Exception {
+        Preconditions.assertTestFileExists(MEDIA_DIR_STRING + fileName);
+
+        MediaExtractor videoExtractor = null;
+        MediaCodec videoCodec = null;
+        MediaExtractor audioExtractor = null;
+        MediaCodec audioCodec = null;
+        AudioTrack audioTrack = null;
+        HandlerThread audioThread = null;
+
+        try {
+            // Generate the audio session id needed for tunnel mode playback
+            AudioManager audioManager = mContext.getSystemService(AudioManager.class);
+            int audioSessionId = audioManager.generateAudioSessionId();
+
+            // Create the video extractor
+            videoExtractor = createMediaExtractor(fileName);
+            // Choose the first track that has the prefix "video/" and select it
+            int videoTrackIndex = getFirstTrackWithMimePrefix(MIME_VIDEO_PREFIX, videoExtractor);
+            videoExtractor.selectTrack(videoTrackIndex);
+
+            // Create the video codec for tunneled play
+            MediaFormat videoFormat = videoExtractor.getTrackFormat(videoTrackIndex);
+            videoFormat.setFeatureEnabled(MediaCodecInfo.CodecCapabilities.FEATURE_TunneledPlayback,
+                    true);
+            MediaCodecList mcl = new MediaCodecList(MediaCodecList.ALL_CODECS);
+            String codecName = mcl.findDecoderForFormat(videoFormat);
+            Assume.assumeTrue("Codec is not supported on this device",
+                    codecName != null);
+            videoFormat.setInteger(MediaFormat.KEY_AUDIO_SESSION_ID, audioSessionId);
+            videoCodec = MediaCodec.createByCodecName(codecName);
+
+            // Create the audio extractor
+            audioExtractor = createMediaExtractor(fileName);
+            // Choose the first track that has the prefix "audio/" and select it
+            int audioTrackIndex = getFirstTrackWithMimePrefix(MIME_AUDIO_PREFIX, audioExtractor);
+            audioExtractor.selectTrack(audioTrackIndex);
+
+            // Create the audio codec
+            MediaFormat audioFormat = audioExtractor.getTrackFormat(audioTrackIndex);
+            String mime = audioFormat.getString(MediaFormat.KEY_MIME);
+            audioCodec = MediaCodec.createDecoderByType(mime);
+
+            // Audio track used by audio codec
+            audioTrack = createAudioTrack(audioFormat, audioSessionId);
+            List<Long> originalPresentationTimes = new ArrayList<>();
+
+            VideoCallback videoCallback = new VideoCallback(
+                videoExtractor, videoCodec, originalPresentationTimes);
+            videoCodec.setCallback(videoCallback);
+            videoCodec.configure(
+                videoFormat, getActivity().getSurfaceHolder().getSurface(), null,0);
+
+            audioThread = new HandlerThread("audioThread");
+            audioThread.start();
+            AudioCallback audioCallback = new AudioCallback(audioCodec, audioExtractor, audioTrack);
+            audioCodec.setCallback(audioCallback, new Handler(audioThread.getLooper()));
+            audioCodec.configure(audioFormat, null, null, 0);
+
+            List<Long> renderedPresentationTimes = new ArrayList<>();
+            List<Long> nanoPresentationTimes = new ArrayList<>();
+            CountDownLatch hasRenderedEos = new CountDownLatch(1);
+            videoCodec.setOnFrameRenderedListener(
+                    (codec, presentationTimeUs, nanoTime) -> {
+                        if (presentationTimeUs == EOS_TIMESTAMP_TUNNEL_MODE) {
+                            hasRenderedEos.countDown();
+                        } else {
+                            renderedPresentationTimes.add(presentationTimeUs);
+                            nanoPresentationTimes.add(nanoTime);
+                        }
+                    },
+                    new Handler(Looper.getMainLooper()));
+
+            videoCallback.setShouldProcessBuffers(false);
+            videoCodec.start();
+            audioCodec.start();
+            videoCallback.setShouldProcessBuffers(true);
+
+            audioTrack.setPlaybackParams(
+                new PlaybackParams().setSpeed(validSpeed)
+            );
+
+            boolean isLeanback = mContext.getPackageManager()
+                    .hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+            if (isLeanback) {
+                Bundle params = new Bundle();
+                params.putFloat(MediaFormat.KEY_OPERATING_RATE, validSpeed * frameRatePerSecond);
+                params.putInt(MediaFormat.KEY_PRIORITY, 0);
+                videoCodec.setParameters(params);
+            }
+
+            SystemClock.sleep(1000);
+
+            audioTrack.play();
+
+            // Wait for half a second to play under successful speed change
+            SystemClock.sleep(500);
+
+            // Attempt to set an unsupported speed (e.g., 30.0f)
+            // which should result in a failure (IllegalArgumentException)
+            final AudioTrack finalAudioTrack = audioTrack;
+            Assert.assertThrows(IllegalArgumentException.class, () -> {
+                finalAudioTrack.setPlaybackParams(new PlaybackParams().setSpeed(UNSUPPORTED_SPEED));
+            });
+
+            hasRenderedEos.await();
+
+            assertFalse(originalPresentationTimes.isEmpty());
+            assertFalse(renderedPresentationTimes.isEmpty());
+            assertFalse(nanoPresentationTimes.isEmpty());
+
+            Collections.sort(originalPresentationTimes);
+            Collections.sort(nanoPresentationTimes);
+
+            long originalDuration = originalPresentationTimes.getLast() -
+                                    originalPresentationTimes.getFirst();
+            long spedUpDuration = (nanoPresentationTimes.getLast() -
+                                nanoPresentationTimes.getFirst()) / 1000;
+
+            double maxSupportedFrameRate = videoCodec.getCodecInfo()
+                .getCapabilitiesForType(videoFormat.getString(MediaFormat.KEY_MIME))
+                .getVideoCapabilities()
+                .getSupportedFrameRatesFor(
+                        videoFormat.getInteger(MediaFormat.KEY_WIDTH),
+                        videoFormat.getInteger(MediaFormat.KEY_HEIGHT))
+                .getUpper();
+
+            boolean leanbackSupportsRequiredFrameRate = isLeanback
+                && (maxSupportedFrameRate >= frameRatePerSecond * validSpeed);
+
+            if (leanbackSupportsRequiredFrameRate || validSpeed <= 1.0) {
+                assertTrue(renderedPresentationTimes.size() >=
+                        (originalPresentationTimes.size() * 0.98));
+            } else {
+                assertTrue(renderedPresentationTimes.size() >=
+                        (originalPresentationTimes.size() / validSpeed) * 0.98);
+            }
+            assertEquals(validSpeed, (float) originalDuration / spedUpDuration, validSpeed * 0.1f);
+
+            videoCallback.setShouldProcessBuffers(false);
+            audioCallback.setShouldProcessBuffers(false);
+
+            audioTrack.flush();
+            videoCodec.flush();
+            audioCodec.flush();
+
+            videoCallback.clearBufferQueue();
+        } finally {
+            if (audioTrack != null) {
+                audioTrack.stop();
+                audioTrack.release();
+            }
+            if (videoCodec != null) {
+                videoCodec.stop();
+                videoCodec.release();
+            }
+            if (audioCodec != null) {
+                audioCodec.stop();
+                audioCodec.release();
+            }
+            if (videoExtractor != null) {
+                videoExtractor.release();
+            }
+            if (audioExtractor != null) {
+                audioExtractor.release();
+            }
+            if (audioThread != null) {
+                audioThread.quitSafely();
+            }
+        }
     }
 
     private void testVariableSpeedPlayback(String fileName,
