@@ -184,6 +184,7 @@ android_test {
         "MockSatelliteServiceApp/**/I*.aidl",
         "MockPointingUiApp/**/*.java",
         "src/android/telephony/satellite/cts/I*.aidl",
+        ":satellite-stub-aidl",
         "TestExternalImsServiceApp/**/*.java",
         "TestExternalImsServiceApp/**/I*.aidl",
     ],
