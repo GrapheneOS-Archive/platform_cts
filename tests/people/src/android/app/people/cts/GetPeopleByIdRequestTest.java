@@ -1,4 +1,4 @@
-/**
+/*
  * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -110,7 +110,7 @@ public class GetPeopleByIdRequestTest {
         parcel.setDataPosition(0);
 
         assertThrows(
-                IllegalArgumentException.class,
+                IllegalStateException.class,
                 () -> GetPeopleByIdRequest.CREATOR.createFromParcel(parcel));
     }
 }
