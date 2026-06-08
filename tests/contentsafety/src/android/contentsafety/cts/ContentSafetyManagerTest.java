@@ -32,6 +32,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeFalse;
 
+import android.app.contentsafety.CheckContentCallback;
 import android.app.contentsafety.ClassifiableContent;
 import android.app.contentsafety.ContentClassificationResult;
 import android.app.contentsafety.ContentSafetyManager;
@@ -64,6 +65,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,7 +74,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
@@ -681,6 +683,112 @@ public class ContentSafetyManagerTest {
 
         assertThat(classificationResult.get()).isNotNull();
         assertThat(classificationResult.get().isAllowed()).isTrue();
+    }
+
+    @Test
+    @RequireFlagsEnabled(FLAG_CONTENT_SAFETY_API_V2)
+    @EnsureHasPermission(CHECK_CONTENT_SAFETY)
+    public void testRequestCheckContent_singleContent_succeeds() throws Exception {
+        LocusId locusId = new LocusId("test");
+        ClassifiableContent content =
+                new ClassifiableContent.Builder(locusId, "text/plain").build();
+        verifyCheckContent(List.of(content), ContentClassificationResult.TYPE_ALLOWED);
+    }
+
+    @Test
+    @RequireFlagsEnabled(FLAG_CONTENT_SAFETY_API_V2)
+    @EnsureHasPermission(CHECK_CONTENT_SAFETY)
+    public void testRequestCheckContent_largeBatch_succeeds() throws Exception {
+        int count = 100;
+        List<ClassifiableContent> input = new ArrayList<>();
+        List<File> tempFiles = new ArrayList<>();
+        try {
+            for (int i = 0; i < count; i++) {
+                LocusId locusId = new LocusId("test_" + i);
+                File file = File.createTempFile("content_safety", "stress_" + i);
+                tempFiles.add(file);
+                ParcelFileDescriptor pfd =
+                        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY);
+                input.add(
+                        new ClassifiableContent.Builder(locusId, "text/plain")
+                                .setData(pfd)
+                                .build());
+            }
+            verifyCheckContent(input, ContentClassificationResult.TYPE_ALLOWED);
+        } finally {
+            for (File file : tempFiles) {
+                if (file.exists()) {
+                    file.delete();
+                }
+            }
+        }
+    }
+
+    @Test
+    @RequireFlagsEnabled(FLAG_CONTENT_SAFETY_API_V2)
+    @EnsureDoesNotHavePermission(CHECK_CONTENT_SAFETY)
+    public void testRequestCheckContent_noPermission_throwsException() {
+        assertThat(mContext.checkCallingOrSelfPermission(CHECK_CONTENT_SAFETY))
+                .isEqualTo(PackageManager.PERMISSION_DENIED);
+        LocusId locusId = new LocusId("test");
+        ClassifiableContent content =
+                new ClassifiableContent.Builder(locusId, "text/plain").build();
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        verifyCheckContent(
+                                List.of(content), ContentClassificationResult.TYPE_ALLOWED));
+    }
+
+    @Test
+    @RequireFlagsEnabled(FLAG_CONTENT_SAFETY_API_V2)
+    @EnsureHasPermission(CHECK_CONTENT_SAFETY)
+    public void testRequestCheckContent_serviceDisabled_fails() throws Exception {
+        setIsServiceEnabled(false);
+        LocusId locusId = new LocusId("test");
+        ClassifiableContent content =
+                new ClassifiableContent.Builder(locusId, "text/plain").build();
+        try {
+            verifyCheckContent(List.of(content), ContentClassificationResult.TYPE_UNCLASSIFIED);
+        } finally {
+            setIsServiceEnabled(true);
+        }
+    }
+
+    private List<ContentClassificationResult> verifyCheckContent(
+            List<ClassifiableContent> content, int expectedType) throws Exception {
+        CountDownLatch latch = new CountDownLatch(1);
+        List<ContentClassificationResult> allResults =
+                Collections.synchronizedList(new ArrayList<>());
+        try {
+            mContentSafetyManager.requestCheckContent(
+                    content,
+                    Runnable::run,
+                    new CheckContentCallback() {
+                        @Override
+                        public void onClassification(List<ContentClassificationResult> results) {
+                            allResults.addAll(results);
+                        }
+
+                        @Override
+                        public void onClassificationComplete() {
+                            latch.countDown();
+                        }
+                    });
+            assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(allResults).hasSize(content.size());
+            for (int i = 0; i < content.size(); i++) {
+                assertThat(allResults.get(i).getLocusId()).isEqualTo(content.get(i).getId());
+                assertThat(allResults.get(i).getType()).isEqualTo(expectedType);
+            }
+            return allResults;
+        } finally {
+            for (ClassifiableContent cc : content) {
+                if (cc.getData() != null) {
+                    cc.getData().close();
+                }
+            }
+        }
     }
 
     // ========== Helper functions ================== //
