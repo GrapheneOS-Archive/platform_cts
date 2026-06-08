@@ -101,9 +101,21 @@ public class VirtualDeviceSession implements AutoCloseable {
 
     /** Creates a trusted display for the device and launches the given activity there. */
     public void launchActivity(@NonNull ComponentName componentName) {
-        int displayId = Integer.parseInt(SystemUtil.runShellCommandOrThrow(
-                "cmd virtualdevice create-display " + getDeviceId())
-                .trim());
+        launchActivity(componentName, false /* isAlwaysUnlocked */);
+    }
+
+    /**
+     * Creates a trusted display for the device and launches the given activity there.
+     *
+     * @param componentName The component to launch.
+     * @param isAlwaysUnlocked Whether the created display should be always unlocked.
+     */
+    public void launchActivity(@NonNull ComponentName componentName, boolean isAlwaysUnlocked) {
+        String command =
+                "cmd virtualdevice create-display"
+                        + (isAlwaysUnlocked ? " --always-unlocked " : " ")
+                        + getDeviceId();
+        int displayId = Integer.parseInt(SystemUtil.runShellCommandOrThrow(command).trim());
         Bundle options = ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle();
         Intent intent =
                 new Intent().setComponent(componentName).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

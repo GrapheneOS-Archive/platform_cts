@@ -236,9 +236,11 @@ class ComputerControlExtensionsTest {
     @RequiresFlagsDisabled(Flags.FLAG_COMPUTER_CONTROL_FROM_VIRTUAL_DEVICES)
     fun requestSession_onVirtualDeviceWithFlagOff_failsWithPermissionDenied() {
         VirtualDeviceSession(getInstrumentation(), "testdevice").use { deviceSession ->
-            // The agent has an activity running on the virtual device.
+            // The agent has an activity running on an always unlocked virtual device (so that the
+            // activity remains in foreground even when the main device is locked).
             deviceSession.launchActivity(
-                ComponentName(context, ComputerControlAgentActivity::class.java)
+                ComponentName(context, ComputerControlAgentActivity::class.java),
+                true
             )
             val deviceContext = context.createDeviceContext(deviceSession.deviceId)
             val deviceExtension =
@@ -265,9 +267,11 @@ class ComputerControlExtensionsTest {
     @RequiresFlagsEnabled(Flags.FLAG_COMPUTER_CONTROL_FROM_VIRTUAL_DEVICES)
     fun requestSession_activityOnVirtualDevice_deviceLocked_succeeds() {
         VirtualDeviceSession(getInstrumentation(), "testdevice").use { deviceSession ->
-            // The agent has an activity running on the virtual device.
+            // The agent has an activity running on an always unlocked virtual device (so that the
+            // activity remains in foreground even when the main device is locked).
             deviceSession.launchActivity(
-                ComponentName(context, ComputerControlAgentActivity::class.java)
+                ComponentName(context, ComputerControlAgentActivity::class.java),
+                true
             )
             val deviceContext = context.createDeviceContext(deviceSession.deviceId)
             val deviceExtension =
