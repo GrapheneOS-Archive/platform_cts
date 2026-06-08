@@ -16,40 +16,51 @@
 
 package android.provider.cts.people;
 
-import static com.google.common.truth.Truth.assertThat;
-import static org.junit.Assert.assertThrows;
+import static android.permission.flags.Flags.FLAG_MANAGE_CONTACTS_PERMISSION_ENABLED;
+import static android.provider.Flags.FLAG_ENABLE_PEOPLE_CONTRACT;
 import static android.provider.cts.people.CtsPeopleQueryUtils.assertQueriesEqual;
 
+import static com.google.common.truth.Truth.assertThat;
+
+import static org.junit.Assert.assertThrows;
+
+import android.Manifest;
+import android.app.AppOpsManager;
 import android.app.PendingIntent;
 import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Intent;
+import android.database.ContentObserver;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
-import android.provider.PeopleContract;
-import android.content.ContentValues;
-import android.database.ContentObserver;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Process;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.provider.PeopleContract;
+
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.runner.AndroidJUnit4;
-import static android.provider.Flags.FLAG_ENABLE_PEOPLE_CONTRACT;
 
+import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.nene.appops.AppOpsMode;
+
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 /** End-to-end CTS integration tests verifying out-of-process PeopleProvider orchestration. */
 @RunWith(AndroidJUnit4.class)
+@RequiresFlagsEnabled(FLAG_MANAGE_CONTACTS_PERMISSION_ENABLED)
 public class PeopleContract_PeopleProviderTest {
 
     @Rule
@@ -59,11 +70,31 @@ public class PeopleContract_PeopleProviderTest {
     private static final String TARGET_PACKAGE = "android.provider.cts.people";
 
     private ContentResolver mResolver;
+    private String mManageContactsOp;
 
     @Before
     public void setUp() throws Exception {
         mResolver = ApplicationProvider.getApplicationContext().getContentResolver();
+
+        // Grant MANAGE_CONTACTS AppOp by default for all tests in this class
+        mManageContactsOp = AppOpsManager.permissionToOp(Manifest.permission.MANAGE_CONTACTS);
+        setAppOpsMode(AppOpsMode.ALLOWED, mManageContactsOp);
+
         waitForDiscovery();
+    }
+
+    @After
+    public void tearDown() throws Exception {
+        if (mManageContactsOp != null) {
+            setAppOpsMode(AppOpsMode.DEFAULT, mManageContactsOp);
+        }
+    }
+
+    private void setAppOpsMode(AppOpsMode mode, String... ops) {
+        String packageName = ApplicationProvider.getApplicationContext().getPackageName();
+        for (String op : ops) {
+            TestApis.packages().find(packageName).appOps().set(op, mode);
+        }
     }
 
     private void waitForDiscovery() throws Exception {
@@ -363,6 +394,24 @@ public class PeopleContract_PeopleProviderTest {
                                 mResolver,
                                 PeopleContract.Intents.PEOPLE_INTERACTION_TYPE_VOICE,
                                 queryArgs));
+    }
+
+    @Test
+    @RequiresFlagsEnabled({FLAG_ENABLE_PEOPLE_CONTRACT})
+    public void testQuery_withoutManageContacts_throwsSecurityException() {
+        String op = AppOpsManager.permissionToOp(Manifest.permission.MANAGE_CONTACTS);
+        setAppOpsMode(AppOpsMode.ERRORED, op);
+
+        Bundle queryArgs =
+                new PeopleContract.Persons.Query.Builder()
+                        .addLookupQuery(
+                                TARGET_PACKAGE,
+                                List.of(CtsFakePeopleDirectoryProvider.VALID_LOOKUP_KEY))
+                        .build();
+
+        assertThrows(
+                SecurityException.class,
+                () -> mResolver.query(PeopleContract.Persons.CONTENT_URI, null, queryArgs, null));
     }
 
     private void verifyQueryResult(
