@@ -23,7 +23,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
-import android.os.Flags;
+
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
@@ -32,15 +32,13 @@ import android.os.MessageQueue;
 import android.os.SystemClock;
 import android.os.TestLooperManager;
 import android.platform.test.annotations.AppModeSdkSandbox;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+
 import android.util.Log;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 
-import org.junit.Rule;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -54,17 +52,16 @@ import java.util.concurrent.TimeUnit;
 public class TestLooperManagerTest {
     private static final String TAG = "TestLooperManagerTest";
 
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MESSAGE_QUEUE_TESTABILITY)
+
     public void testMainThread() throws Exception {
         doTestSharedMessageQueue(Looper.getMainLooper());
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MESSAGE_QUEUE_TESTABILITY)
+
     public void testCustomThread() throws Exception {
         final HandlerThread thread = new HandlerThread(TAG);
         thread.start();
@@ -72,7 +69,7 @@ public class TestLooperManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MESSAGE_QUEUE_TESTABILITY)
+
     public void testOnMainThread() {
         InstrumentationRegistry.getInstrumentation()
                 .runOnMainSync(
@@ -86,7 +83,7 @@ public class TestLooperManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MESSAGE_QUEUE_TESTABILITY)
+
     public void testNonBlockingMethodsWhenLooperNotHeld() {
         final HandlerThread thread = new HandlerThread(TAG);
         thread.start();
@@ -127,7 +124,7 @@ public class TestLooperManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MESSAGE_QUEUE_TESTABILITY)
+
     public void peekWhen_future() {
         final HandlerThread thread = new HandlerThread(TAG);
         thread.start();
