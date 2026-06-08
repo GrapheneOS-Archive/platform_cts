@@ -62,7 +62,7 @@ public class AudioRestrictionTest extends BaseDeviceAdminTest {
     // Here we test that DISALLOW_ADJUST_VOLUME disallows to unmute volume.
     public void testDisallowAdjustVolume_muted() throws Exception {
         if (!mPackageManager.hasSystemFeature(PackageManager.FEATURE_AUDIO_OUTPUT)
-                || mIsAutomotive) {
+                || mUseFixedVolume || mUseFullVolume || mIsAutomotive) {
             return;
         }
 
