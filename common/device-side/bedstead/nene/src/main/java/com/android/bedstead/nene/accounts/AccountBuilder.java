@@ -131,6 +131,7 @@ public final class AccountBuilder {
     private Bundle addAccount() {
         return Poll.forValue("created account bundle", this::addAccountOnce)
                 .toNotBeNull()
+                .terminalException(AccountBuilder::isTerminalException)
                 .errorOnFail()
                 .await();
     }
@@ -150,5 +151,22 @@ public final class AccountBuilder {
                         /* callback= */ null,
                         /* handler= */ null)
                 .getResult(mTimeout.toMillis(), TimeUnit.MILLISECONDS);
+    }
+
+    private static boolean isTerminalException(Throwable e) {
+        return isTerminalException(e, /* depth= */ 0);
+    }
+
+    private static boolean isTerminalException(Throwable e, int depth) {
+        if (e == null || depth > 10) {
+            return false;
+        }
+        return e instanceof OperationCanceledException
+                || e instanceof SecurityException
+                || e instanceof NullPointerException
+                || e instanceof IllegalArgumentException
+                || e instanceof IllegalStateException
+                || e instanceof UnsupportedOperationException
+                || isTerminalException(e.getCause(), depth + 1);
     }
 }
