@@ -37,10 +37,6 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.os.SystemProperties;
 import android.os.UserManager;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-import android.security.Flags;
 import android.security.intrusiondetection.IntrusionDetectionManager;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
@@ -53,7 +49,6 @@ import com.android.compatibility.common.util.ConnectivityUtils;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -69,7 +64,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 @RunWith(AndroidJUnit4.class)
-@RequiresFlagsEnabled(Flags.FLAG_AFL_API)
 public class IntrusionDetectionManagerTest {
     private Context mContext;
     private final Instrumentation mInstrumentation = InstrumentationRegistry.getInstrumentation();
@@ -78,9 +72,6 @@ public class IntrusionDetectionManagerTest {
     private static final String PROPERTY_BUILD_TYPE = "ro.build.type";
     private static final String TAG = "IntrusionDetectionManagerTest";
     private static final int STATE_CHANGE_TIMEOUT_SECONDS = 5;
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     public void setup() throws InterruptedException {
