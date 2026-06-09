@@ -804,9 +804,7 @@ public class AccessibilityNodeInfoTest {
         info.setDrawingOrder(5);
         final List<String> extraData = new ArrayList<>();
         extraData.add(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY);
-        if (Flags.a11yCharacterInWindowApi()) {
-            extraData.add(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_IN_WINDOW_KEY);
-        }
+        extraData.add(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_IN_WINDOW_KEY);
         if (Flags.a11yLayoutBasedActionsApi()) {
             extraData.add(AccessibilityNodeInfo.EXTRA_DATA_REQUEST_LAYOUT_BASED_ACTIONS_KEY);
         }

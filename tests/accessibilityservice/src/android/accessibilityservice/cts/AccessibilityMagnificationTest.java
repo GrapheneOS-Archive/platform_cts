@@ -74,7 +74,6 @@ import android.os.Parcelable;
 import android.os.SystemClock;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.Presubmit;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.DisplayMetrics;
@@ -1515,7 +1514,6 @@ public class AccessibilityMagnificationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_CHARACTER_IN_WINDOW_API)
     public void testTextLocationsInWindow_noChangeWhenMagnified() throws Exception {
         AtomicReference<AccessibilityNodeInfo> text = new AtomicReference<>();
         mActivityScenario = ActivityScenario.launch(AccessibilityTextTraversalActivity.class);
