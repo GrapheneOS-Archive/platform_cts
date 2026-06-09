@@ -31,12 +31,8 @@ import android.Manifest;
 import android.app.ActivityManager;
 import android.content.Context;
 import android.os.CpuHeadroomParams;
-import android.os.Flags;
 import android.os.GpuHeadroomParams;
 import android.os.health.SystemHealthManager;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Pair;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -45,7 +41,6 @@ import com.android.compatibility.common.util.ShellIdentityUtils;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -58,9 +53,6 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 @RunWith(AndroidJUnit4.class)
 public class HeadroomTest {
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule =
-            DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private SystemHealthManager mManager;
     private boolean mCpuHeadroomSupported = true;
@@ -151,7 +143,6 @@ public class HeadroomTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CPU_GPU_HEADROOMS)
     public void testCpuHeadroomParams_toBuilder() {
         CpuHeadroomParams params =
                 new CpuHeadroomParams.Builder()
@@ -169,7 +160,6 @@ public class HeadroomTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CPU_GPU_HEADROOMS)
     public void testCpuHeadroomParams_invalidCalculationType() {
         CpuHeadroomParams.Builder builder = new CpuHeadroomParams.Builder();
         assertThrows(IllegalArgumentException.class, () -> builder.setCalculationType(-1));
@@ -177,7 +167,6 @@ public class HeadroomTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CPU_GPU_HEADROOMS)
     public void testCpuHeadroomParams_invalidWindow() {
         CpuHeadroomParams.Builder builder = new CpuHeadroomParams.Builder();
         assertThrows(IllegalArgumentException.class, () -> builder.setCalculationWindowMillis(0));
@@ -193,7 +182,6 @@ public class HeadroomTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CPU_GPU_HEADROOMS)
     public void testCpuHeadroomParams_invalidTids() {
         CpuHeadroomParams.Builder builder = new CpuHeadroomParams.Builder();
         assertThrows(IllegalArgumentException.class, () -> builder.setTids(0));
@@ -205,7 +193,6 @@ public class HeadroomTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CPU_GPU_HEADROOMS)
     public void testGpuHeadroomParams_invalidCalculationType() {
         GpuHeadroomParams.Builder builder = new GpuHeadroomParams.Builder();
         assertThrows(IllegalArgumentException.class, () -> builder.setCalculationType(-1));
@@ -213,7 +200,6 @@ public class HeadroomTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CPU_GPU_HEADROOMS)
     public void testGpuHeadroomParams_invalidWindow() {
         GpuHeadroomParams.Builder builder = new GpuHeadroomParams.Builder();
         assertThrows(IllegalArgumentException.class, () -> builder.setCalculationWindowMillis(0));
@@ -229,7 +215,6 @@ public class HeadroomTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CPU_GPU_HEADROOMS)
     public void testGetMaxCpuHeadroomTidsSize() throws Exception {
         checkCpuHeadroomSupport();
         int size = mManager.getMaxCpuHeadroomTidsSize();
@@ -237,7 +222,6 @@ public class HeadroomTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CPU_GPU_HEADROOMS)
     public void testGetCpuHeadroom_default() throws Exception {
         checkCpuHeadroomSupport();
         CpuHeadroomParams params = new CpuHeadroomParams.Builder().build();
@@ -248,7 +232,6 @@ public class HeadroomTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CPU_GPU_HEADROOMS)
     public void testGetCpuHeadroom_average() throws Exception {
         checkCpuHeadroomSupport();
         CpuHeadroomParams params =
@@ -261,7 +244,6 @@ public class HeadroomTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CPU_GPU_HEADROOMS)
     public void testGetCpuHeadroom_customWindow() throws Exception {
         checkCpuHeadroomSupport();
         final Pair<Integer, Integer> range = mManager.getGpuHeadroomCalculationWindowRange();
@@ -285,7 +267,6 @@ public class HeadroomTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CPU_GPU_HEADROOMS)
     public void testGetCpuHeadroom_customTids() throws Exception {
         checkCpuHeadroomSupport();
         CountDownLatch latch = new CountDownLatch(1);
@@ -296,7 +277,6 @@ public class HeadroomTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CPU_GPU_HEADROOMS)
     public void testGetCpuHeadroom_notAppTids() throws Exception {
         checkCpuHeadroomSupport();
         ActivityManager activityManager =
@@ -320,7 +300,6 @@ public class HeadroomTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CPU_GPU_HEADROOMS)
     public void testCpuHeadroomParams_Builder() throws Exception {
         checkCpuHeadroomSupport();
         final Pair<Integer, Integer> range = mManager.getGpuHeadroomCalculationWindowRange();
@@ -352,7 +331,6 @@ public class HeadroomTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CPU_GPU_HEADROOMS)
     public void testGetGpuHeadroom_default() throws Exception {
         checkGpuHeadroomSupport();
         GpuHeadroomParams params = new GpuHeadroomParams.Builder().build();
@@ -363,7 +341,6 @@ public class HeadroomTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CPU_GPU_HEADROOMS)
     public void testGetGpuHeadroom_average() throws Exception {
         checkGpuHeadroomSupport();
         GpuHeadroomParams params =
@@ -376,7 +353,6 @@ public class HeadroomTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CPU_GPU_HEADROOMS)
     public void testGetGpuHeadroom_customWindow() throws Exception {
         checkGpuHeadroomSupport();
         final Pair<Integer, Integer> range = mManager.getGpuHeadroomCalculationWindowRange();
@@ -400,7 +376,6 @@ public class HeadroomTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CPU_GPU_HEADROOMS)
     public void testGpuHeadroomParams_Builder() throws Exception {
         checkGpuHeadroomSupport();
         final Pair<Integer, Integer> range = mManager.getGpuHeadroomCalculationWindowRange();
