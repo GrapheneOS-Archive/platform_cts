@@ -44,6 +44,7 @@ public class MediaScannerTest {
     private static final String IS_SCAN_VOLUME_CALL = "is_scan_volume_call";
     private static final String MEDIA_SERVICE_V2_CALL = "media_service_v2_call";
     private static final String WORK_INFO_STATE = "work_info_state";
+    private static final String RUN_IDLE_MAINTENANCE_CALL = "run_idle_maintenance";
 
     private Context mContext;
     private ContentResolver mResolver;
@@ -142,4 +143,82 @@ public class MediaScannerTest {
         }
     }
 
+    /**
+     * Tests the behavior of the media scanner's idle scan functionality.
+     *
+     * <p>Stages a media file in a directory with a .nomedia file to prevent initial scanning. It
+     * then removes the .nomedia file and triggers a simulated idle media scan via a MediaProvider
+     * call (RUN_IDLE_MAINTENANCE_CALL). The test verifies that the file is not indexed initially
+     * and is successfully indexed in MediaStore after the idle scan completes.
+     */
+    @Test
+    public void testMediaScanner_idleScan_indexesFile() throws Exception {
+        // Stage physical resource in a custom directory under Music
+        File musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC);
+        File dir = new File(musicDir, "CtsMediaScannerTest_" + System.currentTimeMillis());
+        File file = new File(dir, "idle_scan_cts.mp3");
+        File nomedia = new File(dir, ".nomedia");
+
+        // Create .nomedia file first to prevent automatic scanning
+        executeShellCommand("mkdir -p " + dir.getAbsolutePath());
+        executeShellCommand("touch " + nomedia.getAbsolutePath());
+        MediaProviderTestUtils.stageFile(R.raw.testmp3, file);
+
+        try {
+            // Wait for any pending scans to finish and verify file is not indexed yet
+            MediaStore.waitForIdle(mResolver);
+            try (Cursor c =
+                    mResolver.query(
+                            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                            new String[] {MediaColumns.DATA},
+                            MediaColumns.DATA + "=?",
+                            new String[] {file.getAbsolutePath()},
+                            null)) {
+                assertNotNull("MediaStore query returned null", c);
+                assertEquals("File should not be indexed before scan", 0, c.getCount());
+            }
+
+            // Adopt shell permissions to call RUN_IDLE_MAINTENANCE_CALL
+            // and to perform media storage operations (requires WRITE_MEDIA_STORAGE)
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity(
+                            android.Manifest.permission.WRITE_MEDIA_STORAGE,
+                            android.Manifest.permission.DUMP);
+
+            // Remove .nomedia to allow scanning
+            executeShellCommand("rm " + nomedia.getAbsolutePath());
+            assertFalse("nomedia file should be removed", nomedia.exists());
+
+            // Trigger the Idle Maintenance simulation via MediaProvider call
+            mResolver.call(MediaStore.AUTHORITY, RUN_IDLE_MAINTENANCE_CALL, null, null);
+
+            // Wait for idle to ensure database is updated
+            MediaStore.waitForIdle(mResolver);
+
+            // The file should now be indexed and visible in the audio collection
+            try (Cursor c =
+                    mResolver.query(
+                            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                            new String[] {MediaColumns.DATA},
+                            MediaColumns.DATA + "=?",
+                            new String[] {file.getAbsolutePath()},
+                            null)) {
+                assertNotNull("MediaStore query returned null", c);
+                assertEquals("File should be indexed after idle scan completion", 1, c.getCount());
+            }
+
+        } finally {
+            // Drop shell permissions
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .dropShellPermissionIdentity();
+            // Cleanup
+            executeShellCommand("rm -rf " + dir.getAbsolutePath());
+            mResolver.delete(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                    MediaColumns.DATA + "=?",
+                    new String[] {file.getAbsolutePath()});
+        }
+    }
 }
