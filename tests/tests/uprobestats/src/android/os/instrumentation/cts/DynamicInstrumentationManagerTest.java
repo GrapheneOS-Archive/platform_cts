@@ -25,8 +25,6 @@ import android.annotation.SuppressLint;
 import android.content.ComponentName;
 import android.os.Build;
 import android.os.Process;
-import android.platform.test.annotations.RequiresFlagsDisabled;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.service.uprobestats.DynamicInstrumentationManager;
 
@@ -112,18 +110,6 @@ public class DynamicInstrumentationManagerTest {
     @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
     @EnsureHasPermission(DYNAMIC_INSTRUMENTATION)
-    @RequiresFlagsDisabled(com.android.art.rw.flags.Flags.FLAG_DYNAMIC_INSTRUMENTATION_METHOD_ENTRY_HOOK)
-    public void jitCompiled_null() {
-        OffsetsWithStatusCode result = getOffsetsWithStatusCode(
-                FQCN_NOT_IN_ART_PROFILE, METHOD_NOT_IN_ART_PROFILE, PARAMS_NOT_IN_ART_PROFILE);
-        assertThat(result.statusCode).isEqualTo(0);
-        assertThat(result.offsets).isNull();
-    }
-
-    @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
-    @EnsureHasPermission(DYNAMIC_INSTRUMENTATION)
-    @RequiresFlagsEnabled(com.android.art.rw.flags.Flags.FLAG_DYNAMIC_INSTRUMENTATION_METHOD_ENTRY_HOOK)
     public void jitCompiled() {
         assumeTrue(CpuFeatures.isArm64Cpu() && !CpuFeatures.isNativeBridgedCpu());
         OffsetsWithStatusCode result = getOffsetsWithStatusCode(
