@@ -323,7 +323,7 @@ public final class InputMethodSubtypeEndToEndTest extends EndToEndImeTestBase {
             final String marker = getTestMarker();
             launchTestActivity(marker);
 
-            expectEvent(stream, eventMatcher("onCreate"), TIMEOUT);
+            expectEvent(stream, eventMatcher("attachToken"), TIMEOUT);
 
             expectCommand(stream, imeSession.callSetAdditionalInputMethodSubtypes(
                     imeSession.getImeId(), new InputMethodSubtype[]{TEST_SUBTYPE2}), TIMEOUT);
@@ -361,7 +361,7 @@ public final class InputMethodSubtypeEndToEndTest extends EndToEndImeTestBase {
             final String marker = getTestMarker();
             launchTestActivity(marker);
 
-            expectEvent(stream, eventMatcher("onCreate"), TIMEOUT);
+            expectEvent(stream, eventMatcher("attachToken"), TIMEOUT);
 
             expectCommand(stream, imeSession.callSetAdditionalInputMethodSubtypes(
                     imeSession.getImeId(), new InputMethodSubtype[]{TEST_SUBTYPE2}), TIMEOUT);

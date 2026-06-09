@@ -1,4 +1,4 @@
-/**
+/*
  * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -104,8 +104,7 @@ public class RankingSpecTest {
         int featureKey2 = 1002;
         FeatureSpec featureSpec1 =
                 new FeatureSpec.Builder(
-                                new Expression.Builder(
-                                                Operand.key(Constants.SHORTCUT_APP_POPULARITY))
+                                new Expression.Builder(Operand.key(Constants.SHORTCUT_RANK))
                                         .addUnaryOperation(
                                                 new Operator.Builder(Operator.SGN).build())
                                         .build())

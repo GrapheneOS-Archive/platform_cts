@@ -20,6 +20,7 @@ import android.content.ComponentName;
 import android.os.RemoteException;
 import android.personalcontext.cts.testapp.TestAppController;
 import android.service.personalcontext.hint.ContextHint;
+import android.service.personalcontext.hint.ContextHintWrapper;
 import android.service.personalcontext.hint.HintFilter;
 import android.service.personalcontext.refiner.HintRefinerService;
 import android.util.Log;
@@ -79,12 +80,9 @@ public abstract class BaseHintRefinerService extends HintRefinerService {
             }
 
             List<ContextHint> outputHints =
-                    TestAppController.getListener(getComponentName())
-                            .onRefinerRefine(
-                                    inputHints.stream().map(ContextHint::toBundle).toList())
-                            .stream()
-                            .map(ContextHint::createHintFromBundle)
-                            .toList();
+                    ContextHintWrapper.unwrapList(
+                            TestAppController.getListener(getComponentName())
+                                    .onRefinerRefine(ContextHintWrapper.wrapList(inputHints)));
 
             Log.w(TAG, "  Returned " + outputHints.size() + " hints");
             for (ContextHint hint : outputHints) {

@@ -801,26 +801,6 @@ public class WebSettingsTest extends SharedWebViewTest {
         assertTrue(mSettings.getBuiltInZoomControls());
     }
 
-    @Test
-    public void testAppCacheDisabled() throws Throwable {
-        // Test that when AppCache is disabled, we don't get any AppCache
-        // callbacks.
-        mWebServer = getTestEnvironment().getSetupWebServer(SslMode.INSECURE);
-        final String url = mWebServer.getAppCacheUrl();
-        mSettings.setJavaScriptEnabled(true);
-
-        mOnUiThread.loadUrlAndWaitForCompletion(url);
-        new PollingCheck(WebkitUtils.TEST_TIMEOUT_MS) {
-            protected boolean check() {
-                return "Loaded".equals(mOnUiThread.getTitle());
-            }
-        }.run();
-        // The page is now loaded. Wait for a further 1s to check no AppCache
-        // callbacks occur.
-        Thread.sleep(1000);
-        assertEquals("Loaded", mOnUiThread.getTitle());
-    }
-
     // Ideally, we need a test case for the enabled case. However, it seems that
     // enabling the database should happen prior to navigating the first url due to
     // some internal limitations of webview. For this reason, we only provide a

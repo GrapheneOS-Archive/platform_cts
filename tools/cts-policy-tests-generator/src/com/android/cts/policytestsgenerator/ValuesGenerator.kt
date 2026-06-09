@@ -137,7 +137,7 @@ object ValuesGenerator {
                 add(
                     InvalidValueTestCase(
                         "\\r\\n\\t".quote(),
-                        "Pure whitespace or unprintable characters are not allowed",
+                        "Unprintable characters are not allowed",
                     )
                 )
             }

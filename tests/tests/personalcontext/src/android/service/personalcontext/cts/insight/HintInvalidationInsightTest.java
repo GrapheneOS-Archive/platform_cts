@@ -25,7 +25,6 @@ import android.service.personalcontext.Flags;
 import android.service.personalcontext.hint.BundleHint;
 import android.service.personalcontext.hint.HintInvalidationHint;
 import android.service.personalcontext.hint.PublishedContextHint;
-import android.service.personalcontext.insight.ContextInsight;
 import android.service.personalcontext.insight.HintInvalidationInsight;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -77,10 +76,8 @@ public class HintInvalidationInsightTest {
                         .build();
 
         final HintInvalidationInsight insight =
-                (HintInvalidationInsight)
-                        bundleUnbundle(
-                                new HintInvalidationInsight.Builder(signedInvalidationHint)
-                                        .build());
+                ContextInsightTestUtils.assertParcelUnparcel(
+                        new HintInvalidationInsight.Builder(signedInvalidationHint).build());
 
         assertThat(insight.getInvalidatedHintId()).isEqualTo(originalHint.getHintId());
         assertThat(insight.isHintInvalidated(signedOriginalHint)).isTrue();
@@ -109,10 +106,8 @@ public class HintInvalidationInsightTest {
                         .build();
 
         final HintInvalidationInsight insight =
-                (HintInvalidationInsight)
-                        bundleUnbundle(
-                                new HintInvalidationInsight.Builder(signedInvalidationHint)
-                                        .build());
+                ContextInsightTestUtils.assertParcelUnparcel(
+                        new HintInvalidationInsight.Builder(signedInvalidationHint).build());
 
         assertThat(insight.isHintInvalidated(signedOtherHint)).isFalse();
     }
@@ -139,17 +134,10 @@ public class HintInvalidationInsightTest {
                         .build();
 
         final HintInvalidationInsight insight =
-                (HintInvalidationInsight)
-                        bundleUnbundle(
-                                new HintInvalidationInsight.Builder(signedInvalidationHint)
-                                        .build());
+                ContextInsightTestUtils.assertParcelUnparcel(
+                        new HintInvalidationInsight.Builder(signedInvalidationHint).build());
 
         assertThat(insight.getInvalidatedHintId()).isEqualTo(originalHint.getHintId());
         assertThat(insight.isHintInvalidated(signedOriginalHint)).isFalse();
-    }
-
-    /** Bundles then unbundles the given {@link ContextInsight}. */
-    public ContextInsight bundleUnbundle(ContextInsight insight) {
-        return ContextInsight.createInsightFromBundle(insight.toBundle());
     }
 }

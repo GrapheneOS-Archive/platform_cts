@@ -24,7 +24,6 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.service.personalcontext.Flags;
 import android.service.personalcontext.hint.CallHint;
-import android.service.personalcontext.hint.ContextHint;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
@@ -56,7 +55,7 @@ public class CallHintTest {
                 Set.of(new Person.Builder().setName("Tom Brown").setUri(address).build());
         final CallHint hint = new CallHint.Builder(CallHint.MODALITY_AUDIO, participants).build();
 
-        final CallHint outputHint = assertBundleUnbundle(hint);
+        final CallHint outputHint = ContextHintTestUtils.assertParcelUnparcel(hint);
         assertThat(outputHint.getParticipants()).isEqualTo(participants);
 
         final Person participant = outputHint.getParticipants().stream().findFirst().get();
@@ -75,15 +74,7 @@ public class CallHintTest {
         final Set<Person> participants = Set.of(new Person.Builder().setName("Tom Brown").build());
         final CallHint hint = new CallHint.Builder(modality, participants).build();
 
-        final CallHint outputHint = assertBundleUnbundle(hint);
+        final CallHint outputHint = ContextHintTestUtils.assertParcelUnparcel(hint);
         assertThat(outputHint.getModality()).isEqualTo(modality);
-    }
-
-    private CallHint assertBundleUnbundle(ContextHint hint) {
-        final ContextHint outputHint = ContextHint.createHintFromBundle(hint.toBundle());
-        assertThat(outputHint).isNotNull();
-        assertThat(outputHint).isInstanceOf(CallHint.class);
-        assertThat(outputHint).isEqualTo(hint);
-        return (CallHint) outputHint;
     }
 }

@@ -112,8 +112,6 @@ public class CtsTestServer {
     private static final String ASSET_PREFIX = "/assets/";
     private static final String RAW_PREFIX = "raw/";
     private static final String FAVICON_ASSET_PATH = ASSET_PREFIX + "webkit/favicon.png";
-    private static final String APPCACHE_PATH = "/appcache.html";
-    private static final String APPCACHE_MANIFEST_PATH = "/appcache.manifest";
     private static final String REDIRECT_PREFIX = "/redirect";
     private static final String QUERY_REDIRECT_PATH = "/alt_redirect";
     private static final String ECHO_HEADERS_PREFIX = "/echo_headers";
@@ -519,12 +517,6 @@ public class CtsTestServer {
         return sb.toString();
     }
 
-    public String getAppCacheUrl() {
-        StringBuilder sb = new StringBuilder(getBaseUri());
-        sb.append(APPCACHE_PATH);
-        return sb.toString();
-    }
-
     /**
      * @param downloadId used to differentiate the files created for each test
      * @param numBytes of the content that the CTS server should send back
@@ -873,43 +865,6 @@ public class CtsTestServer {
             response = createTestDownloadResponse(mContext, Uri.parse(uriString));
         } else if (path.equals(CACHEABLE_TEST_DOWNLOAD_PATH)) {
             response = createCacheableTestDownloadResponse(mContext, Uri.parse(uriString));
-        } else if (path.equals(APPCACHE_PATH)) {
-            response = createResponse(HttpStatus.SC_OK);
-            response.setEntity(createEntity("<!DOCTYPE HTML>" +
-                    "<html manifest=\"appcache.manifest\">" +
-                    "  <head>" +
-                    "    <title>Waiting</title>" +
-                    "    <script>" +
-                    "      function updateTitle(x) { document.title = x; }" +
-                    "      window.applicationCache.onnoupdate = " +
-                    "          function() { updateTitle(\"onnoupdate Callback\"); };" +
-                    "      window.applicationCache.oncached = " +
-                    "          function() { updateTitle(\"oncached Callback\"); };" +
-                    "      window.applicationCache.onupdateready = " +
-                    "          function() { updateTitle(\"onupdateready Callback\"); };" +
-                    "      window.applicationCache.onobsolete = " +
-                    "          function() { updateTitle(\"onobsolete Callback\"); };" +
-                    "      window.applicationCache.onerror = " +
-                    "          function() { updateTitle(\"onerror Callback\"); };" +
-                    "    </script>" +
-                    "  </head>" +
-                    "  <body onload=\"updateTitle('Loaded');\">AppCache test</body>" +
-                    "</html>"));
-        } else if (path.equals(APPCACHE_MANIFEST_PATH)) {
-            response = createResponse(HttpStatus.SC_OK);
-            try {
-                StringEntity entity = new StringEntity("CACHE MANIFEST");
-                // This entity property is not used when constructing the response, (See
-                // AbstractMessageWriter.write(), which is called by
-                // AbstractHttpServerConnection.sendResponseHeader()) so we have to set this header
-                // manually.
-                // TODO: Should we do this for all responses from this server?
-                entity.setContentType("text/cache-manifest");
-                response.setEntity(entity);
-                response.setHeader("Content-Type", "text/cache-manifest");
-            } catch (UnsupportedEncodingException e) {
-                Log.w(TAG, "Unexpected UnsupportedEncodingException");
-            }
         }
 
         // If a response was set, it should override whatever was generated

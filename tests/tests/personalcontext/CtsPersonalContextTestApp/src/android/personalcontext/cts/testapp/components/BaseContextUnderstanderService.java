@@ -24,6 +24,7 @@ import android.service.personalcontext.hint.HintFilter;
 import android.service.personalcontext.hint.PublishedContextHint;
 import android.service.personalcontext.hint.PublishedContextHintWrapper;
 import android.service.personalcontext.insight.ContextInsight;
+import android.service.personalcontext.insight.ContextInsightWrapper;
 import android.service.personalcontext.insight.interaction.InsightEvent;
 import android.service.personalcontext.understander.ContextUnderstanderService;
 import android.util.Log;
@@ -85,12 +86,10 @@ public abstract class BaseContextUnderstanderService extends ContextUnderstander
             }
 
             List<ContextInsight> outputInsights =
-                    TestAppController.getListener(getComponentName())
-                            .onUnderstanderUnderstand(
-                                    hints.stream().map(PublishedContextHintWrapper::new).toList())
-                            .stream()
-                            .map(ContextInsight::createInsightFromBundle)
-                            .toList();
+                    ContextInsightWrapper.unwrapList(
+                            TestAppController.getListener(getComponentName())
+                                    .onUnderstanderUnderstand(
+                                            PublishedContextHintWrapper.wrapList(hints)));
 
             Log.w(TAG, "  Returned " + outputInsights.size() + " insights");
             for (ContextInsight insight : outputInsights) {

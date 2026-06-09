@@ -34,7 +34,6 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import android.accounts.AccountManager;
-import android.accounts.AccountManagerFuture;
 import android.accounts.OperationCanceledException;
 import android.app.admin.AccountTypePolicyKey;
 import android.app.admin.DevicePolicyManager;
@@ -494,16 +493,14 @@ public final class AccountManagementTest {
     @Test
     public void startAddAccountSession_isLogged() {
         try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            AccountManagerFuture<Bundle> future =
-                    sLocalAccountManager.startAddAccountSession(
-                            accounts(sDeviceState).accountType(),
-                            AUTH_TOKEN_TYPE,
-                            REQUIRED_FEATURES,
-                            /* options= */ null,
-                            /* activity= */ null,
-                            /* callback= */ null,
-                            /* handler= */ null);
-            waitForFutureDone(future);
+            sLocalAccountManager.startAddAccountSession(
+                    accounts(sDeviceState).accountType(),
+                    AUTH_TOKEN_TYPE,
+                    REQUIRED_FEATURES,
+                    /* options= */ null,
+                    /* activity= */ null,
+                    /* callback= */ null,
+                    /* handler= */ null);
 
             // asserting for an empty admin package name, since we do not have an
             // admin here.
@@ -517,9 +514,5 @@ public final class AccountManagementTest {
         }
     }
 
-    private static void waitForFutureDone(AccountManagerFuture<Bundle> future) {
-        while (!future.isDone()) {
-            // we make sure the task is completed before asserting.
-        }
-    }
+
 }

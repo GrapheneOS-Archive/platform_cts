@@ -45,8 +45,6 @@ interface IWebServer {
 
     String getBinaryUrl(String mimeType, int contentLength);
 
-    String getAppCacheUrl();
-
     int getRequestCount();
 
     int getRequestCountWithPath(String path);

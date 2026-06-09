@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package android.service.personalcontext.cts;
+package android.service.personalcontext.cts.hint;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -94,7 +94,7 @@ public class ContentCaptureConversationHintTest {
                         + ".ConversationEnterEvent#getConversationEnterTimestamp",
             })
     @Test
-    public void testConversationHint_enterEvent_bundleUnbundle() {
+    public void testConversationHint_enterEvent_parcelUnparcel() {
         final Instant enterTimestamp = mReferenceTime;
         final Instant clientEventTimestamp = mClientEventTimestamp;
         final ConversationEnterEvent enterEvent =
@@ -104,11 +104,9 @@ public class ContentCaptureConversationHintTest {
                 new ContentCaptureConversationHint.Builder(enterEvent).build();
         assertThat(hint.getHintId()).isNotNull();
 
-        final ContextHint outputHint = bundleUnbundle(hint);
-        assertThat(outputHint).isInstanceOf(ContentCaptureConversationHint.class);
-        assertThat(outputHint.getHintId()).isEqualTo(hint.getHintId());
-        final ContentCaptureConversationEvent outputEvent =
-                ((ContentCaptureConversationHint) outputHint).getConversationEvent();
+        final ContentCaptureConversationHint outputHint =
+                ContextHintTestUtils.assertParcelUnparcel(hint);
+        final ContentCaptureConversationEvent outputEvent = outputHint.getConversationEvent();
         assertThat(outputEvent).isInstanceOf(ConversationEnterEvent.class);
 
         final ConversationEnterEvent outputEnterEvent = (ConversationEnterEvent) outputEvent;
@@ -145,7 +143,7 @@ public class ContentCaptureConversationHintTest {
 
         final ContentCaptureConversationHint hint =
                 new ContentCaptureConversationHint.Builder(enterEvent).build();
-        final ContextHint unbundledHint = bundleUnbundle(hint);
+        final ContextHint unbundledHint = ContextHintTestUtils.assertParcelUnparcel(hint);
         assertThat(hint).isEqualTo(unbundledHint);
         assertThat(hint.hashCode()).isEqualTo(unbundledHint.hashCode());
         assertThat(hint.toString()).isNotNull();
@@ -169,7 +167,7 @@ public class ContentCaptureConversationHintTest {
                         + ".ConversationExitEvent#getConversationSessionId"
             })
     @Test
-    public void testConversationHint_exitEvent_bundleUnbundle() {
+    public void testConversationHint_exitEvent_parcelUnparcel() {
         final Instant eventTimestamp = mReferenceTime;
         final Instant clientEventTimestamp = mClientEventTimestamp;
         final ConversationExitEvent exitEvent =
@@ -179,11 +177,9 @@ public class ContentCaptureConversationHintTest {
                 new ContentCaptureConversationHint.Builder(exitEvent).build();
         assertThat(hint.getHintId()).isNotNull();
 
-        final ContextHint outputHint = bundleUnbundle(hint);
-        assertThat(outputHint).isInstanceOf(ContentCaptureConversationHint.class);
-        assertThat(outputHint.getHintId()).isEqualTo(hint.getHintId());
-        final ContentCaptureConversationEvent outputEvent =
-                ((ContentCaptureConversationHint) outputHint).getConversationEvent();
+        final ContentCaptureConversationHint outputHint =
+                ContextHintTestUtils.assertParcelUnparcel(hint);
+        final ContentCaptureConversationEvent outputEvent = outputHint.getConversationEvent();
         assertThat(outputEvent).isInstanceOf(ConversationExitEvent.class);
 
         final ConversationExitEvent outputExitEvent = (ConversationExitEvent) outputEvent;
@@ -219,7 +215,7 @@ public class ContentCaptureConversationHintTest {
 
         final ContentCaptureConversationHint hint =
                 new ContentCaptureConversationHint.Builder(exitEvent).build();
-        final ContextHint unbundledHint = bundleUnbundle(hint);
+        final ContextHint unbundledHint = ContextHintTestUtils.assertParcelUnparcel(hint);
         assertThat(hint).isEqualTo(unbundledHint);
         assertThat(hint.hashCode()).isEqualTo(unbundledHint.hashCode());
         assertThat(hint.toString()).isNotNull();
@@ -247,7 +243,7 @@ public class ContentCaptureConversationHintTest {
                         + ".ConversationProcessingEvent#getConversationSessionId",
             })
     @Test
-    public void testConversationHint_processingEvent_bundleUnbundle() {
+    public void testConversationHint_processingEvent_parcelUnparcel() {
         final Instant processingTimestamp = mReferenceTime;
         final Instant clientEventTimestamp = mClientEventTimestamp;
         final AutofillId messageAutofillId = new AutofillId(2);
@@ -261,11 +257,9 @@ public class ContentCaptureConversationHintTest {
                 new ContentCaptureConversationHint.Builder(processingEvent).build();
         assertThat(hint.getHintId()).isNotNull();
 
-        final ContextHint outputHint = bundleUnbundle(hint);
-        assertThat(outputHint).isInstanceOf(ContentCaptureConversationHint.class);
-        assertThat(outputHint.getHintId()).isEqualTo(hint.getHintId());
-        final ContentCaptureConversationEvent outputEvent =
-                ((ContentCaptureConversationHint) outputHint).getConversationEvent();
+        final ContentCaptureConversationHint outputHint =
+                ContextHintTestUtils.assertParcelUnparcel(hint);
+        final ContentCaptureConversationEvent outputEvent = outputHint.getConversationEvent();
         assertThat(outputEvent).isInstanceOf(ConversationProcessingEvent.class);
 
         final ConversationProcessingEvent outputProcessingEvent =
@@ -312,7 +306,7 @@ public class ContentCaptureConversationHintTest {
 
         final ContentCaptureConversationHint hint =
                 new ContentCaptureConversationHint.Builder(processingEvent).build();
-        final ContextHint unbundledHint = bundleUnbundle(hint);
+        final ContextHint unbundledHint = ContextHintTestUtils.assertParcelUnparcel(hint);
         assertThat(hint).isEqualTo(unbundledHint);
         assertThat(hint.hashCode()).isEqualTo(unbundledHint.hashCode());
         assertThat(hint.toString()).isNotNull();
@@ -341,7 +335,7 @@ public class ContentCaptureConversationHintTest {
                         + ".Builder#setHasNewMessage",
             })
     @Test
-    public void testConversationHint_updateEvent_bundleUnbundle() {
+    public void testConversationHint_updateEvent_parcelUnparcel() {
         final ActivityId activityId = new ActivityId(1, null);
         final Instant processingStartTimestamp = mReferenceTime;
         final Instant processingEndTimestamp = mReferenceTime;
@@ -373,11 +367,9 @@ public class ContentCaptureConversationHintTest {
                 new ContentCaptureConversationHint.Builder(updateEvent).build();
         assertThat(hint.getHintId()).isNotNull();
 
-        final ContextHint outputHint = bundleUnbundle(hint);
-        assertThat(outputHint).isInstanceOf(ContentCaptureConversationHint.class);
-        assertThat(outputHint.getHintId()).isEqualTo(hint.getHintId());
-        final ContentCaptureConversationEvent outputEvent =
-                ((ContentCaptureConversationHint) outputHint).getConversationEvent();
+        final ContentCaptureConversationHint outputHint =
+                ContextHintTestUtils.assertParcelUnparcel(hint);
+        final ContentCaptureConversationEvent outputEvent = outputHint.getConversationEvent();
         assertThat(outputEvent).isInstanceOf(ConversationUpdateEvent.class);
 
         final ConversationUpdateEvent outputUpdateEvent = (ConversationUpdateEvent) outputEvent;
@@ -443,7 +435,7 @@ public class ContentCaptureConversationHintTest {
 
         final ContentCaptureConversationHint hint =
                 new ContentCaptureConversationHint.Builder(updateEvent).build();
-        final ContextHint unbundledHint = bundleUnbundle(hint);
+        final ContextHint unbundledHint = ContextHintTestUtils.assertParcelUnparcel(hint);
         assertThat(hint).isEqualTo(unbundledHint);
         assertThat(hint.hashCode()).isEqualTo(unbundledHint.hashCode());
         assertThat(hint.toString()).isNotNull();
@@ -610,10 +602,5 @@ public class ContentCaptureConversationHintTest {
                         .build();
         assertThat(conversationData).isEqualTo(conversationData2);
         assertThat(conversationData.hashCode()).isEqualTo(conversationData2.hashCode());
-    }
-
-    /** Bundles then unbundles the given {@link ContextHint}. */
-    public ContextHint bundleUnbundle(ContextHint hint) {
-        return ContextHint.createHintFromBundle(hint.toBundle());
     }
 }
