@@ -38,6 +38,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.platform.test.annotations.AppModeFull;
 
@@ -115,9 +116,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the HEVC video at 0.25x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled0_25xSpeedForHevc720p25fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -128,9 +126,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the VP9 video at 0.25x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled0_25xSpeedForVp9360p30fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -141,9 +136,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the AVC video at 0.25x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled0_25xSpeedForAvc360p25fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -154,9 +146,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the HEVC video at 0.5x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled0_5xSpeedForHevc720p25fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -167,9 +156,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the VP9 video at 0.5x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled0_5xSpeedForVp9360p30fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -180,9 +166,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the AVC video at 0.5x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled0_5xSpeedForAvc360p25fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -193,9 +176,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the HEVC video at 0.75x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled0_75xSpeedForHevc720p25fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -206,9 +186,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the VP9 video at 0.75x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled0_75xSpeedForVp9360p30fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -219,9 +196,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the AVC video at 0.75x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled0_75xSpeedForAvc360p25fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -232,9 +206,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the HEVC video at 1x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled1_0xSpeedForHevc720p25fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -245,9 +216,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the VP9 video at 1x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled1_0xSpeedForVp9360p30fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -258,9 +226,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the AVC video at 1x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled1_0xSpeedForAvc360p25fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -271,9 +236,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the HEVC video at 1.25x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled1_25xSpeedForHevc720p25fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -284,9 +246,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the VP9 video at 1.25x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled1_25xSpeedForVp9360p30fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -297,9 +256,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the AVC video at 1.25x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled1_25xSpeedForAvc360p25fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -310,9 +266,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the HEVC video at 1.5x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled1_5xSpeedForHevc720p25fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -323,9 +276,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the VP9 video at 1.5x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled1_5xSpeedForVp9360p30fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -336,9 +286,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the AVC video at 1.5x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled1_5xSpeedForAvc360p25fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -349,9 +296,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the HEVC video at 1.75x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled1_75xSpeedForHevc720p25fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -362,9 +306,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the VP9 video at 1.75x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled1_75xSpeedForVp9360p30fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -375,9 +316,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the AVC video at 1.75x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled1_75xSpeedForAvc360p25fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -388,9 +326,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the HEVC video at 2x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled2_0xSpeedForHevc720p25fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -401,9 +336,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the VP9 video at 2x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled2_0xSpeedForVp9360p30fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -414,9 +346,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
      * Test the speed of the AVC video at 2x.
      */
     @Test
-    @ApiTest(apis = {"android.media.AudioTrack#setPlaybackParams",
-            "android.media.PlaybackParams#setSpeed", "android.media.MediaFormat#KEY_OPERATING_RATE",
-            "android.media.MediaFormat#KEY_PRIORITY"})
     public void testTunneled2_0xSpeedForAvc360p25fps() throws Exception {
         Assume.assumeTrue("First API level is not Android 14 or later.",
                 WAS_LAUNCHED_ON_U_OR_LATER);
@@ -435,17 +364,17 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
         HandlerThread audioThread = null;
 
         try {
-            // generate the audio session id needed for tunnel mode playback
+            // Generate the audio session id needed for tunnel mode playback
             AudioManager audioManager = mContext.getSystemService(AudioManager.class);
             int audioSessionId = audioManager.generateAudioSessionId();
 
-            // create the video extractor
+            // Create the video extractor
             videoExtractor = createMediaExtractor(fileName);
-            // choose the first track that has the prefix "video/" and select it
+            // Choose the first track that has the prefix "video/" and select it
             int videoTrackIndex = getFirstTrackWithMimePrefix(MIME_VIDEO_PREFIX, videoExtractor);
             videoExtractor.selectTrack(videoTrackIndex);
 
-            // create the video codec for tunneled play
+            // Create the video codec for tunneled play
             MediaFormat videoFormat = videoExtractor.getTrackFormat(videoTrackIndex);
             videoFormat.setFeatureEnabled(MediaCodecInfo.CodecCapabilities.FEATURE_TunneledPlayback,
                     true);
@@ -456,114 +385,27 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
             videoFormat.setInteger(MediaFormat.KEY_AUDIO_SESSION_ID, audioSessionId);
             videoCodec = MediaCodec.createByCodecName(codecName);
 
-            // create the audio extractor
+            // Create the audio extractor
             audioExtractor = createMediaExtractor(fileName);
-            // choose the first track that has the prefix "audio/" and select it
+            // Choose the first track that has the prefix "audio/" and select it
             int audioTrackIndex = getFirstTrackWithMimePrefix(MIME_AUDIO_PREFIX, audioExtractor);
             audioExtractor.selectTrack(audioTrackIndex);
 
-            // create the audio codec
+            // Create the audio codec
             MediaFormat audioFormat = audioExtractor.getTrackFormat(audioTrackIndex);
             String mime = audioFormat.getString(MediaFormat.KEY_MIME);
             audioCodec = MediaCodec.createDecoderByType(mime);
 
-            // audio track used by audio codec
+            // Audio track used by audio codec
             audioTrack = createAudioTrack(audioFormat, audioSessionId);
             List<Long> originalPresentationTimes = new ArrayList<>();
-            class VideoCallback extends MediaCodec.Callback {
-                private final Queue<Integer> mAvailableInputIndices = new ArrayDeque<>();
-                private final Lock mLock = new ReentrantLock();
-                boolean mHasQueuedEos = false;
-                boolean mShouldProcessBuffers = true;
-                private final MediaExtractor mVideoExtractor;
-                private final MediaCodec mVideoCodec;
-
-                VideoCallback(MediaExtractor videoExtractor, MediaCodec videoCodec) {
-                    mVideoExtractor = videoExtractor;
-                    mVideoCodec = videoCodec;
-                }
-
-                private void queueInput(MediaCodec codec, int index) {
-                    if (mHasQueuedEos) {
-                        return;
-                    }
-
-                    ByteBuffer inputBuffer = codec.getInputBuffer(index);
-                    int sampleSize = mVideoExtractor.readSampleData(inputBuffer, 0);
-                    long presentationTime = mVideoExtractor.getSampleTime();
-                    int flags = 0;
-                    if (sampleSize < 0) {
-                        flags = MediaCodec.BUFFER_FLAG_END_OF_STREAM;
-                        sampleSize = 0;
-                        mHasQueuedEos = true;
-                    } else {
-                        originalPresentationTimes.add(presentationTime);
-                    }
-
-                    codec.queueInputBuffer(index, 0, sampleSize, presentationTime, flags);
-                    mVideoExtractor.advance();
-                }
-
-                @Override
-                public void onInputBufferAvailable(MediaCodec codec, int index) {
-                    mLock.lock();
-                    try {
-                        if (mShouldProcessBuffers) {
-                            queueInput(codec, index);
-                        } else {
-                            mAvailableInputIndices.offer(index);
-                        }
-                    } finally {
-                        mLock.unlock();
-                    }
-                }
-
-                void setShouldProcessBuffers(boolean shouldProcessBuffers) {
-                    mLock.lock();
-                    try {
-                        mShouldProcessBuffers = shouldProcessBuffers;
-                        if (shouldProcessBuffers) {
-                            while (!mAvailableInputIndices.isEmpty()) {
-                                queueInput(mVideoCodec, mAvailableInputIndices.poll());
-                            }
-                        }
-                    } finally {
-                        mLock.unlock();
-                    }
-                }
-
-                void clearBufferQueue() {
-                    mLock.lock();
-                    try {
-                        mAvailableInputIndices.clear();
-                        mHasQueuedEos = false;
-                    } finally {
-                        mLock.unlock();
-                    }
-                }
-
-                @Override
-                public void onOutputBufferAvailable(MediaCodec codec, int index,
-                        MediaCodec.BufferInfo info) {
-                    Assert.fail("onOutputBufferAvailable should not be called in tunnel mode.");
-                }
-
-                @Override
-                public void onError(MediaCodec codec, MediaCodec.CodecException e) {
-                    Assert.fail("Encountered unexpected error while decoding video: " + e.getMessage());
-                }
-
-                @Override
-                public void onOutputFormatChanged(MediaCodec codec, MediaFormat format) {
-
-                }
-            }
-
-            VideoCallback videoCallback = new VideoCallback(videoExtractor, videoCodec);
+            VideoCallback videoCallback = new VideoCallback(
+                videoExtractor, videoCodec, originalPresentationTimes);
             videoCodec.setCallback(videoCallback);
-            videoCodec.configure(videoFormat, getActivity().getSurfaceHolder().getSurface(), null, 0);
-            // Since data is written to AudioTrack in a blocking manner, run it in a separate thread to
-            // not block other operations.
+            videoCodec.configure(
+                videoFormat, getActivity().getSurfaceHolder().getSurface(), null, 0);
+            // Since data is written to AudioTrack in a blocking manner,
+            // run it in a separate thread to not block other operations.
             audioThread = new HandlerThread("audioThread");
             audioThread.start();
             AudioCallback audioCallback = new AudioCallback(audioCodec, audioExtractor, audioTrack);
@@ -606,7 +448,7 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
 
             // Wait for 1 second to give decoder time to start and let device to have
             // stable state for speed and key operating rate to avoid racing conditions
-            Thread.sleep(1000);
+            SystemClock.sleep(1000);
 
             audioTrack.play();
             hasRenderedEos.await();
@@ -802,10 +644,7 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
                 if (written == 0) {
                     // When audio track is not in playing state, the write operation does not
                     // block in WRITE_BLOCKING mode. Sleep to avoid busy looping.
-                    try {
-                        Thread.sleep(50);
-                    } catch (InterruptedException ignored) {
-                    }
+                    SystemClock.sleep(50);
                 } else if (written < 0) {
                     Assert.fail("AudioTrack write failure.");
                 }
@@ -815,6 +654,97 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
         @Override
         public void onError(MediaCodec codec, MediaCodec.CodecException e) {
 
+        }
+
+        @Override
+        public void onOutputFormatChanged(MediaCodec codec, MediaFormat format) {
+        }
+    }
+
+    private static class VideoCallback extends MediaCodec.Callback {
+        private final Queue<Integer> mAvailableInputIndices = new ArrayDeque<>();
+        private final Lock mLock = new ReentrantLock();
+        boolean mHasQueuedEos = false;
+        boolean mShouldProcessBuffers = true;
+        private final MediaExtractor mVideoExtractor;
+        private final MediaCodec mVideoCodec;
+        private final List<Long> mOriginalPresentationTimes;
+
+        VideoCallback(MediaExtractor videoExtractor, MediaCodec videoCodec,
+                List<Long> originalPresentationTimes) {
+            mVideoExtractor = videoExtractor;
+            mVideoCodec = videoCodec;
+            mOriginalPresentationTimes = originalPresentationTimes;
+        }
+
+        private void queueInput(MediaCodec codec, int index) {
+            if (mHasQueuedEos) {
+                return;
+            }
+
+            ByteBuffer inputBuffer = codec.getInputBuffer(index);
+            int sampleSize = mVideoExtractor.readSampleData(inputBuffer, 0);
+            long presentationTime = mVideoExtractor.getSampleTime();
+            int flags = 0;
+            if (sampleSize < 0) {
+                flags = MediaCodec.BUFFER_FLAG_END_OF_STREAM;
+                sampleSize = 0;
+                mHasQueuedEos = true;
+            } else {
+                mOriginalPresentationTimes.add(presentationTime);
+            }
+
+            codec.queueInputBuffer(index, 0, sampleSize, presentationTime, flags);
+            mVideoExtractor.advance();
+        }
+
+        @Override
+        public void onInputBufferAvailable(MediaCodec codec, int index) {
+            mLock.lock();
+            try {
+                if (mShouldProcessBuffers) {
+                    queueInput(codec, index);
+                } else {
+                    mAvailableInputIndices.offer(index);
+                }
+            } finally {
+                mLock.unlock();
+            }
+        }
+
+        void setShouldProcessBuffers(boolean shouldProcessBuffers) {
+            mLock.lock();
+            try {
+                mShouldProcessBuffers = shouldProcessBuffers;
+                if (shouldProcessBuffers) {
+                    while (!mAvailableInputIndices.isEmpty()) {
+                        queueInput(mVideoCodec, mAvailableInputIndices.poll());
+                    }
+                }
+            } finally {
+                mLock.unlock();
+            }
+        }
+
+        void clearBufferQueue() {
+            mLock.lock();
+            try {
+                mAvailableInputIndices.clear();
+                mHasQueuedEos = false;
+            } finally {
+                mLock.unlock();
+            }
+        }
+
+        @Override
+        public void onOutputBufferAvailable(MediaCodec codec, int index,
+                MediaCodec.BufferInfo info) {
+            Assert.fail("onOutputBufferAvailable should not be called in tunnel mode.");
+        }
+
+        @Override
+        public void onError(MediaCodec codec, MediaCodec.CodecException e) {
+            Assert.fail("Encountered unexpected error while decoding video: " + e.getMessage());
         }
 
         @Override
