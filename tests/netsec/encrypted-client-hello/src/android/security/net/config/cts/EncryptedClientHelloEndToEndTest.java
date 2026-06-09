@@ -18,7 +18,6 @@ package android.security.net.config.cts;
 
 import static android.security.Flags.FLAG_ENCRYPTED_CLIENT_HELLO_CONFIGURATION;
 
-import static com.android.org.conscrypt.net.flags.Flags.FLAG_ENCRYPTED_CLIENT_HELLO_PLATFORM;
 import static com.android.tethering.flags.Flags.FLAG_ENCRYPTED_CLIENT_HELLO_DNS;
 
 import static org.junit.Assert.assertNotNull;
@@ -170,7 +169,6 @@ public class EncryptedClientHelloEndToEndTest extends BaseTestCase {
     @Test
     @RequiresFlagsEnabled({
         FLAG_ENCRYPTED_CLIENT_HELLO_CONFIGURATION,
-        FLAG_ENCRYPTED_CLIENT_HELLO_PLATFORM,
         FLAG_ENCRYPTED_CLIENT_HELLO_DNS
     })
     public void testSetValidEchConfigList_connectionSucceeds() throws Exception {
@@ -190,7 +188,6 @@ public class EncryptedClientHelloEndToEndTest extends BaseTestCase {
     @Test
     @RequiresFlagsEnabled({
         FLAG_ENCRYPTED_CLIENT_HELLO_CONFIGURATION,
-        FLAG_ENCRYPTED_CLIENT_HELLO_PLATFORM,
         FLAG_ENCRYPTED_CLIENT_HELLO_DNS
     })
     public void testSetValidEchConfigList_separateThread_connectionSucceeds() throws Exception {
@@ -267,7 +264,6 @@ public class EncryptedClientHelloEndToEndTest extends BaseTestCase {
     @Test
     @RequiresFlagsEnabled({
         FLAG_ENCRYPTED_CLIENT_HELLO_CONFIGURATION,
-        FLAG_ENCRYPTED_CLIENT_HELLO_PLATFORM,
         FLAG_ENCRYPTED_CLIENT_HELLO_DNS
     })
     public void testCorruptedEchConfigList_throwsEchConfigMismatchException() throws Exception {
@@ -287,7 +283,6 @@ public class EncryptedClientHelloEndToEndTest extends BaseTestCase {
     @Test
     @RequiresFlagsEnabled({
         FLAG_ENCRYPTED_CLIENT_HELLO_CONFIGURATION,
-        FLAG_ENCRYPTED_CLIENT_HELLO_PLATFORM,
         FLAG_ENCRYPTED_CLIENT_HELLO_DNS
     })
     public void testCorruptedEchConfigList_separateThread_throwsEchConfigMismatchException()
