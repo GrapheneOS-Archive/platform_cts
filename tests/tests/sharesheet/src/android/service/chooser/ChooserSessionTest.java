@@ -26,7 +26,6 @@ import static org.mockito.Mockito.mock;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
@@ -40,7 +39,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-@RequiresFlagsEnabled(Flags.FLAG_INTERACTIVE_CHOOSER)
 @RunWith(AndroidJUnit4.class)
 public class ChooserSessionTest {
     @Rule
