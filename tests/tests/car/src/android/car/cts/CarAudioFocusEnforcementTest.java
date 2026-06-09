@@ -60,7 +60,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
 
 @RunWith(Parameterized.class)
 @AppModeFull(reason = "Instant Apps cannot get car related permissions")
@@ -128,30 +127,40 @@ public final class CarAudioFocusEnforcementTest extends AbstractCarTestCase {
                         mCarAudioManager.getEnforceableAudioAttributeUsages(),
                         mAudioUsageToEnforce);
         mEnforceableAudioFocusCallback = new TestEnforceableAudioFocusCallback();
-        Executor executor = Executors.newSingleThreadExecutor();
+        mCarAudioManager.setEnforceableAudioFocusCallback(
+                mContext.getMainExecutor(), mEnforceableAudioFocusCallback);
         createAndStartMediaPlayerWithUsage(mAudioUsageToEnforce);
-        mCarAudioManager.setEnforceableAudioFocusCallback(executor, mEnforceableAudioFocusCallback);
     }
 
     @After
     public void cleanUp() throws Exception {
-        if (mShouldBeSilenced && mEnforceableAudioFocusCallback != null) {
-            mEnforceableAudioFocusCallback.reset();
+        try {
+            if (mShouldBeSilenced && mEnforceableAudioFocusCallback != null) {
+                mEnforceableAudioFocusCallback.reset();
+            }
+            if (mFocusRequest != null) {
+                mAudioManager.abandonAudioFocusRequest(mFocusRequest);
+            }
+            if (mShouldBeSilenced && mEnforceableAudioFocusCallback != null) {
+                // Wait for a short period to make sure unsilencing is called
+                mEnforceableAudioFocusCallback.waitForCallback(/* count= */ 4);
+            }
+            if (mMediaPlayer != null) {
+                mMediaPlayer.stop();
+                mMediaPlayer.release();
+            }
+        } finally {
+            if (mCarAudioManager != null) {
+                try {
+                    mCarAudioManager.clearEnforceableAudioFocusCallback();
+                } finally {
+                    mCarAudioManager.setEnforceableAudioFocusEnabled(/* enabled= */ false);
+                }
+            }
+            if (mPermissionContext != null) {
+                mPermissionContext.close();
+            }
         }
-        if (mFocusRequest != null) {
-            mAudioManager.abandonAudioFocusRequest(mFocusRequest);
-        }
-        if (mShouldBeSilenced && mEnforceableAudioFocusCallback != null) {
-            // Wait for a short period to make sure unsilencing is called
-            mEnforceableAudioFocusCallback.waitForCallback(/* count= */ 4);
-        }
-        if (mMediaPlayer != null) {
-            mMediaPlayer.stop();
-            mMediaPlayer.release();
-        }
-        mCarAudioManager.clearEnforceableAudioFocusCallback();
-        mCarAudioManager.setEnforceableAudioFocusEnabled(/* enabled= */ false);
-        mPermissionContext.close();
     }
 
     @Test
