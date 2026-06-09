@@ -16,6 +16,7 @@
 
 package android.view.inputmethod.cts;
 
+import static android.provider.InputMethodManagerDeviceConfig.KEY_HIDE_IME_WHEN_NO_EDITOR_FOCUS;
 import static android.server.wm.ComponentNameUtils.getWindowName;
 import static android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM;
 import static android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
@@ -70,6 +71,7 @@ import android.os.SystemProperties;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.provider.DeviceConfig;
 import android.server.wm.BuildUtils;
 import android.server.wm.WindowManagerStateHelper;
 import android.text.TextUtils;
@@ -1250,9 +1252,16 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
         // Input should be started
         expectEvent(stream, eventMatcher("onStartInput"), EXPECT_TIMEOUT);
 
-        // The keyboard should not be shown after launching an activity with
-        // SOFT_INPUT_STATE_VISIBLE and no focused editor
-        notExpectEvent(stream, showSoftInputMatcher(0), NOT_EXPECT_TIMEOUT);
+        final boolean willHideIme = willHideImeWhenNoEditorFocus();
+        if (willHideIme) {
+            // The keyboard will not expected to show when focusing the app set STATE_VISIBLE
+            // without an editor from the IME shown activity
+            notExpectEvent(stream, showSoftInputMatcher(0),
+                    NOT_EXPECT_TIMEOUT);
+        } else {
+            expectEvent(stream, showSoftInputMatcher(0),
+                    EXPECT_TIMEOUT);
+        }
     }
 
     @Test
@@ -1268,9 +1277,14 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
         // Input should be started
         expectEvent(stream, eventMatcher("onStartInput"), EXPECT_TIMEOUT);
 
-        // The keyboard should not be shown after launching an activity with
-        // SOFT_INPUT_STATE_ALWAYS_VISIBLE and no focused editor
-        notExpectEvent(stream, showSoftInputMatcher(0), NOT_EXPECT_TIMEOUT);
+        final boolean willHideIme = willHideImeWhenNoEditorFocus();
+        if (willHideIme) {
+            // The keyboard will not expected to show when focusing the app set STATE_ALWAYS_VISIBLE
+            // without an editor from the IME shown activity
+            notExpectEvent(stream, showSoftInputMatcher(0), NOT_EXPECT_TIMEOUT);
+        } else {
+            expectEvent(stream, showSoftInputMatcher(0), EXPECT_TIMEOUT);
+        }
     }
 
     @Test
@@ -1286,9 +1300,14 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
         // Input should be started
         expectEvent(stream, eventMatcher("onStartInput"), EXPECT_TIMEOUT);
 
-        // The keyboard should not be shown after launching an activity with
-        // SOFT_INPUT_STATE_UNCHANGED and no focused editor
-        notExpectEvent(stream, showSoftInputMatcher(0), NOT_EXPECT_TIMEOUT);
+        final boolean willHideIme = willHideImeWhenNoEditorFocus();
+        if (willHideIme) {
+            // The keyboard will not expected to show when focusing the app set STATE_UNCHANGED
+            // without an editor from the IME shown activity
+            notExpectEvent(stream, showSoftInputMatcher(0), NOT_EXPECT_TIMEOUT);
+        } else {
+            expectEvent(stream, showSoftInputMatcher(0), EXPECT_TIMEOUT);
+        }
     }
 
     // Regression test for bug 464373709.
@@ -1584,5 +1603,11 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
         static CloseOnce of(@NonNull AutoCloseable autoCloseable) {
             return new CloseOnce(autoCloseable);
         }
+    }
+
+    private static boolean willHideImeWhenNoEditorFocus() throws Exception {
+        return SystemUtil.callWithShellPermissionIdentity(
+                () -> DeviceConfig.getBoolean(DeviceConfig.NAMESPACE_INPUT_METHOD_MANAGER,
+                        KEY_HIDE_IME_WHEN_NO_EDITOR_FOCUS, true));
     }
 }
