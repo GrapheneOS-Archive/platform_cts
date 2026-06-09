@@ -676,6 +676,11 @@ public final class Users {
         if (user.equals(TestApis.users().instrumented())) {
             return false;
         }
+        // The initial user is removable in some configurations (e.g., headless system user mode),
+        // but deleting it breaks expectations for subsequent CTS tests.
+        if (user.equals(initial())) {
+            return false;
+        }
         if (!android.multiuser.Flags.userRemovalMinorApis2026()) {
             return !user.equals(TestApis.users().system())
                     && !user.equals(TestApis.users().current())

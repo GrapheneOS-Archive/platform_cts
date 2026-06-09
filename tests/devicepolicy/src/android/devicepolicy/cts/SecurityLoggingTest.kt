@@ -245,7 +245,7 @@ class SecurityLoggingTest {
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#retrieveSecurityLogs"])
     fun retrieveSecurityLogs_affiliatedAdditionalUser_doesNotThrowException() {
         TestApis.users().ensureNoOtherUsersExcept { u: UserReference ->
-            u == deviceState.additionalUser() || u.isMain || u == TestApis.users().initial()
+            u == deviceState.additionalUser() || u.isMain
         }
         val affiliationIds: MutableSet<String> = HashSet(
             deviceState.dpcOnly().devicePolicyManager()
@@ -323,7 +323,7 @@ class SecurityLoggingTest {
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#retrievePreRebootSecurityLogs"])
     fun retrievePreRebootSecurityLogs_affiliatedAdditionalUser_doesNotThrowException() {
         TestApis.users().ensureNoOtherUsersExcept { u: UserReference ->
-            u == deviceState.additionalUser() || u == TestApis.users().initial()
+            u == deviceState.additionalUser()
         }
         val affiliationIds: MutableSet<String> = HashSet(
             deviceState.dpcOnly().devicePolicyManager()
