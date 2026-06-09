@@ -101,7 +101,7 @@ public class MultiTranscoderPerfTest extends MultiCodecPerfTestBase {
             }
             ArrayList<String> listOfDecoders = getHardwareCodecsForMediaTypes(mediaType, false);
             for (String decoder : listOfDecoders) {
-                mediaTypeTypeDecoderPairs.add(Pair.create(mediaType, decoder));
+                mediaTypeTypeDecoderPairs.add(MediaTypeCodecPair.create(mediaType, decoder));
             }
             ArrayList<String> listOfEncoders = getHardwareCodecsForMediaTypes(mediaType, true);
             for (String encoder : listOfEncoders) {
@@ -109,7 +109,7 @@ public class MultiTranscoderPerfTest extends MultiCodecPerfTestBase {
                         || (codecFilter != null && !codecFilter.matcher(encoder).matches())) {
                     continue;
                 }
-                mediaTypeTypeEncoderPairs.add(Pair.create(mediaType, encoder));
+                mediaTypeTypeEncoderPairs.add(MediaTypeCodecPair.create(mediaType, encoder));
             }
         }
         for (Pair<String, String> mediaTypeDecoderPair : mediaTypeTypeDecoderPairs) {
