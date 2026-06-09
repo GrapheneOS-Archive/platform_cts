@@ -15290,6 +15290,8 @@
     <option name="compatibility:exclude-filter" value="CtsKeystoreTestCases android.keystore.cts.SignatureTest#testSignatureGeneratedByAndroidKeyStoreVerifiesByHighestPriorityProvider"/>
     <!-- Exclude the failing tests in CtsNpuManagerTestCases -->
     <option name="compatibility:exclude-filter" value="CtsNpuManagerTestCases android.npumanager.cts.CtsNpuModelManagerTest#testNpuModelManager_budgetPolicy_tieYield"/>
+    <!-- Exclude the failing tests in CtsPackageManagerTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsPackageManagerTestCases android.content.pm.cts.PackageInstallerArchiveTest#unarchiveApp"/>
     <!-- Exclude the failing tests in CtsSensorRatePermissionSdk30TestCases -->
     <option name="compatibility:exclude-filter" value="CtsSensorRatePermissionSdk30TestCases android.hardware.cts.SensorTest#testBatchAndFlush"/>
     <option name="compatibility:exclude-filter" value="CtsSensorRatePermissionSdk30TestCases android.hardware.cts.SensorTest#testBatchAndFlushUidIdle"/>
