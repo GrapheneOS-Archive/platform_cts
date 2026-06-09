@@ -18,12 +18,10 @@ package android.text.cts
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.text.TextRunShaper
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.text.TextPaint
 import androidx.test.filters.SmallTest
 import androidx.test.runner.AndroidJUnit4
-import com.android.text.flags.Flags
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -41,7 +39,6 @@ class VerticalTextTest {
     private fun shape(text: String, paint: Paint) =
         TextRunShaper.shapeTextRun(text, 0, text.length, 0, text.length, 0f, 0f, false, paint)
 
-    @RequiresFlagsEnabled(Flags.FLAG_VERTICAL_TEXT_LAYOUT)
     @Test
     fun testVerticalAdvance() {
         val text = "lllllll"
@@ -88,7 +85,6 @@ class VerticalTextTest {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_VERTICAL_TEXT_LAYOUT)
     @Test
     fun testVerticalShaping() {
         val text = "Android Android Android"
@@ -107,7 +103,6 @@ class VerticalTextTest {
         assertThat(lastY).isGreaterThan(lastX)
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_VERTICAL_TEXT_LAYOUT)
     @Test
     fun testVerticalBoundingBox() {
         val text = "Android Android Android"
