@@ -1118,12 +1118,13 @@ public class BiometricSimpleTests extends BiometricTestBase {
     @Test
     public void testWhenCredentialNotEnrolled() throws Exception {
         assumeTrue(Utils.isFirstApiLevel29orGreater());
-        // First case above
-        final int result = mBiometricManager.canAuthenticate(BiometricManager
-                .Authenticators.DEVICE_CREDENTIAL);
+        // First case
+        final int result =
+                mBiometricManager.canAuthenticate(
+                        BiometricManager.Authenticators.DEVICE_CREDENTIAL);
         assertEquals(BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED, result);
 
-        // Second case above
+        // Second case
         BiometricPrompt.AuthenticationCallback callback =
                 mock(BiometricPrompt.AuthenticationCallback.class);
         showCredentialOnlyBiometricPrompt(callback, new CancellationSignal(),
@@ -1132,23 +1133,19 @@ public class BiometricSimpleTests extends BiometricTestBase {
                 eq(BiometricPrompt.BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL),
                 any());
 
-        // Third case above. Since the deprecated API is intended to allow credential in addition
-        // to biometrics, we should be receiving BIOMETRIC_ERROR_NO_BIOMETRICS.
+        // Third case, returns no device credential error if there are no sensors or sensors don't
+        // satisfy minimum strength required for authentication
         final boolean noSensors = mSensorProperties.isEmpty();
         int expectedError;
-        if (noSensors) {
+        if (noSensors || hasOnlyConvenienceSensors()) {
             expectedError = BiometricPrompt.BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL;
-        } else if (hasOnlyConvenienceSensors()) {
-            expectedError = BiometricPrompt.BIOMETRIC_ERROR_HW_NOT_PRESENT;
         } else {
             expectedError = BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS;
         }
         callback = mock(BiometricPrompt.AuthenticationCallback.class);
         showDeviceCredentialAllowedBiometricPrompt(callback, new CancellationSignal(),
                 false /* shouldShow */);
-        verify(callback).onAuthenticationError(
-                eq(expectedError),
-                any());
+        verify(callback).onAuthenticationError(eq(expectedError), any());
     }
 
     private boolean hasOnlyConvenienceSensors() {
