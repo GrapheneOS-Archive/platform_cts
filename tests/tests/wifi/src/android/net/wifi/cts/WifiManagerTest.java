@@ -820,10 +820,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
      */
     @Test
     public void testWifiStateChangedListener() throws Exception {
-        if (!Flags.wifiStateChangedListener()) {
-            // Skip the test if flag is not enabled.
-            return;
-        }
         synchronized (mLock) {
             final TestWifiStateChangedListener listener = new TestWifiStateChangedListener(mLock);
             try {
