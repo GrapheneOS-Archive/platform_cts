@@ -256,6 +256,7 @@ class AppOpDefinitionTest {
             APP_OPS[AppOpsManager.OPSTR_WRITE_RESTRICTED_MESSAGES] = 177
             APP_OPS[AppOpsManager.OPSTR_ACCESS_HID] = 178
             APP_OPS[AppOpsManager.OPSTR_MANAGE_PERIPHERAL_CUSTOMIZATION] = 179
+            APP_OPS[AppOpsManager.OPSTR_MANAGE_CONTACTS] = 180
         }
     }
 }
