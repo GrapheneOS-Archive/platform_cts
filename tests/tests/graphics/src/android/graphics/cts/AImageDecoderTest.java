@@ -19,6 +19,7 @@ package android.graphics.cts;
 import static android.graphics.cts.ImageDecoderTest.AssetRecord;
 import static android.graphics.cts.ImageDecoderTest.NamedParam;
 import static android.graphics.cts.ImageDecoderTest.Record;
+import static android.graphics.cts.ImageDecoderTest.has10BitHEVCDecoder;
 import static android.system.OsConstants.SEEK_SET;
 
 import static org.junit.Assert.assertEquals;
@@ -340,9 +341,7 @@ public class AImageDecoderTest {
     public void testDecode10BitHeif(
                     @TestParameter(valuesProvider = BitmapFormatProvider.class) int bitmapFormat,
                     @TestParameter boolean unpremul) throws IOException {
-        if (!MediaUtils.hasHardwareCodec(MediaFormat.MIMETYPE_VIDEO_HEVC, false)) {
-            return;
-        }
+        assumeTrue("No 10-bit HEVC decoder, skip the test.", has10BitHEVCDecoder());
         final int resId = R.raw.heifimage_10bit;
         Bitmap bm = null;
         switch (bitmapFormat) {
