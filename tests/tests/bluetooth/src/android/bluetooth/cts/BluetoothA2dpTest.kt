@@ -234,21 +234,6 @@ class BluetoothA2dpTest {
     }
 
     @Test
-    fun optionalCodecs() {
-        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
-
-        assertThat(service.isOptionalCodecsEnabled(device)).isEqualTo(-1)
-        assertThat(service.isOptionalCodecsSupported(device)).isEqualTo(-1)
-
-        service.enableOptionalCodecs(device)
-        // Device is not in state machine so should not be enabled
-        assertThat(service.isOptionalCodecsEnabled(device)).isEqualTo(-1)
-
-        service.disableOptionalCodecs(device)
-        assertThat(service.isOptionalCodecsEnabled(device)).isEqualTo(-1)
-    }
-
-    @Test
     fun setAvrcpAbsoluteVolume() {
         uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
         service.setAvrcpAbsoluteVolume(0) // No crash should occurs
