@@ -104,11 +104,13 @@ public class ConnOnActivityStartTest extends AbstractRestrictBackgroundNetworkTe
 
     @Test
     public void testStartActivity_default() throws Exception {
-        assertLaunchedActivityHasNetworkAccess("testStartActivity_default", () -> {
-            assertProcessStateBelow(PROCESS_STATE_TOP_SLEEPING);
-            SystemClock.sleep(mProcessStateTransitionLongDelayMs);
-            assertNetworkAccess(false, null);
-        });
+        assertLaunchedActivityHasNetworkAccess(
+                "testStartActivity_default",
+                () -> {
+                    assertProcessStateBelow(PROCESS_STATE_TOP_SLEEPING);
+                    SystemClock.sleep(PROCESS_STATE_TRANSITION_DELAY_MS);
+                    assertNetworkAccess(false, null);
+                });
     }
 
     private void assertLaunchedActivityHasNetworkAccess(String testName,
