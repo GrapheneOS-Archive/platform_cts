@@ -45,6 +45,7 @@ import com.android.bedstead.nene.TestApis
 import com.android.bedstead.nene.devicepolicy.DeviceAdmin
 import com.android.bedstead.nene.exceptions.AdbException
 import com.android.bedstead.nene.exceptions.NeneException
+import com.android.bedstead.nene.packages.CommonPackages.FEATURE_DEVICE_ADMIN
 import com.android.bedstead.nene.packages.Package
 import com.android.bedstead.nene.utils.Poll
 import com.android.bedstead.nene.utils.ShellCommand
@@ -65,6 +66,7 @@ import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
+@RequireFeature(FEATURE_DEVICE_ADMIN)
 class DeviceOwnerTest {
 
     @Rule
