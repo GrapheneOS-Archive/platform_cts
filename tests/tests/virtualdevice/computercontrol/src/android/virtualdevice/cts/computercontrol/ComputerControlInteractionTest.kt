@@ -22,8 +22,6 @@ import android.computercontrol.testapp.common.TestAppFocusRequester
 import android.computercontrol.testapp.common.TestAppInteractionReceiver
 import android.content.ComponentName
 import android.content.Intent
-import android.server.wm.WindowManagerState
-import android.server.wm.WindowManagerStateHelper
 import android.util.Size
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
@@ -45,7 +43,6 @@ class ComputerControlInteractionTest {
     private val context = getInstrumentation().context
     private val testAppInteractions = TestAppInteractionReceiver(context)
     private val focusRequester = TestAppFocusRequester(context)
-    private val windowManagerStateHelper = WindowManagerStateHelper()
 
     private fun getSessionSize(testAppAgent: TestAppAgent): Size = testAppAgent.getDisplaySize()
 
@@ -80,47 +77,6 @@ class ComputerControlInteractionTest {
         testAppInteractions.close()
     }
 
-    private fun getDisplayId(componentName: ComponentName): Int {
-        val windowState = windowManagerStateHelper.getWindowState(componentName)
-        assertThat(windowState).isNotNull()
-        return windowState.getDisplayId()
-    }
-
-    private fun waitAndAssertActivityResumed(componentName: ComponentName) {
-        windowManagerStateHelper.waitAndAssertActivityState(
-            componentName,
-            WindowManagerState.STATE_RESUMED,
-        )
-        windowManagerStateHelper.waitForAppTransitionIdleOnDisplay(getDisplayId(componentName))
-    }
-
-    private fun launchApp(
-        packageNames: List<String>,
-        intent: Intent,
-        waitAction: (() -> Unit)? = null,
-    ): TestAppAgent {
-        return computerControlRule.launchTestAppAgent(packageNames).apply {
-            runCatching {
-                startActivity(intent)
-                if (waitAction != null) {
-                    waitAction()
-                } else {
-                    waitAndAssertActivityResumed(intent.component!!)
-                }
-            }.onFailure {
-                close()
-            }.getOrThrow()
-        }
-    }
-
-    private fun launchApp(
-        packageNames: List<String>,
-        launchComponent: ComponentName,
-    ): TestAppAgent = launchApp(
-        packageNames,
-        Intent().setComponent(launchComponent)
-    )
-
     fun launchTestApp(className: String? = null): TestAppAgent {
         // TODO(b/463464798): Added failure test case to verify the behavior
         // when consent dialog is pending on the screen or consent is
@@ -133,7 +89,7 @@ class ComputerControlInteractionTest {
                     "No launch intent found for package: $TEST_APP_PACKAGE_NAME"
                 )
         }
-        return launchApp(
+        return computerControlRule.launchApp(
             packageNames = listOf(TEST_APP_PACKAGE_NAME),
             intent = intent,
             waitAction = { testAppInteractions.nextAction<Action.ActivityReady>() }
@@ -178,9 +134,9 @@ class ComputerControlInteractionTest {
 
     private fun launchSecureContentSession(): TestAppAgent =
         launchSessionWithBlockTrigger(
-            setupAgent = { launchApp(
+            setupAgent = { computerControlRule.launchApp(
                 listOf(TEST_APP_PACKAGE_NAME, TEST_APP2_PACKAGE_NAME),
-                TEST_APP_COMPONENT_NAME
+                Intent().setComponent(TEST_APP_COMPONENT_NAME)
             ) },
             expectedBlockReason = ComputerControlSession.BLOCK_REASON_SECURE_CONTENT
         ) { agent ->
@@ -192,7 +148,10 @@ class ComputerControlInteractionTest {
 
     private fun launchDisallowedActivityInNewTaskSession(): TestAppAgent =
         launchSessionWithBlockTrigger(
-            setupAgent = { launchApp(listOf(TEST_APP2_PACKAGE_NAME), TEST_APP2_COMPONENT_NAME) },
+            setupAgent = { computerControlRule.launchApp(
+                listOf(TEST_APP2_PACKAGE_NAME),
+                Intent().setComponent(TEST_APP2_COMPONENT_NAME)
+            ) },
             expectedBlockReason = ComputerControlSession.BLOCK_REASON_DISALLOWED_ACTIVITY_LAUNCH
         ) { agent ->
             runCatching {
@@ -208,7 +167,7 @@ class ComputerControlInteractionTest {
         ).putExtra(Constants.EXTRA_LAUNCH_IN_NEW_TASK, false)
 
         return launchSessionWithBlockTrigger(
-            setupAgent = { launchApp(packageNames, intent) },
+            setupAgent = { computerControlRule.launchApp(packageNames, intent) },
             expectedBlockReason = ComputerControlSession.BLOCK_REASON_DISALLOWED_ACTIVITY_LAUNCH
         ) { agent ->
             runCatching {

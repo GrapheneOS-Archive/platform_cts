@@ -26,9 +26,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Insets
 import android.platform.test.annotations.RequiresFlagsEnabled
-import android.server.wm.ComponentNameUtils.getWindowName
-import android.server.wm.WindowManagerState
-import android.server.wm.WindowManagerStateHelper
 import android.view.Display
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -61,7 +58,6 @@ class ComputerControlMirrorViewTest {
         get() = computerControlRule.context
 
     private lateinit var testAppInteractions: TestAppInteractionReceiver
-    private val windowManagerStateHelper = WindowManagerStateHelper()
 
     @Before
     fun setUp() {
@@ -72,46 +68,10 @@ class ComputerControlMirrorViewTest {
     fun tearDown() {
         testAppInteractions.close()
     }
-
-    private fun waitAndAssertActivityResumed(componentName: ComponentName) {
-        windowManagerStateHelper.waitAndAssertActivityState(
-            componentName,
-            WindowManagerState.STATE_RESUMED,
-        )
-        windowManagerStateHelper.waitForAppTransitionIdleOnDisplay(getDisplayId(componentName))
-    }
-
-    private fun getDisplayId(componentName: ComponentName): Int {
-        val windowName = getWindowName(componentName)
-        windowManagerStateHelper.waitForWindowSurfaceShown(windowName, true)
-        val windowState = windowManagerStateHelper.getWindowState(componentName)
-        assertThat(windowState).isNotNull()
-        return windowState.getDisplayId()
-    }
-
-    private fun launchApp(
-        packageNames: List<String>,
-        intent: Intent,
-        waitAction: (() -> Unit)? = null,
-    ): TestAppAgent {
-        return computerControlRule.launchTestAppAgent(packageNames).apply {
-            runCatching {
-                startActivity(intent)
-                if (waitAction != null) {
-                    waitAction()
-                } else {
-                    waitAndAssertActivityResumed(intent.component!!)
-                }
-            }.onFailure {
-                close()
-            }.getOrThrow()
-        }
-    }
-
     private fun launchTestApp(
         componentName: ComponentName = TEST_APP_COMPONENT_NAME
     ): TestAppAgent {
-        return launchApp(
+        return computerControlRule.launchApp(
             packageNames = listOf(componentName.packageName),
             intent = Intent().setComponent(componentName),
             waitAction = { testAppInteractions.nextAction<Action.ActivityReady>() }
@@ -159,7 +119,7 @@ class ComputerControlMirrorViewTest {
     private fun launchSecureContentSession(finishOnClick: Boolean = true): TestAppAgent =
         launchSessionWithBlockTrigger(
             setupAgent = {
-                launchApp(
+                computerControlRule.launchApp(
                     listOf(TEST_APP_PACKAGE_NAME, TEST_APP2_PACKAGE_NAME),
                     Intent().setComponent(TEST_APP_COMPONENT_NAME),
                     waitAction = { testAppInteractions.nextAction<Action.ActivityReady>() }
@@ -296,7 +256,9 @@ class ComputerControlMirrorViewTest {
             injectTouchToMirrorView(mirrorView, width / 2f, height / 2f)
 
             // SecureContentActivity should finish, revealing MainActivity
-            windowManagerStateHelper.waitAndAssertActivityRemoved(TEST_APP2_SECURE_COMPONENT_NAME)
+            computerControlRule.windowManagerStateHelper.waitAndAssertActivityRemoved(
+                TEST_APP2_SECURE_COMPONENT_NAME
+            )
         }
     }
 
