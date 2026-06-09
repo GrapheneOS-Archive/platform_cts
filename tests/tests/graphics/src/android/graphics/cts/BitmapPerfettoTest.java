@@ -25,16 +25,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.graphics.Bitmap;
-import android.os.Flags;
 import android.os.IBinder;
 import android.os.Parcel;
 import android.os.ParcelFileDescriptor;
 import android.os.ParcelFileDescriptor.AutoCloseInputStream;
 import android.os.ParcelFileDescriptor.AutoCloseOutputStream;
-import android.os.SystemClock;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.filters.LargeTest;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -44,7 +39,6 @@ import com.android.compatibility.common.util.SystemUtil;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -61,11 +55,9 @@ import perfetto.protos.TrackEventOuterClass.EventName;
 import perfetto.protos.TrackEventOuterClass.TrackEvent;
 
 import java.io.BufferedReader;
-import java.io.InputStreamReader;
 import java.io.ByteArrayOutputStream;
-import java.io.File;
 import java.io.FileOutputStream;
-import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -78,9 +70,6 @@ import java.util.concurrent.TimeUnit;
 @RunWith(AndroidJUnit4.class)
 public class BitmapPerfettoTest {
     private static final String TAG = "BitmapPerfettoTest";
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private Context mContext;
     private IBitmapService mService;
@@ -125,7 +114,6 @@ public class BitmapPerfettoTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_PERFETTO_SDK_TRACING_V3)
     public void testBitmapAllTraceSections() throws Exception {
         Bitmap source = null;
         Bitmap created = null;
@@ -219,7 +207,9 @@ public class BitmapPerfettoTest {
                         // Process is dead (ls failed because directory doesn't exist)
                         return;
                     }
-                    System.out.println("ls -d failed, continuing wait: " + (msg != null ? msg.trim() : "null"));
+                    System.out.println(
+                            "ls -d failed, continuing wait: "
+                                    + (msg != null ? msg.trim() : "null"));
                 }
                 Thread.sleep(100);
             }
