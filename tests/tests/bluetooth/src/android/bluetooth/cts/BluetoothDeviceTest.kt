@@ -672,7 +672,6 @@ class BluetoothDeviceTest {
      * Test method for [BluetoothDevice.fetchUuids]. This test requires the
      * FLAG_EXPLICIT_UUID_TRANSPORT_API to be enabled.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_EXPLICIT_UUID_TRANSPORT_API)
     @Test
     fun fetchUuids() {
         // Skip the test if bluetooth or companion device are not present.
@@ -696,7 +695,6 @@ class BluetoothDeviceTest {
      * Test method for [BluetoothDevice.fetchUuids]. This test requires the
      * FLAG_EXPLICIT_UUID_TRANSPORT_API to be enabled.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_EXPLICIT_UUID_TRANSPORT_API)
     @Test
     fun fetchUuidsInvalidTransport() {
         // Skip the test if bluetooth or companion device are not present.
@@ -727,7 +725,6 @@ class BluetoothDeviceTest {
      * Test method for [BluetoothDevice.fetchUuids]. Tests that SecurityException is thrown when
      * calling fetchUuids without BLUETOOTH_CONNECT permission.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_EXPLICIT_UUID_TRANSPORT_API)
     @Test
     fun fetchUuidsPermissionEnforcement() {
         assumeTrue(context.hasBluetooth() && hasCompanionDevice)
