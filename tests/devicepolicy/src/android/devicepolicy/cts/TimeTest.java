@@ -18,11 +18,11 @@ package android.devicepolicy.cts;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
 import static com.android.bedstead.nene.userrestrictions.CommonUserRestrictions.DISALLOW_CONFIG_DATE_TIME;
+import static com.android.bedstead.permissions.CommonPermissions.SET_TIME;
+import static com.android.bedstead.permissions.CommonPermissions.SET_TIME_ZONE;
 
 import static com.google.common.truth.Truth.assertThat;
 
-import static com.android.bedstead.permissions.CommonPermissions.SET_TIME;
-import static com.android.bedstead.permissions.CommonPermissions.SET_TIME_ZONE;
 import static org.junit.Assume.assumeTrue;
 import static org.testng.Assert.assertThrows;
 
@@ -42,17 +42,18 @@ import com.android.bedstead.enterprise.annotations.EnsureDoesNotHaveUserRestrict
 import com.android.bedstead.enterprise.annotations.EnsureHasUserRestriction;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.enterprise.policies.AutoTimeEnabled;
 import com.android.bedstead.enterprise.policies.AutoTimeRequired;
 import com.android.bedstead.enterprise.policies.AutoTimeZoneEnabled;
 import com.android.bedstead.enterprise.policies.DisallowConfigDateTime;
 import com.android.bedstead.enterprise.policies.Time;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
 import com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject;
 import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.nene.devicepolicy.ProfileOwner;
 import com.android.bedstead.nene.utils.Poll;
 import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission;
 import com.android.compatibility.common.util.ApiTest;
@@ -665,6 +666,10 @@ public final class TimeTest {
     @PolicyAppliesTest(policy = Time.class)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setTime")
     public void setTime_timeIsSet() {
+        assumeTrue(
+                "Profile Owner on User 0 requires setTime coexistence flag",
+                isTimeCoexistenceFlagSetForProfileOwnerOnUser0());
+
         boolean originalAutoTimeEnabledValue = dpc(sDeviceState).devicePolicyManager()
                 .getAutoTimeEnabled(dpc(sDeviceState).componentName());
         try {
@@ -763,6 +768,10 @@ public final class TimeTest {
     @CanSetPolicyTest(policy = Time.class)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setTime")
     public void setTime_logsEvent() {
+        assumeTrue(
+                "Profile Owner on User 0 requires setTime coexistence flag",
+                isTimeCoexistenceFlagSetForProfileOwnerOnUser0());
+
         boolean originalAutoTimeEnabledValue = dpc(sDeviceState).devicePolicyManager()
                 .getAutoTimeEnabled(dpc(sDeviceState).componentName());
         try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
@@ -816,6 +825,19 @@ public final class TimeTest {
                         dpc(sDeviceState).componentName(), originalAutoTimeZoneEnabledValue);
             }
         }
+    }
+
+    private boolean isTimeCoexistenceFlagSetForProfileOwnerOnUser0() {
+        // An organization-owned profile owner can control the device time directly since the
+        // organization owns the device. However, a profile owner on User 0 is always personal
+        // (non-organization-owned), and thus restricted from setting the system time unless
+        // the setTime coexistence flag is enabled.
+        ProfileOwner profileOwner =
+                TestApis.devicePolicy().getProfileOwner(dpc(sDeviceState).user());
+        if (profileOwner != null && profileOwner.user().id() == 0) {
+            return Flags.setTimeCoexistence();
+        }
+        return true;
     }
 
     // TODO(234609037): Once these APIs are accessible via permissions, this should be moved to Nene
