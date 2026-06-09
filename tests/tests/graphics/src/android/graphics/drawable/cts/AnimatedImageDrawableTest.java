@@ -41,9 +41,6 @@ import android.graphics.cts.Utils;
 import android.graphics.drawable.AnimatedImageDrawable;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.view.View;
 import android.widget.ImageView;
 
@@ -54,7 +51,6 @@ import androidx.test.rule.ActivityTestRule;
 import com.android.compatibility.common.util.BitmapUtils;
 import com.android.compatibility.common.util.WidgetTestUtils;
 import com.android.compatibility.common.util.WindowUtil;
-import com.android.graphics.hwui.flags.Flags;
 
 import com.google.testing.junit.testparameterinjector.TestParameter;
 import com.google.testing.junit.testparameterinjector.TestParameterInjector;
@@ -89,10 +85,6 @@ public class AnimatedImageDrawableTest {
     public ActivityTestRule<AnimatedImageActivity> mActivityRule =
             new ActivityTestRule<AnimatedImageActivity>(AnimatedImageActivity.class);
     private Activity mActivity;
-
-    @Rule(order = 2)
-    public final CheckFlagsRule mCheckFlagsRule =
-            DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private Resources getResources() {
         return InstrumentationRegistry.getTargetContext().getResources();
@@ -874,7 +866,6 @@ public class AnimatedImageDrawableTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ANIMATED_IMAGE_DRAWABLE_FILTER_BITMAP)
     public void testSetFilterBitmap() {
         Resources res = getResources();
         AnimatedImageDrawable animatedImageDrawable =
