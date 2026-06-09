@@ -16,6 +16,7 @@
 
 package android.host.accounts;
 
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
 import android.platform.test.annotations.AppModeFull;
@@ -93,7 +94,14 @@ public final class AccountManagerXUserTest extends BaseMultiUserTest
         mProfileUserId = createProfile(mParentUserId);
         CLog.d("setUp(): mProfileUserId=%d (mParentUserId=%d)", mProfileUserId, mParentUserId);
         device.startUser(mProfileUserId, true);
-        device.installPackageForUser(apkFile, true, true, mProfileUserId, "-t");
+        String installOutput = device.executeShellCommand(
+                String.format(
+                        "pm install-existing --user %d %s",
+                        mProfileUserId, TEST_WITH_PERMISSION_PKG));
+        assertTrue(
+                "Package not installed for profile user. Install output: " + installOutput,
+                device.isPackageInstalled(
+                        TEST_WITH_PERMISSION_PKG, Integer.toString(mProfileUserId)));
 
         waitForBroadcastIdle();
 
