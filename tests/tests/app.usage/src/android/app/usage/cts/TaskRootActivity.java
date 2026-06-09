@@ -21,21 +21,14 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.WindowManager;
 
-import androidx.test.InstrumentationRegistry;
-import androidx.test.uiautomator.By;
-import androidx.test.uiautomator.UiDevice;
-import androidx.test.uiautomator.Until;
-
 public class TaskRootActivity extends Activity  {
     public static final String TEST_APP_PKG = "android.app.usage.cts.test1";
     public static final String TEST_APP_CLASS = "android.app.usage.cts.test1.SomeActivity";
-    private static final long TIMEOUT = 5000;
-    private UiDevice mUiDevice;
+
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        mUiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
@@ -45,6 +38,5 @@ public class TaskRootActivity extends Activity  {
         Intent intent = new Intent();
         intent.setClassName(TEST_APP_PKG, TEST_APP_CLASS);
         startActivity(intent);
-        mUiDevice.wait(Until.hasObject(By.clazz(TEST_APP_PKG, TEST_APP_CLASS)), TIMEOUT);
     }
 }
