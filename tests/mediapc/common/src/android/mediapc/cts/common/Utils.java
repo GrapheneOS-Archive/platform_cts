@@ -28,6 +28,7 @@ import android.hardware.display.DisplayManager;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
 import android.media.MediaCodecInfo.VideoCapabilities.PerformancePoint;
+import android.media.MediaCodecList;
 import android.media.MediaFormat;
 import android.os.Build;
 import android.os.Bundle;
@@ -183,8 +184,8 @@ public final class Utils {
      * @param concurrentInstancesCount required concurrent instances
      * @return True if the codec meets the preconditions, false otherwise.
      */
-    private static boolean meetsAvcCodecPreconditions(boolean isEncoder, int width, int height,
-             double fps, int concurrentInstancesCount) {
+    private static boolean meetsAvcCodecPreconditions(
+            boolean isEncoder, int width, int height, double fps, int concurrentInstancesCount) {
         String avcMediaType = MediaFormat.MIMETYPE_VIDEO_AVC;
         // It should be noted that getMaxSupportedInstances() does not make use of the configuration
         // under test. It is a predefined constant defined in xml. To verify if concurrent instances
@@ -194,19 +195,27 @@ public final class Utils {
         PerformancePoint ppReq = new PerformancePoint(width, height, (int) scaledFps);
         MediaCodec codec;
         try {
-            codec = isEncoder ? MediaCodec.createEncoderByType(avcMediaType) :
-                    MediaCodec.createDecoderByType(avcMediaType);
+            codec =
+                    isEncoder
+                            ? MediaCodec.createEncoderByType(avcMediaType)
+                            : MediaCodec.createDecoderByType(avcMediaType);
         } catch (IOException e) {
             Log.d(TAG, "Unable to create codec " + e);
             return false;
         }
         MediaCodecInfo info = codec.getCodecInfo();
         MediaCodecInfo.CodecCapabilities caps = info.getCapabilitiesForType(avcMediaType);
-        List<PerformancePoint> pps =
-                caps.getVideoCapabilities().getSupportedPerformancePoints();
+        List<PerformancePoint> pps = caps.getVideoCapabilities().getSupportedPerformancePoints();
         if (pps == null || pps.size() == 0) {
-            Log.w(TAG, info.getName() + " doesn't advertise performance points. Assuming codec "
-                    + "meets the requirements");
+            // Lacking performance points forces us to assume the codec meets the requirements
+            // and run the test, which increases test runtime. Developers should advertise
+            // performance points for slow codecs to allow skipping them.
+            Log.w(
+                    TAG,
+                    info.getName()
+                            + " doesn't advertise performance points. We cannot determine if it"
+                            + " covers the MPC requirement, so we must test it. To avoid this and"
+                            + " save test runtime, advertise performance points for this codec.");
             codec.release();
             return true;
         }
@@ -221,9 +230,15 @@ public final class Utils {
         boolean supportsRequiredInstances =
                 caps.getMaxSupportedInstances() >= concurrentInstancesCount;
         codec.release();
-        Log.d(TAG, info.getName() + " supports required FPS : " + supportsRequiredRate
-                + ", supports required size : " + supportsRequiredSize
-                + ", supports required instances : " + supportsRequiredInstances);
+        Log.d(
+                TAG,
+                info.getName()
+                        + " supports required FPS : "
+                        + supportsRequiredRate
+                        + ", supports required size : "
+                        + supportsRequiredSize
+                        + ", supports required instances : "
+                        + supportsRequiredInstances);
         return supportsRequiredRate && supportsRequiredSize && supportsRequiredInstances;
     }
 
@@ -329,6 +344,60 @@ public final class Utils {
                 "Test skipped because the device does not meet the hardware requirements for "
                         + "performance class.",
                 meetsPerformanceClassPreconditions());
+    }
+
+    /**
+     * Checks if the device has at least one hardware decoder supporting the given format.
+     *
+     * @param width frame width.
+     * @param height frame height.
+     * @param fps frame rate.
+     * @return true if supported, false otherwise.
+     */
+    public static boolean hasHardwareDecoderForFormat(int width, int height, int fps) {
+        MediaCodecList list = new MediaCodecList(MediaCodecList.REGULAR_CODECS);
+        String[] mediaTypes = {
+            MediaFormat.MIMETYPE_VIDEO_AVC,
+            MediaFormat.MIMETYPE_VIDEO_HEVC,
+            MediaFormat.MIMETYPE_VIDEO_VP8,
+            MediaFormat.MIMETYPE_VIDEO_VP9,
+            MediaFormat.MIMETYPE_VIDEO_AV1
+        };
+        PerformancePoint ppReq = new PerformancePoint(width, height, fps);
+        for (MediaCodecInfo info : list.getCodecInfos()) {
+            if (info.isEncoder() || !info.isHardwareAccelerated()) {
+                continue;
+            }
+            for (String type : info.getSupportedTypes()) {
+                for (String mediaType : mediaTypes) {
+                    if (type.equalsIgnoreCase(mediaType)) {
+                        MediaCodecInfo.CodecCapabilities caps = info.getCapabilitiesForType(type);
+                        if (caps.getVideoCapabilities() == null) {
+                            continue;
+                        }
+                        List<PerformancePoint> pps =
+                                caps.getVideoCapabilities().getSupportedPerformancePoints();
+                        boolean supportsRequiredRate = false;
+                        if (pps == null || pps.isEmpty()) {
+                            supportsRequiredRate = true;
+                        } else {
+                            for (PerformancePoint pp : pps) {
+                                if (pp.covers(ppReq)) {
+                                    supportsRequiredRate = true;
+                                    break;
+                                }
+                            }
+                        }
+                        boolean supportsRequiredSize =
+                                caps.getVideoCapabilities().isSizeSupported(width, height);
+                        if (supportsRequiredRate && supportsRequiredSize) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private Utils() {}

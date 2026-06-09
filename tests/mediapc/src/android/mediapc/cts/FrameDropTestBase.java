@@ -32,13 +32,15 @@ import android.view.Surface;
 
 import androidx.test.rule.ActivityTestRule;
 
+import com.google.common.collect.ImmutableList;
+import com.google.testing.junit.testparameterinjector.TestParameterValuesProvider;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 public class FrameDropTestBase {
@@ -64,8 +66,17 @@ public class FrameDropTestBase {
     Surface mSurface;
 
     public record DecoderConfig(String mediaType, String decoderName, boolean isAsync) {
+        public static final DecoderConfig UNSUPPORTED = new DecoderConfig("none", "none", false);
+
+        public boolean isUnsupported() {
+            return mediaType.equals("none");
+        }
+
         @Override
         public String toString() {
+            if (isUnsupported()) {
+                return "NO_SUPPORTED_CODECS";
+            }
             return mediaType + "_" + decoderName + "_" + (isAsync ? "async" : "sync");
         }
     }
@@ -190,17 +201,37 @@ public class FrameDropTestBase {
         releaseSurface();
     }
 
-    // Returns the list of objects with mediaTypes and their hardware decoders supporting the
-    // given features combining with sync and async modes.
-    static List<DecoderConfig> prepareArgumentsList(String[] features) {
-        final List<DecoderConfig> argsList = new ArrayList<>();
+    public abstract static class DecoderConfigProvider extends TestParameterValuesProvider {
+        private final int mWidth;
+        private final int mHeight;
+        private final int mFrameRate;
+        private final String[] mFeatures;
+
+        protected DecoderConfigProvider(int width, int height, int frameRate, String[] features) {
+            mWidth = width;
+            mHeight = height;
+            mFrameRate = frameRate;
+            mFeatures = features;
+        }
+
+        @Override
+        public ImmutableList<DecoderConfig> provideValues(Context context) {
+            ImmutableList<DecoderConfig> configs =
+                    prepareArgumentsListForFormat(mWidth, mHeight, mFrameRate, mFeatures);
+            return configs.isEmpty() ? ImmutableList.of(DecoderConfig.UNSUPPORTED) : configs;
+        }
+    }
+
+    private static ImmutableList<DecoderConfig> prepareArgumentsListForFormat(
+            int width, int height, int frameRate, String[] features) {
+        final ImmutableList.Builder<DecoderConfig> argsList = ImmutableList.builder();
         final String[] mediaTypesList = new String[] {AVC, HEVC, VP8, VP9, AV1};
         for (String mediaType : mediaTypesList) {
             if (mediaTypePrefix != null && !mediaType.startsWith(mediaTypePrefix)) {
                 continue;
             }
-            MediaFormat format = MediaFormat.createVideoFormat(mediaType, 1920, 1080);
-            format.setInteger(MediaFormat.KEY_FRAME_RATE, 30);
+            MediaFormat format = MediaFormat.createVideoFormat(mediaType, width, height);
+            format.setInteger(MediaFormat.KEY_FRAME_RATE, frameRate);
             ArrayList<MediaFormat> formats = new ArrayList<>();
             formats.add(format);
             ArrayList<String> listOfDecoders =
@@ -215,7 +246,7 @@ public class FrameDropTestBase {
                 }
             }
         }
-        return argsList;
+        return argsList.build();
     }
 
     private void createSurface() throws InterruptedException {

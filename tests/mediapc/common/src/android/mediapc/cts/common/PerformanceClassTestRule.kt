@@ -32,7 +32,7 @@ import org.junit.runners.model.Statement
  */
 class PerformanceClassTestRule
 private constructor(
-    private val precondition: Precondition,
+    private val initialPrecondition: Precondition,
     private val hasDeclaredPc: Boolean = Utils.isPerfClass(),
     private val declaredPc: Int = Utils.getPerfClass(),
 ) : TestRule {
@@ -43,8 +43,35 @@ private constructor(
      */
     lateinit var performanceClassEvaluator: PerformanceClassEvaluator
 
+    private lateinit var activePrecondition: Precondition
+
     override fun apply(base: Statement, description: Description): Statement {
-        if (!precondition.meetsPrecondition) {
+        val annotatedPreconditions = mutableListOf<Precondition>()
+
+        val requires =
+            description.getAnnotation(Requires::class.java)
+                ?: description.testClass?.getAnnotation(Requires::class.java)
+        if (requires != null) {
+            annotatedPreconditions.add(requires.value.precondition)
+        }
+
+        val container =
+            description.getAnnotation(Requires.Container::class.java)
+                ?: description.testClass?.getAnnotation(Requires.Container::class.java)
+        if (container != null) {
+            for (req in container.value) {
+                annotatedPreconditions.add(req.value.precondition)
+            }
+        }
+
+        activePrecondition =
+            if (annotatedPreconditions.isNotEmpty()) {
+                Precondition.inOrder(annotatedPreconditions + initialPrecondition)
+            } else {
+                initialPrecondition
+            }
+
+        if (!activePrecondition.meetsPrecondition) {
             return object : Statement() {
                 override fun evaluate() = evaluateDoesMeet()
             }
@@ -56,14 +83,14 @@ private constructor(
     }
 
     private fun evaluateDoesMeet() {
-        if (hasDeclaredPc && precondition.failurePerformanceClassLevel <= declaredPc) {
+        if (hasDeclaredPc && activePrecondition.failurePerformanceClassLevel <= declaredPc) {
             fail(
-                "Media Performance Class  >= ${precondition.minPerformanceClassLevel} " +
-                    "precondition failed: ${precondition.failureMessage}"
+                "Media Performance Class  >= ${activePrecondition.minPerformanceClassLevel} " +
+                    "precondition failed: ${activePrecondition.failureMessage}"
             )
         }
         throw AssumptionViolatedException(
-            "Skipping the test, failed to meet precondition: ${precondition.failureMessage}"
+            "Skipping the test, failed to meet precondition: ${activePrecondition.failureMessage}"
         )
     }
 
