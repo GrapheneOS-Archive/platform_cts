@@ -97,34 +97,8 @@ public class MultiProviderCoexistSatelliteTest extends CarrierRoamingSatelliteTe
         grantSatellitePermission();
         setupMockSatelliteService();
         assertTrue("Failed to set CTS mode to true", sMockSatelliteServiceManager.setCtsMode(true));
-        if (!isSatelliteSupported()) {
-            logd(
-                    TAG,
-                    "setUp: satellite is not supported yet, waiting for state change...");
-            SatelliteSupportedStateCallbackTest callbackTest =
-                    new SatelliteSupportedStateCallbackTest();
-            Context context = InstrumentationRegistry.getInstrumentation().getContext();
-            assertEquals(
-                    "Failed to register for supported state changed in setUp",
-                    SatelliteManager.SATELLITE_RESULT_SUCCESS,
-                    sSatelliteManager.registerForSupportedStateChanged(
-                            context.getMainExecutor(), callbackTest));
-            try {
-                for (int i = 0; i < 3; i++) {
-                    assertTrue(
-                            "Timeout waiting for supported state change in setUp (attempt " + (i + 1) + ")",
-                            callbackTest.waitUntilResult(1));
-                    if (callbackTest.isSupported) {
-                        break;
-                    }
-                }
-                assertTrue(
-                        "Satellite is still not supported in setUp after waiting 3 times",
-                        callbackTest.isSupported);
-            } finally {
-                sSatelliteManager.unregisterForSupportedStateChanged(callbackTest);
-            }
-        }
+        assertTrue("Timeout waiting for satellite supported state change in setUp",
+                waitForSatelliteSupported(true));
     }
 
     @After

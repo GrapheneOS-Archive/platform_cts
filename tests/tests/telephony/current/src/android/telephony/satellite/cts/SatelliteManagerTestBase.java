@@ -323,6 +323,37 @@ public class SatelliteManagerTestBase {
                         Manifest.permission.DUMP);
     }
 
+    /**
+     * Safely waits until the satellite supported state matches the expected state, polling
+     * dynamically while guaranteeing safe listener cleanup.
+     */
+    protected static boolean waitForSatelliteSupported(boolean expectedSupported) {
+        logd("waitForSatelliteSupported: expectedSupported=" + expectedSupported);
+        if (isSatelliteSupported() == expectedSupported) {
+            return true;
+        }
+        SatelliteSupportedStateCallbackTest callback = new SatelliteSupportedStateCallbackTest();
+        int registerError =
+                sSatelliteManager.registerForSupportedStateChanged(
+                        getContext().getMainExecutor(), callback);
+        if (registerError != SatelliteManager.SATELLITE_RESULT_SUCCESS) {
+            loge("waitForSatelliteSupported: failed to register, err=" + registerError);
+            return false;
+        }
+        try {
+            for (int i = 0; i < 5; i++) {
+                if (callback.waitUntilResult(1)) {
+                    if (callback.isSupported == expectedSupported) {
+                        return true;
+                    }
+                }
+            }
+        } finally {
+            sSatelliteManager.unregisterForSupportedStateChanged(callback);
+        }
+        return isSatelliteSupported() == expectedSupported;
+    }
+
     protected static class SatelliteTransmissionUpdateCallbackTest implements
             SatelliteTransmissionUpdateCallback {
 
@@ -3582,28 +3613,10 @@ public class SatelliteManagerTestBase {
     protected static void setUpSatelliteAccessAllowedAtDefaultTestLocation() {
         grantSatellitePermission();
         logd("setUpSatelliteAccessAllowedAtDefaultTestLocation...");
-        if (!isSatelliteSupported()) {
-            logd("setUpSatelliteAccessAllowedAtDefaultTestLocation: satellite is not supported");
-            SatelliteSupportedStateCallbackTest satelliteSupportedStateCallbackTest =
-                    new SatelliteSupportedStateCallbackTest();
-            /* Register callback for satellite supported state changed event */
-            @SatelliteManager.SatelliteResult int registerError =
-                    sSatelliteManager.registerForSupportedStateChanged(
-                            getContext().getMainExecutor(), satelliteSupportedStateCallbackTest);
-            assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerError);
-            assertTrue(
-                    "Timed out waiting for supported state change",
-                    satelliteSupportedStateCallbackTest.waitUntilResult(1));
-
-            if (!satelliteSupportedStateCallbackTest.isSupported) {
-                assertTrue(
-                        "Timed out waiting for supported state change",
-                        satelliteSupportedStateCallbackTest.waitUntilResult(1));
-                assertTrue(
-                        "Satellite should be supported",
-                        satelliteSupportedStateCallbackTest.isSupported);
-            }
-        }
+        assertTrue("Failed to set CTS mode to true",
+                sMockSatelliteServiceManager.setCtsMode(true));
+        assertTrue("Timed out waiting for satellite supported state change",
+                waitForSatelliteSupported(true));
         assertTrue(
                 "Failed to disable satellite communication allowed cache",
                 sMockSatelliteServiceManager

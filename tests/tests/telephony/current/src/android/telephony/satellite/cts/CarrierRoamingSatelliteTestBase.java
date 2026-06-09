@@ -1806,7 +1806,6 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
                     subId, SatelliteManager.SATELLITE_COMMUNICATION_RESTRICTION_REASON_ENTITLEMENT);
             waitForSatelliteDisabledForCarrier(slotId);
             waitForCarrierPlmnListConfigured(slotId, new ArrayList<>());
-            clearCarrierRoamingEventsInMockServiceManagers();
 
             final EntilementStatusResponseGenerator generator =
                     prepareValidEnabledEntitlementStatus(false);
@@ -1815,6 +1814,7 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
             List<String> entitlementStatusChangedAppIds =
                     List.of(Ts43Constants.APP_SATELLITE_ENTITLEMENT, Ts43Constants.APP_UNKNOWN);
             ZonedDateTime entitlementStatusChangedTime = ZonedDateTime.now(ZoneId.systemDefault());
+            clearCarrierRoamingEventsInMockServiceManagers();
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager,
                     (tm) ->
