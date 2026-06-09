@@ -66,7 +66,10 @@ import androidx.test.uiautomator.UiObject2;
 
 import org.junit.Before;
 import org.junit.Ignore;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TestRule;
+import org.junit.runners.model.Statement;
 
 import java.util.concurrent.TimeoutException;
 
@@ -76,6 +79,19 @@ import java.util.concurrent.TimeoutException;
  */
 public class VirtualContainerActivityTest
         extends AutoFillServiceTestCase.AutoActivityLaunch<VirtualContainerActivity> {
+
+    // Clear global autofill options before every test method to prevent state leakage.
+    @Rule
+    public final TestRule mClearOptionsRule =
+            (base, description) ->
+                    new Statement() {
+                        @Override
+                        public void evaluate() throws Throwable {
+                            // Clear client-side options immediately.
+                            Helper.clearApplicationAutofillOptions(sContext);
+                            base.evaluate();
+                        }
+                    };
 
     // TODO(b/74256300): remove when fixed it :-)
     private static final boolean BUG_74256300_FIXED = false;
