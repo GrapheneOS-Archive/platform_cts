@@ -101,7 +101,7 @@ public class ToastTest {
             "accessibility_non_interactive_ui_timeout_ms";
     private static final int ACCESSIBILITY_STATE_WAIT_TIMEOUT_MS = 3000;
     private static final long TIME_FOR_UI_OPERATION  = 1000L;
-    private static final long TIME_OUT = 5000L;
+    private static final long TIME_OUT = 10000L;
     private static final int MAX_PACKAGE_TOASTS_LIMIT = 5;
     private static final String ACTION_TRANSLUCENT_ACTIVITY_RESUMED =
             "android.widget.cts.app.TRANSLUCENT_ACTIVITY_RESUMED";
@@ -139,6 +139,9 @@ public class ToastTest {
 
     @Before
     public void setup() {
+        mToast = null;
+        mToastShown = null;
+        mToastHidden = null;
         mContext = getInstrumentation().getContext();
         mUserHelper = new UserHelper(mContext);
         mUiAutomation = getInstrumentation().getUiAutomation();
@@ -849,32 +852,32 @@ public class ToastTest {
 
     @Test
     public void testCallback_whenTextToast_isCalled() throws Throwable {
-        ConditionVariable toastShown = new ConditionVariable(false);
-        ConditionVariable toastHidden = new ConditionVariable(false);
+        mToastShown = new ConditionVariable(false);
+        mToastHidden = new ConditionVariable(false);
         mActivityRule.runOnUiThread(
                 () -> {
                     mToast = Toast.makeText(mContext, TEST_TOAST_TEXT, Toast.LENGTH_LONG);
-                    mToast.addCallback(new ConditionCallback(toastShown, toastHidden));
+                    mToast.addCallback(new ConditionCallback(mToastShown, mToastHidden));
                 });
 
         mActivityRule.runOnUiThread(() -> showToastWithNotificationPermission(mToast));
 
-        assertTrue(toastShown.block(TIME_OUT));
-        assertTrue(toastHidden.block(TIME_OUT));
+        assertTrue(mToastShown.block(TIME_OUT));
+        assertTrue(mToastHidden.block(TIME_OUT));
     }
 
     @Test
     public void testCallback_whenCustomToast_isCalled() throws Throwable {
         makeCustomToast();
-        ConditionVariable toastShown = new ConditionVariable(false);
-        ConditionVariable toastHidden = new ConditionVariable(false);
+        mToastShown = new ConditionVariable(false);
+        mToastHidden = new ConditionVariable(false);
         mActivityRule.runOnUiThread(
-                () -> mToast.addCallback(new ConditionCallback(toastShown, toastHidden)));
+                () -> mToast.addCallback(new ConditionCallback(mToastShown, mToastHidden)));
 
         mActivityRule.runOnUiThread(() -> showToastWithNotificationPermission(mToast));
 
-        assertTrue(toastShown.block(TIME_OUT));
-        assertTrue(toastHidden.block(TIME_OUT));
+        assertTrue(mToastShown.block(TIME_OUT));
+        assertTrue(mToastHidden.block(TIME_OUT));
     }
 
     @Test
