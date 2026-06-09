@@ -43,7 +43,6 @@ import android.widget.EditText;
 
 import androidx.annotation.AnyThread;
 import androidx.annotation.MainThread;
-import androidx.annotation.Nullable;
 import androidx.annotation.UiThread;
 
 import com.android.compatibility.common.util.UserHelper;
@@ -58,7 +57,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * For verifying IME focus handle between windows on different UI thread.
  */
 public class WindowFocusHandleService extends Service {
-    private @Nullable static WindowFocusHandleService sInstance = null;
     private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(5);
     private static final String TAG = WindowFocusHandleService.class.getSimpleName();
 
@@ -81,19 +79,19 @@ public class WindowFocusHandleService extends Service {
                 createPopupTextView(new Point(150, 150), mUserHelper.getMainDisplayId()));
     }
 
-    public @Nullable static WindowFocusHandleService getInstance() {
-        return sInstance;
+    public class LocalBinder extends Binder {
+        public WindowFocusHandleService getService() {
+            return WindowFocusHandleService.this;
+        }
     }
 
     @Override
     public IBinder onBind(Intent intent) {
-        sInstance = this;
-        return new Binder();
+        return new LocalBinder();
     }
 
     @Override
     public boolean onUnbind(Intent intent) {
-        sInstance = null;
         return true;
     }
 

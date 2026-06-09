@@ -880,8 +880,8 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
     @Test
     public void testMultiWindowFocusHandleOnDifferentUiThread() throws Exception {
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
-        try (CloseOnce session = CloseOnce.of(new ServiceSession(instrumentation));
-             MockImeSession imeSession = createTestImeSession()) {
+        try (var session = CloseOnce.of(new ServiceSession(instrumentation));
+                MockImeSession imeSession = createTestImeSession()) {
             final ImeEventStream stream = imeSession.openEventStream();
 
             // Start a TestActivity and verify the edit text will receive focus and keyboard shown.
@@ -906,8 +906,7 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
                 expectEvent(stream, showSoftInputMatcher(0), TIMEOUT);
 
                 // Create a popupTextView which from Service with different UI thread.
-                final ServiceSession serviceSession = (ServiceSession) session.mAutoCloseable;
-                final WindowFocusHandleService service = serviceSession.getService();
+                final WindowFocusHandleService service = session.get().getService();
                 final EditText popupTextView = service.getPopupTextView();
                 assertNotSame(popupTextView.getHandler().getLooper(), service.getMainLooper());
 
@@ -1008,11 +1007,10 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
     public void testOnCheckIsTextEditorRunOnUIThread() throws Exception {
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         final CountDownLatch uiThreadSignal = new CountDownLatch(1);
-        try (CloseOnce session = CloseOnce.of(new ServiceSession(instrumentation))) {
+        try (var session = CloseOnce.of(new ServiceSession(instrumentation))) {
             // Create a popupTextView which from Service with different UI thread and set a
             // countDownLatch to verify onCheckIsTextEditor run on UI thread.
-            final ServiceSession serviceSession = (ServiceSession) session.mAutoCloseable;
-            final WindowFocusHandleService service = serviceSession.getService();
+            final WindowFocusHandleService service = session.get().getService();
             service.setUiThreadSignal(uiThreadSignal);
             final EditText popupTextView = service.getPopupTextView();
             assertNotSame(popupTextView.getHandler().getLooper(), service.getMainLooper());
@@ -1531,6 +1529,7 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
 
     private static class ServiceSession implements ServiceConnection, AutoCloseable {
         private final Context mContext;
+        private volatile WindowFocusHandleService mService;
 
         ServiceSession(Instrumentation instrumentation) {
             mContext = instrumentation.getContext();
@@ -1542,13 +1541,13 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
 
                         // Wait for service bound.
                         TestUtils.waitOnMainUntil(
-                                () -> WindowFocusHandleService.getInstance() != null,
+                                () -> mService != null,
                                 TIMEOUT,
                                 "WindowFocusHandleService should be bound");
                         // Wait for the popup text view to be created before returning.
                         // This ensures WindowManager#addView has completed and permission check
                         // passed before subsequent steps drop permissions.
-                        WindowFocusHandleService.getInstance().waitForPopup();
+                        mService.waitForPopup();
                     },
                     Manifest.permission.SYSTEM_ALERT_WINDOW);
         }
@@ -1559,22 +1558,25 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
         }
 
         WindowFocusHandleService getService() {
-            return WindowFocusHandleService.getInstance();
+            return mService;
         }
 
         @Override
         public void onServiceConnected(ComponentName name, IBinder service) {
+            mService = ((WindowFocusHandleService.LocalBinder) service).getService();
         }
 
         @Override
         public void onServiceDisconnected(ComponentName name) {
+            mService = null;
         }
     }
 
-    private static final class CloseOnce implements AutoCloseable {
+    private static final class CloseOnce<T extends AutoCloseable> implements AutoCloseable {
         final AtomicBoolean mClosed = new AtomicBoolean(false);
-        final AutoCloseable mAutoCloseable;
-        private CloseOnce(@NonNull AutoCloseable autoCloseable) {
+        final T mAutoCloseable;
+
+        private CloseOnce(@NonNull T autoCloseable) {
             mAutoCloseable = autoCloseable;
         }
         @Override
@@ -1583,9 +1585,15 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
                 mAutoCloseable.close();
             }
         }
+
         @NonNull
-        static CloseOnce of(@NonNull AutoCloseable autoCloseable) {
-            return new CloseOnce(autoCloseable);
+        T get() {
+            return mAutoCloseable;
+        }
+
+        @NonNull
+        static <T extends AutoCloseable> CloseOnce<T> of(@NonNull T autoCloseable) {
+            return new CloseOnce<>(autoCloseable);
         }
     }
 
