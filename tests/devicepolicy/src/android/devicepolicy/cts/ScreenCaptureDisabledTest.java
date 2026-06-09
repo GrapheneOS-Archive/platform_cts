@@ -19,20 +19,23 @@ package android.devicepolicy.cts;
 import static android.app.admin.DevicePolicyIdentifiers.SCREEN_CAPTURE_DISABLED_POLICY;
 import static android.app.admin.TargetUser.GLOBAL_USER_ID;
 import static android.devicepolicy.cts.utils.PolicyEngineUtils.TRUE_MORE_RESTRICTIVE;
+
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
 import static com.android.bedstead.permissions.CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS;
 import static com.android.bedstead.testapps.TestAppsDeviceStateExtensionsKt.testApps;
+
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
+
 import static org.testng.Assert.assertThrows;
 
 import android.app.UiAutomation;
 import android.app.admin.DevicePolicyManager;
 import android.app.admin.NoArgsPolicyKey;
-import android.app.admin.PolicyIdentifier;
 import android.app.admin.PolicyState;
 import android.app.admin.PolicyUpdateResult;
 import android.app.admin.flags.Flags;
+import android.app.admin.policy.DataLeakPrevention;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.devicepolicy.cts.utils.PolicyEngineUtils;
@@ -40,7 +43,9 @@ import android.devicepolicy.cts.utils.PolicySetResultUtils;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.os.Bundle;
+
 import androidx.test.InstrumentationRegistry;
+
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner;
@@ -61,13 +66,15 @@ import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.bedstead.testapp.TestApp;
 import com.android.bedstead.testapp.TestAppInstance;
 import com.android.compatibility.common.util.ApiTest;
-import java.time.Duration;
+
 import org.junit.Assume;
 import org.junit.ClassRule;
 import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
+import java.time.Duration;
 
 @RunWith(BedsteadJUnit4.class)
 public final class ScreenCaptureDisabledTest {
@@ -87,7 +94,7 @@ public final class ScreenCaptureDisabledTest {
     /** see {@code DevicePolicyManager.EXTRA_RESTRICTION} */
     private static final String EXTRA_RESTRICTION = "android.app.extra.RESTRICTION";
 
-    private final String mPolicyIdentifier = PolicyIdentifier.SCREEN_CAPTURE.getId();
+    private final String mPolicyIdentifier = DataLeakPrevention.SCREEN_CAPTURE.getId();
 
     @PolicyAppliesTest(policy = ScreenCaptureDisabled.class)
     @Postsubmit(reason = "new test")
@@ -215,8 +222,10 @@ public final class ScreenCaptureDisabledTest {
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setScreenCaptureDisabled")
     public void setScreenCaptureDisabled_true_screenCaptureNoRedactionOrNull() {
         // TODO (b/481701311) Re-enable the tests for multi-task mode.
-        Assume.assumeFalse("Screen capture disabled policy does not work for Automotive's "
-                + "split-screen multi-task mode", isCarSplitscreenMultitasking());
+        Assume.assumeFalse(
+                "Screen capture disabled policy does not work for Automotive's "
+                        + "split-screen multi-task mode",
+                isCarSplitscreenMultitasking());
         Assume.assumeTrue(
                 "Requires showing an activity",
                 TestApis.users().instrumented().canShowActivities());
@@ -240,8 +249,10 @@ public final class ScreenCaptureDisabledTest {
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setScreenCaptureDisabled")
     public void setScreenCaptureDisabled_true_screenCaptureRedactedOrNull() {
         // TODO (b/481701311) Re-enable the tests for multi-task mode.
-        Assume.assumeFalse("Screen capture disabled policy does not work for Automotive's "
-                + "split-screen multi-task mode", isCarSplitscreenMultitasking());
+        Assume.assumeFalse(
+                "Screen capture disabled policy does not work for Automotive's "
+                        + "split-screen multi-task mode",
+                isCarSplitscreenMultitasking());
         Assume.assumeTrue(
                 "Requires showing an activity",
                 TestApis.users().instrumented().canShowActivities());
@@ -263,8 +274,10 @@ public final class ScreenCaptureDisabledTest {
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setScreenCaptureDisabled")
     public void setScreenCaptureDisabled_false_screenCaptureNoRedactionOrNull() {
         // TODO (b/481701311) Re-enable the tests for multi-task mode.
-        Assume.assumeFalse("Screen capture disabled policy does not work for Automotive's "
-                + "split-screen multi-task mode", isCarSplitscreenMultitasking());
+        Assume.assumeFalse(
+                "Screen capture disabled policy does not work for Automotive's "
+                        + "split-screen multi-task mode",
+                isCarSplitscreenMultitasking());
         Assume.assumeTrue(
                 "Requires showing an activity",
                 TestApis.users().instrumented().canShowActivities());
@@ -449,17 +462,17 @@ public final class ScreenCaptureDisabledTest {
                 "android.app.admin.DevicePolicyManager#setPolicy",
                 "android.app.admin.DevicePolicyManager#getPolicy",
                 "android.app.admin.DevicePolicyManager#POLICY_SCOPE_DEVICE",
-                "android.app.admin.PolicyIdentifier#SCREEN_CAPTURE"
+                "android.app.admin.DataLeakPrevention#SCREEN_CAPTURE"
             })
     @RequireFlagsEnabled({
-            Flags.FLAG_POLICY_STREAMLINING,
-            Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
+        Flags.FLAG_POLICY_STREAMLINING,
+        Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
     })
     public void setPolicy_deviceScope_disallowed_works() {
         try {
             testSetAndGetPolicy(
                     DevicePolicyManager.POLICY_SCOPE_DEVICE,
-                    PolicyIdentifier.SCREEN_CAPTURE_DISALLOWED);
+                    DataLeakPrevention.SCREEN_CAPTURE_DISALLOWED);
         } finally {
             resetScreenCapturePolicy(DevicePolicyManager.POLICY_SCOPE_DEVICE);
         }
@@ -472,17 +485,17 @@ public final class ScreenCaptureDisabledTest {
                 "android.app.admin.DevicePolicyManager#setPolicy",
                 "android.app.admin.DevicePolicyManager#getPolicy",
                 "android.app.admin.DevicePolicyManager#POLICY_SCOPE_DEVICE",
-                "android.app.admin.PolicyIdentifier#SCREEN_CAPTURE"
+                "android.app.admin.DataLeakPrevention#SCREEN_CAPTURE"
             })
     @RequireFlagsEnabled({
-            Flags.FLAG_POLICY_STREAMLINING,
-            Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
+        Flags.FLAG_POLICY_STREAMLINING,
+        Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
     })
     public void setPolicy_deviceScope_allowed_works() {
         try {
             testSetAndGetPolicy(
                     DevicePolicyManager.POLICY_SCOPE_DEVICE,
-                    PolicyIdentifier.SCREEN_CAPTURE_ALLOWED);
+                    DataLeakPrevention.SCREEN_CAPTURE_ALLOWED);
         } finally {
             resetScreenCapturePolicy(DevicePolicyManager.POLICY_SCOPE_DEVICE);
         }
@@ -495,11 +508,11 @@ public final class ScreenCaptureDisabledTest {
                 "android.app.admin.DevicePolicyManager#setPolicy",
                 "android.app.admin.DevicePolicyManager#getPolicy",
                 "android.app.admin.DevicePolicyManager#POLICY_SCOPE_DEVICE",
-                "android.app.admin.PolicyIdentifier#SCREEN_CAPTURE"
+                "android.app.admin.DataLeakPrevention#SCREEN_CAPTURE"
             })
     @RequireFlagsEnabled({
-            Flags.FLAG_POLICY_STREAMLINING,
-            Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
+        Flags.FLAG_POLICY_STREAMLINING,
+        Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
     })
     public void setPolicy_deviceScope_null_works() {
         try {
@@ -516,17 +529,17 @@ public final class ScreenCaptureDisabledTest {
                 "android.app.admin.DevicePolicyManager#setPolicy",
                 "android.app.admin.DevicePolicyManager#getPolicy",
                 "android.app.admin.DevicePolicyManager#POLICY_SCOPE_USER",
-                "android.app.admin.PolicyIdentifier#SCREEN_CAPTURE"
+                "android.app.admin.DataLeakPrevention#SCREEN_CAPTURE"
             })
     @RequireFlagsEnabled({
-            Flags.FLAG_POLICY_STREAMLINING,
-            Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
+        Flags.FLAG_POLICY_STREAMLINING,
+        Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
     })
     public void setPolicy_userScope_disallowed_works() {
         try {
             testSetAndGetPolicy(
                     DevicePolicyManager.POLICY_SCOPE_USER,
-                    PolicyIdentifier.SCREEN_CAPTURE_DISALLOWED);
+                    DataLeakPrevention.SCREEN_CAPTURE_DISALLOWED);
         } finally {
             resetScreenCapturePolicy(DevicePolicyManager.POLICY_SCOPE_USER);
         }
@@ -540,16 +553,17 @@ public final class ScreenCaptureDisabledTest {
                 "android.app.admin.DevicePolicyManager#setPolicy",
                 "android.app.admin.DevicePolicyManager#getPolicy",
                 "android.app.admin.DevicePolicyManager#POLICY_SCOPE_USER",
-                "android.app.admin.PolicyIdentifier#SCREEN_CAPTURE"
+                "android.app.admin.DataLeakPrevention#SCREEN_CAPTURE"
             })
     @RequireFlagsEnabled({
-            Flags.FLAG_POLICY_STREAMLINING,
-            Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
+        Flags.FLAG_POLICY_STREAMLINING,
+        Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
     })
     public void setPolicy_userScope_allowed_works() {
         try {
             testSetAndGetPolicy(
-                    DevicePolicyManager.POLICY_SCOPE_USER, PolicyIdentifier.SCREEN_CAPTURE_ALLOWED);
+                    DevicePolicyManager.POLICY_SCOPE_USER,
+                    DataLeakPrevention.SCREEN_CAPTURE_ALLOWED);
         } finally {
             resetScreenCapturePolicy(DevicePolicyManager.POLICY_SCOPE_USER);
         }
@@ -563,11 +577,11 @@ public final class ScreenCaptureDisabledTest {
                 "android.app.admin.DevicePolicyManager#setPolicy",
                 "android.app.admin.DevicePolicyManager#getPolicy",
                 "android.app.admin.DevicePolicyManager#POLICY_SCOPE_USER",
-                "android.app.admin.PolicyIdentifier#SCREEN_CAPTURE"
+                "android.app.admin.DataLeakPrevention#SCREEN_CAPTURE"
             })
     @RequireFlagsEnabled({
-            Flags.FLAG_POLICY_STREAMLINING,
-            Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
+        Flags.FLAG_POLICY_STREAMLINING,
+        Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
     })
     public void setPolicy_userScope_null_works() {
         try {
@@ -585,8 +599,8 @@ public final class ScreenCaptureDisabledTest {
                 "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled",
             })
     @RequireFlagsEnabled({
-            Flags.FLAG_POLICY_STREAMLINING,
-            Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
+        Flags.FLAG_POLICY_STREAMLINING,
+        Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
     })
     public void setPolicy_allowed_getScreenCaptureDisabled_returnsEnabled() {
         if (isParentInstance()) {
@@ -596,7 +610,8 @@ public final class ScreenCaptureDisabledTest {
         try {
             // Set the policy
             testSetAndGetPolicy(
-                    DevicePolicyManager.POLICY_SCOPE_USER, PolicyIdentifier.SCREEN_CAPTURE_ALLOWED);
+                    DevicePolicyManager.POLICY_SCOPE_USER,
+                    DataLeakPrevention.SCREEN_CAPTURE_ALLOWED);
 
             // Get the policy
             boolean isDisabled = sLocalDevicePolicyManager.getScreenCaptureDisabled(null);
@@ -615,8 +630,8 @@ public final class ScreenCaptureDisabledTest {
                 "android.app.admin.DevicePolicyManager#getScreenCaptureDisabled",
             })
     @RequireFlagsEnabled({
-            Flags.FLAG_POLICY_STREAMLINING,
-            Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
+        Flags.FLAG_POLICY_STREAMLINING,
+        Flags.FLAG_POLICY_STREAMLINING_SCREEN_CAPTURE
     })
     public void setPolicy_disallowed_getScreenCaptureDisabled_returnsDisabled() {
         if (isParentInstance()) {
@@ -628,7 +643,7 @@ public final class ScreenCaptureDisabledTest {
             // Set the policy
             testSetAndGetPolicy(
                     DevicePolicyManager.POLICY_SCOPE_USER,
-                    PolicyIdentifier.SCREEN_CAPTURE_DISALLOWED);
+                    DataLeakPrevention.SCREEN_CAPTURE_DISALLOWED);
 
             // Get the policy
             boolean isDisabled = sLocalDevicePolicyManager.getScreenCaptureDisabled(null);
@@ -731,7 +746,7 @@ public final class ScreenCaptureDisabledTest {
             return;
         }
 
-        var policyIdentifier = PolicyIdentifier.SCREEN_CAPTURE;
+        var policyIdentifier = DataLeakPrevention.SCREEN_CAPTURE;
         var dpm = dpc(sDeviceState).devicePolicyManager();
 
         dpm.setPolicy_integer(policyIdentifier, scope, inputValue);
@@ -751,7 +766,7 @@ public final class ScreenCaptureDisabledTest {
             return;
         }
 
-        var policyIdentifier = PolicyIdentifier.SCREEN_CAPTURE;
+        var policyIdentifier = DataLeakPrevention.SCREEN_CAPTURE;
         var dpm = dpc(sDeviceState).devicePolicyManager();
         dpm.setPolicy_integer(policyIdentifier, scope, null);
     }

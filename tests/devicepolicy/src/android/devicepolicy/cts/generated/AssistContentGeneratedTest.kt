@@ -16,8 +16,8 @@
 
 package android.devicepolicy.cts
 
-import android.app.admin.PolicyIdentifier
 import android.app.admin.flags.Flags
+import android.app.admin.policy.DataLeakPrevention
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER
@@ -93,17 +93,20 @@ public final class AssistContentPolicyScopeDevice
 @ApiTest(
     apis =
         [
-            "android.app.admin.PolicyIdentifier#ASSIST_CONTENT",
-            "android.app.admin.PolicyIdentifier#ASSIST_CONTENT_ALLOWED",
-            "android.app.admin.PolicyIdentifier#ASSIST_CONTENT_DISALLOWED",
+            "android.app.admin.policy.DataLeakPrevention#ASSIST_CONTENT",
+            "android.app.admin.policy.DataLeakPrevention#ASSIST_CONTENT_ALLOWED",
+            "android.app.admin.policy.DataLeakPrevention#ASSIST_CONTENT_DISALLOWED",
         ]
 )
 class AssistContentGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier by lazy { PolicyIdentifier.ASSIST_CONTENT }
+    override val policyIdentifier by lazy { DataLeakPrevention.ASSIST_CONTENT }
 
     override val validValues by lazy {
-        listOf(PolicyIdentifier.ASSIST_CONTENT_DISALLOWED, PolicyIdentifier.ASSIST_CONTENT_ALLOWED)
+        listOf(
+            DataLeakPrevention.ASSIST_CONTENT_DISALLOWED,
+            DataLeakPrevention.ASSIST_CONTENT_ALLOWED,
+        )
     }
 
     override val invalidValueTestCases by lazy {

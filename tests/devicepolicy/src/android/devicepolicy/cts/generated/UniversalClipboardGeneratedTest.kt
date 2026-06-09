@@ -16,8 +16,8 @@
 
 package android.devicepolicy.cts
 
-import android.app.admin.PolicyIdentifier
 import android.app.admin.flags.Flags
+import android.app.admin.policy.DataLeakPrevention
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER
@@ -97,19 +97,19 @@ public final class UniversalClipboardPolicyScopeParentUser
 @ApiTest(
     apis =
         [
-            "android.app.admin.PolicyIdentifier#UNIVERSAL_CLIPBOARD",
-            "android.app.admin.PolicyIdentifier#UNIVERSAL_CLIPBOARD_ALLOWED",
-            "android.app.admin.PolicyIdentifier#UNIVERSAL_CLIPBOARD_DISALLOWED",
+            "android.app.admin.policy.DataLeakPrevention#UNIVERSAL_CLIPBOARD",
+            "android.app.admin.policy.DataLeakPrevention#UNIVERSAL_CLIPBOARD_ALLOWED",
+            "android.app.admin.policy.DataLeakPrevention#UNIVERSAL_CLIPBOARD_DISALLOWED",
         ]
 )
 class UniversalClipboardGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier by lazy { PolicyIdentifier.UNIVERSAL_CLIPBOARD }
+    override val policyIdentifier by lazy { DataLeakPrevention.UNIVERSAL_CLIPBOARD }
 
     override val validValues by lazy {
         listOf(
-            PolicyIdentifier.UNIVERSAL_CLIPBOARD_DISALLOWED,
-            PolicyIdentifier.UNIVERSAL_CLIPBOARD_ALLOWED,
+            DataLeakPrevention.UNIVERSAL_CLIPBOARD_DISALLOWED,
+            DataLeakPrevention.UNIVERSAL_CLIPBOARD_ALLOWED,
         )
     }
 
