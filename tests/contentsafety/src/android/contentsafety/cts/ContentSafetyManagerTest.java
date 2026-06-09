@@ -680,7 +680,8 @@ public class ContentSafetyManagerTest {
         latch.await(1, TimeUnit.SECONDS);
 
         assertThat(classificationResult.get()).isNotNull();
-        assertThat(classificationResult.get().isAllowed()).isTrue();
+        assertThat(classificationResult.get().getType())
+                .isEqualTo(ContentClassificationResult.TYPE_ALLOWED);
     }
 
     // ========== Helper functions ================== //
