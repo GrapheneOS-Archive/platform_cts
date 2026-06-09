@@ -518,15 +518,16 @@ public class ImsCallingBase {
     }
 
     protected void removeCall(Call call) {
-        if (mCalls.isEmpty()) {
+        if (call == null) {
+            Log.e(LOG_TAG, "removeCall: call is null");
             return;
         }
 
         String callid = getCallId(call);
-        Map.Entry<String, Call>[] entries = mCalls.entrySet().toArray(new Map.Entry[mCalls.size()]);
-        for (Map.Entry<String, Call> entry : entries) {
-            if (entry.getKey().equals(callid)) {
-                mCalls.remove(entry.getKey());
+        if (callid != null) {
+            mCalls.remove(callid);
+
+            if (Objects.equals(mCurrentCallId, callid)) {
                 mCurrentCallId = null;
             }
         }
