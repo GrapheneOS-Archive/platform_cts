@@ -36,5 +36,6 @@
 
     <test class="com.android.tradefed.testtype.AndroidJUnitTest">
         <option name="package" value="android.sensorratepermission.cts.sdk31"/>
+        <option name="instrumentation-arg" key="package" value="android.sensorratepermission.cts" />
     </test>
 </configuration>
