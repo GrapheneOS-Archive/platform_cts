@@ -43,6 +43,8 @@ android_test {
         "flag-junit",
         "contactsprovider_flags_java_lib",
         "android.provider.flags-aconfig-java-export",
+        "android.permission.flags-aconfig-java",
+        "Nene",
     ],
 
     srcs: [
