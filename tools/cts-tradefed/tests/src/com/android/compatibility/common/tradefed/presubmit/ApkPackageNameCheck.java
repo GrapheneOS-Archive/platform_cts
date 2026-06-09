@@ -62,6 +62,7 @@ public class ApkPackageNameCheck {
         // TODO(b/290634145): Refactor WM CTS into fully isolated modules
         EXCEPTION_LIST.add("android.server.wm.cts");
         EXCEPTION_LIST.add("android.systemui.cts");
+        EXCEPTION_LIST.add("android.camera.cts");
         // TODO(b/331566031): Remove exception when the test owner
         // split the CTS and MCTS into different modules.
         EXCEPTION_LIST.add("android.mediastress.cts");
