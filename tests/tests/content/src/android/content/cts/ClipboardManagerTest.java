@@ -208,6 +208,24 @@ public class ClipboardManagerTest {
     }
 
     @Test
+    @DisabledOnRavenwood(blockedBy = ClipboardManager.class)
+    public void testSetPrimaryClip_clearsRemoteClipboardAndSourceDevice() {
+        ClipData clip = ClipData.newPlainText("TextLabel", "Text");
+        ClipDescription description = clip.getDescription();
+        description.setIsRemoteClipboard(true);
+        description.setSourceDeviceName("RemoteDevice");
+
+        mClipboardManager.setPrimaryClip(clip);
+
+        ClipData primaryClip = mClipboardManager.getPrimaryClip();
+        assertNotNull(primaryClip);
+        ClipDescription primaryDescription = primaryClip.getDescription();
+        assertNotNull(primaryDescription);
+        assertFalse(primaryDescription.isRemoteClipboard());
+        assertNull(primaryDescription.getSourceDeviceName());
+    }
+
+    @Test
     @DisabledOnRavenwood(blockedBy = ContentResolver.class)
     public void testSetPrimaryClip_multipleMimeTypes() {
         ContentResolver contentResolver = mContext.getContentResolver();

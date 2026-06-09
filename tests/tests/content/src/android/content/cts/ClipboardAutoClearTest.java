@@ -55,6 +55,7 @@ public class ClipboardAutoClearTest {
     private final String mTestLatency = Integer.toString(mLatency);
     private static final String LOG_TAG = "ClipboardAutoClearTest";
     private final long mDefaultTimeout = 3600000;
+    private final long mRemoteClipTimeout = 60000;
 
 
     @Before
@@ -142,6 +143,11 @@ public class ClipboardAutoClearTest {
     @Test
     public void testDefaultAutoClearDuration() {
         assertEquals(mDefaultTimeout, ClipboardService.DEFAULT_CLIPBOARD_TIMEOUT_MILLIS);
+    }
+
+    @Test
+    public void testRemoteClipAutoClearDuration() {
+        assertEquals(mRemoteClipTimeout, ClipboardService.UNIVERSAL_CLIPBOARD_TIMEOUT_MILLIS);
     }
 
     /**

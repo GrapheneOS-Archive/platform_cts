@@ -44,6 +44,7 @@ import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.Until;
 
 import com.android.compatibility.common.util.FeatureUtil;
+
 import com.google.common.collect.Range;
 
 import org.junit.Before;
@@ -239,6 +240,36 @@ public class ClipDescriptionTest {
             assertThat(getHighestConfidence(TextClassifier.TYPE_EMAIL, textLinks))
                     .isEqualTo(emailConfidence);
         }
+    }
+
+    @Test
+    public void testIsRemoteClipboard() {
+        ClipDescription clipDescription = new ClipDescription(
+                "label", new String[] { ClipDescription.MIMETYPE_TEXT_PLAIN });
+
+        assertThat(clipDescription.isRemoteClipboard()).isFalse();
+        clipDescription.setIsRemoteClipboard(true);
+        assertThat(clipDescription.isRemoteClipboard()).isTrue();
+    }
+
+    @Test
+    public void testIsExcludeFromRemoteClipboard() {
+        ClipDescription clipDescription = new ClipDescription(
+                "label", new String[] { ClipDescription.MIMETYPE_TEXT_PLAIN });
+
+        assertThat(clipDescription.isExcludedFromRemoteClipboard()).isFalse();
+        clipDescription.setExcludedFromRemoteClipboard(true);
+        assertThat(clipDescription.isExcludedFromRemoteClipboard()).isTrue();
+    }
+
+    @Test
+    public void testSourceDeviceName() {
+        ClipDescription clipDescription = new ClipDescription(
+                "label", new String[] { ClipDescription.MIMETYPE_TEXT_PLAIN });
+
+        assertThat(clipDescription.getSourceDeviceName()).isNull();
+        clipDescription.setSourceDeviceName("TestDevice");
+        assertThat(clipDescription.getSourceDeviceName()).isEqualTo("TestDevice");
     }
 
     private float getHighestConfidence(String entity, TextLinks textLinks) {
