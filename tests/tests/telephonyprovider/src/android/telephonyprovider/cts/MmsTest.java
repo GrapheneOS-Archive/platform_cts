@@ -138,6 +138,24 @@ public class MmsTest {
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void testMmsInsert_withRestrictedBitSetToTrue_mixedCaseKeys_verifyRestrictedBitIsSet() {
+        ContentValues values = new ContentValues();
+        values.put("RestricteD", true);
+        values.put(Telephony.Mms.TEXT_ONLY, 1);
+        values.put(Telephony.Mms.MESSAGE_TYPE, Sms.MESSAGE_TYPE_SENT);
+        values.put(Telephony.Mms.SUBJECT, "subject");
+        final Uri uri = mContentResolver.insert(Telephony.Mms.CONTENT_URI, values);
+
+        Cursor cursor = mContentResolver.query(uri, null, null, null);
+
+        cursor.moveToNext();
+        String restrictedBit = cursor.getString(cursor.getColumnIndex(
+                Telephony.ReadRestriction.RESTRICTED));
+        assertThat(restrictedBit).isEqualTo("1");
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void testMmsInsert_withRestrictedBitSetToFalse_verifyRestrictedBitIsNotSet() {
         Uri uri = insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ false);
 
@@ -210,6 +228,19 @@ public class MmsTest {
 
         ContentValues values = new ContentValues();
         values.put(Telephony.ReadRestriction.RESTRICTED, false);
+
+        assertThrows(UnsupportedOperationException.class,
+               () -> mContentResolver.update(Telephony.Mms.CONTENT_URI, values, null, null));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void updateRestrictedMms_toUnRestricted_moreThanOneRowAtOnce_mixedCaseKeys_throwsException() {
+        insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ true);
+        insertIntoMmsTable("subject", Sms.MESSAGE_TYPE_SENT, /* isRestricted= */ true);
+
+        ContentValues values = new ContentValues();
+        values.put("RestricteD", false);
 
         assertThrows(UnsupportedOperationException.class,
                () -> mContentResolver.update(Telephony.Mms.CONTENT_URI, values, null, null));
