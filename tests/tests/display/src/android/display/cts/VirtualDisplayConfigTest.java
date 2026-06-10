@@ -53,8 +53,6 @@ public class VirtualDisplayConfigTest {
 
     @Test
     public void parcelAndUnparcel_matches() {
-        final boolean forceAppUniversalResizableEnabled =
-                com.android.window.flags.Flags.vdmForceAppUniversalResizableApi();
         DisplayCutout displayCutout = new DisplayCutout(
                 /* safeInsets= */ Insets.of(1, 2, 3, 4),
                 /* boundLeft= */ new Rect(5, 6, 7, 8),
@@ -73,10 +71,9 @@ public class VirtualDisplayConfigTest {
                         .setDisplayCutout(displayCutout)
                         .setDefaultBrightness(DEFAULT_BRIGHTNESS)
                         .setDimBrightness(DIM_BRIGHTNESS)
-                        .setHomeSupported(true);
-        if (forceAppUniversalResizableEnabled) {
-            builder.setIgnoreActivitySizeRestrictions(true);
-        }
+                        .setHomeSupported(true)
+                        .setIgnoreActivitySizeRestrictions(true);
+
         final VirtualDisplayConfig originalConfig = builder.build();
 
         assertThat(originalConfig.getName()).isEqualTo(NAME);
@@ -91,9 +88,7 @@ public class VirtualDisplayConfigTest {
         assertThat(originalConfig.getDisplayCutout()).isEqualTo(displayCutout);
         assertThat(originalConfig.getDefaultBrightness()).isEqualTo(DEFAULT_BRIGHTNESS);
         assertThat(originalConfig.getDimBrightness()).isEqualTo(DIM_BRIGHTNESS);
-        if (forceAppUniversalResizableEnabled) {
-            assertThat(originalConfig.isIgnoreActivitySizeRestrictions()).isEqualTo(true);
-        }
+        assertThat(originalConfig.isIgnoreActivitySizeRestrictions()).isEqualTo(true);
 
         final Parcel parcel = Parcel.obtain();
         originalConfig.writeToParcel(parcel, /* flags= */ 0);
@@ -113,9 +108,7 @@ public class VirtualDisplayConfigTest {
         assertThat(recreatedConfig.getDisplayCutout()).isEqualTo(displayCutout);
         assertThat(recreatedConfig.getDefaultBrightness()).isEqualTo(DEFAULT_BRIGHTNESS);
         assertThat(recreatedConfig.getDimBrightness()).isEqualTo(DIM_BRIGHTNESS);
-        if (forceAppUniversalResizableEnabled) {
-            assertThat(recreatedConfig.isIgnoreActivitySizeRestrictions()).isEqualTo(true);
-        }
+        assertThat(recreatedConfig.isIgnoreActivitySizeRestrictions()).isEqualTo(true);
     }
 
     @Test
@@ -130,9 +123,7 @@ public class VirtualDisplayConfigTest {
         assertThat(config.isHomeSupported()).isFalse();
         assertThat(config.getDisplayCutout()).isNull();
         assertThat(config.getDefaultBrightness()).isEqualTo(0.0f);
-        if (com.android.window.flags.Flags.vdmForceAppUniversalResizableApi()) {
-            assertThat(config.isIgnoreActivitySizeRestrictions()).isFalse();
-        }
+        assertThat(config.isIgnoreActivitySizeRestrictions()).isFalse();
     }
 
     @Test
