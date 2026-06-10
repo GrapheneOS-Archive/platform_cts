@@ -78,6 +78,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.android.compatibility.common.util.ApiTest;
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.cts.input.UinputTouchScreen;
 import com.android.cts.mockime.ImeCommand;
 import com.android.cts.mockime.ImeEventStream;
@@ -601,6 +602,10 @@ public class MultiDisplayImeTests extends MultiDisplayTestBase {
                     assertWithMessage("Test activity is no longer on virtual display")
                             .that(mWmState.hasActivityInDisplay(dc.mId, componentName))
                             .isFalse();
+
+                    // Fix for stablizing ImeTestActivity windows while transition animation
+                    // is active.
+                    PollingCheck.waitFor(() -> activity.hasWindowFocus());
 
                     final ImeEventStream stream = imeSession.openEventStream();
                     touch1.tapOnViewCenter(activity.getWindow().getDecorView());
