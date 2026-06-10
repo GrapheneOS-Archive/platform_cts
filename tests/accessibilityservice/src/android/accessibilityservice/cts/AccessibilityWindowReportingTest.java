@@ -64,7 +64,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.Presubmit;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings;
@@ -215,7 +214,6 @@ public class AccessibilityWindowReportingTest {
 
     @Test
     @ApiTest(apis = {"android.view.accessibility.AccessibilityWindowInfo#refresh"})
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_ENABLE_REFRESH_WINDOW_INFO)
     public void testRefreshWindowInfo() throws Throwable {
         View topWindowView = null;
         try {
