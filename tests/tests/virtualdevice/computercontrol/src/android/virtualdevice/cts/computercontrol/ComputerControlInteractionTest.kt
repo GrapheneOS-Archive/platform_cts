@@ -20,10 +20,16 @@ import android.computercontrol.testapp.common.Action
 import android.computercontrol.testapp.common.Constants
 import android.computercontrol.testapp.common.TestAppFocusRequester
 import android.computercontrol.testapp.common.TestAppInteractionReceiver
+import android.content.ComponentName
+import android.content.Intent
+import android.server.wm.WindowManagerState
+import android.server.wm.WindowManagerStateHelper
 import android.util.Size
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
 import com.android.extensions.computercontrol.ComputerControlSession
+import com.android.extensions.computercontrol.ComputerControlSession.InteractionException
+import com.android.extensions.computercontrol.ComputerControlSession.ScreenshotException
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Assert.assertThrows
@@ -36,8 +42,10 @@ class ComputerControlInteractionTest {
 
     @get:Rule val computerControlRule = ComputerControlRule()
 
-    private val testAppInteractions = TestAppInteractionReceiver(getInstrumentation().context)
-    private val focusRequester = TestAppFocusRequester(getInstrumentation().context)
+    private val context = getInstrumentation().context
+    private val testAppInteractions = TestAppInteractionReceiver(context)
+    private val focusRequester = TestAppFocusRequester(context)
+    private val windowManagerStateHelper = WindowManagerStateHelper()
 
     private fun getSessionSize(testAppAgent: TestAppAgent): Size = testAppAgent.getDisplaySize()
 
@@ -72,17 +80,207 @@ class ComputerControlInteractionTest {
         testAppInteractions.close()
     }
 
+    private fun getDisplayId(componentName: ComponentName): Int {
+        val windowState = windowManagerStateHelper.getWindowState(componentName)
+        assertThat(windowState).isNotNull()
+        return windowState.getDisplayId()
+    }
+
+    private fun waitAndAssertActivityResumed(componentName: ComponentName) {
+        windowManagerStateHelper.waitAndAssertActivityState(
+            componentName,
+            WindowManagerState.STATE_RESUMED,
+        )
+        windowManagerStateHelper.waitForAppTransitionIdleOnDisplay(getDisplayId(componentName))
+    }
+
+    private fun launchApp(
+        packageNames: List<String>,
+        intent: Intent,
+        waitAction: (() -> Unit)? = null,
+    ): TestAppAgent {
+        return computerControlRule.launchTestAppAgent(packageNames).apply {
+            runCatching {
+                startActivity(intent)
+                if (waitAction != null) {
+                    waitAction()
+                } else {
+                    waitAndAssertActivityResumed(intent.component!!)
+                }
+            }.onFailure {
+                close()
+            }.getOrThrow()
+        }
+    }
+
+    private fun launchApp(
+        packageNames: List<String>,
+        launchComponent: ComponentName,
+    ): TestAppAgent = launchApp(
+        packageNames,
+        Intent().setComponent(launchComponent)
+    )
+
     fun launchTestApp(className: String? = null): TestAppAgent {
         // TODO(b/463464798): Added failure test case to verify the behavior
         // when consent dialog is pending on the screen or consent is
         // denied from Settings.
-        return computerControlRule.launchTestAppAgent(listOf(TEST_APP_PACKAGE_NAME)).apply {
+        val intent = if (className != null) {
+            Intent().setClassName(TEST_APP_PACKAGE_NAME, className)
+        } else {
+            context.packageManager.getLaunchIntentForPackage(TEST_APP_PACKAGE_NAME)
+                ?: throw IllegalArgumentException(
+                    "No launch intent found for package: $TEST_APP_PACKAGE_NAME"
+                )
+        }
+        return launchApp(
+            packageNames = listOf(TEST_APP_PACKAGE_NAME),
+            intent = intent,
+            waitAction = { testAppInteractions.nextAction<Action.ActivityReady>() }
+        )
+    }
+
+    private fun launchSessionWithBlockTrigger(
+        setupAgent: () -> TestAppAgent,
+        expectedBlockReason: Int? = null,
+        blockTrigger: (TestAppAgent) -> Unit,
+    ): TestAppAgent {
+        val agent = setupAgent()
+        try {
+            agent.assertInvokeOnBlocked {
+                blockTrigger(agent)
+            }
+            if (expectedBlockReason != null) {
+                assertThat(agent.blockReason).isEqualTo(expectedBlockReason)
+            }
+            return agent
+        } catch (e: Throwable) {
+            agent.close()
+            throw e
+        }
+    }
+
+    private fun launchBlockedSession(): TestAppAgent =
+        launchSessionWithBlockTrigger(
+            setupAgent = { launchTestApp() },
+            expectedBlockReason = ComputerControlSession.BLOCK_REASON_CALLER_INITIATED
+        ) { agent ->
+            agent.notifyBlocked()
+        }
+
+    private fun launchSuspendedSession(): TestAppAgent =
+        launchSessionWithBlockTrigger(
+            setupAgent = { launchTestApp() },
+            expectedBlockReason = ComputerControlSession.BLOCK_REASON_SUSPENDED
+        ) { agent ->
+            agent.notifySuspend()
+        }
+
+    private fun launchSecureContentSession(): TestAppAgent =
+        launchSessionWithBlockTrigger(
+            setupAgent = { launchApp(
+                listOf(TEST_APP_PACKAGE_NAME, TEST_APP2_PACKAGE_NAME),
+                TEST_APP_COMPONENT_NAME
+            ) },
+            expectedBlockReason = ComputerControlSession.BLOCK_REASON_SECURE_CONTENT
+        ) { agent ->
+            agent.launchApplication(
+                TEST_APP2_PACKAGE_NAME,
+                TEST_APP2_SECURE_ACTIVITY_CLASS_NAME
+            )
+        }
+
+    private fun launchDisallowedActivityInNewTaskSession(): TestAppAgent =
+        launchSessionWithBlockTrigger(
+            setupAgent = { launchApp(listOf(TEST_APP2_PACKAGE_NAME), TEST_APP2_COMPONENT_NAME) },
+            expectedBlockReason = ComputerControlSession.BLOCK_REASON_DISALLOWED_ACTIVITY_LAUNCH
+        ) { agent ->
             runCatching {
-                launchApplication(TEST_APP_PACKAGE_NAME, className)
-                testAppInteractions.nextAction<Action.ActivityReady>()
-            }.onFailure {
-                close()
-            }.getOrThrow()
+                agent.longPress(0, 0)
+            }
+        }
+
+    private fun launchDisallowedActivityInSameTaskSession(): TestAppAgent {
+        val packageNames = listOf(TEST_APP2_PACKAGE_NAME)
+        val intent = Intent().setClassName(
+            TEST_APP2_COMPONENT_NAME.packageName,
+            TEST_APP2_COMPONENT_NAME.className
+        ).putExtra(Constants.EXTRA_LAUNCH_IN_NEW_TASK, false)
+
+        return launchSessionWithBlockTrigger(
+            setupAgent = { launchApp(packageNames, intent) },
+            expectedBlockReason = ComputerControlSession.BLOCK_REASON_DISALLOWED_ACTIVITY_LAUNCH
+        ) { agent ->
+            runCatching {
+                agent.longPress(0, 0)
+            }
+        }
+    }
+
+    private fun verifyInteractionsProhibited(testAppAgent: TestAppAgent) {
+        val size = getSessionSize(testAppAgent)
+        val x = size.width / 2
+        val y = size.height / 2
+
+        assertThrows(InteractionException::class.java) {
+            testAppAgent.tap(x, y)
+        }.also {
+            assertThat(it.errorCode)
+                .isEqualTo(InteractionException.ERROR_NOT_PERMITTED)
+        }
+
+        assertThrows(InteractionException::class.java) {
+            testAppAgent.longPress(x, y)
+        }.also {
+            assertThat(it.errorCode)
+                .isEqualTo(InteractionException.ERROR_NOT_PERMITTED)
+        }
+
+        assertThrows(InteractionException::class.java) {
+            testAppAgent.swipe(x, y, x + size.width / 5, y + size.height / 5)
+        }.also {
+            assertThat(it.errorCode)
+                .isEqualTo(InteractionException.ERROR_NOT_PERMITTED)
+        }
+
+        assertThrows(InteractionException::class.java) {
+            testAppAgent.performAction(ComputerControlSession.ACTION_GO_BACK)
+        }.also {
+            assertThat(it.errorCode)
+                .isEqualTo(InteractionException.ERROR_NOT_PERMITTED)
+        }
+
+        assertThrows(InteractionException::class.java) {
+            testAppAgent.insertText("test")
+        }.also {
+            assertThat(it.errorCode)
+                .isEqualTo(InteractionException.ERROR_NOT_PERMITTED)
+        }
+    }
+
+    private fun verifyScreenshotAllowed(setupAgent: () -> TestAppAgent) {
+        var agent: TestAppAgent? = null
+        try {
+            agent = setupAgent()
+            val screenshot = agent.getScreenshot()
+            assertThat(screenshot).isNotNull()
+            screenshot!!.close()
+        } finally {
+            agent?.close()
+        }
+    }
+
+    private fun verifyUiSnapshotProhibited(setupAgent: () -> TestAppAgent) {
+        var agent: TestAppAgent? = null
+        try {
+            agent = setupAgent()
+            val exception = assertThrows(ScreenshotException::class.java) {
+                agent.getUiSnapshot()
+            }
+            assertThat(exception.errorCode)
+                .isEqualTo(ScreenshotException.ERROR_PROHIBITED)
+        } finally {
+            agent?.close()
         }
     }
 
@@ -232,8 +430,7 @@ class ComputerControlInteractionTest {
     @Test
     fun performAction_goBack_succeeds() =
         launchTestApp().use { testAppAgent ->
-            // 1 is the action code for GoBack.
-            testAppAgent.performAction(1)
+            testAppAgent.performAction(ComputerControlSession.ACTION_GO_BACK)
 
             val goBack = testAppInteractions.nextAction<Action.GoBack>()
         }
@@ -408,7 +605,7 @@ class ComputerControlInteractionTest {
         launchTestApp(TEST_APP_CLASS_NAME).use { testAppAgent ->
             // Insert text without focusing on any text field should throw InteractionException
             // with ERROR_FAILED.
-            var exception = assertThrows(ComputerControlSession.InteractionException::class.java) {
+            var exception = assertThrows(InteractionException::class.java) {
                 testAppAgent.insertText(
                     "should not appear",
                     replaceExisting = false,
@@ -416,9 +613,9 @@ class ComputerControlInteractionTest {
                 )
             }
             assertThat(exception.errorCode)
-                .isEqualTo(ComputerControlSession.InteractionException.ERROR_FAILED)
+                .isEqualTo(InteractionException.ERROR_FAILED)
 
-            exception = assertThrows(ComputerControlSession.InteractionException::class.java) {
+            exception = assertThrows(InteractionException::class.java) {
                 testAppAgent.insertText(
                     "should not appear",
                     replaceExisting = true,
@@ -426,9 +623,9 @@ class ComputerControlInteractionTest {
                 )
             }
             assertThat(exception.errorCode)
-                .isEqualTo(ComputerControlSession.InteractionException.ERROR_FAILED)
+                .isEqualTo(InteractionException.ERROR_FAILED)
 
-            exception = assertThrows(ComputerControlSession.InteractionException::class.java) {
+            exception = assertThrows(InteractionException::class.java) {
                 testAppAgent.insertText(
                     "should not appear",
                     replaceExisting = false,
@@ -436,7 +633,7 @@ class ComputerControlInteractionTest {
                 )
             }
             assertThat(exception.errorCode)
-                .isEqualTo(ComputerControlSession.InteractionException.ERROR_FAILED)
+                .isEqualTo(InteractionException.ERROR_FAILED)
 
             // Expect no text field value change action to be received.
             testAppInteractions.assertNoAction<Action.TextFieldValueChange>()
@@ -456,8 +653,113 @@ class ComputerControlInteractionTest {
         }
     }
 
+    // ===========================================================================
+    // Mirror Handover - Interactions Prohibited When Not Active
+
+    @Test
+    fun interaction_prohibited_whenCallerInitiatedBlock() {
+        launchBlockedSession().use { testAppAgent ->
+            verifyInteractionsProhibited(testAppAgent)
+        }
+    }
+
+    @Test
+    fun interaction_prohibited_whenSuspended() {
+        launchSuspendedSession().use { testAppAgent ->
+            verifyInteractionsProhibited(testAppAgent)
+        }
+    }
+
+    @Test
+    fun interaction_prohibited_whenSecureContentVisible() {
+        launchSecureContentSession().use { testAppAgent ->
+            verifyInteractionsProhibited(testAppAgent)
+        }
+    }
+
+    @Test
+    fun interaction_prohibited_whenDisallowedActivityLaunched() {
+        launchDisallowedActivityInNewTaskSession().use { testAppAgent ->
+            verifyInteractionsProhibited(testAppAgent)
+        }
+    }
+
+    // ===========================================================================
+    // Mirror Handover - Screenshot Allowed BEFORE User Interaction
+
+    @Test
+    fun screenshot_allowedBeforeInteraction_whenCallerInitiatedBlock() {
+        verifyScreenshotAllowed { launchBlockedSession() }
+    }
+
+    @Test
+    fun screenshot_allowedBeforeInteraction_whenSuspended() {
+        verifyScreenshotAllowed { launchSuspendedSession() }
+    }
+
+    @Test
+    fun screenshot_allowedBeforeInteraction_whenSecureContentVisible() {
+        verifyScreenshotAllowed { launchSecureContentSession() }
+    }
+
+    @Test
+    fun screenshot_allowedBeforeInteraction_whenDisallowedActivityLaunchedInSameTask() {
+        verifyScreenshotAllowed { launchDisallowedActivityInSameTaskSession() }
+    }
+
+    // ===========================================================================
+    // Mirror Handover - UI Snapshots Prohibited When Not Active
+
+    @Test
+    fun uiSnapshot_prohibited_whenCallerInitiatedBlock() {
+        verifyUiSnapshotProhibited { launchBlockedSession() }
+    }
+
+    @Test
+    fun uiSnapshot_prohibited_whenSuspended() {
+        verifyUiSnapshotProhibited { launchSuspendedSession() }
+    }
+
+    @Test
+    fun uiSnapshot_prohibited_whenSecureContentVisible() {
+        verifyUiSnapshotProhibited { launchSecureContentSession() }
+    }
+
+    @Test
+    fun uiSnapshot_prohibited_whenDisallowedActivityLaunched() {
+        verifyUiSnapshotProhibited { launchDisallowedActivityInNewTaskSession() }
+    }
+
+    // ===========================================================================
+    // Mirror Handover - Screenshot Blocked for Disallowed Activity
+
+    @Test
+    fun screenshot_blocked_whenDisallowedActivityLaunchedInNewTask() {
+        launchDisallowedActivityInNewTaskSession().use { testAppAgent ->
+            val exception = assertThrows(ScreenshotException::class.java) {
+                testAppAgent.getScreenshot()
+            }
+            assertThat(exception.errorCode)
+                .isEqualTo(ScreenshotException.ERROR_PROHIBITED)
+        }
+    }
+
     companion object {
+        private const val TAG = "ComputerControlInteractionTest"
         private const val TEST_APP_PACKAGE_NAME = "android.computercontrol.testapp"
         private const val TEST_APP_CLASS_NAME = "android.computercontrol.testapp.app.AppActivity"
+        private const val TEST_APP_MAIN_CLASS_NAME =
+            "android.computercontrol.testapp.app.MainActivity"
+        private val TEST_APP_COMPONENT_NAME =
+            ComponentName(TEST_APP_PACKAGE_NAME, TEST_APP_MAIN_CLASS_NAME)
+
+        private const val TEST_APP2_PACKAGE_NAME = "android.computercontrol.testapp2"
+        private const val TEST_APP2_CLASS_NAME = "android.computercontrol.testapp2.MainActivity"
+        private const val TEST_APP2_SECURE_ACTIVITY_CLASS_NAME =
+            "android.computercontrol.testapp2.SecureContentActivity"
+        private val TEST_APP2_COMPONENT_NAME =
+            ComponentName(TEST_APP2_PACKAGE_NAME, TEST_APP2_CLASS_NAME)
+        private val TEST_APP2_SECURE_COMPONENT_NAME =
+            ComponentName(TEST_APP2_PACKAGE_NAME, TEST_APP2_SECURE_ACTIVITY_CLASS_NAME)
     }
 }

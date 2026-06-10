@@ -21,6 +21,7 @@ import android.content.ComponentName
 object Constants {
     const val TAG = "ComputerControlTestApp"
     const val KEY_INTERACTION = "interaction"
+    const val EXTRA_LAUNCH_IN_NEW_TASK = "launch_in_new_task"
     const val EXTRA_REMOTE_MESSENGER = "remote_messenger"
     const val EXTRA_REMOTE_CALLBACK_TOKEN = "remote_callback_token"
     const val ACTION_REQUEST_FOCUS = "android.computercontrol.testapp.REQUEST_FOCUS"

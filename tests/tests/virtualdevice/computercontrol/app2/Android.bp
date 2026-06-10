@@ -31,6 +31,7 @@ android_test_helper_app {
     ],
     sdk_version: "test_current",
     static_libs: [
+        "CtsComputerControlTestAppCommonLib",
         "kotlin-parcelize-runtime",
         "androidx.activity_activity-compose",
         "androidx.appcompat_appcompat",
@@ -51,6 +52,7 @@ android_test_helper_app {
     ],
     sdk_version: "test_current",
     static_libs: [
+        "CtsComputerControlTestAppCommonLib",
         "kotlin-parcelize-runtime",
         "androidx.activity_activity-compose",
         "androidx.appcompat_appcompat",
