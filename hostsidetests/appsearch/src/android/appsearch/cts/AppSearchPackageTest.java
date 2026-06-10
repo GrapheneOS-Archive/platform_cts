@@ -98,6 +98,18 @@ public class AppSearchPackageTest extends AppSearchHostTestBase {
         // lock pin before the test. Otherwise it will hang.
         rebootAndWaitUntilReady();
         installPackageAsUser(TARGET_APK_A, /* grantPermission= */true, mPrimaryUserId);
-        runDeviceTestAsUserInPkgA("testGetDocuments_nonexist", mPrimaryUserId);
+        boolean isPruned = false;
+        for (int i = 0; i < 10; i++) {
+            try {
+                runDeviceTestAsUserInPkgA("testGetDocuments_nonexist", mPrimaryUserId);
+                isPruned = true;
+            } catch (Throwable t) {
+                // The prune task hasn't done yet, sleeping 1s before polling again.
+                RunUtil.getDefault().sleep(1000);
+            }
+        }
+        if (!isPruned) {
+            throw new AssertionError("AppSearch is not able to prune package data in 10 seconds");
+        }
     }
 }
