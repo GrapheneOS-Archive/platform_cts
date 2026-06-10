@@ -1155,7 +1155,6 @@ public class TelephonyRegistryManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DOMAIN_SELECTION_EMERGENCY_MODE_NOTIFICATION)
     public void testNotifyDomainSelectionEmergencyModeEntered() throws Exception {
         DomainSelectionEmergencyModeListener listener = new DomainSelectionEmergencyModeListener();
 
@@ -1198,7 +1197,6 @@ public class TelephonyRegistryManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DOMAIN_SELECTION_EMERGENCY_MODE_NOTIFICATION)
     public void testNotifyDomainSelectionEmergencyModeExited() throws Exception {
         DomainSelectionEmergencyModeListener listener = new DomainSelectionEmergencyModeListener();
 

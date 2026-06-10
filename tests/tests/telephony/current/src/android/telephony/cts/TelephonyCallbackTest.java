@@ -1909,7 +1909,6 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DOMAIN_SELECTION_EMERGENCY_MODE_NOTIFICATION)
     public void testOnDomainSelectionEmergencyModeExited() throws Throwable {
         assumeTrue(
                 "Device does not have FEATURE_TELEPHONY_CALLING",
