@@ -16,6 +16,7 @@
 
 package android.devicepolicy.cts;
 
+import static com.android.bedstead.nene.packages.CommonPackages.FEATURE_DEVICE_ADMIN;
 import static com.android.bedstead.testapps.TestAppsDeviceStateExtensionsKt.testApps;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -30,6 +31,7 @@ import com.android.bedstead.enterprise.annotations.EnsureHasNoDpc;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
+import com.android.bedstead.harrier.annotations.RequireFeature;
 import com.android.bedstead.multiuser.annotations.RequireRunOnSystemUser;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.devicepolicy.DeviceOwner;
@@ -71,6 +73,7 @@ public final class ClearApplicationDataTest {
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#clearApplicationUserData")
     @Postsubmit(reason = "new test")
     @EnsureHasNoDpc
+    @RequireFeature(FEATURE_DEVICE_ADMIN)
     @Test
     public void clearApplicationUserData_calledByProfileOwner_testPackage_isCleared()
             throws Exception {
@@ -112,6 +115,7 @@ public final class ClearApplicationDataTest {
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#clearApplicationUserData")
     @Postsubmit(reason = "new test")
     @EnsureHasNoDpc
+    @RequireFeature(FEATURE_DEVICE_ADMIN)
     @Test
     public void clearApplicationUserData_calledByProfileOwner_activeAdmin_isNotCleared()
             throws Exception {
@@ -151,6 +155,7 @@ public final class ClearApplicationDataTest {
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#clearApplicationUserData")
     @Postsubmit(reason = "new test")
     @EnsureHasNoDpc
+    @RequireFeature(FEATURE_DEVICE_ADMIN)
     @Test
     public void clearApplicationUserData_calledByProfileOwner_deviceProvisioning_isNotCleared()
             throws Exception {

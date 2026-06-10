@@ -247,7 +247,7 @@ public class ThreadsTest {
     private Uri saveMmsToTelephony(long threadId, boolean isRestricted) {
         final ContentValues mmsValues = new ContentValues();
         mmsValues.put(Telephony.Mms.TEXT_ONLY, 1);
-        mmsValues.put(Telephony.Mms.MESSAGE_TYPE, Telephony.Sms.MESSAGE_TYPE_SENT);
+        mmsValues.put(Telephony.Mms.MESSAGE_TYPE, PduHeaders.MESSAGE_TYPE_SEND_REQ);
         mmsValues.put(Telephony.Mms.SUBJECT, "subject");
         mmsValues.put(Telephony.ReadRestriction.RESTRICTED, isRestricted);
         mmsValues.put(Telephony.Mms.THREAD_ID, threadId);

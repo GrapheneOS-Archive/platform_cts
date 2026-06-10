@@ -31,6 +31,7 @@ import android.media.cts.MediaProjectionRule;
 import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionConfig;
 import android.media.projection.MediaProjectionManager;
+import android.platform.test.annotations.AppModeFull;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.UiDevice;
@@ -118,6 +119,7 @@ public class MediaProjectionConsentTest {
                 "android.media.projection.MediaProjectionConfig.Builder#setSourceEnabled",
                 "android.media.projection.MediaProjectionManager#getMediaProjection"
             })
+    @AppModeFull(reason = "App content sharing does not support instant apps")
     @Test
     public void testLargeScreenAppContentSharing() throws Exception {
         UiDevice uiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());

@@ -33,9 +33,11 @@ import androidx.test.uiautomator.UiSelector;
 import androidx.test.uiautomator.Until;
 
 import com.android.cts.helpers.ICtsPrintHelper;
+import com.android.printspooler.flags.Flags;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.regex.Pattern;
 
 public class DefaultCtsPrintHelper implements ICtsPrintHelper {
     private static final String LOG_TAG = DefaultCtsPrintHelper.class.getSimpleName();
@@ -349,11 +351,22 @@ public class DefaultCtsPrintHelper implements ICtsPrintHelper {
             pagesEditText.setText(pages);
 
             mDevice.waitForIdle();
-            // Hide the keyboard.
-            mDevice.pressBack();
+            // Hide the keyboard if it is shown.
+            if (isKeyboardShown()) {
+                mDevice.pressBack();
+            }
         } catch (UiObjectNotFoundException e) {
             dumpWindowHierarchy();
             throw new TestHelperException("Unable to set page range", e);
+        }
+    }
+
+    private boolean isKeyboardShown() {
+        try {
+            String dumpsys = mDevice.executeShellCommand("dumpsys input_method");
+            return dumpsys.contains("mInputShown=true");
+        } catch (IOException e) {
+            return false;
         }
     }
 
@@ -391,13 +404,25 @@ public class DefaultCtsPrintHelper implements ICtsPrintHelper {
 
     @Override
     public void openPrintOptions() throws TestHelperException {
+        // Check if options are already visible (e.g., by checking if a specific option spinner
+        // exists and is visible)
+        UiObject copiesEditText =
+                mDevice.findObject(
+                        new UiSelector().resourceId("com.android.printspooler:id/copies_edittext"));
+        if (copiesEditText.exists()) {
+            // Options are already visible, no need to expand
+            return;
+        }
+
+        // If not visible, try to click the handle to expand
         try {
             UiObject expandHandle = mDevice.findObject(new UiSelector().resourceId(
                     "com.android.printspooler:id/expand_collapse_handle"));
             expandHandle.click();
         } catch (UiObjectNotFoundException e) {
             dumpWindowHierarchy();
-            throw new TestHelperException("Unable to find print options handle", e);
+            throw new TestHelperException(
+                    "Unable to find print options handle and options are not visible", e);
         }
     }
 
@@ -438,23 +463,77 @@ public class DefaultCtsPrintHelper implements ICtsPrintHelper {
 
     @Override
     public void closePrinterList() {
-        mDevice.pressBack();
+        // Check if the "Select Printer" activity is open.
+        boolean isSelectPrinterActivity =
+                mDevice.hasObject(By.res("com.android.printspooler:id/select_printer"));
+        // Check if a dropdown menu (e.g. printer selection spinner) is open.
+        boolean isSpinnerDropdownOpen =
+                mDevice.hasObject(
+                        By.clazz(Pattern.compile(".*ListView$"))
+                                .hasDescendant(By.res("com.android.printspooler:id/title")));
+
+        if (isSelectPrinterActivity || isSpinnerDropdownOpen) {
+            mDevice.pressBack();
+        }
     }
 
     @Override
     public void closeCustomPrintOptions() {
-        mDevice.pressBack();
+        String currentPackage = mDevice.getCurrentPackageName();
+        if (currentPackage != null && !currentPackage.equals("com.android.printspooler")) {
+            mDevice.pressBack();
+        }
     }
 
     @Override
     public void closePrintOptions() {
-        mDevice.pressBack();
+        UiObject copiesEditText =
+                mDevice.findObject(
+                        new UiSelector().resourceId("com.android.printspooler:id/copies_edittext"));
+        if (!copiesEditText.exists()) {
+            // Options are not visible, assume already closed
+            return;
+        }
+        try {
+            UiObject collapseHandle =
+                    mDevice.findObject(
+                            new UiSelector()
+                                    .resourceId(
+                                            "com.android.printspooler:id/expand_collapse_handle"));
+            collapseHandle.click();
+        } catch (UiObjectNotFoundException e) {
+            // The collapse handle is not present. This may happen if the current UI is in an
+            // unexpected state.
+            dumpWindowHierarchy();
+            throw new TestHelperException(
+                    "Collapse handle not found; unable to close print options", e);
+        }
     }
 
     @Override
     public void cancelPrinting() throws TestHelperException {
         try {
             mDevice.wakeUp();
+
+            // If the updated button layout is enabled, use the explicit Cancel button.
+            if (Flags.updatedButtonLayout()) {
+                UiObject2 cancelButton =
+                        mDevice.wait(
+                                Until.findObject(
+                                        By.res("com.android.printspooler:id/cancel_button")),
+                                OPERATION_TIMEOUT_MILLIS);
+                if (cancelButton != null) {
+                    cancelButton.click();
+                    mDevice.waitForIdle();
+                    return;
+                }
+                throw new TestHelperException(
+                        "Cancel button not found when Flags.updatedButtonLayout() is true");
+            }
+
+            // For legacy layout, close options first (if open) to prevent BACK from just
+            // collapsing the panel instead of canceling the activity.
+            closePrintOptions();
             mDevice.pressBack();
             mDevice.waitForIdle();
         } catch (RemoteException e) {

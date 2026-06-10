@@ -31,7 +31,6 @@ import video_processing_utils
 _LOW_RESOLUTION_SIZE_AREA = 110592  # 384*288
 _NAME = os.path.splitext(os.path.basename(__file__))[0]
 _VIDEO_DURATION = 1  # seconds
-_MAX_8BIT_IMGS = 255
 
 
 def _collect_data(cam, preview_size):
@@ -252,8 +251,6 @@ class PreviewAspectRatioAndCropTest(its_base_test.ItsBaseTest):
         opencv_processing_utils.append_circle_center_to_img(
             circle, last_key_frame, ref_img_name)
 
-        max_img_value = _MAX_8BIT_IMGS
-
         # Check pass/fail for fov coverage for all fmts in AR_CHECKED
         img_name_stem = f'{name_with_log_path}_{preview_size}'
         fov_chk_msg = image_fov_utils.check_fov(
@@ -262,8 +259,8 @@ class PreviewAspectRatioAndCropTest(its_base_test.ItsBaseTest):
           img_name = f'{img_name_stem}_fov.jpg'
           fov_chk_preview_msg = f'Preview Size: {preview_size} {fov_chk_msg}'
           failed_fov.append(fov_chk_preview_msg)
-          image_processing_utils.write_image(
-              last_key_frame/max_img_value, img_name, True)
+          image_processing_utils.write_uint8_image(
+              last_key_frame, img_name, apply_gamma=True)
 
         # Check pass/fail for aspect ratio
         ar_chk_msg = image_fov_utils.check_ar(
@@ -272,8 +269,8 @@ class PreviewAspectRatioAndCropTest(its_base_test.ItsBaseTest):
         if ar_chk_msg:
           img_name = f'{img_name_stem}_ar.jpg'
           failed_ar.append(ar_chk_msg)
-          image_processing_utils.write_image(
-              last_key_frame/max_img_value, img_name, True)
+          image_processing_utils.write_uint8_image(
+              last_key_frame, img_name, apply_gamma=True)
 
         # Check pass/fail for crop
         if run_crop_test:
@@ -288,8 +285,8 @@ class PreviewAspectRatioAndCropTest(its_base_test.ItsBaseTest):
           if crop_chk_msg:
             crop_img_name = f'{img_name_stem}_crop.jpg'
             failed_crop.append(crop_chk_msg)
-            image_processing_utils.write_image(last_key_frame/max_img_value,
-                                               crop_img_name, True)
+            image_processing_utils.write_uint8_image(
+                last_key_frame, crop_img_name, apply_gamma=True)
         else:
           logging.debug('Crop test skipped')
 

@@ -67,6 +67,7 @@ private fun generateTestFile(
 
     val upperCasePolicyName = identifier.fieldName
     val camelCasePolicyName = upperCasePolicyName.toCamelCase()
+    val qualifiedIdentifier = "${identifier.simpleClassName()}.${upperCasePolicyName}"
 
     val policyScopeUserDpcs = userDpcs.map { "${it} or APPLIES_TO_OWN_USER" }
     val policyScopeParentUserDpcs = parentUserDpcs.map { "${it} or APPLIES_TO_PARENT" }
@@ -167,11 +168,12 @@ private fun generateTestFile(
       )
       class ${camelCasePolicyName}GeneratedTest : CommonPolicyTests<${valueType}>() {
 
-          override val policyIdentifier by lazy { ${identifier.simpleClassName()}.${upperCasePolicyName} }
+          override val policyIdentifier by lazy { ${qualifiedIdentifier} }
 
           override val validValues by lazy { ${formatList(validValues, indent="              ")} }
 
-          override val invalidValueTestCases by lazy { ${formatList(invalidValueTestCases, indent="              ", addCommas=false)} }
+          override val invalidValueTestCases by lazy { ${
+            formatList(invalidValueTestCases, indent="              ", addCommas=false)} }
 
           override fun getDeviceState() = deviceState
 
@@ -204,7 +206,8 @@ private fun formatPermissions(permissions: List<String>, appliesTo: String): Lis
 private fun formatInvalidValueTestCases(invalidValues: List<InvalidValueTestCase>) =
     invalidValues.map {
         if (it.description != null && it.expectedError != null) {
-            "InvalidValueTestCase(${it.value}, expectedError=\"${it.expectedError}\"), // ${it.description}"
+            "InvalidValueTestCase(${it.value}, expectedError=\"${it.expectedError}\")," +
+                " // ${it.description}"
         } else if (it.expectedError != null) {
             "InvalidValueTestCase(${it.value}, expectedError=\"${it.expectedError}\"),"
         } else if (it.description != null) {

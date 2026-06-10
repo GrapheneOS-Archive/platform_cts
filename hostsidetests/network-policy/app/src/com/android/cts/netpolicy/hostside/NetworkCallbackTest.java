@@ -392,7 +392,7 @@ public class NetworkCallbackTest extends AbstractRestrictBackgroundNetworkTestCa
 
             finishActivity();
             assertProcessStateBelow(PROCESS_STATE_TOP_SLEEPING);
-            SystemClock.sleep(mProcessStateTransitionLongDelayMs);
+            SystemClock.sleep(PROCESS_STATE_TRANSITION_DELAY_MS);
             assertNetworkAccess(false, null);
             mTestNetworkCallback.expectBlockedStatusCallbackEventually(mNetwork, true);
             assertNetworkAccessBlockedByBpf(true, mUid, true /* metered */);
@@ -418,7 +418,7 @@ public class NetworkCallbackTest extends AbstractRestrictBackgroundNetworkTestCa
 
             finishActivity();
             assertProcessStateBelow(PROCESS_STATE_TOP_SLEEPING);
-            SystemClock.sleep(mProcessStateTransitionLongDelayMs);
+            SystemClock.sleep(PROCESS_STATE_TRANSITION_DELAY_MS);
             assertNetworkAccess(false, null);
             mTestNetworkCallback.expectBlockedStatusCallbackEventually(mNetwork, true);
             assertNetworkAccessBlockedByBpf(true, mUid, false /* metered */);

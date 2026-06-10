@@ -46,6 +46,7 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.util.Size;
 import android.util.TypedValue;
+import android.view.Choreographer;
 import android.view.Display;
 import android.view.GestureDetector;
 import android.view.Gravity;
@@ -531,6 +532,9 @@ public final class MockIme extends InputMethodService {
                         requestShowSelf(flags);
                         return ImeEvent.RETURN_VALUE_UNAVAILABLE;
                     }
+                    case "hideWindow":
+                        hideWindow();
+                        return ImeEvent.RETURN_VALUE_UNAVAILABLE;
                     case "sendDownUpKeyEvents": {
                         final int keyEventCode = command.getExtras().getInt("keyEventCode");
                         sendDownUpKeyEvents(keyEventCode);
@@ -553,6 +557,8 @@ public final class MockIme extends InputMethodService {
                         final int height = command.getExtras().getInt("height");
                         mView.setHeight(height);
                         return ImeEvent.RETURN_VALUE_UNAVAILABLE;
+                    case "getKeyboardLayoutViewPaddingBottom":
+                        return mView != null ? mView.getPaddingBottom() : -1;
                     case "setExtractView":
                         final String label = command.getExtras().getString("label");
                         setExtractView(createCustomExtractTextView(label));
@@ -698,6 +704,10 @@ public final class MockIme extends InputMethodService {
                                         mCustomOnBackInvokedCallback);
                         return ImeEvent.RETURN_VALUE_UNAVAILABLE;
                     }
+                    case "signalNextFrame":
+                        Choreographer.getInstance().postFrameCallback(
+                                frameTimeNanos -> mMainHandler.post(getTracer()::onNextFrame));
+                        return ImeEvent.RETURN_VALUE_UNAVAILABLE;
                 }
             }
             return ImeEvent.RETURN_VALUE_UNAVAILABLE;
@@ -1616,6 +1626,10 @@ public final class MockIme extends InputMethodService {
             arguments.putBoolean("isFullscreen", isFullscreen);
             arguments.putBoolean("isCandidatesOnly", isCandidatesOnly);
             recordEventInternal("onConfigureWindow", runnable, arguments);
+        }
+
+        void onNextFrame() {
+            recordEventInternal("onNextFrame", () -> {});
         }
 
         boolean onEvaluateFullscreenMode(@NonNull BooleanSupplier supplier) {

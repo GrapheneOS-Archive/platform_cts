@@ -19,6 +19,7 @@ package android.net.http.cts;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.fail;
 
+import android.content.Context;
 import android.net.http.X509TrustManagerExtensions;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -26,6 +27,7 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.security.NetworkSecurityPolicy;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -44,6 +46,8 @@ public class X509TrustManagerExtensionsTest {
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
+    private final Context mContext = InstrumentationRegistry.getInstrumentation().getContext();
 
     private static X509TrustManager getFirstX509TrustManager(TrustManagerFactory tmf)
             throws Exception {
@@ -80,10 +84,10 @@ public class X509TrustManagerExtensionsTest {
         tmf.init((KeyStore) null);
 
         for (TrustManager trustManager : tmf.getTrustManagers()) {
-            if (trustManager instanceof X509TrustManager) {
-                // TODO(b/453608356): use NSPolicy builder once available.
-                new X509TrustManagerExtensions((X509TrustManager) trustManager)
-                        .setNetworkSecurityPolicy(NetworkSecurityPolicy.getInstance());
+            if (trustManager instanceof X509TrustManager x509TrustManager) {
+                new X509TrustManagerExtensions(x509TrustManager)
+                        .setNetworkSecurityPolicy(
+                                new NetworkSecurityPolicy.Builder(mContext).build());
             }
         }
     }
