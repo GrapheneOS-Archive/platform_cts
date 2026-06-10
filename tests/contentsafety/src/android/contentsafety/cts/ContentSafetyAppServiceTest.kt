@@ -38,7 +38,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
-@RequireFlagsEnabled(Flags.FLAG_CONTENT_RESTRICTION_API)
+@RequireFlagsEnabled(
+    Flags.FLAG_CONTENT_RESTRICTION_API,
+    android.app.admin.flags.Flags.FLAG_POLICY_STREAMLINING,
+)
 class ContentSafetyAppServiceTest : BaseContentSafetyTest() {
 
     @Before

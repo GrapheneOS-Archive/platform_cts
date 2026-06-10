@@ -30,6 +30,7 @@ import android.app.role.RoleManager.ROLE_CONTENT_SAFETY
 import android.content.Context
 import com.android.bedstead.enterprise.dpc
 import com.android.bedstead.enterprise.dpmRoleHolder
+import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.testapp.TestAppInstance
@@ -50,6 +51,7 @@ import org.junit.ClassRule
 import org.junit.Rule
 
 /** Base class for content safety CTS tests. */
+@RequireFlagsEnabled(android.app.admin.flags.Flags.FLAG_POLICY_STREAMLINING)
 open class BaseContentSafetyTest {
 
     val devicePolicyManager by lazy { context.getSystemService(DevicePolicyManager::class.java)!! }
