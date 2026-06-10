@@ -294,7 +294,8 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
                     TimeUnit.SECONDS,
                     "session creation",
                 )
-            assertWithMessage("Session should not be null").that(session).isNotNull()
+            assertWithMessage("Session should not be null (errorCode = $errorCode)").that(session)
+                .isNotNull()
             return session!!
         }
 
