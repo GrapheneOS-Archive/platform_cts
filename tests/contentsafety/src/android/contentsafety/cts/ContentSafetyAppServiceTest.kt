@@ -53,8 +53,8 @@ class ContentSafetyAppServiceTest : BaseContentSafetyTest() {
     @ApiTest(
         apis =
             [
-                "android.app.contentsafety.ContentSafetyAppService#onBind",
-                "android.app.contentsafety.ContentSafetyAppService#onClassifyContent",
+                "android.service.contentsafety.ContentSafetyAppService#onBind",
+                "android.service.contentsafety.ContentSafetyAppService#onClassifyContent",
             ]
     )
     @EnsureHasDeviceOwner(isPrimary = true, affiliationIds = ["affiliated"])

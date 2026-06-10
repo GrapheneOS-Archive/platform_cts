@@ -17,8 +17,8 @@ package com.android.eventlib.premade
 
 import android.app.contentsafety.ClassifiableContent
 import android.app.contentsafety.ContentClassificationResult
-import android.app.contentsafety.ContentSafetyAppService
 import android.content.Intent
+import android.service.contentsafety.ContentSafetyAppService
 import com.android.eventlib.events.contentrestrictionappservice.ContentRestrictionAppServiceOnClassifyContentEvent
 import com.android.eventlib.events.contentrestrictionappservice.ContentRestrictionAppServiceOnContentRestrictionDisabledEvent
 import com.android.eventlib.events.contentrestrictionappservice.ContentRestrictionAppServiceOnContentRestrictionEnabledEvent
