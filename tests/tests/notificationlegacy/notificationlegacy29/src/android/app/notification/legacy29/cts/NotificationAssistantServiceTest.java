@@ -1148,7 +1148,6 @@ public class NotificationAssistantServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_NOTIFICATION_CLASSIFICATION)
     public void testSetAdjustmentTypeSupportedState_false() throws Exception {
         setUpListeners(); // also enables assistant
         mAssistant.setAdjustmentTypeSupportedState(KEY_IMPORTANCE, false);
