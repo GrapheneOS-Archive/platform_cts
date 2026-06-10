@@ -25,7 +25,6 @@ import static org.junit.Assume.assumeTrue;
 import android.app.ActivityManager;
 import android.content.Context;
 import android.net.wifi.WifiMigration;
-import android.net.wifi.flags.Flags;
 import android.os.Handler;
 import android.os.HandlerExecutor;
 import android.os.HandlerThread;
@@ -177,7 +176,6 @@ public class WifiMigrationTest {
      * can be called successfully.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_LEGACY_KEYSTORE_TO_WIFI_BLOBSTORE_MIGRATION_READ_ONLY)
     public void testMigrateLegacyKeystoreToWifiBlobstore() throws Exception {
         AtomicInteger statusCode = new AtomicInteger(-1);
         CountDownLatch latch = new CountDownLatch(1);
