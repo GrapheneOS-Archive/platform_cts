@@ -68,11 +68,11 @@ public class ExcessiveBroadcastsTest extends BaseBroadcastTest {
                 cmdReceiver1.sendBroadcast(intent, null /* options */);
             }
 
-            final int maxPendingBroadcastsPerSenderUid =
+            final int maxPendingBroadcastsPerSenderProcess =
                     Integer.parseInt(
-                            getBroadcastConstant(KEY_MAX_PENDING_BROADCASTS_PER_SENDER_UID));
+                            getBroadcastConstant(KEY_MAX_PENDING_BROADCASTS_PER_SENDER_PROCESS));
             // Fill the broadcast queue up to the limit.
-            for (int i = 0; i <= maxPendingBroadcastsPerSenderUid; ++i) {
+            for (int i = 0; i <= maxPendingBroadcastsPerSenderProcess; ++i) {
                 // Once the pending broadcasts hit the limit, it will cause the sender app
                 // (HELPER_PKG1) to be killed, resulting in a DeadObjectException.
                 try {
