@@ -73,6 +73,7 @@ import androidx.test.uiautomator.UiObject2;
 
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CddTest;
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.server.biometrics.nano.SensorStateProto;
 
 import org.junit.Ignore;
@@ -1455,16 +1456,9 @@ public class BiometricSimpleTests extends BiometricTestBase {
 
             // There's a race between the auth token being sent to keystore2 and the
             // getLastAuthenticationTime() call, so retry if we don't get a valid time.
-            long lastAuthTime = BiometricManager.BIOMETRIC_NO_AUTHENTICATION;
-            for (int i = 0; i < 10; i++) {
-                lastAuthTime = mBiometricManager.getLastAuthenticationTime(
-                        DEVICE_CREDENTIAL);
-                if (lastAuthTime != BiometricManager.BIOMETRIC_NO_AUTHENTICATION) {
-                    break;
-                }
-
-                Thread.sleep(100);
-            }
+            PollingCheck.waitFor(3000, () ->
+                    mBiometricManager.getLastAuthenticationTime(DEVICE_CREDENTIAL) > startTime);
+            long lastAuthTime = mBiometricManager.getLastAuthenticationTime(DEVICE_CREDENTIAL);
 
             assertThat(lastAuthTime).isGreaterThan(startTime);
         }
