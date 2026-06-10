@@ -20,6 +20,7 @@ import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
 import static android.inputmethodservice.InputMethodService.BACK_DISPOSITION_ADJUST_NOTHING;
 import static android.inputmethodservice.InputMethodService.BACK_DISPOSITION_DEFAULT;
 import static android.inputmethodservice.InputMethodService.FINISH_INPUT_NO_FALLBACK_CONNECTION;
+import static android.server.wm.BuildUtils.HW_TIMEOUT_MULTIPLIER;
 import static android.view.Display.DEFAULT_DISPLAY;
 import static android.view.View.VISIBLE;
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
@@ -37,6 +38,9 @@ import static android.view.inputmethod.cts.util.TestUtils.getOnMainSync;
 import static android.view.inputmethod.cts.util.TestUtils.runOnMainSync;
 import static android.view.inputmethod.cts.util.TestUtils.runOnMainSyncWithRethrowing;
 
+import static com.android.cts.mockime.ImeEventStreamTestUtils.DEFAULT_TIMEOUT;
+import static com.android.cts.mockime.ImeEventStreamTestUtils.NOT_EXPECT_TIMEOUT;
+import static com.android.cts.mockime.ImeEventStreamTestUtils.SYSTEM_OPERATION_TIMEOUT;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.editorMatcher;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.editorMatcherPassword;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.eventMatcher;
@@ -82,7 +86,6 @@ import android.os.SystemClock;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-import android.server.wm.BuildUtils;
 import android.server.wm.CtsWindowInfoUtils;
 import android.server.wm.LockScreenSession;
 import android.server.wm.WindowManagerState;
@@ -172,12 +175,8 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
     private static final String TAG = KeyboardVisibilityControlTest.class.getSimpleName();
 
-    // TODO(b/486022880): Use ImeEventStreamTestUtils timeouts instead.
-    private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(6)
-            * BuildUtils.HW_TIMEOUT_MULTIPLIER;
-    private static final long START_INPUT_TIMEOUT = TimeUnit.SECONDS.toMillis(10);
-    private static final long NOT_EXPECT_TIMEOUT = TimeUnit.SECONDS.toMillis(1);
-    private static final long LAYOUT_STABLE_THRESHOLD = TimeUnit.SECONDS.toMillis(3);
+    private static final Duration LAYOUT_STABLE_THRESHOLD =
+            Duration.ofSeconds(3L * HW_TIMEOUT_MULTIPLIER);
 
     private static final int NEW_KEYBOARD_HEIGHT = 400;
     private static final PreBackPressProcedure NO_OP_PRE_BACK_PRESS_PROCEDURE =
@@ -290,10 +289,10 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             final String marker = getTestMarker(FOCUSED_EDIT_TEXT_TAG);
             final EditText editText = launchTestActivity(marker);
 
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
             notExpectEvent(stream, editorMatcher("onStartInputView", marker),
                     NOT_EXPECT_TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             final InputMethodManager imm = mTestActivity.getSystemService(InputMethodManager.class);
             assertTrue("hasActiveInputConnection() must return true if the View has IME focus",
@@ -303,21 +302,21 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             assertTrue("showSoftInput must success if the View has IME focus",
                     getOnMainSync(() -> imm.showSoftInput(editText, 0)));
 
-            expectEvent(stream, showSoftInputMatcher(InputMethod.SHOW_EXPLICIT), TIMEOUT);
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-            expectEventWithKeyValue(stream, "onWindowVisibilityChanged", "visible",
-                    View.VISIBLE, TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            expectEvent(stream, showSoftInputMatcher(InputMethod.SHOW_EXPLICIT), DEFAULT_TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
+            expectEventWithKeyValue(
+                    stream, "onWindowVisibilityChanged", "visible", View.VISIBLE, DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             // Test hideSoftInputFromWindow() flow
             assertTrue("hideSoftInputFromWindow must success if the View has IME focus",
                     getOnMainSync(() -> imm.hideSoftInputFromWindow(editText.getWindowToken(), 0)));
 
-            expectEvent(stream, hideSoftInputMatcher(), TIMEOUT);
-            expectEvent(stream, onFinishInputViewMatcher(false), TIMEOUT);
-            expectEventWithKeyValue(stream, "onWindowVisibilityChanged", "visible",
-                    View.GONE, TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectEvent(stream, hideSoftInputMatcher(), DEFAULT_TIMEOUT);
+            expectEvent(stream, onFinishInputViewMatcher(false), DEFAULT_TIMEOUT);
+            expectEventWithKeyValue(
+                    stream, "onWindowVisibilityChanged", "visible", View.GONE, DEFAULT_TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
         }
     }
 
@@ -384,10 +383,10 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                 }
             });
 
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
             notExpectEvent(stream, editorMatcher("onStartInputView", marker),
                     NOT_EXPECT_TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             final InputMethodManager imm = testActivity.getSystemService(InputMethodManager.class);
             assertTrue("hasActiveInputConnection() must return true if the View has IME focus",
@@ -397,21 +396,21 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             assertTrue("showSoftInput must success if the View has IME focus",
                     getOnMainSync(() -> imm.showSoftInput(editText, 0)));
 
-            expectEvent(stream, showSoftInputMatcher(InputMethod.SHOW_EXPLICIT), TIMEOUT);
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-            expectEventWithKeyValue(stream, "onWindowVisibilityChanged", "visible",
-                    View.VISIBLE, TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            expectEvent(stream, showSoftInputMatcher(InputMethod.SHOW_EXPLICIT), DEFAULT_TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
+            expectEventWithKeyValue(
+                    stream, "onWindowVisibilityChanged", "visible", View.VISIBLE, DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             preBackPressProcedure.run(instrumentation, editorRef, imeSession);
 
             // Pressing back key, expect soft-keyboard will become invisible.
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
-            expectEvent(stream, hideSoftInputMatcher(), TIMEOUT);
-            expectEvent(stream, onFinishInputViewMatcher(false), TIMEOUT);
-            expectEventWithKeyValue(stream, "onWindowVisibilityChanged", "visible",
-                    View.GONE, TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectEvent(stream, hideSoftInputMatcher(), DEFAULT_TIMEOUT);
+            expectEvent(stream, onFinishInputViewMatcher(false), DEFAULT_TIMEOUT);
+            expectEventWithKeyValue(
+                    stream, "onWindowVisibilityChanged", "visible", View.GONE, DEFAULT_TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             if (appRequestsBackCallback) {
                 // Verify that IME callback is removed after IME is hidden.
@@ -444,10 +443,10 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             final String marker = getTestMarker(FOCUSED_EDIT_TEXT_TAG);
             final EditText editText = launchTestActivity(marker);
 
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
             notExpectEvent(stream, editorMatcher("onStartInputView", marker),
                     NOT_EXPECT_TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             final var imm = editText.getContext().getSystemService(InputMethodManager.class);
             assertNotNull("InputMethodManager should be found", imm);
@@ -458,22 +457,23 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             assertTrue("showSoftInput must success if the View has IME focus",
                     getOnMainSync(() -> imm.showSoftInput(editText, 0)));
 
-            expectEvent(stream, showSoftInputMatcher(InputMethod.SHOW_EXPLICIT), TIMEOUT);
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-            expectEventWithKeyValue(stream, "onWindowVisibilityChanged", "visible",
-                    View.VISIBLE, TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            expectEvent(stream, showSoftInputMatcher(InputMethod.SHOW_EXPLICIT), DEFAULT_TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
+            expectEventWithKeyValue(
+                    stream, "onWindowVisibilityChanged", "visible", View.VISIBLE, DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             final var marker2 = getTestMarker(SECOND_EDIT_TEXT_TAG);
             try (var ignored =
                     MockTestActivityUtil.launchSync(
-                            TIMEOUT,
+                            DEFAULT_TIMEOUT.toMillis(),
                             Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker2))) {
-                expectEvent(stream, eventMatcher("onFinishInput"), TIMEOUT);
-                expectEvent(stream, editorMatcher("onStartInput", marker2), START_INPUT_TIMEOUT);
-                expectEvent(stream, editorMatcher("onStartInputView", marker2), TIMEOUT);
-                expectEvent(stream, hideSoftInputMatcher(), TIMEOUT);
-                expectImeInvisible(TIMEOUT);
+                expectEvent(stream, eventMatcher("onFinishInput"), DEFAULT_TIMEOUT);
+                expectEvent(
+                        stream, editorMatcher("onStartInput", marker2), SYSTEM_OPERATION_TIMEOUT);
+                expectEvent(stream, editorMatcher("onStartInputView", marker2), DEFAULT_TIMEOUT);
+                expectEvent(stream, hideSoftInputMatcher(), DEFAULT_TIMEOUT);
+                expectImeInvisible(DEFAULT_TIMEOUT);
 
                 // Launch the second test activity from the main process.
                 final var backCallbackInvocationCount = new AtomicInteger();
@@ -488,7 +488,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
 
                 notExpectEvent(stream, showSoftInputMatcher(InputMethod.SHOW_EXPLICIT),
                         NOT_EXPECT_TIMEOUT);
-                expectImeInvisible(TIMEOUT);
+                expectImeInvisible(DEFAULT_TIMEOUT);
 
                 mInstrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
 
@@ -616,10 +616,10 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             // register custom back callback while IME is invisible
             imeSession.registerCustomImeBackCallback();
 
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
             notExpectEvent(stream, editorMatcher("onStartInputView", marker),
                     NOT_EXPECT_TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             // Verify that custom back callback is not registered in app process yet (by pressing
             // back key and expecting app's back callback to be called)
@@ -637,16 +637,16 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                     getOnMainSync(() -> imm.hasActiveInputConnection(editText)));
             runOnMainSync(
                     () -> testActivity.getWindow().getDecorView().getWindowInsetsController().show(ime()));
-            expectEvent(stream, showSoftInputMatcher(0), TIMEOUT);
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
+            expectEvent(stream, showSoftInputMatcher(0), DEFAULT_TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
             expectEventWithKeyValue(
-                    stream, "onWindowVisibilityChanged", "visible", View.VISIBLE, TIMEOUT);
-            expectImeVisible(TIMEOUT);
+                    stream, "onWindowVisibilityChanged", "visible", View.VISIBLE, DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             // Verify that custom back callback is registered in app process (by pressing back key
             // and expecting IME's custom back callback to be called)
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
-            expectEvent(stream, eventMatcher("onCustomBackInvoked"), TIMEOUT);
+            expectEvent(stream, eventMatcher("onCustomBackInvoked"), DEFAULT_TIMEOUT);
 
             if (!verifyUnregistration) return;
 
@@ -656,11 +656,11 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                     getOnMainSync(
                             () -> imm.hideSoftInputFromWindow(editText.getWindowToken(), 0)));
 
-            expectEvent(stream, hideSoftInputMatcher(), TIMEOUT);
-            expectEvent(stream, onFinishInputViewMatcher(false), TIMEOUT);
+            expectEvent(stream, hideSoftInputMatcher(), DEFAULT_TIMEOUT);
+            expectEvent(stream, onFinishInputViewMatcher(false), DEFAULT_TIMEOUT);
             expectEventWithKeyValue(
-                    stream, "onWindowVisibilityChanged", "visible", View.GONE, TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+                    stream, "onWindowVisibilityChanged", "visible", View.GONE, DEFAULT_TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             // Verify that custom back callback is no longer registered in app process (by pressing
             // back key and expecting app's back callback to be called)
@@ -700,10 +700,10 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
 
             imeSession.registerCustomImeBackCallback();
 
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
             notExpectEvent(stream, editorMatcher("onStartInputView", marker),
                     NOT_EXPECT_TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             final var imm = editText.getContext().getSystemService(InputMethodManager.class);
             assertNotNull("InputMethodManager should be found", imm);
@@ -714,11 +714,11 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             assertTrue(
                     "showSoftInput must success if the View has IME focus",
                     getOnMainSync(() -> imm.showSoftInput(editText, 0)));
-            expectEvent(stream, showSoftInputMatcher(0), TIMEOUT);
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
+            expectEvent(stream, showSoftInputMatcher(0), DEFAULT_TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
             expectEventWithKeyValue(
-                    stream, "onWindowVisibilityChanged", "visible", View.VISIBLE, TIMEOUT);
-            expectImeVisible(TIMEOUT);
+                    stream, "onWindowVisibilityChanged", "visible", View.VISIBLE, DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             // Launch the second test activity from the main process.
             final var marker2 = getTestMarker(SECOND_EDIT_TEXT_TAG);
@@ -730,23 +730,23 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                     secondActivityBackCallbackInvocationCount::getAndIncrement);
 
             // IME should hide after switching activity.
-            expectEvent(stream, hideSoftInputMatcher(), TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectEvent(stream, hideSoftInputMatcher(), DEFAULT_TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             // Show IME on the second activity.
             assertTrue(
                     "showSoftInput must success if the View has IME focus",
                     getOnMainSync(() -> imm.showSoftInput(editText2, 0)));
 
-            expectEvent(stream, showSoftInputMatcher(InputMethod.SHOW_EXPLICIT), TIMEOUT);
-            expectEvent(stream, editorMatcher("onStartInputView", marker2), TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            expectEvent(stream, showSoftInputMatcher(InputMethod.SHOW_EXPLICIT), DEFAULT_TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker2), DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             // Press back, IME's custom back callback should be called.
             mInstrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
-            expectEvent(stream, eventMatcher("onCustomBackInvoked"), TIMEOUT);
+            expectEvent(stream, eventMatcher("onCustomBackInvoked"), DEFAULT_TIMEOUT);
             assertEquals(0, secondActivityBackCallbackInvocationCount.get());
-            expectImeVisible(TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
         } finally {
             context.getApplicationInfo().setEnableOnBackInvokedCallback(onBackCallbackEnabled);
         }
@@ -775,15 +775,15 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                         lockScreenSession.sleepDevice();
                         TestUtils.waitOnMainUntil(
                                 () -> ((TestActivity) editorRef.get().getContext()).isPaused(),
-                                TIMEOUT);
+                                DEFAULT_TIMEOUT);
                         lockScreenSession.unlock();
                         TestUtils.waitOnMainUntil(
                                 () -> !((TestActivity) editorRef.get().getContext()).isPaused(),
-                                TIMEOUT);
+                                DEFAULT_TIMEOUT);
                         // Before testing the back procedure, ensure the test activity has the
                         // window focus and the IME visible after screen-on.
-                        TestUtils.waitOnMainUntil(editorRef.get()::hasWindowFocus, TIMEOUT);
-                        expectImeVisible(TIMEOUT);
+                        TestUtils.waitOnMainUntil(editorRef.get()::hasWindowFocus, DEFAULT_TIMEOUT);
+                        expectImeVisible(DEFAULT_TIMEOUT);
                     } /* pre back press procedure */);
         }
     }
@@ -804,7 +804,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                         expectImeInvisible(NOT_EXPECT_TIMEOUT);
                     }
                     // Verify IME became visible when the Dialog has dismissed.
-                    expectImeVisible(TIMEOUT);
+                    expectImeVisible(DEFAULT_TIMEOUT);
                 } /* pre back press procedure */);
     }
 
@@ -826,9 +826,9 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                             focusedMarker, nonFocusedMarker, /* forceFullscreen= */ false);
             final EditText nonFocusedEditText = editTextPair.second;
 
-            expectEvent(stream, editorMatcher("onStartInput", focusedMarker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", focusedMarker), DEFAULT_TIMEOUT);
 
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
             assertFalse("hasActiveInputConnection() must return false if the View does not have IME"
                             + " focus",
                     getOnMainSync(() -> imm.hasActiveInputConnection(nonFocusedEditText)));
@@ -841,7 +841,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                     nonFocusedEditText.getWindowToken(), 0));
             // IME was never shown, so there should be no hideSoftInput.
             notExpectEvent(stream, hideSoftInputMatcher(), NOT_EXPECT_TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
         }
     }
 
@@ -856,25 +856,28 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             final String marker = getTestMarker(FOCUSED_EDIT_TEXT_TAG);
             final EditText editText = launchTestActivity(marker);
 
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
             notExpectEvent(stream, editorMatcher("onStartInputView", marker),
                     NOT_EXPECT_TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             // Test toggleSoftInputFromWindow() flow
             final InputMethodManager imm = mTestActivity.getSystemService(InputMethodManager.class);
             runOnMainSync(() -> imm.toggleSoftInputFromWindow(editText.getWindowToken(), 0, 0));
 
-            expectEvent(stream.copy(), showSoftInputMatcher(InputMethod.SHOW_EXPLICIT), TIMEOUT);
-            expectEvent(stream.copy(), editorMatcher("onStartInputView", marker), TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            expectEvent(
+                    stream.copy(),
+                    showSoftInputMatcher(InputMethod.SHOW_EXPLICIT),
+                    DEFAULT_TIMEOUT);
+            expectEvent(stream.copy(), editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             // Calling toggleSoftInputFromWindow() must hide the IME.
             runOnMainSync(() -> imm.toggleSoftInputFromWindow(editText.getWindowToken(), 0, 0));
 
-            expectEvent(stream, hideSoftInputMatcher(), TIMEOUT);
-            expectEvent(stream, onFinishInputViewMatcher(false), TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectEvent(stream, hideSoftInputMatcher(), DEFAULT_TIMEOUT);
+            expectEvent(stream, onFinishInputViewMatcher(false), DEFAULT_TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
         }
     }
 
@@ -891,16 +894,19 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                 new ImeSettings.Builder())) {
             final ImeEventStream stream = imeSession.openEventStream();
             final String marker = getTestMarker();
-            final UiObject2 inputTextField = TestWebView.launchTestWebViewActivity(
-                    TIMEOUT, marker);
+            final UiObject2 inputTextField =
+                    TestWebView.launchTestWebViewActivity(DEFAULT_TIMEOUT.toMillis(), marker);
             assertNotNull("Editor must exists on WebView", inputTextField);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             inputTextField.click();
-            expectEvent(stream.copy(), showSoftInputMatcher(InputMethod.SHOW_EXPLICIT), TIMEOUT);
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            expectEvent(
+                    stream.copy(),
+                    showSoftInputMatcher(InputMethod.SHOW_EXPLICIT),
+                    DEFAULT_TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
         }
     }
 
@@ -916,11 +922,11 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             final ImeEventStream stream = imeSession.openEventStream();
             final String marker = getTestMarker(FOCUSED_EDIT_TEXT_TAG);
             final EditText editText = launchTestActivity(marker);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             runOnMainSync(() -> imm.showSoftInput(editText, 0));
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             // Intervals = 10, 20, 30, ..., 100, 150, 200, ...
             final List<Integer> intervals = new ArrayList<>();
@@ -933,7 +939,8 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                 runOnMainSync(() -> imm.hideSoftInputFromWindow(editText.getWindowToken(), 0));
                 SystemClock.sleep(intervalMillis);
                 runOnMainSync(() -> imm.showSoftInput(editText, 0));
-                expectImeVisible(TIMEOUT, "IME should be visible. Interval = " + intervalMillis);
+                expectImeVisible(
+                        DEFAULT_TIMEOUT, "IME should be visible. Interval = " + intervalMillis);
             }
         }
     }
@@ -953,14 +960,14 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             final String marker = getTestMarker(FOCUSED_EDIT_TEXT_TAG);
             final EditText editText = launchTestActivity(marker);
 
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
 
             final var imm = mTestActivity.getSystemService(InputMethodManager.class);
             assertTrue("hasActiveInputConnection() must return true if the View has IME focus",
                     getOnMainSync(() -> imm.hasActiveInputConnection(editText)));
 
             // Issue a command with no effect to wait until MockIme becomes idle
-            expectCommand(stream, imeSession.callGetWindowLayoutInfo(), TIMEOUT);
+            expectCommand(stream, imeSession.callGetWindowLayoutInfo(), DEFAULT_TIMEOUT);
             // Copy event stream to check assertion starting from the start of the stream
             notExpectEvent(imeSession.openEventStream(), editorMatcher("onStartInputView", marker),
                     0);
@@ -975,14 +982,14 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             });
 
             // Assert showSoftInput() flow was observed
-            expectEvent(stream, showSoftInputMatcher(InputMethod.SHOW_EXPLICIT), TIMEOUT);
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
+            expectEvent(stream, showSoftInputMatcher(InputMethod.SHOW_EXPLICIT), DEFAULT_TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
 
             // Assert hideSoftInputFromWindow() flow was observed
-            expectEvent(stream, hideSoftInputMatcher(), TIMEOUT);
-            expectEvent(stream, onFinishInputViewMatcher(false), TIMEOUT);
-            expectEventWithKeyValue(stream, "onWindowVisibilityChanged", "visible",
-                    View.GONE, TIMEOUT);
+            expectEvent(stream, hideSoftInputMatcher(), DEFAULT_TIMEOUT);
+            expectEvent(stream, onFinishInputViewMatcher(false), DEFAULT_TIMEOUT);
+            expectEventWithKeyValue(
+                    stream, "onWindowVisibilityChanged", "visible", View.GONE, DEFAULT_TIMEOUT);
         }
     }
 
@@ -1000,7 +1007,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                 activity.getWindow().setSoftInputMode(SOFT_INPUT_STATE_ALWAYS_HIDDEN);
                 return new LinearLayout(activity);
             });
-            TestUtils.waitOnMainUntil(testActivity::hasWindowFocus, TIMEOUT);
+            TestUtils.waitOnMainUntil(testActivity::hasWindowFocus, DEFAULT_TIMEOUT);
 
             // Launch a test editor activity
             final String marker = getTestMarker();
@@ -1019,9 +1026,9 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                         return layout;
                     }, TestActivity.class);
 
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
             notExpectEvent(stream, editorMatcher("onStartInputView", marker), NOT_EXPECT_TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             final InputMethodManager imm = testActivity.getSystemService(InputMethodManager.class);
             assertTrue("hasActiveInputConnection() must return true if the View has IME focus",
@@ -1032,18 +1039,18 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                     getOnMainSync(() ->
                             imm.showSoftInput(ediTextRef.get(), InputMethodManager.SHOW_FORCED)));
 
-            expectEvent(stream, showSoftInputMatcher(InputMethod.SHOW_EXPLICIT), TIMEOUT);
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-            expectEventWithKeyValue(stream, "onWindowVisibilityChanged", "visible",
-                    View.VISIBLE, TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            expectEvent(stream, showSoftInputMatcher(InputMethod.SHOW_EXPLICIT), DEFAULT_TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
+            expectEventWithKeyValue(
+                    stream, "onWindowVisibilityChanged", "visible", View.VISIBLE, DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             // Finish testEditorActivity
             runOnMainSync(testEditorActivity::finish);
 
             notExpectEvent(stream, eventMatcher("showSoftInput"),
                     NOT_EXPECT_TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
         }
     }
 
@@ -1059,10 +1066,10 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             final String marker = getTestMarker(FOCUSED_EDIT_TEXT_TAG);
             final EditText editText = launchTestActivity(marker);
 
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
             notExpectEvent(stream, editorMatcher("onStartInputView", marker),
                     NOT_EXPECT_TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             final InputMethodManager imm = mTestActivity.getSystemService(InputMethodManager.class);
             assertTrue("hasActiveInputConnection() must return true if the View has IME focus",
@@ -1072,19 +1079,19 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             assertTrue("showSoftInput must success if the View has IME focus",
                     getOnMainSync(() -> imm.showSoftInput(editText, 0)));
 
-            expectEvent(stream, showSoftInputMatcher(InputMethod.SHOW_EXPLICIT), TIMEOUT);
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-            expectEventWithKeyValue(stream, "onWindowVisibilityChanged", "visible",
-                    View.VISIBLE, TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            expectEvent(stream, showSoftInputMatcher(InputMethod.SHOW_EXPLICIT), DEFAULT_TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
+            expectEventWithKeyValue(
+                    stream, "onWindowVisibilityChanged", "visible", View.VISIBLE, DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             // Pressing back key, expect soft-keyboard will become invisible.
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
-            expectEvent(stream, hideSoftInputMatcher(), TIMEOUT);
-            expectEvent(stream, onFinishInputViewMatcher(false), TIMEOUT);
-            expectEventWithKeyValue(stream, "onWindowVisibilityChanged", "visible",
-                    View.GONE, TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectEvent(stream, hideSoftInputMatcher(), DEFAULT_TIMEOUT);
+            expectEvent(stream, onFinishInputViewMatcher(false), DEFAULT_TIMEOUT);
+            expectEventWithKeyValue(
+                    stream, "onWindowVisibilityChanged", "visible", View.GONE, DEFAULT_TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
         }
     }
 
@@ -1141,14 +1148,15 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                 editTextRef.set(editText);
                 dialogRef.set(dialog);
             });
-            TestUtils.waitOnMainUntil(() -> dialogRef.get().isShowing()
-                    && editTextRef.get().hasFocus(), TIMEOUT);
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
-            expectEvent(stream, eventMatcher("showSoftInput"), TIMEOUT);
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-            expectEventWithKeyValue(stream, "onWindowVisibilityChanged", "visible",
-                    View.VISIBLE, TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            TestUtils.waitOnMainUntil(
+                    () -> dialogRef.get().isShowing() && editTextRef.get().hasFocus(),
+                    DEFAULT_TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
+            expectEvent(stream, eventMatcher("showSoftInput"), DEFAULT_TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
+            expectEventWithKeyValue(
+                    stream, "onWindowVisibilityChanged", "visible", View.VISIBLE, DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             // Hide keyboard and dismiss dialog.
             TestUtils.runOnMainSync(() -> {
@@ -1157,11 +1165,11 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             });
 
             // Expect onFinishInput called and keyboard should hide successfully.
-            expectEvent(stream, hideSoftInputMatcher(), TIMEOUT);
-            expectEvent(stream, onFinishInputViewMatcher(false), TIMEOUT);
-            expectEventWithKeyValue(stream, "onWindowVisibilityChanged", "visible",
-                    View.GONE, TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectEvent(stream, hideSoftInputMatcher(), DEFAULT_TIMEOUT);
+            expectEvent(stream, onFinishInputViewMatcher(false), DEFAULT_TIMEOUT);
+            expectEventWithKeyValue(
+                    stream, "onWindowVisibilityChanged", "visible", View.GONE, DEFAULT_TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             // onWindowVisibilityChanged event can be out of sequence. Creating
             // a copy of the ImeEventStream to handle this event.
@@ -1171,13 +1179,14 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             // focused unless avoidable keyboard startup is desired,
             // in which case, no fallback will be started.
             if (!isPreventImeStartup()) {
-                final ImeEvent onStart = expectEvent(stream, eventMatcher("onStartInput"), TIMEOUT);
+                final ImeEvent onStart =
+                        expectEvent(stream, eventMatcher("onStartInput"), DEFAULT_TIMEOUT);
                 assertTrue(onStart.getEnterState().hasFallbackInputConnection());
             }
-            TestUtils.waitOnMainUntil(testActivity::hasWindowFocus, TIMEOUT);
-            expectEventWithKeyValue(streamCopy, "onWindowVisibilityChanged", "visible",
-                    View.GONE, TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            TestUtils.waitOnMainUntil(testActivity::hasWindowFocus, DEFAULT_TIMEOUT);
+            expectEventWithKeyValue(
+                    streamCopy, "onWindowVisibilityChanged", "visible", View.GONE, DEFAULT_TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
         }
     }
 
@@ -1256,7 +1265,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             final ImeEventStream stream = imeSession.openEventStream();
             final String marker = getTestMarker(FOCUSED_EDIT_TEXT_TAG);
             final EditText editText = launchTestActivity(marker);
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
 
             final InputMethodManager imm = mTestActivity.getSystemService(InputMethodManager.class);
             final int targetDisplayId = getOnMainSync(() ->
@@ -1264,7 +1273,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                             ? editText.getDisplay().getDisplayId()
                             : mUserHelper.getMainDisplayId());
             runOnMainSync(() -> imm.showSoftInput(editText, 0));
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
 
             final var wmState = new WindowManagerStateHelper();
             wmState.waitAndAssertImeWindowShownOnDisplay(targetDisplayId);
@@ -1312,41 +1321,45 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
 
             try (AutoCloseableWrapper<AlertDialog> dialogCloseWrapper = AutoCloseableWrapper.create(
                     dialogRef.get(), dialog -> TestUtils.runOnMainSync(dialog::dismiss))) {
-                TestUtils.waitOnMainUntil(() -> dialogRef.get().isShowing()
-                        && editTextRef.get().hasFocus(), TIMEOUT);
-                expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
-                expectEvent(stream, eventMatcher("showSoftInput"), TIMEOUT);
+                TestUtils.waitOnMainUntil(
+                        () -> dialogRef.get().isShowing() && editTextRef.get().hasFocus(),
+                        DEFAULT_TIMEOUT);
+                expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
+                expectEvent(stream, eventMatcher("showSoftInput"), DEFAULT_TIMEOUT);
                 // Copy the event stream to verify both events in case expectEvent missed the
                 // event verification if the actual event sequence has flipped.
-                expectEvent(stream.copy(), editorMatcher("onStartInputView", marker), TIMEOUT);
-                expectEventWithKeyValue(stream.copy(), "onWindowVisibilityChanged", "visible",
-                        View.VISIBLE, TIMEOUT);
-                expectImeVisible(TIMEOUT);
+                expectEvent(
+                        stream.copy(), editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
+                expectEventWithKeyValue(
+                        stream.copy(),
+                        "onWindowVisibilityChanged",
+                        "visible",
+                        View.VISIBLE,
+                        DEFAULT_TIMEOUT);
+                expectImeVisible(DEFAULT_TIMEOUT);
 
                 lockScreenSession.sleepDevice();
                 // Clear editor focus after screen-off
                 TestUtils.runOnMainSync(editTextRef.get()::clearFocus);
 
-                TestUtils.waitOnMainUntil(() -> editTextRef.get().getWindowVisibility() != VISIBLE,
-                        TIMEOUT);
-                expectEvent(stream, onFinishInputViewMatcher(true), TIMEOUT);
+                TestUtils.waitOnMainUntil(
+                        () -> editTextRef.get().getWindowVisibility() != VISIBLE, DEFAULT_TIMEOUT);
+                expectEvent(stream, onFinishInputViewMatcher(true), DEFAULT_TIMEOUT);
                 if (imeSession.isFinishInputNoFallbackConnectionEnabled()) {
                     // When IME enabled the new app compat behavior to finish input without fallback
                     // input connection when device interactive state changed,
                     // we expect onFinishInput happens without any additional fallback input
                     // connection started and no showShowSoftInput requested.
-                    expectEvent(stream, eventMatcher("onFinishInput"),
-                            TIMEOUT);
+                    expectEvent(stream, eventMatcher("onFinishInput"), DEFAULT_TIMEOUT);
                     notExpectEvent(stream, eventMatcher("showSoftInput"),
                             NOT_EXPECT_TIMEOUT);
                 } else {
                     // For legacy IME, the fallback input connection will start after screen-off.
-                    expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
-                    expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
+                    expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
+                    expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
                     // Expect showSoftInput comes when system notify InsetsController to apply
                     // show IME insets after IME input target updated.
-                    expectEvent(stream, eventMatcher("showSoftInput"),
-                            TIMEOUT);
+                    expectEvent(stream, eventMatcher("showSoftInput"), DEFAULT_TIMEOUT);
                     notExpectEvent(stream, hideSoftInputMatcher(), NOT_EXPECT_TIMEOUT);
                 }
 
@@ -1359,8 +1372,9 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                     lockScreenSession.unlock();
                 }
 
-                TestUtils.waitOnMainUntil(() -> editTextRef.get().hasWindowFocus()
-                        && !editTextRef.get().hasFocus(), TIMEOUT);
+                TestUtils.waitOnMainUntil(
+                        () -> editTextRef.get().hasWindowFocus() && !editTextRef.get().hasFocus(),
+                        DEFAULT_TIMEOUT);
                 if (isPreventImeStartup()) {
                     // If preventImeStartup is enabled, the IME will be unbound rather than hidden
                     final InputMethodManager imm =
@@ -1369,12 +1383,12 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                 } else {
                     // Expect hideSoftInput will be called by IMMS when the same window focused
                     // since the editText view focus has been cleared.
-                    expectEvent(stream, hideSoftInputMatcher(), TIMEOUT);
+                    expectEvent(stream, hideSoftInputMatcher(), DEFAULT_TIMEOUT);
                     if (!imeSession.isFinishInputNoFallbackConnectionEnabled()) {
-                        expectEvent(stream, onFinishInputViewMatcher(false), TIMEOUT);
+                        expectEvent(stream, onFinishInputViewMatcher(false), DEFAULT_TIMEOUT);
                     }
                 }
-                expectImeInvisible(TIMEOUT);
+                expectImeInvisible(DEFAULT_TIMEOUT);
             }
         }
     }
@@ -1386,7 +1400,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
         lockScreenSession.showBouncer();
 
         // Wait for MockIme to be visible and ready before committing text
-        expectEvent(stream, editorMatcherPassword("onStartInputView"), TIMEOUT);
+        expectEvent(stream, editorMatcherPassword("onStartInputView"), DEFAULT_TIMEOUT);
 
         imeSession.callCommitText(LockScreenSession.LockType.PASSWORD.mCredential,
                 /* newCursorPosition= */ 1);
@@ -1424,9 +1438,9 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                 activity.getWindow().getDecorView().getWindowInsetsController().show(ime());
                 return layout;
             });
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
-            expectEvent(stream, eventMatcher("showSoftInput"), TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
+            expectEvent(stream, eventMatcher("showSoftInput"), DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             // Wait until screen is turned off before rotating
             lockScreenSession.sleepDevice();
@@ -1441,7 +1455,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             assertTrue("EditText should remain focused after wakeup",
                     editTextRef.get().isFocused());
 
-            expectImeVisible(TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
         }
     }
 
@@ -1476,12 +1490,12 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                                 decorView.getWindowInsetsController().show(ime());
                                 return layout;
                             });
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
-            expectEvent(stream, eventMatcher("showSoftInput"), TIMEOUT);
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
+            expectEvent(stream, eventMatcher("showSoftInput"), DEFAULT_TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
             expectEventWithKeyValue(
-                    stream, "onWindowVisibilityChanged", "visible", View.VISIBLE, TIMEOUT);
-            expectImeVisible(TIMEOUT);
+                    stream, "onWindowVisibilityChanged", "visible", View.VISIBLE, DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
             // Wait for layout being stable in case insets visibility might not align with the
             // input view visibility.
             waitForInputViewLayoutStable(stream, LAYOUT_STABLE_THRESHOLD);
@@ -1491,10 +1505,12 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
 
             // Launch another test activity from another process with popup dialog.
             MockTestActivityUtil.launchSync(
-                    TIMEOUT, Map.of(MockTestActivityUtil.EXTRA_KEY_SHOW_DIALOG, "true"));
+                    DEFAULT_TIMEOUT.toMillis(),
+                    Map.of(MockTestActivityUtil.EXTRA_KEY_SHOW_DIALOG, "true"));
             BySelector dialogSelector = By.clazz(AlertDialog.class).depth(0);
             UiDevice uiDevice = UiDevice.getInstance(mInstrumentation);
-            assertNotNull(uiDevice.wait(Until.hasObject(dialogSelector), TIMEOUT));
+            assertNotNull(
+                    uiDevice.wait(Until.hasObject(dialogSelector), DEFAULT_TIMEOUT.toMillis()));
 
             // Dismiss dialog and back to original test activity
             MockTestActivityUtil.sendBroadcastAction(
@@ -1505,15 +1521,15 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                     () ->
                             testActivity.getWindow().getDecorView().getVisibility() == VISIBLE
                                     && testActivity.getWindow().getDecorView().hasWindowFocus(),
-                    TIMEOUT);
+                    DEFAULT_TIMEOUT);
             // Wait for layout being stable in case insets visibility might not align with the
             // input view visibility.
             waitForInputViewLayoutStable(stream, LAYOUT_STABLE_THRESHOLD);
 
             if (initialRootWindowInsets.isVisible(WindowInsets.Type.ime())) {
-                expectImeVisible(TIMEOUT);
+                expectImeVisible(DEFAULT_TIMEOUT);
             } else {
-                expectImeInvisible(TIMEOUT);
+                expectImeInvisible(DEFAULT_TIMEOUT);
             }
             assertEquals(
                     initialRootWindowInsets.getInsets(WindowInsets.Type.ime()),
@@ -1539,7 +1555,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             final ImeLayoutInfo lastLayout =
                     waitForInputViewLayoutStable(stream, LAYOUT_STABLE_THRESHOLD);
             assertNull(lastLayout);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
             // Flush all the events happened before launching the test Activity.
             stream.skipAll();
 
@@ -1547,27 +1563,32 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             // IME is visible.
             try (AutoCloseable closable =
                     MockTestActivityUtil.launchSync(
-                            TIMEOUT,
+                            DEFAULT_TIMEOUT.toMillis(),
                             Map.of(MockTestActivityUtil.EXTRA_KEY_PRIVATE_IME_OPTIONS, marker))) {
-                expectEvent(stream, eventMatcher("bindInput"), TIMEOUT);
-                expectEvent(stream, editorMatcher("onStartInput", marker), START_INPUT_TIMEOUT);
-                expectImeInvisible(TIMEOUT);
+                expectEvent(stream, eventMatcher("bindInput"), DEFAULT_TIMEOUT);
+                expectEvent(
+                        stream, editorMatcher("onStartInput", marker), SYSTEM_OPERATION_TIMEOUT);
+                expectImeInvisible(DEFAULT_TIMEOUT);
 
                 // Request showSoftInput, expect the request is valid and soft-keyboard visible.
                 MockTestActivityUtil.sendBroadcastAction(
                         MockTestActivityUtil.EXTRA_SHOW_SOFT_INPUT, mUserHelper.getUserId());
-                expectEvent(stream, eventMatcher("showSoftInput"), TIMEOUT);
-                expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
+                expectEvent(stream, eventMatcher("showSoftInput"), DEFAULT_TIMEOUT);
+                expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
                 expectEventWithKeyValue(
-                        stream, "onWindowVisibilityChanged", "visible", View.VISIBLE, TIMEOUT);
-                expectImeVisible(TIMEOUT);
+                        stream,
+                        "onWindowVisibilityChanged",
+                        "visible",
+                        View.VISIBLE,
+                        DEFAULT_TIMEOUT);
+                expectImeVisible(DEFAULT_TIMEOUT);
 
                 // Force stop test app package, and then expect IME should be invisible after the
                 // remote process stopped by forceStopPackage.
                 MockTestActivityUtil.forceStopPackage();
-                expectEvent(stream, onFinishInputViewMatcher(false), TIMEOUT);
-                expectEvent(stream, eventMatcher("unbindInput"), TIMEOUT);
-                expectImeInvisible(TIMEOUT);
+                expectEvent(stream, onFinishInputViewMatcher(false), DEFAULT_TIMEOUT);
+                expectEvent(stream, eventMatcher("unbindInput"), DEFAULT_TIMEOUT);
+                expectImeInvisible(DEFAULT_TIMEOUT);
             }
         }
     }
@@ -1597,11 +1618,12 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                             OnBackInvokedDispatcher.PRIORITY_DEFAULT,
                             backCallbackInvocationCount::getAndIncrement));
 
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
             notExpectEvent(stream, editorMatcher("onStartInputView", marker), NOT_EXPECT_TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
             // Set back disposition
-            expectCommand(stream, imeSession.callSetBackDisposition(backDisposition), TIMEOUT);
+            expectCommand(
+                    stream, imeSession.callSetBackDisposition(backDisposition), DEFAULT_TIMEOUT);
 
             final var imm = editText.getContext().getSystemService(InputMethodManager.class);
             assertNotNull("InputMethodManager should be found", imm);
@@ -1611,11 +1633,11 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             assertTrue(
                     "showSoftInput must success if the View has IME focus",
                     getOnMainSync(() -> imm.showSoftInput(editText, 0)));
-            expectEvent(stream, showSoftInputMatcher(InputMethod.SHOW_EXPLICIT), TIMEOUT);
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
+            expectEvent(stream, showSoftInputMatcher(InputMethod.SHOW_EXPLICIT), DEFAULT_TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
             expectEventWithKeyValue(
-                    stream, "onWindowVisibilityChanged", "visible", View.VISIBLE, TIMEOUT);
-            expectImeVisible(TIMEOUT);
+                    stream, "onWindowVisibilityChanged", "visible", View.VISIBLE, DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             // Send back event
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
@@ -1623,11 +1645,11 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             if (expectBypassIme) {
                 // back event bypasses IME and is directly sent to app
                 assertEquals(1, backCallbackInvocationCount.get());
-                expectImeVisible(TIMEOUT);
+                expectImeVisible(DEFAULT_TIMEOUT);
             } else {
                 // back event is sent to IME and hides IME
                 assertEquals(0, backCallbackInvocationCount.get());
-                expectImeInvisible(TIMEOUT);
+                expectImeInvisible(DEFAULT_TIMEOUT);
             }
         } finally {
             context.getApplicationInfo().setEnableOnBackInvokedCallback(onBackCallbackEnabled);
@@ -1726,8 +1748,8 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             runOnMainSync(() -> editorRef.get().getContext().getSystemService(
                     InputMethodManager.class).showSoftInput(editorRef.get(), 0));
 
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             // Create then show a Dialog.
             try (AutoCloseableWrapper<Dialog> dialogWrapper =
@@ -1741,7 +1763,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
 
                 runOnMainSync(() -> dialogWrapper.get().dismiss());
                 // Verify IME became visible when the Dialog has dismissed.
-                expectImeVisible(TIMEOUT);
+                expectImeVisible(DEFAULT_TIMEOUT);
             }
         }
     }
@@ -1791,8 +1813,8 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             runOnMainSync(() -> editorRef.get().getContext().getSystemService(
                     InputMethodManager.class).showSoftInput(editorRef.get(), 0));
 
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
         }
     }
 
@@ -1834,11 +1856,12 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                         return layout;
                     });
 
-            expectEvent(stream, editorMatcher("onStartInput", markerForActivity1), TIMEOUT);
-            expectEvent(stream, editorMatcher("onStartInputView", markerForActivity1), TIMEOUT);
-            expectEventWithKeyValue(stream, "onWindowVisibilityChanged", "visible",
-                    View.VISIBLE, TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", markerForActivity1), DEFAULT_TIMEOUT);
+            expectEvent(
+                    stream, editorMatcher("onStartInputView", markerForActivity1), DEFAULT_TIMEOUT);
+            expectEventWithKeyValue(
+                    stream, "onWindowVisibilityChanged", "visible", View.VISIBLE, DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             // Launch another app task activity to hide keyboard
             final TestActivity secondActivity =
@@ -1851,11 +1874,11 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                                         return new LinearLayout(activity);
                                     },
                                     TestActivity.class);
-            expectEvent(stream, hideSoftInputMatcher(), TIMEOUT);
-            expectEvent(stream, onFinishInputViewMatcher(false), TIMEOUT);
-            expectEventWithKeyValue(stream, "onWindowVisibilityChanged", "visible",
-                    View.GONE, TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectEvent(stream, hideSoftInputMatcher(), DEFAULT_TIMEOUT);
+            expectEvent(stream, onFinishInputViewMatcher(false), DEFAULT_TIMEOUT);
+            expectEventWithKeyValue(
+                    stream, "onWindowVisibilityChanged", "visible", View.GONE, DEFAULT_TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             if (mode == TestSoftInputMode.HIDDEN_WITH_FORWARD_NAV) {
                 // Start new TestActivity on the same task with STATE_HIDDEN softInputMode.
@@ -1870,11 +1893,13 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                             activity.getWindow().setSoftInputMode(SOFT_INPUT_STATE_HIDDEN);
                             return layout;
                         }, TestActivity.class);
-                expectEvent(stream, editorMatcher("onStartInput", markerForActivity2), TIMEOUT);
+                expectEvent(
+                        stream, editorMatcher("onStartInput", markerForActivity2), DEFAULT_TIMEOUT);
             } else {
                 // Finish the second activity to go back to the first test activity
                 runOnMainSync(secondActivity::finish);
-                expectEvent(stream, editorMatcher("onStartInput", markerForActivity1), TIMEOUT);
+                expectEvent(
+                        stream, editorMatcher("onStartInput", markerForActivity1), DEFAULT_TIMEOUT);
             }
 
             // Expect the IME visibility according to expectImeVisible
@@ -1883,9 +1908,9 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             //     the original app task, even the IME is hidden when switching to the next task.
             //  2) The system won't restore the IME visibility in some softInputMode cases.
             if (expectImeVisible) {
-                expectImeVisible(TIMEOUT);
+                expectImeVisible(DEFAULT_TIMEOUT);
             } else {
-                expectImeInvisible(TIMEOUT);
+                expectImeInvisible(DEFAULT_TIMEOUT);
             }
         }
     }
@@ -1910,10 +1935,10 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             // Launch the first activity
             final EditText editText = launchTestActivity(marker);
             AtomicReference<CountDownLatch> imeInsetsHiddenLatchRef = new AtomicReference<>();
-            expectEvent(stream, editorMatcher("onStartInput", marker), START_INPUT_TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), SYSTEM_OPERATION_TIMEOUT);
             notExpectEvent(stream, editorMatcher("onStartInputView", marker),
                     NOT_EXPECT_TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             TestUtils.runOnMainSync(() -> {
                         // Show IME with WindowInsets API and register onApplyWindowInsetsListener
@@ -1944,8 +1969,8 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                         editText.getWindowInsetsController().show(ime());
                     }
             );
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             // Launch the second test activity with expecting to hide the IME.
             final TestActivity secondActivity = new TestActivity.Starter()
@@ -1953,10 +1978,10 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                         activity.getWindow().setSoftInputMode(SOFT_INPUT_STATE_ALWAYS_HIDDEN);
                         return new LinearLayout(activity);
                     }, TestActivity.class);
-            expectEvent(stream, onFinishInputViewMatcher(false), TIMEOUT);
-            expectEventWithKeyValue(stream, "onWindowVisibilityChanged", "visible",
-                    View.GONE, TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectEvent(stream, onFinishInputViewMatcher(false), DEFAULT_TIMEOUT);
+            expectEventWithKeyValue(
+                    stream, "onWindowVisibilityChanged", "visible", View.GONE, DEFAULT_TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             // Back to first activity
             imeInsetsHiddenLatchRef.set(new CountDownLatch(1));
@@ -1965,9 +1990,9 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             // Verify the visibility of IME insets should be hidden in onApplyWindowInsets and
             // expect the first activity hides the IME according to the received IME insets
             // visibility when backing from the second activity.
-            imeInsetsHiddenLatchRef.get().await(5, TimeUnit.SECONDS);
+            imeInsetsHiddenLatchRef.get().await(DEFAULT_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
             notExpectEvent(stream, editorMatcher("onStartInputView", marker), NOT_EXPECT_TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
         }
     }
 
@@ -2000,17 +2025,20 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             // Forcing fullscreen as only the fullscreen mode windows will get rotation update.
             final EditText editText = launchTestActivity2(marker, /* forceFullscreen= */ true);
 
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
-            notExpectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
+            notExpectEvent(stream, editorMatcher("onStartInputView", marker), NOT_EXPECT_TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
             final InputMethodManager imm = editText.getContext().getSystemService(
                     InputMethodManager.class);
 
             assertTrue("hasActiveInputConnection() must return true if the View has IME focus",
                     getOnMainSync(() -> imm.hasActiveInputConnection(editText)));
-            assumeFalse("onEvaluateFullscreenMode() should be false for portrait",
+            assumeFalse(
+                    "onEvaluateFullscreenMode() should be false for portrait",
                     expectCommand(
-                            stream, imeSession.callGetOnEvaluateFullscreenMode(), TIMEOUT)
+                                    stream,
+                                    imeSession.callGetOnEvaluateFullscreenMode(),
+                                    DEFAULT_TIMEOUT)
                             .getReturnBooleanValue());
 
             // Call ShowSoftInput() implicitly
@@ -2018,19 +2046,19 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                     getOnMainSync(() -> imm.showSoftInput(editText,
                             InputMethodManager.SHOW_IMPLICIT)));
 
-            expectEvent(stream, showSoftInputMatcher(0), TIMEOUT);
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-            expectEventWithKeyValue(stream, "onWindowVisibilityChanged", "visible",
-                    View.VISIBLE, TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            expectEvent(stream, showSoftInputMatcher(0), DEFAULT_TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
+            expectEventWithKeyValue(
+                    stream, "onWindowVisibilityChanged", "visible", View.VISIBLE, DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             // Rotate screen to landscape.
             orientationSession.setDeviceOrientation(Orientation.LANDSCAPE);
             if (android.view.inputmethod.Flags.disableImeRestoreOnActivityCreate()) {
                 // IME was not explicitly requested again, so it should not be restored.
-                expectImeInvisible(TIMEOUT);
+                expectImeInvisible(DEFAULT_TIMEOUT);
             } else {
-                expectImeVisible(TIMEOUT);
+                expectImeVisible(DEFAULT_TIMEOUT);
                 assertTrue("IME should be in fullscreen mode",
                         getOnMainSync(() -> imm.isFullscreenMode()));
             }
@@ -2055,7 +2083,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                                     return new LinearLayout(activity);
                                 },
                                 TestActivity.class);
-        CtsWindowInfoUtils.waitForStableWindowGeometry(Duration.ofMillis(LAYOUT_STABLE_THRESHOLD));
+        CtsWindowInfoUtils.waitForStableWindowGeometry(LAYOUT_STABLE_THRESHOLD);
 
         final AtomicReference<AlertDialog> dialogRef = new AtomicReference<>();
         try (MockImeSession imeSession =
@@ -2074,9 +2102,9 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                         openDialogAndShowIme(testActivity, marker, dialogRef, editTextRef);
                     });
 
-            expectEvent(stream, eventMatcher("onStartInput"), TIMEOUT);
-            expectEvent(stream, eventMatcher("onStartInputView"), TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            expectEvent(stream, eventMatcher("onStartInput"), DEFAULT_TIMEOUT);
+            expectEvent(stream, eventMatcher("onStartInputView"), DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             int[] dialogPositionImeHidden = new int[2];
             int[] dialogPositionImeShown = new int[2];
@@ -2088,20 +2116,22 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                         dialogPositionImeShown);
                 editTextRef.get().getWindowInsetsController().hide(WindowInsets.Type.ime());
             });
-            expectEvent(stream, hideSoftInputMatcher(), TIMEOUT);
-            expectEvent(stream, onFinishInputViewMatcher(false /* expectedFinishingInput */),
-                    TIMEOUT);
-            expectImeInvisible(TIMEOUT);
-            expectEventWithKeyValue(stream, "onWindowVisibilityChanged", "visible",
-                    View.GONE, TIMEOUT);
+            expectEvent(stream, hideSoftInputMatcher(), DEFAULT_TIMEOUT);
+            expectEvent(
+                    stream,
+                    onFinishInputViewMatcher(false /* expectedFinishingInput */),
+                    DEFAULT_TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
+            expectEventWithKeyValue(
+                    stream, "onWindowVisibilityChanged", "visible", View.GONE, DEFAULT_TIMEOUT);
 
             TestUtils.runOnMainSync(() -> {
                 dialog1.getWindow().getDecorView().getLocationOnScreen(
                         dialogPositionImeHidden);
                 dialog1.hide();
             });
-            TestUtils.waitOnMainUntil(() -> !dialog1.isShowing() && !editTextRef.get().isShown(),
-                    TIMEOUT);
+            TestUtils.waitOnMainUntil(
+                    () -> !dialog1.isShowing() && !editTextRef.get().isShown(), DEFAULT_TIMEOUT);
             assertNotEquals("Dialog position when IME is hidden should be different",
                     dialogPositionImeShown[1], dialogPositionImeHidden[1]);
 
@@ -2109,9 +2139,9 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                 openDialogAndShowIme(testActivity, marker, dialogRef, editTextRef);
             });
 
-            expectEvent(stream, eventMatcher("onStartInput"), TIMEOUT);
-            expectEvent(stream, eventMatcher("onStartInputView"), TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            expectEvent(stream, eventMatcher("onStartInput"), DEFAULT_TIMEOUT);
+            expectEvent(stream, eventMatcher("onStartInputView"), DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             TestUtils.runOnMainSync(() -> {
                 // Position of the 2nd shown dialog
@@ -2210,8 +2240,8 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                 return layout;
             });
 
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             // Intentionally showing an overlay with "IME Focusable" (NOT_FOCUSABLE |
             // ALT_FOCUSABLE_IM) flags during pressing the recents key to the overview screen.
@@ -2224,10 +2254,10 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
 
             // Expect the IME should hidden by the IME not attachable on the activity when the
             // overlay popup.
-            expectEvent(stream, onFinishInputViewMatcher(false), TIMEOUT);
-            expectEventWithKeyValue(stream, "onWindowVisibilityChanged", "visible",
-                    View.GONE, TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectEvent(stream, onFinishInputViewMatcher(false), DEFAULT_TIMEOUT);
+            expectEventWithKeyValue(
+                    stream, "onWindowVisibilityChanged", "visible", View.GONE, DEFAULT_TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
         } finally {
             // Back to home to clean up states after the test finished.
             // TODO(b/368974455): Use UinputKeyboard instead.
@@ -2266,9 +2296,9 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                         return layout;
                     });
 
-            expectEvent(stream, showSoftInputMatcher(0), TIMEOUT);
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            expectEvent(stream, showSoftInputMatcher(0), DEFAULT_TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             // Compatibility layer may cause multiple onStartInput events when TestActivity is
             // created. Clear out the stream events to make sure only new events are detected.
@@ -2280,7 +2310,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                     });
 
             // During the hide animation, no other showSoftInput should be called
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
             notExpectEvent(stream, editorMatcher("onStartInputView", marker),
                     NOT_EXPECT_TIMEOUT);
             notExpectEvent(stream, showSoftInputMatcher(0), NOT_EXPECT_TIMEOUT);
@@ -2319,9 +2349,9 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                         editText.requestFocus();
                         return layout;
                     }, TestActivity.class);
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
             notExpectEvent(stream, editorMatcher("onStartInputView", marker), NOT_EXPECT_TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             // Launch another activity with SOFT_INPUT_STATE_HIDDEN flag to be on the split
             // secondary task, expect the IME won't receive onStartInputView and invisible.
@@ -2334,7 +2364,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                     }, TestActivity2.class);
             notExpectEvent(stream, eventMatcher("onStartInputView"),
                     NOT_EXPECT_TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             final var editText = editTextRef.get();
             final var display = editText.getContext().getDisplay();
@@ -2349,20 +2379,20 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                 touch.tapOnViewCenter(editText);
                 // TODO(b/280797309): The first tap sends the IME show request before the
                 //  input focus changes, so we have to wait for that and tap again.
-                TestUtils.waitOnMainUntil(editText::hasWindowFocus, TIMEOUT);
+                TestUtils.waitOnMainUntil(editText::hasWindowFocus, DEFAULT_TIMEOUT);
                 touch.tapOnViewCenter(editText);
 
-                expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-                expectImeVisible(TIMEOUT);
+                expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
+                expectImeVisible(DEFAULT_TIMEOUT);
 
                 // Tap the split secondary task to switch focus and expect the IME will be hidden.
                 touch.tapOnViewCenter(splitSecondaryActivity.getWindow().getDecorView());
             }
-            expectEvent(stream, hideSoftInputMatcher(), TIMEOUT);
-            expectEvent(stream, onFinishInputViewMatcher(false), TIMEOUT);
-            expectEventWithKeyValue(stream, "onWindowVisibilityChanged", "visible",
-                    View.GONE, TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectEvent(stream, hideSoftInputMatcher(), DEFAULT_TIMEOUT);
+            expectEvent(stream, onFinishInputViewMatcher(false), DEFAULT_TIMEOUT);
+            expectEventWithKeyValue(
+                    stream, "onWindowVisibilityChanged", "visible", View.GONE, DEFAULT_TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
         }
     }
 
@@ -2430,7 +2460,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                     }
                 });
 
-                latch.await(LAYOUT_STABLE_THRESHOLD, TimeUnit.MILLISECONDS);
+                latch.await(LAYOUT_STABLE_THRESHOLD.toMillis(), TimeUnit.MILLISECONDS);
 
                 final var editText = editTextRef.get();
                 final var display = editText.getContext().getDisplay();
@@ -2446,17 +2476,17 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
 
                     notExpectEvent(stream, eventMatcher("onStartInputView"),
                             NOT_EXPECT_TIMEOUT);
-                    expectImeInvisible(TIMEOUT);
+                    expectImeInvisible(DEFAULT_TIMEOUT);
 
                     // Tap on the edit text in the split dialog to show the IME.
                     touch.tapOnViewCenter(editText);
                     // TODO(b/280797309): The first tap sends the IME show request before the
                     //  input focus changes, so we have to wait for that and tap again.
-                    TestUtils.waitOnMainUntil(editText::hasWindowFocus, TIMEOUT);
+                    TestUtils.waitOnMainUntil(editText::hasWindowFocus, DEFAULT_TIMEOUT);
                     touch.tapOnViewCenter(editText);
                     // wait on event to make sure touch event is injected.
-                    expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-                    expectImeVisible(TIMEOUT);
+                    expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
+                    expectImeVisible(DEFAULT_TIMEOUT);
                 }
             } finally {
                 // dismiss dialog, in case it wasn't closed properly
@@ -2525,7 +2555,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
 
             notExpectEvent(stream, eventMatcher("onStartInputView"),
                     NOT_EXPECT_TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             final var display = editText1Ref.get().getContext().getDisplay();
             /*
@@ -2538,55 +2568,75 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                 // Tap on the test activity to change focus
                 touch.tapOnViewCenter(testActivity2.getWindow().getDecorView());
 
-                ThrowingRunnable testProcedureForTestActivity2 = () -> {
-                    // Focus the 1st editor and show the IME with WindowInsets API.
-                    testActivity2.runOnUiThread(() -> {
-                        editText1Ref.get().requestFocus();
-                        editText1Ref.get()
-                                .getWindowInsetsController().show(WindowInsets.Type.ime());
-                    });
-                    expectEvent(stream, editorMatcher("onStartInputView", editText1Marker),
-                            TIMEOUT);
-                    expectImeVisible(TIMEOUT);
+                ThrowingRunnable testProcedureForTestActivity2 =
+                        () -> {
+                            // Focus the 1st editor and show the IME with WindowInsets API.
+                            testActivity2.runOnUiThread(
+                                    () -> {
+                                        editText1Ref.get().requestFocus();
+                                        editText1Ref
+                                                .get()
+                                                .getWindowInsetsController()
+                                                .show(WindowInsets.Type.ime());
+                                    });
+                            expectEvent(
+                                    stream,
+                                    editorMatcher("onStartInputView", editText1Marker),
+                                    DEFAULT_TIMEOUT);
+                            expectImeVisible(DEFAULT_TIMEOUT);
 
-                    // Press the back key to make the IME invisible.
-                    mInstrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
-                    expectEvent(stream, onFinishInputViewMatcher(false), TIMEOUT);
-                    expectImeInvisible(TIMEOUT);
+                            // Press the back key to make the IME invisible.
+                            mInstrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+                            expectEvent(stream, onFinishInputViewMatcher(false), DEFAULT_TIMEOUT);
+                            expectImeInvisible(DEFAULT_TIMEOUT);
 
-                    assertTrue("TestActivity2 is still focused after IME is hidden",
-                            testActivity2.hasWindowFocus());
+                            assertTrue(
+                                    "TestActivity2 is still focused after IME is hidden",
+                                    testActivity2.hasWindowFocus());
 
-                    // Focus the 2nd editor and show the IME with WindowInsets API.
-                    testActivity2.runOnUiThread(() -> {
-                        editText2Ref.get().requestFocus();
-                        editText2Ref.get()
-                                .getWindowInsetsController().show(WindowInsets.Type.ime());
-                    });
-                    expectEvent(stream, editorMatcher("onStartInputView", editText2Marker),
-                            TIMEOUT);
-                    expectImeVisible(TIMEOUT);
+                            // Focus the 2nd editor and show the IME with WindowInsets API.
+                            testActivity2.runOnUiThread(
+                                    () -> {
+                                        editText2Ref.get().requestFocus();
+                                        editText2Ref
+                                                .get()
+                                                .getWindowInsetsController()
+                                                .show(WindowInsets.Type.ime());
+                                    });
+                            expectEvent(
+                                    stream,
+                                    editorMatcher("onStartInputView", editText2Marker),
+                                    DEFAULT_TIMEOUT);
+                            expectImeVisible(DEFAULT_TIMEOUT);
 
-                    // Hide before exiting runnable to leave a consistent state.
-                    testActivity2.runOnUiThread(() -> editText2Ref.get()
-                            .getWindowInsetsController().hide(WindowInsets.Type.ime()));
-                    expectEvent(stream, onFinishInputViewMatcher(false), TIMEOUT);
-                    expectImeInvisible(TIMEOUT);
-                };
+                            // Hide before exiting runnable to leave a consistent state.
+                            testActivity2.runOnUiThread(
+                                    () ->
+                                            editText2Ref
+                                                    .get()
+                                                    .getWindowInsetsController()
+                                                    .hide(WindowInsets.Type.ime()));
+                            expectEvent(stream, onFinishInputViewMatcher(false), DEFAULT_TIMEOUT);
+                            expectImeInvisible(DEFAULT_TIMEOUT);
+                        };
                 testProcedureForTestActivity2.run();
 
                 // Finish the primary activity to exit split-screen mode.
                 splitPrimaryActivity.runOnUiThread(splitPrimaryActivity::finish);
 
                 wmState.waitForAppTransitionIdleOnDisplay(display.getDisplayId());
-                TestUtils.waitOnMainUntil(() -> {
-                    final View decorView = testActivity2.getWindow().getDecorView();
-                    return decorView.hasWindowFocus() && decorView.getVisibility() == VISIBLE;
-                }, TIMEOUT, "Activity should visible & focused when exiting split-screen mode");
+                TestUtils.waitOnMainUntil(
+                        () -> {
+                            final View decorView = testActivity2.getWindow().getDecorView();
+                            return decorView.hasWindowFocus()
+                                    && decorView.getVisibility() == VISIBLE;
+                        },
+                        DEFAULT_TIMEOUT,
+                        "Activity should visible & focused when exiting split-screen mode");
 
                 // IME is still hidden after exiting split screen.
                 notExpectEvent(stream, eventMatcher("onStartInputView"), NOT_EXPECT_TIMEOUT);
-                expectImeInvisible(TIMEOUT);
+                expectImeInvisible(DEFAULT_TIMEOUT);
 
                 // Rerun the test procedure to ensure it passes after exiting split-screen mode.
                 testProcedureForTestActivity2.run();
@@ -2633,7 +2683,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                             }, TestActivity2.class);
 
             notExpectEvent(stream, eventMatcher("onStartInputView"), NOT_EXPECT_TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             // Show IME via WindowInsetsController
             final InputMethodManager imm = mInstrumentation.getTargetContext().getSystemService(
@@ -2642,18 +2692,18 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                 editTextRef.get().requestFocus();
                 imm.showSoftInput(editTextRef.get(), 0);
             });
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             // Hide IME via WindowInsetsController
             testActivity2.runOnUiThread(() -> {
                 editTextRef.get().getWindowInsetsController().hide(WindowInsets.Type.ime());
             });
-            expectEvent(stream, hideSoftInputMatcher(), TIMEOUT);
-            expectEvent(stream, onFinishInputViewMatcher(false), TIMEOUT);
-            expectEventWithKeyValue(stream, "onWindowVisibilityChanged", "visible", View.GONE,
-                    TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectEvent(stream, hideSoftInputMatcher(), DEFAULT_TIMEOUT);
+            expectEvent(stream, onFinishInputViewMatcher(false), DEFAULT_TIMEOUT);
+            expectEventWithKeyValue(
+                    stream, "onWindowVisibilityChanged", "visible", View.GONE, DEFAULT_TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
         }
     }
 
@@ -2710,7 +2760,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                     WindowManagerStateHelper.STATE_RESUMED);
 
             notExpectEvent(stream, eventMatcher("onStartInputView"), NOT_EXPECT_TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             /*
              * Since this test relies on window focus with multiple windows involved, we need to
@@ -2722,7 +2772,8 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                 // Tap on the test activity to make sure it is focussed
                 touch.tapOnViewCenter(splitSecondaryActivity.getWindow().getDecorView());
                 TestUtils.waitOnMainUntil(
-                        splitSecondaryActivity.getWindow().getDecorView()::hasWindowFocus, TIMEOUT);
+                        splitSecondaryActivity.getWindow().getDecorView()::hasWindowFocus,
+                        DEFAULT_TIMEOUT);
 
                 final AtomicInteger counter = new AtomicInteger(0);
                 final Insets[] lastImeInsets = new Insets[1];
@@ -2739,8 +2790,8 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                     editText.requestFocus();
                     editText.getWindowInsetsController().show(WindowInsets.Type.ime());
                 });
-                expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-                expectImeVisible(TIMEOUT);
+                expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
+                expectImeVisible(DEFAULT_TIMEOUT);
 
                 mInstrumentation.waitForIdleSync();
                 assertEquals("Insets should only be dispatched once", 1, counter.get());
@@ -2792,10 +2843,10 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             assumeTrue(smallestScreenWidthDp >= 400);
 
             // 1. Show keyboard.
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
             assertTrue("showSoftInput must success if the View has IME focus",
                     getOnMainSync(() -> imm.showSoftInput(editText, 0)));
-            expectImeVisible(TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             // 2. Post a notification and verify that the keyboard is still visible.
             final NotificationChannel channel = new NotificationChannel("test" /* id */,
@@ -2810,15 +2861,16 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                             .setSmallIcon(android.R.drawable.ic_info)
                             .build());
             UiDevice uiDevice = UiDevice.getInstance(mInstrumentation);
-            // Wait until the notification is visible. If TIMEOUT has passed and the notification
+            // Wait until the notification is visible. If DEFAULT_TIMEOUT has passed and the
+            // notification
             // is not visible, it's fine - the keyboard should remain visible in that case too.
-            uiDevice.wait(Until.hasObject(By.text(notificationTitle)), TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            uiDevice.wait(Until.hasObject(By.text(notificationTitle)), DEFAULT_TIMEOUT.toMillis());
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             // 3. Dismiss the notification and verify that the keyboard is still visible.
             notificationManager.cancel(notificationId);
-            uiDevice.wait(Until.gone(By.text(notificationTitle)), TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            uiDevice.wait(Until.gone(By.text(notificationTitle)), DEFAULT_TIMEOUT.toMillis());
+            expectImeVisible(DEFAULT_TIMEOUT);
         } finally {
             // Make sure to dismiss the notification even if the test failed.
             notificationManager.cancel(notificationId);
@@ -2892,21 +2944,21 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                         editTextRef.get().requestFocus();
                         editTextRef.get().getWindowInsetsController().show(WindowInsets.Type.ime());
                     });
-            expectImeVisible(TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             // 2. Launch second activity with no IME shown
             TestActivity testActivity2 =
                     new TestActivity.Starter()
                             .withAdditionalFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
                             .startSync(LinearLayout::new, TestActivity2.class);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             // 3. Finish the second activity to show the first activity with the IME visible.
             runOnMainSync(testActivity2::finish);
             mInstrumentation.waitForIdleSync();
-            TestUtils.waitOnMainUntil(testActivity2::isStopped, TIMEOUT);
-            expectEvent(stream, hideSoftInputMatcher(), TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            TestUtils.waitOnMainUntil(testActivity2::isStopped, DEFAULT_TIMEOUT);
+            expectEvent(stream, hideSoftInputMatcher(), DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             // 4. Hide the IME
             TestUtils.runOnMainSync(
@@ -2914,8 +2966,8 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                         editTextRef.get().requestFocus();
                         editTextRef.get().getWindowInsetsController().hide(WindowInsets.Type.ime());
                     });
-            expectEvent(stream, hideSoftInputMatcher(), TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectEvent(stream, hideSoftInputMatcher(), DEFAULT_TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             // 5. Create notification with reply field and show it
             final String replyButtonLabel = "REPLY_IME_BTN";
@@ -2954,7 +3006,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             UiDevice uiDevice = UiDevice.getInstance(mInstrumentation);
             assertTrue("Notification Shade must have been opened", uiDevice.openNotification());
             notExpectEvent(stream, hideSoftInputMatcher(), NOT_EXPECT_TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             // Sometimes the notification is at the bottom, so we need to scroll down
             UiObject2 scrollableContainer = null;
@@ -2987,16 +3039,18 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             }
 
             final var replyButton =
-                    uiDevice.wait(Until.findObject(By.text(replyButtonLabel)), TIMEOUT);
+                    uiDevice.wait(
+                            Until.findObject(By.text(replyButtonLabel)),
+                            DEFAULT_TIMEOUT.toMillis());
             assertNotNull("Reply button of the notification should be found", replyButton);
 
             // Tap on the reply button of the notification to show the IME.
             replyButton.click();
-            expectEvent(stream, showSoftInputMatcher(InputMethod.SHOW_EXPLICIT), TIMEOUT);
+            expectEvent(stream, showSoftInputMatcher(InputMethod.SHOW_EXPLICIT), DEFAULT_TIMEOUT);
             // Hide the IME via back button and close the notification shade
             mInstrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
             mInstrumentation.waitForIdleSync();
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
             targetContext.sendBroadcast(new Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS));
 
             // Result: initial activity should be focussed and IME not being shown
@@ -3005,10 +3059,10 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                         final View decorView = testActivity.getWindow().getDecorView();
                         return decorView.hasWindowFocus() && decorView.getVisibility() == VISIBLE;
                     },
-                    TIMEOUT,
+                    DEFAULT_TIMEOUT,
                     "Activity should be focused when dismissing notification shade");
 
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
         } finally {
             // Make sure to dismiss the notification even if the test failed.
             notificationManager.cancelAll();
@@ -3062,23 +3116,23 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                     }
                 }
 
-                expectImeInvisible(TIMEOUT);
+                expectImeInvisible(DEFAULT_TIMEOUT);
 
-                expectEvent(stream, eventMatcher("onCreate"), TIMEOUT);
-                expectEvent(stream, eventMatcher("bindInput"), TIMEOUT);
-                expectEvent(stream, eventMatcher("onStartInput"), TIMEOUT);
+                expectEvent(stream, eventMatcher("onCreate"), DEFAULT_TIMEOUT);
+                expectEvent(stream, eventMatcher("bindInput"), DEFAULT_TIMEOUT);
+                expectEvent(stream, eventMatcher("onStartInput"), DEFAULT_TIMEOUT);
                 // Show IME
                 TestUtils.runOnMainSync(() -> {
                     editText.getRootView().getWindowInsetsController().show(ime());
                 });
-                expectEvent(stream, showSoftInputMatcher(0), TIMEOUT);
-                expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-                expectImeVisible(TIMEOUT);
+                expectEvent(stream, showSoftInputMatcher(0), DEFAULT_TIMEOUT);
+                expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
+                expectImeVisible(DEFAULT_TIMEOUT);
 
                 // Clearing the IME package should hide it.
                 SystemUtil.runShellCommand("pm clear --user " + mUserHelper.getUserId() + " "
                         + session.getMockImePackageName());
-                expectImeInvisible(TIMEOUT);
+                expectImeInvisible(DEFAULT_TIMEOUT);
             }
 
             // Re-start MockIme, it should show after tapping on the editText again
@@ -3087,15 +3141,15 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                     new ImeSettings.Builder().setSuppressDeleteSettings(true))) {
                 final var stream = session.openEventStream();
 
-                expectImeInvisible(TIMEOUT);
+                expectImeInvisible(DEFAULT_TIMEOUT);
 
                 try (var touch = new UinputTouchScreen(mInstrumentation, display)) {
                     // Tap the editor again and check that the IME is showing
                     touch.tapOnViewCenter(editText);
 
-                    expectEvent(stream, showSoftInputMatcher(0), TIMEOUT);
-                    expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-                    expectImeVisible(TIMEOUT);
+                    expectEvent(stream, showSoftInputMatcher(0), DEFAULT_TIMEOUT);
+                    expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
+                    expectImeVisible(DEFAULT_TIMEOUT);
 
                     // Compatibility layer may try to scale up certain apps at runtime. This
                     // may cause multiple onStartInput events when MockIme is created and
@@ -3162,7 +3216,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                                         return layout;
                                     },
                                     TestActivity.class);
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
 
             final AtomicInteger backCallbackInvocationCount = new AtomicInteger();
             runOnMainSync(
@@ -3183,14 +3237,13 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                 editTextRef.get().requestFocus();
                 editTextRef.get().getWindowInsetsController().show(WindowInsets.Type.ime());
             });
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
-            expectImeVisible(TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
             assertTrue(testActivity.hasWindowFocus());
 
             // First back event should hide the IME
             mInstrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
-            CtsWindowInfoUtils.waitForStableWindowGeometry(
-                    Duration.ofMillis(LAYOUT_STABLE_THRESHOLD));
+            CtsWindowInfoUtils.waitForStableWindowGeometry(LAYOUT_STABLE_THRESHOLD);
 
             // Second back Event should be ignored by the IME and sent to the activity
             mInstrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
@@ -3219,18 +3272,18 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             final EditText editText = launchTestActivity(marker);
 
             // Confirm startInput but no startInputView, and IME is invisible.
-            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), DEFAULT_TIMEOUT);
             notExpectEvent(stream, editorMatcher("onStartInputView", marker), NOT_EXPECT_TIMEOUT);
-            expectImeInvisible(TIMEOUT);
+            expectImeInvisible(DEFAULT_TIMEOUT);
 
             // Call hideWindow() on the IME.
             final ImeCommand hideWindowCommand = imeSession.callHideWindow();
-            expectCommand(stream, hideWindowCommand, TIMEOUT);
+            expectCommand(stream, hideWindowCommand, DEFAULT_TIMEOUT);
 
             // Wait for the next frame to ensure hideWindow layout finished.
             final ImeCommand frameCommand = imeSession.callSignalNextFrame();
-            expectCommand(stream, frameCommand, TIMEOUT);
-            expectEvent(stream, eventMatcher("onNextFrame"), TIMEOUT);
+            expectCommand(stream, frameCommand, DEFAULT_TIMEOUT);
+            expectEvent(stream, eventMatcher("onNextFrame"), DEFAULT_TIMEOUT);
 
             // Call InputMethodManager.showSoftInput to show IME.
             final InputMethodManager imm = mTestActivity.getSystemService(InputMethodManager.class);
@@ -3239,11 +3292,11 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                     getOnMainSync(() -> imm.showSoftInput(editText, 0)));
 
             // Verify it's correctly shown.
-            expectEvent(stream, showSoftInputMatcher(InputMethod.SHOW_EXPLICIT), TIMEOUT);
-            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
+            expectEvent(stream, showSoftInputMatcher(InputMethod.SHOW_EXPLICIT), DEFAULT_TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), DEFAULT_TIMEOUT);
             expectEventWithKeyValue(
-                    stream, "onWindowVisibilityChanged", "visible", View.VISIBLE, TIMEOUT);
-            expectImeVisible(TIMEOUT);
+                    stream, "onWindowVisibilityChanged", "visible", View.VISIBLE, DEFAULT_TIMEOUT);
+            expectImeVisible(DEFAULT_TIMEOUT);
 
             // Verify that correct bottom insets are delivered to the IME.
             final int expectedPadding =
@@ -3258,7 +3311,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                             });
 
             final ImeCommand paddingCommand = imeSession.callGetKeyboardLayoutViewPaddingBottom();
-            final ImeEvent paddingEvent = expectCommand(stream, paddingCommand, TIMEOUT);
+            final ImeEvent paddingEvent = expectCommand(stream, paddingCommand, DEFAULT_TIMEOUT);
             final int actualPadding = paddingEvent.getReturnIntegerValue();
 
             assertTrue(

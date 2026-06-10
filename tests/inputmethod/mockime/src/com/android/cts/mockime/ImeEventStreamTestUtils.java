@@ -19,7 +19,6 @@ package com.android.cts.mockime;
 import android.graphics.Rect;
 import android.os.Parcel;
 import android.os.Parcelable;
-import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.text.InputType;
 import android.text.TextUtils;
@@ -666,23 +665,42 @@ public final class ImeEventStreamTestUtils {
      */
     public static ImeLayoutInfo waitForInputViewLayoutStable(@NonNull ImeEventStream stream,
             long stableThresholdTime) {
+        return waitForInputViewLayoutStable(stream, Duration.ofMillis(stableThresholdTime));
+    }
+
+    /**
+     * Waits until {@code MockIme} does not send {@code "onInputViewLayoutChanged"} event for a
+     * certain period of time ({@code stableThreshold} msec).
+     *
+     * <p>When this returns non-null {@link ImeLayoutInfo}, the stream position will be set to the
+     * next event of the returned layout event. Otherwise this method does not change stream
+     * position.
+     *
+     * @param stream {@link ImeEventStream} to be checked.
+     * @param stableThreshold threshold duration to consider that {@link MockIme}'s layout is stable
+     * @return last {@link ImeLayoutInfo} if {@link MockIme} sent one or more {@code
+     *     "onInputViewLayoutChanged"} event. Otherwise {@code null}
+     */
+    public static ImeLayoutInfo waitForInputViewLayoutStable(
+            @NonNull ImeEventStream stream, @NonNull Duration stableThreshold) {
         ImeLayoutInfo lastLayout = null;
         final Predicate<ImeEvent> layoutFilter = event ->
                 !event.isEnterEvent() && event.getEventName().equals("onInputViewLayoutChanged");
         try {
-            long deadline = SystemClock.elapsedRealtime() + stableThresholdTime;
+            Duration remaining = stableThreshold;
             while (true) {
-                if (deadline < SystemClock.elapsedRealtime()) {
+                if (remaining.isNegative()) {
                     return lastLayout;
                 }
                 final Optional<ImeEvent> event = stream.seekToFirst(layoutFilter);
                 if (event.isPresent()) {
-                    // Remember the last event and extend the deadline again.
+                    // Remember the last event and reset the remaining time.
                     lastLayout = ImeLayoutInfo.readFromBundle(event.get().getArguments());
-                    deadline = SystemClock.elapsedRealtime() + stableThresholdTime;
+                    remaining = stableThreshold;
                     stream.skip(1);
                 }
                 Thread.sleep(TIME_SLICE);
+                remaining = remaining.minus(TIME_SLICE);
             }
         } catch (InterruptedException e) {
             throw new RuntimeException("notExpectEvent failed: " + stream.dump(), e);
