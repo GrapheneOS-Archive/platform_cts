@@ -16,6 +16,7 @@
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="android.cts.compatchanges.device.trashbehavior.noperm">
+    <uses-sdk android:targetSdkVersion="36"/>
 
     <application
         android:debuggable="true">
