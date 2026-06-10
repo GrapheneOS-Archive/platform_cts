@@ -336,6 +336,11 @@ public class BiometricsAtomsTests extends BiometricDeviceTestCase {
             return;
         }
 
+        if (isQemuVirtualDevice()) {
+            CLog.w("Skipping test - not supported on QEMU virtual devices / emulators");
+            return;
+        }
+
         if (!hasAidlBiometrics()) {
             CLog.w("Skipping test - no AIDL biometrics on device");
             return;
