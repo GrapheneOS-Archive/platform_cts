@@ -270,10 +270,9 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
             assertTrue("Failed to set CTS mode", sMockSatelliteServiceManager.setCtsMode(true));
             setUpNtnOnlySubscription();
 
+            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[0]);
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
-
-            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[0]);
             setupForEmergencyCalling(MANUAL_CONNECT_SLOT_ID, sTestEmergencyNumbers[0], true);
             assertTrue(
                     "Timed out waiting for test emergency number configuration",
@@ -373,10 +372,9 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
             setUpSatelliteAccessAllowedAtDefaultTestLocation();
             assertTrue("Failed to set CTS mode", sMockSatelliteServiceManager.setCtsMode(true));
 
+            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
-
-            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
             setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], true);
             assertTrue(
                     "Timed out waiting for test emergency number configuration",
@@ -478,10 +476,9 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                     AUTO_CONNECT_PHONE_NUMBER,
                     false);
 
+            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[2]);
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
-
-            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[2]);
             setupForEmergencyCalling(MANUAL_CONNECT_SLOT_ID, sTestEmergencyNumbers[2], true);
             assertTrue(
                     "Timed out waiting for test emergency number configuration",
@@ -585,10 +582,9 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                     true);
             setUpImsCallingTestEnvironment(AUTO_CONNECT_SLOT_ID);
 
+            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[3]);
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
-
-            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[3]);
             setupForEmergencyCalling(AUTO_CONNECT_SLOT_ID, sTestEmergencyNumbers[3], true);
             assertTrue(
                     "Timed out waiting for test emergency number configuration",
@@ -1762,10 +1758,9 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                             "");
             sMockModemManager.setEmergencyRegResult(SLOT_ID_0, regResult);
 
+            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
-
-            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
             setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], true);
             assertTrue(
                     "Timed out waiting for test emergency number configuration",
@@ -1920,10 +1915,9 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                             "");
             sMockModemManager.setEmergencyRegResult(SLOT_ID_0, regResult);
 
+            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
-
-            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
             setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], true);
             assertTrue(
                     "Timed out waiting for test emergency number configuration",
@@ -2080,10 +2074,9 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                             "");
             sMockModemManager.setEmergencyRegResult(SLOT_ID_0, regResult);
 
+            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
-
-            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
             setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], true);
             assertTrue(
                     "Timed out waiting for test emergency number configuration",
@@ -2239,10 +2232,9 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                             "");
             sMockModemManager.setEmergencyRegResult(SLOT_ID_0, regResult);
 
+            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
-
-            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
             setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], true);
             assertTrue(
                     "Timed out waiting for test emergency number configuration",
