@@ -19,8 +19,10 @@ package android.mediapc.cts;
 import android.mediapc.cts.common.AutoConstants;
 import android.mediapc.cts.common.PerformanceClassEvaluator;
 import android.mediapc.cts.common.PerformanceClassTestRule;
+import android.mediapc.cts.common.PreconditionType;
 import android.mediapc.cts.common.Preconditions;
 import android.mediapc.cts.common.Requirements;
+import android.mediapc.cts.common.Requires;
 import android.mediapc.cts.common.Utils;
 import android.mediav2.common.cts.CodecTestBase;
 
@@ -30,13 +32,10 @@ import com.android.compatibility.common.util.CddTest;
 
 import com.google.testing.junit.testparameterinjector.TestParameter;
 import com.google.testing.junit.testparameterinjector.TestParameterInjector;
-import com.google.testing.junit.testparameterinjector.TestParameterValuesProvider;
 
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-
-import java.util.List;
 
 /**
  * The following test class validates the frame drops of a playback for the hardware decoders under
@@ -53,10 +52,21 @@ public class FrameDropTest extends FrameDropTestBase {
 
     public FrameDropTest() {}
 
-    public static class ParamsProvider extends TestParameterValuesProvider {
-        @Override
-        public List<DecoderConfig> provideValues(Context context) {
-            return prepareArgumentsList(null);
+    public static class Params1080p30Provider extends DecoderConfigProvider {
+        public Params1080p30Provider() {
+            super(1920, 1080, 30, null);
+        }
+    }
+
+    public static class Params1080p60Provider extends DecoderConfigProvider {
+        public Params1080p60Provider() {
+            super(1920, 1080, 60, null);
+        }
+    }
+
+    public static class Params4k60Provider extends DecoderConfigProvider {
+        public Params4k60Provider() {
+            super(3840, 2160, 60, null);
         }
     }
 
@@ -81,9 +91,14 @@ public class FrameDropTest extends FrameDropTestBase {
     @LargeTest
     @Test(timeout = CodecTestBase.PER_TEST_TIMEOUT_LARGE_TEST_MS)
     @CddTest(requirements = {"2.2.7.1/5.3/H-1-1"})
+    @Requires(PreconditionType.REQUIRES_1080P_30_DECODER)
     public void test30Fps(
-            @TestParameter(valuesProvider = ParamsProvider.class) DecoderConfig config)
+            @TestParameter(valuesProvider = Params1080p30Provider.class) DecoderConfig config)
             throws Exception {
+        if (config.isUnsupported()) {
+            throw new IllegalStateException(
+                    "Test run with UNSUPPORTED config but made it past preconditions.");
+        }
         Utils.assumeMpcIfDeclaredIsAnyOf(
                 AutoConstants.MPC_10, AutoConstants.MPC_20, AutoConstants.MPC_30);
         int frameRate = 30;
@@ -106,9 +121,14 @@ public class FrameDropTest extends FrameDropTestBase {
     @LargeTest
     @Test(timeout = CodecTestBase.PER_TEST_TIMEOUT_LARGE_TEST_MS)
     @CddTest(requirements = {"2.2.7.1/5.3/H-1-1"})
+    @Requires(PreconditionType.REQUIRES_1080P_60_DECODER)
     public void test60Fps(
-            @TestParameter(valuesProvider = ParamsProvider.class) DecoderConfig config)
+            @TestParameter(valuesProvider = Params1080p60Provider.class) DecoderConfig config)
             throws Exception {
+        if (config.isUnsupported()) {
+            throw new IllegalStateException(
+                    "Test run with UNSUPPORTED config but made it past preconditions.");
+        }
         Utils.assumeMpcIfDeclaredIsAnyOf(AutoConstants.MPC_31, AutoConstants.MPC_33);
         int frameRate = 60;
 
@@ -130,8 +150,14 @@ public class FrameDropTest extends FrameDropTestBase {
     @LargeTest
     @Test(timeout = CodecTestBase.PER_TEST_TIMEOUT_LARGE_TEST_MS)
     @CddTest(requirements = {"2.2.7.1/5.3/H-1-1"})
-    public void test4k(@TestParameter(valuesProvider = ParamsProvider.class) DecoderConfig config)
+    @Requires(PreconditionType.REQUIRES_4K_60_DECODER)
+    public void test4k(
+            @TestParameter(valuesProvider = Params4k60Provider.class) DecoderConfig config)
             throws Exception {
+        if (config.isUnsupported()) {
+            throw new IllegalStateException(
+                    "Test run with UNSUPPORTED config but made it past preconditions.");
+        }
         Utils.assumeMpcIfDeclaredIsAtLeast(AutoConstants.MPC_34);
         int frameRate = 60;
 
