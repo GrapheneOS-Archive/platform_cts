@@ -25,10 +25,13 @@ from PIL import Image
 
 import image_processing_utils
 
+
 class ImageProcessingUtilsTest(unittest.TestCase):
   """Unit tests for this module."""
   _BLUR_LEVEL = 10  # level to see the visible blur in img
   _CH_FULL_SCALE = 255
+  _SHARPNESS_CHART_SEED = 0
+  _SHARPNESS_CHART_SIZE = 1000
   _SQRT_2 = numpy.sqrt(2)
   _YUV_FULL_SCALE = 1023
 
@@ -105,26 +108,45 @@ class ImageProcessingUtilsTest(unittest.TestCase):
     unpacked = image_processing_utils.unpack_raw14_image(img_raw14)
     self.assertTrue(numpy.array_equal(unpacked, img_check))
 
+  def _generate_random_stripe_image(self, size, seed):
+    """Generates a grayscale image of vertical stripes with random walk intensity.
+
+    Args:
+      size: int, size of the square image (width and height).
+      seed: int, random seed.
+
+    Returns:
+      Numpy array of shape (size, size, 1) with values in [0.0, 1.0].
+    """
+    # Create a Random Number Generator instance for reproducibility
+    rng = numpy.random.default_rng(seed)
+    # Generate 1D white Gaussian noise
+    white_1d = rng.standard_normal(size).astype(numpy.float32)
+    # Integrate to create 1D random walk (1/f^2 spectrum)
+    noise_1d = numpy.cumsum(white_1d)
+    # Normalize to [0.0, 1.0] range
+    noise_1d = (noise_1d - noise_1d.min()) / (noise_1d.max() - noise_1d.min())
+    # Tile vertically to create vertical stripes (1D noise extended to 2D)
+    img = numpy.tile(noise_1d, (size, 1))
+    # Add channel dimension (H, W, 1)
+    return img[:, :, numpy.newaxis]
+
   def test_compute_image_sharpness(self):
     """Unit test for compute_img_sharpness.
 
-    Tests by using PNG of ISO12233 chart and blurring intentionally.
+    Tests by using synthetically generated image and blurring intentionally.
     'sharpness' should drop off by sqrt(2) for 2x blur of image.
-
-    We do one level of initial blur as PNG image is not perfect.
     """
     blur_levels = [2, 4, 8]
-    chart_file = os.path.join(
-        image_processing_utils.TEST_IMG_DIR, 'ISO12233.png')
-    chart = cv2.imread(chart_file, cv2.IMREAD_ANYDEPTH)
-    white_level = numpy.amax(chart).astype(float)
+    chart = self._generate_random_stripe_image(
+        size=self._SHARPNESS_CHART_SIZE, seed=self._SHARPNESS_CHART_SEED)
+
     sharpness = {}
     for blur in blur_levels:
       chart_blurred = cv2.blur(chart, (blur, blur))
       chart_blurred = chart_blurred[:, :, numpy.newaxis]
-      sharpness[blur] = (self._YUV_FULL_SCALE
-                         * image_processing_utils.compute_image_sharpness(
-                             chart_blurred / white_level))
+      sharpness[blur] = image_processing_utils.compute_image_sharpness(
+          chart_blurred)
 
     for i in range(len(blur_levels)-1):
       self.assertTrue(math.isclose(
@@ -157,33 +179,49 @@ class ImageProcessingUtilsTest(unittest.TestCase):
     p3_red = numpy.array([[[255, 0, 0]]], dtype='uint8')
     p3_green = numpy.array([[[0, 255, 0]]], dtype='uint8')
 
-    self.assertTrue(image_processing_utils.image_wide_gamut_percentile(
-        Image.fromarray(srgb_red), image_processing_utils.COLOR_SPACE_DISPLAY_P3) <
+    self.assertLess(
+        image_processing_utils.image_wide_gamut_percentile(
+            Image.fromarray(srgb_red),
+            image_processing_utils.COLOR_SPACE_DISPLAY_P3),
         image_processing_utils.WIDE_GAMUT_PIXELS_THRESHOLD)
-    self.assertTrue(image_processing_utils.image_wide_gamut_percentile(
-        Image.fromarray(srgb_red), image_processing_utils.COLOR_SPACE_SRGB) <
-        image_processing_utils.WIDE_GAMUT_PIXELS_THRESHOLD)
-
-    self.assertTrue(image_processing_utils.image_wide_gamut_percentile(
-        Image.fromarray(srgb_green), image_processing_utils.COLOR_SPACE_DISPLAY_P3) <
-        image_processing_utils.WIDE_GAMUT_PIXELS_THRESHOLD)
-    self.assertTrue(image_processing_utils.image_wide_gamut_percentile(
-        Image.fromarray(srgb_green), image_processing_utils.COLOR_SPACE_SRGB) <
+    self.assertLess(
+        image_processing_utils.image_wide_gamut_percentile(
+            Image.fromarray(srgb_red),
+            image_processing_utils.COLOR_SPACE_SRGB),
         image_processing_utils.WIDE_GAMUT_PIXELS_THRESHOLD)
 
-    self.assertTrue(image_processing_utils.image_wide_gamut_percentile(
-        Image.fromarray(blue), image_processing_utils.COLOR_SPACE_DISPLAY_P3) <
+    self.assertLess(
+        image_processing_utils.image_wide_gamut_percentile(
+            Image.fromarray(srgb_green),
+            image_processing_utils.COLOR_SPACE_DISPLAY_P3),
         image_processing_utils.WIDE_GAMUT_PIXELS_THRESHOLD)
-    self.assertTrue(image_processing_utils.image_wide_gamut_percentile(
-        Image.fromarray(blue), image_processing_utils.COLOR_SPACE_SRGB) <
+    self.assertLess(
+        image_processing_utils.image_wide_gamut_percentile(
+            Image.fromarray(srgb_green),
+            image_processing_utils.COLOR_SPACE_SRGB),
         image_processing_utils.WIDE_GAMUT_PIXELS_THRESHOLD)
 
-    self.assertTrue(image_processing_utils.image_wide_gamut_percentile(
-        Image.fromarray(p3_red), image_processing_utils.COLOR_SPACE_DISPLAY_P3) >
+    self.assertLess(
+        image_processing_utils.image_wide_gamut_percentile(
+            Image.fromarray(blue),
+            image_processing_utils.COLOR_SPACE_DISPLAY_P3),
+        image_processing_utils.WIDE_GAMUT_PIXELS_THRESHOLD)
+    self.assertLess(
+        image_processing_utils.image_wide_gamut_percentile(
+            Image.fromarray(blue),
+            image_processing_utils.COLOR_SPACE_SRGB),
         image_processing_utils.WIDE_GAMUT_PIXELS_THRESHOLD)
 
-    self.assertTrue(image_processing_utils.image_wide_gamut_percentile(
-        Image.fromarray(p3_green), image_processing_utils.COLOR_SPACE_DISPLAY_P3) >
+    self.assertGreater(
+        image_processing_utils.image_wide_gamut_percentile(
+            Image.fromarray(p3_red),
+            image_processing_utils.COLOR_SPACE_DISPLAY_P3),
+        image_processing_utils.WIDE_GAMUT_PIXELS_THRESHOLD)
+
+    self.assertGreater(
+        image_processing_utils.image_wide_gamut_percentile(
+            Image.fromarray(p3_green),
+            image_processing_utils.COLOR_SPACE_DISPLAY_P3),
         image_processing_utils.WIDE_GAMUT_PIXELS_THRESHOLD)
 
   def test_compute_slanted_edge_image_sharpness(self):
