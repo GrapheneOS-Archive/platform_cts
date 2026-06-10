@@ -1135,7 +1135,7 @@ public final class DownloadManagerTest extends DownloadManagerTestBase {
                             "dumpsys jobscheduler " + packageName);
 
             // Extract our specific job's details block from the dumpsys output.
-            Pattern pattern = Pattern.compile("JOB #\\w+/" + id + ":[\\s\\S]+?(?=JOB #|\\z)");
+            Pattern pattern = Pattern.compile("JOB #\\w+/" + id + ":[\\s\\S]+?(?=\\n {0,2}\\S|\\z)");
             Matcher matcher = pattern.matcher(dumpsysOutput);
             assertTrue("Job " + id + " details not found in dumpsys", matcher.find());
             String jobDetails = matcher.group(0);
