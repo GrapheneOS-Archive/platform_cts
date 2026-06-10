@@ -17,8 +17,8 @@
 package android.devicepolicy.cts
 
 import android.app.admin.PackageIdentifier
-import android.app.admin.PolicyIdentifier
 import android.app.admin.flags.Flags
+import android.app.admin.policy.ApplicationManagement
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.Permission
@@ -64,10 +64,10 @@ public final class ContentSafetyAppsPolicyScopeParentUser
     scopeDevice = ContentSafetyAppsPolicyScopeDevice::class,
     scopeParentUser = ContentSafetyAppsPolicyScopeParentUser::class,
 )
-@ApiTest(apis = ["android.app.admin.PolicyIdentifier#CONTENT_SAFETY_APPS"])
+@ApiTest(apis = ["android.app.admin.policy.ApplicationManagement#CONTENT_SAFETY_APPS"])
 class ContentSafetyAppsGeneratedTest : CommonPolicyTests<List<PackageIdentifier>>() {
 
-    override val policyIdentifier by lazy { PolicyIdentifier.CONTENT_SAFETY_APPS }
+    override val policyIdentifier by lazy { ApplicationManagement.CONTENT_SAFETY_APPS }
 
     override val validValues by lazy { listOf(listOf(PackageIdentifier("com.example.app"))) }
 
