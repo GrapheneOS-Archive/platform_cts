@@ -441,38 +441,6 @@
             column="38"/>
     </issue>
 
-    <issue
-        id="FlaggedApi"
-        message="Field `EVENT_PHONE_ACCOUNT_CHANGED` is a flagged API and should be inside an `if (Flags.phoneAccountChanged())` check (or annotate the surrounding method `testConnectionEvent` with `@FlaggedApi(Flags.FLAG_PHONE_ACCOUNT_CHANGED) to transfer requirement to caller`)"
-        errorLine1="        mConnection.sendConnectionEvent(Call.EVENT_PHONE_ACCOUNT_CHANGED, null);"
-        errorLine2="                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="cts/tests/tests/telecom/src/android/telecom/cts/CallDetailsTest.java"
-            line="1064"
-            column="46"/>
-    </issue>
-
-    <issue
-        id="FlaggedApi"
-        message="Field `EVENT_PHONE_ACCOUNT_CHANGED` is a flagged API and should be inside an `if (Flags.phoneAccountChanged())` check (or annotate the surrounding method `testConnectionEvent` with `@FlaggedApi(Flags.FLAG_PHONE_ACCOUNT_CHANGED) to transfer requirement to caller`)"
-        errorLine1="        assertEquals(Call.EVENT_PHONE_ACCOUNT_CHANGED, event);"
-        errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="cts/tests/tests/telecom/src/android/telecom/cts/CallDetailsTest.java"
-            line="1068"
-            column="27"/>
-    </issue>
-
-    <issue
-        id="FlaggedApi"
-        message="Field `EVENT_PHONE_ACCOUNT_CHANGED` is a flagged API and should be inside an `if (Flags.phoneAccountChanged())` check (or annotate the surrounding method `testConnectionEvent` with `@FlaggedApi(Flags.FLAG_PHONE_ACCOUNT_CHANGED) to transfer requirement to caller`)"
-        errorLine1="        assertEquals(Call.EVENT_PHONE_ACCOUNT_CHANGED, event);"
-        errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="cts/tests/tests/telecom/src/android/telecom/cts/CallDetailsTest.java"
-            line="1088"
-            column="27"/>
-    </issue>
 
     <issue
         id="FlaggedApi"
