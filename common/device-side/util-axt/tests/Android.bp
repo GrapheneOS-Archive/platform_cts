@@ -21,6 +21,9 @@ java_test {
     name: "compatibility-device-util-tests-axt",
 
     srcs: ["src/**/*.java"],
+    exclude_srcs: [
+        "src/com/android/compatibility/common/util/WarningAnnotationDeviceListenerTest.java",
+    ],
 
     static_libs: [
         "compatibility-device-util-axt",
@@ -29,5 +32,18 @@ java_test {
         "truth",
     ],
 
+    sdk_version: "test_current",
+}
+
+android_ravenwood_test {
+    name: "compatibility-device-util-tests-axt-ravenwood",
+    srcs: [
+        "src/com/android/compatibility/common/util/WarningAnnotationDeviceListenerTest.java",
+    ],
+    static_libs: [
+        "compatibility-device-util-axt-ravenwood",
+        "junit",
+        "androidx.test.ext.junit",
+    ],
     sdk_version: "test_current",
 }
