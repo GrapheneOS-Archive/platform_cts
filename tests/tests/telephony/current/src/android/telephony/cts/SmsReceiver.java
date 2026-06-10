@@ -25,6 +25,8 @@ import android.util.Log;
 
 public class SmsReceiver extends BroadcastReceiver {
     private static final String TAG = "android.telephony.cts.SmsReceiver";
+    private static final String ACTION_SMS_DELIVER_DEFAULT_APP = 
+      "CTS_SMS_DELIVERY_ACTION_DEFAULT_APP";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -33,8 +35,8 @@ public class SmsReceiver extends BroadcastReceiver {
         Log.i(TAG, "onReceive intent action " + intent.getAction());
         switch (intent.getAction()) {
             case Telephony.Sms.Intents.SMS_DELIVER_ACTION: {
-                // Send broadcast for SmsManagerTest cases
-                context.sendBroadcast(new Intent(SmsManagerTest.SMS_DELIVER_DEFAULT_APP_ACTION));
+          // Send broadcast for SmsManagerTest cases
+          context.sendBroadcast(new Intent(ACTION_SMS_DELIVER_DEFAULT_APP));
                 SmsMessage[] messages = Telephony.Sms.Intents.getMessagesFromIntent(intent);
                 if (messages != null && messages[0] != null) {
                     AsyncSmsMessageListener.getInstance().offerSmsMessage(

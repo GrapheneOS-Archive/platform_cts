@@ -184,6 +184,12 @@ android_test {
         "src/android/telephony/satellite/cts/I*.aidl",
         "TestExternalImsServiceApp/**/*.java",
         "TestExternalImsServiceApp/**/I*.aidl",
+        "src/android/telephony/cts/SmsReceiver.java",
+        "src/android/telephony/cts/MmsReceiver.java",
+        "src/android/telephony/cts/ComposeSmsActivity.java",
+        "src/android/telephony/cts/HeadlessSmsSendService.java",
+        "src/android/telephony/cts/SmsReceiverHelper.java",
+        "src/android/telephony/cts/AsyncSmsMessageListener.java",
     ],
     aidl: {
         include_dirs: ["frameworks/base/telephony/java"],
