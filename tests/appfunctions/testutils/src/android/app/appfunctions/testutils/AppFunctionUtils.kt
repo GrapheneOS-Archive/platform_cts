@@ -264,7 +264,7 @@ object AppFunctionUtils {
         agentPackage: TestAllowlistPackage,
         appPackages: List<TestAllowlistPackage>,
     ) {
-        purgeAllowlistCache()
+        clearInteractionAllowlist()
         val shellCommand = buildString {
             append("cmd allowlist add-package-multimap")
             append(" ")
@@ -279,13 +279,14 @@ object AppFunctionUtils {
         assertWithMessage("Failed to set interaction allowlist. Actual result: $result")
             .that(result)
             .startsWith("Added")
+        purgeAllowlistCache()
     }
 
     /** Clear interaction allowlist. */
     fun clearInteractionAllowlist() {
-        purgeAllowlistCache()
         ShellCommand.builder("cmd allowlist clear-shell-allowlist $APP_FUNCTION_ALLOWLIST_TYPE")
             .execute()
+        purgeAllowlistCache()
     }
 
     /** Runs [runnable] with interaction between [agentPackage] and [appPackages] allowlisted. */
