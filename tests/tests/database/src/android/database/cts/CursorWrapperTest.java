@@ -29,12 +29,10 @@ import android.database.ContentObserver;
 import android.database.Cursor;
 import android.database.CursorWrapper;
 import android.database.DataSetObserver;
-import android.database.MatrixCursor;
 import android.database.StaleDataException;
 import android.database.sqlite.SQLiteDatabase;
 import android.os.Bundle;
 import android.os.Handler;
-import android.platform.test.annotations.DisabledOnRavenwood;
 import android.platform.test.ravenwood.RavenwoodRule;
 
 import androidx.test.InstrumentationRegistry;
@@ -69,15 +67,11 @@ public class CursorWrapperTest {
 
     @Before
     public void setUp() throws Exception {
-        if (RavenwoodRule.isOnRavenwood()) return;
-
         setupDatabase();
     }
 
     @After
     public void tearDown() throws Exception {
-        if (RavenwoodRule.isOnRavenwood()) return;
-
         closeDatabase();
     }
 
@@ -104,14 +98,7 @@ public class CursorWrapperTest {
     }
 
     private Cursor getCursor() {
-        if (RavenwoodRule.isOnRavenwood()) {
-            final MatrixCursor cursor = new MatrixCursor(NUMBER_PROJECTION, 0);
-            cursor.newRow().add("_id", "1").add("number", FIRST_NUMBER);
-            cursor.newRow().add("_id", "2").add("number", SECOND_NUMBER);
-            return cursor;
-        } else {
-            return mDatabase.query("test1", NUMBER_PROJECTION, null, null, null, null, null);
-        }
+        return mDatabase.query("test1", NUMBER_PROJECTION, null, null, null, null, null);
     }
 
     @Test
@@ -123,7 +110,6 @@ public class CursorWrapperTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = SQLiteDatabase.class)
     public void testGetCount() {
         CursorWrapper cursorWrapper = new CursorWrapper(getCursor());
         int defaultCount = cursorWrapper.getCount();
@@ -327,7 +313,6 @@ public class CursorWrapperTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = SQLiteDatabase.class)
     public void testGettingValues() {
         final byte NUMBER_BLOB_UNIT = 99;
         final String STRING_TEXT = "Test String";
