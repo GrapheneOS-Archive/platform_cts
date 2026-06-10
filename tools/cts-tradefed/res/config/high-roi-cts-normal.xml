@@ -9258,11 +9258,11 @@
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases insight.InsightActionDetailsTest#testCreateActionDetailsWithIntent"/>
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases insight.InsightActionDetailsTest#testCreateActionDetailsWithPendingIntentAndRemoteAction"/>
     <!-- CtsPersonalContextTestCases[run-on-work-profile] -->
-    <option name="compatibility:include-filter" value="CtsPersonalContextTestCases[run-on-work-profile] android.service.personalcontext.cts.AutofillInlineRequestHintTest#testAutofillInlineRequestHint_bundleUnbundle"/>
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases[run-on-work-profile] android.service.personalcontext.cts.PersonalContextManagerDisabledTestModeTest#testPersonalContextMode_defaultValue"/>
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases[run-on-work-profile] android.service.personalcontext.cts.PersonalContextManagerDisabledTestModeTest#testPersonalContextMode_noPermissions_fails"/>
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases[run-on-work-profile] android.service.personalcontext.cts.PersonalContextManagerDisabledTestModeTest#testSetEnabledNoPermissions"/>
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases[run-on-work-profile] android.service.personalcontext.cts.embedded.InsightSurfaceClientUpdateTest#testUpdateDefaults"/>
+    <option name="compatibility:include-filter" value="CtsPersonalContextTestCases[run-on-work-profile] android.service.personalcontext.cts.hint.AutofillInlineRequestHintTest#testAutofillInlineRequestHint_bundleUnbundle"/>
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases[run-on-work-profile] android.service.personalcontext.cts.hint.ContextHintTest#testContextHintBundleUnbundle"/>
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases[run-on-work-profile] android.service.personalcontext.cts.insight.ContextInsightTest#testContextInsightBundleUnbundle"/>
     <!-- CtsPhotoPickerTest -->
