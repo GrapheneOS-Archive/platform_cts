@@ -22,12 +22,12 @@ import android.Manifest.permission.OBSERVE_ROLE_HOLDERS
 import android.app.admin.DevicePolicyManager
 import android.app.admin.PackageIdentifier
 import android.app.admin.PolicyIdentifier
-import android.app.contentsafety.ContentSafetyAppService
 import android.app.contentsafety.ContentSafetyManager
 import android.app.role.OnRoleHoldersChangedListener
 import android.app.role.RoleManager
 import android.app.role.RoleManager.ROLE_CONTENT_SAFETY
 import android.content.Context
+import android.service.contentsafety.ContentSafetyAppService
 import com.android.bedstead.enterprise.dpc
 import com.android.bedstead.enterprise.dpmRoleHolder
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
