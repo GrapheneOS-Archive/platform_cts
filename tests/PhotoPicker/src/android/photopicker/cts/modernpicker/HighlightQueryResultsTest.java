@@ -40,6 +40,7 @@ import androidx.test.uiautomator.UiDevice;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.exceptions.PollValueFailedException;
 import com.android.bedstead.permissions.PermissionContext;
+import com.android.modules.utils.build.SdkLevel;
 import com.android.providers.media.flags.Flags;
 
 import org.junit.After;
@@ -86,7 +87,8 @@ public class HighlightQueryResultsTest {
     boolean isModernPickerEnabled() {
         try (PermissionContext p =
                 TestApis.permissions().withPermission(READ_DEVICE_CONFIG_PERMISSION)) {
-            return DeviceConfig.getBoolean("mediaprovider", "enable_modern_picker", false);
+            return DeviceConfig.getBoolean(
+                    "mediaprovider", "enable_modern_picker", SdkLevel.isAtLeastT());
         }
     }
 
