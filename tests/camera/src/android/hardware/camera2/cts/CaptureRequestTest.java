@@ -939,7 +939,6 @@ public class CaptureRequestTest extends Camera2SurfaceViewTestCase {
      * The max preview size is used for each camera.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ZOOM_METHOD)
     public void testZoomRatioWithMethod() throws Exception {
         for (String id : getCameraIdsUnderTest()) {
             try {

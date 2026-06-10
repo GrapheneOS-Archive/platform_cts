@@ -16,17 +16,23 @@
 
 package android.hardware.camera2.cts;
 
-import android.content.Context;
+import static android.hardware.camera2.cts.CameraTestUtils.*;
+import static android.hardware.camera2.cts.helpers.CameraSessionUtils.*;
+
+import static junit.framework.Assert.*;
+
 import android.graphics.ImageFormat;
 import android.hardware.camera2.CameraCaptureSession;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraDevice;
+import android.hardware.camera2.CameraMetadata;
 import android.hardware.camera2.CaptureFailure;
 import android.hardware.camera2.CaptureRequest;
 import android.hardware.camera2.CaptureResult;
-import android.hardware.camera2.CameraMetadata;
-import android.hardware.camera2.params.BlackLevelPattern;
 import android.hardware.camera2.TotalCaptureResult;
+import android.hardware.camera2.cts.helpers.CameraErrorCollector;
+import android.hardware.camera2.cts.helpers.StaticMetadata;
+import android.hardware.camera2.cts.testcases.Camera2AndroidTestCase;
 import android.media.Image;
 import android.media.ImageReader;
 import android.os.Build;
@@ -34,21 +40,17 @@ import android.os.SystemClock;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.util.Log;
 import android.util.Pair;
 import android.util.Size;
-import android.hardware.camera2.cts.helpers.CameraErrorCollector;
-import android.hardware.camera2.cts.helpers.StaticMetadata;
-import android.hardware.camera2.cts.testcases.Camera2AndroidTestCase;
-import com.android.internal.camera.flags.Flags;
-
-import static android.hardware.camera2.cts.CameraTestUtils.*;
-import static android.hardware.camera2.cts.helpers.CameraSessionUtils.*;
-import static junit.framework.Assert.*;
-
-import android.util.Log;
 import android.view.Surface;
 
 import com.android.internal.camera.flags.Flags;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.junit.runners.Parameterized;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -59,11 +61,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
-
-import org.junit.runners.Parameterized;
-import org.junit.runner.RunWith;
-import org.junit.Rule;
-import org.junit.Test;
 
 @RunWith(Parameterized.class)
 public class CaptureResultTest extends Camera2AndroidTestCase {
@@ -621,8 +618,10 @@ public class CaptureResultTest extends Camera2AndroidTestCase {
                                     blackLevel.length, 4);
                             for (int index = 1; index < blackLevel.length; index++) {
                                 errorCollector.expectEquals(
-                                    "Monochrome camera 2x2 channels blacklevel value must be the same.",
-                                    blackLevel[index], blackLevel[0]);
+                                        "Monochrome camera 2x2 channels blacklevel value must be"
+                                                + " the same.",
+                                        blackLevel[index],
+                                        blackLevel[0]);
                             }
                         }
                     } else if (Flags.logicalMultiCameraAdditionalResults()
@@ -1147,9 +1146,7 @@ public class CaptureResultTest extends Camera2AndroidTestCase {
         resultKeys.add(CaptureResult.CONTROL_AUTOFRAMING);
         resultKeys.add(CaptureResult.CONTROL_AUTOFRAMING_STATE);
         resultKeys.add(CaptureResult.CONTROL_LOW_LIGHT_BOOST_STATE);
-        if (Flags.zoomMethod()) {
-            resultKeys.add(CaptureResult.CONTROL_ZOOM_METHOD);
-        }
+        resultKeys.add(CaptureResult.CONTROL_ZOOM_METHOD);
         if (Flags.aePriority()) {
             resultKeys.add(CaptureResult.CONTROL_AE_PRIORITY_MODE);
         }
