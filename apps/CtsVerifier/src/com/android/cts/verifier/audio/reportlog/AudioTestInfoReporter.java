@@ -54,7 +54,7 @@ public interface AudioTestInfoReporter {
     void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder);
 
     /** Subclass contract to record Media Performance Class (MPC) evaluations. */
-    void recordPerformanceClassTestResults();
+    default void recordPerformanceClassTestResults() {}
 
     /**
      * Retrieves the canonical snake_case test name used for dashboard tracking and report logging.

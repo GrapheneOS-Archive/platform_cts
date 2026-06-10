@@ -16,9 +16,6 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.media.AudioDescriptor;
@@ -35,11 +32,11 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.TextView;
 
-import com.android.compatibility.common.util.ResultType;
-import com.android.compatibility.common.util.ResultUnit;
-import com.android.cts.verifier.CtsVerifierReportLog;
-import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;
+import com.android.cts.verifier.audio.base.AudioTestBaseActivity;
+
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioDescriptorsActivity;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
 
 import java.lang.reflect.Method;
 import java.util.Collections;
@@ -54,14 +51,8 @@ import java.util.TreeMap;
  * unknown to Android. But it is also mandatory to report device capabilities using Android defined
  * enums as long as it is possible so that the developers won't need to parse AudioDescriptor.
  */
-public class AudioDescriptorActivity extends PassFailButtons.Activity {
+public class AudioDescriptorActivity extends AudioTestBaseActivity {
     private static final String TAG = "AudioDescriptorActivity";
-
-    // ReportLog Schema
-    private static final String SECTION_AUDIODESCRIPTOR = "audio_descriptors_activity";
-    private static final String KEY_CLAIMS_HDMI = "claims_hdmi";
-    private static final String KEY_HAL_VERSION = "audio_hal_version";
-    private static final String KEY_AUDIO_DESCRIPTOR = "audio_descriptor";
 
     private static final int EXTENSION_FORMAT_CODE = 15;
 
@@ -82,6 +73,7 @@ public class AudioDescriptorActivity extends PassFailButtons.Activity {
     private Button mRunTestBtn;
 
     private boolean mClaimsHDMI;
+    private boolean mHasRunTest = false;
     private AudioDeviceInfo mHDMIDeviceInfo;
 
     private CheckBox mClaimsHDMICheckBox;
@@ -136,43 +128,29 @@ public class AudioDescriptorActivity extends PassFailButtons.Activity {
     }
 
     @Override
-    public boolean requiresReportLog() {
-        return true;
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.AUDIO_DESCRIPTORS_ACTIVITY;
     }
 
     @Override
-    public String getReportFileName() {
-        return PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME;
+    public boolean hasRun() {
+        return mHasRunTest;
     }
 
     @Override
-    public final String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, SECTION_AUDIODESCRIPTOR);
-    }
-
-    @Override
-    public void recordTestResults() {
-        CtsVerifierReportLog reportLog = getReportLog();
-
-        reportLog.addValue(
-                KEY_CLAIMS_HDMI,
-                mClaimsHDMI,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-        reportLog.addValue(
-                KEY_HAL_VERSION,
-                mHalVersionStr,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
+    public void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder) {
+        AudioDescriptorsActivity metricObj =
+                AudioDescriptorsActivity.newBuilder()
+                        .setClaimsHdmi(mClaimsHDMI)
+                        .setAudioHalVersion(mHalVersionStr == null ? "" : mHalVersionStr)
+                        .setAudioDescriptor(
+                                mLastTestedAudioDescriptor == null
+                                        ? ""
+                                        : mLastTestedAudioDescriptor.toString())
+                        .build();
         Log.i(TAG, "halVersion:" + mHalVersionStr);
-        reportLog.addValue(
-                KEY_AUDIO_DESCRIPTOR,
-                mLastTestedAudioDescriptor == null ? "" : mLastTestedAudioDescriptor.toString(),
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
         Log.i(TAG, "desc:" + mLastTestedAudioDescriptor);
-
-        reportLog.submit();
+        recordBuilder.setAudioDescriptorsActivity(metricObj);
     }
 
     private void detectHalVersion() {
@@ -251,19 +229,17 @@ public class AudioDescriptorActivity extends PassFailButtons.Activity {
     }
 
     private void displayTestResult() {
-        if (mClaimsHDMI && mHDMIDeviceInfo == null) {
-            mHDMISupportLbl.setText(R.string.audio_descriptor_hdmi_pending);
-            getPassButton().setEnabled(false);
-            mTestStatusLbl.setText("");
-            return;
-        }
         if (!mIsValidHal) {
-            getPassButton().setEnabled(false);
+            markAsFailed(mInvalidHalErrorMsg);
             mTestStatusLbl.setText(mInvalidHalErrorMsg);
             return;
         }
         Pair<Boolean, String> testResult = testAudioDescriptors();
-        getPassButton().setEnabled(testResult.first);
+        if (testResult.first) {
+            markAsPassed(null);
+        } else {
+            markAsFailed(testResult.second);
+        }
         mTestStatusLbl.setText(testResult.second);
     }
 
@@ -371,17 +347,21 @@ public class AudioDescriptorActivity extends PassFailButtons.Activity {
         detectHDMIDevice();
         if (mClaimsHDMI && mHDMIDeviceInfo == null) {
             // Do not run the test if the HDMI is claimed but not connected.
+            clearTestResult();
             mTestStatusLbl.setText(R.string.audio_descriptor_hdmi_claimed_but_not_connected);
             showHDMIConnectionRequiredDialog();
             return;
         }
         detectHalVersion();
         displayTestResult();
+        mHasRunTest = true;
     }
 
     private void clearTestResult() {
-        getPassButton().setEnabled(false);
+        resetTestStatus();
         mTestStatusLbl.setText("");
+        mLastTestedAudioDescriptor = null;
+        mHasRunTest = false;
     }
 
     private boolean canGetHalVersion() {
