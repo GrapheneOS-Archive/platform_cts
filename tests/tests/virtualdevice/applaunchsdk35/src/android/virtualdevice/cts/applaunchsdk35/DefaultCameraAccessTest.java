@@ -17,10 +17,7 @@
 package android.virtualdevice.cts.applaunchsdk35;
 
 import android.companion.virtual.VirtualDeviceManager.VirtualDevice;
-import android.companion.virtualdevice.flags.Flags;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsDisabled;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.virtualdevice.cts.defaultcameraaccesstestbase.DefaultCameraAccessTestBase;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -32,17 +29,8 @@ import org.junit.runner.RunWith;
 @AppModeFull(reason = "VirtualDeviceManager cannot be accessed by instant apps")
 public class DefaultCameraAccessTest extends DefaultCameraAccessTestBase {
 
-    @RequiresFlagsDisabled(Flags.FLAG_DEFAULT_DEVICE_CAMERA_ACCESS_POLICY)
     @Test
-    public void appsInVirtualDevice_withFlagDisabled_shouldNotHaveAccessToCamera()
-            throws Exception {
-        VirtualDevice virtualDevice = virtualDeviceRule.createManagedVirtualDevice();
-        verifyCameraAccessBlocked(virtualDevice);
-    }
-
-    @RequiresFlagsEnabled(Flags.FLAG_DEFAULT_DEVICE_CAMERA_ACCESS_POLICY)
-    @Test
-    public void appsInVirtualDevice_withFlagEnabled_shouldNotHaveAccessToCamera()
+    public void appsInVirtualDevice_withDefaultCameraAccessPolicy_shouldNotHaveAccessToCamera()
             throws Exception {
         VirtualDevice virtualDevice = virtualDeviceRule.createManagedVirtualDevice();
         verifyCameraAccessBlocked(virtualDevice);
