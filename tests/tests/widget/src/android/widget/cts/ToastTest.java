@@ -229,8 +229,9 @@ public class ToastTest {
         assertThat(customToastInfo.isShowing()).isFalse();
     }
 
-    private void assertTextToastNotShown(TextToastInfo textToastInfo) {
+    private void assertTextToastNotShown(TextToastInfo textToastInfo) throws Throwable {
         assertFalse(textToastInfo.blockOnToastShown(TIME_FOR_UI_OPERATION));
+        mActivityRule.runOnUiThread(() -> textToastInfo.getToast().cancel());
     }
 
     private void registerLayoutListener(final View view) {
