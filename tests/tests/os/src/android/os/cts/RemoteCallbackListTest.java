@@ -416,6 +416,7 @@ public class RemoteCallbackListTest {
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
                 .executeShellCommand("am freeze android.os.cts:remote");
         assertTrue(cv.block(CALLBACK_WAIT_TIMEOUT_SECS * 1000));
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
     }
 
     private void unfreezeProcess() throws Exception {
@@ -432,5 +433,6 @@ public class RemoteCallbackListTest {
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
                 .executeShellCommand("am unfreeze android.os.cts:remote");
         assertTrue(cv.block(CALLBACK_WAIT_TIMEOUT_SECS * 1000));
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
     }
 }
