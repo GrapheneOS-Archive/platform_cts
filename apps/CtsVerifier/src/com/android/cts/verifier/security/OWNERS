@@ -3,8 +3,10 @@
 # Bug template url: https://b.corp.google.com/issues/new?component=746324&template=1398789 = per-file: SecurityModeFeatureVerifierActivity.java
 # Bug component: 189335 = per-file FingerprintBoundKeysTest.java, ProtectedConfirmationTest.java, LskfBoundKeysTest.java, UnlockedDeviceRequiredKeysTest.java
 # Bug component: 1084909 = per-file IdentityCredential*.java
+# Bug component: 20868 = per-file: SimLockTestActivity.java
 per-file CA*.java, Ca*.java, KeyChainTest.java = file:platform/frameworks/base:/core/java/android/app/admin/EnterprisePlatformSecurity_OWNERS
 per-file LockConfirmBypassTest.java, SetNewPasswordComplexityTest.java, CredentialManagementAppActivity.java = file:platform/frameworks/base:/core/java/android/app/admin/EnterprisePlatformSecurity_OWNERS
 per-file FingerprintBoundKeysTest.java, ProtectedConfirmationTest.java, LskfBoundKeysTest.java, UnlockedDeviceRequiredKeysTest.java = file:platform/frameworks/base:/keystore/OWNERS
 per-file SecurityModeFeatureVerifierActivity.java =tomcherry@google.com
 per-file IdentityCredential*.java = zeuthen@google.com
+per-file SimLockTestActivity.java = eranm@google.com, jtomljanovic@google.com
