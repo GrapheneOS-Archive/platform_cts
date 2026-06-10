@@ -15,6 +15,7 @@
  */
 package android.mediapc.cts.common
 
+import androidx.annotation.VisibleForTesting
 import org.junit.Assert.fail
 import org.junit.AssumptionViolatedException
 import org.junit.rules.TestRule
@@ -26,21 +27,21 @@ import org.junit.runners.model.Statement
  *
  * Tests, including setup and teardown, are only executed if the precondition is met.
  *
- * If preconditions are met a [PerformanceClassEvaluator] is created.
- * After each test is run the results checked and
- * submitted by [PerformanceClassEvaluator.submitAndCheck].
+ * If preconditions are met a [PerformanceClassEvaluator] is created. After each test is run the
+ * results checked and submitted by [PerformanceClassEvaluator.submitAndCheck].
  */
-class PerformanceClassTestRule private constructor(
+class PerformanceClassTestRule
+private constructor(
     private val precondition: Precondition,
-    private val hasDeclaredPC: Boolean = Utils.isPerfClass(),
-    private val declaredPC: Int = Utils.getPerfClass()
+    private val hasDeclaredPc: Boolean = Utils.isPerfClass(),
+    private val declaredPc: Int = Utils.getPerfClass(),
 ) : TestRule {
     /**
      * The [PerformanceClassEvaluator] for this test.
      *
      * This is only available during test execution if the preconditions are met.
      */
-     lateinit var performanceClassEvaluator: PerformanceClassEvaluator
+    lateinit var performanceClassEvaluator: PerformanceClassEvaluator
 
     override fun apply(base: Statement, description: Description): Statement {
         if (!precondition.meetsPrecondition) {
@@ -50,18 +51,15 @@ class PerformanceClassTestRule private constructor(
         }
         performanceClassEvaluator = PerformanceClassEvaluator(description.methodName)
         return object : Statement() {
-            @Throws(Throwable::class)
-            override fun evaluate() = evaluateMeets(base)
+            @Throws(Throwable::class) override fun evaluate() = evaluateMeets(base)
         }
     }
 
     private fun evaluateDoesMeet() {
-        if (hasDeclaredPC &&
-            precondition.failurePerformanceClassLevel < declaredPC
-        ) {
+        if (hasDeclaredPc && precondition.failurePerformanceClassLevel <= declaredPc) {
             fail(
                 "Media Performance Class  >= ${precondition.minPerformanceClassLevel} " +
-                        "precondition failed: ${precondition.failureMessage}"
+                    "precondition failed: ${precondition.failureMessage}"
             )
         }
         throw AssumptionViolatedException(
@@ -76,7 +74,7 @@ class PerformanceClassTestRule private constructor(
             // Don't explicitly catch non AssumptionViolatedException so that we detect and fix
             // both test errors and API failures.
         } finally {
-            if (hasDeclaredPC) {
+            if (hasDeclaredPc) {
                 // if there is a requirement left something went wrong before submitting
                 // So submit and verify to upload and log best we can with out new
                 // exceptions.
@@ -102,5 +100,16 @@ class PerformanceClassTestRule private constructor(
         @JvmStatic
         fun with(vararg preconditions: Precondition) =
             PerformanceClassTestRule(Precondition.inOrder(*preconditions))
+
+        /** Creates a [PerformanceClassTestRule] for testing with mock PC values. */
+        @VisibleForTesting
+        @JvmStatic
+        fun createForTesting(
+            precondition: Precondition,
+            hasDeclaredPc: Boolean,
+            declaredPc: Int,
+        ): PerformanceClassTestRule {
+            return PerformanceClassTestRule(precondition, hasDeclaredPc, declaredPc)
+        }
     }
 }
