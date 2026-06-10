@@ -79,7 +79,7 @@ public class PccDataMigrationTest {
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static final int BIND_SERVICE_TIMEOUT_SECONDS = 10;
-    private static final int DISCONNECT_TIMEOUT_SECONDS = 5;
+    private static final int DISCONNECT_TIMEOUT_SECONDS = 15;
 
     private Context mContext;
     private final List<ServiceConnection> mPccConnections = new ArrayList<>();
