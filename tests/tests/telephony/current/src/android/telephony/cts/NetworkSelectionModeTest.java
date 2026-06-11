@@ -17,6 +17,7 @@
 package android.telephony.cts;
 
 import static android.os.Build.VERSION_CODES.BAKLAVA;
+import static android.os.Build.VERSION_CODES_FULL.CINNAMON_BUN_1;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
@@ -25,6 +26,7 @@ import static org.junit.Assume.assumeTrue;
 
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
 
@@ -165,8 +167,13 @@ public class NetworkSelectionModeTest {
                                     tm.setNetworkSelectionModeManual(
                                             TESTING_PLMN /* operatorNumeric */,
                                             false /* persistSelection */));
-            if (ApiLevelUtil.isVendorApiLevelGreaterThan(BAKLAVA)) {
-                // Starting with BAKLAVA, the test enforces that setNetworkSelectionModeManual
+            // HAL versions are released annually; however, vendor enforcement is deferred until
+            // 26Q4 to allow additional time for vendors to implement the necessary bug fixes.
+            // As such, the HAL level enforcement remains at 202604 (April), but the OS level is
+            // not CINNAMON_BUN--instead it is CINNAMON_BUN_2 (or later) as per b/495634151.
+            if (ApiLevelUtil.isVendorApiLevelGreaterThan(BAKLAVA)
+                    && Build.VERSION.SDK_INT_FULL > CINNAMON_BUN_1) {
+                // Starting with CINNAMON_BUN_2, enforces that setNetworkSelectionModeManual
                 // returns true even when registering to that network fails. This resolves
                 // a longstanding ambiguity in the API regarding the meaning of success. Previously
                 // it was infeasible to determine whether the *setting* of the PLMN had been
@@ -202,7 +209,8 @@ public class NetworkSelectionModeTest {
                                             TESTING_PLMN_2 /* operatorNumeric */,
                                             false /* persistSelection */));
 
-            if (ApiLevelUtil.isVendorApiLevelGreaterThan(BAKLAVA)) {
+            if (ApiLevelUtil.isVendorApiLevelGreaterThan(BAKLAVA)
+                    && Build.VERSION.SDK_INT_FULL > CINNAMON_BUN_1) {
                 assertTrue("Failed to setNetworkSelectionModeManual again", result);
             }
             plmn =
@@ -229,7 +237,8 @@ public class NetworkSelectionModeTest {
                                     tm.setNetworkSelectionModeManual(
                                             TESTING_PLMN /* operatorNumeric */,
                                             true /* persistSelection */));
-            if (ApiLevelUtil.isVendorApiLevelGreaterThan(BAKLAVA)) {
+            if (ApiLevelUtil.isVendorApiLevelGreaterThan(BAKLAVA)
+                    && Build.VERSION.SDK_INT_FULL > CINNAMON_BUN_1) {
                 assertTrue("Failed to setNetworkSelectionModeManual again", result);
             }
             String plmn =
