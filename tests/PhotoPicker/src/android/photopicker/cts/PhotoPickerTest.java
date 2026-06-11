@@ -57,9 +57,6 @@ import android.net.Uri;
 import android.os.CancellationSignal;
 import android.os.ParcelFileDescriptor;
 import android.photopicker.cts.util.PhotoPickerComponentUtils;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.MediaStore;
 import android.system.Os;
 import android.system.OsConstants;
@@ -73,11 +70,8 @@ import androidx.test.uiautomator.UiObjectNotFoundException;
 import androidx.test.uiautomator.UiSelector;
 import androidx.test.uiautomator.Until;
 
-import com.android.providers.media.flags.Flags;
-
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -95,9 +89,6 @@ import java.util.regex.Pattern;
  */
 @RunWith(Parameterized.class)
 public class PhotoPickerTest extends PhotoPickerBaseTest {
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Parameter(0)
     public String mAction;
@@ -160,7 +151,6 @@ public class PhotoPickerTest extends PhotoPickerBaseTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenFile() throws Exception {
         final int itemCount = 1;
         mUriList.addAll(createImagesAndGetUris(itemCount, mContext.getUserId()));
@@ -192,7 +182,6 @@ public class PhotoPickerTest extends PhotoPickerBaseTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenAssetFile() throws Exception {
         final int itemCount = 1;
         mUriList.addAll(createImagesAndGetUris(itemCount, mContext.getUserId()));
@@ -223,7 +212,6 @@ public class PhotoPickerTest extends PhotoPickerBaseTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenTypedAssetFile() throws Exception {
         final int itemCount = 1;
         mUriList.addAll(createImagesAndGetUris(itemCount, mContext.getUserId()));

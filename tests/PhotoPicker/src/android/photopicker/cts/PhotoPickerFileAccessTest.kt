@@ -28,15 +28,11 @@ import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.os.CancellationSignal
-import android.platform.test.annotations.RequiresFlagsEnabled
-import android.platform.test.flag.junit.CheckFlagsRule
-import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.provider.MediaStore
 import android.system.Os
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
-import com.android.providers.media.flags.Flags
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.TimeUnit
 import org.junit.Assume
@@ -59,8 +55,6 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 @Ignore("TODO(b/499921255): Renable after fixing this for test failures")
 class PhotoPickerFileAccessTest {
-
-    @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     @get:Rule
     val photoPickerRule =
@@ -133,7 +127,6 @@ class PhotoPickerFileAccessTest {
 
     @Test
     @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE)])
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     @LegacyPhotopickerOnly
     fun testMediaStoreOpenFile_withPickImages_succeedsInLegacyPicker() {
         val resultFuture = photoPickerRule.launchPhotoPicker(Intent(MediaStore.ACTION_PICK_IMAGES))
@@ -155,7 +148,6 @@ class PhotoPickerFileAccessTest {
 
     @Test
     @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE)])
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     @ModernPhotopickerOnly
     fun testMediaStoreOpenFile_withPickImages_succeedsInModernPicker() {
         val resultFuture = photoPickerRule.launchPhotoPicker(Intent(MediaStore.ACTION_PICK_IMAGES))
@@ -180,7 +172,6 @@ class PhotoPickerFileAccessTest {
     @SdkSuppress(excludedSdks = [Build.VERSION_CODES.S, Build.VERSION_CODES.S_V2])
     @Test
     @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE)])
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     @LegacyPhotopickerOnly
     fun testMediaStoreOpenFile_withGetContent_succeedsInLegacyPicker() {
         val intent = Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
@@ -205,7 +196,6 @@ class PhotoPickerFileAccessTest {
     @SdkSuppress(excludedSdks = [Build.VERSION_CODES.S, Build.VERSION_CODES.S_V2])
     @Test
     @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE)])
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     @ModernPhotopickerOnly
     fun testMediaStoreOpenFile_withGetContent_succeedsInModernPicker() {
         val intent = Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
@@ -229,7 +219,6 @@ class PhotoPickerFileAccessTest {
 
     @Test
     @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE)])
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     @LegacyPhotopickerOnly
     fun testMediaStoreOpenAssetFile_withPickImages_succeedsInLegacyPicker() {
         val resultFuture = photoPickerRule.launchPhotoPicker(Intent(MediaStore.ACTION_PICK_IMAGES))
@@ -251,7 +240,6 @@ class PhotoPickerFileAccessTest {
 
     @Test
     @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE)])
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     @ModernPhotopickerOnly
     fun testMediaStoreOpenAssetFile_withPickImages_succeedsInModernPicker() {
         val resultFuture = photoPickerRule.launchPhotoPicker(Intent(MediaStore.ACTION_PICK_IMAGES))
@@ -276,7 +264,6 @@ class PhotoPickerFileAccessTest {
     @SdkSuppress(excludedSdks = [Build.VERSION_CODES.S, Build.VERSION_CODES.S_V2])
     @Test
     @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE)])
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     @LegacyPhotopickerOnly
     fun testMediaStoreOpenAssetFile_withGetContent_succeedsInLegacyPicker() {
         val intent = Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
@@ -301,7 +288,6 @@ class PhotoPickerFileAccessTest {
     @SdkSuppress(excludedSdks = [Build.VERSION_CODES.S, Build.VERSION_CODES.S_V2])
     @Test
     @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE)])
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     @ModernPhotopickerOnly
     fun testMediaStoreOpenAssetFile_withGetContent_succeedsInModernPicker() {
         val intent = Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
@@ -325,7 +311,6 @@ class PhotoPickerFileAccessTest {
 
     @Test
     @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE)])
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     @LegacyPhotopickerOnly
     fun testMediaStoreOpenTypedAssetFile_withPickImages_succeedsInLegacyPicker() {
         val resultFuture = photoPickerRule.launchPhotoPicker(Intent(MediaStore.ACTION_PICK_IMAGES))
@@ -353,7 +338,6 @@ class PhotoPickerFileAccessTest {
 
     @Test
     @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE)])
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     @ModernPhotopickerOnly
     fun testMediaStoreOpenTypedAssetFile_withPickImages_succeedsInModernPicker() {
         val resultFuture = photoPickerRule.launchPhotoPicker(Intent(MediaStore.ACTION_PICK_IMAGES))
@@ -384,7 +368,6 @@ class PhotoPickerFileAccessTest {
     @SdkSuppress(excludedSdks = [Build.VERSION_CODES.S, Build.VERSION_CODES.S_V2])
     @Test
     @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE)])
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     @LegacyPhotopickerOnly
     fun testMediaStoreOpenTypedAssetFile_withGetContent_succeedsInLegacyPicker() {
         val intent = Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
@@ -414,7 +397,6 @@ class PhotoPickerFileAccessTest {
     @SdkSuppress(excludedSdks = [Build.VERSION_CODES.S, Build.VERSION_CODES.S_V2])
     @Test
     @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE)])
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     @ModernPhotopickerOnly
     fun testMediaStoreOpenTypedAssetFile_withGetContent_succeedsInModernPicker() {
         val intent = Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
@@ -503,7 +485,6 @@ class PhotoPickerFileAccessTest {
 
     @Test
     @WithTestMedia(media = [TestMedia(type = MediaType.VIDEO)])
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     @LegacyPhotopickerOnly
     fun testVideoLocationMetadataRedacted_withPickImages_succeedsInLegacyPicker() {
         val resultFuture = photoPickerRule.launchPhotoPicker(Intent(MediaStore.ACTION_PICK_IMAGES))
@@ -517,7 +498,6 @@ class PhotoPickerFileAccessTest {
 
     @Test
     @WithTestMedia(media = [TestMedia(type = MediaType.VIDEO)])
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     @ModernPhotopickerOnly
     fun testVideoLocationMetadataRedacted_withPickImages_succeedsInModernPicker() {
         val resultFuture = photoPickerRule.launchPhotoPicker(Intent(MediaStore.ACTION_PICK_IMAGES))
@@ -534,7 +514,6 @@ class PhotoPickerFileAccessTest {
     @SdkSuppress(excludedSdks = [Build.VERSION_CODES.S, Build.VERSION_CODES.S_V2])
     @Test
     @WithTestMedia(media = [TestMedia(type = MediaType.VIDEO)])
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     @LegacyPhotopickerOnly
     fun testVideoLocationMetadataRedacted_withGetContent_succeedsInLegacyPicker() {
         val intent = Intent(Intent.ACTION_GET_CONTENT).setType("video/*")
@@ -551,7 +530,6 @@ class PhotoPickerFileAccessTest {
     @SdkSuppress(excludedSdks = [Build.VERSION_CODES.S, Build.VERSION_CODES.S_V2])
     @Test
     @WithTestMedia(media = [TestMedia(type = MediaType.VIDEO)])
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     @ModernPhotopickerOnly
     fun testVideoLocationMetadataRedacted_withGetContent_succeedsInModernPicker() {
         val intent = Intent(Intent.ACTION_GET_CONTENT).setType("video/*")

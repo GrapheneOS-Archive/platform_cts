@@ -42,9 +42,6 @@ import android.os.ParcelFileDescriptor;
 import android.os.Process;
 import android.os.storage.StorageManager;
 import android.os.storage.StorageVolume;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.BaseColumns;
 import android.provider.MediaStore;
 import android.provider.MediaStore.MediaColumns;
@@ -56,11 +53,8 @@ import androidx.annotation.NonNull;
 import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.SdkSuppress;
 
-import com.android.providers.media.flags.Flags;
-
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -72,9 +66,6 @@ import java.util.Set;
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.R)
 @RunWith(Parameterized.class)
 public class MediaStoreTest {
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     static final String TAG = "MediaStoreTest";
 
@@ -181,7 +172,6 @@ public class MediaStoreTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenFile() throws Exception {
         final Uri uri = MediaProviderTestUtils.stageMedia(R.raw.volantis, mExternalImages);
         final CancellationSignal cg = new CancellationSignal();
@@ -198,7 +188,6 @@ public class MediaStoreTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenAssetFile() throws Exception {
         final Uri uri = MediaProviderTestUtils.stageMedia(R.raw.volantis, mExternalImages);
         final CancellationSignal cg = new CancellationSignal();
@@ -215,7 +204,6 @@ public class MediaStoreTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenTypedAssetFile() throws Exception {
         final Uri uri = MediaProviderTestUtils.stageMedia(R.raw.volantis, mExternalImages);
         final CancellationSignal cg = new CancellationSignal();
@@ -232,7 +220,6 @@ public class MediaStoreTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenFile_wrongAuthority() throws Exception {
         final Uri uri = Uri.parse("content://wrong_authority");
 
@@ -245,7 +232,6 @@ public class MediaStoreTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenAssetFile_wrongAuthority() throws Exception {
         final Uri uri = Uri.parse("content://wrong_authority");
 
@@ -258,7 +244,6 @@ public class MediaStoreTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenTypedAssetFile_wrongAuthority() throws Exception {
         final Uri uri = Uri.parse("content://wrong_authority");
 
@@ -271,7 +256,6 @@ public class MediaStoreTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenFile_wrongScheme() throws Exception {
         final Uri uri = Uri.parse("file://authority");
 
@@ -284,7 +268,6 @@ public class MediaStoreTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenAssetFile_wrongScheme() throws Exception {
         final Uri uri = Uri.parse("file://authority");
 
@@ -297,7 +280,6 @@ public class MediaStoreTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenTypedAssetFile_wrongScheme() throws Exception {
         final Uri uri = Uri.parse("file://authority");
 
