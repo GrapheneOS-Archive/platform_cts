@@ -231,10 +231,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        android.security.Flags.FLAG_ASM_RESTRICTIONS_V2,
-        android.security.Flags.FLAG_ASM_IGNORE_GRACE_PERIOD_EXEMPTION
-    })
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_ASM_IGNORE_GRACE_PERIOD_EXEMPTION)
     public void testBackgroundActivity_withinASMGracePeriod_isBlocked() throws Exception {
         assumeSdkNewerThanUpsideDownCake();
         // Start AppA foreground activity
@@ -261,10 +258,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
     @Test
     @FlakyTest(bugId = 297339382)
-    @RequiresFlagsEnabled({
-        android.security.Flags.FLAG_ASM_IGNORE_GRACE_PERIOD_EXEMPTION,
-        android.security.Flags.FLAG_ASM_RESTRICTIONS_V2
-    })
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_ASM_IGNORE_GRACE_PERIOD_EXEMPTION)
     public void testBackgroundActivity_withinBalAfterAsmGracePeriod_isBlocked() throws Exception {
         assumeSdkNewerThanUpsideDownCake();
         // Start AppA foreground activity
@@ -304,7 +298,6 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_ASM_RESTRICTIONS_V2)
     public void testBackgroundActivityBlockedWhenForegroundActivityNotTop() throws Exception {
         startActivity(APP_A_FOREGROUND_ACTIVITY);
         startViaApp(APP_A_TEST_SERVICE, APP_B_FOREGROUND_ACTIVITY);
@@ -385,7 +378,6 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_ASM_RESTRICTIONS_V2)
     public void testActivityBlockedFromBgActivityInFgTask() {
         assumeSdkNewerThanUpsideDownCake();
         // Launch Activity A, B in the same task with different processes.
@@ -1728,8 +1720,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     }
 
     static void assumeSdkNewerThanUpsideDownCake() {
-        // Feature flag "ActivitySecurity__asm_restrictions_v2" is set to 1 in
-        // BackgroundActivityTestBase. For backward compatibility reasons, it is only enabled
+        // For backward compatibility reasons, ASM restrictions are only enabled
         // for apps with targetSdkVersion starting Android V.
         // TODO remove this assumption after V released.
         assume().that(SdkLevel.isAtLeastV()).isTrue();
