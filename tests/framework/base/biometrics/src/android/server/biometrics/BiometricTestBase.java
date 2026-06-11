@@ -191,6 +191,7 @@ abstract class BiometricTestBase implements TestSessionList.Idler {
             Utils.waitForIdleService(this::getSensorStates);
         } catch (Exception e) {
             Log.e(TAG, "Exception when waiting for idle", e);
+            fail("Sensors failed to become idle: " + e.getMessage());
         }
     }
 
@@ -722,13 +723,15 @@ abstract class BiometricTestBase implements TestSessionList.Idler {
                 .adoptShellPermissionIdentity(android.Manifest.permission.WAKE_LOCK);
         mInstrumentation.waitForIdleSync();
 
-        // Authentication lifecycle is done
-        waitForIdleSensors();
-
-        if (mWakeLock != null) {
-            mWakeLock.release();
+        try {
+            // Authentication lifecycle is done
+            waitForIdleSensors();
+        } finally {
+            if (mWakeLock != null) {
+                mWakeLock.release();
+            }
+            mInstrumentation.getUiAutomation().dropShellPermissionIdentity();
         }
-        mInstrumentation.getUiAutomation().dropShellPermissionIdentity();
     }
 
     protected void enrollForSensor(@NonNull BiometricTestSession session, int sensorId)
