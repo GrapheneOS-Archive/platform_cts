@@ -88,7 +88,8 @@ class ContentSafetyAppServiceTest : BaseContentSafetyTest() {
 
             assertThat(resultLatch.await(5, TimeUnit.SECONDS)).isTrue()
             assertThat(classificationResult.get()).isNotNull()
-            assertThat(classificationResult.get().isAllowed).isFalse()
+            assertThat(classificationResult.get().type)
+                .isEqualTo(ContentClassificationResult.TYPE_UNCLASSIFIED)
             assertThat(classificationError.get()).isNull()
 
             assertThat(events.serviceBound()).eventOccurred()
