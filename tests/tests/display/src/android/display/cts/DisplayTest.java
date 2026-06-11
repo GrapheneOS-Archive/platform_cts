@@ -27,7 +27,6 @@ import static android.view.Display.FRAME_RATE_CATEGORY_NORMAL;
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
 import static com.android.graphics.surfaceflinger.flags.Flags.FLAG_PARSE_EDID_VERSION_AND_INPUT_TYPE_V2;
-import static com.android.server.display.feature.flags.Flags.FLAG_ENABLE_GET_SUGGESTED_FRAME_RATE;
 import static com.android.server.display.feature.flags.Flags.FLAG_ENABLE_GET_SUPPORTED_REFRESH_RATES;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -1362,7 +1361,6 @@ public class DisplayTest extends TestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_GET_SUGGESTED_FRAME_RATE)
     public void testSuggestedFrameRate() {
         final float normal = mDefaultDisplay.getSuggestedFrameRate(FRAME_RATE_CATEGORY_NORMAL);
         final float high = mDefaultDisplay.getSuggestedFrameRate(FRAME_RATE_CATEGORY_HIGH);
@@ -1373,7 +1371,6 @@ public class DisplayTest extends TestBase {
     }
 
     @Test (expected = IllegalArgumentException.class)
-    @RequiresFlagsEnabled(FLAG_ENABLE_GET_SUGGESTED_FRAME_RATE)
     public void testSuggestedFrameRate_throwsIllegalArgumentException() {
         mDefaultDisplay.getSuggestedFrameRate(2);
     }
