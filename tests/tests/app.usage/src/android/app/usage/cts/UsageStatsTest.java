@@ -353,24 +353,44 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
     }
 
     private void launchSubActivity(Class<? extends Activity> clazz, int windowingMode) {
+        launchSubActivity(clazz, null, null, windowingMode);
+    }
+
+    private void launchSubActivity(
+            Class<? extends Activity> launchClazz,
+            String waitPkg,
+            String waitClazz,
+            int windowingMode) {
         final Instrumentation instr = InstrumentationRegistry.getInstrumentation();
         final Instrumentation.ActivityMonitor monitor =
-                instr.addMonitor(clazz.getName(), null, false);
+                instr.addMonitor(launchClazz.getName(), null, false);
 
         final Intent intent = new Intent(Intent.ACTION_MAIN);
-        intent.setClassName(mTargetPackage, clazz.getName());
+        intent.setClassName(mTargetPackage, launchClazz.getName());
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);
         final ActivityOptions options = ActivityOptions.makeBasic();
         options.setLaunchWindowingMode(windowingMode);
         mContext.startActivity(intent, options.toBundle());
 
         final Activity activity = monitor.waitForActivityWithTimeout(TIMEOUT);
-        assertNotNull("Activity " + clazz.getName() + " was not started", activity);
+        assertNotNull("Activity " + launchClazz.getName() + " was not started", activity);
         synchronized (mStartedActivities) {
             mStartedActivities.add(activity);
         }
         instr.removeMonitor(monitor);
-        mUiDevice.wait(Until.hasObject(By.clazz(clazz)), TIMEOUT);
+        if (waitPkg != null && waitClazz != null) {
+            mUiDevice.wait(Until.hasObject(By.clazz(waitPkg, waitClazz)), TIMEOUT);
+        } else {
+            mUiDevice.wait(Until.hasObject(By.clazz(launchClazz)), TIMEOUT);
+        }
+    }
+
+    private void launchTaskRootActivity() {
+        launchSubActivity(
+                TaskRootActivity.class,
+                TaskRootActivity.TEST_APP_PKG,
+                TaskRootActivity.TEST_APP_CLASS,
+                WINDOWING_MODE_UNDEFINED);
     }
 
     private Intent createTestActivityIntent(String pkgName, String className) {
@@ -1361,7 +1381,7 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
     @AppModeFull(reason = "Test APK Activity not found when installed as an instant app")
     @Test
     public void testUserForceIntoRestricted() throws Exception {
-        launchSubActivity(TaskRootActivity.class);
+        launchTaskRootActivity();
         assertEquals("Activity launch didn't bring app up to ACTIVE bucket",
                 UsageStatsManager.STANDBY_BUCKET_ACTIVE,
                 mUsageStatsManager.getAppStandbyBucket(mTargetPackage));
@@ -1383,7 +1403,7 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
                 UsageStatsManager.STANDBY_BUCKET_RESTRICTED,
                 mUsageStatsManager.getAppStandbyBucket(mTargetPackage));
 
-        launchSubActivity(TaskRootActivity.class);
+        launchTaskRootActivity();
         assertEquals("Activity launch didn't bring RESTRICTED app into ACTIVE bucket",
                 UsageStatsManager.STANDBY_BUCKET_ACTIVE,
                 mUsageStatsManager.getAppStandbyBucket(mTargetPackage));
@@ -1955,7 +1975,7 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
         dismissKeyguard(); // also want to start out with the keyguard dismissed.
 
         final long startTime = System.currentTimeMillis();
-        launchSubActivity(TaskRootActivity.class);
+        launchTaskRootActivity();
         final long endTime = System.currentTimeMillis();
         UsageEvents events = mUsageStatsManager.queryEvents(startTime, endTime);
 
@@ -1981,14 +2001,14 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
         mUiDevice.pressHome();
 
         setUsageSourceSetting(Integer.toString(UsageStatsManager.USAGE_SOURCE_CURRENT_ACTIVITY));
-        launchSubActivity(TaskRootActivity.class);
+        launchTaskRootActivity();
         // Usage should be attributed to the test app package
         assertAppOrTokenUsed(TaskRootActivity.TEST_APP_PKG, true, TIMEOUT);
 
         SystemUtil.runWithShellPermissionIdentity(() -> mAm.forceStopPackage(TEST_APP_PKG));
 
         setUsageSourceSetting(Integer.toString(UsageStatsManager.USAGE_SOURCE_TASK_ROOT_ACTIVITY));
-        launchSubActivity(TaskRootActivity.class);
+        launchTaskRootActivity();
         // Usage should be attributed to this package
         assertAppOrTokenUsed(mTargetPackage, true, TIMEOUT);
     }
