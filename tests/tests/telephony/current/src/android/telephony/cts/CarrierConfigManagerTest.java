@@ -490,10 +490,9 @@ public class CarrierConfigManagerTest {
                             + "doesn't match static default.",
                     config.getLong(KEY_SATELLITE_CONNECTED_NOTIFICATION_THROTTLE_MILLIS_INT),
                     TimeUnit.DAYS.toMillis(7));
-            if (Flags.enableRttHoldCarrierConfig()) {
-                assertTrue("KEY_ALLOW_HOLD_IN_RTT_CALL_BOOL doesn't match static default.",
-                        config.getBoolean(KEY_ALLOW_HOLD_IN_RTT_CALL_BOOL));
-            }
+            assertTrue("KEY_ALLOW_HOLD_IN_RTT_CALL_BOOL doesn't match static default.",
+                    config.getBoolean(KEY_ALLOW_HOLD_IN_RTT_CALL_BOOL));
+
             if (Flags.logCallsAnsweredElsewhere()) {
                 assertTrue(
                         "KEY_LOG_CALLS_ANSWERED_ELSEWHERE_BOOL doesn't match static default.",
