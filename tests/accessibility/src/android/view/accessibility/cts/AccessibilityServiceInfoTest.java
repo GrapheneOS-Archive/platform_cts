@@ -43,6 +43,7 @@ import org.junit.Test;
 import org.junit.rules.RuleChain;
 import org.junit.runner.RunWith;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -121,10 +122,19 @@ public class AccessibilityServiceInfoTest {
     @Test
     public void testAccessibilityServiceInfoForEnabledService() {
         final List<AccessibilityServiceInfo> enabledServices =
-                mAccessibilityManager.getEnabledAccessibilityServiceList(
-                        AccessibilityServiceInfo.FEEDBACK_SPOKEN);
-        assertSame(/* message= */ "There should be one speaking service.",
-                /* expected= */ 1, enabledServices.size());
+                new ArrayList<>(
+                        mAccessibilityManager.getEnabledAccessibilityServiceList(
+                                AccessibilityServiceInfo.FEEDBACK_SPOKEN));
+        // Filter to only include services from this test package, to avoid interference
+        // from pre-enabled platform services (e.g. CarSafetyAccessibilityService on AAOS).
+        final String testPackageName = SpeakingAccessibilityService.class.getPackage().getName();
+        enabledServices.removeIf(
+                info -> !info.getResolveInfo().serviceInfo.packageName.equals(testPackageName));
+
+        assertSame(
+                /* message= */ "There should be one speaking service from the test package.",
+                /* expected= */ 1,
+                enabledServices.size());
         final AccessibilityServiceInfo speakingService = enabledServices.get(0);
         assertSame(AccessibilityEvent.TYPES_ALL_MASK, speakingService.eventTypes);
         assertSame(AccessibilityServiceInfo.FEEDBACK_SPOKEN, speakingService.feedbackType);
