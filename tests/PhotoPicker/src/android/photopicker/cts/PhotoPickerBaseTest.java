@@ -30,6 +30,7 @@ import androidx.test.InstrumentationRegistry;
 import androidx.test.uiautomator.UiDevice;
 
 import com.android.compatibility.common.util.UserHelper;
+import com.android.modules.utils.build.SdkLevel;
 
 import org.junit.Assume;
 import org.junit.Before;
@@ -98,7 +99,8 @@ public class PhotoPickerBaseTest {
                 .getUiAutomation()
                 .adoptShellPermissionIdentity(READ_DEVICE_CONFIG_PERMISSION);
         try {
-            return DeviceConfig.getBoolean("mediaprovider", "enable_modern_picker", false);
+            return DeviceConfig.getBoolean(
+                    "mediaprovider", "enable_modern_picker", SdkLevel.isAtLeastT());
         } finally {
             sInstrumentation.getUiAutomation().dropShellPermissionIdentity();
         }
