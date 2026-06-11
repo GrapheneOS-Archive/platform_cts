@@ -18,11 +18,7 @@ package android.os.cts;
 
 import static com.google.common.truth.Truth.assertThat;
 
-import android.app.privatecompute.flags.Flags;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.host.HostFlagsValueProvider;
 
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
 import com.android.tradefed.testtype.junit4.BaseHostJUnit4Test;
@@ -58,9 +54,6 @@ import org.junit.runner.RunWith;
 @AppModeFull
 public class FileManagerHostTest extends BaseHostJUnit4Test {
 
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule =
-            HostFlagsValueProvider.createCheckFlagsRule(this::getDevice, this.getClass());
 
     private static final String HELPER_APK = "CtsFileManagerTestApp.apk";
     private static final String HELPER_PACKAGE = "com.android.cts.filemanager.helper";
@@ -84,7 +77,6 @@ public class FileManagerHostTest extends BaseHostJUnit4Test {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testMoveFileToPcc() throws Exception {
         // Run the device-side test to trigger the operation and PCC verification
         assertThat(runDeviceTests(HELPER_PACKAGE, DEVICE_TEST_CLASS, "testTriggerMoveFile"))
@@ -92,7 +84,6 @@ public class FileManagerHostTest extends BaseHostJUnit4Test {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testMoveFolderToPcc() throws Exception {
         // Run the device-side test to trigger the operation and PCC verification
         assertThat(runDeviceTests(HELPER_PACKAGE, DEVICE_TEST_CLASS, "testTriggerMoveFolder"))
@@ -100,7 +91,6 @@ public class FileManagerHostTest extends BaseHostJUnit4Test {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testCopyFileToPcc() throws Exception {
         // Run the device-side test to trigger the operation and PCC verification
         assertThat(runDeviceTests(HELPER_PACKAGE, DEVICE_TEST_CLASS, "testTriggerCopyFile"))
@@ -108,7 +98,6 @@ public class FileManagerHostTest extends BaseHostJUnit4Test {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testCopyFolderToPcc() throws Exception {
         // Run the device-side test to trigger the operation and PCC verification
         assertThat(runDeviceTests(HELPER_PACKAGE, DEVICE_TEST_CLASS, "testTriggerCopyFolder"))
@@ -116,7 +105,6 @@ public class FileManagerHostTest extends BaseHostJUnit4Test {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testMoveFileOverwriteToPcc() throws Exception {
         // Run the device-side test to trigger the operation and PCC verification
         assertThat(

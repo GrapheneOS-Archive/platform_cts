@@ -36,8 +36,6 @@ import android.platform.test.annotations.AppModeNonSdkSandbox;
 import android.platform.test.annotations.AppModeSdkSandbox;
 import android.platform.test.annotations.DisabledOnRavenwood;
 import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.platform.test.ravenwood.RavenwoodRule;
 import android.util.Log;
 
@@ -61,9 +59,6 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 public class ProcessTest {
     // Required for RequiresFlagsEnabled and RequiresFlagsDisabled annotations to take effect.
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
     public static final int THREAD_PRIORITY_HIGHEST = -20;
     private static final String NONEXISTENT_NAME = "abcdefcg";
     private static final String WRONG_CACHE_NAME = "cache_abcdefg";
@@ -365,7 +360,6 @@ public class ProcessTest {
 
     /** Tests for {@link Process#isPrivateComputeCoreUid() (boolean)} */
     @Test
-    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testPccUids() {
         assertTrue(Process.isPrivateComputeCoreUid(FIRST_PCC_UID));
         assertTrue(Process.isPrivateComputeCoreUid((FIRST_PCC_UID + LAST_PCC_UID) / 2));

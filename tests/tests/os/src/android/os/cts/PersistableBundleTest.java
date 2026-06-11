@@ -19,12 +19,7 @@ package android.os.cts;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
-import android.app.privatecompute.flags.Flags;
 import android.os.PersistableBundle;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-
 import org.junit.Rule;
 import org.junit.Test;
 
@@ -35,9 +30,6 @@ import java.util.Arrays;
 
 public class PersistableBundleTest {
     private static final double DELTA_DOUBLE = 0.0d;
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Test
     public void testWriteToStreamAndReadFromStream() throws IOException {
@@ -89,7 +81,6 @@ public class PersistableBundleTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testWriteToStreamAndReadFromStream_byteArray() throws IOException {
         // TODO - Merge in testWriteToStreamAndReadFromStream once the flag is full rolled out.
         PersistableBundle bundle = new PersistableBundle();
