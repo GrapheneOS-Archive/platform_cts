@@ -54,6 +54,18 @@ class ComputerControlMirrorViewTest {
     private lateinit var testAppInteractions: TestAppInteractionReceiver
     private val windowManagerStateHelper = WindowManagerStateHelper()
 
+    private val lazyTouchScreen = lazy {
+        var hostDisplay: Display? = null
+        computerControlRule.scenario.onActivity { activity ->
+            hostDisplay = activity.display
+        }
+        UinputTouchScreen(
+            InstrumentationRegistry.getInstrumentation(),
+            hostDisplay!!
+        )
+    }
+    private val touchScreen by lazyTouchScreen
+
     @Before
     fun setUp() {
         testAppInteractions = TestAppInteractionReceiver(context)
@@ -62,6 +74,9 @@ class ComputerControlMirrorViewTest {
     @After
     fun tearDown() {
         testAppInteractions.close()
+        if (lazyTouchScreen.isInitialized()) {
+            touchScreen.close()
+        }
     }
 
     private fun waitAndAssertActivityResumed(componentName: ComponentName) {
@@ -182,23 +197,13 @@ class ComputerControlMirrorViewTest {
     }
 
     private fun injectTouchToMirrorView(mirrorView: MirrorView, x: Float, y: Float) {
-        var hostDisplay: Display? = null
-        computerControlRule.scenario.onActivity { activity ->
-            hostDisplay = activity.display
-        }
-
         val xy = IntArray(2)
         mirrorView.getLocationOnScreen(xy)
         val screenX = xy[0] + x
         val screenY = xy[1] + y
 
-        UinputTouchScreen(
-            InstrumentationRegistry.getInstrumentation(),
-            hostDisplay!!
-        ).use { touchScreen ->
-            val pointer = touchScreen.touchDown(screenX.toInt(), screenY.toInt())
-            pointer.lift()
-        }
+        val pointer = touchScreen.touchDown(screenX.toInt(), screenY.toInt())
+        pointer.lift()
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     }
 
