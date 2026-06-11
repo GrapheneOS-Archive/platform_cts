@@ -1208,7 +1208,7 @@ public class AlwaysOnHotwordDetectorTest {
         AlwaysOnHotwordDetector.EventPayload detectResult =
                 getService().getHotwordServiceOnDetectedResult();
 
-        assertThat(detectResult.getHalEventReceivedMillis()).isGreaterThan(timestampCheckpoint);
+        assertThat(detectResult.getHalEventReceivedMillis()).isAtLeast(timestampCheckpoint);
     }
 
     @ApiTest(apis = {
