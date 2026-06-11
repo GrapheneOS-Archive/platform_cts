@@ -114,8 +114,6 @@ android_test {
         ":CtsMediaProviderTestAppC",
     ],
 
-    host_required: ["compatibility-host-provider-preconditions"],
-    host_common_data: [":compatibility-host-provider-preconditions"],
 }
 
 filegroup {
