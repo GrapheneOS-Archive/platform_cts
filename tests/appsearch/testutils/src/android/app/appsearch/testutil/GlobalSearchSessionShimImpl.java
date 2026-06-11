@@ -16,6 +16,7 @@
 // @exportToGMSCore:skipFile()
 package android.app.appsearch.testutil;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.app.appsearch.AppSearchBatchResult;
 import android.app.appsearch.AppSearchBlobHandle;
@@ -54,9 +55,8 @@ import java.util.concurrent.Executors;
 /**
  * This test class adapts the AppSearch Framework API to ListenableFuture, so it can be tested via a
  * consistent interface.
- *
- * @hide
  */
+@Hide
 public final class GlobalSearchSessionShimImpl implements GlobalSearchSessionShim {
 
     private static final String TAG = GlobalSearchSessionShimImpl.class.getSimpleName();
@@ -65,9 +65,7 @@ public final class GlobalSearchSessionShimImpl implements GlobalSearchSessionShi
     private final ExecutorService mExecutor;
     private final UserAwareLogger mLogger;
 
-    /**
-     * Creates a global search session.
-     */
+    /** Creates a global search session. */
     @NonNull
     public static ListenableFuture<GlobalSearchSessionShim> createGlobalSearchSessionAsync() {
         return createGlobalSearchSessionAsync(ApplicationProvider.getApplicationContext());
@@ -100,24 +98,27 @@ public final class GlobalSearchSessionShimImpl implements GlobalSearchSessionShi
             @NonNull String packageName,
             @NonNull String databaseName,
             @NonNull GetByDocumentIdRequest request) {
-        mLogger.logV("getByDocumentIdAsync(%s, %s, %s)",
+        mLogger.logV(
+                "getByDocumentIdAsync(%s, %s, %s)",
                 packageName, databaseName, FriendlyNeighborhoodStringerMan.toString(request));
         SettableFuture<AppSearchBatchResult<String, GenericDocument>> future =
                 SettableFuture.create();
-        mGlobalSearchSession.getByDocumentId(packageName, databaseName, request, mExecutor,
+        mGlobalSearchSession.getByDocumentId(
+                packageName,
+                databaseName,
+                request,
+                mExecutor,
                 new BatchResultCallbackAdapter<>(
                         "GlobalSearchSessionShimImpl.getByDocumentIdAsync()", future));
         return future;
     }
-
 
     @Override
     @NonNull
     public ListenableFuture<OpenBlobForReadResponse> openBlobForReadAsync(
             @NonNull Set<AppSearchBlobHandle> handles) {
         mLogger.logV("openBlobForReadAsync(%s)", handles);
-        SettableFuture<AppSearchResult<OpenBlobForReadResponse>> future =
-                SettableFuture.create();
+        SettableFuture<AppSearchResult<OpenBlobForReadResponse>> future = SettableFuture.create();
         mGlobalSearchSession.openBlobForRead(handles, mExecutor, future::set);
         return Futures.transformAsync(future, this::transformResult, mExecutor);
     }
@@ -156,7 +157,8 @@ public final class GlobalSearchSessionShimImpl implements GlobalSearchSessionShi
             @NonNull String targetPackageName,
             @NonNull ObserverSpec spec,
             @NonNull Executor executor,
-            @NonNull ObserverCallback observer) throws AppSearchException {
+            @NonNull ObserverCallback observer)
+            throws AppSearchException {
         mLogger.logV("registerObserverCallback(%s, %s, %s)", targetPackageName, spec, observer);
         mGlobalSearchSession.registerObserverCallback(targetPackageName, spec, mExecutor, observer);
     }
@@ -188,9 +190,8 @@ public final class GlobalSearchSessionShimImpl implements GlobalSearchSessionShi
         return "GlobalSearchSessionShimImpl[mGlobalSearchSession=" + mGlobalSearchSession + "]";
     }
 
-    private <T> ListenableFuture<T> transformResult(
-            @NonNull AppSearchResult<T> result) throws AppSearchException {
+    private <T> ListenableFuture<T> transformResult(@NonNull AppSearchResult<T> result)
+            throws AppSearchException {
         return AppSearchFrameworkTestUtils.transformResult(mLogger, result);
     }
 }
-

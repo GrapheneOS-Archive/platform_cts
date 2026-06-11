@@ -16,6 +16,7 @@
 
 package com.android.server.appsearch.external.localstorage;
 
+import android.annotation.Hide;
 import android.os.ParcelFileDescriptor;
 
 import org.jspecify.annotations.NonNull;
@@ -30,9 +31,8 @@ import java.util.Objects;
  * cross the binder, we could revoke the {@link ParcelFileDescriptor} in the client side by directly
  * close the one in AppSearch side. This class just adding close listener to the inner {@link
  * ParcelFileDescriptor}.
- *
- * @hide
  */
+@Hide
 public class JetpackAppSearchRevocableFileDescriptor extends ParcelFileDescriptor
         implements AppSearchRevocableFileDescriptor {
     private ParcelFileDescriptor.OnCloseListener mOnCloseListener;

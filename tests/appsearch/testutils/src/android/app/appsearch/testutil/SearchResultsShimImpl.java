@@ -16,6 +16,7 @@
 // @exportToGMSCore:skipFile()
 package android.app.appsearch.testutil;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.app.appsearch.AppSearchResult;
 import android.app.appsearch.SearchResult;
@@ -35,9 +36,8 @@ import java.util.concurrent.Executor;
 /**
  * This test class adapts the AppSearch Framework API to ListenableFuture, so it can be tested via a
  * consistent interface.
- *
- * @hide
  */
+@Hide
 public final class SearchResultsShimImpl implements SearchResultsShim {
 
     private static final String TAG = SearchResultsShimImpl.class.getSimpleName();
@@ -50,9 +50,7 @@ public final class SearchResultsShimImpl implements SearchResultsShim {
         mSearchResults = Objects.requireNonNull(searchResults);
     }
 
-    /**
-     * Retrieves the next page of {@link SearchResult} objects.
-     */
+    /** Retrieves the next page of {@link SearchResult} objects. */
     @NonNull
     public ListenableFuture<List<SearchResult>> getNextPageAsync() {
         SettableFuture<AppSearchResult<List<SearchResult>>> future = SettableFuture.create();
@@ -65,8 +63,8 @@ public final class SearchResultsShimImpl implements SearchResultsShim {
         mSearchResults.close();
     }
 
-    private <T> ListenableFuture<T> transformResult(
-            @NonNull AppSearchResult<T> result) throws AppSearchException {
+    private <T> ListenableFuture<T> transformResult(@NonNull AppSearchResult<T> result)
+            throws AppSearchException {
         Log.d(TAG, "transformResult(): " + result);
         if (!result.isSuccess()) {
             throw new AppSearchException(result.getResultCode(), result.getErrorMessage());

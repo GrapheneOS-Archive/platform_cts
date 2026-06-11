@@ -16,6 +16,7 @@
 // @exportToGMSCore:skipFile()
 package android.app.appsearch.testutil;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.app.appsearch.AppSearchBatchResult;
 import android.app.appsearch.AppSearchManager;
@@ -45,9 +46,8 @@ import java.util.concurrent.Executors;
 /**
  * This test class adapts the AppSearch Framework API to ListenableFuture, so it can be tested via a
  * consistent interface.
- *
- * @hide
  */
+@Hide
 public class EnterpriseGlobalSearchSessionShimImpl implements EnterpriseGlobalSearchSessionShim {
     private final EnterpriseGlobalSearchSession mEnterpriseGlobalSearchSession;
     private final ExecutorService mExecutor;
@@ -65,8 +65,8 @@ public class EnterpriseGlobalSearchSessionShimImpl implements EnterpriseGlobalSe
     public static ListenableFuture<EnterpriseGlobalSearchSessionShim>
             createEnterpriseGlobalSearchSessionAsync(@NonNull Context context) {
         AppSearchManager appSearchManager = context.getSystemService(AppSearchManager.class);
-        SettableFuture<AppSearchResult<EnterpriseGlobalSearchSession>> future = SettableFuture
-                .create();
+        SettableFuture<AppSearchResult<EnterpriseGlobalSearchSession>> future =
+                SettableFuture.create();
         ExecutorService executor = Executors.newCachedThreadPool();
         appSearchManager.createEnterpriseGlobalSearchSession(executor, future::set);
         return Futures.transformAsync(
@@ -74,12 +74,12 @@ public class EnterpriseGlobalSearchSessionShimImpl implements EnterpriseGlobalSe
                 instance -> {
                     if (!instance.isSuccess()) {
                         return Futures.immediateFailedFuture(
-                                new AppSearchException(instance.getResultCode(),
-                                        instance.getErrorMessage()));
+                                new AppSearchException(
+                                        instance.getResultCode(), instance.getErrorMessage()));
                     }
                     return Futures.immediateFuture(
-                            new EnterpriseGlobalSearchSessionShimImpl(instance.getResultValue(),
-                                    executor));
+                            new EnterpriseGlobalSearchSessionShimImpl(
+                                    instance.getResultValue(), executor));
                 },
                 executor);
     }
@@ -99,7 +99,10 @@ public class EnterpriseGlobalSearchSessionShimImpl implements EnterpriseGlobalSe
         SettableFuture<AppSearchBatchResult<String, GenericDocument>> future =
                 SettableFuture.create();
         mEnterpriseGlobalSearchSession.getByDocumentId(
-                packageName, databaseName, request, mExecutor,
+                packageName,
+                databaseName,
+                request,
+                mExecutor,
                 new BatchResultCallbackAdapter<>(
                         "EnterpriseGlobalSearchSessionShimImpl.getByDocumentIdAsync()", future));
         return future;
@@ -109,8 +112,8 @@ public class EnterpriseGlobalSearchSessionShimImpl implements EnterpriseGlobalSe
     @Override
     public SearchResultsShim search(
             @NonNull String queryExpression, @NonNull SearchSpec searchSpec) {
-        SearchResults searchResults = mEnterpriseGlobalSearchSession.search(queryExpression,
-                searchSpec);
+        SearchResults searchResults =
+                mEnterpriseGlobalSearchSession.search(queryExpression, searchSpec);
         return new SearchResultsShimImpl(searchResults, mExecutor);
     }
 
@@ -129,8 +132,8 @@ public class EnterpriseGlobalSearchSessionShimImpl implements EnterpriseGlobalSe
         return new MainlineFeaturesImpl();
     }
 
-    private <T> ListenableFuture<T> transformResult(
-            @NonNull AppSearchResult<T> result) throws AppSearchException {
+    private <T> ListenableFuture<T> transformResult(@NonNull AppSearchResult<T> result)
+            throws AppSearchException {
         if (!result.isSuccess()) {
             throw new AppSearchException(result.getResultCode(), result.getErrorMessage());
         }
