@@ -55,6 +55,12 @@ specs {
         bool_value: true
       }
     }
+    required_values {
+      key: "av1_frames_without_film_grain"
+      value {
+        int_value: 0
+      }
+    }
     value_diff_explanation: "av1_film_grain is used for templating the specification text."
   }
 }
