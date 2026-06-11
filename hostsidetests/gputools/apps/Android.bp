@@ -44,7 +44,10 @@ android_test_helper_app {
         "general-tests",
     ],
     compile_multilib: "both",
-    jni_libs: ["libctsgputools_jni"],
+    jni_libs: [
+        "libctsgputools_jni",
+        "libVkLayer_nullLayerC",
+    ],
     aaptflags: [
         "--rename-manifest-package",
         "android.rootlessgpudebug.DEBUG.app",

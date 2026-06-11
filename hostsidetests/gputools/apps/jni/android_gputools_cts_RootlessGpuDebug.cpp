@@ -15,7 +15,9 @@
  *
  */
 
-#define LOG_TAG "RootlessGpuDebug"
+#define LOG_TAG "RootlessGpuDebugService"
+
+#define LAYER_C_NAME "VK_LAYER_ANDROID_nullLayerC"
 
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>
@@ -39,9 +41,40 @@ namespace {
 
 typedef __eglMustCastToProperFunctionPointerType EGLFuncPointer;
 
-std::string initVulkan() {
+std::string initVulkan(jboolean testExplicitLayers, jboolean testOPLs) {
     std::stringstream result;
 
+    // Enumerate and log the instance layers, noting if the explicit layer C was
+    // found:
+    bool foundLayerC = false;
+    {
+      uint32_t count = 0;
+      vkEnumerateInstanceLayerProperties(&count, nullptr);
+      if (count > 0) {
+        std::vector<VkLayerProperties> properties(count);
+        vkEnumerateInstanceLayerProperties(&count, properties.data());
+        for (uint32_t i = 0; i < count; ++i) {
+          ALOGI("Enumerated layer: \"%s\"", properties[i].layerName);
+          if (!strcmp(LAYER_C_NAME, properties[i].layerName)) {
+            foundLayerC = true;
+          }
+        }
+      }
+    }
+    // If testing explicit layers, log whether the explicit layer C was found:
+    if (testExplicitLayers) {
+      if (foundLayerC) {
+        ALOGI("vkEnumerateInstanceLayerProperties returned layer %s", LAYER_C_NAME);
+      } else {
+        ALOGI("vkEnumerateInstanceLayerProperties failed to return layer %s", LAYER_C_NAME);
+      }
+    }
+    // If testing OEM and Platform layers, ensure that ...
+    if (testOPLs) {
+        ALOGI("OEM and Platform layers are %s current being tested", "NOT");
+    }
+
+    // Look for a layer-based "VK_EXT_debug_utils" extension, used by some tests:
     {
       uint32_t count = 0;
       vkEnumerateInstanceExtensionProperties(nullptr, &count, nullptr);
@@ -67,7 +100,7 @@ std::string initVulkan() {
         0,                   // engine version
         VK_API_VERSION_1_0,
     };
-    const VkInstanceCreateInfo instance_info = {
+    VkInstanceCreateInfo instance_info = {
         VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
         nullptr,  // pNext
         0,        // flags
@@ -77,6 +110,12 @@ std::string initVulkan() {
         0,        // extension count
         nullptr,  // extensions
     };
+    // If testing explicit layers, explicitly enable layer C if it was found:
+    const char* enabledLayerNames[1] = {LAYER_C_NAME};
+    if (testExplicitLayers & foundLayerC) {
+      instance_info.enabledLayerCount = 1;
+      instance_info.ppEnabledLayerNames = enabledLayerNames;
+    }
     VkInstance instance;
     VkResult vkResult = vkCreateInstance(&instance_info, nullptr, &instance);
     if (vkResult == VK_SUCCESS) {
@@ -139,10 +178,10 @@ std::string initGLES() {
 }
 
 jstring android_gputools_cts_RootlessGpuDebug_nativeInitVulkan(
-        JNIEnv* env, jclass /*clazz*/) {
+        JNIEnv* env, jclass /*clazz*/, jboolean testExplicitLayers, jboolean testOPLs) {
     std::string result;
 
-    result = initVulkan();
+    result = initVulkan(testExplicitLayers, testOPLs);
 
     return env->NewStringUTF(result.c_str());
 }
@@ -157,7 +196,8 @@ jstring android_gputools_cts_RootlessGpuDebug_nativeInitGLES(JNIEnv* env,
 }
 
 static JNINativeMethod gMethods[] = {
-    {"nativeInitVulkan", "()Ljava/lang/String;",
+    // Note: the "ZZ" in the following string denotes 2 jboolean parameters:
+    {"nativeInitVulkan", "(ZZ)Ljava/lang/String;",
      (void*)android_gputools_cts_RootlessGpuDebug_nativeInitVulkan},
     {"nativeInitGLES", "()Ljava/lang/String;",
      (void*)android_gputools_cts_RootlessGpuDebug_nativeInitGLES}};
