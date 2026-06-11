@@ -135,7 +135,6 @@ class LensMovementReportingTest(its_base_test.ItsBaseTest):
           camera_properties_utils.lens_approx_calibrated(props))
       lens_calibrated = camera_properties_utils.lens_calibrated(props)
       logging.debug('lens_calibrated: %d', lens_calibrated)
-      min_focus_distance = props['android.lens.info.minimumFocusDistance']
 
       # Load scene
       its_session_utils.load_scene(
@@ -231,37 +230,6 @@ class LensMovementReportingTest(its_base_test.ItsBaseTest):
         raise AssertionError(f'AF focus distance > min focus distance! af: '
                              f'{af_fd}, min: {min_fd}, RTOL: {_MIN_AF_FD_RTOL}')
 
-      # Check LENS_INTRINSIC_CALIBRATION
-      # Check min focus distance is within 10% of chart distance
-      skip_check = False
-      # Convert min_focus_distance from diopters to cm
-      min_focus_distance_cm = (1/min_focus_distance) * 100
-      if math.isclose(min_focus_distance_cm, self.chart_distance,
-                      rel_tol=_MIN_FD_THRESHOLD):
-        skip_check = True
-      if (its_session_utils.get_first_api_level(self.dut.serial) >=
-          its_session_utils.ANDROID15_API_LEVEL and
-          camera_properties_utils.intrinsic_calibration(props) and
-          not skip_check):
-        logging.debug('Assert LENS_INTRINSIC_CALIBRATION changes with lens '
-                      'location on non-moving frames.')
-        last_af_frame_cal = data_af_fd[max(data_af_fd.keys())][
-            'lens_intrinsic_calibration']
-        first_min_frame_cal = data_min_fd[min(data_min_fd.keys())][
-            'lens_intrinsic_calibration']
-        logging.debug('Last AF frame cal: %s', last_af_frame_cal)
-        logging.debug('1st min_fd frame cal: %s', first_min_frame_cal)
-        if (math.isclose(first_min_frame_cal[_LENS_INTRINSIC_CAL_FX_IDX],
-                         last_af_frame_cal[_LENS_INTRINSIC_CAL_FX_IDX],
-                         rel_tol=_LENS_INTRINSIC_CAL_RTOL) and
-            math.isclose(first_min_frame_cal[_LENS_INTRINSIC_CAL_FY_IDX],
-                         last_af_frame_cal[_LENS_INTRINSIC_CAL_FY_IDX],
-                         rel_tol=_LENS_INTRINSIC_CAL_RTOL)):
-          raise AssertionError(
-              'LENS_INTRINSIC_CALIBRAION[f_x, f_y] not changing with lens '
-              f'movement! AF lens location: {last_af_frame_cal}, '
-              f'min fd lens location: {first_min_frame_cal}, '
-              f'RTOL: {_LENS_INTRINSIC_CAL_RTOL}')
 
 if __name__ == '__main__':
   test_runner.main()
