@@ -1584,7 +1584,6 @@ public class ImageDecoderTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_IMAGE_DECODER_DEFAULT_LISTENER)
     public void testDefaultProcessListener() throws IOException {
         setDefaultProcessListener50x50();
         ImageDecoder.Source source =
@@ -1595,7 +1594,6 @@ public class ImageDecoderTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_IMAGE_DECODER_DEFAULT_LISTENER)
     public void testDefaultThreadListener() throws IOException {
         // When process and thread listeners set, run the thread listener and skip
         // the process listener.
@@ -1609,7 +1607,6 @@ public class ImageDecoderTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_IMAGE_DECODER_DEFAULT_LISTENER)
     public void testDefaultsAndLocalListener() throws IOException {
         // When process, thread, and local listeners all set, process is not used, thread is used
         // followed by local.
