@@ -46,6 +46,7 @@ import android.os.HandlerThread
 import android.os.UserManager
 import android.platform.test.annotations.AppModeFull
 import android.platform.test.annotations.AppModeNonSdkSandbox
+import android.platform.test.annotations.RequiresFlagsDisabled
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
@@ -906,7 +907,9 @@ class PackageManagerShellCommandMultiUserTest {
     }
 
     @Test
-    fun testDeleteSystemAppMultiuserWithRoot() {
+    @RequiresFlagsDisabled(
+        android.content.pm.Flags.FLAG_RETURN_ONLY_SYSTEM_APPS_INSTALLED_IN_USER)
+    fun testDeleteSystemAppMultiuserWithRoot_legacySystemAppHandling() {
         assumeTrue(ShellCommandUtils.isRootAvailable())
 
         var ctsShimPackageInfo: PackageInfo? = null
@@ -987,6 +990,106 @@ class PackageManagerShellCommandMultiUserTest {
                         secondaryUser.id(),
                         MATCH_HIDDEN_UNTIL_INSTALLED_COMPONENTS.toLong()
                     )).isTrue()
+                    assertThat(PackageManagerTest.matchesInstalled(
+                        context.packageManager,
+                        CTS_SHIM_PACKAGE_NAME,
+                        secondaryUser.id(),
+                        MATCH_KNOWN_PACKAGES.toLong()
+                    )).isTrue()
+                },
+                Manifest.permission.INTERACT_ACROSS_USERS,
+                Manifest.permission.INTERACT_ACROSS_USERS_FULL
+            )
+        } finally {
+            installExistingPackageAsUser(CTS_SHIM_PACKAGE_NAME, primaryUser)
+            installExistingPackageAsUser(CTS_SHIM_PACKAGE_NAME, secondaryUser)
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+        android.content.pm.Flags.FLAG_RETURN_ONLY_SYSTEM_APPS_INSTALLED_IN_USER)
+    fun testDeleteSystemAppMultiuserWithRoot_systemAppOnlyReturnedIfInstalledForUser() {
+        assumeTrue(ShellCommandUtils.isRootAvailable())
+
+        var ctsShimPackageInfo: PackageInfo? = null
+        try {
+            ctsShimPackageInfo = context.packageManager.getPackageInfo(
+                CTS_SHIM_PACKAGE_NAME,
+                PackageInfoFlags.of((MATCH_SYSTEM_ONLY or MATCH_KNOWN_PACKAGES).toLong()))
+        } catch (e: PackageManager.NameNotFoundException) {
+        }
+        // Skip the test if CtsShim cannot be found
+        assumeTrue(ctsShimPackageInfo != null)
+        try {
+            runWithShellPermissionIdentity(
+                uiAutomation,
+                {
+                    // Delete the system package with DELETE_SYSTEM_APP on primary user. Since
+                    // device has multiple users, the package will be uninstalled for that user.
+                    ShellCommand.builderForUser(primaryUser, "pm uninstall")
+                        .asRoot(true)
+                        .addOperand(CTS_SHIM_PACKAGE_NAME)
+                        .execute()
+                    assertThat(PackageManagerTest.matchesInstalled(
+                        context.packageManager,
+                        CTS_SHIM_PACKAGE_NAME,
+                        primaryUser.id(),
+                        0
+                    )).isFalse()
+                    assertThat(PackageManagerTest.matchesInstalled(
+                        context.packageManager,
+                        CTS_SHIM_PACKAGE_NAME,
+                        primaryUser.id(),
+                        MATCH_DISABLED_COMPONENTS.toLong()
+                    )).isFalse()
+                    assertThat(PackageManagerTest.matchesInstalled(
+                        context.packageManager,
+                        CTS_SHIM_PACKAGE_NAME,
+                        primaryUser.id(),
+                        MATCH_DISABLED_UNTIL_USED_COMPONENTS.toLong()
+                    )).isFalse()
+                    assertThat(PackageManagerTest.matchesInstalled(
+                        context.packageManager,
+                        CTS_SHIM_PACKAGE_NAME,
+                        primaryUser.id(),
+                        MATCH_HIDDEN_UNTIL_INSTALLED_COMPONENTS.toLong()
+                    )).isFalse()
+                    assertThat(PackageManagerTest.matchesInstalled(
+                        context.packageManager,
+                        CTS_SHIM_PACKAGE_NAME,
+                        primaryUser.id(),
+                        MATCH_KNOWN_PACKAGES.toLong()
+                    )).isTrue()
+                    // Delete the system package with DELETE_SYSTEM_APP on secondary user
+                    ShellCommand.builderForUser(secondaryUser, "pm uninstall")
+                        .asRoot(true)
+                        .addOperand(CTS_SHIM_PACKAGE_NAME)
+                        .execute()
+                    assertThat(PackageManagerTest.matchesInstalled(
+                        context.packageManager,
+                        CTS_SHIM_PACKAGE_NAME,
+                        secondaryUser.id(),
+                        0
+                    )).isFalse()
+                    assertThat(PackageManagerTest.matchesInstalled(
+                        context.packageManager,
+                        CTS_SHIM_PACKAGE_NAME,
+                        secondaryUser.id(),
+                        MATCH_DISABLED_COMPONENTS.toLong()
+                    )).isFalse()
+                    assertThat(PackageManagerTest.matchesInstalled(
+                        context.packageManager,
+                        CTS_SHIM_PACKAGE_NAME,
+                        secondaryUser.id(),
+                        MATCH_DISABLED_UNTIL_USED_COMPONENTS.toLong()
+                    )).isFalse()
+                    assertThat(PackageManagerTest.matchesInstalled(
+                        context.packageManager,
+                        CTS_SHIM_PACKAGE_NAME,
+                        secondaryUser.id(),
+                        MATCH_HIDDEN_UNTIL_INSTALLED_COMPONENTS.toLong()
+                    )).isFalse()
                     assertThat(PackageManagerTest.matchesInstalled(
                         context.packageManager,
                         CTS_SHIM_PACKAGE_NAME,
