@@ -27,7 +27,6 @@ import static android.view.Display.FRAME_RATE_CATEGORY_NORMAL;
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
 import static com.android.graphics.surfaceflinger.flags.Flags.FLAG_PARSE_EDID_VERSION_AND_INPUT_TYPE_V2;
-import static com.android.server.display.feature.flags.Flags.FLAG_ENABLE_GET_SUPPORTED_REFRESH_RATES;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -72,7 +71,6 @@ import android.os.Parcel;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemProperties;
 import android.platform.test.annotations.Presubmit;
-import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -1376,7 +1374,6 @@ public class DisplayTest extends TestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_GET_SUPPORTED_REFRESH_RATES)
     public void testGetSupportedRefreshRates() {
         final float[] refreshRates = mDefaultDisplay.getSupportedRefreshRates();
         final float epsilon = 0.001F;
@@ -1394,7 +1391,6 @@ public class DisplayTest extends TestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_GET_SUPPORTED_REFRESH_RATES)
     public void testGetSupportedRefreshRatesIsDivisorRate() {
         final float[] refreshRates = mDefaultDisplay.getSupportedRefreshRates();
         ArraySet<Float> rates = new ArraySet<>();
@@ -1419,14 +1415,6 @@ public class DisplayTest extends TestBase {
             assertTrue("refreshRate " + refreshRate + " can not be achieved with "
                     + rates, isDivisorRateFound);
         }
-    }
-
-    @Test
-    @RequiresFlagsDisabled(FLAG_ENABLE_GET_SUPPORTED_REFRESH_RATES)
-    public void testGetSupportedRefreshRatesLegacy() {
-        final float[] refreshRates = mDefaultDisplay.getSupportedRefreshRates();
-        final float[] refreshRateLegacy = mDefaultDisplay.getSupportedRefreshRatesLegacy();
-        assertArrayEquals(refreshRates, refreshRateLegacy, 0.0f);
     }
 
     /** Verify that {@link Display#isInternal()} returns the correct value. */
