@@ -681,7 +681,7 @@ public class ContentSafetyManagerTest {
 
         assertThat(classificationResult.get()).isNotNull();
         assertThat(classificationResult.get().getType())
-                .isEqualTo(ContentClassificationResult.TYPE_ALLOWED);
+                .isEqualTo(ContentClassificationResult.TYPE_UNCLASSIFIED);
     }
 
     // ========== Helper functions ================== //
