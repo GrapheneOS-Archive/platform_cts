@@ -16,7 +16,7 @@
 package com.android.bedstead.multiuser.annotations
 
 import com.android.bedstead.harrier.UserType
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor
 
 /**
@@ -32,25 +32,9 @@ import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor
     AnnotationTarget.ANNOTATION_CLASS,
     AnnotationTarget.CLASS
 )
-@Retention(
-    AnnotationRetention.RUNTIME
-)
+@Retention(AnnotationRetention.RUNTIME)
+@AnnotationPriority(AnnotationPriority.MIDDLE)
 @UsesAnnotationExecutor(UsesAnnotationExecutor.MULTI_USER)
 annotation class OtherUser(
     val value: UserType,
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     *
-     * Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     *
-     * If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     *
-     * Priority can be set to a [AnnotationPriorityRunPrecedence] constant, or to any [int].
-     */
-    val priority: Int = AnnotationPriorityRunPrecedence.MIDDLE
 )

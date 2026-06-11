@@ -18,7 +18,8 @@ package com.android.bedstead.enterprise.annotations
 
 import com.android.bedstead.harrier.UserType
 import com.android.bedstead.harrier.UserType.INSTRUMENTED_USER
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence.DO_PO_PRIORITY
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority.Companion.DO_PO_PRIORITY
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor
 import com.android.bedstead.multiuser.annotations.RequireHeadlessSystemUserMode
 
@@ -26,16 +27,13 @@ import com.android.bedstead.multiuser.annotations.RequireHeadlessSystemUserMode
  * Mark that a test requires that there is no user controller on the specified user.
  *
  * @param onUser Which user type the user controller should be removed on.
- * @param priority Priority sets the order that annotations will be resolved.
- *  Annotations with a lower priority will be resolved before annotations with a higher
- *  priority.
  */
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.TYPE, AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.RUNTIME)
+@AnnotationPriority(DO_PO_PRIORITY)
 // TODO(b/461439459): Require feature flag when the API lands
 @RequireHeadlessSystemUserMode(reason = "Multi-User Management assumes HSUM")
 @UsesAnnotationExecutor(UsesAnnotationExecutor.ENTERPRISE)
 annotation class EnsureHasNoUserController(
     val onUser: UserType = INSTRUMENTED_USER,
-    val priority: Int = DO_PO_PRIORITY,
 )

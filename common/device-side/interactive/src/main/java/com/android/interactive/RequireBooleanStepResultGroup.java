@@ -16,9 +16,9 @@
 
 package com.android.interactive;
 
-import static com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence.LAST;
+import static com.android.bedstead.harrier.annotations.meta.AnnotationPriority.LAST;
 
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence;
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority;
 import com.android.bedstead.harrier.annotations.meta.RepeatingAnnotation;
 
 import java.lang.annotation.ElementType;
@@ -28,20 +28,8 @@ import java.lang.annotation.Target;
 
 @Target({ElementType.METHOD, ElementType.ANNOTATION_TYPE, ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
+@AnnotationPriority(LAST)
 @RepeatingAnnotation
 public @interface RequireBooleanStepResultGroup {
     RequireBooleanStepResult[] value();
-
-     /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * <p>Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * <p>If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * <p>Priority can be set to a {@link AnnotationPriorityRunPrecedence} constant, or to any {@link int}.
-     */
-    int priority() default LAST;
 }

@@ -16,6 +16,7 @@
 package com.android.bedstead.harrier.annotations
 
 import android.content.pm.PackageManager.FEATURE_SECURE_LOCK_SCREEN
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 
 /**
  * Mark that a test requires a device to have a lock screen available.
@@ -25,15 +26,13 @@ import android.content.pm.PackageManager.FEATURE_SECURE_LOCK_SCREEN
     AnnotationTarget.FUNCTION
 )
 @Retention(AnnotationRetention.RUNTIME)
+// Annotation should be considered at the earliest stage of test run because of requirement to
+// skip if LockScreenSupport is not available
+@AnnotationPriority(AnnotationPriority.EARLY)
 @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
 annotation class RequireLockScreenSupport(
     /**
      The action to be taken if Lock Screen Support is not available for a particular device
      */
     val failureMode: FailureMode = FailureMode.SKIP,
-    /**
-     Annotation should be considered at the earliest stage of test run because of requirement to
-     skip if LockScreenSupport is not available
-     */
-    val priority: Int = AnnotationPriorityRunPrecedence.EARLY,
 )

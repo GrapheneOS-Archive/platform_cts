@@ -18,7 +18,7 @@ package com.android.bedstead.enterprise.annotations;
 
 import static com.android.bedstead.enterprise.annotations.EnsureHasDevicePolicyManagerRoleHolder.ENSURE_HAS_DEVICE_POLICY_MANAGER_ROLE_HOLDER_PRIORITY;
 
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence;
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority;
 import com.android.bedstead.harrier.annotations.meta.BedsteadTest;
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor;
 import com.android.bedstead.testapps.annotations.EnsureTestAppInstalled;
@@ -42,6 +42,7 @@ import java.lang.annotation.Target;
  */
 @Target({ElementType.METHOD, ElementType.ANNOTATION_TYPE, ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
+@AnnotationPriority(ENSURE_HAS_DEVICE_POLICY_MANAGER_ROLE_HOLDER_PRIORITY + 1)
 @EnsureHasDeviceOwner // This will be the MORE_IMPORTANT, setup by DeviceState
 @EnsureTestAppInstalled(key = MostImportantCoexistenceTest.LESS_IMPORTANT,
         query = @Query(packageName = @StringQuery(
@@ -60,17 +61,4 @@ public @interface MostImportantCoexistenceTest {
      * <p>This is only valid if the policy can be applied by a permission.
      */
     Class<?> policy();
-
-     /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * <p>Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * <p>If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * <p>Priority can be set to a {@link AnnotationPriorityRunPrecedence} constant, or to any {@link int}.
-     */
-    int priority() default ENSURE_HAS_DEVICE_POLICY_MANAGER_ROLE_HOLDER_PRIORITY + 1;
 }

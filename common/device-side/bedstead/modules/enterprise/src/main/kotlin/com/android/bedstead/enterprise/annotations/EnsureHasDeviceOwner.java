@@ -16,14 +16,14 @@
 
 package com.android.bedstead.enterprise.annotations;
 
-import static com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence.DO_PO_PRIORITY;
+import static com.android.bedstead.harrier.annotations.meta.AnnotationPriority.DO_PO_PRIORITY;
 import static com.android.bedstead.nene.packages.CommonPackages.FEATURE_DEVICE_ADMIN;
 
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence;
 import com.android.bedstead.harrier.annotations.FailureMode;
 import com.android.bedstead.harrier.annotations.RequireFeature;
 import com.android.bedstead.harrier.annotations.RequireNotInstantApp;
 import com.android.bedstead.harrier.annotations.RequireNotWatch;
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority;
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor;
 import com.android.bedstead.nene.devicepolicy.DeviceOwnerType;
 import com.android.queryable.annotations.Query;
@@ -50,6 +50,7 @@ import java.lang.annotation.Target;
  */
 @Target({ElementType.METHOD, ElementType.ANNOTATION_TYPE, ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
+@AnnotationPriority(DO_PO_PRIORITY)
 @RequireFeature(FEATURE_DEVICE_ADMIN)
 // TODO(b/206441366): Add instant app support
 @RequireNotInstantApp(reason = "Instant Apps cannot run Enterprise Tests")
@@ -113,19 +114,6 @@ public @interface EnsureHasDeviceOwner {
      * Affiliation ids to be set for the device owner.
      */
     String[] affiliationIds() default {};
-
-     /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * <p>Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * <p>If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * <p>Priority can be set to a {@link AnnotationPriorityRunPrecedence} constant, or to any {@link int}.
-     */
-    int priority() default DO_PO_PRIORITY;
 
     /**
      * The type of device owner that is managing the device which can be {@link

@@ -17,6 +17,7 @@
 package com.android.bedstead.harrier.annotations
 
 import com.android.bedstead.harrier.UserType
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor
 import com.google.auto.value.AutoAnnotation
 
@@ -35,6 +36,7 @@ import com.google.auto.value.AutoAnnotation
     AnnotationTarget.CLASS,
 )
 @Retention(AnnotationRetention.RUNTIME)
+@AnnotationPriority(AnnotationPriority.MIDDLE)
 @UsesAnnotationExecutor(UsesAnnotationExecutor.MAIN)
 annotation class RequirePackageRespondsToIntent (
 
@@ -46,19 +48,6 @@ annotation class RequirePackageRespondsToIntent (
 
     /** The action to be taken if any package on the device responds. */
     val failureMode: FailureMode = FailureMode.SKIP,
-
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * <p>Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * <p>If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * <p>Priority can be set to a {@link AnnotationPriorityRunPrecedence} constant, or to any {@link int}.
-     */
-    val priority: Int = AnnotationPriorityRunPrecedence.MIDDLE,
 )
 
 /**

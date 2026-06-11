@@ -15,31 +15,17 @@
  */
 package com.android.bedstead.enterprise.annotations
 
+import com.android.bedstead.enterprise.annotations.EnsureTestAppInstalledAsPrimaryDPC.Companion.ENSURE_TEST_APP_INSTALLED_AS_PRIMARY_DPC_PRIORITY
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.annotations.meta.RepeatingAnnotation
 
 @Target(
     AnnotationTarget.FUNCTION,
     AnnotationTarget.CLASS
 )
-@Retention(
-    AnnotationRetention.RUNTIME
-)
+@Retention(AnnotationRetention.RUNTIME)
+@AnnotationPriority(ENSURE_TEST_APP_INSTALLED_AS_PRIMARY_DPC_PRIORITY)
 @RepeatingAnnotation
 annotation class EnsureTestAppInstalledAsPrimaryDPCGroup(
     vararg val value: EnsureTestAppInstalledAsPrimaryDPC,
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     *
-     * Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     *
-     * If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     *
-     * Priority can be set to a [AnnotationPriorityRunPrecedence] constant, or to any [int].
-     */
-    val priority: Int = EnsureTestAppInstalledAsPrimaryDPC.ENSURE_TEST_APP_INSTALLED_AS_PRIMARY_DPC_PRIORITY
 )

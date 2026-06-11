@@ -16,10 +16,11 @@
 
 package com.android.bedstead.testapps.annotations;
 
-import static com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence.ENSURE_HAS_DELEGATE_PRIORITY;
+import static com.android.bedstead.harrier.annotations.meta.AnnotationPriority.ENSURE_HAS_DELEGATE_PRIORITY;
 import static com.android.bedstead.testapps.annotations.EnsureTestAppInstalled.DEFAULT_KEY;
 
 import com.android.bedstead.harrier.annotations.FailureMode;
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority;
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor;
 
 import java.lang.annotation.ElementType;
@@ -33,6 +34,7 @@ import java.lang.annotation.Target;
  */
 @Target({ElementType.METHOD, ElementType.ANNOTATION_TYPE, ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
+@AnnotationPriority(ENSURE_HAS_DELEGATE_PRIORITY + 1)
 @Repeatable(EnsureTestAppDoesNotHavePermissionGroup.class)
 @UsesAnnotationExecutor(UsesAnnotationExecutor.TEST_APPS)
 public @interface EnsureTestAppDoesNotHavePermission {
@@ -42,17 +44,4 @@ public @interface EnsureTestAppDoesNotHavePermission {
 
     /** The action to be taken if the permission cannot be granted. */
     FailureMode failureMode() default FailureMode.FAIL;
-
-     /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * <p>Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * <p>If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * <p>Priority can be set to a {@link AnnotationPriorityRunPrecedence} constant, or to any {@link int}.
-     */
-    int priority() default ENSURE_HAS_DELEGATE_PRIORITY + 1;
 }

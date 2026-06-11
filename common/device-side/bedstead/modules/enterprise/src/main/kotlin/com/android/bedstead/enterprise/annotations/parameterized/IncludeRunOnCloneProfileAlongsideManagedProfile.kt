@@ -18,9 +18,9 @@ package com.android.bedstead.enterprise.annotations.parameterized
 
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDelegate
 import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence.EARLY
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority.Companion.EARLY
 import com.android.bedstead.harrier.annotations.ParameterizedAnnotationScope.ENTERPRISE
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.annotations.meta.ParameterizedAnnotation
 import com.android.bedstead.multiuser.annotations.RequireRunOnCloneProfile
 import com.google.auto.value.AutoAnnotation
@@ -30,24 +30,12 @@ import com.google.auto.value.AutoAnnotation
  */
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.RUNTIME)
+@AnnotationPriority(EARLY)
 @ParameterizedAnnotation(scope = ENTERPRISE)
 @RequireRunOnCloneProfile
 @EnsureHasWorkProfile(dpcIsPrimary = true, dpcKey = "dpc")
 @EnsureHasNoDelegate
-annotation class IncludeRunOnCloneProfileAlongsideManagedProfile(
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * <p>Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * <p>If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * <p>Priority can be set to a {@link AnnotationPriorityRunPrecedence} constant, or to any {@link int}.
-     */
-    val priority: Int = EARLY
-)
+annotation class IncludeRunOnCloneProfileAlongsideManagedProfile
 
 @AutoAnnotation
 fun includeRunOnCloneProfileAlongsideManagedProfile(): IncludeRunOnCloneProfileAlongsideManagedProfile {

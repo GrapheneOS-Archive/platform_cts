@@ -15,8 +15,8 @@
  */
 package com.android.bedstead.multiuser.annotations
 
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence.EARLY
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority.Companion.EARLY
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor
 
 /**
@@ -24,24 +24,12 @@ import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor
  * users at the same time
  */
 @UsesAnnotationExecutor(UsesAnnotationExecutor.MULTI_USER)
+@AnnotationPriority(EARLY)
 annotation class RequireMaxRunningUsersAtLeast(
 
     /**
      * The minimum number of users that can be running at a time in the system
      * corresponding to the "config_multiuserMaxRunningUsers" value
      */
-    val value: Int,
-
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * Priority can be set to a [AnnotationPriorityRunPrecedence] constant, or to any [Int].
-     */
-    val priority: Int = EARLY
+    val value: Int
 )

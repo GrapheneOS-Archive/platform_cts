@@ -17,10 +17,10 @@
 package com.android.bedstead.accounts.annotations;
 
 import static com.android.bedstead.harrier.UserType.INSTRUMENTED_USER;
-import static com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence.LATE;
+import static com.android.bedstead.harrier.annotations.meta.AnnotationPriority.LATE;
 
 import com.android.bedstead.harrier.UserType;
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence;
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority;
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor;
 
 import java.lang.annotation.ElementType;
@@ -35,6 +35,7 @@ import java.lang.annotation.Target;
 @Target({ElementType.METHOD, ElementType.ANNOTATION_TYPE, ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
 @Repeatable(EnsureHasAccountAuthenticatorGroup.class)
+@AnnotationPriority(EnsureHasAccountAuthenticator.ENSURE_HAS_ACCOUNT_AUTHENTICATOR_PRIORITY)
 @UsesAnnotationExecutor(UsesAnnotationExecutor.ACCOUNTS)
 public @interface EnsureHasAccountAuthenticator {
 
@@ -42,17 +43,4 @@ public @interface EnsureHasAccountAuthenticator {
 
     /** Which user type the account authenticator must be installed on. */
     UserType onUser() default INSTRUMENTED_USER;
-
-     /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * <p>Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * <p>If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * <p>Priority can be set to a {@link AnnotationPriorityRunPrecedence} constant, or to any {@link int}.
-     */
-    int priority() default ENSURE_HAS_ACCOUNT_AUTHENTICATOR_PRIORITY;
 }

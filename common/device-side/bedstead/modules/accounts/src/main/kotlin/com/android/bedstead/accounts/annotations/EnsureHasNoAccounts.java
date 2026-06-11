@@ -17,11 +17,12 @@
 package com.android.bedstead.accounts.annotations;
 
 import static com.android.bedstead.accounts.annotations.EnsureHasAccountAuthenticator.ENSURE_HAS_ACCOUNT_AUTHENTICATOR_PRIORITY;
+import static com.android.bedstead.accounts.annotations.EnsureHasNoAccounts.ENSURE_HAS_NO_ACCOUNTS_PRIORITY;
 import static com.android.bedstead.harrier.UserType.ANY;
 
 import com.android.bedstead.harrier.UserType;
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence;
 import com.android.bedstead.harrier.annotations.RequireNotInstantApp;
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority;
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor;
 
 import java.lang.annotation.ElementType;
@@ -32,6 +33,7 @@ import java.lang.annotation.Target;
 /** Ensure that no account exists. */
 @Target({ElementType.METHOD, ElementType.ANNOTATION_TYPE, ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
+@AnnotationPriority(ENSURE_HAS_NO_ACCOUNTS_PRIORITY)
 @UsesAnnotationExecutor(UsesAnnotationExecutor.ACCOUNTS)
 @RequireNotInstantApp(
         reason = "Uses DevicePolicyManager system service, which Instant Apps cannot utilize")
@@ -49,18 +51,4 @@ public @interface EnsureHasNoAccounts {
     /** Behaviour if there are some accounts for the user. */
     com.android.bedstead.harrier.annotations.FailureMode failureMode()
             default com.android.bedstead.harrier.annotations.FailureMode.SKIP;
-
-
-     /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * <p>Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * <p>If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * <p>Priority can be set to a {@link AnnotationPriorityRunPrecedence} constant, or to any {@link int}.
-     */
-    int priority() default ENSURE_HAS_NO_ACCOUNTS_PRIORITY;
 }

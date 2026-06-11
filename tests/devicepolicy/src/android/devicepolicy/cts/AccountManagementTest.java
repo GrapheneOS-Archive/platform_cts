@@ -337,12 +337,7 @@ public final class AccountManagementTest {
     }
 
     @Postsubmit(reason = "new test")
-    @CanSetPolicyTest(
-            policy = AccountManagement.class,
-            // Make sure @EnsureHasAccounts is invoked after annotations that subsequently call
-            // @EnsureHasNoAccounts (which otherwise removes the account created by
-            // @EnsureHasAccounts before it's expected).
-            priority = ENSURE_HAS_ACCOUNT_AUTHENTICATOR_PRIORITY - 1)
+    @CanSetPolicyTest(policy = AccountManagement.class)
     @EnsureHasAccount
     @EnsureDoesNotHaveUserRestriction(CommonUserRestrictions.DISALLOW_MODIFY_ACCOUNTS)
     public void removeAccount_withAccountManagementDisabled_throwsException() {

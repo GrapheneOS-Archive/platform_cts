@@ -15,8 +15,8 @@
  */
 package com.android.bedstead.harrier.annotations.parameterized
 
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence
 import com.android.bedstead.harrier.annotations.ParameterizedAnnotationScope
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.annotations.meta.ParameterizedAnnotation
 import com.google.auto.value.AutoAnnotation
 
@@ -27,25 +27,10 @@ import com.google.auto.value.AutoAnnotation
     AnnotationTarget.PROPERTY_GETTER,
     AnnotationTarget.PROPERTY_SETTER,
     AnnotationTarget.CLASS)
-@Retention(
-    AnnotationRetention.RUNTIME)
+@Retention(AnnotationRetention.RUNTIME)
+@AnnotationPriority(AnnotationPriority.EARLY)
 @ParameterizedAnnotation(scope = ParameterizedAnnotationScope.ENTERPRISE)
-annotation class IncludeNone(
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     *
-     * Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     *
-     * If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     *
-     * Priority can be set to a [AnnotationPriorityRunPrecedence] constant, or to any [int].
-     */
-    val priority: Int = AnnotationPriorityRunPrecedence.EARLY)
+annotation class IncludeNone
 
 @AutoAnnotation
 fun includeNone(): IncludeNone {

@@ -16,8 +16,6 @@
 
 package com.android.bedstead.harrier.annotations;
 
-import static com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence.PRECEDENCE_NOT_IMPORTANT;
-
 import com.android.bedstead.multiuser.annotations.RequireRunOnCloneProfile;
 
 import java.lang.annotation.ElementType;
@@ -41,6 +39,4 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 public @interface Postsubmit {
     String reason();
-
-    int priority() default PRECEDENCE_NOT_IMPORTANT;
 }

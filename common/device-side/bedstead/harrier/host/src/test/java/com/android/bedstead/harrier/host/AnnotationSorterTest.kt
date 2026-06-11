@@ -15,10 +15,8 @@
  */
 package com.android.bedstead.harrier.host
 
-import com.android.bedstead.harrier.DynamicParameterizedAnnotation
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.sortedByPriority
-import com.android.bedstead.nene.exceptions.NeneException
 import org.junit.Assert
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,19 +27,19 @@ class AnnotationSorterTest {
 
     // region Test Annotations
     @Retention(AnnotationRetention.RUNTIME)
-    internal annotation class FirstPriority(val priority: Int = AnnotationPriorityRunPrecedence.FIRST)
+    @AnnotationPriority(AnnotationPriority.FIRST)
+    internal annotation class FirstPriority
 
     @Retention(AnnotationRetention.RUNTIME)
-    internal annotation class MiddlePriority(val priority: Int = AnnotationPriorityRunPrecedence.MIDDLE)
+    @AnnotationPriority(AnnotationPriority.MIDDLE)
+    internal annotation class MiddlePriority
 
     @Retention(AnnotationRetention.RUNTIME)
-    internal annotation class LatePriority(val priority: Int = AnnotationPriorityRunPrecedence.LATE)
+    @AnnotationPriority(AnnotationPriority.LATE)
+    internal annotation class LatePriority
 
     @Retention(AnnotationRetention.RUNTIME)
     internal annotation class NoPriority // No priority() method
-
-    @Retention(AnnotationRetention.RUNTIME)
-    internal annotation class BrokenPriority(val priority: String = "broken") // Wrong return type
     // endregion
 
     // region Test Helper Classes
@@ -63,10 +61,6 @@ class AnnotationSorterTest {
 
         @NoPriority
         fun no() {
-        }
-
-        @BrokenPriority
-        fun broken() {
         }
     }
     // endregion
@@ -114,36 +108,6 @@ class AnnotationSorterTest {
     }
 
     @Test
-    fun testSort_withDynamicParameterizedAnnotation_sortsCorrectly() {
-        val first = getAnnotation("first") // Priority 0
-
-        // Use the real DynamicParameterizedAnnotation class
-        val emptyAnnotations = arrayOf<Annotation>()
-        val dynamicEarly = DynamicParameterizedAnnotation(
-            "early", emptyAnnotations, AnnotationPriorityRunPrecedence.EARLY // 5000
-        )
-        val dynamicLate = DynamicParameterizedAnnotation(
-            "late", emptyAnnotations, AnnotationPriorityRunPrecedence.LATE // 15000
-        )
-
-        val annotations = mutableListOf(dynamicLate, first, dynamicEarly)
-        val sortedAnnotations = annotations.sortedByPriority()
-
-        assertOrder(sortedAnnotations, first, dynamicEarly, dynamicLate)
-    }
-
-    @Test(expected = NeneException::class)
-    fun testSort_brokenPriorityMethod_throwsNeneException() {
-        val broken = getAnnotation("broken") // priority() returns a String, not Int
-        val annotations = mutableListOf(broken, broken)
-
-        // This should throw a NeneException due to InvocationTargetException -> ClassCastException
-        annotations.sortedByPriority()
-
-        Assert.fail("NeneException was not thrown as expected.")
-    }
-
-    @Test
     fun testSort_emptyList_doesNotThrow() {
         val annotations = mutableListOf<Annotation>()
         val sorted = annotations.sortedByPriority()
@@ -161,43 +125,5 @@ class AnnotationSorterTest {
 
         // The sort should be stable and correct, hitting the cache for duplicates
         assertOrder(sortedAnnotations, first, first, late, late)
-    }
-
-    @Test
-    fun testSort_mixedReflectiveAndDynamic_sortsCorrectly() {
-        val first = getAnnotation("first") // 0
-        val middle = getAnnotation("middle") // 10000
-        val noPriority = getAnnotation("no") // 20000
-
-        val emptyAnnotations = arrayOf<Annotation>()
-        val dynamicEarly = DynamicParameterizedAnnotation(
-            "early", emptyAnnotations, AnnotationPriorityRunPrecedence.EARLY // 5000
-        )
-        val dynamicLate = DynamicParameterizedAnnotation(
-            "late", emptyAnnotations, AnnotationPriorityRunPrecedence.LATE // 15000
-        )
-        val dynamicLast = DynamicParameterizedAnnotation(
-            "last", emptyAnnotations, AnnotationPriorityRunPrecedence.LAST // MAX_VALUE
-        )
-
-        val annotations = mutableListOf(
-            noPriority,
-            middle,
-            dynamicLate,
-            first,
-            dynamicLast,
-            dynamicEarly
-        )
-        val sortedAnnotations = annotations.sortedByPriority()
-
-        assertOrder(
-            sortedAnnotations,
-            first,
-            dynamicEarly,
-            middle,
-            dynamicLate,
-            noPriority,
-            dynamicLast
-        )
     }
 }

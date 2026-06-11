@@ -16,13 +16,14 @@
 
 package com.android.bedstead.harrier.annotations;
 
-import static com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence.FIRST;
 import static com.android.bedstead.nene.packages.CommonPackages.FEATURE_AUTOMOTIVE;
 import static com.android.bedstead.nene.packages.CommonPackages.FEATURE_LEANBACK;
 import static com.android.bedstead.nene.packages.CommonPackages.FEATURE_PC;
 import static com.android.bedstead.nene.packages.CommonPackages.FEATURE_TELEVISION;
 import static com.android.bedstead.nene.packages.CommonPackages.FEATURE_TOUCHSCREEN;
 import static com.android.bedstead.nene.packages.CommonPackages.FEATURE_WATCH;
+
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -31,6 +32,7 @@ import java.lang.annotation.Target;
 
 @Target({ElementType.METHOD, ElementType.ANNOTATION_TYPE, ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
+@AnnotationPriority(AnnotationPriority.FIRST)
 @RequireFeature(FEATURE_TOUCHSCREEN)
 @RequireDoesNotHaveFeature(FEATURE_WATCH)
 @RequireDoesNotHaveFeature(FEATURE_TELEVISION)
@@ -38,17 +40,4 @@ import java.lang.annotation.Target;
 @RequireDoesNotHaveFeature(FEATURE_AUTOMOTIVE)
 @RequireDoesNotHaveFeature(FEATURE_PC)
 public @interface RequireHandheldDevice {
-
-     /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * <p>Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * <p>If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * <p>Priority can be set to a {@link AnnotationPriorityRunPrecedence} constant, or to any {@link int}.
-     */
-    int priority() default FIRST;
 }

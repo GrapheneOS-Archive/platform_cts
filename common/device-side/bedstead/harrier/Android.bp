@@ -89,6 +89,7 @@ java_library_host {
         "src/main/java/com/android/bedstead/harrier/annotations/meta/RequiresBedsteadJUnit4.java",
         "src/main/java/com/android/bedstead/harrier/annotations/meta/RequireRunOnAnnotation.kt",
         "src/main/java/com/android/bedstead/harrier/annotations/meta/ParameterizedAnnotation.java",
+        "src/main/java/com/android/bedstead/harrier/annotations/meta/AnnotationPriority.kt",
         "src/main/java/com/android/bedstead/harrier/annotations/parameterized/IncludeNone.kt",
         "src/main/java/com/android/bedstead/harrier/annotations/AnnotationCostRunPrecedence.java",
         "src/main/java/com/android/bedstead/harrier/annotations/ParameterizedAnnotationScope.kt",

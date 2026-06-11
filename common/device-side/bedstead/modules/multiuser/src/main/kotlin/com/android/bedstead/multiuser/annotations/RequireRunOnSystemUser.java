@@ -16,10 +16,10 @@
 
 package com.android.bedstead.multiuser.annotations;
 
-import static com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence.REQUIRE_RUN_ON_PRECEDENCE;
+import static com.android.bedstead.harrier.annotations.meta.AnnotationPriority.REQUIRE_RUN_ON_PRECEDENCE;
 import static com.android.bedstead.nene.types.OptionalBoolean.ANY;
 
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence;
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority;
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor;
 import com.android.bedstead.multiuser.annotations.meta.RequireRunOnUserAnnotation;
 import com.android.bedstead.nene.types.OptionalBoolean;
@@ -43,6 +43,7 @@ import java.lang.annotation.Target;
  */
 @Target({ElementType.METHOD, ElementType.ANNOTATION_TYPE, ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
+@AnnotationPriority(REQUIRE_RUN_ON_PRECEDENCE)
 @RequireRunOnUserAnnotation(
         {"android.os.usertype.full.SYSTEM", "android.os.usertype.system.HEADLESS"})
 @UsesAnnotationExecutor(UsesAnnotationExecutor.MULTI_USER)
@@ -54,17 +55,4 @@ public @interface RequireRunOnSystemUser {
      * can be switched to.
      */
     OptionalBoolean switchedToUser() default ANY;
-
-     /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * <p>Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * <p>If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * <p>Priority can be set to a {@link AnnotationPriorityRunPrecedence} constant, or to any {@link int}.
-     */
-    int priority() default REQUIRE_RUN_ON_PRECEDENCE;
 }

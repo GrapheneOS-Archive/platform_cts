@@ -15,6 +15,7 @@
  */
 package com.android.bedstead.harrier.annotations
 
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.annotations.meta.RepeatingAnnotation
 
 @Target(
@@ -25,22 +26,8 @@ import com.android.bedstead.harrier.annotations.meta.RepeatingAnnotation
     AnnotationTarget.CLASS
 )
 @Retention(AnnotationRetention.RUNTIME)
+@AnnotationPriority(AnnotationPriority.MIDDLE)
 @RepeatingAnnotation
 annotation class EnsurePropertySetGroup(
     vararg val value: EnsurePropertySet,
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     *
-     * Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     *
-     * If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     *
-     * Priority can be set to a [AnnotationPriorityRunPrecedence] constant, or to any [int].
-     */
-    val priority: Int = AnnotationPriorityRunPrecedence.MIDDLE
 )
