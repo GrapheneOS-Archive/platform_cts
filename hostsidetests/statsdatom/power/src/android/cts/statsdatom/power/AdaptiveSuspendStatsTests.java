@@ -25,10 +25,6 @@ import android.cts.statsdatom.lib.ConfigUtils;
 import android.cts.statsdatom.lib.ReportUtils;
 import android.cts.statsdatom.lib.DeviceUtils;
 
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.host.HostFlagsValueProvider;
-
 import com.android.os.power.AdaptiveSuspendStats;
 import com.android.os.power.PowerExtensionAtoms;
 
@@ -48,15 +44,9 @@ import org.junit.runner.RunWith;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import com.android.server.stats.Flags;
-
 @RunWith(DeviceJUnit4ClassRunner.class)
 public class AdaptiveSuspendStatsTests extends BaseHostJUnit4Test {
     private ExtensionRegistry mRegistry;
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule =
-            HostFlagsValueProvider.createCheckFlagsRule(this::getDevice, this.getClass());
 
     @Before
     public void setUp() throws Exception {
@@ -91,7 +81,6 @@ public class AdaptiveSuspendStatsTests extends BaseHostJUnit4Test {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ADD_ADAPTIVE_SUSPEND_STATS_PULLER)
     public void testAdaptiveSuspendStats() throws Exception {
         List<AdaptiveSuspendStats> statsList = getPulledAtoms();
         assertThat(statsList).isNotEmpty();
