@@ -88,7 +88,6 @@ class OutputConfigurationTest {
                 "android.hardware.camera2.params.OutputConfiguration#getUsage",
             ]
     )
-    @RequiresFlagsEnabled(Flags.FLAG_OUTPUT_CONFIGURATION_GETTER)
     fun testFormatSizeUsageGetter() {
         val size = Size(2, 2)
         val maxImages = 1
