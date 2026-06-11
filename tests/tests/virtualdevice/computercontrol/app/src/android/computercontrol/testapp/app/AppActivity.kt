@@ -23,8 +23,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Insets
 import android.os.Bundle
 import android.util.Log
+import android.view.WindowInsets
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
@@ -75,6 +77,14 @@ class AppActivity : ComponentActivity() {
         registerReceiver(focusReceiver, filter, RECEIVER_EXPORTED)
 
         setContent { AppView(focusRequesters, this::sendInteraction) }
+
+        window.decorView.setOnApplyWindowInsetsListener { view, insets ->
+            val systemBarsInsets = insets.getInsets(WindowInsets.Type.systemBars())
+            if (systemBarsInsets != Insets.NONE) {
+                sendInteraction(Interaction(Action.WindowInsetsChanged(systemBarsInsets)))
+            }
+            view.onApplyWindowInsets(insets)
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

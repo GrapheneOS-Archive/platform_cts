@@ -24,12 +24,11 @@ import android.computercontrol.testapp.common.TestAppInteractionReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Insets
 import android.platform.test.annotations.RequiresFlagsEnabled
-import android.server.wm.ComponentNameUtils.getWindowName
-import android.server.wm.WindowManagerState
-import android.server.wm.WindowManagerStateHelper
 import android.view.Display
 import android.view.ViewGroup
+import android.view.WindowInsets
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.cts.input.UinputTouchScreen
@@ -59,7 +58,6 @@ class ComputerControlMirrorViewTest {
         get() = computerControlRule.context
 
     private lateinit var testAppInteractions: TestAppInteractionReceiver
-    private val windowManagerStateHelper = WindowManagerStateHelper()
 
     @Before
     fun setUp() {
@@ -70,46 +68,10 @@ class ComputerControlMirrorViewTest {
     fun tearDown() {
         testAppInteractions.close()
     }
-
-    private fun waitAndAssertActivityResumed(componentName: ComponentName) {
-        windowManagerStateHelper.waitAndAssertActivityState(
-            componentName,
-            WindowManagerState.STATE_RESUMED,
-        )
-        windowManagerStateHelper.waitForAppTransitionIdleOnDisplay(getDisplayId(componentName))
-    }
-
-    private fun getDisplayId(componentName: ComponentName): Int {
-        val windowName = getWindowName(componentName)
-        windowManagerStateHelper.waitForWindowSurfaceShown(windowName, true)
-        val windowState = windowManagerStateHelper.getWindowState(componentName)
-        assertThat(windowState).isNotNull()
-        return windowState.getDisplayId()
-    }
-
-    private fun launchApp(
-        packageNames: List<String>,
-        intent: Intent,
-        waitAction: (() -> Unit)? = null,
-    ): TestAppAgent {
-        return computerControlRule.launchTestAppAgent(packageNames).apply {
-            runCatching {
-                startActivity(intent)
-                if (waitAction != null) {
-                    waitAction()
-                } else {
-                    waitAndAssertActivityResumed(intent.component!!)
-                }
-            }.onFailure {
-                close()
-            }.getOrThrow()
-        }
-    }
-
     private fun launchTestApp(
         componentName: ComponentName = TEST_APP_COMPONENT_NAME
     ): TestAppAgent {
-        return launchApp(
+        return computerControlRule.launchApp(
             packageNames = listOf(componentName.packageName),
             intent = Intent().setComponent(componentName),
             waitAction = { testAppInteractions.nextAction<Action.ActivityReady>() }
@@ -157,7 +119,7 @@ class ComputerControlMirrorViewTest {
     private fun launchSecureContentSession(finishOnClick: Boolean = true): TestAppAgent =
         launchSessionWithBlockTrigger(
             setupAgent = {
-                launchApp(
+                computerControlRule.launchApp(
                     listOf(TEST_APP_PACKAGE_NAME, TEST_APP2_PACKAGE_NAME),
                     Intent().setComponent(TEST_APP_COMPONENT_NAME),
                     waitAction = { testAppInteractions.nextAction<Action.ActivityReady>() }
@@ -294,7 +256,9 @@ class ComputerControlMirrorViewTest {
             injectTouchToMirrorView(mirrorView, width / 2f, height / 2f)
 
             // SecureContentActivity should finish, revealing MainActivity
-            windowManagerStateHelper.waitAndAssertActivityRemoved(TEST_APP2_SECURE_COMPONENT_NAME)
+            computerControlRule.windowManagerStateHelper.waitAndAssertActivityRemoved(
+                TEST_APP2_SECURE_COMPONENT_NAME
+            )
         }
     }
 
@@ -419,6 +383,28 @@ class ComputerControlMirrorViewTest {
                 assertThat(textChange.textFieldId).isEqualTo(TestAppConstants.TEXT_FIELD_1)
                 assertThat(textChange.text).isEqualTo("Hello Virtual Device")
             }
+        }
+    }
+
+    @Test
+    fun interactiveMirrorView_propagatesInsets() {
+        launchSuspendedSession(TEST_APP_APP_ACTIVITY_COMPONENT_NAME).use { agent ->
+            val mirrorView = addMirrorViewToHost(agent, interactive = true)
+
+            // Simulate inset change on MirrorView by dispatching insets
+            val targetInsets = Insets.of(10, 20, 30, 40)
+            val windowInsets = WindowInsets.Builder()
+                .setInsets(WindowInsets.Type.systemBars(), targetInsets)
+                .build()
+
+            computerControlRule.scenario.onActivity { activity ->
+                mirrorView.dispatchApplyWindowInsets(windowInsets)
+            }
+
+            // Verify testAppInteractions receives Action.WindowInsetsChanged with matching insets
+            val insetsChange = testAppInteractions.nextAction<Action.WindowInsetsChanged>()
+            assertThat(insetsChange).isNotNull()
+            assertThat(insetsChange.insets).isEqualTo(targetInsets)
         }
     }
 

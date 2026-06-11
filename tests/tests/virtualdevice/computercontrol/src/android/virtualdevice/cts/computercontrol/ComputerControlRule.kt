@@ -21,6 +21,7 @@ import android.app.AppInteractionAttribution
 import android.app.Notification
 import android.app.Service
 import android.app.role.RoleManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentSender
@@ -28,6 +29,9 @@ import android.os.Binder
 import android.os.IBinder
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import android.server.wm.ComponentNameUtils.getWindowName
+import android.server.wm.WindowManagerState
+import android.server.wm.WindowManagerStateHelper
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -36,6 +40,7 @@ import com.android.bedstead.permissions.PermissionContextImpl
 import com.android.extensions.computercontrol.AutomatedPackageListener
 import com.android.extensions.computercontrol.ComputerControlExtensions
 import com.android.extensions.computercontrol.ComputerControlSession
+import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
@@ -55,6 +60,7 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
     val extension: ComputerControlExtensions by lazy {
         ComputerControlExtensions.getInstance(context, ComputerControlExtensions.getVersion())!!
     }
+    val windowManagerStateHelper = WindowManagerStateHelper()
 
     private val sessions = mutableSetOf<ComputerControlSession>()
 
@@ -332,6 +338,53 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
         }
 
         @Suppress("DEPRECATION") override fun onSessionClosed() {}
+    }
+
+    /**
+     * Gets the display ID on which the window of the given component is shown.
+     *
+     * This method waits for the window surface to be shown before querying its display ID.
+     */
+    fun getDisplayId(componentName: ComponentName): Int {
+        val windowName = getWindowName(componentName)
+        windowManagerStateHelper.waitForWindowSurfaceShown(windowName, true)
+        val windowState = windowManagerStateHelper.getWindowState(componentName)
+        assertThat(windowState).isNotNull()
+        return windowState.getDisplayId()
+    }
+
+    /**
+     * Waits for the activity of the given component to be resumed, and asserts that its transition
+     * state on the display is idle.
+     */
+    fun waitAndAssertActivityResumed(componentName: ComponentName) {
+        windowManagerStateHelper.waitAndAssertActivityState(
+            componentName,
+            WindowManagerState.STATE_RESUMED,
+        )
+        windowManagerStateHelper.waitForAppTransitionIdleOnDisplay(getDisplayId(componentName))
+    }
+
+    /**
+     * Launches a [TestAppAgent] and starts the activity defined by the given intent.
+     *
+     * It waits until the launched activity is resumed, and then runs the custom [waitAction] if
+     * provided. On failure, the session agent is automatically closed.
+     */
+    fun launchApp(
+        packageNames: List<String>,
+        intent: Intent,
+        waitAction: (() -> Unit)? = null,
+    ): TestAppAgent {
+        return launchTestAppAgent(packageNames).apply {
+            runCatching {
+                startActivity(intent)
+                waitAndAssertActivityResumed(intent.component!!)
+                waitAction?.invoke()
+            }.onFailure {
+                close()
+            }.getOrThrow()
+        }
     }
 
     companion object {
