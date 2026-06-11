@@ -68,3 +68,86 @@ android_test_helper_app {
         "general-tests",
     ],
 }
+
+android_test_helper_app {
+    name: "CtsInstallerCujTestRegisteredAppStoreApp",
+    defaults: ["cts_defaults"],
+    manifest: "AndroidManifestRegisteredAppStore.xml",
+    sdk_version: "current",
+    min_sdk_version: "36",
+    // tag this module as a cts test artifact
+    test_suites: [
+        "general-tests",
+    ],
+}
+
+android_test_helper_app {
+    name: "CtsInstallerCujTestRegisteredAppStoreMissingPermissionApp",
+    defaults: ["cts_defaults"],
+    manifest: "AndroidManifestRegisteredAppStoreMissingPermission.xml",
+    sdk_version: "current",
+    min_sdk_version: "36",
+    // tag this module as a cts test artifact
+    test_suites: [
+        "general-tests",
+    ],
+}
+
+android_test_helper_app {
+    name: "CtsInstallerCujTestRegisteredAppStoreLowTargetSdkApp",
+    defaults: ["cts_defaults"],
+    manifest: "AndroidManifestRegisteredAppStoreLowTargetSdk.xml",
+    sdk_version: "current",
+    // tag this module as a cts test artifact
+    test_suites: [
+        "general-tests",
+    ],
+}
+
+android_test_helper_app {
+    name: "CtsInstallerCujTestRegisteredAppStoreMissingReceiverApp",
+    defaults: ["cts_defaults"],
+    manifest: "AndroidManifestRegisteredAppStoreMissingReceiver.xml",
+    sdk_version: "current",
+    test_suites: ["general-tests"],
+}
+
+android_test_helper_app {
+    name: "CtsInstallerCujTestRegisteredAppStoreMissingLauncherApp",
+    defaults: ["cts_defaults"],
+    manifest: "AndroidManifestRegisteredAppStoreMissingLauncher.xml",
+    sdk_version: "current",
+    test_suites: ["general-tests"],
+}
+
+android_test_helper_app {
+    name: "CtsInstallerCujTestRegisteredAppStoreMissingShowAppInfoApp",
+    defaults: ["cts_defaults"],
+    manifest: "AndroidManifestRegisteredAppStoreMissingShowAppInfo.xml",
+    sdk_version: "current",
+    test_suites: ["general-tests"],
+}
+
+android_test_helper_app {
+    name: "CtsInstallerCujTestRegisteredAppStoreMissingSessionDetailsApp",
+    defaults: ["cts_defaults"],
+    manifest: "AndroidManifestRegisteredAppStoreMissingSessionDetails.xml",
+    sdk_version: "current",
+    test_suites: ["general-tests"],
+}
+
+android_test_helper_app {
+    name: "CtsInstallerCujTestRegisteredAppStoreMissingPostNotificationsApp",
+    defaults: ["cts_defaults"],
+    manifest: "AndroidManifestRegisteredAppStoreMissingPostNotifications.xml",
+    sdk_version: "current",
+    test_suites: ["general-tests"],
+}
+
+android_test_helper_app {
+    name: "CtsInstallerCujTestRegisteredAppStoreMissingInstallPermissionsApp",
+    defaults: ["cts_defaults"],
+    manifest: "AndroidManifestRegisteredAppStoreMissingInstallPermissions.xml",
+    sdk_version: "current",
+    test_suites: ["general-tests"],
+}
