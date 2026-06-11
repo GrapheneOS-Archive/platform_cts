@@ -498,12 +498,11 @@ public class SurfaceViewPreviewTest extends Camera2SurfaceViewTestCase {
         OutputConfiguration surfaceTextureOutput = new OutputConfiguration(maxPreviewSize,
                 SurfaceTexture.class);
 
-        if (Flags.outputConfigurationGetter()) {
-            assertEquals(surfaceViewOutput.getConfiguredFormat(), ImageFormat.PRIVATE);
-            assertEquals(surfaceTextureOutput.getConfiguredFormat(), ImageFormat.PRIVATE);
-            assertEquals(surfaceViewOutput.getConfiguredSize(), maxPreviewSize);
-            assertEquals(surfaceTextureOutput.getConfiguredSize(), maxPreviewSize);
-        }
+        assertEquals(surfaceViewOutput.getConfiguredFormat(), ImageFormat.PRIVATE);
+        assertEquals(surfaceTextureOutput.getConfiguredFormat(), ImageFormat.PRIVATE);
+        assertEquals(surfaceViewOutput.getConfiguredSize(), maxPreviewSize);
+        assertEquals(surfaceTextureOutput.getConfiguredSize(), maxPreviewSize);
+
         if (Flags.outputConfigurationGetUsage()) {
             assertEquals(
                     surfaceViewOutput.getUsage(),
