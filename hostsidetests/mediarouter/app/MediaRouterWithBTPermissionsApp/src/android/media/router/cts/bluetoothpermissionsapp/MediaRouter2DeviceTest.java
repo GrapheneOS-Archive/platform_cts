@@ -450,10 +450,14 @@ public class MediaRouter2DeviceTest {
         InstrumentationRegistry.getInstrumentation()
                 .getUiAutomation()
                 .adoptShellPermissionIdentity(Manifest.permission.MEDIA_CONTENT_CONTROL);
-
         MediaRouter2 router = MediaRouter2.getInstance(mContext);
         MediaRouter2Manager manager = MediaRouter2Manager.getInstance(mContext);
-
+        MediaRouter2.RouteCallback routeCallback = new MediaRouter2.RouteCallback() {};
+        RouteDiscoveryPreference preference =
+                new RouteDiscoveryPreference.Builder(
+                                List.of(FEATURE_SAMPLE), /* activeScan= */ true)
+                        .build();
+        router.registerRouteCallback(Runnable::run, routeCallback, preference);
         List<RouteListingPreference.Item> items =
                 List.of(
                         new RouteListingPreference.Item.Builder(ROUTE_ID_APP_1_ROUTE_1)
@@ -480,8 +484,12 @@ public class MediaRouter2DeviceTest {
         MediaRouter2ManagerCallbackImpl mediaRouter2ManagerCallback =
                 new MediaRouter2ManagerCallbackImpl();
         manager.registerCallback(Runnable::run, mediaRouter2ManagerCallback);
+
+        try {
+
         router.setRouteListingPreference(routeListingPreference);
         mediaRouter2ManagerCallback.waitForRouteListingPreferenceUpdateOnManager();
+
         RouteListingPreference receivedRouteListingPreference =
                 mediaRouter2ManagerCallback.mRouteListingPreference;
         Truth.assertThat(receivedRouteListingPreference).isEqualTo(routeListingPreference);
@@ -507,6 +515,10 @@ public class MediaRouter2DeviceTest {
         router.setRouteListingPreference(null);
         mediaRouter2ManagerCallback.waitForRouteListingPreferenceUpdateOnManager();
         Truth.assertThat(mediaRouter2ManagerCallback.mRouteListingPreference).isNull();
+        } finally {
+            router.unregisterRouteCallback(routeCallback);
+            manager.unregisterCallback(mediaRouter2ManagerCallback);
+        }
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MEDIA_ROUTE_2_INFO_PROVIDER_PACKAGE_NAME)
@@ -541,10 +553,14 @@ public class MediaRouter2DeviceTest {
         InstrumentationRegistry.getInstrumentation()
                 .getUiAutomation()
                 .adoptShellPermissionIdentity(Manifest.permission.MEDIA_CONTENT_CONTROL);
-
         MediaRouter2 router = MediaRouter2.getInstance(mContext);
         MediaRouter2Manager manager = MediaRouter2Manager.getInstance(mContext);
-
+        RouteDiscoveryPreference preference =
+                new RouteDiscoveryPreference.Builder(
+                                List.of(FEATURE_SAMPLE), /* activeScan= */ true)
+                        .build();
+        MediaRouter2.RouteCallback routeCallback = new MediaRouter2.RouteCallback() {};
+        router.registerRouteCallback(Runnable::run, routeCallback, preference);
         List<RouteListingPreference.Item> item =
                 List.of(
                         new RouteListingPreference.Item.Builder(ROUTE_ID_APP_1_ROUTE_1)
@@ -557,20 +573,25 @@ public class MediaRouter2DeviceTest {
                 new MediaRouter2ManagerCallbackImpl();
         manager.registerCallback(Runnable::run, mediaRouter2ManagerCallback);
 
-        router.setRouteListingPreference(routeListingPreference);
+        try {
+            router.setRouteListingPreference(routeListingPreference);
         mediaRouter2ManagerCallback.waitForRouteListingPreferenceUpdateOnManager();
+
         RouteListingPreference receivedRouteListingPreference =
                 mediaRouter2ManagerCallback.mRouteListingPreference;
         Truth.assertThat(receivedRouteListingPreference)
                 .isNotSameInstanceAs(routeListingPreference);
         Truth.assertThat(receivedRouteListingPreference).isEqualTo(routeListingPreference);
         Truth.assertThat(receivedRouteListingPreference.getItems()).hasSize(1);
-
         RouteListingPreference.Item receivedItem = receivedRouteListingPreference.getItems().get(0);
         Truth.assertThat(receivedItem.getSubText())
                 .isEqualTo(RouteListingPreference.Item.SUBTEXT_CUSTOM);
         Truth.assertThat(receivedItem.getCustomSubtextMessage())
                 .isEqualTo("Fake disable reason message");
+        } finally {
+            router.unregisterRouteCallback(routeCallback);
+            manager.unregisterCallback(mediaRouter2ManagerCallback);
+        }
     }
 
     @Test
