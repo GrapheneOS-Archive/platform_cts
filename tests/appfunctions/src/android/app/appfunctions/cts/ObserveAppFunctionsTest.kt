@@ -26,21 +26,19 @@ import android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest.Co
 import android.app.appfunctions.flags.Flags
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.CtsApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.DynamicSchemaHelperApp
-import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.LegacySchemaHelperApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.UpdatableHelperApp
 import android.app.appfunctions.testutils.AppFunctionUtils.TestAllowlistPackage
 import android.app.appfunctions.testutils.AppFunctionUtils.assertAppFunctionPackageMetadataEquals
 import android.app.appfunctions.testutils.AppFunctionUtils.assertFunctionEnabledState
+import android.app.appfunctions.testutils.AppFunctionUtils.clearInteractionAllowlist
 import android.app.appfunctions.testutils.AppFunctionUtils.getAllAppFunctionPackages
 import android.app.appfunctions.testutils.AppFunctionUtils.installExistingPackageAsUser
-import android.app.appfunctions.testutils.AppFunctionUtils.clearInteractionAllowlist
-import android.app.appfunctions.testutils.AppFunctionUtils.isAppFunctionEnabled
 import android.app.appfunctions.testutils.AppFunctionUtils.installPackage
 import android.app.appfunctions.testutils.AppFunctionUtils.runWithInteractionAllowlisted
-import android.app.appfunctions.testutils.AppFunctionUtils.setInteractionAllowlist
 import android.app.appfunctions.testutils.AppFunctionUtils.searchAppFunctions
 import android.app.appfunctions.testutils.AppFunctionUtils.setAppFunctionEnabled
 import android.app.appfunctions.testutils.AppFunctionUtils.setAppFunctionEnabledRemote
+import android.app.appfunctions.testutils.AppFunctionUtils.setInteractionAllowlist
 import android.app.appfunctions.testutils.AppFunctionUtils.uninstallPackage
 import android.app.appfunctions.testutils.AppFunctionUtils.uninstallPackageAsUser
 import android.app.appfunctions.testutils.ConcatStrings.Companion.CONCAT_STRINGS_FUNCTION_ID
@@ -613,30 +611,77 @@ class ObserveAppFunctionsTest {
         Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM,
     )
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ALLOWLIST_IN_GET_STATE_API)
-    fun changeEnabledState_notAllowlistedWithExecutePermission_shouldOnlySeeSelfUpdate() = doBlocking {
-        runWithInteractionAllowlisted(
-            CtsApp.TEST_ALLOWLIST_PACKAGE,
-            listOf(TestAllowlistPackage("some.other.package", CtsApp.CERTIFICATE)),
-        ) {
-            val observer = TestClientObserver()
-            var observation: AppFunctionObservation? = null
-            try {
-                observation = observeAppFunctions(observer)
+    fun changeEnabledState_notAllowlistedWithExecutePermission_shouldOnlySeeSelfUpdate() =
+        doBlocking {
+            runWithInteractionAllowlisted(
+                CtsApp.TEST_ALLOWLIST_PACKAGE,
+                listOf(TestAllowlistPackage("some.other.package", CtsApp.CERTIFICATE)),
+            ) {
+                val observer = TestClientObserver()
+                var observation: AppFunctionObservation? = null
+                try {
+                    observation = observeAppFunctions(observer)
 
-                assertChangedEnabledStateNotified(
-                    observer,
-                    CtsApp.FunctionNames.ADD,
-                    AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
-                )
-                assertChangedEnabledStateNotNotified(
-                    observer,
-                    DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT,
-                    AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
-                )
-            } finally {
-                observation?.cancel()
-                resetEnabledStates()
+                    assertChangedEnabledStateNotified(
+                        observer,
+                        CtsApp.FunctionNames.ADD,
+                        AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
+                    )
+                    assertChangedEnabledStateNotNotified(
+                        observer,
+                        DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT,
+                        AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
+                    )
+                } finally {
+                    observation?.cancel()
+                    resetEnabledStates()
+                }
             }
+        }
+
+    @Test
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
+    @IncludeRunOnPrimaryUser
+    @EnsureHasNoDeviceOwner
+    @EnsureHasPermission(
+        Manifest.permission.EXECUTE_APP_FUNCTIONS,
+        Manifest.permission.QUERY_ALL_PACKAGES,
+    )
+    @EnsureDoesNotHavePermission(
+        Manifest.permission.DISCOVER_APP_FUNCTIONS,
+        Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM,
+    )
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ALLOWLIST_IN_GET_STATE_API)
+    fun changeAllowlist_notifiesObserver() = doBlocking {
+        setInteractionAllowlist(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(CtsApp.TEST_ALLOWLIST_PACKAGE),
+        )
+        val observer = TestClientObserver()
+        var observation: AppFunctionObservation? = null
+        try {
+            observation = observeAppFunctions(observer)
+            installPackage(
+                DynamicSchemaHelperApp.ApkPaths.BASE_APP,
+                DynamicSchemaHelperApp.PACKAGE_NAME,
+                context,
+                checkIndexation = true,
+            )
+            assertThat(observer.updatedPackagesHistory.flatten())
+                .doesNotContain(DynamicSchemaHelperApp.PACKAGE_NAME)
+
+            setInteractionAllowlist(
+                CtsApp.TEST_ALLOWLIST_PACKAGE,
+                listOf(CtsApp.TEST_ALLOWLIST_PACKAGE, DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+            )
+
+            retryAssert {
+                assertThat(observer.updatedPackagesHistory.flatten())
+                    .contains(DynamicSchemaHelperApp.PACKAGE_NAME)
+            }
+        } finally {
+            observation?.cancel()
+            clearInteractionAllowlist()
         }
     }
 
@@ -1063,7 +1108,8 @@ class ObserveAppFunctionsTest {
                     )
                     .execute()
 
-                // Trigger an unrelated notification wait for it to be dispatched, to ensure preceding
+                // Trigger an unrelated notification wait for it to be dispatched, to ensure
+                // preceding
                 // notifications, if any, have already been dispatched.
                 val sentinelFunction = CtsApp.FunctionNames.ADD
                 manager.setAppFunctionEnabled(
