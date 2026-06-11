@@ -282,6 +282,10 @@ public class HostTestsActivity extends PassFailButtons.TestListActivity {
     private final ResultsReceiver mResultsReceiver = new ResultsReceiver();
     private boolean mReceiverRegistered = false;
 
+    // To store the original display mode.
+    private static final String STATE_ORIGINAL_DISPLAY_MODE = "original_display_mode";
+    private String mOriginalDisplayMode;
+
     // The adapter to render all tests in a list.
     protected ArrayTestListAdapter mTestListAdapter;
 
@@ -323,6 +327,16 @@ public class HostTestsActivity extends PassFailButtons.TestListActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Always use unfolded display mode for host-side tests.
+        mOriginalDisplayMode = TestListActivity.sCurrentDisplayMode;
+        if (savedInstanceState != null) {
+            // Restore original display mode from savedInstanceState so the original mode isn't
+            // overwritten during configuration changes.
+            mOriginalDisplayMode =
+                    savedInstanceState.getString(
+                            STATE_ORIGINAL_DISPLAY_MODE, TestListActivity.sCurrentDisplayMode);
+        }
+        TestListActivity.sCurrentDisplayMode = TestListActivity.DisplayMode.UNFOLDED.toString();
 
         setContentView(R.layout.pass_fail_list);
         setInfoResources(mTitleId, mMessageId, R.layout.host_tests_dialog);
@@ -362,6 +376,12 @@ public class HostTestsActivity extends PassFailButtons.TestListActivity {
     }
 
     @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(STATE_ORIGINAL_DISPLAY_MODE, mOriginalDisplayMode);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
 
@@ -370,6 +390,13 @@ public class HostTestsActivity extends PassFailButtons.TestListActivity {
         registerReceiver(mResultsReceiver, filter, Context.RECEIVER_EXPORTED);
         mReceiverRegistered = true;
         Log.i(TAG, "Registered broadcast receivers.");
+    }
+
+    @Override
+    public void finish() {
+        // Restore the original display mode when the HostTestsActivity is done.
+        TestListActivity.sCurrentDisplayMode = mOriginalDisplayMode;
+        super.finish();
     }
 
     @Override
