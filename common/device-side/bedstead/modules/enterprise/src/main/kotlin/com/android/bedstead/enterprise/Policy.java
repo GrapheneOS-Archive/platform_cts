@@ -79,7 +79,6 @@ import android.cts.testapisreflection.TestApisReflectionKt;
 import com.android.bedstead.enterprise.annotations.EnsureHasDelegate;
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDelegate;
 import com.android.bedstead.enterprise.annotations.EnsureTestAppInstalledAsPrimaryDPC;
-import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.AppOp;
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.Permission;
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnAffiliatedProfileOwnerAdditionalUser;
@@ -150,9 +149,10 @@ public final class Policy {
 
     // This is a map containing all Include* annotations and the flags which lead to them
     // This is not validated - every state must have a single APPLIED_BY annotation
-    private static final ImmutableMap<Integer, Function<EnterprisePolicy, Set<Annotation>>>
+    private static final ImmutableMap<Integer, Function<EnterprisePolicyWrapper, Set<Annotation>>>
             STATE_ANNOTATIONS =
-                    ImmutableMap.<Integer, Function<EnterprisePolicy, Set<Annotation>>>builder()
+                    ImmutableMap
+                            .<Integer, Function<EnterprisePolicyWrapper, Set<Annotation>>>builder()
                             .put(
                                     APPLIED_BY_SYSTEM_DEVICE_OWNER | APPLIES_TO_OWN_USER,
                                     singleAnnotation(includeRunOnSystemDeviceOwnerUser()))
@@ -387,10 +387,11 @@ public final class Policy {
     // a boolean indicating if this is the "can set" state (if it is false - it must be the
     // "cannot set" state). It should return a set of annotations to use.
     private static final ImmutableMap<
-                    Integer, BiFunction<EnterprisePolicy, Boolean, Set<Annotation>>>
+                    Integer, BiFunction<EnterprisePolicyWrapper, Boolean, Set<Annotation>>>
             DPC_STATE_ANNOTATIONS_BASE =
                     ImmutableMap
-                            .<Integer, BiFunction<EnterprisePolicy, Boolean, Set<Annotation>>>
+                            .<Integer,
+                                    BiFunction<EnterprisePolicyWrapper, Boolean, Set<Annotation>>>
                                     builder()
                             .put(
                                     APPLIED_BY_SYSTEM_DEVICE_OWNER,
@@ -472,12 +473,13 @@ public final class Policy {
                                                     .apply(flags))
                             .build();
 
-    private static final Map<Integer, BiFunction<EnterprisePolicy, Boolean, Set<Annotation>>>
+    private static final Map<Integer, BiFunction<EnterprisePolicyWrapper, Boolean, Set<Annotation>>>
             DPC_STATE_ANNOTATIONS =
                     DPC_STATE_ANNOTATIONS_BASE.entrySet().stream()
                             .collect(
                                     Collectors.toMap(
                                             Map.Entry::getKey, Policy::addGeneratedStates));
+
     private static final int APPLIED_BY_FLAGS =
             APPLIED_BY_SYSTEM_DEVICE_OWNER
                     | APPLIED_BY_SINGLE_DEVICE_OWNER
@@ -525,13 +527,6 @@ public final class Policy {
                     CommonPermissions.MANAGE_DEVICE_POLICY_PROFILES);
 
     private Policy() {}
-
-    @AutoAnnotation
-    public static EnterprisePolicy enterprisePolicy(
-            int[] dpc, Permission[] permissions, AppOp[] appOps, String[] delegatedScopes) {
-        return new AutoAnnotation_Policy_enterprisePolicy(
-                dpc, permissions, appOps, delegatedScopes);
-    }
 
     @AutoAnnotation
     private static EnsureTestAppInstalledAsPrimaryDPC ensureTestAppInstalledAsPrimaryDPC(
@@ -634,17 +629,17 @@ public final class Policy {
         return new AutoAnnotation_Policy_includeRunOnParentOfOrganizationOwnedProfileOwnerUsingParentInstance();
     }
 
-    private static Function<EnterprisePolicy, Set<Annotation>> singleAnnotation(
+    private static Function<EnterprisePolicyWrapper, Set<Annotation>> singleAnnotation(
             Annotation annotation) {
         return (i) -> ImmutableSet.of(annotation);
     }
 
-    private static Function<EnterprisePolicy, Set<Annotation>> multipleAnnotations(
+    private static Function<EnterprisePolicyWrapper, Set<Annotation>> multipleAnnotations(
             Annotation... annotations) {
         return (i) -> ImmutableSet.copyOf(annotations);
     }
 
-    private static Function<EnterprisePolicy, Set<Annotation>> generateDelegateAnnotation(
+    private static Function<EnterprisePolicyWrapper, Set<Annotation>> generateDelegateAnnotation(
             Annotation annotation, boolean isPrimary) {
         return (policy) -> {
             Annotation[] existingAnnotations =
@@ -674,9 +669,11 @@ public final class Policy {
         };
     }
 
-    private static BiFunction<EnterprisePolicy, Boolean, Set<Annotation>> addGeneratedStates(
-            ImmutableMap.Entry<Integer, BiFunction<EnterprisePolicy, Boolean, Set<Annotation>>>
+    private static BiFunction<EnterprisePolicyWrapper, Boolean, Set<Annotation>> addGeneratedStates(
+            ImmutableMap.Entry<
+                            Integer, BiFunction<EnterprisePolicyWrapper, Boolean, Set<Annotation>>>
                     entry) {
+
         return (policy, canSet) -> {
             if (hasDpcWithFlag(policy, entry.getKey() | CAN_BE_DELEGATED)) {
                 Set<Annotation> results = new HashSet<>(entry.getValue().apply(policy, canSet));
@@ -700,66 +697,28 @@ public final class Policy {
             List<EnterprisePolicyWrapper> enterprisePolicies) {
         Map<String, Set<Annotation>> policyClassToAnnotationsMap = new HashMap<>();
 
-        for (EnterprisePolicyWrapper enterprisePolicyWrapper : enterprisePolicies) {
-            EnterprisePolicy enterprisePolicyAnnotation =
-                    enterprisePolicy(
-                            enterprisePolicyWrapper.dpc(),
-                            enterprisePolicyWrapper.permissions(),
-                            enterprisePolicyWrapper.appOps(),
-                            enterprisePolicyWrapper.delegatedScopes());
+        for (EnterprisePolicyWrapper enterprisePolicy : enterprisePolicies) {
             Set<Annotation> annotations = new HashSet<>();
 
-            for (Map.Entry<Integer, Function<EnterprisePolicy, Set<Annotation>>> annotation :
+            for (Map.Entry<Integer, Function<EnterprisePolicyWrapper, Set<Annotation>>> annotation :
                     STATE_ANNOTATIONS.entrySet()) {
-                if (policyWillApply(enterprisePolicyAnnotation, annotation.getKey())) {
-                    annotations.addAll(annotation.getValue().apply(enterprisePolicyAnnotation));
+                if (policyWillApply(enterprisePolicy, annotation.getKey())) {
+                    annotations.addAll(annotation.getValue().apply(enterprisePolicy));
                 }
             }
 
-            for (Permission permission : enterprisePolicyAnnotation.permissions()) {
+            for (var permission : enterprisePolicy.permissions()) {
                 annotations.add(generateParameterizedPermissionAnnotation(permission));
             }
 
-            if (policyClassToAnnotationsMap.get(enterprisePolicyWrapper.policyClass()) == null) {
-                policyClassToAnnotationsMap.put(enterprisePolicyWrapper.policyClass(), annotations);
+            if (policyClassToAnnotationsMap.get(enterprisePolicy.policyClass()) == null) {
+                policyClassToAnnotationsMap.put(enterprisePolicy.policyClass(), annotations);
             } else {
-                policyClassToAnnotationsMap
-                        .get(enterprisePolicyWrapper.policyClass())
-                        .addAll(annotations);
+                policyClassToAnnotationsMap.get(enterprisePolicy.policyClass()).addAll(annotations);
             }
         }
 
         return policyClassToAnnotationsMap;
-    }
-
-    /** Get {@link EnterprisePolicy} values along with the class it was annotated on */
-    public static List<EnterprisePolicyWrapper> getEnterprisePolicyWithCallingClass(
-            Class<?>[] policies) {
-        if (policies.length == 0) {
-            throw new IllegalStateException("Cannot get EnterprisePolicy for zero policy classes");
-        }
-
-        List<EnterprisePolicyWrapper> enterprisePolicies = new ArrayList<>();
-
-        for (Class<?> policy : policies) {
-            EnterprisePolicy enterprisePolicy = policy.getAnnotation(EnterprisePolicy.class);
-            if (enterprisePolicy == null) {
-                throw new IllegalStateException(
-                        "Policy class must be annotated with EnterprisePolicy");
-            }
-
-            Policy.validateFlags(policy.getName(), enterprisePolicy.dpc());
-
-            enterprisePolicies.add(
-                    new EnterprisePolicyWrapper(
-                            policy.getName(),
-                            enterprisePolicy.dpc(),
-                            enterprisePolicy.permissions(),
-                            enterprisePolicy.appOps(),
-                            enterprisePolicy.delegatedScopes()));
-        }
-
-        return enterprisePolicies;
     }
 
     /**
@@ -767,10 +726,10 @@ public final class Policy {
      *
      * <p>These are states which should be run where the policy is able to be applied.
      */
-    public static List<Annotation> policyAppliesStates(EnterprisePolicy enterprisePolicy) {
+    public static List<Annotation> policyAppliesStates(EnterprisePolicyWrapper enterprisePolicy) {
         Set<Annotation> annotations = new HashSet<>();
 
-        for (Map.Entry<Integer, Function<EnterprisePolicy, Set<Annotation>>> annotation :
+        for (Map.Entry<Integer, Function<EnterprisePolicyWrapper, Set<Annotation>>> annotation :
                 STATE_ANNOTATIONS.entrySet()) {
             if (policyWillApply(enterprisePolicy, annotation.getKey())) {
                 annotations.addAll(annotation.getValue().apply(enterprisePolicy));
@@ -809,11 +768,13 @@ public final class Policy {
         return new ArrayList<>(annotations);
     }
 
-    private static boolean policyWillApply(EnterprisePolicy policy, Integer annotationFlags) {
+    private static boolean policyWillApply(
+            EnterprisePolicyWrapper policy, Integer annotationFlags) {
         return hasDpcWithFlag(policy, annotationFlags);
     }
 
-    private static boolean policyWillNotApply(EnterprisePolicy policy, Integer annotationFlag) {
+    private static boolean policyWillNotApply(
+            EnterprisePolicyWrapper policy, Integer annotationFlag) {
         if (hasFlag(annotationFlag, DO_NOT_APPLY_TO_POLICY_DOES_NOT_APPLY_TESTS)) {
             return false; // We don't support using this annotation for PolicyDoesNotApply tests
         }
@@ -829,10 +790,11 @@ public final class Policy {
      *
      * <p>These are states which should be run where the policy is not able to be applied.
      */
-    public static List<Annotation> policyDoesNotApplyStates(EnterprisePolicy enterprisePolicy) {
+    public static List<Annotation> policyDoesNotApplyStates(
+            EnterprisePolicyWrapper enterprisePolicy) {
         Set<Annotation> annotations = new HashSet<>();
 
-        for (Map.Entry<Integer, Function<EnterprisePolicy, Set<Annotation>>> annotation :
+        for (Map.Entry<Integer, Function<EnterprisePolicyWrapper, Set<Annotation>>> annotation :
                 STATE_ANNOTATIONS.entrySet()) {
             if (policyWillNotApply(enterprisePolicy, annotation.getKey())) {
                 annotations.addAll(annotation.getValue().apply(enterprisePolicy));
@@ -851,7 +813,7 @@ public final class Policy {
 
     /** Get parameterized test runs where the policy cannot be set for the given policy. */
     public static List<Annotation> cannotSetPolicyStates(
-            EnterprisePolicy enterprisePolicy,
+            EnterprisePolicyWrapper enterprisePolicy,
             boolean includeDeviceAdminStates,
             boolean includeNonDeviceAdminStates) {
 
@@ -862,7 +824,7 @@ public final class Policy {
                 allFlags = allFlags | p;
             }
 
-            for (Map.Entry<Integer, BiFunction<EnterprisePolicy, Boolean, Set<Annotation>>>
+            for (Map.Entry<Integer, BiFunction<EnterprisePolicyWrapper, Boolean, Set<Annotation>>>
                     appliedByFlag : DPC_STATE_ANNOTATIONS.entrySet()) {
 
                 if ((appliedByFlag.getKey() & APPLIED_BY_DPM_ROLE_HOLDER)
@@ -966,7 +928,7 @@ public final class Policy {
 
     /** Get state annotations where the policy can be set for the given policy. */
     public static List<Annotation> canSetPolicyStates(
-            EnterprisePolicy enterprisePolicy, boolean singleTestOnly) {
+            EnterprisePolicyWrapper enterprisePolicy, boolean singleTestOnly) {
         Set<Annotation> annotations = new HashSet<>();
 
         int allFlags = 0;
@@ -974,8 +936,9 @@ public final class Policy {
             allFlags = allFlags | p;
         }
 
-        for (Map.Entry<Integer, BiFunction<EnterprisePolicy, Boolean, Set<Annotation>>>
+        for (Map.Entry<Integer, BiFunction<EnterprisePolicyWrapper, Boolean, Set<Annotation>>>
                 appliedByFlag : DPC_STATE_ANNOTATIONS.entrySet()) {
+
             if ((appliedByFlag.getKey() & allFlags) == appliedByFlag.getKey()) {
                 annotations.addAll(
                         appliedByFlag.getValue().apply(enterprisePolicy, /* canSet= */ true));
@@ -1063,7 +1026,7 @@ public final class Policy {
         }
     }
 
-    private static boolean hasDpcWithFlag(EnterprisePolicy policy, int matchingFlag) {
+    private static boolean hasDpcWithFlag(EnterprisePolicyWrapper policy, int matchingFlag) {
         return Arrays.stream(policy.dpc()).anyMatch(it -> hasFlag(it, matchingFlag));
     }
 
