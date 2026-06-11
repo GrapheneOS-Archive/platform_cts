@@ -245,6 +245,42 @@ class AllowlistManagerTest {
         }
     }
 
+    @ApiTest(
+        apis = ["android.os.allowlist.AllowlistManager#queryAllowlist"]
+    )
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testQueryAllowlist_regionSupported_success() {
+        runWithShellPermissionIdentity {
+            val request = AllowlistRequest(AllowlistManager.ALLOWLIST_ID_TEST, Bundle())
+            val responseData = Bundle().apply {
+                putBoolean(AllowlistManager.RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED, true)
+            }
+            val customResponse =
+                AllowlistResponse(AllowlistManager.RESPONSE_STATUS_SUCCESS, responseData)
+
+            setTestProviderResponse(context, customResponse)
+
+            val latch = CountDownLatch(1)
+            var response: AllowlistResponse? = null
+
+            allowlistManager.queryAllowlist(request, context.mainExecutor) { resp ->
+                response = resp
+                latch.countDown()
+            }
+            assertThat(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
+            assertThat(response).isNotNull()
+            assertThat(response!!.status).isEqualTo(AllowlistManager.RESPONSE_STATUS_SUCCESS)
+            assertThat(
+                response.data.getBoolean(
+                    AllowlistManager.RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED,
+                    false
+                )
+            )
+                .isTrue()
+        }
+    }
+
     @ApiTest(apis = ["android.os.allowlist.AllowlistManager#addOnAllowlistChangedListener"])
     @Test
     fun testAddOnAllowlistChangedListener_withoutPermission_throwsException() {
