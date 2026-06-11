@@ -19,6 +19,7 @@ package android.virtualdevice.cts.computercontrol
 import android.companion.virtualdevice.flags.Flags
 import android.computercontrol.testapp.common.Action
 import android.computercontrol.testapp.common.Constants as TestAppConstants
+import android.computercontrol.testapp.common.TestAppFocusRequester
 import android.computercontrol.testapp.common.TestAppInteractionReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -32,10 +33,16 @@ import android.view.ViewGroup
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.cts.input.UinputTouchScreen
+import com.android.cts.mockime.ImeEventStreamTestUtils.editorMatcher
+import com.android.cts.mockime.ImeEventStreamTestUtils.expectCommand
+import com.android.cts.mockime.ImeEventStreamTestUtils.expectEvent
+import com.android.cts.mockime.ImeSettings
+import com.android.cts.mockime.MockImeSession
 import com.android.extensions.computercontrol.ComputerControlSession
 import com.android.extensions.computercontrol.view.MirrorView
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -353,10 +360,76 @@ class ComputerControlMirrorViewTest {
         }
     }
 
+    @Test
+    fun interactiveMirrorView_redirectsImeInput() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        assumeTrue(
+            MockImeSession.getUnavailabilityReason(instrumentation.context) == null
+        )
+
+        val mockImeSession = MockImeSession.create(
+            instrumentation.context,
+            instrumentation.uiAutomation,
+            ImeSettings.Builder()
+        )
+
+        mockImeSession.use { imeSession ->
+            val stream = imeSession.openEventStream()
+
+            // Re-adopt permissions because MockImeSession.create drops them due to internal
+            // runWithShellPermissionIdentity calls.
+            instrumentation.uiAutomation.adoptShellPermissionIdentity(
+                "android.permission.ACCESS_COMPUTER_CONTROL",
+                "android.permission.POST_NOTIFICATIONS"
+            )
+            launchSuspendedSession(TEST_APP_APP_ACTIVITY_COMPONENT_NAME).use { agent ->
+                val mirrorView = addMirrorViewToHost(agent, interactive = true)
+
+                // Tap MirrorView to focus the virtual display
+                val width = mirrorView.width
+                val height = mirrorView.height
+                injectTouchToMirrorView(mirrorView, width / 2f, height / 2f)
+
+                // Request focus on TextField 1 programmatically
+                val focusRequester = TestAppFocusRequester(context)
+                focusRequester.requestFocus(TestAppConstants.TEXT_FIELD_1)
+
+                // Verify MockIme receives onStartInput
+                expectEvent(
+                    stream,
+                    editorMatcher("onStartInput", TestAppConstants.TEXT_FIELD_1),
+                    5000
+                )
+
+                // Verify MockIme is shown on the host display
+                val imeDisplayId = expectCommand(stream, imeSession.callGetDisplayId(), 5000)
+                    .returnIntegerValue
+                var hostDisplayId = Display.INVALID_DISPLAY
+                computerControlRule.scenario.onActivity { activity ->
+                    hostDisplayId = activity.display.displayId
+                }
+                assertThat(imeDisplayId).isEqualTo(hostDisplayId)
+
+                // Commit text via IME
+                imeSession.callCommitText("Hello Virtual Device", 1)
+
+                // Verify AppActivity receives the text
+                val textChange = testAppInteractions.nextAction<Action.TextFieldValueChange>()
+                assertThat(textChange).isNotNull()
+                assertThat(textChange.textFieldId).isEqualTo(TestAppConstants.TEXT_FIELD_1)
+                assertThat(textChange.text).isEqualTo("Hello Virtual Device")
+            }
+        }
+    }
+
     companion object {
         private const val TEST_APP_PACKAGE_NAME = "android.computercontrol.testapp"
         private val TEST_APP_COMPONENT_NAME =
             ComponentName(TEST_APP_PACKAGE_NAME, "android.computercontrol.testapp.app.MainActivity")
+        private const val TEST_APP_APP_ACTIVITY_CLASS_NAME =
+            "android.computercontrol.testapp.app.AppActivity"
+        private val TEST_APP_APP_ACTIVITY_COMPONENT_NAME =
+            ComponentName(TEST_APP_PACKAGE_NAME, TEST_APP_APP_ACTIVITY_CLASS_NAME)
 
         private const val TEST_APP2_PACKAGE_NAME = "android.computercontrol.testapp2"
         private val TEST_APP2_COMPONENT_NAME =

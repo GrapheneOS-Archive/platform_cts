@@ -33,6 +33,7 @@
         <option name="test-file-name" value="CtsComputerControlTestApp.apk" />
         <option name="test-file-name" value="CtsComputerControlTestApp2.apk" />
         <option name="test-file-name" value="CtsComputerControlTestApp2WithoutLauncher.apk" />
+        <option name="test-file-name" value="CtsMockInputMethod.apk" />
         <option name="test-file-name" value="CtsVirtualDevicesComputerControlTests.apk" />
         <option name="test-file-name" value="CtsVirtualDeviceSessionApp.apk" />
     </target_preparer>
