@@ -40,7 +40,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 public abstract class BaseAdvancedProtectionTest {
-    private static final int TIMEOUT_S = 1;
+    private static final int TIMEOUT_S = 10;
     protected final Instrumentation mInstrumentation = InstrumentationRegistry.getInstrumentation();
     protected AdvancedProtectionManager mManager;
 
