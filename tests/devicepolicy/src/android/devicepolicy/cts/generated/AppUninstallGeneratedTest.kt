@@ -16,8 +16,8 @@
 
 package android.devicepolicy.cts
 
-import android.app.admin.PolicyIdentifier
 import android.app.admin.flags.Flags
+import android.app.admin.policy.ApplicationManagement
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER
@@ -78,17 +78,20 @@ public final class AppUninstallPolicyScopeUser
 @ApiTest(
     apis =
         [
-            "android.app.admin.PolicyIdentifier#APP_UNINSTALL",
-            "android.app.admin.PolicyIdentifier#APP_UNINSTALL_ALLOWED",
-            "android.app.admin.PolicyIdentifier#APP_UNINSTALL_DISALLOWED",
+            "android.app.admin.policy.ApplicationManagement#APP_UNINSTALL",
+            "android.app.admin.policy.ApplicationManagement#APP_UNINSTALL_ALLOWED",
+            "android.app.admin.policy.ApplicationManagement#APP_UNINSTALL_DISALLOWED",
         ]
 )
 class AppUninstallGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier by lazy { PolicyIdentifier.APP_UNINSTALL }
+    override val policyIdentifier by lazy { ApplicationManagement.APP_UNINSTALL }
 
     override val validValues by lazy {
-        listOf(PolicyIdentifier.APP_UNINSTALL_ALLOWED, PolicyIdentifier.APP_UNINSTALL_DISALLOWED)
+        listOf(
+            ApplicationManagement.APP_UNINSTALL_ALLOWED,
+            ApplicationManagement.APP_UNINSTALL_DISALLOWED,
+        )
     }
 
     override val invalidValueTestCases by lazy {

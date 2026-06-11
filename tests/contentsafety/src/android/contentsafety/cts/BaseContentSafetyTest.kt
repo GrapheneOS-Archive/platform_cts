@@ -21,7 +21,7 @@ import android.Manifest.permission.MANAGE_ROLE_HOLDERS
 import android.Manifest.permission.OBSERVE_ROLE_HOLDERS
 import android.app.admin.DevicePolicyManager
 import android.app.admin.PackageIdentifier
-import android.app.admin.PolicyIdentifier
+import android.app.admin.policy.ApplicationManagement
 import android.app.contentsafety.ContentSafetyManager
 import android.app.role.OnRoleHoldersChangedListener
 import android.app.role.RoleManager
@@ -83,7 +83,7 @@ open class BaseContentSafetyTest {
                         .dpmRoleHolder()
                         .devicePolicyManager()
                         .setPolicy_listOfPackage(
-                            PolicyIdentifier.CONTENT_SAFETY_APPS,
+                            ApplicationManagement.CONTENT_SAFETY_APPS,
                             DevicePolicyManager.POLICY_SCOPE_USER,
                             if (isAddition) apps.map { PackageIdentifier(it) } else null,
                         )
@@ -107,7 +107,7 @@ open class BaseContentSafetyTest {
                         .dpmRoleHolder()
                         .devicePolicyManager()
                         .setPolicy_listOfPackage(
-                            PolicyIdentifier.CONTENT_SAFETY_APPS,
+                            ApplicationManagement.CONTENT_SAFETY_APPS,
                             DevicePolicyManager.POLICY_SCOPE_USER,
                             if (isAddition) apps.map { PackageIdentifier(it) } else null,
                         )
