@@ -29,7 +29,6 @@ import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentat
 import static com.android.graphics.surfaceflinger.flags.Flags.FLAG_PARSE_EDID_VERSION_AND_INPUT_TYPE_V2;
 import static com.android.server.display.feature.flags.Flags.FLAG_ENABLE_GET_SUGGESTED_FRAME_RATE;
 import static com.android.server.display.feature.flags.Flags.FLAG_ENABLE_GET_SUPPORTED_REFRESH_RATES;
-import static com.android.server.display.feature.flags.Flags.FLAG_FRAME_RATE_MAPPING_API;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -1445,7 +1444,6 @@ public class DisplayTest extends TestBase {
 
     /** Tests that getFrameRateVelocityThreshold() returns a List of FrameRateVelocityPoint. */
     @Test
-    @RequiresFlagsEnabled(FLAG_FRAME_RATE_MAPPING_API)
     public void testGetFrameRateVelocityMappingWithDisplay() throws Throwable {
         Display[] displays = mDisplayManager.getDisplays();
         assertNotNull(displays);

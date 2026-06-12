@@ -16,21 +16,15 @@
 
 package android.view.cts;
 
-import static com.android.server.display.feature.flags.Flags.FLAG_FRAME_RATE_MAPPING_API;
-
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 
 import android.os.Parcel;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.view.FrameRateVelocityPoint;
 
 import androidx.test.filters.SmallTest;
 import androidx.test.runner.AndroidJUnit4;
 
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -38,11 +32,7 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 public class FrameRateVelocityPointTest {
 
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
     @Test
-    @RequiresFlagsEnabled(FLAG_FRAME_RATE_MAPPING_API)
     public void testConstructorAndGetters() {
         FrameRateVelocityPoint point = new FrameRateVelocityPoint(60.0f, 100.0f);
         assertEquals(60.0f, point.getFramePerSecond(), 0.0f);
@@ -50,7 +40,6 @@ public class FrameRateVelocityPointTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_FRAME_RATE_MAPPING_API)
     public void testEqualsAndHashCode() {
         FrameRateVelocityPoint point1 = new FrameRateVelocityPoint(60.0f, 100.0f);
         FrameRateVelocityPoint point2 = new FrameRateVelocityPoint(60.0f, 100.0f);
@@ -69,7 +58,6 @@ public class FrameRateVelocityPointTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_FRAME_RATE_MAPPING_API)
     public void testParcelable() {
         FrameRateVelocityPoint originalPoint = new FrameRateVelocityPoint(120.0f, 300.0f);
         Parcel parcel = Parcel.obtain();
@@ -83,7 +71,6 @@ public class FrameRateVelocityPointTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_FRAME_RATE_MAPPING_API)
     public void testDescribeContents() {
         FrameRateVelocityPoint point = new FrameRateVelocityPoint(60.0f, 100.0f);
         assertEquals(0, point.describeContents());
