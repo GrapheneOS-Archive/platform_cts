@@ -92,6 +92,21 @@ def _assert_correct_advanced_ev_compensation(
         f'Measured/modeled luma deltas too large! {e_msg}')
 
 
+def _write_basic_images_on_error(imgs, evs, log_path):
+  """Write basic images on failure.
+
+  Args:
+    imgs: list of image arrays from captures.
+    evs: list of EV compensation steps.
+    log_path: pointer to location to save files.
+  """
+  test_name_w_path = os.path.join(log_path, f'{_NAME}_basic')
+  for i, img in enumerate(imgs):
+    image_processing_utils.write_uint8_image(
+        img, f'{test_name_w_path}_{evs[i]}.jpg'
+    )
+
+
 def _extract_capture_luma(cap, ev):
   """Extract and log metadata while calculating luma value.
 
@@ -278,6 +293,7 @@ class EvCompensationTest(its_base_test.ItsBaseTest):
         fmt = {'format': 'yuv', 'width': _VGA_W, 'height': _VGA_H}
       logging.debug('YUV size: %d x %d', fmt['width'], fmt['height'])
       lumas = []
+      imgs = []
       for j, ev in enumerate(evs):
         luma_locked_rtol = luma_locked_rtols[j]
         # Capture a single shot with the same EV comp and locked AE.
@@ -290,6 +306,9 @@ class EvCompensationTest(its_base_test.ItsBaseTest):
             luma_locked.append(luma)
             if i == _THRESH_CONVERGE_FOR_EV-1:
               lumas.append(luma)
+              imgs.append(
+                  image_processing_utils.convert_capture_to_rgb_uint8_image(cap)
+              )
               if not math.isclose(min(luma_locked), max(luma_locked),
                                   rel_tol=luma_locked_rtol):
                 raise AssertionError(f'EV {ev} burst lumas: {luma_locked}, '
@@ -322,6 +341,7 @@ class EvCompensationTest(its_base_test.ItsBaseTest):
 
       # Assert unsaturated lumas increasing with increasing ev comp.
       if min_luma_diffs <= 0:
+        _write_basic_images_on_error(imgs, evs, log_path)
         raise AssertionError('Lumas not increasing with ev comp! '
                              f'EVs: {list(evs)}, lumas: {lumas}')
 
