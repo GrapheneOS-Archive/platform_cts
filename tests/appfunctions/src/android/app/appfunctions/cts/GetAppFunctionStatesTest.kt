@@ -235,7 +235,6 @@ class GetAppFunctionStatesTest {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM)
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
     fun getAppFunctionStates_returnsCorrectDefaultState_withSystemPermission() {
         getAppFunctionStates_returnsCorrectDefaultState_base()
     }
@@ -244,7 +243,6 @@ class GetAppFunctionStatesTest {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.DISCOVER_APP_FUNCTIONS)
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
     fun getAppFunctionStates_returnsCorrectDefaultState_withDiscoverPermission() {
         getAppFunctionStates_returnsCorrectDefaultState_base()
     }

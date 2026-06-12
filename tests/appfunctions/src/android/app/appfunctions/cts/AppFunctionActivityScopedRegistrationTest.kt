@@ -853,7 +853,6 @@ class AppFunctionActivityScopedRegistrationTest {
         }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM)
     fun getAppFunctionActivityState_withExecuteSystemPermission_returnsAllRegisteredFunctions() =
         doBlocking {
@@ -875,7 +874,6 @@ class AppFunctionActivityScopedRegistrationTest {
         }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
     @EnsureHasPermission(Manifest.permission.DISCOVER_APP_FUNCTIONS)
     fun getAppFunctionActivityState_discoverPermission_returnsAllRegisteredFunctions() =
         doBlocking {
