@@ -29,11 +29,9 @@ import android.bluetooth.BluetoothCodecType.CODEC_ID_APTX_HD
 import android.bluetooth.BluetoothCodecType.CODEC_ID_OPUS
 import android.bluetooth.BluetoothCodecType.CODEC_ID_SBC
 import android.bluetooth.BluetoothCodecType.CODEC_ID_SONY_LDAC
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
-import com.android.bluetooth.flags.Flags
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -399,7 +397,6 @@ class BluetoothCodecsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_A2DP_LDAC_API)
     fun codecType_createFromId_Ldac() {
         val cLDAC = BluetoothCodecType.createFromId(CODEC_ID_SONY_LDAC)
         assertThat(cLDAC).isNotNull()
@@ -407,7 +404,6 @@ class BluetoothCodecsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_A2DP_LDAC_API)
     fun codecType_createFromType_Ldac() {
         val c = BluetoothCodecType.createFromType(SOURCE_CODEC_TYPE_LDAC)
         assertThat(c).isNotNull()
