@@ -109,19 +109,21 @@ public final class UntrustedAppsPolicyScopeDevice
 )
 class UntrustedAppsGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier = AdvancedSecurityOverrides.UNTRUSTED_APPS
+    override val policyIdentifier by lazy { AdvancedSecurityOverrides.UNTRUSTED_APPS }
 
-    override val validValues =
+    override val validValues by lazy {
         listOf(
             AdvancedSecurityOverrides.UNTRUSTED_APPS_ALLOWED,
             AdvancedSecurityOverrides.UNTRUSTED_APPS_DISALLOWED,
         )
+    }
 
-    override val invalidValueTestCases =
+    override val invalidValueTestCases by lazy {
         listOf(
             InvalidValueTestCase(0), // Lower than lowest value
             InvalidValueTestCase(3), // Higher than highest value
         )
+    }
 
     override fun getDeviceState() = deviceState
 
