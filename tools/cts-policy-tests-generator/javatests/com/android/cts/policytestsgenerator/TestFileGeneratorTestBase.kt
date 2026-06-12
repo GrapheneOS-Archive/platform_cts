@@ -91,7 +91,8 @@ abstract class TestFileGeneratorTestBase {
         this.trimBefore("\nclass ").trim()
 
     // Find the EnterprisePolicy in the output file.
-    protected fun String.getEnterprisePolicy(scope: PolicyScope): String {
+    // Returns null if it's not found.
+    protected fun String.getEnterprisePolicy(scope: PolicyScope): String? {
         val scopeString =
             when (scope) {
                 PolicyScope.POLICY_SCOPE_USER -> "User"
@@ -111,12 +112,20 @@ abstract class TestFileGeneratorTestBase {
             ?.value
             // Remove the comments before the @EnterprisePolicy
             ?.trimBefore("@EnterprisePolicy")
-            ?: """
-             EnterprisePolicy NOT FOUND in:
-             -----------------------------
-             $this
-            """
-                .trimIndent()
+            ?.trimIndent()
+    }
+
+    // Find the UsesEnterprisePolicies annotation the output file.
+    // Returns null if it's not found.
+    protected fun String.getUsesEnterprisePolicies(): String? {
+        val regex =
+            ("@UsesEnterprisePolicies\\(" + // first line
+                    ".*?" + // body
+                    "\\)" // last line
+                )
+                .toRegex(RegexOption.DOT_MATCHES_ALL)
+
+        return regex.find(this)?.value?.trimIndent()
     }
 
     protected fun EnumPolicyMetadata.Builder.addValue(name: FullyQualifiedFieldName, value: Int) =
