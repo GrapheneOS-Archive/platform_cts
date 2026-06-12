@@ -16,6 +16,8 @@
 
 package android.provider.cts.media.modern;
 
+import static android.provider.cts.ProviderTestUtils.executeShellCommand;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -23,10 +25,14 @@ import static org.junit.Assume.assumeNotNull;
 
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.pm.PackageManager;
+import android.content.pm.ProviderInfo;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.SystemClock;
+import android.os.UserHandle;
 import android.os.storage.StorageManager;
 import android.os.storage.StorageVolume;
 import android.provider.MediaStore;
@@ -40,6 +46,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.File;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Supplier;
 
 @RunWith(AndroidJUnit4.class)
 public class MediaScannerTest {
@@ -47,6 +55,10 @@ public class MediaScannerTest {
     private static final String MEDIA_SERVICE_V2_CALL = "media_service_v2_call";
     private static final String WORK_INFO_STATE = "work_info_state";
     private static final String RUN_IDLE_MAINTENANCE_CALL = "run_idle_maintenance";
+    private static final long POLLING_TIMEOUT_MILLIS = 60000;
+    private static final long POLLING_SLEEP_MILLIS = 100;
+    private static final int MEDIAPROVIDER_PROCESS_START_TIMEOUT_MILLIS = 40000;
+    private static final int MEDIAPROVIDER_PROCESS_START_POLL_TIME_MILLIS = 200;
 
     private Context mContext;
     private ContentResolver mResolver;
@@ -226,6 +238,75 @@ public class MediaScannerTest {
     }
 
     @Test
+    public void testMediaScanner_recoversFilesAfterCacheClear() throws Exception {
+        // Stage files and folder
+        File downloadDir =
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+        File dir = new File(downloadDir, "CtsMediaScannerTest_" + System.currentTimeMillis());
+
+        File audioFile = new File(dir, "recovery_audio.mp3");
+        File binFile = new File(dir, "recovery_bin.bin");
+
+        dir.mkdirs();
+        MediaProviderTestUtils.stageFile(R.raw.testmp3, audioFile);
+        binFile.createNewFile();
+
+        // Scan files to ensure they are in the SQLite DB
+        MediaStore.scanFile(mResolver, audioFile);
+        MediaStore.scanFile(mResolver, binFile);
+
+        // Force a LevelDB backup of the databases
+        mResolver.call(MediaStore.AUTHORITY, "idle_maintenance_for_stable_uris", null, null);
+        MediaStore.waitForIdle(mResolver);
+
+        try {
+            // Adopt shell permissions to call pm clear and query
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity();
+
+            // Clear MediaProvider and wait for mount
+            clearMediaProvider();
+            assertTrue("Audio file missing from disk after clear", audioFile.exists());
+            assertTrue("Bin file missing from disk after clear", binFile.exists());
+
+            // Poll for Audio file to be indexed
+            pollForCondition(() -> {
+                try (Cursor c = mResolver.query(
+                        MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL),
+                        new String[] {MediaStore.Files.FileColumns.MEDIA_TYPE},
+                        MediaColumns.DATA + "=?",
+                        new String[] {audioFile.getAbsolutePath()},
+                        /* sortOrder= */ null)) {
+                    return c != null && c.getCount() == 1;
+                } catch (Exception e) {
+                    return false;
+                }
+            }, "Timed out waiting for Audio file to be indexed");
+
+            // Poll for Bin file to be indexed
+            pollForCondition(() -> {
+                try (Cursor c = mResolver.query(
+                        MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL),
+                        new String[] {MediaStore.Files.FileColumns.MEDIA_TYPE},
+                        MediaColumns.DATA + "=?",
+                        new String[] {binFile.getAbsolutePath()},
+                        /* sortOrder= */ null)) {
+                    return c != null && c.getCount() == 1 && c.moveToFirst()
+                            && c.getInt(0) == MediaStore.Files.FileColumns.MEDIA_TYPE_NONE;
+                } catch (Exception e) {
+                    return false;
+                }
+            }, "Timed out waiting for Bin file to be indexed");
+
+        } finally {
+            // Cleanup
+            audioFile.delete();
+            binFile.delete();
+            dir.delete();
+        }
+    }
+
     public void testMediaScanner_simultaneousScan() throws Exception {
         StorageVolume secondaryVolume = getSecondaryVolume();
         assumeNotNull("Skipping test: No mounted secondary volume found", secondaryVolume);
@@ -338,5 +419,63 @@ public class MediaScannerTest {
                     expectedCount,
                     c.getCount());
         }
+    }
+
+    private void clearMediaProvider() throws Exception {
+        String mpPackage = getMediaProviderPackageName();
+        int userId = UserHandle.myUserId();
+        executeShellCommand("pm clear --user " + userId + " " + mpPackage);
+        waitForMediaProviderProcessToStart();
+        waitForMountedAndIdleState(mResolver);
+        MediaStore.scanVolume(mResolver, MediaStore.VOLUME_EXTERNAL_PRIMARY);
+    }
+
+    private void waitForMediaProviderProcessToStart() throws Exception {
+        Uri uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL);
+        long start = System.currentTimeMillis();
+        while (System.currentTimeMillis() - start < MEDIAPROVIDER_PROCESS_START_TIMEOUT_MILLIS) {
+            try (Cursor c =
+                         mResolver.query(
+                                 uri,
+                                 new String[] {MediaStore.MediaColumns._ID},
+                                 /* selection */ null,
+                                 /* selectionArgs */ null,
+                                 /* sortOrder= */ null)) {
+                break;
+            } catch (Exception e) {
+                SystemClock.sleep(MEDIAPROVIDER_PROCESS_START_POLL_TIME_MILLIS);
+            }
+        }
+    }
+
+    private String getMediaProviderPackageName() {
+        PackageManager packageManager = mContext.getPackageManager();
+        ProviderInfo providerInfo = packageManager.resolveContentProvider(
+                MediaStore.AUTHORITY, PackageManager.MATCH_ALL);
+        return providerInfo.packageName;
+    }
+
+    private static void waitForMountedAndIdleState(ContentResolver resolver) throws Exception {
+        pollForExternalStorageMountedState();
+        MediaStore.waitForIdle(resolver);
+        pollForExternalStorageMountedState();
+        MediaStore.waitForIdle(resolver);
+    }
+
+    private static void pollForExternalStorageMountedState() throws Exception {
+        File target = Environment.getExternalStorageDirectory();
+        pollForCondition(() -> Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState(target)),
+                "Timed out while waiting for ExternalStorageState to be MEDIA_MOUNTED");
+    }
+
+    public static void pollForCondition(Supplier<Boolean> condition, String errorMessage)
+            throws Exception {
+        for (int i = 0; i < POLLING_TIMEOUT_MILLIS / POLLING_SLEEP_MILLIS; i++) {
+            if (condition.get()) {
+                return;
+            }
+            SystemClock.sleep(POLLING_SLEEP_MILLIS);
+        }
+        throw new TimeoutException(errorMessage);
     }
 }
