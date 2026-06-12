@@ -57,9 +57,9 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN, codeName = "CinnamonBun")
 @RequiresFlagsEnabled({
-        FLAG_REDACT_OTP_SMS,
-        FLAG_REDACT_OTP_SMS_API,
-        FLAG_REDACT_OTP_APP_COMPAT_API
+    FLAG_REDACT_OTP_SMS,
+    FLAG_REDACT_OTP_SMS_API,
+    FLAG_REDACT_OTP_APP_COMPAT_API
 })
 @EnsureHasNoDeviceOwner
 public class MmsSmsTest {
@@ -207,8 +207,11 @@ public class MmsSmsTest {
         final String message = mSmsOtpTestHelper.getSmsRetrieverOtpMessage() + " " + testWord;
         insertOtpMessage(message);
         try {
-            Uri uri = Telephony.MmsSms.SEARCH_URI.buildUpon().appendQueryParameter("pattern",
-                    testWord).build();
+            Uri uri =
+                    Telephony.MmsSms.SEARCH_URI
+                            .buildUpon()
+                            .appendQueryParameter("pattern", testWord)
+                            .build();
             mSmsOtpTestHelper.assertSmsPresenceWithoutProjection(uri, true);
             stopBeingDefaultSmsApp();
             // Message should be inaccessible when querying by mms-sms search
@@ -289,5 +292,83 @@ public class MmsSmsTest {
         } finally {
             ensureDefaultSmsApp();
         }
+    }
+
+    @Test
+    public void testSms_restricted_snippetHidden_mmsSmsConversationSubject() {
+        verifySmsSnippetRedaction(initializeThreadId(), "subject", /* isRestricted= */ true);
+    }
+
+    @Test
+    public void testSms_restricted_snippetHidden_mmsSmsConversationRecipients() {
+        verifySmsSnippetRedaction(initializeThreadId(), "recipients", /* isRestricted= */ true);
+    }
+
+    @Test
+    public void testSms_unrestricted_snippetNotHidden_mmsSmsConversationSubject() {
+        verifySmsSnippetRedaction(initializeThreadId(), "subject", /* isRestricted= */ false);
+    }
+
+    @Test
+    public void testSms_unrestricted_snippetNotHidden_mmsSmsConversationRecipients() {
+        verifySmsSnippetRedaction(initializeThreadId(), "recipients", /* isRestricted= */ false);
+    }
+
+    @Test
+    public void testMms_restricted_snippetHidden_mmsSmsConversationSubject() {
+        verifyMmsSnippetRedaction(initializeThreadId(), "subject", /* isRestricted= */ true);
+    }
+
+    @Test
+    public void testMms_restricted_snippetHidden_mmsSmsConversationRecipients() {
+        verifyMmsSnippetRedaction(initializeThreadId(), "recipients", /* isRestricted= */ true);
+    }
+
+    @Test
+    public void testMms_unrestricted_snippetNotHidden_mmsSmsConversationSubject() {
+        verifyMmsSnippetRedaction(initializeThreadId(), "subject", /* isRestricted= */ false);
+    }
+
+    @Test
+    public void testMms_unrestricted_snippetNotHidden_mmsSmsConversationRecipients() {
+        verifyMmsSnippetRedaction(initializeThreadId(), "recipients", /* isRestricted= */ false);
+    }
+
+    private void verifySmsSnippetRedaction(long threadId, String uriSuffix, boolean isRestricted) {
+        final String message = "secret test sms message";
+        mSmsTestHelper.insertTestSms(TEST_ADDRESS, message, System.currentTimeMillis(),
+            isRestricted);
+
+        try {
+            Uri uri = Uri.parse("content://mms-sms/conversations/" + threadId + "/" + uriSuffix);
+            mSmsOtpTestHelper.assertSnippetRedacted(uri, message, /* isRedacted= */ isRestricted);
+            stopBeingDefaultSmsApp();
+            mSmsOtpTestHelper.assertSnippetRedacted(uri, message, /* isRedacted= */ isRestricted);
+        } finally {
+            ensureDefaultSmsApp();
+        }
+    }
+
+    private void verifyMmsSnippetRedaction(long threadId, String uriSuffix, boolean isRestricted) {
+        final String subject = "secret test mms subject";
+        mSmsTestHelper.insertTestMms(threadId, subject, System.currentTimeMillis(), isRestricted);
+
+        try {
+            Uri uri = Uri.parse("content://mms-sms/conversations/" + threadId + "/" + uriSuffix);
+            mSmsOtpTestHelper.assertSnippetRedacted(uri, subject, /* isRedacted= */ isRestricted);
+            stopBeingDefaultSmsApp();
+            mSmsOtpTestHelper.assertSnippetRedacted(uri, subject, /* isRedacted= */ isRestricted);
+        } finally {
+            ensureDefaultSmsApp();
+        }
+    }
+
+    private long initializeThreadId() {
+        Uri uri = mSmsTestHelper.insertTestSms(TEST_ADDRESS, "test_sms_message_1",
+                System.currentTimeMillis(), /* isRestricted= */ false);
+        long threadId = getThreadId(uri);
+        mSmsTestHelper.insertTestMms(threadId, "test_mms_message_1", System.currentTimeMillis(),
+                /* isRestricted= */ false);
+        return threadId;
     }
 }
