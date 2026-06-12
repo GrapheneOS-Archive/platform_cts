@@ -194,6 +194,14 @@ public class TrashBehaviorTest {
             String trashedPath =
                     MediaStore.trashFile(mContentResolver, testImageFile1.getAbsolutePath());
 
+            // Wait for MediaProvider to process asynchronous empty directory cleanup
+            MediaProviderTestUtils.waitForIdle();
+            verifyFileCounts(
+                    "After Trashing: Expected 0 non-trashed and 1 trashed items.",
+                    /* expectedNonTrashedCount */ 0,
+                    /* expectedTrashedCount */ 1,
+                    baseTestDirectory.getName());
+
             // now create a file with the same name in the same directory
             final File testImageFile2 = new File(baseTestDirectory, imageFileName);
             MediaProviderTestUtils.stageFile(
