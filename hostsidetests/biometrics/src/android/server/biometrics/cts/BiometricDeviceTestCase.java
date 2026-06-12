@@ -56,6 +56,16 @@ abstract class BiometricDeviceTestCase extends DeviceTestCase implements IBuildR
         return DeviceUtils.hasFeature(getDevice(), FEATURE_AUTOMOTIVE);
     }
 
+    /** If device is a Qemu emulator */
+    protected boolean isQemuVirtualDevice() throws Exception {
+        final String qemu = getProperty("ro.boot.qemu");
+        return qemu.equals("1");
+    }
+
+    private String getProperty(String prop) throws Exception {
+        return getDevice().executeShellCommand("getprop " + prop).replace("\n", "");
+    }
+
     /** {@see PackageManager.FEATURE_FACE}. */
     protected boolean hasFeatureFace(boolean aidlOnly) throws Exception {
         final boolean hasFeature = DeviceUtils.hasFeature(getDevice(), FEATURE_FACE);
