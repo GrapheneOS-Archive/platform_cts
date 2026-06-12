@@ -7505,6 +7505,8 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="skip_reason_non_mandatory_test">This is a non-mandatory test. A pass will be granted regardless of the result.\nNote that it is encouraged to run the test and meet the requirement, as it will be mandatory in future releases.</string>
     <string name="skip_reason_device_is_emulator">The device is an emulator, so this test is skippable and a pass will be granted regardless of the result.</string>
     <string name="skip_reason_lacks_support_template">The device lacks %1$s support, so this test is skippable and a pass will be granted regardless of the result.</string>
+    <string name="skip_reason_not_specific_device_template">The device is not categorized as %1$s, so this test is skippable and a pass will be granted regardless of the result.</string>
+
     <!-- Strings for SimLockTestActivity -->
     <string name="sim_lock_test">SIM Lock Tests</string>
     <string name="sim_lock_test_info">This test verifies that the SIM lock and automatic SIM PIN management features are working properly.\n\nPre-requirements include having a device lock set up.</string>
