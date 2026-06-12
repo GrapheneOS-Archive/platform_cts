@@ -47,6 +47,7 @@ import android.content.AutofillOptions;
 import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
@@ -104,6 +105,7 @@ import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -174,6 +176,8 @@ public final class Helper {
 
     private static final long TIME_SLICE = 50;
     private static final long DEFAULT_TIMEOUT = 3_000;
+    private static final String CONTEXT_IMPL_CLASS = "android.app.ContextImpl";
+    private static final String SERVICE_CACHE_FIELD = "mServiceCache";
 
     /**
      * Helper interface used to filter nodes.
@@ -1786,6 +1790,49 @@ public final class Helper {
      */
     public static void clearApplicationAutofillOptions(@NonNull Context context) {
         context.getApplicationContext().setAutofillOptions(null);
+    }
+
+    /** Clear cached AutofillManager instance from the context. */
+    public static void clearAutofillManagerCache(@NonNull Context context) {
+        clearAutofillManagerCacheFromContext(context);
+        Context appContext = context.getApplicationContext();
+        if (appContext != null && appContext != context) {
+            clearAutofillManagerCacheFromContext(appContext);
+        }
+    }
+
+    private static void clearAutofillManagerCacheFromContext(@NonNull Context context) {
+        try {
+            Context currentContext = context;
+            while (currentContext instanceof ContextWrapper) {
+                Context base = ((ContextWrapper) currentContext).getBaseContext();
+                if (base == null) {
+                    break;
+                }
+                currentContext = base;
+            }
+            if (currentContext.getClass().getName().equals(CONTEXT_IMPL_CLASS)) {
+                Field mServiceCacheField =
+                        currentContext.getClass().getDeclaredField(SERVICE_CACHE_FIELD);
+                mServiceCacheField.setAccessible(true);
+                Object[] serviceCache = (Object[]) mServiceCacheField.get(currentContext);
+                if (serviceCache != null) {
+                    for (int i = 0; i < serviceCache.length; i++) {
+                        if (serviceCache[i] instanceof AutofillManager) {
+                            serviceCache[i] = null;
+                            if (VERBOSE) {
+                                Log.v(
+                                        TAG,
+                                        "Cleared cached AutofillManager from context "
+                                                + currentContext);
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to clear AutofillManager cache", e);
+        }
     }
 
     /**

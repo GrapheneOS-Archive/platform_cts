@@ -89,6 +89,7 @@ public class VirtualContainerActivityTest
                         public void evaluate() throws Throwable {
                             // Clear client-side options immediately.
                             Helper.clearApplicationAutofillOptions(sContext);
+                            Helper.clearAutofillManagerCache(sContext);
                             base.evaluate();
                         }
                     };
