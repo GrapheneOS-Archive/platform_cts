@@ -106,9 +106,6 @@
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#getAppFunctionActivityState_inTheSeparateApp_returnsRegisteredFunction"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#getAppFunctionActivityState_withExecutePermission_returnsAllRegisteredFunctions"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionInteractionHistoryTest#executeAppFunctionInDifferentUser_shouldCreateInteractionHistoryInTargetUser"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerTest#executeAppFunction_crossUser_targetWorkProfileRestricted_fail[IncludeRunOnProfileOwnerPrimaryUser]"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerTest#executeAppFunction_platformManager_platformAppFunctionService_success_nonParam"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerTest#executeAppFunction_throwsException_nonParam"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerV2Test#checkManagerNotNull"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerV2Test#executeAppFunctionWithPermission_processStateIsBfgs"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerV2Test#executeAppFunction_cancellationSignal_cancellationTimedOut_unbind"/>

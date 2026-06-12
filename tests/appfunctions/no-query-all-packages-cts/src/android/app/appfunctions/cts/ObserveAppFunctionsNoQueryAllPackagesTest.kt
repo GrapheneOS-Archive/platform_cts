@@ -20,7 +20,6 @@ import android.app.appfunctions.AppFunctionManager
 import android.app.appfunctions.AppFunctionName
 import android.app.appfunctions.AppFunctionObservation
 import android.app.appfunctions.AppFunctionObserver
-import android.app.appfunctions.flags.Flags
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.CtsNoQueryAllApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.DynamicSchemaHelperApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.LegacySchemaHelperApp
@@ -32,9 +31,6 @@ import android.app.appfunctions.testutils.AppFunctionUtils.setAppFunctionEnabled
 import android.app.appfunctions.testutils.AppFunctionUtils.uninstallPackage
 import android.app.appfunctions.testutils.CtsTestUtil.retryAssert
 import android.content.Context
-import android.platform.test.annotations.RequiresFlagsEnabled
-import android.platform.test.flag.junit.CheckFlagsRule
-import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bedstead.nene.utils.ShellCommand
 import com.android.bedstead.harrier.BedsteadJUnit4
@@ -55,9 +51,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
-@RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
 class ObserveAppFunctionsNoQueryAllPackagesTest {
-    @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     private val context: Context
         get() = InstrumentationRegistry.getInstrumentation().targetContext
