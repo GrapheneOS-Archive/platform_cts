@@ -352,6 +352,7 @@ class ComputerControlExtensionsTest {
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_PUBLIC_DEVICE_PROFILE)
+    @RequiresFlagsDisabled(Flags.FLAG_NORMALIZE_COMPUTER_CONTROL)
     @Test
     fun requestSession_createsVirtualDeviceWithComputerControlProfile() {
         val latch = CountDownLatch(1)
