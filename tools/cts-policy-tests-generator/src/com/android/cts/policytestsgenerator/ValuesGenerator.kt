@@ -80,28 +80,27 @@ object ValuesGenerator {
         buildList {
                 // emptyStringAllowed: An empty string.
                 if (metadata.emptyStringAllowed) {
-                    add("")
+                    add("".quote())
                 }
                 // hasMaxLength: A string with the maximum allowed length.
                 if (metadata.hasMaxLength()) {
-                    add("a".repeat(metadata.maxLength))
+                    add("\"a\".repeat(${metadata.maxLength})")
                 } else {
-                    add("a-value")
+                    add("a-value".quote())
                 }
                 // pureWhitespaceAllowed: A string with pure whitespace.
                 if (metadata.pureWhitespaceAllowed) {
-                    add("   ")
+                    add("   ".quote())
                 }
                 // unprintableCharactersAllowed: A string with unprintable characters.
                 if (metadata.unprintableCharactersAllowed) {
-                    add("value \\n value")
+                    add("value \\n value".quote())
                 }
                 // pureWhitespaceAllowed and unprintableCharactersAllowed
                 if (metadata.pureWhitespaceAllowed && metadata.unprintableCharactersAllowed) {
-                    add("\\r\\n\\t")
+                    add("\\r\\n\\t".quote())
                 }
             }
-            .quoteAll()
             .distinct()
 
     private fun generateInvalidStrings(metadata: StringPolicyMetadata): List<InvalidValueTestCase> =
@@ -114,8 +113,8 @@ object ValuesGenerator {
             if (metadata.hasMaxLength()) {
                 add(
                     InvalidValueTestCase(
-                        "a".repeat(metadata.maxLength + 1).quote(),
-                        "String length exceeds max length",
+                        "\"a\".repeat(${metadata.maxLength + 1})",
+                        "longer than the maximum length",
                     )
                 )
             }
@@ -131,15 +130,14 @@ object ValuesGenerator {
                         "Unprintable characters are not allowed",
                     )
                 )
-            }
-            // pureWhitespaceAllowed and unprintableCharactersAllowed
-            if (!metadata.pureWhitespaceAllowed || !metadata.unprintableCharactersAllowed) {
                 add(
                     InvalidValueTestCase(
                         "\\r\\n\\t".quote(),
                         "Unprintable characters are not allowed",
                     )
                 )
+            } else if (!metadata.pureWhitespaceAllowed) {
+                add(InvalidValueTestCase("\\r\\n\\t".quote(), "Pure whitespace is not allowed"))
             }
         }
 
