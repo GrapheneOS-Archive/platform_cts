@@ -25,11 +25,11 @@ android_test {
     libs: [
         "android.test.runner.stubs.test",
         "android.test.base.stubs.test",
-        "CtsCameraTestCases",
+        "CtsCameraTestCasesDev",
     ],
 
     data: [
-        ":CtsCameraTestCases",
+        ":CtsCameraTestCasesDev",
     ],
 
     // Tag this module as a cts test artifact
