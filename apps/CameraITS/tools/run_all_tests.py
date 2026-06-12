@@ -230,6 +230,9 @@ SUB_CAMERA_TESTS = {
     'scene2_a': (
         'test_num_faces',
     ),
+    'scene3': (
+        'test_flip_mirror',
+    ),
     'scene4': (
         'test_aspect_ratio_and_crop',
     ),
