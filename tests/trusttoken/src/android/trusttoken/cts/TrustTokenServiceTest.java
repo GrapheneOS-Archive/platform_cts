@@ -32,10 +32,6 @@ import android.os.CancellationSignal;
 import android.os.CancellationSignal.OnCancelListener;
 import android.os.IBinder;
 import android.os.OutcomeReceiver;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-import android.security.Flags;
 import android.security.trusttoken.TrustTokenRequest;
 import android.security.trusttoken.TrustTokenResponse;
 import android.security.trusttoken.TrustTokenService;
@@ -46,7 +42,6 @@ import androidx.annotation.NonNull;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -55,8 +50,6 @@ import java.util.concurrent.TimeUnit;
 
 @RunWith(AndroidJUnit4.class)
 public final class TrustTokenServiceTest {
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private TestTrustTokenService mService;
     private TrustTokenServiceClient mClient;
@@ -100,7 +93,6 @@ public final class TrustTokenServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_TALISMAN_SERVICE_API)
     public void getTrustTokens_unimplemented_throws() {
         mService.mThrowOnRequest = true;
         assertThrows(
@@ -109,7 +101,6 @@ public final class TrustTokenServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_TALISMAN_SERVICE_API)
     public void onBind_correctAction_returnsBinder() {
         Intent intent = new Intent(TrustTokenService.SERVICE_INTERFACE);
         IBinder binder = mService.onBind(intent);
@@ -117,7 +108,6 @@ public final class TrustTokenServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_TALISMAN_SERVICE_API)
     public void onBind_wrongAction_returnsNull() {
         Intent intent = new Intent("wrong.action");
         IBinder binder = mService.onBind(intent);
@@ -125,14 +115,12 @@ public final class TrustTokenServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_TALISMAN_SERVICE_API)
     public void onBind_nullIntent_returnsNull() {
         IBinder binder = mService.onBind(null);
         assertNull(binder);
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_TALISMAN_SERVICE_API)
     public void onRequestTrustTokens_invokesCallbackSuccess() {
         TrustTokenRequest request = new TrustTokenRequest.Builder().build();
         var callback = mock(OutcomeReceiver.class);
@@ -144,7 +132,6 @@ public final class TrustTokenServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_TALISMAN_SERVICE_API)
     public void onRequestTrustTokens_invokesCallbackFailure() {
         TrustTokenRequest request = new TrustTokenRequest.Builder().build();
         var callback = mock(OutcomeReceiver.class);
@@ -161,7 +148,6 @@ public final class TrustTokenServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_TALISMAN_SERVICE_API)
     public void onRequestTrustTokens_cancellation() throws Exception {
         TrustTokenRequest request = new TrustTokenRequest.Builder().build();
         var callback = mock(OutcomeReceiver.class);
