@@ -50,7 +50,11 @@ import org.junit.runner.RunWith
 @RequireNotWatch(reason = "Supervision credentials are only supported on phones and tablets")
 @RequireNotTv(reason = "Supervision credentials are only supported on phones and tablets")
 @ApiTest(
-    apis = ["android.app.supervision.SupervisionManager#createConfirmSupervisionCredentialsIntent"]
+    apis =
+        [
+            "android.app.supervision.SupervisionManager#createConfirmSupervisionCredentialsIntent",
+            "android.app.supervision.SupervisionManager#hasSupervisionCredentials",
+        ]
 )
 class SupervisionCredentialsTest : BaseSupervisionTest() {
 
@@ -154,6 +158,46 @@ class SupervisionCredentialsTest : BaseSupervisionTest() {
         }
     }
 
+    @Test
+    @RequireFlagsEnabled(Flags.FLAG_ALLOW_RESTRICTED_APPROVAL_METHODS)
+    @EnsureHasPermission(MANAGE_USERS)
+    @RequireRootInstrumentation(reason = "Use of MANAGE_USERS")
+    fun hasSupervisionCredentials_hasManageUsersPermission_returnsTrue() {
+        withSupervisingUser { assertThat(supervisionManager.hasSupervisionCredentials()).isTrue() }
+    }
+
+    @Test
+    @RequireFlagsEnabled(Flags.FLAG_ALLOW_RESTRICTED_APPROVAL_METHODS)
+    @EnsureHasPermission(QUERY_USERS)
+    fun hasSupervisionCredentials_hasQueryUsersPermission_returnsTrue() {
+        withSupervisingUser { assertThat(supervisionManager.hasSupervisionCredentials()).isTrue() }
+    }
+
+    @Test
+    @RequireFlagsEnabled(Flags.FLAG_ALLOW_RESTRICTED_APPROVAL_METHODS)
+    @EnsureDoesNotHavePermission(MANAGE_USERS, QUERY_USERS)
+    fun hasSupervisionCredentials_noPermission_throwsException() {
+        assertFailsWith<SecurityException> { supervisionManager.hasSupervisionCredentials() }
+    }
+
+    @Test
+    @RequireFlagsEnabled(Flags.FLAG_ALLOW_RESTRICTED_APPROVAL_METHODS)
+    @EnsureHasPermission(QUERY_USERS, CREATE_USERS)
+    fun hasSupervisionCredentials_supervisionDisabled_noPin_returnsFalse() {
+        withSupervisingUser(supervisionEnabled = false, hasPin = false) {
+            assertThat(supervisionManager.hasSupervisionCredentials()).isFalse()
+        }
+    }
+
+    @Test
+    @RequireFlagsEnabled(Flags.FLAG_ALLOW_RESTRICTED_APPROVAL_METHODS)
+    @EnsureHasPermission(QUERY_USERS, CREATE_USERS)
+    fun hasSupervisionCredentials_supervisionEnabled_noPin_returnsFalse() {
+        withSupervisingUser(hasPin = false) {
+            assertThat(supervisionManager.hasSupervisionCredentials()).isFalse()
+        }
+    }
+
     /** Verifies that the Supervision Confirm Credentials Activity was launched. */
     private fun verifySupervisionConfirmCredentialsActivityStarted(app: TestAppInstance) {
         val activityStartedEvent =
@@ -185,6 +229,7 @@ class SupervisionCredentialsTest : BaseSupervisionTest() {
             { activity -> activity.startActivityForResult(intent, requestCode) },
             { activity ->
                 action()
+
                 try {
                     val result = activity.blockForActivityResult()
                     assertThat(result.requestCode).isEqualTo(requestCode)
