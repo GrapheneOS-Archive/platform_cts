@@ -1584,7 +1584,6 @@ public class ImageDecoderTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_IMAGE_DECODER_DEFAULT_LISTENER)
     public void testDefaultProcessListener() throws IOException {
         setDefaultProcessListener50x50();
         ImageDecoder.Source source =
@@ -1595,7 +1594,6 @@ public class ImageDecoderTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_IMAGE_DECODER_DEFAULT_LISTENER)
     public void testDefaultThreadListener() throws IOException {
         // When process and thread listeners set, run the thread listener and skip
         // the process listener.
@@ -1609,7 +1607,6 @@ public class ImageDecoderTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_IMAGE_DECODER_DEFAULT_LISTENER)
     public void testDefaultsAndLocalListener() throws IOException {
         // When process, thread, and local listeners all set, process is not used, thread is used
         // followed by local.
@@ -3287,26 +3284,33 @@ public class ImageDecoderTest {
         ImageDecoder.decodeDrawable(src);
     }
 
+    private static class DngProvider extends TestParameterValuesProvider {
+        @Override
+        public List<String> provideValues(Context context) {
+            return List.of(
+                    "dngs/test_b449728942.dng",
+                    "dngs/test_b449728942_2.dng",
+                    "dngs/test_b453649377.dng",
+                    "dngs/test_b456471290.dng",
+                    "dngs/test_b456471487.dng",
+                    "dngs/test_b461790658.dng",
+                    "dngs/test_b467352655.dng",
+                    "dngs/test_b467994310.dng",
+                    "dngs/test_b467994860.dng",
+                    "dngs/test_b470966846.dng",
+                    "dngs/test_b470966773.dng",
+                    "dngs/test_b470965296.dng",
+                    "dngs/test_b470966318.dng",
+                    "dngs/test_b470967228.dng",
+                    "dngs/test_b462431872.dng",
+                    "dngs/test_b442571110.dng",
+                    "dngs/test_b513832249.dng");
+        }
+    }
+
     @Test
     public void testInterestingDngs(
-            @TestParameter({
-                "dngs/test_b449728942.dng",
-                "dngs/test_b449728942_2.dng",
-                "dngs/test_b453649377.dng",
-                "dngs/test_b456471290.dng",
-                "dngs/test_b456471487.dng",
-                "dngs/test_b461790658.dng",
-                "dngs/test_b467352655.dng",
-                "dngs/test_b467994310.dng",
-                "dngs/test_b467994860.dng",
-                "dngs/test_b470966846.dng",
-                "dngs/test_b470966773.dng",
-                "dngs/test_b470965296.dng",
-                "dngs/test_b470966318.dng",
-                "dngs/test_b470967228.dng",
-                "dngs/test_b462431872.dng",
-                "dngs/test_b442571110.dng",
-            }) String filename) {
+            @TestParameter(valuesProvider = DngProvider.class) String filename) {
         AssetManager assets = getResources().getAssets();
         String[] mimeType = new String[1];
         try {
@@ -3330,7 +3334,7 @@ public class ImageDecoderTest {
         }
     }
 
-    private static boolean has10BitHEVCDecoder() {
+    public static boolean has10BitHEVCDecoder() {
         MediaFormat format = new MediaFormat();
         format.setString(MediaFormat.KEY_MIME, "video/hevc");
         format.setInteger(

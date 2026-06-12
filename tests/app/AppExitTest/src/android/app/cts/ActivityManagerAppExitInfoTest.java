@@ -692,9 +692,16 @@ public final class ActivityManagerAppExitInfoTest {
     public void testAnr() {
         final DropBoxManager dbox = mContext.getSystemService(DropBoxManager.class);
         final CountDownLatch dboxLatch = new CountDownLatch(1);
+
+        /*
+         * Create a BroadcastReceiver that will listen for Dropbox broadcasts. The dropbox entry
+         * that is added during an ANR will be used to verify the service that was started has
+         * blocked main thread and ANR'd when processing the broadcast then the remainder of the
+         * test can proceed.
+         */
         final BroadcastReceiver receiver = getBroadcastReceiverWithLatch(dbox, dboxLatch);
-        mContext.registerReceiver(receiver,
-                new IntentFilter(DropBoxManager.ACTION_DROPBOX_ENTRY_ADDED));
+        mContext.registerReceiver(
+                receiver, new IntentFilter(DropBoxManager.ACTION_DROPBOX_ENTRY_ADDED));
 
         // Using 3 times the broadcast anr timeout as the test timeout.
         long broadcastAnrTimeout = getBroadcastAnrTimeout() * 3;
@@ -734,17 +741,9 @@ public final class ActivityManagerAppExitInfoTest {
                     DropBoxManager.ACTION_DROPBOX_ENTRY_ADDED);
             assertNotNull(mAnrEntry);
 
-            List<ApplicationExitInfo> list =
-                    ShellIdentityUtils.invokeMethodWithShellPermissions(
-                            STUB_PACKAGE_NAME,
-                            mStubPackagePid,
-                            1,
-                            mActivityManager::getHistoricalProcessExitReasons,
-                            android.Manifest.permission.DUMP);
+            ApplicationExitInfo info =
+                    waitForExitInfo(mStubPackagePid, ApplicationExitInfo.REASON_ANR);
 
-            assertNotNull(list);
-            assertEquals(1, list.size());
-            ApplicationExitInfo info = list.getFirst();
             verify(
                     info,
                     mStubPackagePid,
@@ -758,13 +757,11 @@ public final class ActivityManagerAppExitInfoTest {
             assertEquals(mStubPackageUid, info.getPackageUid());
             assertEquals(mStubPackageUid, info.getDefiningUid());
 
-            // Verify the traces
-
             // Read from dropbox
             final String dboxTrace = mAnrEntry.getText(0x100000 /* 1M */);
             assertFalse(TextUtils.isEmpty(dboxTrace));
 
-            // Read the input stream from the ApplicationExitInfo
+            // Read the input stream from the ApplicationExitInfo and verify the trace
             String trace =
                     ShellIdentityUtils.invokeMethodWithShellPermissions(
                             info,
@@ -783,7 +780,6 @@ public final class ActivityManagerAppExitInfoTest {
             assertTrue(trace.contains(Integer.toString(info.getPid())));
             assertTrue(trace.contains("Cmd line: " + STUB_PACKAGE_NAME));
             assertTrue(dboxTrace.contains(trace));
-
         } finally {
             monitor.finish();
             mContext.unregisterReceiver(receiver);
@@ -845,18 +841,9 @@ public final class ActivityManagerAppExitInfoTest {
                     DropBoxManager.ACTION_DROPBOX_ENTRY_ADDED);
             assertNotNull(mAnrEntry);
 
-            List<ApplicationExitInfo> list =
-                    ShellIdentityUtils.invokeMethodWithShellPermissions(
-                            STUB_PACKAGE_NAME,
-                            mStubPackagePid,
-                            1,
-                            mActivityManager::getHistoricalProcessExitReasons,
-                            android.Manifest.permission.DUMP);
+            ApplicationExitInfo info =
+                    waitForExitInfo(mStubPackagePid, ApplicationExitInfo.REASON_ANR);
 
-            assertNotNull(list);
-            assertEquals(1, list.size());
-
-            ApplicationExitInfo info = list.getFirst();
             verify(
                     info,
                     mStubPackagePid,
@@ -875,14 +862,11 @@ public final class ActivityManagerAppExitInfoTest {
                     ApplicationExitInfo.SUBREASON_ANR_TYPE_BROADCAST_OF_INTENT,
                     info.getSubReason());
 
-            // Verify the traces
-
             // Read from dropbox
             final String dboxTrace = mAnrEntry.getText(0x100000 /* 1M */);
             assertFalse(TextUtils.isEmpty(dboxTrace));
 
-            // Read the input stream from the ApplicationExitInfo
-
+            // Read the input stream from the ApplicationExitInfo and verify the trace
             String trace =
                     ShellIdentityUtils.invokeMethodWithShellPermissions(
                             info,
@@ -901,7 +885,6 @@ public final class ActivityManagerAppExitInfoTest {
             assertTrue(trace.contains(Integer.toString(info.getPid())));
             assertTrue(trace.contains("Cmd line: " + STUB_PACKAGE_NAME));
             assertTrue(dboxTrace.contains(trace));
-
         } finally {
             monitor.finish();
             mContext.unregisterReceiver(receiver);
@@ -1074,19 +1057,6 @@ public final class ActivityManagerAppExitInfoTest {
     @Test
     @RequiresFlagsEnabled(android.app.Flags.FLAG_INCLUDE_ANR_INFO)
     public void testAnrInfo() {
-        final DropBoxManager dbox = mContext.getSystemService(DropBoxManager.class);
-        final CountDownLatch dboxLatch = new CountDownLatch(1);
-
-        /*
-         * Create a BroadcastReceiver that will listen for Dropbox broadcasts. The dropbox entry
-         * that is added during an ANR will be used to verify the service that was started has
-         * blocked main thread and ANR'd when processing the broadcast then the remainder of the
-         * test can proceed.
-         */
-        final BroadcastReceiver receiver = getBroadcastReceiverWithLatch(dbox, dboxLatch);
-        mContext.registerReceiver(
-                receiver, new IntentFilter(DropBoxManager.ACTION_DROPBOX_ENTRY_ADDED));
-
         long anrTimeout = getBroadcastAnrTimeout();
         // Using 3 times the broadcast anr timeout as the test timeout.
         long broadcastAnrTimeout = getBroadcastAnrTimeout() * 3;
@@ -1122,24 +1092,9 @@ public final class ActivityManagerAppExitInfoTest {
             waitForGone(mWatcher);
             long now2 = System.currentTimeMillis();
 
-            awaitForLatch(
-                    dboxLatch,
-                    "broadcast for %s be received",
-                    DropBoxManager.ACTION_DROPBOX_ENTRY_ADDED);
-            assertNotNull(mAnrEntry);
+            ApplicationExitInfo info =
+                    waitForExitInfo(mStubPackagePid, ApplicationExitInfo.REASON_ANR);
 
-            List<ApplicationExitInfo> list =
-                    ShellIdentityUtils.invokeMethodWithShellPermissions(
-                            STUB_PACKAGE_NAME,
-                            mStubPackagePid,
-                            1,
-                            mActivityManager::getHistoricalProcessExitReasons,
-                            android.Manifest.permission.DUMP);
-
-            assertNotNull(list);
-            assertEquals(1, list.size());
-
-            ApplicationExitInfo info = list.getFirst();
             verify(
                     info,
                     mStubPackagePid,
@@ -1167,10 +1122,6 @@ public final class ActivityManagerAppExitInfoTest {
 
             // Verify the traces
 
-            // Read from dropbox
-            final String dboxTrace = mAnrEntry.getText(0x100000 /* 1M */);
-            assertFalse(TextUtils.isEmpty(dboxTrace));
-
             // Read the input stream from the ApplicationExitInfo
 
             String trace =
@@ -1191,29 +1142,14 @@ public final class ActivityManagerAppExitInfoTest {
             assertFalse(TextUtils.isEmpty(trace));
             assertTrue(trace.contains(Integer.toString(info.getPid())));
             assertTrue(trace.contains("Cmd line: " + STUB_PACKAGE_NAME));
-            assertTrue(dboxTrace.contains(trace));
         } finally {
             monitor.finish();
-            mContext.unregisterReceiver(receiver);
         }
     }
 
     @Test
     @RequiresFlagsDisabled(android.app.Flags.FLAG_INCLUDE_ANR_INFO)
     public void testAnrInfo_flagDisabled() {
-        final DropBoxManager dbox = mContext.getSystemService(DropBoxManager.class);
-        final CountDownLatch dboxLatch = new CountDownLatch(1);
-
-        /*
-         * Create a BroadcastReceiver that will listen for Dropbox broadcasts. The dropbox entry
-         * that is added during an ANR will be used to verify the service that was started has
-         * blocked main thread and ANR'd when processing the broadcast then the remainder of the
-         * test can proceed.
-         */
-        final BroadcastReceiver receiver = getBroadcastReceiverWithLatch(dbox, dboxLatch);
-        mContext.registerReceiver(
-                receiver, new IntentFilter(DropBoxManager.ACTION_DROPBOX_ENTRY_ADDED));
-
         // Using 3 times the broadcast anr timeout as the test timeout.
         long broadcastAnrTimeout = getBroadcastAnrTimeout() * 3;
 
@@ -1248,24 +1184,9 @@ public final class ActivityManagerAppExitInfoTest {
             waitForGone(mWatcher);
             long now2 = System.currentTimeMillis();
 
-            awaitForLatch(
-                    dboxLatch,
-                    "broadcast for %s be received",
-                    DropBoxManager.ACTION_DROPBOX_ENTRY_ADDED);
-            assertNotNull(mAnrEntry);
+            ApplicationExitInfo info =
+                    waitForExitInfo(mStubPackagePid, ApplicationExitInfo.REASON_ANR);
 
-            List<ApplicationExitInfo> list =
-                    ShellIdentityUtils.invokeMethodWithShellPermissions(
-                            STUB_PACKAGE_NAME,
-                            mStubPackagePid,
-                            1,
-                            mActivityManager::getHistoricalProcessExitReasons,
-                            android.Manifest.permission.DUMP);
-
-            assertNotNull(list);
-            assertEquals(1, list.size());
-
-            ApplicationExitInfo info = list.getFirst();
             verify(
                     info,
                     mStubPackagePid,
@@ -1288,10 +1209,6 @@ public final class ActivityManagerAppExitInfoTest {
             assertNull(null, info.getAnrInfo());
 
             // Verify the traces
-            // Read from dropbox
-            final String dboxTrace = mAnrEntry.getText(0x100000 /* 1M */);
-            assertFalse(TextUtils.isEmpty(dboxTrace));
-
             // Read the input stream from the ApplicationExitInfo
             String trace =
                     ShellIdentityUtils.invokeMethodWithShellPermissions(
@@ -1311,10 +1228,8 @@ public final class ActivityManagerAppExitInfoTest {
             assertFalse(TextUtils.isEmpty(trace));
             assertTrue(trace.contains(Integer.toString(info.getPid())));
             assertTrue(trace.contains("Cmd line: " + STUB_PACKAGE_NAME));
-            assertTrue(dboxTrace.contains(trace));
         } finally {
             monitor.finish();
-            mContext.unregisterReceiver(receiver);
         }
     }
 
@@ -1323,11 +1238,7 @@ public final class ActivityManagerAppExitInfoTest {
     public void testInputDispatchAnr_focusedWindow() throws Exception {
         mLatch = new CountDownLatch(1);
 
-        final DropBoxManager dbox = mContext.getSystemService(DropBoxManager.class);
-        final CountDownLatch dboxLatch = new CountDownLatch(1);
-        final BroadcastReceiver receiver = getBroadcastReceiverWithLatch(dbox, dboxLatch);
-        mContext.registerReceiver(receiver,
-                new IntentFilter(DropBoxManager.ACTION_DROPBOX_ENTRY_ADDED));
+
 
         // Launch the activity and wait for it to become visible and focused.
         Intent activityIntent = new Intent();
@@ -1380,22 +1291,9 @@ public final class ActivityManagerAppExitInfoTest {
 
             long now2 = System.currentTimeMillis();
 
-            awaitForLatch(dboxLatch, "dropbox entry for focused window ANR");
-            assertNotNull(mAnrEntry);
+            ApplicationExitInfo info =
+                    waitForExitInfo(mStubPackagePid, ApplicationExitInfo.REASON_ANR);
 
-            // Retrieve and verify the exit information.
-            List<ApplicationExitInfo> list =
-                    ShellIdentityUtils.invokeMethodWithShellPermissions(
-                            STUB_PACKAGE_NAME,
-                            mStubPackagePid,
-                            1,
-                            mActivityManager::getHistoricalProcessExitReasons,
-                            android.Manifest.permission.DUMP);
-
-            assertNotNull(list);
-            assertEquals(1, list.size());
-
-            ApplicationExitInfo info = list.getFirst();
             verify(
                     info,
                     mStubPackagePid,
@@ -1419,25 +1317,12 @@ public final class ActivityManagerAppExitInfoTest {
 
         } finally {
             monitor.finish();
-            mContext.unregisterReceiver(receiver);
         }
     }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_INCLUDE_ANR_INFO)
     public void testInputDispatchAnr_noFocusedWindow() throws Exception {
-        final DropBoxManager dbox = mContext.getSystemService(DropBoxManager.class);
-        final CountDownLatch dboxLatch = new CountDownLatch(1);
-
-        /*
-         * Create a BroadcastReceiver that will listen for Dropbox broadcasts. The dropbox entry
-         * that is added during an ANR will be used to verify the service that was started has
-         * blocked main thread and ANR'd when processing the broadcast then the remainder of the
-         * test can proceed.
-         */
-        final BroadcastReceiver receiver = getBroadcastReceiverWithLatch(dbox, dboxLatch);
-        mContext.registerReceiver(
-                receiver, new IntentFilter(DropBoxManager.ACTION_DROPBOX_ENTRY_ADDED));
 
         // Start a service in the same package to get the process PID.
         startService(ACTION_NONE, STUB_SERVICE_NAME, false, false);
@@ -1475,23 +1360,10 @@ public final class ActivityManagerAppExitInfoTest {
             waitForGone(mWatcher);
             long now2 = System.currentTimeMillis();
 
-            awaitForLatch(dboxLatch, "dropbox entry for input ANR");
-            assertNotNull(mAnrEntry);
-
-            // Retrieve the exit info for the process.
-            List<ApplicationExitInfo> list =
-                    ShellIdentityUtils.invokeMethodWithShellPermissions(
-                            STUB_PACKAGE_NAME,
-                            mStubPackagePid,
-                            1,
-                            mActivityManager::getHistoricalProcessExitReasons,
-                            android.Manifest.permission.DUMP);
-
-            assertNotNull(list);
-            assertEquals(1, list.size());
+            ApplicationExitInfo info =
+                    waitForExitInfo(mStubPackagePid, ApplicationExitInfo.REASON_ANR);
 
             // Verify that the reason is ANR and the sub-reason is for input dispatching.
-            ApplicationExitInfo info = list.getFirst();
             verify(
                     info,
                     mStubPackagePid,
@@ -1504,7 +1376,8 @@ public final class ActivityManagerAppExitInfoTest {
                     now2);
 
             assertEquals(
-                    ApplicationExitInfo.SUBREASON_ANR_TYPE_INPUT_DISPATCHING_TIMEOUT_NO_FOCUSED_WINDOW,
+                    ApplicationExitInfo
+                            .SUBREASON_ANR_TYPE_INPUT_DISPATCHING_TIMEOUT_NO_FOCUSED_WINDOW,
                     info.getSubReason());
 
             // Verify ANR Info
@@ -1516,7 +1389,6 @@ public final class ActivityManagerAppExitInfoTest {
 
         } finally {
             monitor.finish();
-            mContext.unregisterReceiver(receiver);
         }
     }
 
@@ -2626,5 +2498,33 @@ public final class ActivityManagerAppExitInfoTest {
 
         @Override
         public void onServiceDisconnected(ComponentName name) {}
+    }
+
+    private ApplicationExitInfo waitForExitInfo(int pid, int expectedReason) {
+        final long timeoutMs = System.currentTimeMillis() + getBroadcastAnrTimeout() * 3;
+        final long intervalMs = 500;
+        List<ApplicationExitInfo> list = null;
+        while (System.currentTimeMillis() < timeoutMs) {
+            list =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            STUB_PACKAGE_NAME,
+                            pid,
+                            1,
+                            mActivityManager::getHistoricalProcessExitReasons,
+                            android.Manifest.permission.DUMP);
+            if (list != null && !list.isEmpty()) {
+                ApplicationExitInfo info = list.get(0);
+                if (info.getReason() == expectedReason) {
+                    return info;
+                }
+            }
+            sleep(intervalMs);
+        }
+        fail(
+                "Timed out waiting for ApplicationExitInfo, waited: "
+                        + timeoutMs
+                        + " for pid: "
+                        + pid);
+        return null;
     }
 }

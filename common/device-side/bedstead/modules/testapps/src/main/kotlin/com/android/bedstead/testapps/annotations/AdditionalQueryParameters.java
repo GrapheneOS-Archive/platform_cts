@@ -16,9 +16,9 @@
 
 package com.android.bedstead.testapps.annotations;
 
-import static com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence.ENSURE_HAS_SPECIFIED_USER_PRIORITY;
+import static com.android.bedstead.harrier.annotations.meta.AnnotationPriority.ENSURE_HAS_SPECIFIED_USER_PRIORITY;
 
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence;
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority;
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor;
 import com.android.queryable.annotations.Query;
 
@@ -34,6 +34,7 @@ import java.lang.annotation.Target;
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
+@AnnotationPriority(ENSURE_HAS_SPECIFIED_USER_PRIORITY - 1)
 @UsesAnnotationExecutor(UsesAnnotationExecutor.TEST_APPS)
 public @interface AdditionalQueryParameters {
 
@@ -47,18 +48,4 @@ public @interface AdditionalQueryParameters {
 
     /** The additional query to apply. */
     Query query();
-
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * <p>Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * <p>If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * <p>Priority can be set to a {@link AnnotationPriorityRunPrecedence} constant, or to any
-     * {@link int}.
-     */
-    int priority() default ENSURE_HAS_SPECIFIED_USER_PRIORITY - 1;
 }

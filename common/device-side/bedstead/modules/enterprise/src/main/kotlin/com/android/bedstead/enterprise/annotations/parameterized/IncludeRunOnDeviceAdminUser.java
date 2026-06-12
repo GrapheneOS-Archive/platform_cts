@@ -16,7 +16,7 @@
 
 package com.android.bedstead.harrier.annotations.parameterized;
 
-import static com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence.LATE;
+import static com.android.bedstead.harrier.annotations.meta.AnnotationPriority.LATE;
 import static com.android.bedstead.harrier.annotations.ParameterizedAnnotationScope.ENTERPRISE;
 
 import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser;

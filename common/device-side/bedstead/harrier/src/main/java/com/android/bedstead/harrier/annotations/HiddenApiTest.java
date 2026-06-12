@@ -16,8 +16,6 @@
 
 package com.android.bedstead.harrier.annotations;
 
-import static com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence.PRECEDENCE_NOT_IMPORTANT;
-
 import com.android.bedstead.harrier.annotations.meta.BedsteadTest;
 
 import java.lang.annotation.ElementType;
@@ -34,16 +32,4 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @BedsteadTest
 public @interface HiddenApiTest {
-     /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * <p>Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * <p>If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * <p>Priority can be set to a {@link AnnotationPriorityRunPrecedence} constant, or to any {@link int}.
-     */
-    int priority() default PRECEDENCE_NOT_IMPORTANT;
 }

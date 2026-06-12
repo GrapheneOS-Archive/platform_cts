@@ -28,6 +28,8 @@ import android.graphics.SurfaceTexture;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CaptureRequest;
+import android.hardware.camera2.CaptureResult;
+import android.hardware.camera2.TotalCaptureResult;
 import android.hardware.camera2.cts.helpers.StaticMetadata;
 import android.hardware.camera2.cts.testcases.Camera2MultiViewTestCase;
 import android.hardware.camera2.params.DynamicRangeProfiles;
@@ -62,6 +64,8 @@ import java.util.List;
 public class CameraUpdateOutputConfigurations extends Camera2MultiViewTestCase
         implements  SurfaceHolder.Callback{
     private static final String TAG = "UpdateOutputConfigs";
+    private static final int CAPTURE_RESULT_TIMEOUT_MS = 3000;
+    private static final int MIN_VERIFICATION_RESULTS = 10;
     private final Object mSurfaceViewLock = new Object();
     private final boolean[] mSurfaceViewValid = new boolean[2];
     private ConditionVariable mSurfaceStateDone = new ConditionVariable();
@@ -312,9 +316,26 @@ public class CameraUpdateOutputConfigurations extends Camera2MultiViewTestCase
         }
     }
 
+    private void waitForResults(CameraTestUtils.SimpleCaptureCallback listener, int count) {
+        for (int j = 0; j < count; j++) {
+            listener.getCaptureResult(CAPTURE_RESULT_TIMEOUT_MS);
+        }
+    }
+
+    private void drainPipeline(String cameraId, CameraTestUtils.SimpleCaptureCallback captureListener, int seqId) throws Exception {
+        stopRepeating(cameraId);
+        long lastFrameNumber = captureListener.getCaptureSequenceLastFrameNumber(seqId, CAPTURE_RESULT_TIMEOUT_MS);
+        while (true) {
+            TotalCaptureResult result = captureListener.getTotalCaptureResult(CAPTURE_RESULT_TIMEOUT_MS);
+            if (result.getFrameNumber() >= lastFrameNumber) {
+                break;
+            }
+        }
+        captureListener.drain();
+    }
+
     private void testCameraPreviewUpdate(String cameraId, Surface[] previewSurfaces,
             boolean check10bit, Class<?> previewClass, Size previewSize) throws Exception {
-        final int PREVIEW_DURATION_MS = 1000;
         final int SWITCH_ITERATIONS = 5;
         assertNotNull(previewSurfaces);
         assertEquals(2, previewSurfaces.length);
@@ -345,32 +366,35 @@ public class CameraUpdateOutputConfigurations extends Camera2MultiViewTestCase
 
             List<OutputConfiguration> previewOutputList = new ArrayList<>();
             previewOutputList.add(preview1Config);
-            updateRepeatingRequest(cameraId, previewOutputList, captureListener);
+            captureListener.drain();
+            int seqId = updateRepeatingRequest(cameraId, previewOutputList, captureListener);
 
-            SystemClock.sleep(PREVIEW_DURATION_MS);
+            waitForResults(captureListener, MIN_VERIFICATION_RESULTS);
 
             for (int i = 0; i < SWITCH_ITERATIONS; i++) {
                 preview1Config.makeDeferredAndRemoveSurfaces();
                 preview2Config.addSurface(previewSurfaces[1]);
 
+                drainPipeline(cameraId, captureListener, seqId);
                 updateOutputConfigurations(cameraId, outputSurfaces);
 
                 previewOutputList.clear();
                 previewOutputList.add(preview2Config);
-                updateRepeatingRequest(cameraId, previewOutputList, captureListener);
+                seqId = updateRepeatingRequest(cameraId, previewOutputList, captureListener);
 
-                SystemClock.sleep(PREVIEW_DURATION_MS);
+                waitForResults(captureListener, MIN_VERIFICATION_RESULTS);
 
                 preview1Config.addSurface(previewSurfaces[0]);
                 preview2Config.makeDeferredAndRemoveSurfaces();
 
+                drainPipeline(cameraId, captureListener, seqId);
                 updateOutputConfigurations(cameraId, outputSurfaces);
 
                 previewOutputList.clear();
                 previewOutputList.add(preview1Config);
-                updateRepeatingRequest(cameraId, previewOutputList, captureListener);
+                seqId = updateRepeatingRequest(cameraId, previewOutputList, captureListener);
 
-                SystemClock.sleep(PREVIEW_DURATION_MS);
+                waitForResults(captureListener, MIN_VERIFICATION_RESULTS);
             }
         }
     }
@@ -527,8 +551,6 @@ public class CameraUpdateOutputConfigurations extends Camera2MultiViewTestCase
     @Test
     public void testSharedSurfaceSwapAndUpdate() throws Exception {
         final int SURFACE_AVAILABLE_TIMEOUT_MS = 5000;
-        final int PREVIEW_DURATION_MS = 1000;
-        final int CAPTURE_WAIT_TIMEOUT_MS = 1000;
         for (String id : getCameraIdsUnderTest()) {
             StaticMetadata staticMeta =
                     new StaticMetadata(mCameraManager.getCameraCharacteristics(id));
@@ -570,25 +592,26 @@ public class CameraUpdateOutputConfigurations extends Camera2MultiViewTestCase
                         captureListener = new CameraTestUtils.SimpleCaptureCallback();
                 int seqId = updateRepeatingRequest(id, outputSurfaces, captureListener);
 
-                SystemClock.sleep(PREVIEW_DURATION_MS);
+                waitForResults(captureListener, MIN_VERIFICATION_RESULTS);
 
                 // Swap to an entirely new set of outputs
                 previewConfig.makeDeferredAndRemoveSurfaces();
                 previewConfig.addSurface(previewSurfaces[2]);
                 previewConfig.addSurface(previewSurfaces[3]);
-                updateOutputConfigurations(id, outputSurfaces);
 
-                captureListener.getCaptureSequenceLastFrameNumber(seqId, CAPTURE_WAIT_TIMEOUT_MS);
+                drainPipeline(id, captureListener, seqId);
+                updateOutputConfigurations(id, outputSurfaces);
 
                 // Start repeating capture
                 seqId = updateRepeatingRequest(id, outputSurfaces, captureListener);
 
-                SystemClock.sleep(PREVIEW_DURATION_MS);
+                waitForResults(captureListener, MIN_VERIFICATION_RESULTS);
 
                 // Switch to a deferred shared configuration again
                 previewConfig.makeDeferredAndRemoveSurfaces();
+
+                drainPipeline(id, captureListener, seqId);
                 updateOutputConfigurations(id, outputSurfaces);
-                captureListener.getCaptureSequenceLastFrameNumber(seqId, CAPTURE_WAIT_TIMEOUT_MS);
 
                 // Update again to the original configuration
                 previewConfig.addSurface(previewSurfaces[0]);
@@ -597,7 +620,7 @@ public class CameraUpdateOutputConfigurations extends Camera2MultiViewTestCase
 
                 updateRepeatingRequest(id, outputSurfaces, captureListener);
 
-                SystemClock.sleep(PREVIEW_DURATION_MS);
+                waitForResults(captureListener, MIN_VERIFICATION_RESULTS);
 
                 stopRepeating(id);
             } finally {
@@ -726,7 +749,6 @@ public class CameraUpdateOutputConfigurations extends Camera2MultiViewTestCase
 
     private void testCameraPreviewSwap(String cameraId, Surface[] previewSurfaces,
             Size previewSize) throws Exception {
-        final int PREVIEW_DURATION_MS = 1000;
         final int SWITCH_ITERATIONS = 5;
         assertNotNull(previewSurfaces);
         assertEquals(2, previewSurfaces.length);
@@ -752,26 +774,30 @@ public class CameraUpdateOutputConfigurations extends Camera2MultiViewTestCase
 
             List<OutputConfiguration> previewOutputList = new ArrayList<>();
             previewOutputList.add(previewConfig);
-            updateRepeatingRequest(cameraId, previewOutputList, captureListener);
+            int seqId = updateRepeatingRequest(cameraId, previewOutputList, captureListener);
 
-            SystemClock.sleep(PREVIEW_DURATION_MS);
+            waitForResults(captureListener, MIN_VERIFICATION_RESULTS);
 
             for (int i = 0; i < SWITCH_ITERATIONS; i++) {
                 previewConfig.makeDeferredAndRemoveSurfaces();
                 previewConfig.addSurface(previewSurfaces[1]);
+
+                drainPipeline(cameraId, captureListener, seqId);
                 updateOutputConfigurations(cameraId, outputSurfaces);
 
-                updateRepeatingRequest(cameraId, previewOutputList, captureListener);
+                seqId = updateRepeatingRequest(cameraId, previewOutputList, captureListener);
 
-                SystemClock.sleep(PREVIEW_DURATION_MS);
+                waitForResults(captureListener, MIN_VERIFICATION_RESULTS);
 
                 previewConfig.makeDeferredAndRemoveSurfaces();
                 previewConfig.addSurface(previewSurfaces[0]);
+
+                drainPipeline(cameraId, captureListener, seqId);
                 updateOutputConfigurations(cameraId, outputSurfaces);
 
-                updateRepeatingRequest(cameraId, previewOutputList, captureListener);
+                seqId = updateRepeatingRequest(cameraId, previewOutputList, captureListener);
 
-                SystemClock.sleep(PREVIEW_DURATION_MS);
+                waitForResults(captureListener, MIN_VERIFICATION_RESULTS);
             }
         }
     }

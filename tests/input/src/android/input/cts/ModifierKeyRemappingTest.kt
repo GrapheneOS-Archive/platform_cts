@@ -106,13 +106,12 @@ class ModifierKeyRemappingTest {
             }
 
             keyboardDevice.injectKeyDown(KEY_LEFTALT)
+            keyboardDevice.injectKeyUp(KEY_LEFTALT)
             verifier.assertReceivedKey(allOf(
                 withKeyAction(KeyEvent.ACTION_DOWN),
                 withKeyCode(KeyEvent.KEYCODE_SHIFT_LEFT),
                 withModifierState(KeyEvent.META_SHIFT_LEFT_ON or KeyEvent.META_SHIFT_ON),
                 ))
-
-            keyboardDevice.injectKeyUp(KEY_LEFTALT)
             verifier.assertReceivedKey(allOf(
                 withKeyAction(KeyEvent.ACTION_UP),
                 withKeyCode(KeyEvent.KEYCODE_SHIFT_LEFT),
@@ -125,14 +124,12 @@ class ModifierKeyRemappingTest {
             }
 
             keyboardDevice.injectKeyDown(KEY_LEFTALT)
-
+            keyboardDevice.injectKeyUp(KEY_LEFTALT)
             verifier.assertReceivedKey(allOf(
                 withKeyAction(KeyEvent.ACTION_DOWN),
                 withKeyCode(KeyEvent.KEYCODE_ALT_LEFT),
                 withModifierState(KeyEvent.META_ALT_LEFT_ON or KeyEvent.META_ALT_ON),
                 ))
-
-            keyboardDevice.injectKeyUp(KEY_LEFTALT)
             verifier.assertReceivedKey(allOf(
                 withKeyAction(KeyEvent.ACTION_UP),
                 withKeyCode(KeyEvent.KEYCODE_ALT_LEFT),
@@ -156,13 +153,12 @@ class ModifierKeyRemappingTest {
             }
 
             keyboardDevice.injectKeyDown(KEY_LEFTALT)
+            keyboardDevice.injectKeyUp(KEY_LEFTALT)
             verifier.assertReceivedKey(allOf(
                 withKeyAction(KeyEvent.ACTION_DOWN),
                 withKeyCode(KeyEvent.KEYCODE_SHIFT_LEFT),
                 withModifierState(KeyEvent.META_SHIFT_LEFT_ON or KeyEvent.META_SHIFT_ON),
                 ))
-
-            keyboardDevice.injectKeyUp(KEY_LEFTALT)
             verifier.assertReceivedKey(allOf(
                 withKeyAction(KeyEvent.ACTION_UP),
                 withKeyCode(KeyEvent.KEYCODE_SHIFT_LEFT),
@@ -175,13 +171,12 @@ class ModifierKeyRemappingTest {
             }
 
             keyboardDevice.injectKeyDown(KEY_LEFTALT)
+            keyboardDevice.injectKeyUp(KEY_LEFTALT)
             verifier.assertReceivedKey(allOf(
                 withKeyAction(KeyEvent.ACTION_DOWN),
                 withKeyCode(KeyEvent.KEYCODE_ALT_LEFT),
                 withModifierState(KeyEvent.META_ALT_LEFT_ON or KeyEvent.META_ALT_ON),
                 ))
-
-            keyboardDevice.injectKeyUp(KEY_LEFTALT)
             verifier.assertReceivedKey(allOf(
                 withKeyAction(KeyEvent.ACTION_UP),
                 withKeyCode(KeyEvent.KEYCODE_ALT_LEFT),
@@ -202,12 +197,11 @@ class ModifierKeyRemappingTest {
             }
 
             keyboardDevice.injectKeyDown(KEY_LEFTALT)
+            keyboardDevice.injectKeyUp(KEY_LEFTALT)
             verifier.assertReceivedKey(allOf(
                 withKeyAction(KeyEvent.ACTION_DOWN),
                 withKeyCode(KeyEvent.KEYCODE_CAPS_LOCK),
                 ))
-
-            keyboardDevice.injectKeyUp(KEY_LEFTALT)
             verifier.assertReceivedKey(allOf(
                 withKeyAction(KeyEvent.ACTION_UP),
                 withKeyCode(KeyEvent.KEYCODE_CAPS_LOCK),
@@ -216,13 +210,12 @@ class ModifierKeyRemappingTest {
 
             // Send second pair of key presses to reset caps lock state
             keyboardDevice.injectKeyDown(KEY_LEFTALT)
+            keyboardDevice.injectKeyUp(KEY_LEFTALT)
             verifier.assertReceivedKey(allOf(
                 withKeyAction(KeyEvent.ACTION_DOWN),
                 withKeyCode(KeyEvent.KEYCODE_CAPS_LOCK),
                 withModifierState(KeyEvent.META_CAPS_LOCK_ON),
                 ))
-
-            keyboardDevice.injectKeyUp(KEY_LEFTALT)
             verifier.assertReceivedKey(allOf(
                 withKeyAction(KeyEvent.ACTION_UP),
                 withKeyCode(KeyEvent.KEYCODE_CAPS_LOCK),
@@ -235,13 +228,12 @@ class ModifierKeyRemappingTest {
             }
 
             keyboardDevice.injectKeyDown(KEY_LEFTALT)
+            keyboardDevice.injectKeyUp(KEY_LEFTALT)
             verifier.assertReceivedKey(allOf(
                 withKeyCode(KeyEvent.KEYCODE_ALT_LEFT),
                 withKeyAction(KeyEvent.ACTION_DOWN),
                 withModifierState(KeyEvent.META_ALT_LEFT_ON or KeyEvent.META_ALT_ON)
                 ))
-
-            keyboardDevice.injectKeyUp(KEY_LEFTALT)
             verifier.assertReceivedKey(allOf(
                 withKeyAction(KeyEvent.ACTION_UP),
                 withKeyCode(KeyEvent.KEYCODE_ALT_LEFT),

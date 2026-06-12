@@ -46,12 +46,26 @@ public class KinematicScrollerSystemTest {
     private static final float INITIAL_VELOCITY = 100f;
     private static final long INITIAL_TIME_MILLIS = 0;
 
+    // Default configurations for testing
+    private static final float LAMINAR_DECELERATION = 1.8f;
+    private static final float FINAL_APPROACH_DECELERATION = 50f;
+    private static final float VELOCITY_DECELERATION_THRESHOLD = 600f;
+    private static final float VELOCITY_ACCUMULATION_THRESHOLD = 400f;
+    private static final float MAXIMUM_ACCUMULATED_VELOCITY = 5000f;
+    private static final long VELOCITY_ACCUMULATION_TIME_MILLIS = 50;
+
     private KinematicScrollerSystem mUnderTest;
 
     @Before
     public void setUp() {
         mUnderTest =
-                KinematicScrollerSystem.createDefaultScroller(1.8f, 50f, 600f, 7500f, 5000f, 50);
+                KinematicScrollerSystem.createDefaultScroller(
+                        LAMINAR_DECELERATION,
+                        FINAL_APPROACH_DECELERATION,
+                        VELOCITY_DECELERATION_THRESHOLD,
+                        VELOCITY_ACCUMULATION_THRESHOLD,
+                        MAXIMUM_ACCUMULATED_VELOCITY,
+                        VELOCITY_ACCUMULATION_TIME_MILLIS);
     }
 
     @Test
@@ -94,41 +108,97 @@ public class KinematicScrollerSystemTest {
     }
 
     @Test
-    public void addVelocity_inSameDirection_velocityIsAdded() {
-        mUnderTest.setInitialState(INITIAL_POSITION, INITIAL_VELOCITY, INITIAL_TIME_MILLIS);
-        mUnderTest.advanceTo(INITIAL_TIME_MILLIS + 100L);
-        float referenceVelocity = mUnderTest.getCurrentVelocity(); // after a regular advanceTo()
-
-        mUnderTest.setInitialState(INITIAL_POSITION, INITIAL_VELOCITY, INITIAL_TIME_MILLIS);
-
-        float additionalVelocity = 500f;
-        mUnderTest.addVelocity(additionalVelocity);
-        mUnderTest.advanceTo(INITIAL_TIME_MILLIS + 100L);
-        float acceleratedVelocity = mUnderTest.getCurrentVelocity();
-
-        assertTrue(
-                "The velocity must be greater than a velocity without the addition",
-                Math.abs(acceleratedVelocity) >= Math.abs(referenceVelocity));
-    }
-
-    @Test
-    public void addVelocity_inOppositeDirection_velocityIsNotModified() {
+    public void accumulateVelocityOrRestart_velocityIsAccumulated() {
+        // Reference run (no accumulation)
         mUnderTest.setInitialState(INITIAL_POSITION, INITIAL_VELOCITY, INITIAL_TIME_MILLIS);
         mUnderTest.advanceTo(INITIAL_TIME_MILLIS + 100L);
         float referenceVelocity = mUnderTest.getCurrentVelocity();
 
+        // Reset and start a new session for accumulation test
+        mUnderTest.reset();
         mUnderTest.setInitialState(INITIAL_POSITION, INITIAL_VELOCITY, INITIAL_TIME_MILLIS);
 
-        float additionalVelocity = -500f;
-        mUnderTest.addVelocity(additionalVelocity);
+        // Use velocity above threshold to trigger accumulation
+        float additionalVelocity = VELOCITY_ACCUMULATION_THRESHOLD + 100f;
+        mUnderTest.accumulateVelocityOrRestart(
+                additionalVelocity, INITIAL_POSITION, INITIAL_TIME_MILLIS);
+
+        assertTrue(
+                "Accumulation request above the threshold must accumulate velocity",
+                mUnderTest.isAccumulatingVelocity());
+
         mUnderTest.advanceTo(INITIAL_TIME_MILLIS + 100L);
         float acceleratedVelocity = mUnderTest.getCurrentVelocity();
 
+        assertTrue(
+                "The velocity must be greater than a velocity without the accumulation",
+                Math.abs(acceleratedVelocity) > Math.abs(referenceVelocity));
+    }
+
+    @Test
+    public void accumulateVelocityOrRestart_oppositeDirection_startsNewSession() {
+        mUnderTest.setInitialState(INITIAL_POSITION, INITIAL_VELOCITY, INITIAL_TIME_MILLIS);
+
+        float newVelocity = -500f;
+        mUnderTest.accumulateVelocityOrRestart(newVelocity, INITIAL_POSITION, INITIAL_TIME_MILLIS);
+
+        assertFalse(
+                "Accumulation request in opposite direction should not accumulate velocity",
+                mUnderTest.isAccumulatingVelocity());
         assertEquals(
-                "The velocity must be equal to a velocity without the addition",
-                Math.abs(acceleratedVelocity),
-                Math.abs(referenceVelocity),
-                0.01f);
+                "Accumulation request in opposite direction should restart with the new velocity",
+                newVelocity,
+                mUnderTest.getCurrentVelocity(),
+                0.0f);
+
+        mUnderTest.advanceTo(INITIAL_TIME_MILLIS + 100L);
+        assertTrue(
+                "The new velocity should decelerate (i.e., its magnitude decreases) relative to the"
+                        + " previous velocity",
+                Math.abs(mUnderTest.getCurrentVelocity()) < Math.abs(newVelocity));
+        assertEquals(
+                "The new velocity direction should be the same as the previous velocity",
+                Math.signum(mUnderTest.getCurrentVelocity()),
+                Math.signum(newVelocity),
+                0.0f);
+    }
+
+    @Test
+    public void accumulateVelocityOrRestart_belowThreshold_startsNewSession() {
+        mUnderTest.setInitialState(INITIAL_POSITION, INITIAL_VELOCITY, INITIAL_TIME_MILLIS);
+
+        // Using a velocity below the accumulation threshold
+        float newVelocity = VELOCITY_ACCUMULATION_THRESHOLD - 100f;
+        mUnderTest.accumulateVelocityOrRestart(newVelocity, INITIAL_POSITION, INITIAL_TIME_MILLIS);
+
+        assertFalse(
+                "Accumulation request below threshold should not accumulate velocity",
+                mUnderTest.isAccumulatingVelocity());
+        assertEquals(
+                "Accumulation request below threshold should restart with the new velocity",
+                newVelocity,
+                mUnderTest.getCurrentVelocity(),
+                0.0f);
+    }
+
+    @Test
+    public void accumulateVelocityOrRestart_belowThreshold_whileAccumulating_accumulates() {
+        mUnderTest.setInitialState(INITIAL_POSITION, INITIAL_VELOCITY, INITIAL_TIME_MILLIS);
+
+        // Given a first fling above threshold to start accumulation
+        mUnderTest.accumulateVelocityOrRestart(
+                VELOCITY_ACCUMULATION_THRESHOLD + 100f, INITIAL_POSITION, INITIAL_TIME_MILLIS);
+        assertTrue(
+                "First accumulation request must trigger velocity accumulation",
+                mUnderTest.isAccumulatingVelocity());
+
+        // A second fling below threshold while already accumulating still accumulates
+        mUnderTest.accumulateVelocityOrRestart(
+                VELOCITY_ACCUMULATION_THRESHOLD - 100f, INITIAL_POSITION, INITIAL_TIME_MILLIS);
+        assertTrue(
+                "Second accumulation request below the threshold while accumulating must continue"
+                        + " to accumulate",
+                mUnderTest.isAccumulatingVelocity());
     }
 
     @Test
@@ -145,7 +215,7 @@ public class KinematicScrollerSystemTest {
         mUnderTest.setInitialState(INITIAL_POSITION, INITIAL_VELOCITY, INITIAL_TIME_MILLIS);
         long stableTime = mUnderTest.estimateStableTimeMillis();
         assertTrue(
-                "The stable time must be larget then the initial time",
+                "The stable time must be larger than the initial time",
                 stableTime > INITIAL_TIME_MILLIS);
     }
 
@@ -154,7 +224,11 @@ public class KinematicScrollerSystemTest {
         mUnderTest.setInitialState(INITIAL_POSITION, INITIAL_VELOCITY, INITIAL_TIME_MILLIS);
         float stablePositionFromDeceleration = mUnderTest.estimateStablePosition();
 
-        mUnderTest.addVelocity(500f);
+        // Trigger accumulation with velocity above threshold
+        mUnderTest.accumulateVelocityOrRestart(
+                VELOCITY_ACCUMULATION_THRESHOLD + 100f, INITIAL_POSITION, INITIAL_TIME_MILLIS);
+        assertTrue(mUnderTest.isAccumulatingVelocity());
+
         float stablePositionWithAccumulation = mUnderTest.estimateStablePosition();
 
         assertTrue(
@@ -168,7 +242,11 @@ public class KinematicScrollerSystemTest {
         mUnderTest.setInitialState(INITIAL_POSITION, INITIAL_VELOCITY, INITIAL_TIME_MILLIS);
         long stableTimeFromDeceleration = mUnderTest.estimateStableTimeMillis();
 
-        mUnderTest.addVelocity(500f);
+        // Trigger accumulation with velocity above threshold
+        mUnderTest.accumulateVelocityOrRestart(
+                VELOCITY_ACCUMULATION_THRESHOLD + 100f, INITIAL_POSITION, INITIAL_TIME_MILLIS);
+        assertTrue(mUnderTest.isAccumulatingVelocity());
+
         long stableTimeWithAccumulation = mUnderTest.estimateStableTimeMillis();
 
         assertTrue(
@@ -193,7 +271,13 @@ public class KinematicScrollerSystemTest {
         mUnderTest.setInitialState(INITIAL_POSITION, INITIAL_VELOCITY, INITIAL_TIME_MILLIS);
 
         KinematicScrollerSystem copy =
-                KinematicScrollerSystem.createDefaultScroller(1.8f, 50f, 600f, 7500f, 5000f, 50);
+                KinematicScrollerSystem.createDefaultScroller(
+                        LAMINAR_DECELERATION,
+                        FINAL_APPROACH_DECELERATION,
+                        VELOCITY_DECELERATION_THRESHOLD,
+                        VELOCITY_ACCUMULATION_THRESHOLD,
+                        MAXIMUM_ACCUMULATED_VELOCITY,
+                        VELOCITY_ACCUMULATION_TIME_MILLIS);
 
         copy.copyFrom(mUnderTest);
         assertEquals(
@@ -216,7 +300,13 @@ public class KinematicScrollerSystemTest {
     public void copyFrom_onStateChangeInCopy_originalDoesNotChange() {
         mUnderTest.setInitialState(INITIAL_POSITION, INITIAL_VELOCITY, INITIAL_TIME_MILLIS);
         KinematicScrollerSystem copy =
-                KinematicScrollerSystem.createDefaultScroller(1.8f, 50f, 600f, 7500f, 5000f, 50);
+                KinematicScrollerSystem.createDefaultScroller(
+                        LAMINAR_DECELERATION,
+                        FINAL_APPROACH_DECELERATION,
+                        VELOCITY_DECELERATION_THRESHOLD,
+                        VELOCITY_ACCUMULATION_THRESHOLD,
+                        MAXIMUM_ACCUMULATED_VELOCITY,
+                        VELOCITY_ACCUMULATION_TIME_MILLIS);
         copy.copyFrom(mUnderTest);
 
         copy.advanceTo(INITIAL_TIME_MILLIS + 100L);

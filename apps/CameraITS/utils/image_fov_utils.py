@@ -252,24 +252,24 @@ def find_fov_reference(cam, req, props, raw_bool, ref_img_name_stem):
         img = cv2.undistort(img, k, opencv_dist, None, k_new)
       else:
         img = cv2.undistort(img, k, opencv_dist)
+    img = image_processing_utils.convert_image_to_uint8(img.clip(0.0, 1.0))
     size = img.shape
 
   else:
     logging.debug('Using JPEG for reference')
     fmt_type = 'JPEG'
-    ref_fov = {}
     fmt = capture_request_utils.get_largest_format('jpeg', props)
     cap = cam.do_capture(req, fmt)
     logging.debug('Captured JPEG %dx%d', cap['width'], cap['height'])
-    img = image_processing_utils.convert_capture_to_rgb_image(cap, props)
+    img = image_processing_utils.convert_capture_to_rgb_uint8_image(cap, props)
     size = (cap['height'], cap['width'])
 
   # Get image size.
   w = size[1]
   h = size[0]
   img_name = f'{ref_img_name_stem}_{fmt_type}_w{w}_h{h}.jpg'
-  img = (img * 255).astype(np.uint8)
-  image_processing_utils.write_uint8_image(img, img_name, apply_gamma=True)
+  image_processing_utils.write_uint8_image(
+      img, img_name, apply_gamma=raw_bool)
 
   # Find circle.
   circle = opencv_processing_utils.find_circle(

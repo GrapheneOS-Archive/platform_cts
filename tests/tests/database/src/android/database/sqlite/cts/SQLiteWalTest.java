@@ -20,11 +20,13 @@ import android.content.Context;
 import android.database.DatabaseUtils;
 import android.database.sqlite.SQLiteCompatibilityWalFlags;
 import android.database.sqlite.SQLiteDatabase;
-import android.platform.test.annotations.DisabledOnRavenwood;
+import android.provider.Settings;
 import android.test.AndroidTestCase;
 import android.util.Log;
 
-import com.android.compatibility.common.util.SystemUtil;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import com.android.compatibility.common.util.ShellIdentityUtils;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -32,9 +34,6 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 
-@DisabledOnRavenwood(
-        bug = 515167675,
-        reason = "Requires shell command, dumpsys dbinfo and settings")
 public class SQLiteWalTest extends AndroidTestCase {
     private static final String TAG = "SQLiteWalTest";
 
@@ -47,6 +46,9 @@ public class SQLiteWalTest extends AndroidTestCase {
     private static final String SQLITE_COMPATIBILITY_WAL_FLAGS = "sqlite_compatibility_wal_flags";
     private static final String TRUNCATE_SIZE_KEY = "truncate_size";
 
+    private static final Context sContext =
+            InstrumentationRegistry.getInstrumentation().getContext();
+
     @Override
     protected void setUp() throws Exception {
         super.setUp();
@@ -54,8 +56,11 @@ public class SQLiteWalTest extends AndroidTestCase {
 
     @Override
     protected void tearDown() throws Exception {
-        // TODO(b/515167675) Update SQLiteCompatibilityWalFlags to allow setting the values directly
-        SystemUtil.runShellCommand("settings delete global " + SQLITE_COMPATIBILITY_WAL_FLAGS);
+        ShellIdentityUtils.invokeWithShellPermissions(
+                () -> {
+                    Settings.Global.putString(
+                            sContext.getContentResolver(), SQLITE_COMPATIBILITY_WAL_FLAGS, null);
+                });
 
         super.tearDown();
     }
@@ -63,9 +68,11 @@ public class SQLiteWalTest extends AndroidTestCase {
     private void setCompatibilityWalFlags(String value) {
         // settings put global sqlite_compatibility_wal_flags truncate_size=0
 
-        // TODO(b/515167675) Update SQLiteCompatibilityWalFlags to allow setting the values directly
-        SystemUtil.runShellCommand(
-                "settings put global " + SQLITE_COMPATIBILITY_WAL_FLAGS + " " + value);
+        ShellIdentityUtils.invokeWithShellPermissions(
+                () -> {
+                    Settings.Global.putString(
+                            sContext.getContentResolver(), SQLITE_COMPATIBILITY_WAL_FLAGS, value);
+                });
     }
 
     private void copyFile(String from, String to) throws Exception {
@@ -127,7 +134,6 @@ public class SQLiteWalTest extends AndroidTestCase {
      * Open a WAL database when the WAL file size is bigger than the threshold, and make sure the
      * file gets truncated.
      */
-    @DisabledOnRavenwood(bug = 515167675, reason = "Requires shell command, dumpsys dbinfo")
     public void testWalTruncate() throws Exception {
         mContext.deleteDatabase(DB_FILE);
 
@@ -145,7 +151,6 @@ public class SQLiteWalTest extends AndroidTestCase {
      * Open a WAL database when the WAL file size is smaller than the threshold, and make sure the
      * file does *not* get truncated.
      */
-    @DisabledOnRavenwood(bug = 515167675, reason = "Requires shell command, dumpsys dbinfo")
     public void testWalNoTruncate() throws Exception {
         mContext.deleteDatabase(DB_FILE);
 
@@ -158,7 +163,6 @@ public class SQLiteWalTest extends AndroidTestCase {
     }
 
     /** When "truncate size" is set to 0, we don't truncate the wal file. */
-    @DisabledOnRavenwood(bug = 515167675, reason = "Requires shell command, dumpsys dbinfo")
     public void testWalTruncateDisabled() throws Exception {
         mContext.deleteDatabase(DB_FILE);
 

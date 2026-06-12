@@ -15,19 +15,20 @@
  */
 package android.gputools.cts;
 
-import com.android.tradefed.util.RunUtil;
 import com.android.compatibility.common.util.CddTest;
-import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
 import com.android.tradefed.testtype.junit4.BaseHostJUnit4Test;
+import com.android.tradefed.util.RunUtil;
 
-import java.util.Scanner;
+import java.util.List;
 
 import org.junit.After;
-import org.junit.Before;
 import org.junit.Assert;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
+import java.util.Scanner;
 
 /**
  * Tests that exercise Rootless GPU Debug functionality supported by the loader.
@@ -37,64 +38,43 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
 
     public static final String TAG = "RootlessGpuDebugService";
 
-    // This test ensures that the Vulkan and GLES loaders can use Settings to load layers
-    // from the base directory of debuggable applications.  Is also tests several
-    // positive and negative scenarios we want to cover (listed below).
+    // This class contains a set of tests of the Vulkan and GLES loaders to ensure
+    // correct behavior, as specified.  GLES only supports implicit layers, where
+    // Vulkan supports the following types of layers:
     //
-    // There are three APKs; DEBUG and RELEASE are practically identical with one
-    // being flagged as debuggable.  The LAYERS APK is mainly a conduit for getting
-    // layers onto the device without affecting the other APKs.
+    // - Implicit layers
+    // - Explicit layers
+    // - Platform layers
+    // - OEM layers
     //
-    // The RELEASE APK does contain one layer to ensure using Settings to enable
-    // layers does not interfere with legacy methods using system properties.
+    // There are three test application APKs:
+    //
+    // - RELEASE  This is a non-debuggable APK, and can only see explicit layers
+    // - DEBUG    This is similar to RELEASE, but is flagged as debuggable
+    // - INJECT   This is similar to RELEASE, but is flagged as inject-able
+    //
+    // The RELEASE APK contains one explicit layer (VK_LAYER_C) to ensure that
+    // implicit layers can not be used with release applications.  The DEBUG APK
+    // contains one explicit layer (VK_LAYER_C) to enable testing various
+    // combinations of implicit, explicit, Platform, and OEM layers.
     //
     // The layers themselves are practically null, only enough functionality to
-    // satisfy loader enumerating and loading.  They don't actually chain together.
+    // satisfy loader enumerating and loading.
     //
-    // Positive Vulkan tests
-    // - Ensure we can toggle the Enable Setting on and off (testDebugLayerLoadVulkan)
-    // - Ensure we can set the debuggable app (testDebugLayerLoadVulkan)
-    // - Ensure we can set the layer list (testDebugLayerLoadVulkan)
-    // - Ensure we can push a layer to debuggable app (testDebugLayerLoadVulkan)
-    // - Ensure we can specify the app to load layers (testDebugLayerLoadVulkan)
-    // - Ensure we can load a layer from app's data directory (testDebugLayerLoadVulkan)
-    // - Ensure we can load multiple layers, in order, from app's data directory (testDebugLayerLoadVulkan)
-    // - Ensure we can still use system properties if no layers loaded via Settings (testSystemPropertyEnableVulkan)
-    // - Ensure we can find layers in separate specified app and load them in a debuggable app (testDebugLayerLoadExternalVulkan)
-    // - Ensure we can find layers in separate specified app and load them in an injectLayers app (testInjectLayerLoadExternalVulkan)
-    // - Ensure we can enumerate the instance extension advertised by implicitly enabled layer (testInstanceExtensionPropertiesFromImplicitLayerVulkanBasic)
-    // - Ensure we can only enumerate first instance extension closest to application
-    //   when multiple implicitly enabled layers advertise the same extension (testInstanceExtensionPropertiesFromImplicitLayerVulkanMultipleLayers)
-    // Negative Vulkan tests
-    // - Ensure we cannot push a layer to non-debuggable app (testReleaseLayerLoadVulkan)
-    // - Ensure non-debuggable app ignores the new Settings (testReleaseLayerLoadVulkan)
-    // - Ensure we cannot push a layer to an injectLayers app (testInjectLayerLoadVulkan)
-    // - Ensure we cannot enumerate layers from debuggable app's data directory if Setting not specified (testDebugNoEnumerateVulkan)
-    // - Ensure we cannot enumerate layers without specifying the debuggable app (testDebugNoEnumerateVulkan)
-    // - Ensure we cannot use system properties when layer is found via Settings with debuggable app (testSystemPropertyIgnoreVulkan)
+    // In addition, the LAYERS and GLES_LAYERS APKs are mainly a conduit for getting
+    // layers onto the device without affecting the other APKs.
     //
-    // Positive GLES tests
-    // - Ensure we can toggle the Enable Setting on and off (testDebugLayerLoadGLES)
-    // - Ensure we can set the debuggable app (testDebugLayerLoadGLES)
-    // - Ensure we can set the layer list (testDebugLayerLoadGLES)
-    // - Ensure we can push a layer to debuggable app (testDebugLayerLoadGLES)
-    // - Ensure we can specify the app to load layers (testDebugLayerLoadGLES)
-    // - Ensure we can load a layer from app's data directory (testDebugLayerLoadGLES)
-    // - Ensure we can load multiple layers, in order, from app's data directory (testDebugLayerLoadGLES)
-    // - Ensure we can find layers in separate specified app and load them in a debuggable app (testDebugLayerLoadExternalGLES)
-    // - Ensure we can find layers in separate specified app and load them in an injectLayers app (testInjectLayerLoadExternalGLES)
-    // Negative GLES tests
-    // - Ensure we cannot push a layer to non-debuggable app (testReleaseLayerLoadGLES)
-    // - Ensure non-debuggable app ignores the new Settings (testReleaseLayerLoadGLES)
-    // - Ensure we cannot enumerate layers from debuggable app's data directory if Setting not specified (testDebugNoEnumerateGLES)
-    // - Ensure we cannot enumerate layers without specifying the debuggable app (testDebugNoEnumerateGLES)
-    //
-    // Positive combined tests
-    // - Ensure we can load Vulkan and GLES layers at the same time, from multiple external apps (testMultipleExternalApps)
+    // The tests use Settings and Properties to configure which implicit, OEM, and
+    // platform layers to use.  Several positive and negative scenarios are tested
+    // (see the description in the comment above each test).
 
     private static final String API_VULKAN = "Vulkan";
     private static final String API_GLES = "GLES";
     private static final String API_BOTH = "Both";
+    private static final String IMPLICIT_ONLY = "implicit_only";
+    private static final String EXPLICIT_TOO = "explicit_too";
+    private static final String OPL_TOO = "opl_too";
+    private static final String EVERYTHING = "everything";
     private static final String VK_LAYER_LIB_PREFIX = "libVkLayer_nullLayer";
     private static final String VK_LAYER_A_LIB = VK_LAYER_LIB_PREFIX + "A.so";
     private static final String VK_LAYER_B_LIB = VK_LAYER_LIB_PREFIX + "B.so";
@@ -174,9 +154,9 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
     }
 
     /**
-     * Check that the layer is loaded by only checking the log after startTime.
+     * Check that the layer's vkCreateInstance is called by checking the log after startTime.
      */
-    private void assertVkLayerLoading(String startTime, String layerName, boolean loaded) throws Exception {
+    private void assertVkLayerInitialized(String startTime, String layerName, boolean loaded) throws Exception {
         String searchString = "nullCreateInstance called in " + layerName;
         LogScanResult result = scanLog(TAG + "," + layerName, searchString, startTime);
         if (loaded) {
@@ -187,15 +167,78 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
     }
 
     /**
-     * Check that the layer is enumerated by only checking the log after startTime.
+     * Check that a list of layers' vkCreateInstance were called, and in order,
+     * by checking the log after startTime.
      */
-    private void assertVkLayerEnumeration(String startTime, String layerName, boolean enumerated) throws Exception {
+    private void assertVkLayersInitializedInOrder(String startTime,
+                                                  List<String> layerNames) throws Exception {
+        String previousLayerName = null;
+
+        // Build a logcat tag string with all of the layers in layerNames
+        String tag = null;
+        for (String layerName : layerNames) {
+            if (previousLayerName == null) {
+                tag = TAG + "," + layerName;
+            } else {
+                tag = tag + "," + layerName;
+            }
+            previousLayerName  = layerName;
+        }
+
+        // Using a logcat tag with all layer names, ensure that each layer's
+        // vkCreateInstance function was called, and in order
+        previousLayerName = null;
+        int previousLineNumber = 0;
+        for (String layerName : layerNames) {
+            // Ensure the layer's vkCreateInstance was called
+            String searchString = "nullCreateInstance called in " + layerName;
+            LogScanResult result = scanLog(tag, searchString, startTime);
+            Assert.assertTrue(layerName + " was not loaded", result.found);
+
+            // Ensure it was called after the previous layer's vkCreateInstance
+            // was called
+            Assert.assertTrue(previousLayerName + " was initialized at line " +
+                previousLineNumber + " which is after when " + layerName +
+                " was initialized at line " + result.lineNumber,
+                              previousLineNumber < result.lineNumber);
+
+            // Prepare for the next iteration through the loop
+            previousLayerName  = layerName;
+            previousLineNumber = result.lineNumber;
+        }
+    }
+
+    /**
+     * Check that the layer is discovered by checking the log after startTime.
+     */
+    private void assertVkLayerDiscovery(String startTime, String layerName, boolean enumerated) throws Exception {
         String searchString = layerName + " loaded";
         LogScanResult result = scanLog(TAG + "," + layerName, searchString, startTime);
         if (enumerated) {
             Assert.assertTrue(layerName + " was not enumerated", result.found);
         } else {
             Assert.assertFalse(layerName + " was enumerated", result.found);
+        }
+    }
+
+    /**
+     * Check that vkEnumerateInstanceLayerProperties returned the layer by checking
+     * the log after startTime.
+     */
+    private void assertVkInstanceLayerEnumerated(String startTime, String layerName, boolean enumerated)
+            throws Exception {
+        String searchString = "vkEnumerateInstanceLayerProperties returned layer " + layerName;
+        LogScanResult result = scanLog(TAG + "," + layerName, searchString, startTime);
+        if (enumerated) {
+            Assert.assertTrue(
+                    "vkEnumerateInstanceLayerProperties failed to return layer " + layerName,
+                    result.found);
+        } else {
+            Assert.assertFalse(
+                    "vkEnumerateInstanceLayerProperties returned layer "
+                            + layerName
+                            + " when it should not have",
+                    result.found);
         }
     }
 
@@ -324,18 +367,37 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
      */
     private void launchBackgroundService(String appName, String Api) throws Exception {
 
-        // Allow the app to be launched as a background service
-        getDevice().executeAdbCommand("shell", "cmd", "deviceidle", "tempwhitelist", appName);
-
-        // Start the service and tell it to init Vulkan/GLES/Both
-        getDevice().executeAdbCommand("shell", "am", "startservice", "-a", "android.service.action.TARGET_API_SERVICE",
-                                      "--es", "API", Api, appName);
+        launchBackgroundService(appName, Api, IMPLICIT_ONLY);
     }
 
 
     /**
-     * This is the primary test of the feature. It pushes layers to our debuggable app and ensures they are
-     * loaded in the correct order.
+     * Launch our test as a background service, avoiding any platform rendering code
+     */
+    private void launchBackgroundService(String appName, String Api,
+                                         String testScenario) throws Exception {
+
+        // Allow the app to be launched as a background service
+        getDevice().executeAdbCommand("shell", "cmd", "deviceidle", "tempwhitelist", appName);
+
+        // Start the service and tell it to init Vulkan/GLES/Both
+        getDevice().executeAdbCommand("shell", "am", "startservice", "-a",
+                                      "android.service.action.TARGET_API_SERVICE",
+                                      "--es", "API", Api,
+                                      "--es", "TEST_SCENARIO", testScenario, appName);
+    }
+
+
+    /**
+     * Positive: This test pushes layers to a debuggable app and ensures they are
+     * loaded in the correct order.  Specific things tested include:
+     *
+     * - Ensure we can set the setting that enables implicit layers, as well as the
+     *   settings for what layer(s) to enable for a single debuggable app
+     * - Ensure we can copy a layer(s) to, and that the layer(s) can be loaded from
+     *   a debuggable app's installed "data" directory (using "run-as")
+     * - Ensure we can specify the order that implicit layers should be loaded from
+     *   app's data directory
      */
     @CddTest(requirements = "7.1.4.2/C-1-4")
     @Test
@@ -393,13 +455,17 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
         String appStartTime = getTime();
         launchBackgroundService(APP_NAME, API_VULKAN);
 
-        // Ensure we don't load the layer in base dir
-        assertVkLayerEnumeration(appStartTime, VK_LAYER_A, false);
+        // Ensure we don't discover/load the layer in base dir
+        assertVkLayerDiscovery(appStartTime, VK_LAYER_A, false);
     }
 
     /**
-     * This test ensures that we cannot push a layer to a release app
-     * It also ensures non-debuggable apps ignore Settings and don't enumerate layers in the base directory.
+     * Negative: This test ensures that we cannot push an implicit layer to a
+     * release app.  Specific things tested include:
+     *
+     * - Ensure we cannot copy a layer(s) to a non-debuggable app's installed
+     *   "data" directory (using "run-as"); and that as a result, such a layer(s)
+     *   will not be discovered by the loader, regardless of the debug settings
      */
     @CddTest(requirements = "7.1.4.2/C-1-5")
     @Test
@@ -408,8 +474,12 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
     }
 
     /**
-     * This test ensures that we cannot push a layer to an injectable app
-     * It also ensures non-debuggable apps ignore Settings and don't enumerate layers in the base directory.
+     * Negative: This test ensures that we cannot push an implicit layer to an
+     * injectable app.  Specific things tested include:
+     *
+     * - Ensure we cannot copy a layer(s) to a non-debuggable app's installed
+     *   "data" directory (using "run-as"); and that as a result, such a layer(s)
+     *   will not be discovered by the loader, regardless of the debug settings
      */
     @CddTest(requirements = "7.1.4.2/C-1-5")
     @Test
@@ -418,8 +488,13 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
     }
 
     /**
-     * This test ensures debuggable apps do not enumerate layers in base
-     * directory if enable_gpu_debug_layers is not enabled.
+     * Negative: This test ensures implicit layers are not discovered by the loader
+     * with debuggable apps if "enable_gpu_debug_layers" is not enabled.  Specific
+     * things tested include:
+     *
+     * - Ensure that even if we can copy a layer(s) to a debuggable app's installed
+     *   "data" directory (using "run-as"), that it will not be discovered by the
+     *   loader if "enable_gpu_debug_layers" is not enabled.
      */
     @CddTest(requirements = "7.1.4.2/C-1-5")
     @Test
@@ -442,13 +517,23 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
         String appStartTime = getTime();
         launchBackgroundService(DEBUG_APP, API_VULKAN);
 
-        // Ensure we don't load the layer in base dir
-        assertVkLayerEnumeration(appStartTime, VK_LAYER_A, false);
+        // Ensure we don't discover/load the layer in base dir
+        assertVkLayerDiscovery(appStartTime, VK_LAYER_A, false);
     }
 
     /**
-     * This test ensures debuggable apps do not enumerate layers in base
-     * directory if gpu_debug_app does not match.
+     * Negative: This test ensures implicit layers are not discovered by the loader
+     * with debuggable apps if the "gpu_debug_app" setting does not match.  Specific
+     * things tested include:
+     *
+     * - An attempt is made to copy an implicit layer to a debuggable app's
+     *   installed "data" directory (using run-as"), which fails because the debug
+     *   settings specify a different/release app, and which is verified because
+     *   the loader did not discover the layer.
+     * - If the "gpu_debug_app" setting names a different/release app, and if the
+     *   launched debug app does not already contain an explicit layer with the
+     *   name in the "gpu_debug_layers) setting, that named layer is not discovered
+     *   nor loaded by the loader.
      */
     @CddTest(requirements = "7.1.4.2/C-1-5")
     @Test
@@ -471,13 +556,20 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
         String appStartTime = getTime();
         launchBackgroundService(DEBUG_APP, API_VULKAN);
 
-        // Ensure we don't load the layer in base dir
-        assertVkLayerEnumeration(appStartTime, VK_LAYER_A, false);
+        // Ensure we don't discover/load the layer in base dir
+        assertVkLayerDiscovery(appStartTime, VK_LAYER_A, false);
     }
 
     /**
-     * This test ensures debuggable apps do not enumerate layers in base
-     * directory if gpu_debug_layers are not set.
+     * Negative: This test ensures that if the "gpu_debug_layers" setting contains the
+     * name(s) of an unknown implicit layer(s), that no implicit layer by that
+     * name(s) is discovered nor loaded.  Specific things tested include:
+     *
+     * - Ensure we can copy a layer(s) to, and that the layer(s) can be loaded from
+     *   a debuggable app's installed "data" directory (using "run-as")
+     * - Ensure the copied layer is discovered by the loader
+     * - Ensure that if the "gpu_debug_layers" setting names an unknown layer, that
+     *   the loader does not discover that unknown layer
      */
     @CddTest(requirements = "7.1.4.2/C-1-5")
     @Test
@@ -500,12 +592,23 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
         String appStartTime = getTime();
         launchBackgroundService(DEBUG_APP, API_VULKAN);
 
-        // Ensure layerA is not loaded
-        assertVkLayerLoading(appStartTime, VK_LAYER_A, false);
+        // Ensure we don't discover the missing layer, but do discover layer A
+        assertVkLayerDiscovery(appStartTime, "foo", false);
+        assertVkLayerDiscovery(appStartTime, VK_LAYER_A, true);
+
+        // Ensure layerA is not initialized
+        assertVkLayerInitialized(appStartTime, VK_LAYER_A, false);
     }
 
     /**
-     * This test ensures we can still use properties if no layer specified via Settings
+     * Positive: This test implicitly enables an explicit layer that a release app
+     * did not explicitly enable.  Specific things tested include:
+     *
+     * - Ensure that the "debug.vulkan.layers" system property can be used to
+     *   implicitly enable a layer(s) in conjunction with the
+     *   "enable_gpu_debug_layers" and "gpu_debug_app" settings.
+     * - Ensure that we can implicitly enable an explicit layer that a release app
+     *   did not explicitly enable
      */
     @CddTest(requirements = "7.1.4.2/C-1-4")
     @Test
@@ -523,13 +626,21 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
         String appStartTime = getTime();
         launchBackgroundService(RELEASE_APP, API_VULKAN);
 
-        // Check that only layerC was loaded
-        assertVkLayerEnumeration(appStartTime, VK_LAYER_A, false);
-        assertVkLayerLoading(appStartTime, VK_LAYER_C, true);
+        // Check that only layerC was discovered and initialized
+        assertVkLayerDiscovery(appStartTime, VK_LAYER_A, false);
+        assertVkLayerInitialized(appStartTime, VK_LAYER_C, true);
     }
 
     /**
-     * This test ensures system properties are ignored if Settings load a layer
+     * Negative: This test ensures that if the user attempts to enable implicit
+     * layers via both settings and the "debug.vulkan.layers" system property,
+     * the property is ignored.  Specific things tested include:
+     *
+     * - Ensure we can copy a layer(s) to, and that the layer(s) can be loaded from
+     *   a debuggable app's installed "data" directory (using "run-as")
+     * - Ensure that if the "gpu_debug_layers" setting is used, that the
+     *   "debug.vulkan.layers" system property is ignored for selecting which
+     *   implicit layer(s) is loaded for a debuggable app
      */
     @CddTest(requirements = "7.1.4.2/C-1-4")
     @Test
@@ -559,9 +670,9 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
         String appStartTime = getTime();
         launchBackgroundService(DEBUG_APP, API_VULKAN);
 
-        // Ensure only layerA is loaded
-        assertVkLayerLoading(appStartTime, VK_LAYER_A, true);
-        assertVkLayerLoading(appStartTime, VK_LAYER_B, false);
+        // Ensure only layerA is initialized
+        assertVkLayerInitialized(appStartTime, VK_LAYER_A, true);
+        assertVkLayerInitialized(appStartTime, VK_LAYER_B, false);
     }
 
     /**
@@ -584,13 +695,14 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
 
         String[] layerNames = layers.split(":");
         for (String layerName : layerNames) {
-            assertVkLayerLoading(appStartTime, layerName, true);
+            assertVkLayerInitialized(appStartTime, layerName, true);
         }
         return appStartTime;
     }
 
     /**
-     * This test ensures a debuggable app can load layers from an external package
+     * Positive: This test ensures a debuggable app can load an implicit layer(s)
+     * from an external APK
      */
     @CddTest(requirements = "7.1.4.2/C-1-4")
     @Test
@@ -599,7 +711,8 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
     }
 
     /**
-     * This test ensures an injectLayers app can load layers from an external package
+     * Positive: This test ensures an injectLayers app can load implicit layers
+     * from an external APK
      */
     @CddTest(requirements = "7.1.4.2/C-1-4")
     @Test
@@ -608,7 +721,8 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
     }
 
     /**
-     * Test that the instance extension is advertised properly from the implicitly enabled layer.
+     * Positive: Test that vkEnumerateInstanceExtensionProperties() will include
+     * the instance extension included in an implicit layer
      */
     @CddTest(requirements = "7.1.4.2/C-1-4")
     @Test
@@ -618,9 +732,11 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
     }
 
     /**
-     * Test that when there are multiple implicit layers are enabled, if there are several instance
-     * extensions with the same extension names advertised by multiple layers, only the extension
-     * that is closer to the application is advertised by the loader.
+     * Positive: Test that when multiple implicit layers are enabled, if multiple
+     * layers include the same instance extension (i.e. have the same name), only
+     * the extension that is closer to the application (i.e. is listed earlier in
+     * the setting or property) is returned by
+     * vkEnumerateInstanceExtensionProperties()
      */
     @CddTest(requirements = "7.1.4.2/C-1-4")
     @Test
@@ -630,8 +746,198 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
     }
 
     /**
-     * This test pushes GLES layers to our debuggable app and ensures they are
-     * loaded in the correct order.
+     * Positive: This test ensures a release app can enumerate and enable an
+     * explicit layer.  Specific things tested include:
+     *
+     * - Ensures that vkEnumerateInstanceLayerProperties returns the explicit layer
+     * - Ensures that if the explicit layer was given to vkCreateInstance that the
+     *   loader initialized the layer
+     */
+    @CddTest(requirements = "7.1.4.2/C-1-4")
+    @Test
+    public void testExplicitLayerVulkan() throws Exception {
+
+        // Don't enable any layers via settings
+        deleteSetting("enable_gpu_debug_layers");
+        deleteSetting("gpu_debug_app");
+        deleteSetting("gpu_debug_layers");
+
+        // Kick off our RELEASE app, told to test explicit layers
+        String appStartTime = getTime();
+        launchBackgroundService(RELEASE_APP, API_VULKAN, EXPLICIT_TOO);
+
+        // Check that layerC was returned by vkEnumerateInstanceLayerProperties
+        assertVkInstanceLayerEnumerated(appStartTime, VK_LAYER_C, true);
+
+        // Check that layerC was initialized
+        assertVkLayerInitialized(appStartTime, VK_LAYER_C, true);
+    }
+
+
+    /**
+     * Negative: This test ensures a release app can enumerate and enable an
+     * explicit layer, and that implicit layers won't be discovered by the loader.
+     * Specific things tested include:
+     *
+     * - Ensure we cannot copy a layer(s) to a non-debuggable app's installed
+     *   "data" directory (using "run-as"); and that as a result, such a layer(s)
+     *   will not be discovered by the loader, regardless of the debug settings
+     * - Ensures that vkEnumerateInstanceLayerProperties returns the explicit layer
+     * - Ensures that if the explicit layer was given to vkCreateInstance that the
+     *   loader initialized the layer
+     */
+    @CddTest(requirements = "7.1.4.2/C-1-5")
+    @Test
+    public void testExplicitLoadAndNoImplicitVulkan() throws Exception {
+
+        // Set up to select implicit layer A, but not B
+        applySetting("enable_gpu_debug_layers", "1");
+        applySetting("gpu_debug_app", DEBUG_APP);
+        applySetting("gpu_debug_layers", VK_LAYER_A);
+
+        // Copy layers layers A and B from our LAYERS APK to tmp
+        setupLayer(VK_LAYER_A_LIB, LAYERS_APP);
+        setupLayer(VK_LAYER_B_LIB, LAYERS_APP);
+
+        // Copy them over to our DEBUG app
+        getDevice().executeAdbCommand("shell", "cat", "/data/local/tmp/" + VK_LAYER_A_LIB, "|",
+                "run-as", DEBUG_APP, "--user", Integer.toString(getDevice().getCurrentUser()),
+                "sh", "-c", "\'cat", ">", VK_LAYER_A_LIB, ";", "chmod", "700", VK_LAYER_A_LIB + "\'");
+        getDevice().executeAdbCommand("shell", "cat", "/data/local/tmp/" + VK_LAYER_B_LIB, "|",
+                "run-as", DEBUG_APP, "--user", Integer.toString(getDevice().getCurrentUser()),
+                "sh", "-c", "\'cat", ">", VK_LAYER_B_LIB, ";", "chmod", "700", VK_LAYER_B_LIB + "\'");
+
+        // Kick off our RELEASE app, told to test explicit layers
+        String appStartTime = getTime();
+        launchBackgroundService(RELEASE_APP, API_VULKAN, EXPLICIT_TOO);
+
+        // Check that only layerC was discovered
+        assertVkLayerDiscovery(appStartTime, VK_LAYER_A, false);
+        assertVkLayerDiscovery(appStartTime, VK_LAYER_B, false);
+        assertVkLayerDiscovery(appStartTime, VK_LAYER_C, true);
+
+        // Check that only layerC was returned by vkEnumerateInstanceLayerProperties
+        assertVkInstanceLayerEnumerated(appStartTime, VK_LAYER_A, false);
+        assertVkInstanceLayerEnumerated(appStartTime, VK_LAYER_B, false);
+        assertVkInstanceLayerEnumerated(appStartTime, VK_LAYER_C, true);
+
+        // Check that only layerC was initialized
+        assertVkLayerInitialized(appStartTime, VK_LAYER_A, false);
+        assertVkLayerInitialized(appStartTime, VK_LAYER_B, false);
+        assertVkLayerInitialized(appStartTime, VK_LAYER_C, true);
+    }
+
+
+    /**
+     * Positive: This test implicitly loads 2 implicit layers (A and B, in that
+     * order) and 1 explicit layer (C).  The layers should be initialized in an
+     * A, B, C order.  Specific things tested include:
+     *
+     * - Ensure we can copy a layer(s) to, and that the layer(s) can be loaded from
+     *   a debuggable app's installed "data" directory (using "run-as")
+     * - Ensures that the loader discovered the explicit and implicit layers
+     * - Ensures that vkEnumerateInstanceLayerProperties returns the explicit and
+     *   implicit layers
+     * - Ensures that if the explicit layer was given to vkCreateInstance that the
+     *   loader initialized the layer (this is true since the explicit layer was not
+     *   listed in the debug settings)
+     * - Ensures that the implicit layers are also initialized, and that they are
+     *   initialized:
+     *   - In order w.r.t. each other
+     *   - Before the explicit layer
+     */
+    @CddTest(requirements = "7.1.4.2/C-1-5")
+    @Test
+    public void testImplicitAndExplicitLoadOrderVulkan() throws Exception {
+
+        // Set up layers to be loaded
+        applySetting("enable_gpu_debug_layers", "1");
+        applySetting("gpu_debug_app", DEBUG_APP);
+        applySetting("gpu_debug_layers", VK_LAYER_A + ":" + VK_LAYER_B);
+
+        // Copy the layers from our LAYERS APK to tmp
+        setupLayer(VK_LAYER_A_LIB, LAYERS_APP);
+        setupLayer(VK_LAYER_B_LIB, LAYERS_APP);
+
+        // Copy them over to our DEBUG app
+        getDevice().executeAdbCommand("shell", "cat", "/data/local/tmp/" + VK_LAYER_A_LIB, "|",
+                "run-as", DEBUG_APP, "--user", Integer.toString(getDevice().getCurrentUser()),
+                "sh", "-c", "\'cat", ">", VK_LAYER_A_LIB, ";", "chmod", "700", VK_LAYER_A_LIB + "\'");
+        getDevice().executeAdbCommand("shell", "cat", "/data/local/tmp/" + VK_LAYER_B_LIB, "|",
+                "run-as", DEBUG_APP, "--user", Integer.toString(getDevice().getCurrentUser()),
+                "sh", "-c", "\'cat", ">", VK_LAYER_B_LIB, ";", "chmod", "700", VK_LAYER_B_LIB + "\'");
+
+        // Kick off our DEBUG app, told to test explicit layers
+        String appStartTime = getTime();
+        launchBackgroundService(DEBUG_APP, API_VULKAN, EXPLICIT_TOO);
+
+        // Check that layerC was returned by vkEnumerateInstanceLayerProperties
+        assertVkInstanceLayerEnumerated(appStartTime, VK_LAYER_C, true);
+
+        // Check that all 3 layers were initialized
+        List<String> layerNames = List.of(VK_LAYER_A, VK_LAYER_B, VK_LAYER_C);
+        assertVkLayersInitializedInOrder(appStartTime, layerNames);
+    }
+
+
+    /**
+     * Positive: This test implicitly loads 2 implicit and 1 explicit layers (C, B,
+     * and A, in that order), with one of those implicit layers having the same
+     * name as the explicit layer (C).  The layers should be initialized in C, B, A
+     * order.  Specific things tested include:
+     *
+     * - Ensure we can copy a layer(s) to, and that the layer(s) can be loaded from
+     *   a debuggable app's installed "data" directory (using "run-as")
+     * - Ensures that the loader discovered the layers
+     * - Ensures that vkEnumerateInstanceLayerProperties returns the layers
+     * - Ensures that the layers were initialized in the order specified by the
+     *   debug settings, with the name of the original explicit layer before the
+     *   original implicit layers
+     */
+    @CddTest(requirements = "7.1.4.2/C-1-5")
+    @Test
+    public void testExplicitAsImplicitLoadOrderVulkan() throws Exception {
+
+        // Set up layers to be loaded
+        applySetting("enable_gpu_debug_layers", "1");
+        applySetting("gpu_debug_app", DEBUG_APP);
+        applySetting("gpu_debug_layers", VK_LAYER_C + ":" + VK_LAYER_B + ":" + VK_LAYER_A);
+
+        // Copy the layers from our LAYERS APK to tmp
+        setupLayer(VK_LAYER_B_LIB, LAYERS_APP);
+        setupLayer(VK_LAYER_A_LIB, LAYERS_APP);
+
+        // Copy them over to our DEBUG app
+        getDevice().executeAdbCommand("shell", "cat", "/data/local/tmp/" + VK_LAYER_B_LIB, "|",
+                "run-as", DEBUG_APP, "--user", Integer.toString(getDevice().getCurrentUser()),
+                "sh", "-c", "\'cat", ">", VK_LAYER_B_LIB, ";", "chmod", "700", VK_LAYER_B_LIB + "\'");
+        getDevice().executeAdbCommand("shell", "cat", "/data/local/tmp/" + VK_LAYER_A_LIB, "|",
+                "run-as", DEBUG_APP, "--user", Integer.toString(getDevice().getCurrentUser()),
+                "sh", "-c", "\'cat", ">", VK_LAYER_A_LIB, ";", "chmod", "700", VK_LAYER_A_LIB + "\'");
+
+        // Kick off our DEBUG app, told to test explicit layers
+        String appStartTime = getTime();
+        launchBackgroundService(DEBUG_APP, API_VULKAN, EXPLICIT_TOO);
+
+        // Check that layerC was returned by vkEnumerateInstanceLayerProperties
+        assertVkInstanceLayerEnumerated(appStartTime, VK_LAYER_C, true);
+
+        // Check that all 3 layers were initialized
+        List<String> layerNames = List.of(VK_LAYER_C, VK_LAYER_B, VK_LAYER_A);
+        assertVkLayersInitializedInOrder(appStartTime, layerNames);
+    }
+
+
+    /**
+     * Positive: This test pushes GLES layers to a debuggable app and ensures they
+     * are loaded in the correct order.  Specific things tested include:
+     *
+     * - Ensure we can set the setting that enables implicit layers, as well as the
+     *   settings for what layer(s) to enable for a single debuggable app
+     * - Ensure we can copy a layer(s) to, and that the layer(s) can be loaded from
+     *   a debuggable app's installed "data" directory (using "run-as")
+     * - Ensure we can specify the order that implicit layers should be loaded from
+     *   app's data directory
      */
     @Test
     public void testDebugLayerLoadGLES() throws Exception {
@@ -670,8 +976,12 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
     }
 
     /**
-     * This test ensures that we cannot push a layer to a non-debuggable GLES app
-     * It also ensures non-debuggable apps ignore Settings and don't enumerate layers in the base directory.
+     * Negative: This test ensures that we cannot push an implicit layer to a
+     * release GLES app.  Specific things tested include:
+     *
+     * - Ensure we cannot copy a layer(s) to a non-debuggable GLES app's installed
+     *   "data" directory (using "run-as"); and that as a result, such a layer(s)
+     *   will not be discovered by the loader, regardless of the debug settings
      */
     @Test
     public void testReleaseLayerLoadGLES() throws Exception {
@@ -700,8 +1010,8 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
     }
 
     /**
-     * This test ensures debuggable GLES apps do not enumerate layers in base
-     * directory if enable_gpu_debug_layers is not enabled.
+     * Negative: This test ensures implicit GLES layers are not discovered by the
+     * EGL loader with debuggable apps if "enable_gpu_debug_layers" is not enabled.
      */
     @Test
     public void testDebugNotEnabledGLES() throws Exception {
@@ -729,8 +1039,8 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
     }
 
     /**
-     * This test ensures debuggable GLES apps do not enumerate layers in base
-     * directory if gpu_debug_app does not match.
+     * Negative: This test ensures layers are not discovered with debuggable GLES
+     * apps if gpu_debug_app does not match.
      */
     @Test
     public void testDebugWrongAppGLES() throws Exception {
@@ -758,8 +1068,8 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
     }
 
     /**
-     * This test ensures debuggable GLES apps do not enumerate layers in base
-     * directory if gpu_debug_layers are not set.
+     * Negative: This test ensures implicit layers are not discovered by the EGL
+     * loader with debuggable apps if "enable_gpu_debug_layers" is not enabled.
      */
     @Test
     public void testDebugNoLayersEnabledGLES() throws Exception {
@@ -787,7 +1097,8 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
     }
 
     /**
-     * This test ensures we can still use properties if no GLES layers are specified
+     * Positive: This test ensures we can still use properties if no GLES layers
+     * are specified.
      */
     @Test
     public void testSystemPropertyEnableGLES() throws Exception {
@@ -815,7 +1126,8 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
     }
 
     /**
-     * This test ensures system properties are ignored if Settings load a GLES layer
+     * Positive: This test ensures system properties are ignored if Settings load
+     * a GLES layer
      */
     @Test
     public void testSystemPropertyIgnoreGLES() throws Exception {
@@ -874,7 +1186,8 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
     }
 
     /**
-     * This test ensures that external GLES layers can be loaded by a debuggable app
+     * Positive: This test ensures a debuggable GLES app can load an implicit
+     * layer(s) from an external APK
      */
     @Test
     public void testDebugLayerLoadExternalGLES() throws Exception {
@@ -882,7 +1195,8 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
     }
 
     /**
-     * This test ensures that external GLES layers can be loaded by an injectLayers app
+     * Positive: This test ensures an injectLayers GLES app can load implicit layers
+     * from an external APK
      */
     @Test
     public void testInjectLayerLoadExternalGLES() throws Exception {
@@ -890,7 +1204,14 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
     }
 
     /**
+     * Positive: This test ensures that a debuggable app can use both a Vulkan and
+     * GLES layer(s) at the same time, via debug settings.  Specific things tested
+     * include:
      *
+     * - Ensure that we can implicitly enable an explicit layer that a debuggable
+     *   app did not explicitly enable
+     * - Ensure that a debuggable GLES app can load an implicit layer(s) from an
+     *   external APK
      */
     @Test
     public void testMultipleExternalApps() throws Exception {
@@ -908,8 +1229,8 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
         String appStartTime = getTime();
         launchBackgroundService(DEBUG_APP, API_BOTH);
 
-        // Check that external layers were loaded from both apps
-        assertVkLayerLoading(appStartTime, VK_LAYER_C, true);
+        // Check that external layers were initialized from both apps
+        assertVkLayerInitialized(appStartTime, VK_LAYER_C, true);
 
         String glesString = "glesLayer_eglChooseConfig called in " + GLES_LAYER_C;
         LogScanResult glesResult = scanLog(TAG + "," + GLES_LAYER_C, glesString, appStartTime);

@@ -48,18 +48,13 @@ import android.media.ImageWriter;
 import android.opengl.Matrix;
 import android.os.ConditionVariable;
 import android.os.SystemClock;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 import android.util.Size;
 import android.view.Surface;
 import android.view.TextureView;
 
 import com.android.ex.camera2.blocking.BlockingCameraManager.BlockingOpenException;
-import com.android.internal.camera.flags.Flags;
 
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -84,10 +79,6 @@ public class MultiViewTest extends Camera2MultiViewTestCase {
     private final static int IMG_READER_COUNT = 2;
     private final static int YUV_IMG_READER_COUNT = 3;
     private final static double BITMAP_DIFF_THRESHOLD = 0.1;
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule =
-            DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Test
     public void testTextureViewPreview() throws Exception {
@@ -436,7 +427,6 @@ public class MultiViewTest extends Camera2MultiViewTestCase {
      * Verify mirroring behavior with shared surfaces.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MIRROR_MODE_SHARED_SURFACES)
     public void testPreviewMirroringForSharedSurfaces() throws Exception {
         for (String cameraId : getCameraIdsUnderTest()) {
             try {

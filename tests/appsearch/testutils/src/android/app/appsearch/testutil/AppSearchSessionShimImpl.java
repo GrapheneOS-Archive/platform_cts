@@ -16,6 +16,7 @@
 // @exportToGMSCore:skipFile()
 package android.app.appsearch.testutil;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.UserIdInt;
 import android.app.appsearch.AppSearchBatchResult;
@@ -65,9 +66,8 @@ import java.util.concurrent.Executors;
 /**
  * This test class adapts the AppSearch Framework API to ListenableFuture, so it can be tested via a
  * consistent interface.
- *
- * @hide
  */
+@Hide
 public final class AppSearchSessionShimImpl implements AppSearchSessionShim {
     private static final String TAG = AppSearchSessionShimImpl.class.getSimpleName();
 
@@ -87,12 +87,13 @@ public final class AppSearchSessionShimImpl implements AppSearchSessionShim {
     @NonNull
     public static ListenableFuture<AppSearchSessionShim> createSearchSessionAsync(
             @NonNull AppSearchManager.SearchContext searchContext, @UserIdInt int userId) {
-        Context context = ApplicationProvider.getApplicationContext()
-                .createContextAsUser(UserHandle.of(userId), /*flags=*/ 0);
+        Context context =
+                ApplicationProvider.getApplicationContext()
+                        .createContextAsUser(UserHandle.of(userId), /* flags= */ 0);
         return createSearchSessionAsync(context, searchContext, Executors.newCachedThreadPool());
     }
 
-    /**  Creates the SearchSession with given Context and ExecutorService. */
+    /** Creates the SearchSession with given Context and ExecutorService. */
     @NonNull
     public static ListenableFuture<AppSearchSessionShim> createSearchSessionAsync(
             @NonNull Context context,
@@ -148,7 +149,9 @@ public final class AppSearchSessionShimImpl implements AppSearchSessionShim {
             @NonNull PutDocumentsRequest request) {
         mLogger.logV("putAsync(%s)", FriendlyNeighborhoodStringerMan.toString(request));
         SettableFuture<AppSearchBatchResult<String, Void>> future = SettableFuture.create();
-        mAppSearchSession.put(request, mExecutor,
+        mAppSearchSession.put(
+                request,
+                mExecutor,
                 new BatchResultCallbackAdapter<>("AppSearchSessionShimImpl.putAsync()", future));
         return future;
     }
@@ -160,8 +163,11 @@ public final class AppSearchSessionShimImpl implements AppSearchSessionShim {
         mLogger.logV("getByDocumentIdAsync(%s)", request);
         SettableFuture<AppSearchBatchResult<String, GenericDocument>> future =
                 SettableFuture.create();
-        mAppSearchSession.getByDocumentId(request, mExecutor, new BatchResultCallbackAdapter<>(
-                "AppSearchSessionShimImpl.getByDocumentIdAsync()", future));
+        mAppSearchSession.getByDocumentId(
+                request,
+                mExecutor,
+                new BatchResultCallbackAdapter<>(
+                        "AppSearchSessionShimImpl.getByDocumentIdAsync()", future));
         return future;
     }
 
@@ -170,8 +176,7 @@ public final class AppSearchSessionShimImpl implements AppSearchSessionShim {
     public ListenableFuture<OpenBlobForWriteResponse> openBlobForWriteAsync(
             @NonNull Set<AppSearchBlobHandle> handles) {
         mLogger.logV("openBlobForWriteAsync(%s)", handles);
-        SettableFuture<AppSearchResult<OpenBlobForWriteResponse>> future =
-                SettableFuture.create();
+        SettableFuture<AppSearchResult<OpenBlobForWriteResponse>> future = SettableFuture.create();
         mAppSearchSession.openBlobForWrite(handles, mExecutor, future::set);
         return Futures.transformAsync(future, this::transformResult, mExecutor);
     }
@@ -181,8 +186,7 @@ public final class AppSearchSessionShimImpl implements AppSearchSessionShim {
     public ListenableFuture<RemoveBlobResponse> removeBlobAsync(
             @NonNull Set<AppSearchBlobHandle> handles) {
         mLogger.logV("removeBlobAsync(%s)", handles);
-        SettableFuture<AppSearchResult<RemoveBlobResponse>> future =
-                SettableFuture.create();
+        SettableFuture<AppSearchResult<RemoveBlobResponse>> future = SettableFuture.create();
         mAppSearchSession.removeBlob(handles, mExecutor, future::set);
         return Futures.transformAsync(future, this::transformResult, mExecutor);
     }
@@ -192,8 +196,7 @@ public final class AppSearchSessionShimImpl implements AppSearchSessionShim {
     public ListenableFuture<CommitBlobResponse> commitBlobAsync(
             @NonNull Set<AppSearchBlobHandle> handles) {
         mLogger.logV("commitBlobAsync(%s)", handles);
-        SettableFuture<AppSearchResult<CommitBlobResponse>> future =
-                SettableFuture.create();
+        SettableFuture<AppSearchResult<CommitBlobResponse>> future = SettableFuture.create();
         mAppSearchSession.commitBlob(handles, mExecutor, future::set);
         return Futures.transformAsync(future, this::transformResult, mExecutor);
     }
@@ -203,8 +206,7 @@ public final class AppSearchSessionShimImpl implements AppSearchSessionShim {
     public ListenableFuture<OpenBlobForReadResponse> openBlobForReadAsync(
             @NonNull Set<AppSearchBlobHandle> handles) {
         mLogger.logV("openBlobForReadAsync(%s)", handles);
-        SettableFuture<AppSearchResult<OpenBlobForReadResponse>> future =
-                SettableFuture.create();
+        SettableFuture<AppSearchResult<OpenBlobForReadResponse>> future = SettableFuture.create();
         mAppSearchSession.openBlobForRead(handles, mExecutor, future::set);
         return Futures.transformAsync(future, this::transformResult, mExecutor);
     }
@@ -243,7 +245,9 @@ public final class AppSearchSessionShimImpl implements AppSearchSessionShim {
             @NonNull RemoveByDocumentIdRequest request) {
         mLogger.logV("removeAsync(%s)", request);
         SettableFuture<AppSearchBatchResult<String, Void>> future = SettableFuture.create();
-        mAppSearchSession.remove(request, mExecutor,
+        mAppSearchSession.remove(
+                request,
+                mExecutor,
                 new BatchResultCallbackAdapter<>("AppSearchSessionShimImpl.removeAsync()", future));
         return future;
     }
@@ -283,8 +287,8 @@ public final class AppSearchSessionShimImpl implements AppSearchSessionShim {
     public ListenableFuture<List<SearchSuggestionResult>> searchSuggestionAsync(
             @NonNull String suggestionQueryExpression,
             @NonNull SearchSuggestionSpec searchSuggestionSpec) {
-        mLogger.logV("searchSuggestionAsync(%s, %s)", suggestionQueryExpression,
-                searchSuggestionSpec);
+        mLogger.logV(
+                "searchSuggestionAsync(%s, %s)", suggestionQueryExpression, searchSuggestionSpec);
         SettableFuture<AppSearchResult<List<SearchSuggestionResult>>> future =
                 SettableFuture.create();
         mAppSearchSession.searchSuggestion(
@@ -308,12 +312,15 @@ public final class AppSearchSessionShimImpl implements AppSearchSessionShim {
 
     @Override
     public String toString() {
-        return "AppSearchSessionShimImpl[userId=" + mLogger.getUserId() + ", session="
-                + mAppSearchSession + "]";
+        return "AppSearchSessionShimImpl[userId="
+                + mLogger.getUserId()
+                + ", session="
+                + mAppSearchSession
+                + "]";
     }
 
-    private <T> ListenableFuture<T> transformResult(
-            @NonNull AppSearchResult<T> result) throws AppSearchException {
+    private <T> ListenableFuture<T> transformResult(@NonNull AppSearchResult<T> result)
+            throws AppSearchException {
         return AppSearchFrameworkTestUtils.transformResult(mLogger, result);
     }
 }

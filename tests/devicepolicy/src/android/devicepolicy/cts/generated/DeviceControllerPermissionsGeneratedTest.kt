@@ -24,6 +24,7 @@ import android.Manifest.permission.MANAGE_DEVICE_POLICY_FACTORY_RESET
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_FUN
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_LOCKSCREEN_MESSAGE
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_MANAGED_SUBSCRIPTIONS
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_NETWORK_LOGGING
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_PHYSICAL_SIM
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_SAFE_BOOT
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_SCREEN_CAPTURE
@@ -131,6 +132,11 @@ class DeviceControllerPermissionsGeneratedTest {
             packageName,
             MANAGE_DEVICE_POLICY_MANAGED_SUBSCRIPTIONS,
             "MANAGED_ESIM_OUTGOING_TRANSFER",
+        )
+        assertPermissionIsGranted(
+            packageName,
+            MANAGE_DEVICE_POLICY_NETWORK_LOGGING,
+            "NETWORK_LOGGING",
         )
         assertPermissionIsGranted(packageName, MANAGE_DEVICE_POLICY_PHYSICAL_SIM, "PHYSICAL_SIM")
         assertPermissionIsGranted(packageName, MANAGE_DEVICE_POLICY_SAFE_BOOT, "SAFE_BOOT")

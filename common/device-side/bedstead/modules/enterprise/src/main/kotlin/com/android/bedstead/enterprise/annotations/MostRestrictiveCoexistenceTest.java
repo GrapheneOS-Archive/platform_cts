@@ -16,9 +16,9 @@
 
 package com.android.bedstead.enterprise.annotations;
 
-import static com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence.LATE;
+import static com.android.bedstead.harrier.annotations.meta.AnnotationPriority.LATE;
 
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence;
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority;
 import com.android.bedstead.harrier.annotations.meta.BedsteadTest;
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor;
 import com.android.bedstead.testapps.annotations.EnsureTestAppInstalled;
@@ -41,6 +41,7 @@ import java.lang.annotation.Target;
  */
 @Target({ElementType.METHOD, ElementType.ANNOTATION_TYPE, ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
+@AnnotationPriority(LATE)
 @EnsureTestAppInstalled(key = MostRestrictiveCoexistenceTest.DPC_1,
         query = @Query(packageName = @StringQuery(
                 isEqualTo = "com.android.bedstead.testapp.NotEmptyTestApp")))
@@ -60,18 +61,4 @@ public @interface MostRestrictiveCoexistenceTest {
      * <p>This is only valid if the policy can be applied by a permission.
      */
     Class<?> policy();
-
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * <p>Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * <p>If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * <p>Priority can be set to a {@link AnnotationPriorityRunPrecedence} constant, or to any
-     * {@link int}.
-     */
-    int priority() default LATE;
 }

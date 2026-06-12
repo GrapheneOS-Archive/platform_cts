@@ -15,6 +15,7 @@
  */
 package com.android.bedstead.harrier.annotations
 
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor
 
 /**
@@ -24,6 +25,7 @@ import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor
  */
 @Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.RUNTIME)
+@AnnotationPriority(AnnotationPriority.LATE)
 @UsesAnnotationExecutor(UsesAnnotationExecutor.MAIN)
 annotation class EnsureInstrumented(
     /**
@@ -35,18 +37,6 @@ annotation class EnsureInstrumented(
      * broadcast with the specified intent action.
      */
     val value: Array<InstrumentationComponent>,
-
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * Annotations with a lower priority will be resolved before annotations with a higher priority.
-     *
-     * If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * Priority can be set to a [AnnotationPriorityRunPrecedence] constant, or to any [int].
-     */
-    val priority: Int = AnnotationPriorityRunPrecedence.LATE,
 )
 
 /**

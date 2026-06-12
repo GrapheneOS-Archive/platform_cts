@@ -49,6 +49,7 @@ import org.junit.runner.RunWith;
 
 import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 @MediumTest
 @RunWith(AndroidJUnit4.class)
@@ -94,23 +95,33 @@ public class FrameMetricsListenerTest {
         final ArrayList<FrameMetrics> data = new ArrayList<>();
         final Handler handler = new Handler(Looper.getMainLooper());
         final Window myWindow = mActivity.getWindow();
+        final AtomicReference<Throwable> throwableRef = new AtomicReference<>();
         final Window.OnFrameMetricsAvailableListener listener =
-            (Window window, FrameMetrics frameMetrics, int dropCount) -> {
-                assertEquals(myWindow, window);
-                assertEquals(0, dropCount);
-                callGetMetric(frameMetrics);
-                data.add(new FrameMetrics(frameMetrics));
-            };
+                (Window window, FrameMetrics frameMetrics, int dropCount) -> {
+                    try {
+                        assertEquals(myWindow, window);
+                        assertEquals(0, dropCount);
+                        callGetMetric(frameMetrics);
+                        data.add(new FrameMetrics(frameMetrics));
+                    } catch (Throwable t) {
+                        throwableRef.compareAndSet(null, t);
+                    }
+                };
         mActivityRule.runOnUiThread(() -> mActivity.getWindow().
                 addOnFrameMetricsAvailableListener(listener, handler));
 
         scrollView.postInvalidate();
 
-        PollingCheck.waitFor(() -> data.size() != 0);
+        PollingCheck.waitFor(() -> data.size() != 0 || throwableRef.get() != null);
 
         mActivityRule.runOnUiThread(() -> {
             mActivity.getWindow().removeOnFrameMetricsAvailableListener(listener);
         });
+
+        Throwable t = throwableRef.get();
+        if (t != null) {
+            throw t;
+        }
 
         data.clear();
 
@@ -128,21 +139,30 @@ public class FrameMetricsListenerTest {
         final ArrayList<FrameMetrics> data1 = new ArrayList<>();
         final Handler handler = new Handler(Looper.getMainLooper());
         final Window myWindow = mActivity.getWindow();
+        final AtomicReference<Throwable> throwableRef = new AtomicReference<>();
 
         final Window.OnFrameMetricsAvailableListener frameMetricsListener1 =
                 (Window window, FrameMetrics frameMetrics, int dropCount) -> {
-                    assertEquals(myWindow, window);
-                    assertEquals(0, dropCount);
-                    callGetMetric(frameMetrics);
-                    data1.add(new FrameMetrics(frameMetrics));
+                    try {
+                        assertEquals(myWindow, window);
+                        assertEquals(0, dropCount);
+                        callGetMetric(frameMetrics);
+                        data1.add(new FrameMetrics(frameMetrics));
+                    } catch (Throwable t) {
+                        throwableRef.compareAndSet(null, t);
+                    }
                 };
         final ArrayList<FrameMetrics> data2 = new ArrayList<>();
         final Window.OnFrameMetricsAvailableListener frameMetricsListener2 =
                 (Window window, FrameMetrics frameMetrics, int dropCount) -> {
-                    assertEquals(myWindow, window);
-                    assertEquals(0, dropCount);
-                    callGetMetric(frameMetrics);
-                    data2.add(new FrameMetrics(frameMetrics));
+                    try {
+                        assertEquals(myWindow, window);
+                        assertEquals(0, dropCount);
+                        callGetMetric(frameMetrics);
+                        data2.add(new FrameMetrics(frameMetrics));
+                    } catch (Throwable t) {
+                        throwableRef.compareAndSet(null, t);
+                    }
                 };
         mActivityRule.runOnUiThread(() -> {
             mActivity.getWindow().addOnFrameMetricsAvailableListener(
@@ -156,12 +176,20 @@ public class FrameMetricsListenerTest {
         mActivityRule.runOnUiThread(() -> scrollView.fling(-100));
 
         mInstrumentation.waitForIdleSync();
-        PollingCheck.waitFor(() -> data1.size() != 0 && data1.size() == data2.size());
+        PollingCheck.waitFor(
+                () ->
+                        (data1.size() != 0 && data1.size() == data2.size())
+                                || throwableRef.get() != null);
 
         mActivityRule.runOnUiThread(() -> {
             mActivity.getWindow().removeOnFrameMetricsAvailableListener(frameMetricsListener1);
             mActivity.getWindow().removeOnFrameMetricsAvailableListener(frameMetricsListener2);
         });
+
+        Throwable t = throwableRef.get();
+        if (t != null) {
+            throw t;
+        }
     }
 
     @Test
@@ -170,14 +198,19 @@ public class FrameMetricsListenerTest {
         final ScrollView scrollView = (ScrollView) mActivity.findViewById(R.id.scroll_view);
 
         final AtomicInteger framesDropped = new AtomicInteger();
+        final AtomicReference<Throwable> throwableRef = new AtomicReference<>();
 
         final HandlerThread thread = new HandlerThread("Listener");
         thread.start();
         final Window.OnFrameMetricsAvailableListener frameMetricsListener =
                 (Window window, FrameMetrics frameMetrics, int dropCount) -> {
-                    SystemClock.sleep(100);
-                    callGetMetric(frameMetrics);
-                    framesDropped.addAndGet(dropCount);
+                    try {
+                        SystemClock.sleep(100);
+                        callGetMetric(frameMetrics);
+                        framesDropped.addAndGet(dropCount);
+                    } catch (Throwable t) {
+                        throwableRef.compareAndSet(null, t);
+                    }
                 };
 
         mActivityRule.runOnUiThread(() -> mActivity.getWindow().
@@ -189,10 +222,15 @@ public class FrameMetricsListenerTest {
         mActivityRule.runOnUiThread(() -> scrollView.fling(-100));
 
         mInstrumentation.waitForIdleSync();
-        PollingCheck.waitFor(() -> framesDropped.get() > 0);
+        PollingCheck.waitFor(() -> framesDropped.get() > 0 || throwableRef.get() != null);
 
         mActivityRule.runOnUiThread(() -> mActivity.getWindow().
                 removeOnFrameMetricsAvailableListener(frameMetricsListener));
+
+        Throwable t = throwableRef.get();
+        if (t != null) {
+            throw t;
+        }
     }
 
     private void callGetMetric(FrameMetrics frameMetrics) {

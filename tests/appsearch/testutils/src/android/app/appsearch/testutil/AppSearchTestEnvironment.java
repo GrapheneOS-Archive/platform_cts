@@ -16,15 +16,13 @@
 
 package android.app.appsearch.testutil;
 
+import android.annotation.Hide;
 import android.app.appsearch.annotation.CanIgnoreReturnValue;
 
 import androidx.annotation.NonNull;
 
-/**
- * An interface which exposes environment specific methods for AppSearch tests.
- *
- * @hide
- */
+/** An interface which exposes environment specific methods for AppSearch tests. */
+@Hide
 public interface AppSearchTestEnvironment {
 
     /** Returns the package name of the process that runs the built-in indexers. */

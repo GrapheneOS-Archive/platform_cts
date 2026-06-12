@@ -216,7 +216,6 @@ public class MediaStoreTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenFile() throws Exception {
         final Uri uri = MediaProviderTestUtils.stageMedia(R.raw.volantis, mExternalImages);
         final CancellationSignal cg = new CancellationSignal();
@@ -233,7 +232,6 @@ public class MediaStoreTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenAssetFile() throws Exception {
         final Uri uri = MediaProviderTestUtils.stageMedia(R.raw.volantis, mExternalImages);
         final CancellationSignal cg = new CancellationSignal();
@@ -250,7 +248,6 @@ public class MediaStoreTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenTypedAssetFile() throws Exception {
         final Uri uri = MediaProviderTestUtils.stageMedia(R.raw.volantis, mExternalImages);
         final CancellationSignal cg = new CancellationSignal();
@@ -267,7 +264,6 @@ public class MediaStoreTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenFile_wrongAuthority() throws Exception {
         final Uri uri = Uri.parse("content://wrong_authority");
 
@@ -280,7 +276,6 @@ public class MediaStoreTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenAssetFile_wrongAuthority() throws Exception {
         final Uri uri = Uri.parse("content://wrong_authority");
 
@@ -293,7 +288,6 @@ public class MediaStoreTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenTypedAssetFile_wrongAuthority() throws Exception {
         final Uri uri = Uri.parse("content://wrong_authority");
 
@@ -306,7 +300,6 @@ public class MediaStoreTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenFile_wrongScheme() throws Exception {
         final Uri uri = Uri.parse("file://authority");
 
@@ -319,7 +312,6 @@ public class MediaStoreTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenAssetFile_wrongScheme() throws Exception {
         final Uri uri = Uri.parse("file://authority");
 
@@ -332,7 +324,6 @@ public class MediaStoreTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenTypedAssetFile_wrongScheme() throws Exception {
         final Uri uri = Uri.parse("file://authority");
 

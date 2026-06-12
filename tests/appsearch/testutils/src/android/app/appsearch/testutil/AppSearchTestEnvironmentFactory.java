@@ -16,13 +16,12 @@
 
 package android.app.appsearch.testutil;
 
+import android.annotation.Hide;
+
 import androidx.annotation.NonNull;
 
-/**
- * A factory for creating environment-specific test implementations.
- *
- * @hide
- */
+/** A factory for creating environment-specific test implementations. */
+@Hide
 public class AppSearchTestEnvironmentFactory {
     public static volatile AppSearchTestEnvironment mEnvironmentInstance;
 

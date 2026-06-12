@@ -33,10 +33,6 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.os.IBinder;
 import android.os.SystemClock;
-import android.platform.test.annotations.RequiresFlagsDisabled;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -44,11 +40,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.SystemUtil;
-import com.android.server.am.Flags;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -68,9 +62,6 @@ public class ServiceRestartDeferralTest {
     private static final int TIMEOUT_SECONDS = 20;
     private static final List<String> HELPER_PKGS = List.of(HELPER_A_PKG, HELPER_B_PKG);
 
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
     private Context mContext;
 
     @Before
@@ -89,7 +80,6 @@ public class ServiceRestartDeferralTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DEFER_SERVICE_RESTART_WHEN_FROZEN)
     public void testServiceRestartDeferralWithFrozenClient() throws Exception {
         final BlockingQueue<IBinder> blockingQueue = new LinkedBlockingQueue<>(1);
         final ServiceConnection conn = createServiceConnection(blockingQueue);
@@ -151,64 +141,6 @@ public class ServiceRestartDeferralTest {
             Log.i(TAG, "Waiting for " + HELPER_B_PKG + " to restart");
             waitUntil(
                     "Helper B should restart after A is unfrozen",
-                    TIMEOUT_SECONDS,
-                    () -> isProcessRunning(HELPER_B_PKG));
-        } finally {
-            mContext.unbindService(conn);
-        }
-    }
-
-    @Test
-    @RequiresFlagsDisabled(Flags.FLAG_DEFER_SERVICE_RESTART_WHEN_FROZEN)
-    public void testServiceRestartDeferralWithFrozenClient_flagDisabled() throws Exception {
-        final BlockingQueue<IBinder> blockingQueue = new LinkedBlockingQueue<>(1);
-        final ServiceConnection conn = createServiceConnection(blockingQueue);
-        try {
-            final Intent intentA = new Intent().setClassName(HELPER_A_PKG, COMMAND_SERVICE_CLASS);
-            // Bind to CommandService in App_A
-            Log.i(TAG, "Binding to " + HELPER_A_PKG);
-            // BIND_ALLOW_FREEZE flag is used so that App_A can be frozen even with binding from
-            // the test app
-            final boolean bound =
-                    mContext.bindService(
-                            intentA,
-                            conn,
-                            Context.BindServiceFlags.of(BIND_AUTO_CREATE | BIND_ALLOW_FREEZE));
-            assertWithMessage("Failed to bind to App1").that(bound).isTrue();
-            final ICommandService commandService =
-                    ICommandService.Stub.asInterface(
-                            blockingQueue.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS));
-
-            // Command App_A to bind to LocalService in App_B
-            Log.i(TAG, "Initiating binding from " + HELPER_A_PKG + " to " + HELPER_B_PKG);
-            commandService.bindToService(HELPER_B_PKG, LOCAL_SERVICE_CLASS);
-
-            // Wait for App_B to be up
-            waitUntil(
-                    "Helper B did not start",
-                    TIMEOUT_SECONDS,
-                    () -> isProcessRunning(HELPER_B_PKG));
-
-            // Freeze App_A
-            Log.i(TAG, "Freezing " + HELPER_A_PKG);
-            freezeApp(HELPER_A_PKG);
-
-            // Crash App_B
-            Log.i(TAG, "Crashing " + HELPER_B_PKG);
-            crashApp(HELPER_B_PKG);
-            waitUntil(
-                    "Helper B did not die", TIMEOUT_SECONDS, () -> !isProcessRunning(HELPER_B_PKG));
-
-            // Verify App_B does restart while App_A is frozen because the flag is disabled.
-            Log.i(
-                    TAG,
-                    "Checking that "
-                            + HELPER_B_PKG
-                            + " restarts even if "
-                            + HELPER_A_PKG
-                            + " is frozen (flag disabled)");
-            waitUntil(
-                    "Helper B should restart even if Helper A is frozen (flag disabled)",
                     TIMEOUT_SECONDS,
                     () -> isProcessRunning(HELPER_B_PKG));
         } finally {

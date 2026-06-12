@@ -19,6 +19,7 @@ package android.app.appsearch.testutil;
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
+import android.annotation.Hide;
 import android.app.appsearch.AppSearchBatchResult;
 import android.app.appsearch.AppSearchSessionShim;
 import android.app.appsearch.GenericDocument;
@@ -42,11 +43,8 @@ import java.util.Set;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 
-/**
- * Class with helper functions for testing for AppSearch.
- *
- * @hide
- */
+/** Class with helper functions for testing for AppSearch. */
+@Hide
 public class AppSearchTestUtils {
     /** Checks batch result. */
     public static <K, V> @NonNull AppSearchBatchResult<K, V> checkIsBatchResultSuccess(

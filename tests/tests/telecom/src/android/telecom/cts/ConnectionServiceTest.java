@@ -396,9 +396,10 @@ public class ConnectionServiceTest extends BaseTelecomTestWithMockServices {
             addAndVerifyNewIncomingCall(createTestNumber(), null);
             MockConnection connection = verifyConnectionForIncomingCall();
 
-            Object[] callFilteringCompleteInvocations =
-                    connection.getInvokeCounter(MockConnection.ON_CALL_FILTERING_COMPLETED)
-                            .getArgs(0);
+            InvokeCounter counter =
+                    connection.getInvokeCounter(MockConnection.ON_CALL_FILTERING_COMPLETED);
+            counter.waitForCount(1);
+            Object[] callFilteringCompleteInvocations = counter.getArgs(0);
             Connection.CallFilteringCompletionInfo completionInfo =
                     (Connection.CallFilteringCompletionInfo) callFilteringCompleteInvocations[0];
 
@@ -419,7 +420,8 @@ public class ConnectionServiceTest extends BaseTelecomTestWithMockServices {
             return;
         }
         InstrumentationRegistry.getInstrumentation().getUiAutomation()
-                .adoptShellPermissionIdentity("android.permission.MODIFY_PHONE_STATE");
+                .adoptShellPermissionIdentity("android.permission.MODIFY_PHONE_STATE",
+                        "android.permission.READ_CONTACTS");
         Uri testNumber = createTestNumber();
         Uri contactUri = TestUtils.insertContact(mContext.getContentResolver(),
                 testNumber.getSchemeSpecificPart());
@@ -446,9 +448,10 @@ public class ConnectionServiceTest extends BaseTelecomTestWithMockServices {
 
             MockConnection connection = verifyConnectionForIncomingCall();
 
-            Object[] callFilteringCompleteInvocations =
-                    connection.getInvokeCounter(MockConnection.ON_CALL_FILTERING_COMPLETED)
-                            .getArgs(0);
+            InvokeCounter counter =
+                    connection.getInvokeCounter(MockConnection.ON_CALL_FILTERING_COMPLETED);
+            counter.waitForCount(1);
+            Object[] callFilteringCompleteInvocations = counter.getArgs(0);
             Connection.CallFilteringCompletionInfo completionInfo =
                     (Connection.CallFilteringCompletionInfo) callFilteringCompleteInvocations[0];
 

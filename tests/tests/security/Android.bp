@@ -30,6 +30,7 @@ android_test {
         "android-common",
         "android.multiuser.flags-aconfig-java",
         "android.security.flags-aconfig-java",
+        "android.hardware.biometrics.flags-aconfig-java",
         "art-aconfig-rw-flags-java-lib",
         "am_flags_lib",
         "wifi_aconfig_flags_lib",
@@ -102,6 +103,7 @@ android_test {
     ],
     certificate: ":security_cts_test_certificate",
     per_testcase_directory: true,
+    enable_static_aconfig_pb: true,
     data: [
         ":CtsDeviceInfo",
         ":CtsPermissionBackupAppCert1",
@@ -127,6 +129,7 @@ android_test {
         ":CtsSuspendTestApp",
         ":ManifestProcessTagWithinLimitTestApp",
         ":ManifestProcessTagOverLimitTestApp",
+        ":CreateUserForwarderApp",
     ],
     assets: [":all_apex_certs{.der}"],
     use_embedded_native_libs: false,

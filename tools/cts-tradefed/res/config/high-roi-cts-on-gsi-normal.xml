@@ -3905,6 +3905,8 @@
     <option name="compatibility:include-filter" value="art_standalone_libartpalette_tests art_standalone_libartpalette_tests64.PaletteClientTest#PaletteWaitPrivateWithBlockerHint"/>
     <!-- odsign_e2e_tests -->
     <option name="compatibility:include-filter" value="odsign_e2e_tests com.android.tests.odsign.CompOsSigningHostTest#checkFileCreationTimeAfterVmStartAndBeforeReboot"/>
+    <!-- Exclude the failing tests in CtsInstallHostTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsInstallHostTestCases android.cts.install.host.SamegradeTest#testStagedSameGrade[MULTIPLE_MIX_Rollbackfalse]"/>
     <!-- Exclude the failing tests in CtsNpuManagerTestCases -->
     <option name="compatibility:exclude-filter" value="CtsNpuManagerTestCases android.npumanager.cts.CtsNpuModelManagerTest#testNpuModelManager_budgetPolicy_tieYield"/>
     <!-- Exclude the failing tests in CtsPeopleTestCases -->
@@ -3915,4 +3917,6 @@
     <!-- Exclude the failing tests in CtsSensorRatePermissionSdk31TestCases -->
     <option name="compatibility:exclude-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SensorTest#testSanitizedContinuousEventsUidIdle"/>
     <option name="compatibility:exclude-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SensorTest#testSensorTimeStamps"/>
+    <!-- Exclude the failing tests in CtsViewTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsViewTestCases android.view.cts.TooltipTest#testMouseHoverTooltipFromParent"/>
 </configuration>

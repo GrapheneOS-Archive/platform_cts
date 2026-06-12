@@ -23,7 +23,6 @@ import static org.junit.Assume.assumeTrue;
 
 import android.content.Context;
 import android.net.wifi.WifiKeystore;
-import android.net.wifi.flags.Flags;
 import android.os.Build;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -89,7 +88,6 @@ public class WifiKeyStoreTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_WIFI_KEYSTORE_REMOVE_ALL_API)
     public void testRemoveAll() {
         assertFalse(WifiKeystore.removeAll());
     }

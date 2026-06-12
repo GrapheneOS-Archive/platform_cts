@@ -21,15 +21,16 @@ import android.Manifest.permission.MANAGE_ROLE_HOLDERS
 import android.Manifest.permission.OBSERVE_ROLE_HOLDERS
 import android.app.admin.DevicePolicyManager
 import android.app.admin.PackageIdentifier
-import android.app.admin.PolicyIdentifier
-import android.app.contentsafety.ContentSafetyAppService
+import android.app.admin.policy.ApplicationManagement
 import android.app.contentsafety.ContentSafetyManager
 import android.app.role.OnRoleHoldersChangedListener
 import android.app.role.RoleManager
 import android.app.role.RoleManager.ROLE_CONTENT_SAFETY
 import android.content.Context
+import android.service.contentsafety.ContentSafetyAppService
 import com.android.bedstead.enterprise.dpc
 import com.android.bedstead.enterprise.dpmRoleHolder
+import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.testapp.TestAppInstance
@@ -50,6 +51,7 @@ import org.junit.ClassRule
 import org.junit.Rule
 
 /** Base class for content safety CTS tests. */
+@RequireFlagsEnabled(android.app.admin.flags.Flags.FLAG_POLICY_STREAMLINING)
 open class BaseContentSafetyTest {
 
     val devicePolicyManager by lazy { context.getSystemService(DevicePolicyManager::class.java)!! }
@@ -81,7 +83,7 @@ open class BaseContentSafetyTest {
                         .dpmRoleHolder()
                         .devicePolicyManager()
                         .setPolicy_listOfPackage(
-                            PolicyIdentifier.CONTENT_SAFETY_APPS,
+                            ApplicationManagement.CONTENT_SAFETY_APPS,
                             DevicePolicyManager.POLICY_SCOPE_USER,
                             if (isAddition) apps.map { PackageIdentifier(it) } else null,
                         )
@@ -105,7 +107,7 @@ open class BaseContentSafetyTest {
                         .dpmRoleHolder()
                         .devicePolicyManager()
                         .setPolicy_listOfPackage(
-                            PolicyIdentifier.CONTENT_SAFETY_APPS,
+                            ApplicationManagement.CONTENT_SAFETY_APPS,
                             DevicePolicyManager.POLICY_SCOPE_USER,
                             if (isAddition) apps.map { PackageIdentifier(it) } else null,
                         )

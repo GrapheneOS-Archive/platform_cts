@@ -18,24 +18,25 @@ package com.android.bedstead.enterprise.annotations.parameterized
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDelegate
 import com.android.bedstead.enterprise.annotations.EnsureHasNoWorkProfile
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence
 import com.android.bedstead.harrier.annotations.ParameterizedAnnotationScope
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.annotations.meta.ParameterizedAnnotation
 import com.android.bedstead.multiuser.annotations.RequireRunOnSingleUser
 import com.android.bedstead.nene.types.OptionalBoolean
 import com.android.queryable.annotations.BooleanQuery
 import com.android.queryable.annotations.Query
 import com.google.auto.value.AutoAnnotation
-import org.junit.Ignore
 import kotlin.annotation.AnnotationRetention.RUNTIME
 import kotlin.annotation.AnnotationTarget.CLASS
 import kotlin.annotation.AnnotationTarget.FUNCTION
 import kotlin.annotation.AnnotationTarget.PROPERTY_GETTER
 import kotlin.annotation.AnnotationTarget.PROPERTY_SETTER
+import org.junit.Ignore
 
 /** Parameterize a test so that it runs on the same user as the device owner.  */
 @Target(FUNCTION, PROPERTY_GETTER, PROPERTY_SETTER, CLASS)
 @Retention(RUNTIME)
+@AnnotationPriority(AnnotationPriority.EARLY)
 @ParameterizedAnnotation(scope = ParameterizedAnnotationScope.ENTERPRISE)
 @RequireRunOnSingleUser
 @EnsureHasNoWorkProfile
@@ -48,21 +49,7 @@ import kotlin.annotation.AnnotationTarget.PROPERTY_SETTER
 )
 @EnsureHasNoDelegate
 @Ignore
-annotation class IncludeRunOnSingleDeviceOwnerUser(
-    /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * Priority can be set to a [AnnotationPriorityRunPrecedence] constant, or to any
-     * [int].
-     */
-    val priority: Int = AnnotationPriorityRunPrecedence.EARLY
-)
+annotation class IncludeRunOnSingleDeviceOwnerUser
 
 @AutoAnnotation
 fun includeRunOnSingleDeviceOwnerUser(): IncludeRunOnSingleDeviceOwnerUser {

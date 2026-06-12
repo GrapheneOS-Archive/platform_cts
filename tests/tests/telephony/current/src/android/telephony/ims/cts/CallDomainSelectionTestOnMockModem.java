@@ -28,6 +28,7 @@ import static org.junit.Assume.assumeTrue;
 
 import android.content.Context;
 import android.hardware.radio.network.Domain;
+import android.hardware.radio.voice.LastCallFailCause;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -48,6 +49,7 @@ import android.telephony.cts.InCallServiceStateValidator;
 import android.telephony.ims.ImsReasonInfo;
 import android.telephony.ims.feature.MmTelFeature;
 import android.telephony.ims.stub.ImsRegistrationImplBase;
+import android.telephony.mockmodem.MockCallControlInfo;
 import android.telephony.mockmodem.MockModemManager;
 import android.util.Log;
 
@@ -633,6 +635,12 @@ public class CallDomainSelectionTestOnMockModem extends ImsCallingBase {
                                     tm.registerTelephonyCallback(
                                             mCallStateChangeExecutor, sCallStateCallback));
                 });
+
+        // Configure mock modem to fail dialing for CS
+        MockCallControlInfo callControlInfo = new MockCallControlInfo();
+        callControlInfo.setCallStateFailBitMask(MockCallControlInfo.CALL_DIALING_FAIL_BITMASK);
+        callControlInfo.setCallEndInfo(LastCallFailCause.TEMPORARY_FAILURE, "CSFB not supported");
+        sMockModemManager.setCallControlInfo(sTestSlot, callControlInfo);
 
         placeOutgoingCall(TEST_DIAL_NUMBER);
         TimeUnit.SECONDS.sleep(1);

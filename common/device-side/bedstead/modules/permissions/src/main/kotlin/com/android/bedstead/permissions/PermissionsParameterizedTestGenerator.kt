@@ -52,7 +52,6 @@ class PermissionsParameterizedTestGenerator : ParameterizedTestGenerator {
                         EnsureHasPermission(permission),
                         EnsureDoesNotHavePermission(*allPermissions.toTypedArray())
                     ),
-                    annotation.priority
                 )
             )
             allPermissions.add(permission)

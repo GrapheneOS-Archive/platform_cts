@@ -51,9 +51,6 @@ import android.photopicker.cts.cloudproviders.CloudProviderNoIntentFilter;
 import android.photopicker.cts.cloudproviders.CloudProviderNoPermission;
 import android.photopicker.cts.cloudproviders.CloudProviderPrimary;
 import android.photopicker.cts.cloudproviders.CloudProviderSecondary;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.MediaStore;
 import android.system.Os;
 import android.system.OsConstants;
@@ -63,13 +60,10 @@ import androidx.annotation.Nullable;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.runner.AndroidJUnit4;
 
-import com.android.providers.media.flags.Flags;
-
 import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -88,9 +82,6 @@ import java.util.List;
 @RunWith(AndroidJUnit4.class)
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
 public class CloudPhotoPickerTest extends PhotoPickerBaseTest {
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static final String TAG = CloudPhotoPickerTest.class.getSimpleName();
     private final List<Uri> mUriList = new ArrayList<>();
@@ -297,7 +288,6 @@ public class CloudPhotoPickerTest extends PhotoPickerBaseTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenFile() throws Exception {
         initPrimaryCloudProviderWithImage(Pair.create(null, CLOUD_ID1));
 
@@ -325,7 +315,6 @@ public class CloudPhotoPickerTest extends PhotoPickerBaseTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenAssetFile() throws Exception {
         initPrimaryCloudProviderWithImage(Pair.create(null, CLOUD_ID1));
 
@@ -353,7 +342,6 @@ public class CloudPhotoPickerTest extends PhotoPickerBaseTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenTypedAssetFile() throws Exception {
         initPrimaryCloudProviderWithImage(Pair.create(null, CLOUD_ID1));
 
@@ -381,7 +369,6 @@ public class CloudPhotoPickerTest extends PhotoPickerBaseTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenFile_invalidMode() throws Exception {
         initPrimaryCloudProviderWithImage(Pair.create(null, CLOUD_ID1));
 
@@ -401,7 +388,6 @@ public class CloudPhotoPickerTest extends PhotoPickerBaseTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public void testMediaStoreOpenAssetFile_invalidMode() throws Exception {
         initPrimaryCloudProviderWithImage(Pair.create(null, CLOUD_ID1));
 

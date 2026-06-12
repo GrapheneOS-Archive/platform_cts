@@ -18,9 +18,10 @@ package com.android.bedstead.enterprise.annotations
 
 import com.android.bedstead.harrier.UserType
 import com.android.bedstead.harrier.UserType.INSTRUMENTED_USER
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence.DO_PO_PRIORITY
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority.Companion.DO_PO_PRIORITY
 import com.android.bedstead.harrier.annotations.RequireFeature
 import com.android.bedstead.harrier.annotations.RequireNotInstantApp
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor
 import com.android.bedstead.nene.packages.CommonPackages.FEATURE_DEVICE_ADMIN
 import com.android.queryable.annotations.Query
@@ -44,17 +45,10 @@ import com.google.auto.value.AutoAnnotation
  *  instance of the dpc when calling to .dpc()
  *  Only used if [isPrimary] is true.
  * @param affiliationIds Affiliation ids to be set for the profile owner.
- * @param priority Priority sets the order that annotations will be resolved.
- *  Annotations with a lower priority will be resolved before annotations with a higher
- *  priority.
- *
- *  If there is an order requirement between annotations, ensure that the priority of the
- *  annotation which must be resolved first is lower than the one which must be resolved later.
- *
- *  Priority can be set to a [AnnotationPriorityRunPrecedence] constant, or to any [int].
  */
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.TYPE)
 @Retention(AnnotationRetention.RUNTIME)
+@AnnotationPriority(DO_PO_PRIORITY)
 @RequireFeature(FEATURE_DEVICE_ADMIN)
 // TODO(b/206441366): Add instant app support
 @RequireNotInstantApp(reason = "Instant Apps cannot run Enterprise Tests")
@@ -66,7 +60,6 @@ annotation class EnsureHasProfileOwner(
     val isPrimary: Boolean = false,
     val useParentInstance: Boolean = false,
     val affiliationIds: Array<String> = [],
-    val priority: Int = DO_PO_PRIORITY
 )
 
 const val DEFAULT_KEY = "profileOwner"

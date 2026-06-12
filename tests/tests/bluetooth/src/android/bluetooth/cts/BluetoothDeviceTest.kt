@@ -338,7 +338,6 @@ class BluetoothDeviceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_GATT_CONN_SETTINGS)
     fun connect_disconnect_with_permissions() {
         // Skip the test if bluetooth or companion device are not present.
         assumeTrue(context.hasBluetooth() && hasCompanionDevice)
@@ -430,13 +429,12 @@ class BluetoothDeviceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.companion.Flags.FLAG_CMD_OPTIONS, Flags.FLAG_GATT_CONN_SETTINGS)
+    @RequiresFlagsEnabled(android.companion.Flags.FLAG_CMD_OPTIONS)
     fun connect_disconnect_with_cdm_association() {
         connect_disconnect_with_cdm_association(true)
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_GATT_CONN_SETTINGS)
     @RequiresFlagsDisabled(android.companion.Flags.FLAG_CMD_OPTIONS)
     fun connect_disconnect_with_cdm_association_withCmdOptionsDisabled() {
         connect_disconnect_with_cdm_association(false)
@@ -1129,7 +1127,6 @@ class BluetoothDeviceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_GATT_CONN_SETTINGS)
     fun connectGattUsingConnectionSettingsTest() {
         // Skip the test if bluetooth or companion device are not present.
         assumeTrue(context.hasBluetooth() && hasCompanionDevice)

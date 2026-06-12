@@ -39,7 +39,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.DisabledOnRavenwood;
-import android.platform.test.ravenwood.RavenwoodRule;
 import android.provider.Settings;
 
 import androidx.test.InstrumentationRegistry;
@@ -93,7 +92,6 @@ public class AbstractCursorTest {
         ArrayList<ArrayList> list = createTestList(ROW_MAX, COLUMN_NAMES.length);
         mTestAbstractCursor = new TestAbstractCursor(COLUMN_NAMES, list);
 
-        if (RavenwoodRule.isOnRavenwood()) return;
         setupDatabase();
         mContext = getInstrumentation().getContext();
     }
@@ -102,7 +100,6 @@ public class AbstractCursorTest {
     public void tearDown() throws Exception {
         mTestAbstractCursor.close();
 
-        if (RavenwoodRule.isOnRavenwood()) return;
         mDatabaseCursor.close();
         mDatabase.close();
         if (mDatabaseFile.exists()) {
@@ -365,7 +362,6 @@ public class AbstractCursorTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = CursorWindow.class)
     public void testGetWindow() {
         CursorWindow window = new CursorWindow(false);
         assertEquals(0, window.getNumRows());
@@ -410,7 +406,6 @@ public class AbstractCursorTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = SQLiteDatabase.class)
     public void testGetColumnNames() {
         String[] names = mDatabaseCursor.getColumnNames();
         assertEquals(COLUMN_NAMES1.length, names.length);
@@ -421,14 +416,12 @@ public class AbstractCursorTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = SQLiteDatabase.class)
     public void testGetColumnName() {
         assertEquals(COLUMN_NAMES1[0], mDatabaseCursor.getColumnName(0));
         assertEquals(COLUMN_NAMES1[1], mDatabaseCursor.getColumnName(1));
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = SQLiteDatabase.class)
     public void testGetColumnIndexOrThrow() {
         final String COLUMN_FAKE = "fake_name";
         assertEquals(POSITION0, mDatabaseCursor.getColumnIndex(COLUMN_NAMES1[POSITION0]));
@@ -445,14 +438,12 @@ public class AbstractCursorTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = SQLiteDatabase.class)
     public void testGetColumnIndex() {
         assertEquals(POSITION0, mDatabaseCursor.getColumnIndex(COLUMN_NAMES1[POSITION0]));
         assertEquals(POSITION1, mDatabaseCursor.getColumnIndex(COLUMN_NAMES1[POSITION1]));
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = SQLiteDatabase.class)
     public void testGetColumnCount() {
         assertEquals(COLUMN_NAMES1.length, mDatabaseCursor.getColumnCount());
     }
@@ -467,7 +458,6 @@ public class AbstractCursorTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = CursorWindow.class)
     public void testCopyStringToBuffer() {
         CharArrayBuffer ca = new CharArrayBuffer(1000);
         mTestAbstractCursor.moveToFirst();

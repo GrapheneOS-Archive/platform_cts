@@ -26,6 +26,8 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.concurrent.TimeUnit;
+
 /**
  * Test to cover install and uninstall packages with AppSearch.
  *
@@ -46,6 +48,14 @@ public class AppSearchPackageTest extends AppSearchHostTestBase {
     @Before
     public void setUp() throws Exception {
         mPrimaryUserId = getDevice().getPrimaryUserId();
+
+        getDevice().waitForDeviceAvailable();
+        getDevice()
+                .executeShellV2Command(
+                        "am wait-for-broadcast-idle",
+                        /* maxTimeoutForCommand= */ 10L,
+                        TimeUnit.SECONDS);
+
         installPackageAsUser(TARGET_APK_A, /* grantPermission= */true, mPrimaryUserId);
         installPackageAsUser(TARGET_APK_B, /* grantPermission= */true, mPrimaryUserId);
         runDeviceTestAsUserInPkgA("clearTestData", mPrimaryUserId);
@@ -98,6 +108,18 @@ public class AppSearchPackageTest extends AppSearchHostTestBase {
         // lock pin before the test. Otherwise it will hang.
         rebootAndWaitUntilReady();
         installPackageAsUser(TARGET_APK_A, /* grantPermission= */true, mPrimaryUserId);
-        runDeviceTestAsUserInPkgA("testGetDocuments_nonexist", mPrimaryUserId);
+        boolean isPruned = false;
+        for (int i = 0; i < 10; i++) {
+            try {
+                runDeviceTestAsUserInPkgA("testGetDocuments_nonexist", mPrimaryUserId);
+                isPruned = true;
+            } catch (Throwable t) {
+                // The prune task hasn't done yet, sleeping 1s before polling again.
+                RunUtil.getDefault().sleep(1000);
+            }
+        }
+        if (!isPruned) {
+            throw new AssertionError("AppSearch is not able to prune package data in 10 seconds");
+        }
     }
 }

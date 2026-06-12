@@ -17,6 +17,7 @@
 package android.computercontrol.testapp2
 
 import android.app.admin.DevicePolicyManager
+import android.computercontrol.testapp.common.Constants
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -43,8 +44,13 @@ class MainActivity : ComponentActivity() {
         view.setOnLongClickListener {
             val intent = packageManager.getLaunchIntentForPackage("android.computercontrol.testapp")
             if (intent != null) {
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                Log.d(TAG, "Long clicked, launching testapp.")
+                val newTask = getIntent().getBooleanExtra(Constants.EXTRA_LAUNCH_IN_NEW_TASK, true)
+                if (newTask) {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                } else {
+                    intent.flags = intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK.inv()
+                }
+                Log.d(TAG, "Long clicked, launching testapp. newTask=$newTask")
                 startActivity(intent)
             } else {
                 Log.w(TAG, "Could not find launch intent for testapp")

@@ -80,8 +80,11 @@ abstract class BaseBroadcastTest {
     protected static final long BROADCAST_FORCED_DELAYED_DURATION_MS = 120_000;
 
     // TODO: Avoid hardcoding the device_config constant here.
+    // These are copied from
+    // frameworks/base/services/core/java/com/android/server/am/BroadcastConstants.java,
+    // which is the source of truth for these constants.
     protected static final String KEY_FREEZE_DEBOUNCE_TIMEOUT = "freeze_debounce_timeout";
-    protected static final String KEY_MAX_PENDING_BROADCASTS_PER_SENDER_UID =
+    protected static final String KEY_MAX_PENDING_BROADCASTS_PER_SENDER_PROCESS =
             "bcast_max_pending_broadcasts_per_sender_uid";
 
     protected Context mContext;

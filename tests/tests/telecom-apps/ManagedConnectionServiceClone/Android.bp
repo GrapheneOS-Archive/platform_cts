@@ -38,6 +38,9 @@ android_test_helper_app {
         "android.test.runner.stubs.test",
     ],
     test_suites: [
+        "cts",
         "general-tests",
+        "mcts-telephonycore",
+        "mts-telephonycore",
     ],
 }

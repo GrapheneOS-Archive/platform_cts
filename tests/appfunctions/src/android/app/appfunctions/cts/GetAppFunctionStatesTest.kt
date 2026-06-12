@@ -22,9 +22,11 @@ import android.app.appfunctions.AppFunctionState
 import android.app.appfunctions.flags.Flags
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.CtsApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.DynamicSchemaHelperApp
+import android.app.appfunctions.testutils.AppFunctionUtils.TestAllowlistPackage
 import android.app.appfunctions.testutils.AppFunctionUtils.getAllRuntimeMetadataPackages
 import android.app.appfunctions.testutils.AppFunctionUtils.getAllStaticMetadataPackages
 import android.app.appfunctions.testutils.AppFunctionUtils.installExistingPackageAsUser
+import android.app.appfunctions.testutils.AppFunctionUtils.runWithInteractionAllowlisted
 import android.app.appfunctions.testutils.AppFunctionUtils.setAppFunctionEnabledRemote
 import android.app.appfunctions.testutils.ConcatStrings.Companion.ACTIVITY_CONCAT_STRINGS_FUNCTION_ID
 import android.app.appfunctions.testutils.ConcatStrings.Companion.CONCAT_STRINGS_FUNCTION_ID
@@ -154,6 +156,30 @@ class GetAppFunctionStatesTest {
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
     @EnsureHasNoDeviceOwner
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ALLOWLIST_IN_GET_STATE_API)
+    fun getAppFunctionStates_notAllowlistedWithExecutePermission_returnNothing() = doBlocking {
+        runWithInteractionAllowlisted(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(TestAllowlistPackage("some.other.package", CtsApp.CERTIFICATE)),
+        ) {
+            val request =
+                listOf(
+                    DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT,
+                    DynamicSchemaHelperApp.FunctionNames.DISABLED_BY_DEFAULT,
+                )
+
+            val results = getAppFunctionStates(request).associateBy { it.functionName }
+
+            assertThat(results).isEmpty()
+        }
+    }
+
+    @Test
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
+    @IncludeRunOnSecondaryUser
+    @IncludeRunOnPrimaryUser
+    @EnsureHasNoDeviceOwner
     @EnsureDoesNotHavePermission(
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
         Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM,
@@ -167,6 +193,31 @@ class GetAppFunctionStatesTest {
         assertThat(results).hasSize(2)
         assertThat(results[CtsApp.FunctionNames.ADD]!!.isEnabled).isTrue()
         assertThat(results[CtsApp.FunctionNames.ADD_DISABLED_BY_DEFAULT]!!.isEnabled).isFalse()
+    }
+
+    @Test
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
+    @IncludeRunOnSecondaryUser
+    @IncludeRunOnPrimaryUser
+    @EnsureHasNoDeviceOwner
+    @EnsureDoesNotHavePermission(
+        Manifest.permission.EXECUTE_APP_FUNCTIONS,
+        Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM,
+        Manifest.permission.DISCOVER_APP_FUNCTIONS,
+    )
+    fun getSelfAppFunctionStates_returnCorrectState_withoutPermissionAndAllowlist() = doBlocking {
+        runWithInteractionAllowlisted(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+        ) {
+            val request = listOf(CtsApp.FunctionNames.ADD, CtsApp.FunctionNames.ADD_DISABLED_BY_DEFAULT)
+
+        val results = getAppFunctionStates(request).associateBy { it.functionName }
+
+        assertThat(results).hasSize(2)
+        assertThat(results[CtsApp.FunctionNames.ADD]!!.isEnabled).isTrue()
+        assertThat(results[CtsApp.FunctionNames.ADD_DISABLED_BY_DEFAULT]!!.isEnabled).isFalse()
+        }
     }
 
     @Test
@@ -198,19 +249,24 @@ class GetAppFunctionStatesTest {
     }
 
     fun getAppFunctionStates_returnsCorrectDefaultState_base() = doBlocking {
-        val request =
-            listOf(
-                DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT,
-                DynamicSchemaHelperApp.FunctionNames.DISABLED_BY_DEFAULT,
-            )
+        runWithInteractionAllowlisted(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+        ) {
+            val request =
+                listOf(
+                    DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT,
+                    DynamicSchemaHelperApp.FunctionNames.DISABLED_BY_DEFAULT,
+                )
 
-        val results = getAppFunctionStates(request).associateBy { it.functionName }
+            val results = getAppFunctionStates(request).associateBy { it.functionName }
 
-        assertThat(results).hasSize(2)
-        assertThat(results[DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT]!!.isEnabled)
-            .isTrue()
-        assertThat(results[DynamicSchemaHelperApp.FunctionNames.DISABLED_BY_DEFAULT]!!.isEnabled)
-            .isFalse()
+            assertThat(results).hasSize(2)
+            assertThat(results[DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT]!!.isEnabled)
+                .isTrue()
+            assertThat(results[DynamicSchemaHelperApp.FunctionNames.DISABLED_BY_DEFAULT]!!.isEnabled)
+                .isFalse()
+        }
     }
 
     @Test
@@ -218,12 +274,17 @@ class GetAppFunctionStatesTest {
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun getAppFunctionStates_readAllFromOtherPackage() = doBlocking {
-        val request = DynamicSchemaHelperApp.FunctionNames.ALL_FUNCTIONS.toList()
+        runWithInteractionAllowlisted(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+        ) {
+            val request = DynamicSchemaHelperApp.FunctionNames.ALL_FUNCTIONS.toList()
 
-        val results = getAppFunctionStates(request).associateBy { it.functionName }
+            val results = getAppFunctionStates(request).associateBy { it.functionName }
 
-        assertThat(results.keys)
-            .containsExactlyElementsIn(DynamicSchemaHelperApp.FunctionNames.ALL_FUNCTIONS)
+            assertThat(results.keys)
+                .containsExactlyElementsIn(DynamicSchemaHelperApp.FunctionNames.ALL_FUNCTIONS)
+        }
     }
 
     @Test
@@ -231,24 +292,29 @@ class GetAppFunctionStatesTest {
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun getAppFunctionStates_reflectsRuntimeChangesAfterDisabled() = doBlocking {
-        val functionName = DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT
-        try {
-            setAppFunctionEnabledRemote(
-                DynamicSchemaHelperApp.PACKAGE_NAME,
-                functionName.functionIdentifier,
-                AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
-            )
+        runWithInteractionAllowlisted(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+        ) {
+            val functionName = DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT
+            try {
+                setAppFunctionEnabledRemote(
+                    DynamicSchemaHelperApp.PACKAGE_NAME,
+                    functionName.functionIdentifier,
+                    AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
+                )
 
-            val state = getAppFunctionStates(listOf(functionName)).single()
+                val state = getAppFunctionStates(listOf(functionName)).single()
 
-            assertThat(state.isEnabled).isFalse()
-            assertThat(state.activityIds).isNull()
-        } finally {
-            setAppFunctionEnabledRemote(
-                DynamicSchemaHelperApp.PACKAGE_NAME,
-                functionName.functionIdentifier,
-                AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
-            )
+                assertThat(state.isEnabled).isFalse()
+                assertThat(state.activityIds).isNull()
+            } finally {
+                setAppFunctionEnabledRemote(
+                    DynamicSchemaHelperApp.PACKAGE_NAME,
+                    functionName.functionIdentifier,
+                    AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
+                )
+            }
         }
     }
 
@@ -257,29 +323,34 @@ class GetAppFunctionStatesTest {
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun getAppFunctionStates_reflectsRuntimeChangesAfterDisabledThenEnabled() = doBlocking {
-        val functionName = DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT
-        try {
-            setAppFunctionEnabledRemote(
-                DynamicSchemaHelperApp.PACKAGE_NAME,
-                functionName.functionIdentifier,
-                AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
-            )
-            setAppFunctionEnabledRemote(
-                DynamicSchemaHelperApp.PACKAGE_NAME,
-                functionName.functionIdentifier,
-                AppFunctionManager.APP_FUNCTION_STATE_ENABLED,
-            )
+        runWithInteractionAllowlisted(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+        ) {
+            val functionName = DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT
+            try {
+                setAppFunctionEnabledRemote(
+                    DynamicSchemaHelperApp.PACKAGE_NAME,
+                    functionName.functionIdentifier,
+                    AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
+                )
+                setAppFunctionEnabledRemote(
+                    DynamicSchemaHelperApp.PACKAGE_NAME,
+                    functionName.functionIdentifier,
+                    AppFunctionManager.APP_FUNCTION_STATE_ENABLED,
+                )
 
-            val state = getAppFunctionStates(listOf(functionName)).single()
+                val state = getAppFunctionStates(listOf(functionName)).single()
 
-            assertThat(state.isEnabled).isTrue()
-            assertThat(state.activityIds).isNull()
-        } finally {
-            setAppFunctionEnabledRemote(
-                DynamicSchemaHelperApp.PACKAGE_NAME,
-                functionName.functionIdentifier,
-                AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
-            )
+                assertThat(state.isEnabled).isTrue()
+                assertThat(state.activityIds).isNull()
+            } finally {
+                setAppFunctionEnabledRemote(
+                    DynamicSchemaHelperApp.PACKAGE_NAME,
+                    functionName.functionIdentifier,
+                    AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
+                )
+            }
         }
     }
 
@@ -288,20 +359,25 @@ class GetAppFunctionStatesTest {
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun getAppFunctionState_dynamicRegistrationAfterRegister() = doBlocking {
-        val registrationService = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
-        try {
-            assertThat(registrationService.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)).isTrue()
+        runWithInteractionAllowlisted(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+        ) {
+            val registrationService = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
+            try {
+                assertThat(registrationService.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)).isTrue()
 
-            val results =
-                getAppFunctionStates(
-                    listOf(DynamicSchemaHelperApp.FunctionNames.DYNAMIC_CONCAT_STRINGS)
-                )
+                val results =
+                    getAppFunctionStates(
+                        listOf(DynamicSchemaHelperApp.FunctionNames.DYNAMIC_CONCAT_STRINGS)
+                    )
 
-            assertThat(results).hasSize(1)
-            assertThat(results[0].isEnabled).isTrue()
-            assertThat(results[0].activityIds).isNull()
-        } finally {
-            registrationService.safeUnregister(CONCAT_STRINGS_FUNCTION_ID)
+                assertThat(results).hasSize(1)
+                assertThat(results[0].isEnabled).isTrue()
+                assertThat(results[0].activityIds).isNull()
+            } finally {
+                registrationService.safeUnregister(CONCAT_STRINGS_FUNCTION_ID)
+            }
         }
     }
 
@@ -310,22 +386,27 @@ class GetAppFunctionStatesTest {
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun getAppFunctionState_dynamicRegistrationAfterRegisterThenUnregister() = doBlocking {
-        val registrationService = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
-        try {
-            assertThat(registrationService.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)).isTrue()
-            assertThat(registrationService.unregisterAppFunction(CONCAT_STRINGS_FUNCTION_ID))
-                .isTrue()
+        runWithInteractionAllowlisted(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+        ) {
+            val registrationService = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
+            try {
+                assertThat(registrationService.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)).isTrue()
+                assertThat(registrationService.unregisterAppFunction(CONCAT_STRINGS_FUNCTION_ID))
+                    .isTrue()
 
-            val results =
-                getAppFunctionStates(
-                    listOf(DynamicSchemaHelperApp.FunctionNames.DYNAMIC_CONCAT_STRINGS)
-                )
+                val results =
+                    getAppFunctionStates(
+                        listOf(DynamicSchemaHelperApp.FunctionNames.DYNAMIC_CONCAT_STRINGS)
+                    )
 
-            assertThat(results).hasSize(1)
-            assertThat(results[0].isEnabled).isFalse()
-            assertThat(results[0].activityIds).isNull()
-        } finally {
-            registrationService.safeUnregister(CONCAT_STRINGS_FUNCTION_ID)
+                assertThat(results).hasSize(1)
+                assertThat(results[0].isEnabled).isFalse()
+                assertThat(results[0].activityIds).isNull()
+            } finally {
+                registrationService.safeUnregister(CONCAT_STRINGS_FUNCTION_ID)
+            }
         }
     }
 
@@ -389,40 +470,31 @@ class GetAppFunctionStatesTest {
         Manifest.permission.INTERACT_ACROSS_USERS_FULL,
     )
     fun getAppFunctionStates_crossUserWithCrossUserPermission_succeed() = doBlocking {
-        val secondaryUser = sDeviceState.additionalUser()
-        assumeTrue(
-            "Test requires an additional user different from the primary user.",
-            secondaryUser != TestApis.users().instrumented(),
-        )
-        installExistingPackageAsUser(CtsApp.PACKAGE_NAME, secondaryUser)
-        installExistingPackageAsUser(DynamicSchemaHelperApp.PACKAGE_NAME, secondaryUser)
-        retryAssert {
-            runWithShellPermission(Manifest.permission.INTERACT_ACROSS_USERS_FULL) {
-                assertThat(
-                        getAllStaticMetadataPackages(
-                            context.createContextAsUser(secondaryUser.userHandle(), 0)
-                        )
-                    )
-                    .contains(DynamicSchemaHelperApp.PACKAGE_NAME)
-                assertThat(
-                        getAllRuntimeMetadataPackages(
-                            context.createContextAsUser(secondaryUser.userHandle(), 0)
-                        )
-                    )
-                    .contains(DynamicSchemaHelperApp.PACKAGE_NAME)
-            }
+        runWithInteractionAllowlisted(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+        ) {
+            val secondaryUser = sDeviceState.additionalUser()
+            assumeTrue(
+                "Test requires an additional user different from the primary user.",
+                secondaryUser != TestApis.users().instrumented(),
+            )
+            installExistingPackageAsUser(CtsApp.PACKAGE_NAME, secondaryUser)
+            installExistingPackageAsUser(DynamicSchemaHelperApp.PACKAGE_NAME, secondaryUser)
+            manager =
+                context
+                    .createContextAsUser(secondaryUser.userHandle(), 0)
+                    .getSystemService(AppFunctionManager::class.java)
+
+            val states =
+                getAppFunctionStates(
+                    listOf(DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT)
+                )
+
+            assertThat(states).hasSize(1)
+            assertThat(states[0].isEnabled).isTrue()
+            assertThat(states[0].activityIds).isNull()
         }
-        manager =
-            context
-                .createContextAsUser(secondaryUser.userHandle(), 0)
-                .getSystemService(AppFunctionManager::class.java)
-
-        val states =
-            getAppFunctionStates(listOf(DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT))
-
-        assertThat(states).hasSize(1)
-        assertThat(states[0].isEnabled).isTrue()
-        assertThat(states[0].activityIds).isNull()
     }
 
     @Test
@@ -507,38 +579,43 @@ class GetAppFunctionStatesTest {
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun getAppFunctionState_registerFromSeparateAppActivity_enabledStateIsCorrect() = doBlocking {
-        val intent =
-            Intent().apply {
-                component =
-                    ComponentName(
-                        DynamicSchemaHelperApp.PACKAGE_NAME,
-                        "android.app.appfunctions.testutils.DynamicRegistrationActivity",
-                    )
-                action = ACTION_REGISTER_APP_FUNCTION
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                putExtra(
-                    DynamicRegistrationActivity.EXTRA_FUNCTION_ID,
-                    ACTIVITY_CONCAT_STRINGS_FUNCTION_ID,
-                )
-            }
-
-        try {
-            TestApis.activities().startActivity(intent)
-
-            retryAssert {
-                val state =
-                    getAppFunctionStates(
-                            listOf(
-                                DynamicSchemaHelperApp.FunctionNames.DYNAMIC_ACTIVITY_CONCAT_STRINGS
-                            )
+        runWithInteractionAllowlisted(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+        ) {
+            val intent =
+                Intent().apply {
+                    component =
+                        ComponentName(
+                            DynamicSchemaHelperApp.PACKAGE_NAME,
+                            "android.app.appfunctions.testutils.DynamicRegistrationActivity",
                         )
-                        .single()
-                assertThat(state.isEnabled).isTrue()
-                assertThat(state.activityIds).isNotNull()
-                assertThat(state.activityIds).hasSize(1)
+                    action = ACTION_REGISTER_APP_FUNCTION
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    putExtra(
+                        DynamicRegistrationActivity.EXTRA_FUNCTION_ID,
+                        ACTIVITY_CONCAT_STRINGS_FUNCTION_ID,
+                    )
+                }
+
+            try {
+                TestApis.activities().startActivity(intent)
+
+                retryAssert {
+                    val state =
+                        getAppFunctionStates(
+                                listOf(
+                                    DynamicSchemaHelperApp.FunctionNames.DYNAMIC_ACTIVITY_CONCAT_STRINGS
+                                )
+                            )
+                            .single()
+                    assertThat(state.isEnabled).isTrue()
+                    assertThat(state.activityIds).isNotNull()
+                    assertThat(state.activityIds).hasSize(1)
+                }
+            } finally {
+                TestApis.activities().clearAllActivities()
             }
-        } finally {
-            TestApis.activities().clearAllActivities()
         }
     }
 

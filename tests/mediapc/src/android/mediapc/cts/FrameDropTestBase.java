@@ -32,13 +32,15 @@ import android.view.Surface;
 
 import androidx.test.rule.ActivityTestRule;
 
+import com.google.common.collect.ImmutableList;
+import com.google.testing.junit.testparameterinjector.TestParameterValuesProvider;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 public class FrameDropTestBase {
@@ -61,10 +63,23 @@ public class FrameDropTestBase {
     // For perf class T, one frame drop per 10 seconds at 60 fps i.e. 3 drops per 30 seconds
     static final int MAX_FRAME_DROP_FOR_30S_60FPS_PC_T = 3;
 
-    final String mMediaType;
-    final String mDecoderName;
-    final boolean mIsAsync;
     Surface mSurface;
+
+    public record DecoderConfig(String mediaType, String decoderName, boolean isAsync) {
+        public static final DecoderConfig UNSUPPORTED = new DecoderConfig("none", "none", false);
+
+        public boolean isUnsupported() {
+            return mediaType.equals("none");
+        }
+
+        @Override
+        public String toString() {
+            if (isUnsupported()) {
+                return "NO_SUPPORTED_CODECS";
+            }
+            return mediaType + "_" + decoderName + "_" + (isAsync ? "async" : "sync");
+        }
+    }
 
     private LoadStatus mLoadStatus = null;
     private Thread mTranscodeLoadThread = null;
@@ -80,6 +95,7 @@ public class FrameDropTestBase {
     static Map<String, String> m540p60FpsTestFiles = new HashMap<>();
     static Map<String, String> m1080p60FpsTestFiles = new HashMap<>();
     static Map<String, String> m2160p60FpsTestFiles = new HashMap<>();
+
     static {
         m540p60FpsTestFiles.put(AVC, "bbb_960x540_3mbps_60fps_avc.mp4");
         m540p60FpsTestFiles.put(HEVC, "bbb_960x540_3mbps_60fps_hevc.mp4");
@@ -185,23 +201,37 @@ public class FrameDropTestBase {
         releaseSurface();
     }
 
-    public FrameDropTestBase(String mediaType, String decoderName, boolean isAsync) {
-        mMediaType = mediaType;
-        mDecoderName = decoderName;
-        mIsAsync = isAsync;
+    public abstract static class DecoderConfigProvider extends TestParameterValuesProvider {
+        private final int mWidth;
+        private final int mHeight;
+        private final int mFrameRate;
+        private final String[] mFeatures;
+
+        protected DecoderConfigProvider(int width, int height, int frameRate, String[] features) {
+            mWidth = width;
+            mHeight = height;
+            mFrameRate = frameRate;
+            mFeatures = features;
+        }
+
+        @Override
+        public ImmutableList<DecoderConfig> provideValues(Context context) {
+            ImmutableList<DecoderConfig> configs =
+                    prepareArgumentsListForFormat(mWidth, mHeight, mFrameRate, mFeatures);
+            return configs.isEmpty() ? ImmutableList.of(DecoderConfig.UNSUPPORTED) : configs;
+        }
     }
 
-    // Returns the list of objects with mediaTypes and their hardware decoders supporting the
-    // given features combining with sync and async modes.
-    static List<Object[]> prepareArgumentsList(String[] features) {
-        final List<Object[]> argsList = new ArrayList<>();
+    private static ImmutableList<DecoderConfig> prepareArgumentsListForFormat(
+            int width, int height, int frameRate, String[] features) {
+        final ImmutableList.Builder<DecoderConfig> argsList = ImmutableList.builder();
         final String[] mediaTypesList = new String[] {AVC, HEVC, VP8, VP9, AV1};
         for (String mediaType : mediaTypesList) {
             if (mediaTypePrefix != null && !mediaType.startsWith(mediaTypePrefix)) {
                 continue;
             }
-            MediaFormat format = MediaFormat.createVideoFormat(mediaType, 1920, 1080);
-            format.setInteger(MediaFormat.KEY_FRAME_RATE, 30);
+            MediaFormat format = MediaFormat.createVideoFormat(mediaType, width, height);
+            format.setInteger(MediaFormat.KEY_FRAME_RATE, frameRate);
             ArrayList<MediaFormat> formats = new ArrayList<>();
             formats.add(format);
             ArrayList<String> listOfDecoders =
@@ -212,23 +242,11 @@ public class FrameDropTestBase {
                     continue;
                 }
                 for (boolean isAsync : boolStates) {
-                    argsList.add(new Object[]{mediaType, decoder, isAsync});
+                    argsList.add(new DecoderConfig(mediaType, decoder, isAsync));
                 }
             }
         }
-        return argsList;
-    }
-
-    protected int getAchievedPerfClass(int frameRate, int frameDropCount) {
-        int pc = 0;
-        if (frameRate == 30) {
-            pc = frameDropCount <= MAX_FRAME_DROP_FOR_30S_30FPS_PC_R ? Build.VERSION_CODES.R : 0;
-        } else {
-            pc = frameDropCount <= MAX_FRAME_DROP_FOR_30S_60FPS_PC_T ? Build.VERSION_CODES.TIRAMISU
-                    : frameDropCount <= MAX_FRAME_DROP_FOR_30S_60FPS_PC_S ? Build.VERSION_CODES.S
-                    : 0;
-        }
-        return pc;
+        return argsList.build();
     }
 
     private void createSurface() throws InterruptedException {
@@ -249,28 +267,41 @@ public class FrameDropTestBase {
     }
 
     private Thread createTranscodeLoad() {
-        Thread transcodeLoadThread = new Thread(() -> {
-            try {
-                TranscodeLoad transcodeLoad = new TranscodeLoad(AVC, AVC_LOAD_FILE_NAME,
-                        AVC_DECODER_NAME, AVC_ENCODER_NAME, mLoadStatus);
-                transcodeLoad.doTranscode();
-            } catch (Exception e) {
-                mTranscodeLoadException = e;
-            }
-        });
+        Thread transcodeLoadThread =
+                new Thread(
+                        () -> {
+                            try {
+                                TranscodeLoad transcodeLoad =
+                                        new TranscodeLoad(
+                                                AVC,
+                                                AVC_LOAD_FILE_NAME,
+                                                AVC_DECODER_NAME,
+                                                AVC_ENCODER_NAME,
+                                                mLoadStatus);
+                                transcodeLoad.doTranscode();
+                            } catch (Exception e) {
+                                mTranscodeLoadException = e;
+                            }
+                        });
         return transcodeLoadThread;
     }
 
     private Thread createAudioPlaybackLoad() {
-        Thread audioPlaybackLoadThread = new Thread(() -> {
-            try {
-                AudioPlaybackLoad audioPlaybackLoad = new AudioPlaybackLoad(AAC, AAC_LOAD_FILE_NAME,
-                        AAC_DECODER_NAME, mLoadStatus);
-                audioPlaybackLoad.doDecodeAndPlayback();
-            } catch (Exception e) {
-                mAudioPlaybackLoadException = e;
-            }
-        });
+        Thread audioPlaybackLoadThread =
+                new Thread(
+                        () -> {
+                            try {
+                                AudioPlaybackLoad audioPlaybackLoad =
+                                        new AudioPlaybackLoad(
+                                                AAC,
+                                                AAC_LOAD_FILE_NAME,
+                                                AAC_DECODER_NAME,
+                                                mLoadStatus);
+                                audioPlaybackLoad.doDecodeAndPlayback();
+                            } catch (Exception e) {
+                                mAudioPlaybackLoadException = e;
+                            }
+                        });
         return audioPlaybackLoadThread;
     }
 

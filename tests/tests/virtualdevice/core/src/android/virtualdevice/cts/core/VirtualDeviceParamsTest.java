@@ -425,10 +425,7 @@ public class VirtualDeviceParamsTest {
         assertThat(params.getDevicePolicy(POLICY_TYPE_CLIPBOARD)).isEqualTo(DEVICE_POLICY_CUSTOM);
         assertThat(params.getDevicePolicy(POLICY_TYPE_CAMERA)).isEqualTo(DEVICE_POLICY_CUSTOM);
         assertThat(params.getDevicePolicy(POLICY_TYPE_DEFAULT_DEVICE_CAMERA_ACCESS))
-                .isEqualTo(
-                        Flags.defaultDeviceCameraAccessPolicy()
-                                ? DEVICE_POLICY_CUSTOM
-                                : DEVICE_POLICY_DEFAULT);
+                .isEqualTo(DEVICE_POLICY_CUSTOM);
     }
 
     @Test

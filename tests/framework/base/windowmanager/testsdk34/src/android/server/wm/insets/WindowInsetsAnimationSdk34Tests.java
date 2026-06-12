@@ -23,6 +23,7 @@ import static android.view.WindowInsets.Type.systemBars;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
+import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import android.platform.test.annotations.Presubmit;
@@ -57,6 +58,7 @@ public class WindowInsetsAnimationSdk34Tests extends WindowInsetsAnimationTestBa
                 .runOnMainSync(
                         () -> {
                             mActivity.getWindow().setDecorFitsSystemWindows(true);
+                            reset(mActivity.mCallback);
                             mRootView.getWindowInsetsController().hide(systemBars());
                         });
 

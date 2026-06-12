@@ -284,7 +284,6 @@ public class MediaParserTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MEDIAPARSER_EMIT_TRACK_DURATION)
     public void testTrackDurationEmission() throws IOException {
         MockMediaParserOutputConsumer outputConsumer = new MockMediaParserOutputConsumer();
         MockMediaParserInputReader inputReader = getInputReader("media/mp4/sample.mp4");

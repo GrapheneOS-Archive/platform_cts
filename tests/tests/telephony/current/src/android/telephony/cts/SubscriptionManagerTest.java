@@ -109,6 +109,8 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -1366,71 +1368,237 @@ public class SubscriptionManagerTest {
             AtomicBoolean functionCallCompleted = new AtomicBoolean(false);
             // enabled starts off as true
             AtomicBoolean valueToWaitFor = new AtomicBoolean(false);
-            TestThread t = new TestThread(new Runnable() {
-                @Override
-                public void run() {
-                    Looper.prepare();
+            AtomicInteger session = new AtomicInteger(0);
+            AtomicReference<Looper> looperRef = new AtomicReference<>();
+            CountDownLatch listenerReady = new CountDownLatch(1);
+            AtomicBoolean shouldQuit = new AtomicBoolean(false);
+            AtomicBoolean listenerCleanedUp = new AtomicBoolean(false);
 
-                    SubscriptionManager.OnSubscriptionsChangedListener listener =
-                            new SubscriptionManager.OnSubscriptionsChangedListener() {
+            class UICCListener extends SubscriptionManager.OnSubscriptionsChangedListener {
+                @Override
+                public void onSubscriptionsChanged() {
+                    int s = session.get();
+                    SubscriptionInfo info = mSm.getActiveSubscriptionInfo(mSubId);
+                    boolean state = info != null && info.areUiccApplicationsEnabled();
+                    synchronized (lock) {
+                        if (s == session.get()) {
+                            if (valueToWaitFor.get() == state) {
+                                functionCallCompleted.set(true);
+                                lock.notifyAll();
+                            }
+                        }
+                    }
+                }
+            }
+
+            AtomicReference<UICCListener> listenerRef = new AtomicReference<>();
+
+            TestThread t =
+                    new TestThread(
+                            new Runnable() {
                                 @Override
-                                public void onSubscriptionsChanged() {
-                                    if (valueToWaitFor.get() == mSm.getActiveSubscriptionInfo(
-                                            mSubId).areUiccApplicationsEnabled()) {
-                                        synchronized (lock) {
-                                            functionCallCompleted.set(true);
-                                            lock.notifyAll();
+                                public void run() {
+                                    Looper.prepare();
+                                    looperRef.set(Looper.myLooper());
+                                    UICCListener listener = new UICCListener();
+                                    listenerRef.set(listener);
+
+                                    mSm.addOnSubscriptionsChangedListener(listener);
+
+                                    boolean quit = false;
+                                    synchronized (lock) {
+                                        if (shouldQuit.get()) {
+                                            quit = true;
+                                        } else {
+                                            listenerReady.countDown();
                                         }
                                     }
+                                    if (quit) {
+                                        if (listenerCleanedUp.compareAndSet(false, true)) {
+                                            mSm.removeOnSubscriptionsChangedListener(listener);
+                                        }
+                                        return;
+                                    }
+                                    Looper.loop();
                                 }
-                            };
-                    mSm.addOnSubscriptionsChangedListener(listener);
-
-                    Looper.loop();
-                }
-            });
+                            });
 
             // Disable the UICC application and wait until we detect the subscription change to
             // verify
-            t.start();
-            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mSm,
-                    (sm) -> sm.setUiccApplicationsEnabled(mSubId, false));
-
             synchronized (lock) {
+                session.incrementAndGet();
+            }
+            boolean disableFailed = true;
+            Throwable enableException = null;
+            try {
+                t.start();
+                if (!listenerReady.await(10, TimeUnit.SECONDS)) {
+                    fail("Failed to initialize UICC listener thread");
+                }
+                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                        mSm, (sm) -> sm.setUiccApplicationsEnabled(mSubId, false));
+
+                long startTime = android.os.SystemClock.elapsedRealtime();
+                long timeoutRemaining = SUBSCRIPTION_DISABLE_WAIT_MS;
+                synchronized (lock) {
+                    while (!functionCallCompleted.get() && timeoutRemaining > 0) {
+                        lock.wait(timeoutRemaining);
+                        timeoutRemaining =
+                                SUBSCRIPTION_DISABLE_WAIT_MS
+                                        - (android.os.SystemClock.elapsedRealtime() - startTime);
+                    }
+                }
                 if (!functionCallCompleted.get()) {
-                    lock.wait(SUBSCRIPTION_DISABLE_WAIT_MS);
+                    fail(
+                            "testSetUiccApplicationsEnabled was not able to "
+                                    + "disable the UICC app on time");
+                }
+                disableFailed = false;
+            } finally {
+                boolean wasInterrupted = false;
+
+                // Enable the UICC application and wait again if it's not already enabled
+                try {
+                    SubscriptionInfo info = mSm.getActiveSubscriptionInfo(mSubId);
+                    boolean alreadyEnabled = (info != null && info.areUiccApplicationsEnabled());
+                    if (!alreadyEnabled) {
+                        synchronized (lock) {
+                            session.incrementAndGet();
+                            functionCallCompleted.set(false);
+                            valueToWaitFor.set(true);
+                        }
+                        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                                mSm, (sm) -> sm.setUiccApplicationsEnabled(mSubId, true));
+
+                        long enableStartTime = android.os.SystemClock.elapsedRealtime();
+                        long enableTimeoutRemaining = SUBSCRIPTION_ENABLE_WAIT_MS;
+                        synchronized (lock) {
+                            while (!functionCallCompleted.get() && enableTimeoutRemaining > 0) {
+                                lock.wait(enableTimeoutRemaining);
+                                enableTimeoutRemaining =
+                                        SUBSCRIPTION_ENABLE_WAIT_MS
+                                                - (android.os.SystemClock.elapsedRealtime()
+                                                        - enableStartTime);
+                            }
+                        }
+                        if (!functionCallCompleted.get()) {
+                            if (disableFailed) {
+                                Log.e(
+                                        TAG,
+                                        "testSetUiccApplicationsEnabled was not able to "
+                                                + "enable the UICC app on time");
+                            } else {
+                                enableException =
+                                        new AssertionError(
+                                                "testSetUiccApplicationsEnabled was not able to "
+                                                        + "enable the UICC app on time");
+                            }
+                        }
+                    }
+                } catch (InterruptedException ex) {
+                    wasInterrupted = true;
+                    if (disableFailed) {
+                        Log.e(TAG, "Interrupted re-enabling UICC app", ex);
+                    } else {
+                        enableException = ex;
+                    }
+                } catch (Throwable ex) {
+                    if (disableFailed) {
+                        Log.e(TAG, "Error re-enabling UICC app", ex);
+                    } else {
+                        enableException = ex;
+                    }
+                }
+
+                // Clean up listener and thread now that we are done with the enable phase
+                synchronized (lock) {
+                    shouldQuit.set(true);
+                    if (looperRef.get() != null) {
+                        looperRef.get().quitSafely();
+                    }
+                }
+                try {
+                    UICCListener listener = listenerRef.get();
+                    if (listener != null) {
+                        if (listenerCleanedUp.compareAndSet(false, true)) {
+                            mSm.removeOnSubscriptionsChangedListener(listener);
+                        }
+                        listenerRef.set(null);
+                    }
+                } catch (Throwable ex) {
+                    Log.e(TAG, "Error removing listener", ex);
+                }
+
+                // Reset default data and voice subId as it may have been changed as part of the
+                // calls above
+                try {
+                    ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                            mSm, (sm) -> sm.setDefaultDataSubId(mSubId));
+                } catch (Throwable ex) {
+                    if (disableFailed || enableException != null) {
+                        Log.e(TAG, "Error resetting default data sub ID", ex);
+                        if (enableException != null) {
+                            enableException.addSuppressed(ex);
+                        }
+                    } else {
+                        enableException = ex;
+                    }
+                }
+                try {
+                    ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                            mSm, (sm) -> sm.setDefaultVoiceSubscriptionId(mDefaultVoiceSubId));
+                } catch (Throwable ex) {
+                    if (disableFailed || enableException != null) {
+                        Log.e(TAG, "Error resetting default voice sub ID", ex);
+                        if (enableException != null) {
+                            enableException.addSuppressed(ex);
+                        }
+                    } else {
+                        enableException = ex;
+                    }
+                }
+
+                // Other tests also expect that cellular data must be available if telephony is
+                // supported. Wait for that before returning.
+                try {
+                    if (!waitForCellularNetwork(10000)) {
+                        Log.e(TAG, "Timeout waiting for cellular network");
+                    }
+                } catch (InterruptedException ex) {
+                    wasInterrupted = true;
+                    if (disableFailed || enableException != null) {
+                        Log.e(TAG, "Interrupted waiting for cellular network", ex);
+                        if (enableException != null) {
+                            enableException.addSuppressed(ex);
+                        }
+                    } else {
+                        enableException = ex;
+                    }
+                } catch (Throwable ex) {
+                    if (disableFailed || enableException != null) {
+                        Log.e(TAG, "Error waiting for cellular network", ex);
+                        if (enableException != null) {
+                            enableException.addSuppressed(ex);
+                        }
+                    } else {
+                        enableException = ex;
+                    }
+                }
+
+                if (wasInterrupted) {
+                    Thread.currentThread().interrupt();
                 }
             }
-            if (!functionCallCompleted.get()) {
-                fail("testSetUiccApplicationsEnabled was not able to disable the UICC app on time");
-            }
 
-            // Enable the UICC application and wait again
-            functionCallCompleted.set(false);
-            valueToWaitFor.set(true);
-            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mSm,
-                    (sm) -> sm.setUiccApplicationsEnabled(mSubId, true));
-
-            synchronized (lock) {
-                if (!functionCallCompleted.get()) {
-                    lock.wait(SUBSCRIPTION_ENABLE_WAIT_MS);
+            if (enableException != null) {
+                if (enableException instanceof Error) {
+                    throw (Error) enableException;
+                } else if (enableException instanceof Exception) {
+                    throw (Exception) enableException;
+                } else {
+                    throw new RuntimeException(enableException);
                 }
             }
-            if (!functionCallCompleted.get()) {
-                fail("testSetUiccApplicationsEnabled was not able to enable to UICC app on time");
-            }
-
-            // Reset default data and voice subId as it may have been changed as part of the
-            // calls above
-            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mSm,
-                    (sm) -> sm.setDefaultDataSubId(mSubId));
-            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mSm,
-                    (sm) -> sm.setDefaultVoiceSubscriptionId(mDefaultVoiceSubId));
-
-            // Other tests also expect that cellular data must be available if telephony is
-            // supported. Wait for that before returning.
-            final CountDownLatch latch = waitForCellularNetwork();
-            latch.await(10, TimeUnit.SECONDS);
         }
     }
 
@@ -2221,26 +2389,29 @@ public class SubscriptionManagerTest {
         return latch;
     }
 
-    /**
-     * Corresponding to findCellularNetwork()
-     */
-    private static CountDownLatch waitForCellularNetwork() {
+    /** Corresponding to findCellularNetwork() */
+    private static boolean waitForCellularNetwork(long timeoutMs) throws InterruptedException {
         final CountDownLatch latch = new CountDownLatch(1);
         final ConnectivityManager cm = InstrumentationRegistry.getContext()
                 .getSystemService(ConnectivityManager.class);
-        cm.registerNetworkCallback(new NetworkRequest.Builder().build(),
-                new NetworkCallback() {
+        ConnectivityManager.NetworkCallback callback =
+                new ConnectivityManager.NetworkCallback() {
                     @Override
                     public void onCapabilitiesChanged(Network net, NetworkCapabilities caps) {
-                        if (caps.hasTransport(TRANSPORT_CELLULAR)
-                                && caps.hasCapability(NET_CAPABILITY_INTERNET)
-                                && caps.hasCapability(NET_CAPABILITY_NOT_RESTRICTED)) {
+                        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                                && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                                && caps.hasCapability(
+                                        NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)) {
                             latch.countDown();
-                            cm.unregisterNetworkCallback(this);
                         }
                     }
-                });
-        return latch;
+                };
+        cm.registerNetworkCallback(new NetworkRequest.Builder().build(), callback);
+        try {
+            return latch.await(timeoutMs, TimeUnit.MILLISECONDS);
+        } finally {
+            cm.unregisterNetworkCallback(callback);
+        }
     }
 
     private static SubscriptionPlan buildValidSubscriptionPlan(long dataUsageTime) {

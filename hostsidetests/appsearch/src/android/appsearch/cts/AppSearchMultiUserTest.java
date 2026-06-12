@@ -31,6 +31,8 @@ import org.junit.Ignore;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.concurrent.TimeUnit;
+
 /**
  * Test to cover multi-user interacting with AppSearch.
  *
@@ -63,6 +65,13 @@ public class AppSearchMultiUserTest extends AppSearchHostTestBase {
         if (!getDevice().isUserRunning(sSecondaryUserId)) {
             getDevice().startUser(sSecondaryUserId, /*waitFlag=*/true);
         }
+        getDevice().waitForDeviceAvailable();
+        getDevice()
+                .executeShellV2Command(
+                        "am wait-for-broadcast-idle",
+                        /* maxTimeoutForCommand= */ 10L,
+                        TimeUnit.SECONDS);
+
         installPackageAsUser(TARGET_APK_A, /* grantPermission= */true, sInitialUserId);
         installPackageAsUser(TARGET_APK_A, /* grantPermission= */true, sSecondaryUserId);
 

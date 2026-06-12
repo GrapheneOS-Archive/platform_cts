@@ -20,18 +20,13 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import android.location.flags.Flags;
 import android.os.PackageTagsList;
 import android.os.Parcel;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.ArrayMap;
 import android.util.ArraySet;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -40,10 +35,6 @@ import java.util.Collections;
 
 @RunWith(AndroidJUnit4.class)
 public class PackageTagsListTest {
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
-    @RequiresFlagsEnabled(Flags.FLAG_CHANGE_GET_ADAS_ALLOWLIST_FROM_HIDDEN_TO_SYSTEM)
     @Test
     public void testPackageTagsList() {
         PackageTagsList.Builder builder =
@@ -77,7 +68,6 @@ public class PackageTagsListTest {
         assertFalse(list.containsAll(bigList));
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_CHANGE_GET_ADAS_ALLOWLIST_FROM_HIDDEN_TO_SYSTEM)
     @Test
     public void testPackageTagsList_BuildFromMap() {
         ArrayMap<String, ArraySet<String>> map = new ArrayMap<>();
@@ -107,7 +97,6 @@ public class PackageTagsListTest {
         assertFalse(list.containsAll(bigList));
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_CHANGE_GET_ADAS_ALLOWLIST_FROM_HIDDEN_TO_SYSTEM)
     @Test
     public void testWriteToParcel() {
         PackageTagsList list =
@@ -125,7 +114,6 @@ public class PackageTagsListTest {
         assertEquals(list, newList);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_CHANGE_GET_ADAS_ALLOWLIST_FROM_HIDDEN_TO_SYSTEM)
     @Test
     public void testGetPackages() {
         PackageTagsList list = new PackageTagsList.Builder().build();

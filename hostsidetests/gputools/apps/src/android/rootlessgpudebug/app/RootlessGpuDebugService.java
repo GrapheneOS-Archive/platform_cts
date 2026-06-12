@@ -43,6 +43,8 @@ public class RootlessGpuDebugService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
 
+        // Determine if only testing "rootless" implicit layers or more
+        String testScenario = null;
         // The target API is provided via Intent extras
         String API = null;
 
@@ -56,6 +58,15 @@ public class RootlessGpuDebugService extends Service {
         if (bundle == null) {
             throw new AssertionError("Failed to get Intent extras for " + TAG);
         }
+
+        testScenario = bundle.getString("TEST_SCENARIO");
+        if (testScenario == null) {
+            throw new AssertionError("Test scenario not provided for " + TAG);
+        }
+        boolean testExplicitLayers = testScenario.equals("explicit_too") ||
+                                     testScenario.equals("everything");
+        boolean testOPLs = testScenario.equals("opl_too") ||
+                           testScenario.equals("everything");
 
         API = bundle.getString("API");
 
@@ -74,7 +85,7 @@ public class RootlessGpuDebugService extends Service {
 
         // For each choice, init the target API
         if (API.equals("Vulkan") || API.equals("Both")) {
-            String result = nativeInitVulkan();
+            String result = nativeInitVulkan(testExplicitLayers, testOPLs);
             Log.i(TAG, result);
         }
 
@@ -90,7 +101,6 @@ public class RootlessGpuDebugService extends Service {
         return START_NOT_STICKY;
     }
 
-    private static native String nativeInitVulkan();
+    private static native String nativeInitVulkan(boolean testExplicitLayers, boolean testOPLs);
     private static native String nativeInitGLES();
 }
-

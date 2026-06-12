@@ -22,16 +22,11 @@ import android.app.ApplicationExitInfo;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.DeadObjectException;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import com.android.app.cts.broadcasts.Common;
 import com.android.app.cts.broadcasts.ICommandReceiver;
 import com.android.compatibility.common.util.SystemUtil;
-import com.android.server.am.Flags;
 
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -52,10 +47,6 @@ public class ExcessiveBroadcastsTest extends BaseBroadcastTest {
     /** Constant for querying process exit reasons for any PID. */
     private static final int ANY_PID = 0;
 
-    @Rule
-    public final CheckFlagsRule checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
-    @RequiresFlagsEnabled(Flags.FLAG_LIMIT_PENDING_BROADCASTS_PER_SENDER_UID)
     @Test
     public void testEnqueueExcessiveBroadcasts_senderTerminated() throws Exception {
         clearAppExitInfos(HELPER_PKG1);
@@ -77,11 +68,11 @@ public class ExcessiveBroadcastsTest extends BaseBroadcastTest {
                 cmdReceiver1.sendBroadcast(intent, null /* options */);
             }
 
-            final int maxPendingBroadcastsPerSenderUid =
+            final int maxPendingBroadcastsPerSenderProcess =
                     Integer.parseInt(
-                            getBroadcastConstant(KEY_MAX_PENDING_BROADCASTS_PER_SENDER_UID));
+                            getBroadcastConstant(KEY_MAX_PENDING_BROADCASTS_PER_SENDER_PROCESS));
             // Fill the broadcast queue up to the limit.
-            for (int i = 0; i <= maxPendingBroadcastsPerSenderUid; ++i) {
+            for (int i = 0; i <= maxPendingBroadcastsPerSenderProcess; ++i) {
                 // Once the pending broadcasts hit the limit, it will cause the sender app
                 // (HELPER_PKG1) to be killed, resulting in a DeadObjectException.
                 try {

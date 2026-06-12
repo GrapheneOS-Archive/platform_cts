@@ -41,6 +41,7 @@ android_test {
 
     static_libs: [
         "CtsComputerControlTestAppCommonLib",
+        "CtsMockInputMethodLib",
         "CtsVirtualDeviceCommonLib",
         "NeneInternal",
         "android.companion.virtualdevice.flags-aconfig-java",
@@ -49,6 +50,7 @@ android_test {
         "bedstead-enterprise",
         "com.android.extensions.computercontrol",
         "compatibility-device-util-axt",
+        "cts-input-lib",
         "cts-wm-util",
         "flag-junit",
         "junit",
@@ -60,6 +62,7 @@ android_test {
         ":CtsComputerControlTestApp",
         ":CtsComputerControlTestApp2",
         ":CtsComputerControlTestApp2WithoutLauncher",
+        ":CtsMockInputMethod",
         ":CtsVirtualDeviceSessionApp",
     ],
 }

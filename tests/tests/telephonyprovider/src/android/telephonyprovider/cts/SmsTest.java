@@ -905,6 +905,20 @@ public class SmsTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void insertRestrictedSms_mixedCaseKeys_verifyRestrictedBitIsSet() {
+      ContentValues values = new ContentValues();
+        values.put("restrictED", true);
+        values.put(Telephony.Sms.ADDRESS, TEST_ADDRESS);
+        values.put(Telephony.Sms.BODY, TEST_SMS_BODY);
+        values.put(Telephony.Sms.THREAD_ID, TEST_THREAD_ID_1);
+        Uri inserted = mContentResolver.insert(Telephony.Sms.CONTENT_URI, values);
+
+        mSmsTestHelper.assertSmsColumnEquals(ReadRestriction.RESTRICTED, inserted,
+                String.valueOf(1));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void updateRestrictedSms_toUnrestricted_verifyRestrictionBitIsUnset() {
         Uri inserted = mSmsTestHelper.insertTestSmsWithThread(TEST_ADDRESS, TEST_SMS_BODY,
                 TEST_THREAD_ID_1, /* isRestricted= */ true);
@@ -927,6 +941,20 @@ public class SmsTest {
 
         ContentValues values = new ContentValues();
         values.put(ReadRestriction.RESTRICTED, false);
+        assertThrows(UnsupportedOperationException.class,
+               () -> mContentResolver.update(Telephony.Sms.CONTENT_URI, values, null, null));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
+    public void updateRestrictedSms_toUnrestricted_mixedCaseKeys_throwsException() {
+        mSmsTestHelper.insertTestSmsWithThread(TEST_ADDRESS, TEST_SMS_BODY, TEST_THREAD_ID_1,
+                /* isRestricted= */ true);
+        mSmsTestHelper.insertTestSmsWithThread(TEST_ADDRESS, TEST_SMS_BODY, TEST_THREAD_ID_1,
+                /* isRestricted= */ true);
+
+        ContentValues values = new ContentValues();
+        values.put("RestricteD", false);
         assertThrows(UnsupportedOperationException.class,
                () -> mContentResolver.update(Telephony.Sms.CONTENT_URI, values, null, null));
     }

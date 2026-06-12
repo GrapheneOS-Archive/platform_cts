@@ -16,12 +16,12 @@
 
 package com.android.bedstead.enterprise.annotations;
 
-import static com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence.ENSURE_HAS_USER_RESTRICTION_PRIORITY;
+import static com.android.bedstead.harrier.annotations.meta.AnnotationPriority.ENSURE_HAS_USER_RESTRICTION_PRIORITY;
 import static com.android.bedstead.nene.packages.CommonPackages.FEATURE_DEVICE_ADMIN;
 
 import com.android.bedstead.harrier.UserType;
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence;
 import com.android.bedstead.harrier.annotations.RequireFeature;
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority;
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor;
 
 import java.lang.annotation.ElementType;
@@ -43,6 +43,7 @@ import java.lang.annotation.Target;
 // TODO(264844667): Enforce no use of @EnsureHasNoProfileOwner
 @Target({ElementType.METHOD, ElementType.ANNOTATION_TYPE, ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
+@AnnotationPriority(ENSURE_HAS_USER_RESTRICTION_PRIORITY)
 @Repeatable(EnsureHasUserRestrictionGroup.class)
 // This is only required because the user restrictions are applied by a Device Admin.
 @RequireFeature(FEATURE_DEVICE_ADMIN)
@@ -54,17 +55,4 @@ public @interface EnsureHasUserRestriction {
 
     /** The user the restriction should be set on. */
     UserType onUser() default UserType.INSTRUMENTED_USER;
-
-     /**
-     * Priority sets the order that annotations will be resolved.
-     *
-     * <p>Annotations with a lower priority will be resolved before annotations with a higher
-     * priority.
-     *
-     * <p>If there is an order requirement between annotations, ensure that the priority of the
-     * annotation which must be resolved first is lower than the one which must be resolved later.
-     *
-     * <p>Priority can be set to a {@link AnnotationPriorityRunPrecedence} constant, or to any {@link int}.
-     */
-    int priority() default ENSURE_HAS_USER_RESTRICTION_PRIORITY;
 }

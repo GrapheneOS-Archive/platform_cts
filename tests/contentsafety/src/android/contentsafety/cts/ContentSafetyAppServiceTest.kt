@@ -38,7 +38,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
-@RequireFlagsEnabled(Flags.FLAG_CONTENT_RESTRICTION_API)
+@RequireFlagsEnabled(
+    Flags.FLAG_CONTENT_RESTRICTION_API,
+    android.app.admin.flags.Flags.FLAG_POLICY_STREAMLINING,
+)
 class ContentSafetyAppServiceTest : BaseContentSafetyTest() {
 
     @Before
@@ -50,8 +53,8 @@ class ContentSafetyAppServiceTest : BaseContentSafetyTest() {
     @ApiTest(
         apis =
             [
-                "android.app.contentsafety.ContentSafetyAppService#onBind",
-                "android.app.contentsafety.ContentSafetyAppService#onClassifyContent",
+                "android.service.contentsafety.ContentSafetyAppService#onBind",
+                "android.service.contentsafety.ContentSafetyAppService#onClassifyContent",
             ]
     )
     @EnsureHasDeviceOwner(isPrimary = true, affiliationIds = ["affiliated"])
@@ -83,9 +86,10 @@ class ContentSafetyAppServiceTest : BaseContentSafetyTest() {
                 },
             )
 
-            assertThat(resultLatch.await(5, TimeUnit.SECONDS)).isTrue()
+            assertThat(resultLatch.await(TIMEOUT_SEC, TimeUnit.SECONDS)).isTrue()
             assertThat(classificationResult.get()).isNotNull()
-            assertThat(classificationResult.get().isAllowed).isFalse()
+            assertThat(classificationResult.get().type)
+                .isEqualTo(ContentClassificationResult.TYPE_UNCLASSIFIED)
             assertThat(classificationError.get()).isNull()
 
             assertThat(events.serviceBound()).eventOccurred()

@@ -89,6 +89,13 @@ sealed interface Action : Parcelable {
             return "TextFieldCommit(id=$textFieldId)"
         }
     }
+
+    @Parcelize
+    data class WindowInsetsChanged(val insets: android.graphics.Insets) : Action {
+        override fun toString(): String {
+            return "WindowInsetsChanged(insets=$insets)"
+        }
+    }
 }
 
 @Parcelize

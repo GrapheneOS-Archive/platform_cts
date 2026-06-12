@@ -52,7 +52,6 @@ class BluetoothGattConnectionSettingsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_GATT_CONN_SETTINGS)
     fun validateBuilder() {
         val settings =
             BluetoothGattConnectionSettings.Builder()
@@ -68,7 +67,6 @@ class BluetoothGattConnectionSettingsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_GATT_CONN_SETTINGS)
     fun validateDefaultBuilderValue() {
         val settings = BluetoothGattConnectionSettings.Builder().build()
 

@@ -72,7 +72,6 @@ class MultiUserParameterizedTestGenerator(
                 DynamicParameterizedAnnotation(
                     userType.name,
                     arrayOf(runOnUserAnnotation),
-                    annotation.priority
                 )
             )
         }
@@ -99,8 +98,7 @@ class MultiUserParameterizedTestGenerator(
             replacementAnnotations.add(
                 DynamicParameterizedAnnotation(
                     userPair.from.name + "_to_" + userPair.to.name,
-                    annotations,
-                    annotation.priority
+                    annotations
                 )
             )
         }

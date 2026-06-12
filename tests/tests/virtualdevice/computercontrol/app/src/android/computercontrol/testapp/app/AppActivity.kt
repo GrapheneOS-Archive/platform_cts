@@ -23,8 +23,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Insets
 import android.os.Bundle
 import android.util.Log
+import android.view.WindowInsets
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
@@ -41,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.PlatformImeOptions
 import androidx.compose.ui.text.input.TextFieldValue
 
 class AppActivity : ComponentActivity() {
@@ -74,6 +77,14 @@ class AppActivity : ComponentActivity() {
         registerReceiver(focusReceiver, filter, RECEIVER_EXPORTED)
 
         setContent { AppView(focusRequesters, this::sendInteraction) }
+
+        window.decorView.setOnApplyWindowInsetsListener { view, insets ->
+            val systemBarsInsets = insets.getInsets(WindowInsets.Type.systemBars())
+            if (systemBarsInsets != Insets.NONE) {
+                sendInteraction(Interaction(Action.WindowInsetsChanged(systemBarsInsets)))
+            }
+            view.onApplyWindowInsets(insets)
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -133,7 +144,10 @@ fun AppView(
                     )
                 )
             },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardOptions = KeyboardOptions(
+                imeAction = ImeAction.Done,
+                platformImeOptions = PlatformImeOptions(privateImeOptions = Constants.TEXT_FIELD_1)
+            ),
             keyboardActions = KeyboardActions(
                 onDone = {
                     sendInteractionResult(
@@ -158,7 +172,10 @@ fun AppView(
                     )
                 )
             },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardOptions = KeyboardOptions(
+                imeAction = ImeAction.Done,
+                platformImeOptions = PlatformImeOptions(privateImeOptions = Constants.TEXT_FIELD_2)
+            ),
             keyboardActions = KeyboardActions(
                 onDone = {
                     sendInteractionResult(

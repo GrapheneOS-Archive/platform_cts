@@ -31,8 +31,6 @@ import android.database.MatrixCursor;
 import android.database.MergeCursor;
 import android.database.StaleDataException;
 import android.database.sqlite.SQLiteDatabase;
-import android.platform.test.annotations.DisabledOnRavenwood;
-import android.platform.test.ravenwood.RavenwoodRule;
 
 import androidx.test.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
@@ -75,7 +73,6 @@ public class MergeCursorTest {
     public void setUp() throws Exception {
         mCursors = new Cursor[2];
 
-        if (RavenwoodRule.isOnRavenwood()) return;
         setupDatabase();
     }
 
@@ -87,7 +84,6 @@ public class MergeCursorTest {
             }
         }
 
-        if (RavenwoodRule.isOnRavenwood()) return;
         mDatabase.close();
         mDatabaseFile.delete();
     }
@@ -122,7 +118,6 @@ public class MergeCursorTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = SQLiteDatabase.class)
     public void testCursorSwiching() {
         mDatabase.execSQL("CREATE TABLE " + TABLE5_NAME + " (_id INTEGER PRIMARY KEY,"
                 + TABLE3_COLUMNS + ");");
@@ -151,7 +146,6 @@ public class MergeCursorTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = SQLiteDatabase.class)
     public void testGetValues() {
         byte NUMBER_BLOB_UNIT = 99;
         String[] TEST_STRING = new String[] {"Test String1", "Test String2"};
@@ -250,7 +244,6 @@ public class MergeCursorTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = SQLiteDatabase.class)
     public void testDeactivate() throws IllegalStateException {
         createCursors();
         MergeCursor mergeCursor = new MergeCursor(mCursors);
@@ -313,7 +306,6 @@ public class MergeCursorTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = SQLiteDatabase.class)
     public void testRequery() {
         final String TEST_VALUE1 = Integer.toString(MAX_VALUE + 1);
         final String TEST_VALUE2 = Integer.toString(MAX_VALUE + 2);
@@ -391,33 +383,7 @@ public class MergeCursorTest {
     }
 
     private Cursor getCursor(String tableName, String selection, String[] columnNames) {
-        if (RavenwoodRule.isOnRavenwood()) {
-            if (selection != null) {
-                throw new UnsupportedOperationException();
-            }
-            switch (tableName) {
-                case TABLE1_NAME: {
-                    if (columnNames == null) {
-                        columnNames = new String[]{"_id","number_1"};
-                    }
-                    final MatrixCursor cursor = new MatrixCursor(columnNames, 0);
-                    addValuesIntoCursor(cursor, DEFAULT_TABLE_VALUE_BEGINS, HALF_VALUE);
-                    return cursor;
-                }
-                case TABLE2_NAME: {
-                    if (columnNames == null) {
-                        columnNames = new String[]{"_id","number_1", "number_2"};
-                    }
-                    final MatrixCursor cursor = new MatrixCursor(columnNames, 0);
-                    addValuesIntoCursor(cursor, HALF_VALUE + 1, MAX_VALUE);
-                    return cursor;
-                }
-                default:
-                    throw new UnsupportedOperationException();
-            }
-        } else {
-            return mDatabase.query(tableName, columnNames, selection, null, null, null, "number_1");
-        }
+        return mDatabase.query(tableName, columnNames, selection, null, null, null, "number_1");
     }
 
     private void createCursors() {

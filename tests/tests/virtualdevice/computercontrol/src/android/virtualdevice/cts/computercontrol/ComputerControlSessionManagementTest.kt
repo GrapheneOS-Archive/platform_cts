@@ -23,7 +23,6 @@ import android.content.ComponentName
 import android.content.Intent
 import android.hardware.display.DisplayManager
 import android.platform.test.annotations.RequiresFlagsEnabled
-import android.server.wm.WindowManagerState
 import android.server.wm.WindowManagerStateHelper
 import android.text.TextUtils
 import android.util.Log
@@ -53,7 +52,8 @@ class ComputerControlSessionManagementTest {
     val computerControlRule = ComputerControlRule()
 
     private val context = getInstrumentation().context
-    private val windowManagerStateHelper = WindowManagerStateHelper()
+    private val windowManagerStateHelper: WindowManagerStateHelper
+        get() = computerControlRule.windowManagerStateHelper
     private val testAppInteractions = TestAppInteractionReceiver(context)
 
     @After
@@ -61,35 +61,11 @@ class ComputerControlSessionManagementTest {
         testAppInteractions.close()
     }
 
-    private fun launchTestAppAgent(
-        packageNames: List<String> = listOf(TEST_APP_PACKAGE_NAME, TEST_APP2_PACKAGE_NAME),
-    ): TestAppAgent {
-        return computerControlRule.launchTestAppAgent(
-            packageNames = packageNames,
-        )
-    }
-
-    // Returns the display id of the given component name.
-    fun getDisplayId(componentName: ComponentName): Int {
-        val windowState = windowManagerStateHelper.getWindowState(componentName)
-        // Assert that the activity is launched on some display.
-        assertThat(windowState).isNotNull()
-        return windowState.getDisplayId()
-    }
-
-    fun waitAndAssertActivityResumed(componentName: ComponentName) {
-        windowManagerStateHelper.waitAndAssertActivityState(
-            componentName,
-            WindowManagerState.STATE_RESUMED,
-        )
-        windowManagerStateHelper.waitForAppTransitionIdleOnDisplay(getDisplayId(componentName))
-    }
-
     fun assertActivityResumedOnVirtualDisplay(componentName: ComponentName): Int {
         // Wait and assert that the activity is launched.
-        waitAndAssertActivityResumed(componentName)
+        computerControlRule.waitAndAssertActivityResumed(componentName)
         // The activity is launched on the virtual display, not the default physical display.
-        val displayId = getDisplayId(componentName)
+        val displayId = computerControlRule.getDisplayId(componentName)
         // TODO: expose display id to assert activity is launched on the virtual
         // display.
         assertThat(displayId).isNotEqualTo(Display.DEFAULT_DISPLAY)
@@ -98,7 +74,7 @@ class ComputerControlSessionManagementTest {
 
     @Test
     fun launchApplication_emptyPackageName_throws() {
-        launchTestAppAgent().use { testAppAgent ->
+        computerControlRule.launchTestAppAgent(TEST_APP_PACKAGE_NAMES).use { testAppAgent ->
             assertThrows(IllegalArgumentException::class.java) {
                 testAppAgent.launchApplication("")
             }
@@ -107,7 +83,7 @@ class ComputerControlSessionManagementTest {
 
     @Test
     fun launchApplication_invalidPackageName_throws() {
-        launchTestAppAgent().use { testAppAgent ->
+        computerControlRule.launchTestAppAgent(TEST_APP_PACKAGE_NAMES).use { testAppAgent ->
             assertThrows(IllegalArgumentException::class.java) {
                 testAppAgent.launchApplication("invalid.package.name")
             }
@@ -116,7 +92,7 @@ class ComputerControlSessionManagementTest {
 
     @Test
     fun launchApplication_validPackageName_launchesActivity() {
-        launchTestAppAgent().use { testAppAgent ->
+        computerControlRule.launchTestAppAgent(TEST_APP_PACKAGE_NAMES).use { testAppAgent ->
             testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME)
             testAppInteractions.nextAction<Action.ActivityReady>()
             // The activity is launched on the virtual display.
@@ -126,7 +102,7 @@ class ComputerControlSessionManagementTest {
 
     @Test
     fun launchApplication_emptyComponentName_throws() {
-        launchTestAppAgent().use { testAppAgent ->
+        computerControlRule.launchTestAppAgent(TEST_APP_PACKAGE_NAMES).use { testAppAgent ->
             assertThrows(IllegalArgumentException::class.java) {
                 testAppAgent.launchApplication("", "")
             }
@@ -135,7 +111,7 @@ class ComputerControlSessionManagementTest {
 
     @Test
     fun launchApplication_invalidComponentName_throws() {
-        launchTestAppAgent().use { testAppAgent ->
+        computerControlRule.launchTestAppAgent(TEST_APP_PACKAGE_NAMES).use { testAppAgent ->
             // Invalid package name.
             assertThrows(IllegalArgumentException::class.java) {
                 testAppAgent.launchApplication("invalid.package.name", "invalid.class.name")
@@ -149,7 +125,7 @@ class ComputerControlSessionManagementTest {
 
     @Test
     fun launchApplication_validComponentName_launchesActivity() {
-        launchTestAppAgent().use { testAppAgent ->
+        computerControlRule.launchTestAppAgent(TEST_APP_PACKAGE_NAMES).use { testAppAgent ->
             testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME, TEST_APP_CLASS_NAME)
             testAppInteractions.nextAction<Action.ActivityReady>()
             // The activity is launched on the virtual display.
@@ -160,7 +136,7 @@ class ComputerControlSessionManagementTest {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_FIX_COMPUTER_CONTROL_START_ACTIVITY_IDENTITY)
     fun launchApplication_validIntent_launchesActivity() {
-        launchTestAppAgent().use { testAppAgent ->
+        computerControlRule.launchTestAppAgent(TEST_APP_PACKAGE_NAMES).use { testAppAgent ->
             val intent = Intent(Intent.ACTION_MAIN)
                 .addCategory(Intent.CATEGORY_LAUNCHER)
                 .setClassName(TEST_APP_PACKAGE_NAME, TEST_APP_CLASS_NAME)
@@ -173,7 +149,7 @@ class ComputerControlSessionManagementTest {
 
     @Test
     fun launchApplication_multipleLaunchSameApplication_launchesActivityOnSameDisplay() {
-        launchTestAppAgent().use { testAppAgent ->
+        computerControlRule.launchTestAppAgent(TEST_APP_PACKAGE_NAMES).use { testAppAgent ->
             // Launch the test app for the first time.
             testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME)
             val displayId1 = assertActivityResumedOnVirtualDisplay(TEST_APP_COMPONENT_NAME)
@@ -188,22 +164,22 @@ class ComputerControlSessionManagementTest {
 
     @Test
     fun launchApplication_multipleApplications_launchesMultipleActivities() {
-        launchTestAppAgent().use { testAppAgent ->
+        computerControlRule.launchTestAppAgent(TEST_APP_PACKAGE_NAMES).use { testAppAgent ->
             // Launch the test app for the first time.
             testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME)
-            waitAndAssertActivityResumed(TEST_APP_COMPONENT_NAME)
+            computerControlRule.waitAndAssertActivityResumed(TEST_APP_COMPONENT_NAME)
 
             // Launch the test app2 for the first time.
             testAppAgent.launchApplication(TEST_APP2_PACKAGE_NAME)
-            waitAndAssertActivityResumed(TEST_APP2_COMPONENT_NAME)
+            computerControlRule.waitAndAssertActivityResumed(TEST_APP2_COMPONENT_NAME)
 
             // Launch the test app for the second time.
             testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME, TEST_APP_CLASS_NAME)
-            waitAndAssertActivityResumed(TEST_APP_COMPONENT_NAME)
+            computerControlRule.waitAndAssertActivityResumed(TEST_APP_COMPONENT_NAME)
 
             // Launch the test app2 for the second time.
             testAppAgent.launchApplication(TEST_APP2_PACKAGE_NAME, TEST_APP2_CLASS_NAME)
-            waitAndAssertActivityResumed(TEST_APP2_COMPONENT_NAME)
+            computerControlRule.waitAndAssertActivityResumed(TEST_APP2_COMPONENT_NAME)
         }
     }
 
@@ -271,18 +247,17 @@ class ComputerControlSessionManagementTest {
 
     @Test
     fun sessionCreation_invokesOnActiveLifeCycleCallback() {
-        launchTestAppAgent().use { testAppAgent ->
+        computerControlRule.launchTestAppAgent(TEST_APP_PACKAGE_NAMES).use { testAppAgent ->
             testAppAgent.awaitActive()
         }
     }
 
     @Test
     fun secureContentVisible_invokesOnBlockedLifeCycleCallback() {
-        launchTestAppAgent().use { testAppAgent ->
-            // Tap to launch the secure content activity.
-            testAppAgent.launchApplication(TEST_APP2_PACKAGE_NAME)
-            waitAndAssertActivityResumed(TEST_APP2_COMPONENT_NAME)
-
+        computerControlRule.launchApp(
+            TEST_APP_PACKAGE_NAMES,
+            Intent().setComponent(TEST_APP2_COMPONENT_NAME)
+        ).use { testAppAgent ->
             testAppAgent.assertInvokeOnBlocked { testAppAgent.tap(0, 0) }
             assertThat(testAppAgent.blockReason)
                 .isEqualTo(ComputerControlSession.BLOCK_REASON_SECURE_CONTENT)
@@ -299,10 +274,10 @@ class ComputerControlSessionManagementTest {
 
     @Test
     fun disallowedActivityLaunch_invokesOnBlockedLifeCycleCallback() {
-        launchTestAppAgent(listOf(TEST_APP2_PACKAGE_NAME)).use { testAppAgent ->
-            testAppAgent.launchApplication(TEST_APP2_PACKAGE_NAME)
-            waitAndAssertActivityResumed(TEST_APP2_COMPONENT_NAME)
-
+        computerControlRule.launchApp(
+            listOf(TEST_APP2_PACKAGE_NAME),
+            Intent().setComponent(TEST_APP2_COMPONENT_NAME)
+        ).use { testAppAgent ->
             // Long press to launch the test app which is not allowlisted.
             testAppAgent.assertInvokeOnBlocked {
                 val exception =
@@ -328,10 +303,10 @@ class ComputerControlSessionManagementTest {
 
     @Test
     fun callerInitiatedSessionClose_invokesOnClosedLifeCycleCallback() {
-        launchTestAppAgent().use { testAppAgent ->
-            testAppAgent.launchApplication(TEST_APP2_PACKAGE_NAME)
-            waitAndAssertActivityResumed(TEST_APP2_COMPONENT_NAME)
-
+        computerControlRule.launchApp(
+            TEST_APP_PACKAGE_NAMES,
+            Intent().setComponent(TEST_APP2_COMPONENT_NAME)
+        ).use { testAppAgent ->
             testAppAgent.assertInvokeOnClosed { testAppAgent.close() }
             assertThat(testAppAgent.closeReason)
                 .isEqualTo(ComputerControlSession.CLOSE_REASON_CALLER_INITIATED)
@@ -340,10 +315,10 @@ class ComputerControlSessionManagementTest {
 
     @Test
     fun handover_invokesOnClosedLifeCycleCallback() {
-        launchTestAppAgent().use { testAppAgent ->
-            testAppAgent.launchApplication(TEST_APP2_PACKAGE_NAME)
-            waitAndAssertActivityResumed(TEST_APP2_COMPONENT_NAME)
-
+        computerControlRule.launchApp(
+            TEST_APP_PACKAGE_NAMES,
+            Intent().setComponent(TEST_APP2_COMPONENT_NAME)
+        ).use { testAppAgent ->
             testAppAgent.assertInvokeOnClosed { testAppAgent.handOverApplications() }
             assertThat(testAppAgent.closeReason)
                 .isEqualTo(ComputerControlSession.CLOSE_REASON_CALLER_INITIATED)
@@ -355,8 +330,10 @@ class ComputerControlSessionManagementTest {
     fun handOver_succeeds() {
         assumeReferenceDisplayInPortrait()
 
-        launchTestAppAgent().use { testAppAgent ->
-            testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME)
+        computerControlRule.launchApp(
+            TEST_APP_PACKAGE_NAMES,
+            Intent().setComponent(TEST_APP_COMPONENT_NAME)
+        ).use { testAppAgent ->
             testAppInteractions.nextAction<Action.ActivityReady>()
 
             // Launch the test app on the virtual display.
@@ -365,8 +342,8 @@ class ComputerControlSessionManagementTest {
             testAppAgent.assertInvokeOnClosed { testAppAgent.handOverApplications() }
             // Assert the application moved from the virtual display to the default physical
             // display.
-            waitAndAssertActivityResumed(TEST_APP_COMPONENT_NAME)
-            val displayId = getDisplayId(TEST_APP_COMPONENT_NAME)
+            computerControlRule.waitAndAssertActivityResumed(TEST_APP_COMPONENT_NAME)
+            val displayId = computerControlRule.getDisplayId(TEST_APP_COMPONENT_NAME)
             assertThat(displayId).isNotEqualTo(virtualDisplayId)
             assertThat(displayId).isEqualTo(Display.DEFAULT_DISPLAY)
 
@@ -377,17 +354,20 @@ class ComputerControlSessionManagementTest {
 
         // Request a new session and re-launch the test app. The activity should
         // be launched on the virtual display again.
-        launchTestAppAgent().use { testAppAgent ->
-            testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME)
+        computerControlRule.launchApp(
+            TEST_APP_PACKAGE_NAMES,
+            Intent().setComponent(TEST_APP_COMPONENT_NAME)
+        ).use { testAppAgent ->
             assertActivityResumedOnVirtualDisplay(TEST_APP_COMPONENT_NAME)
         }
     }
 
     @Test
     fun sessionClose_calledMultipleTimes_invokesOnClosedCallbackOnce() {
-        launchTestAppAgent().use { testAppAgent ->
-            testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME)
-            waitAndAssertActivityResumed(TEST_APP_COMPONENT_NAME)
+        computerControlRule.launchApp(
+            TEST_APP_PACKAGE_NAMES,
+            Intent().setComponent(TEST_APP_COMPONENT_NAME)
+        ).use { testAppAgent ->
             testAppAgent.assertInvokeOnClosed { testAppAgent.close() }
             windowManagerStateHelper.waitAndAssertActivityRemoved(TEST_APP_COMPONENT_NAME)
             Log.d(TAG, "Closed testAppAgent")
@@ -402,7 +382,10 @@ class ComputerControlSessionManagementTest {
 
     @Test
     fun sessionClose_removesActivityFromDisplay() {
-        launchTestAppAgent().use { testAppAgent ->
+        computerControlRule.launchApp(
+            TEST_APP_PACKAGE_NAMES,
+            Intent().setComponent(TEST_APP_COMPONENT_NAME)
+        ).use { testAppAgent ->
             testAppAgent.assertInvokeOnClosed { testAppAgent.close() }
             windowManagerStateHelper.waitAndAssertActivityRemoved(TEST_APP_COMPONENT_NAME)
         }
@@ -410,11 +393,11 @@ class ComputerControlSessionManagementTest {
 
     @Test
     fun interaction_afterSessionClose_doesNothing() {
-        launchTestAppAgent().use { testAppAgent ->
-            testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME)
+        computerControlRule.launchApp(
+            TEST_APP_PACKAGE_NAMES,
+            Intent().setComponent(TEST_APP_COMPONENT_NAME)
+        ).use { testAppAgent ->
             testAppInteractions.nextAction<Action.ActivityReady>()
-            // Assert that launch the test app on the virtual display.
-            waitAndAssertActivityResumed(TEST_APP_COMPONENT_NAME)
             testAppAgent.assertInvokeOnClosed { testAppAgent.close() }
             // Assert that the activity is removed.
             windowManagerStateHelper.waitAndAssertActivityRemoved(TEST_APP_COMPONENT_NAME)
@@ -429,19 +412,21 @@ class ComputerControlSessionManagementTest {
     @Test
     fun multipleLaunchAndCloseSession_succeeds() {
         // Launch the test app, tap on the screen and close the session.
-        launchTestAppAgent().use { testAppAgent ->
-            testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME)
+        computerControlRule.launchApp(
+            TEST_APP_PACKAGE_NAMES,
+            Intent().setComponent(TEST_APP_COMPONENT_NAME)
+        ).use { testAppAgent ->
             testAppInteractions.nextAction<Action.ActivityReady>()
-            waitAndAssertActivityResumed(TEST_APP_COMPONENT_NAME)
             testAppAgent.tap(0, 0)
             testAppInteractions.nextAction<Action.Tap>()
             testAppAgent.close()
         }
         // Launch the test app, tap on the screen and close the session again.
-        launchTestAppAgent().use { testAppAgent ->
-            testAppAgent.launchApplication(TEST_APP_PACKAGE_NAME)
+        computerControlRule.launchApp(
+            TEST_APP_PACKAGE_NAMES,
+            Intent().setComponent(TEST_APP_COMPONENT_NAME)
+        ).use { testAppAgent ->
             testAppInteractions.nextAction<Action.ActivityReady>()
-            waitAndAssertActivityResumed(TEST_APP_COMPONENT_NAME)
             testAppAgent.tap(0, 0)
             testAppInteractions.nextAction<Action.Tap>()
             testAppAgent.close()
@@ -450,7 +435,7 @@ class ComputerControlSessionManagementTest {
 
     @Test
     fun notifyBlocked_invokesOnBlockedCallback() {
-        launchTestAppAgent().use { testAppAgent ->
+        computerControlRule.launchTestAppAgent(TEST_APP_PACKAGE_NAMES).use { testAppAgent ->
             testAppAgent.assertInvokeOnBlocked {
                 testAppAgent.notifyBlocked()
             }
@@ -462,7 +447,7 @@ class ComputerControlSessionManagementTest {
 
     @Test
     fun notifySuspend_invokesOnBlockedCallback() {
-        launchTestAppAgent().use { testAppAgent ->
+        computerControlRule.launchTestAppAgent(TEST_APP_PACKAGE_NAMES).use { testAppAgent ->
             testAppAgent.assertInvokeOnBlocked {
                 testAppAgent.notifySuspend()
             }
@@ -483,7 +468,7 @@ class ComputerControlSessionManagementTest {
     }
 
     private fun verifyResumeSucceeds(transitionToBlocked: (TestAppAgent) -> Unit) {
-        launchTestAppAgent().use { testAppAgent ->
+        computerControlRule.launchTestAppAgent(TEST_APP_PACKAGE_NAMES).use { testAppAgent ->
             testAppAgent.assertInvokeOnBlocked {
                 transitionToBlocked(testAppAgent)
             }
@@ -498,10 +483,10 @@ class ComputerControlSessionManagementTest {
 
     @Test
     fun resume_fromSecureContentBlock_fails() {
-        launchTestAppAgent().use { testAppAgent ->
-            testAppAgent.launchApplication(TEST_APP2_PACKAGE_NAME)
-            waitAndAssertActivityResumed(TEST_APP2_COMPONENT_NAME)
-
+        computerControlRule.launchApp(
+            TEST_APP_PACKAGE_NAMES,
+            Intent().setComponent(TEST_APP2_COMPONENT_NAME)
+        ).use { testAppAgent ->
             testAppAgent.assertInvokeOnBlocked { testAppAgent.tap(0, 0) }
             assertThat(testAppAgent.blockReason)
                 .isEqualTo(ComputerControlSession.BLOCK_REASON_SECURE_CONTENT)
@@ -553,5 +538,6 @@ class ComputerControlSessionManagementTest {
             ComponentName(TEST_APP_PACKAGE_NAME, TEST_APP_CLASS_NAME)
         private val TEST_APP2_COMPONENT_NAME =
             ComponentName(TEST_APP2_PACKAGE_NAME, TEST_APP2_CLASS_NAME)
+        private val TEST_APP_PACKAGE_NAMES = listOf(TEST_APP_PACKAGE_NAME, TEST_APP2_PACKAGE_NAME)
     }
 }

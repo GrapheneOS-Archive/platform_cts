@@ -4425,7 +4425,10 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({
+        android.security.Flags.FLAG_APP_LOCK_APIS,
+        android.security.Flags.FLAG_APP_LOCK_CORE
+    })
     @RequiresAppLockSupported
     @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
     public void testGetEnableAppLockIntentForPackage_withoutPermission_throwsSecurityException()
@@ -4443,16 +4446,19 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
         }
     }
 
-   // TODO(b/483637043): Implement
-   // testGetEnableAppLockIntentForPackage_managedProfile_returnsNull().
+    // TODO(b/483637043): Implement
+    // testGetEnableAppLockIntentForPackage_managedProfile_returnsNull().
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({
+        android.security.Flags.FLAG_APP_LOCK_APIS,
+        android.security.Flags.FLAG_APP_LOCK_CORE
+    })
     @RequiresAppLockSupported
     @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
-    public void testGetEnableAppLockIntentForPackage_withPermission_returnsIntent() throws
-            Exception {
+    public void testGetEnableAppLockIntentForPackage_withPermission_returnsIntent()
+            throws Exception {
         try (AutoCloseable homeRole = setHomeRoleHolderScoped(mContext)) {
             assertThat(hasLockAppsPermission(mContext)).isTrue();
 
@@ -4463,7 +4469,10 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({
+        android.security.Flags.FLAG_APP_LOCK_APIS,
+        android.security.Flags.FLAG_APP_LOCK_CORE
+    })
     @RequiresAppLockSupported
     @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
     public void testGetEnableAppLockIntentForPackage_withPermission_returnsPendingIntent()
@@ -4485,11 +4494,14 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({
+        android.security.Flags.FLAG_APP_LOCK_APIS,
+        android.security.Flags.FLAG_APP_LOCK_CORE
+    })
     @RequiresAppLockSupported
     @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
-    public void testGetEnableAppLockIntentForPackage_nonExistentPackage_returnsNull() throws
-                Exception {
+    public void testGetEnableAppLockIntentForPackage_nonExistentPackage_returnsNull()
+            throws Exception {
         try (AutoCloseable homeRole = setHomeRoleHolderScoped(mContext)) {
             assertThat(hasLockAppsPermission(mContext)).isTrue();
 
@@ -4500,11 +4512,14 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({
+        android.security.Flags.FLAG_APP_LOCK_APIS,
+        android.security.Flags.FLAG_APP_LOCK_CORE
+    })
     @RequiresAppLockSupported
     @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
-    public void testGetEnableAppLockIntentForPackage_packageWithoutMainActivity_returnsNull() throws
-                Exception {
+    public void testGetEnableAppLockIntentForPackage_packageWithoutMainActivity_returnsNull()
+            throws Exception {
         try (AutoCloseable withEmptyTestAppInstalled =
                 installPackageScoped(EMPTY_TEST_APP_APK, EMPTY_TEST_APP_PACKAGE_NAME)) {
             try (AutoCloseable homeRole = setHomeRoleHolderScoped(mContext)) {
@@ -4518,11 +4533,14 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({
+        android.security.Flags.FLAG_APP_LOCK_APIS,
+        android.security.Flags.FLAG_APP_LOCK_CORE
+    })
     @RequiresAppLockSupported
     @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
-    public void testGetEnableAppLockIntentForPackage_validSampleApp_returnsIntent() throws
-                Exception {
+    public void testGetEnableAppLockIntentForPackage_validSampleApp_returnsIntent()
+            throws Exception {
         try (AutoCloseable withSampleAppInstalled =
                 installPackageScoped(APP_LOCK_SUPPORTED_APK, APP_LOCK_SUPPORTED_PACKAGE_NAME)) {
             try (AutoCloseable homeRole = setHomeRoleHolderScoped(mContext)) {
@@ -4536,11 +4554,14 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({
+        android.security.Flags.FLAG_APP_LOCK_APIS,
+        android.security.Flags.FLAG_APP_LOCK_CORE
+    })
     @RequiresAppLockSupported
     @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
-    public void testGetEnableAppLockIntentForPackage_invalidEnabledState_returnsNull() throws
-                Exception {
+    public void testGetEnableAppLockIntentForPackage_invalidEnabledState_returnsNull()
+            throws Exception {
         try (AutoCloseable installedApp =
                 installPackageScoped(APP_LOCK_SUPPORTED_APK, APP_LOCK_SUPPORTED_PACKAGE_NAME)) {
             try (AutoCloseable homeRole = setHomeRoleHolderScoped(mContext)) {
@@ -4557,11 +4578,13 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({
+        android.security.Flags.FLAG_APP_LOCK_APIS,
+        android.security.Flags.FLAG_APP_LOCK_CORE
+    })
     @RequiresAppLockSupported
     @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
-    public void testGetEnableAppLockIntentForPackage_exemptPackage_returnsNull() throws
-            Exception {
+    public void testGetEnableAppLockIntentForPackage_exemptPackage_returnsNull() throws Exception {
         final ResolveInfo resolveInfo = mPackageManager.resolveActivity(
                 new Intent(Settings.ACTION_SETTINGS), PackageManager.ResolveInfoFlags.of(0));
         assertThat(resolveInfo).isNotNull();
@@ -4579,11 +4602,13 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({
+        android.security.Flags.FLAG_APP_LOCK_APIS,
+        android.security.Flags.FLAG_APP_LOCK_CORE
+    })
     @RequiresAppLockSupported
     @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
-    public void testGetEnableAppLockIntentForPackage_supervisedUser_returnsNull() throws
-            Exception {
+    public void testGetEnableAppLockIntentForPackage_supervisedUser_returnsNull() throws Exception {
         try (AutoCloseable roleContext = setHomeRoleHolderScoped(mContext)) {
             try (ScopedSupervisedUser supervisedUser = createSupervisedUserScoped(mContext)) {
                 try (AutoCloseable targetApp = installPackageScoped(
@@ -4598,11 +4623,13 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({
+        android.security.Flags.FLAG_APP_LOCK_APIS,
+        android.security.Flags.FLAG_APP_LOCK_CORE
+    })
     @RequiresAppLockSupported
     @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
-    public void testGetEnableAppLockIntentForPackage_validIntent_IsImmutable() throws
-            Exception {
+    public void testGetEnableAppLockIntentForPackage_validIntent_IsImmutable() throws Exception {
         try (AutoCloseable homeRole = setHomeRoleHolderScoped(mContext)) {
             final PendingIntent pendingIntent = mPackageManager.getEnableAppLockIntentForPackage(
                     mContext.getPackageName(), /* enabled= */ true);
@@ -4614,11 +4641,14 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({
+        android.security.Flags.FLAG_APP_LOCK_APIS,
+        android.security.Flags.FLAG_APP_LOCK_CORE
+    })
     @RequiresAppLockSupported
     @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
-    public void testGetEnableAppLockIntentForPackage_validIntent_resolvesToSystemComponent() throws
-            Exception {
+    public void testGetEnableAppLockIntentForPackage_validIntent_resolvesToSystemComponent()
+            throws Exception {
         try (AutoCloseable homeRole = setHomeRoleHolderScoped(mContext)) {
             final PendingIntent pendingIntent = mPackageManager.getEnableAppLockIntentForPackage(
                     mContext.getPackageName(), /* enabled= */ true);
@@ -4633,7 +4663,10 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({
+        android.security.Flags.FLAG_APP_LOCK_APIS,
+        android.security.Flags.FLAG_APP_LOCK_CORE
+    })
     @RequiresAppLockSupported
     @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
     public void testGetEnableAppLockIntentForPackage_validIntent_verifyPackageAndEnabledExtras()
@@ -4653,11 +4686,14 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({
+        android.security.Flags.FLAG_APP_LOCK_APIS,
+        android.security.Flags.FLAG_APP_LOCK_CORE
+    })
     @RequiresAppLockSupported
     @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
-    public void testGetEnableAppLockIntentForPackage_lskfNotSet_showsLskfSetupUi() throws
-            Exception {
+    public void testGetEnableAppLockIntentForPackage_lskfNotSet_showsLskfSetupUi()
+            throws Exception {
         try (AutoCloseable homeRole = setHomeRoleHolderScoped(mContext)) {
             try (AutoCloseable noLock = clearLskfScoped()) {
                 final PendingIntent pendingIntent = mPackageManager
@@ -4675,11 +4711,14 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({
+        android.security.Flags.FLAG_APP_LOCK_APIS,
+        android.security.Flags.FLAG_APP_LOCK_CORE
+    })
     @RequiresAppLockSupported
     @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
-    public void testGetEnableAppLockIntentForPackage_lskfSet_showsUserEducationUi() throws
-            Exception {
+    public void testGetEnableAppLockIntentForPackage_lskfSet_showsUserEducationUi()
+            throws Exception {
         try (AutoCloseable homeRole = setHomeRoleHolderScoped(mContext)) {
             try (AutoCloseable lock = setLskfScoped()) {
                 final PendingIntent pendingIntent = mPackageManager
@@ -4697,7 +4736,10 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({
+        android.security.Flags.FLAG_APP_LOCK_APIS,
+        android.security.Flags.FLAG_APP_LOCK_CORE
+    })
     @RequiresAppLockSupported
     @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
     public void testGetEnableAppLockIntentForPackage_userEducation_verifyTargetPackageDisplayed()
@@ -4721,7 +4763,10 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({
+        android.security.Flags.FLAG_APP_LOCK_APIS,
+        android.security.Flags.FLAG_APP_LOCK_CORE
+    })
     @RequiresAppLockSupported
     @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
     public void testGetEnableAppLockIntentForPackage_multipleApps_showsCorrectContextForEach()
@@ -4758,7 +4803,10 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({
+        android.security.Flags.FLAG_APP_LOCK_APIS,
+        android.security.Flags.FLAG_APP_LOCK_CORE
+    })
     @RequiresAppLockSupported
     @ApiTest(apis = {"android.content.pm.PackageManager#getEnableAppLockIntentForPackage"})
     public void testGetEnableAppLockIntentForPackage_appUninstalled_intentBecomesInvalid()

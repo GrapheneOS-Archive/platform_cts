@@ -16,6 +16,8 @@
 
 package android.devicepolicy.cts;
 
+import static com.android.bedstead.permissions.CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -43,7 +45,6 @@ import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.devicepolicy.DeviceOwner;
 import com.android.bedstead.nene.devicepolicy.ProfileOwner;
 import com.android.bedstead.nene.users.UserReference;
-import com.android.bedstead.permissions.CommonPermissions;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.bedstead.testapp.TestApp;
 import com.android.bedstead.testapp.TestAppProvider;
@@ -113,8 +114,7 @@ public final class DisabledManagementRetailDemoModeTest {
 
     @Postsubmit(reason = "new test")
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_DEVICE_ADMIN)
-    @RequiresFlagsEnabled(Flags.FLAG_REMOVE_DEVICE_ADMIN_FEATURE_CHECKS)
-    @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
+    @EnsureHasPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @Test
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#checkProvisioningPrecondition")
     public void testCheckProvisioningPreCondition_success() throws Exception {
@@ -156,11 +156,8 @@ public final class DisabledManagementRetailDemoModeTest {
 
     @Postsubmit(reason = "new test")
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_DEVICE_ADMIN)
-    @EnsureHasPermission({CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS, MANAGE_DEVICE_ADMINS})
-    @RequiresFlagsEnabled({
-        Flags.FLAG_REMOVE_DEVICE_ADMIN_FEATURE_CHECKS,
-        Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO
-    })
+    @EnsureHasPermission({MANAGE_PROFILE_AND_DEVICE_OWNERS, MANAGE_DEVICE_ADMINS})
+    @RequiresFlagsEnabled(Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO)
     @Test
     @ApiTest(
             apis = {
@@ -200,11 +197,8 @@ public final class DisabledManagementRetailDemoModeTest {
     @Postsubmit(reason = "new test")
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_DEVICE_ADMIN)
     @EnsureHasNoProfileOwner
-    @EnsureHasPermission({CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS, MANAGE_DEVICE_ADMINS})
-    @RequiresFlagsEnabled({
-        Flags.FLAG_REMOVE_DEVICE_ADMIN_FEATURE_CHECKS,
-        Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO
-    })
+    @EnsureHasPermission({MANAGE_PROFILE_AND_DEVICE_OWNERS, MANAGE_DEVICE_ADMINS})
+    @RequiresFlagsEnabled(Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO)
     @Test
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setProfileOwner")
     public void testSetProfileOwner_success() throws Exception {
@@ -231,15 +225,12 @@ public final class DisabledManagementRetailDemoModeTest {
     @EnsureHasNoDeviceOwner
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_DEVICE_ADMIN)
     @EnsureHasPermission({
-        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+        MANAGE_PROFILE_AND_DEVICE_OWNERS,
         MANAGE_DEVICE_ADMINS,
         INTERACT_ACROSS_USERS,
         QUERY_USERS
     })
-    @RequiresFlagsEnabled({
-        Flags.FLAG_REMOVE_DEVICE_ADMIN_FEATURE_CHECKS,
-        Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO
-    })
+    @RequiresFlagsEnabled(Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO)
     @Test
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setDeviceOwner")
     public void testSetDeviceOwner_success() throws Exception {
@@ -264,11 +255,8 @@ public final class DisabledManagementRetailDemoModeTest {
 
     @Postsubmit(reason = "new test")
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_DEVICE_ADMIN)
-    @EnsureHasPermission({CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS, MANAGE_DEVICE_ADMINS})
-    @RequiresFlagsEnabled({
-        Flags.FLAG_REMOVE_DEVICE_ADMIN_FEATURE_CHECKS,
-        Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO
-    })
+    @EnsureHasPermission({MANAGE_PROFILE_AND_DEVICE_OWNERS, MANAGE_DEVICE_ADMINS})
+    @RequiresFlagsEnabled(Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO)
     @Test
     @ApiTest(
             apis = {
@@ -300,15 +288,12 @@ public final class DisabledManagementRetailDemoModeTest {
     @EnsureHasNoDeviceOwner
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_DEVICE_ADMIN)
     @EnsureHasPermission({
-        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+        MANAGE_PROFILE_AND_DEVICE_OWNERS,
         MANAGE_DEVICE_ADMINS,
         INTERACT_ACROSS_USERS,
         QUERY_USERS
     })
-    @RequiresFlagsEnabled({
-        Flags.FLAG_REMOVE_DEVICE_ADMIN_FEATURE_CHECKS,
-        Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO
-    })
+    @RequiresFlagsEnabled(Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO)
     @Test
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getDeviceOwnerUserId")
     public void testGetDeviceOwnerUserId_success() throws Exception {
@@ -336,15 +321,12 @@ public final class DisabledManagementRetailDemoModeTest {
     @EnsureHasNoDeviceOwner
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_DEVICE_ADMIN)
     @EnsureHasPermission({
-        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+        MANAGE_PROFILE_AND_DEVICE_OWNERS,
         MANAGE_DEVICE_ADMINS,
         INTERACT_ACROSS_USERS,
         QUERY_USERS
     })
-    @RequiresFlagsEnabled({
-        Flags.FLAG_REMOVE_DEVICE_ADMIN_FEATURE_CHECKS,
-        Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO
-    })
+    @RequiresFlagsEnabled(Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO)
     @Test
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getDeviceOwnerComponentOnCallingUser")
     public void testGetDeviceOwnerComponentOnUser_success() throws Exception {
@@ -371,15 +353,12 @@ public final class DisabledManagementRetailDemoModeTest {
     @EnsureHasNoDeviceOwner
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_DEVICE_ADMIN)
     @EnsureHasPermission({
-        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+        MANAGE_PROFILE_AND_DEVICE_OWNERS,
         MANAGE_DEVICE_ADMINS,
         INTERACT_ACROSS_USERS,
         QUERY_USERS
     })
-    @RequiresFlagsEnabled({
-        Flags.FLAG_REMOVE_DEVICE_ADMIN_FEATURE_CHECKS,
-        Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO
-    })
+    @RequiresFlagsEnabled(Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO)
     @Test
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getUserProvisioningState")
     public void testGetUserProvisioningState_success() throws Exception {
@@ -412,15 +391,12 @@ public final class DisabledManagementRetailDemoModeTest {
     @EnsureHasNoDeviceOwner
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_DEVICE_ADMIN)
     @EnsureHasPermission({
-        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+        MANAGE_PROFILE_AND_DEVICE_OWNERS,
         MANAGE_DEVICE_ADMINS,
         INTERACT_ACROSS_USERS,
         QUERY_USERS
     })
-    @RequiresFlagsEnabled({
-        Flags.FLAG_REMOVE_DEVICE_ADMIN_FEATURE_CHECKS,
-        Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO
-    })
+    @RequiresFlagsEnabled(Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO)
     @Test
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setUserProvisioningState")
     public void testSetUserProvisioningState_success() throws Exception {
@@ -441,6 +417,42 @@ public final class DisabledManagementRetailDemoModeTest {
             sDevicePolicyManager.setUserProvisioningState(
                     DevicePolicyManager.STATE_USER_SETUP_FINALIZED, UserHandle.USER_SYSTEM);
             assertProvisioningState(DevicePolicyManager.STATE_USER_SETUP_FINALIZED);
+        } finally {
+            // Remove the device owner from retail demo package.
+            DeviceOwner deviceOwner = TestApis.devicePolicy().getDeviceOwner();
+            if (deviceOwner != null) {
+                deviceOwner.remove();
+            }
+        }
+    }
+
+    @Postsubmit(reason = "new test")
+    @EnsureHasNoDeviceOwner
+    @RequireDoesNotHaveFeature(PackageManager.FEATURE_DEVICE_ADMIN)
+    @EnsureHasPermission({
+        MANAGE_PROFILE_AND_DEVICE_OWNERS,
+        MANAGE_DEVICE_ADMINS,
+        INTERACT_ACROSS_USERS,
+        QUERY_USERS
+    })
+    @RequiresFlagsEnabled(Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO)
+    @Test
+    @ApiTest(apis = "android.app.admin.DevicePolicyManager#isAffiliatedUser")
+    public void testIsAffiliatedUser_success() throws Exception {
+        assertFalse(
+                "User should not be affiliated without a Device Owner",
+                sDevicePolicyManager.isAffiliatedUser(UserHandle.getCallingUserId()));
+        try {
+            // Set the Retail demo app component as the DeviceOwner.
+            setOwner(OwnerType.DEVICE);
+
+            assertTrue(
+                    "Device Owner should not be a null",
+                    TestApis.devicePolicy().getDeviceOwner() != null);
+
+            assertTrue(
+                    "User should be affiliated when they have a Device Owner",
+                    sDevicePolicyManager.isAffiliatedUser(UserHandle.getCallingUserId()));
         } finally {
             // Remove the device owner from retail demo package.
             DeviceOwner deviceOwner = TestApis.devicePolicy().getDeviceOwner();

@@ -17,9 +17,9 @@ package com.android.bedstead.enterprise.annotations
 
 import com.android.bedstead.harrier.UserType
 import com.android.bedstead.harrier.UserType.INSTRUMENTED_USER
-import com.android.bedstead.harrier.annotations.AnnotationPriorityRunPrecedence
 import com.android.bedstead.harrier.annotations.RequireFeature
 import com.android.bedstead.harrier.annotations.RequireNotInstantApp
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor
 import com.android.bedstead.nene.packages.CommonPackages
 import com.android.queryable.annotations.Query
@@ -73,7 +73,7 @@ annotation class EnsureHasDeviceAdmin(
          */
         val weight: Int = ENSURE_HAS_DEVICE_ADMIN_WEIGHT) {
     companion object {
-        const val ENSURE_HAS_DEVICE_ADMIN_WEIGHT = AnnotationPriorityRunPrecedence.MIDDLE
+        const val ENSURE_HAS_DEVICE_ADMIN_WEIGHT = AnnotationPriority.MIDDLE
         const val DEFAULT_KEY = "remoteDeviceAdmin"
     }
 }

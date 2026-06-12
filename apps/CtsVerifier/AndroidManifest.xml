@@ -3734,6 +3734,21 @@
                     android.app.admin.DevicePolicyManager#setKeyPairCertificate" />
         </activity>
 
+        <activity android:name=".security.SimLockTestActivity"
+                  android:exported="true"
+                  android:label="@string/sim_lock_test">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.cts.intent.category.MANUAL_TEST" />
+            </intent-filter>
+            <meta-data android:name="test_category" android:value="@string/test_category_security" />
+            <meta-data android:name="test_required_features" android:value="android.hardware.telephony" />
+            <meta-data android:name="display_mode"
+                       android:value="single_display_mode" />
+            <meta-data android:name="NonApiTest"
+                       android:value="Manual feature test for SIM lock management" />
+        </activity>
+
         <activity-alias android:name=".CtsVerifierActivity"
                         android:targetActivity=".TestListActivity"
                         android:exported="true"
