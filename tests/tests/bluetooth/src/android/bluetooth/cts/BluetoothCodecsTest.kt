@@ -388,7 +388,6 @@ class BluetoothCodecsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_A2DP_CREATE_CODEC_TYPE_FROM_ID_API)
     fun codecType_createFromId() {
         val codecIds =
             longArrayOf(CODEC_ID_AAC, CODEC_ID_SBC, CODEC_ID_APTX, CODEC_ID_APTX_HD, CODEC_ID_OPUS)
@@ -400,7 +399,7 @@ class BluetoothCodecsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_A2DP_CREATE_CODEC_TYPE_FROM_ID_API, Flags.FLAG_A2DP_LDAC_API)
+    @RequiresFlagsEnabled(Flags.FLAG_A2DP_LDAC_API)
     fun codecType_createFromId_Ldac() {
         val cLDAC = BluetoothCodecType.createFromId(CODEC_ID_SONY_LDAC)
         assertThat(cLDAC).isNotNull()
