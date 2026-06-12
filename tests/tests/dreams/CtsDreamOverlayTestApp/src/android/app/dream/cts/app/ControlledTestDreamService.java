@@ -21,7 +21,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.graphics.Color;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.RemoteException;
 import android.service.dreams.DreamService;
 import android.util.Log;
@@ -37,6 +39,8 @@ import java.util.HashSet;
 public class ControlledTestDreamService extends DreamService {
     private static final String TAG = "ControlledTestDream";
 
+    private final Handler mHandler = new Handler(Looper.getMainLooper());
+
     // A list of key codes for keys that should be consumed by this dream's root view.
     private HashSet<Integer> mConsumedKeys = new HashSet<>();
 
@@ -50,24 +54,32 @@ public class ControlledTestDreamService extends DreamService {
     private IControlledDream mProxy = new IControlledDream.Stub() {
         @Override
         public void setInteractive(boolean interactive) {
-            ControlledTestDreamService.this.setInteractive(interactive);
+            mHandler.post(() -> {
+                ControlledTestDreamService.this.setInteractive(interactive);
+            });
         }
 
         @Override
         public void setConsumedKeys(int[] keyCodes) {
-            // Note that setting the consumed keys list clears any existing set keys.
-            mConsumedKeys.clear();
-            mConsumedKeys.addAll(Arrays.stream(keyCodes).boxed().toList());
+            mHandler.post(() -> {
+                // Note that setting the consumed keys list clears any existing set keys.
+                mConsumedKeys.clear();
+                mConsumedKeys.addAll(Arrays.stream(keyCodes).boxed().toList());
+            });
         }
 
         @Override
         public void registerLifecycleListener(IDreamLifecycleListener listener) {
-            mDreamLifecycleListeners.add(listener);
+            mHandler.post(() -> {
+                mDreamLifecycleListeners.add(listener);
+            });
         }
 
         @Override
         public void unregisterLifecycleListener(IDreamLifecycleListener listener) {
-            mDreamLifecycleListeners.remove(listener);
+            mHandler.post(() -> {
+                mDreamLifecycleListeners.remove(listener);
+            });
         }
     };
 
