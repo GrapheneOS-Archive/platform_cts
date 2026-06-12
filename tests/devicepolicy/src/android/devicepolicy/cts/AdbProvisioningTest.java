@@ -26,6 +26,7 @@ import android.stats.devicepolicy.EventId;
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDpc;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.RequireFeature;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireFeature;
 import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
@@ -58,6 +59,7 @@ public final class AdbProvisioningTest {
 
     @EnsureHasNoDpc
     @Postsubmit(reason = "new test")
+    @RequireFeature(FEATURE_DEVICE_ADMIN)
     @Test
     public void setDeviceOwnerUsingAdb_isLogged() throws Exception {
         try (TestAppInstance testApp = sRemoteDpcTestApp.install(TestApis.users().system())) {
@@ -85,6 +87,7 @@ public final class AdbProvisioningTest {
 
     @EnsureHasNoDpc
     @Postsubmit(reason = "new test")
+    @RequireFeature(FEATURE_DEVICE_ADMIN)
     @Test
     public void setProfileOwnerUsingAdb_isLogged() throws Exception {
         try (TestAppInstance testApp = sRemoteDpcTestApp.install()) {

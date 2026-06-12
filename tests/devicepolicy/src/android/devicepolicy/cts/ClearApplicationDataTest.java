@@ -49,6 +49,7 @@ import org.junit.runner.RunWith;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
+@RequireFeature(FEATURE_DEVICE_ADMIN)
 @RunWith(BedsteadJUnit4.class)
 public final class ClearApplicationDataTest {
 

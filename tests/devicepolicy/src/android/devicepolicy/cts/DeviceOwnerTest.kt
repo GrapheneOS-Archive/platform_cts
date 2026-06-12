@@ -143,6 +143,7 @@ class DeviceOwnerTest {
     @EnsureHasAdditionalUser
     @EnsureHasNoDpc
     @EnsureHasNoAccounts(onUser = UserType.ANY)
+    @RequireFeature(PackageManager.FEATURE_DEVICE_ADMIN)
     @Test
     fun setDeviceOwnerViaAdb_noAccounts_testOnly_sets() {
         TEST_ONLY_DPC.install(TestApis.users().system()).use {
@@ -197,6 +198,7 @@ class DeviceOwnerTest {
         allowPreCreatedAccounts = false,
         failureMode = FailureMode.SKIP
     )
+    @RequireFeature(PackageManager.FEATURE_DEVICE_ADMIN)
     @Test
     fun setDeviceOwnerViaAdbOnHsum_noAccounts_notTestOnly_sets() {
         DevicePolicyManagementRoleUtils.removeNonDefaultRoleHolders(context)
@@ -352,6 +354,7 @@ class DeviceOwnerTest {
     @EnsureHasNoDpc
     @EnsureHasNoAccounts(onUser = UserType.ANY)
     @EnsureHasAccount(features = [FEATURE_ALLOW], onUser = UserType.ADDITIONAL_USER)
+    @RequireFeature(PackageManager.FEATURE_DEVICE_ADMIN)
     @Test
     fun setDeviceOwnerViaAdb_accountExistsWithAllowFeature_testOnly_sets() {
         TEST_ONLY_DPC.install(TestApis.users().system()).use {
@@ -616,6 +619,7 @@ class DeviceOwnerTest {
 
     @Test
     @EnsureHasNoDpc
+    @RequireFeature(PackageManager.FEATURE_DEVICE_ADMIN)
     fun setAsDeviceOwner_onEnabledIsCalled() {
         RemoteDpc.setAsDeviceOwner().use {
             assertThat(it.events().deviceAdminEnabled()).eventOccurred()

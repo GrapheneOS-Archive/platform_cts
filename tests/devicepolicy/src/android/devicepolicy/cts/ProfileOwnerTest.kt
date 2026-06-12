@@ -66,6 +66,7 @@ class ProfileOwnerTest {
 
     @EnsureHasNoDpc
     @EnsureHasNoAccounts(onUser = UserType.ANY)
+    @RequireFeature(FEATURE_DEVICE_ADMIN)
     @Test
     fun setProfileOwnerViaAdb_noAccounts_testOnly_sets() {
         TEST_ONLY_DPC.install().use {
@@ -90,6 +91,7 @@ class ProfileOwnerTest {
         allowPreCreatedAccounts = false,
         failureMode = FailureMode.SKIP
     )
+    @RequireFeature(FEATURE_DEVICE_ADMIN)
     @Test
     fun setProfileOwnerViaAdb_noAccounts_notTestOnly_sets() {
         NOT_TEST_ONLY_DPC.install().use {
@@ -261,6 +263,7 @@ class ProfileOwnerTest {
 
     @EnsureHasNoDpc
     @EnsureHasNoAccounts(onUser = UserType.ANY)
+    @RequireFeature(FEATURE_DEVICE_ADMIN)
     @EnsureHasAccount(features = [FEATURE_ALLOW], onUser = UserType.INITIAL_USER)
     @Test
     fun setProfileOwnerViaAdb_accountExistsWithAllowFeature_testOnly_sets() {
@@ -466,6 +469,7 @@ class ProfileOwnerTest {
 
     @Test
     @EnsureHasNoDpc
+    @RequireFeature(FEATURE_DEVICE_ADMIN)
     fun setAsProfileOwner_onEnabledIsCalled() {
         RemoteDpc.setAsProfileOwner().use {
             EventLogsSubject.assertThat(it.events().deviceAdminEnabled()).eventOccurred()
