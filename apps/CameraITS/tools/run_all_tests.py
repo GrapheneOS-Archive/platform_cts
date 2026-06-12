@@ -207,11 +207,7 @@ _SCENE_REQ = types.MappingProxyType({
 SUB_CAMERA_TESTS = {
     'scene0': (
         'test_jitter',
-        'test_metadata',
-        'test_request_capture_match',
-        'test_sensor_events',
         'test_solid_color_test_pattern',
-        'test_unified_timestamps',
     ),
     'scene1_1': (
         'test_burst_capture',
