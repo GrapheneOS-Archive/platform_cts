@@ -43,7 +43,6 @@ import android.net.Uri;
 import android.os.Environment;
 import android.os.FileUtils;
 import android.os.ParcelFileDescriptor;
-import android.os.SystemClock;
 import android.os.UserHandle;
 import android.os.storage.StorageManager;
 import android.os.storage.StorageVolume;
@@ -547,9 +546,11 @@ public class MediaStoreUiTest {
                     + "--eu android.provider.extra.INITIAL_URI content://com.android"
                     + ".externalstorage.documents/tree/" + root + "%3AAndroid%2Fmedia/document/"
                     + root + "%3AAndroid%2Fmedia");
-            SystemClock.sleep(10000);
-
-            assertTrue(findSaveButton().isEnabled());
+            final BySelector enabledSaveButtonSelector =
+                    By.res(getDocumentsUiPackageId() + ":id/container_save")
+                            .hasDescendant(By.res("android:id/button1").enabled(true));
+            assertNotNull("Save button in container did not appear or did not become enabled",
+                    mDevice.wait(Until.findObject(enabledSaveButtonSelector), TIMEOUT_MILLIS));
         } finally {
             clearDocumentsUi();
         }
