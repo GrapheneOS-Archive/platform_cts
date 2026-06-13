@@ -19,6 +19,7 @@ package android.seccomp.cts.app;
 import android.content.pm.ApplicationInfo;
 import android.os.Process;
 import android.os.UserHandle;
+import android.system.Os;
 import android.util.Log;
 
 public class ZygotePreload implements android.app.ZygotePreload {
@@ -87,7 +88,11 @@ public class ZygotePreload implements android.app.ZygotePreload {
      * This test enforces 2) is in place.
      */
     @Override
-    synchronized public void doPreload(ApplicationInfo appInfo) {
+    public void doPreload(ApplicationInfo appInfo) {
+        doPreloadStatic(appInfo);
+    }
+
+    static synchronized void doPreloadStatic(ApplicationInfo appInfo) {
         boolean result = true;
 
         // root uid
@@ -107,21 +112,29 @@ public class ZygotePreload implements android.app.ZygotePreload {
             result &= testSetResUidGidBlocked(appEnd, appEnd, appEnd);
         }
 
+        int myUid = Process.myUid();
+        boolean isExecSpawnedProcess = Os.getenv("IS_EXEC_SPAWNED_APP_PROCESS") != null;
+
         // an isolated process uid for the current user, and another user
         for (int userId = UserHandle.myUserId(); userId <= UserHandle.myUserId() + 1; userId++) {
             int regularIsolatedStart = UserHandle.getUid(userId, Process.FIRST_ISOLATED_UID);
-            result &= testSetResUidGidBlocked(regularIsolatedStart, regularIsolatedStart,
+            if (!(isExecSpawnedProcess && regularIsolatedStart == myUid)) {
+                result &= testSetResUidGidBlocked(regularIsolatedStart, regularIsolatedStart,
                     regularIsolatedStart);
+            }
+
             int regularIsolatedEnd = UserHandle.getUid(userId, Process.LAST_ISOLATED_UID);
-            result &= testSetResUidGidBlocked(regularIsolatedEnd, regularIsolatedEnd,
+            if (!(isExecSpawnedProcess && regularIsolatedEnd == myUid)) {
+                result &= testSetResUidGidBlocked(regularIsolatedEnd, regularIsolatedEnd,
                     regularIsolatedEnd);
+            }
         }
 
         doSeccomptest(result);
         doSeccomptestSafesetid(result);
     }
 
-    private void doSeccomptest(boolean result) {
+    private static void doSeccomptest(boolean result) {
         // Test all ranges of app zygote UIDs; we don't know here which
         // isolated UID is assigned to our process, so we will test all ranges,
         // and verify only one is allowed; then have the caller verify that
@@ -161,14 +174,25 @@ public class ZygotePreload implements android.app.ZygotePreload {
             }
         }
 
-        result &= testSetResUidGidBlocked(Process.LAST_APP_ZYGOTE_ISOLATED_UID + 1,
-                Process.LAST_APP_ZYGOTE_ISOLATED_UID + 1, Process.LAST_APP_ZYGOTE_ISOLATED_UID + 1);
+        final int ONE_PAST_LAST_UID = Process.LAST_APP_ZYGOTE_ISOLATED_UID + 1;
+        int myUid = Process.myUid();
+        if (myUid >= Process.FIRST_ISOLATED_UID) {
+            if (ONE_PAST_LAST_UID != Process.FIRST_ISOLATED_UID) {
+                throw new IllegalStateException("unexpected value of FIRST_ISOLATED_UID");
+            }
+            if (Os.getenv("IS_EXEC_SPAWNED_APP_PROCESS") == null) {
+                throw new IllegalArgumentException("Process.myUid() is >= FIRST_ISOLATED_UID inside app zygote");
+            }
+        } else {
+            result &= testSetResUidGidBlocked(ONE_PAST_LAST_UID,
+                    ONE_PAST_LAST_UID, ONE_PAST_LAST_UID);
+        }
 
         // Store result
         sResult = result;
     }
 
-    private void doSeccomptestSafesetid(boolean result) {
+    private static void doSeccomptestSafesetid(boolean result) {
         // When safesetid is used for UID policy, the UID range allowed by seccomp is the
         // entire app zygote isolated range.
         // Within that range, only a single UID is allowed by safesetid, but this test is checking
