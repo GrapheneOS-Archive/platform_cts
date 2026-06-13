@@ -40,11 +40,11 @@
  *        1 if blocked, else 0
  * Exceptions: None
  */
-static jboolean doTestSyscallBlocked(std::function<void()> execSyscall) {
+static jboolean doTestSyscallBlocked(std::function<int()> execSyscall) {
     int pid = fork();
     if (pid == 0) {
-        execSyscall();
-        _exit(0);
+        int res = execSyscall() == 0 ? 0 : 1;
+        _exit(res);
     } else {
         int status;
         int ret = waitpid(pid, &status, 0);
@@ -54,8 +54,12 @@ static jboolean doTestSyscallBlocked(std::function<void()> execSyscall) {
         }
 
         if (WIFEXITED(status)) {
-            ALOGE("syscall was not blocked");
-            return false;
+            if (WEXITSTATUS(status) == 1) {
+                return true;
+            } else {
+                ALOGE("syscall was not blocked");
+                return false;
+            }
         }
 
         if (WIFSIGNALED(status)) {
@@ -75,20 +79,20 @@ static jboolean doTestSyscallBlocked(std::function<void()> execSyscall) {
 }
 
 static jboolean testSyscallBlocked(JNIEnv *, jobject, jint nr) {
-    return doTestSyscallBlocked([&](){ ALOGI("Calling syscall %d", nr); syscall(nr); });
+    return doTestSyscallBlocked([&](){ ALOGI("Calling syscall %d", nr); syscall(nr); return 0; });
 }
 
 static jboolean testSetresuidBlocked(JNIEnv *, jobject, jint ruid, jint euid, jint suid) {
   return doTestSyscallBlocked([&] {
     ALOGE("Calling setresuid\n");
-    setresuid(ruid, euid, suid);
+    return setresuid(ruid, euid, suid);
   });
 }
 
 static jboolean testSetresgidBlocked(JNIEnv *, jobject, jint rgid, jint egid, jint sgid) {
   return doTestSyscallBlocked([&] {
     ALOGE("Calling setresgid\n");
-    setresgid(rgid, egid, sgid);
+    return setresgid(rgid, egid, sgid);
   });
 }
 

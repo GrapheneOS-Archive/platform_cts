@@ -24,6 +24,7 @@ import android.os.Messenger;
 import android.os.Process;
 import android.os.RemoteException;
 import android.os.UserHandle;
+import android.system.Os;
 import android.util.Log;
 
 public class IsolatedService extends Service {
@@ -49,15 +50,24 @@ public class IsolatedService extends Service {
                 case (MSG_GET_SECCOMP_RESULT):
                     int result = ZygotePreload.getSeccomptestResult() ? 1 : 0;
                     if (result != 0) {
-                        // Verify that my UID falls within the verified isolated range
-                        int rangeBegin = ZygotePreload.getStartOfIsolatedRange();
-                        int rangeEnd = ZygotePreload.getStartOfIsolatedRange()
-                            + Process.NUM_UIDS_PER_APP_ZYGOTE - 1;
-                        if (Process.myUid() < rangeBegin || Process.myUid() > rangeEnd) {
-                            Log.e(TAG, "Isolated UID " + Process.myUid()
-                                    + " doesn't match allowed isolated range of app zygote: ["
-                                    + rangeBegin + "," + rangeEnd + "]");
-                            result = 0;
+                        if (Os.getenv("IS_EXEC_SPAWNED_APP_PROCESS") != null) {
+                            int appId = UserHandle.getAppId(Process.myUid());
+                            if (appId < Process.FIRST_ISOLATED_UID || appId > Process.LAST_ISOLATED_UID) {
+                                Log.e(TAG, "Isolated UID " + Process.myUid()
+                                        + " doesn't match allowed isolated range");
+                                result = 0;
+                            }
+                        } else {
+                            // Verify that my UID falls within the verified isolated range
+                            int rangeBegin = ZygotePreload.getStartOfIsolatedRange();
+                            int rangeEnd = ZygotePreload.getStartOfIsolatedRange()
+                                + Process.NUM_UIDS_PER_APP_ZYGOTE - 1;
+                            if (Process.myUid() < rangeBegin || Process.myUid() > rangeEnd) {
+                                Log.e(TAG, "Isolated UID " + Process.myUid()
+                                        + " doesn't match allowed isolated range of app zygote: ["
+                                        + rangeBegin + "," + rangeEnd + "]");
+                                result = 0;
+                            }
                         }
                     }
                     try {
