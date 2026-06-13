@@ -176,7 +176,6 @@ class RuntimeMetadataTest {
         }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
     fun installPackageWithAppFunction_runtimeMetadataVisible_withOnlyReadAppFunctionMetadataPermission() =
         doBlockingWithPermissions(Manifest.permission.DISCOVER_APP_FUNCTIONS) {
             installPackage(TEST_APP_A_V2_PATH)
@@ -188,7 +187,6 @@ class RuntimeMetadataTest {
         }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
     fun installPackageWithAppFunction_runtimeMetadataVisible_withOnlyExecuteAppFunctionSystemPermission() =
         doBlockingWithPermissions(Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM) {
             installPackage(TEST_APP_A_V2_PATH)

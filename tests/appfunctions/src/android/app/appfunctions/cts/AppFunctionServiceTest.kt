@@ -55,28 +55,6 @@ class AppFunctionServiceTest {
     }
 
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
-    @RequireFlagsDisabled(Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
-    @Test
-    fun callAppFunctionService_hasAccessToCallingPackageInfo() = doBlocking {
-        val request =
-            ExecuteAppFunctionRequest.Builder(
-                    ServiceHelperApp.PACKAGE_NAME,
-                    ServiceHelperApp.FunctionNames.TEST_FUNCTION.functionIdentifier,
-                )
-                .build()
-
-        val response = manager.executeAppFunction(request)
-
-        assertThat(response.exceptionOrNull()).isNull()
-        val result = response.getOrNull()
-        assertThat(result!!.resultDocument.getPropertyString("callingPackage"))
-            .isEqualTo(CtsApp.PACKAGE_NAME)
-        assertThat(result.resultDocument.getPropertyBoolean("hasCallingPackageSigningInfo"))
-            .isTrue()
-    }
-
-    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
-    @RequireFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
     @Test
     fun callAppFunctionService_doesNotHaveAccessToCallingPackage() = doBlocking {
         runWithInteractionAllowlisted(

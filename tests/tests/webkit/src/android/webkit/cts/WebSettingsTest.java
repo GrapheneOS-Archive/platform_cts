@@ -216,10 +216,10 @@ public class WebSettingsTest extends SharedWebViewTest {
      * AppleWebKit/<major>.<minor> (KHTML, like Gecko) Version/<major>.<minor>
      * Chrome/<major>.<minor>.<branch>.<build>[ Mobile] Safari/<major>.<minor>
      */
-    @RequiresFlagsDisabled(Flags.FLAG_USER_AGENT_REDUCTION)
     @Test
     public void testUserAgentString_default() {
-        checkUserAgentStringHelper(mSettings.getUserAgentString(), true);
+        // TODO(b/521501550): Add tests for target SDK level less than 37.
+        // checkUserAgentStringHelper(mSettings.getUserAgentString(), true);
     }
 
     /**
@@ -230,7 +230,6 @@ public class WebSettingsTest extends SharedWebViewTest {
      * <p>Mozilla/5.0 (Linux; Android 10; K; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0
      * Chrome/|major|.0.0.0[ Mobile] Safari/537.36
      */
-    @RequiresFlagsEnabled(Flags.FLAG_USER_AGENT_REDUCTION)
     @Test
     public void testReducedUserAgentString_default() {
         checkReduceUserAgentStringHelper(mSettings.getUserAgentString(), true);

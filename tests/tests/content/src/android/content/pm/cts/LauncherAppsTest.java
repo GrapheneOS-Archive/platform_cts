@@ -17,6 +17,7 @@
 package android.content.pm.cts;
 
 import static android.Manifest.permission.TEST_LOCK_APPS;
+import static android.content.pm.Flags.FLAG_APP_LOCK_SHORTCUT_REMOVAL;
 import static android.content.pm.Flags.FLAG_ARCHIVING;
 import static android.content.pm.cts.util.PackageTestUtils.APP_LOCK_SUPPORTED_APK;
 import static android.content.pm.cts.util.PackageTestUtils.APP_LOCK_SUPPORTED_PACKAGE_NAME;
@@ -24,7 +25,6 @@ import static android.content.pm.cts.util.PackageTestUtils.clearHomeRoleHolderSc
 import static android.content.pm.cts.util.PackageTestUtils.hasLockAppsPermission;
 import static android.content.pm.cts.util.PackageTestUtils.installPackageScoped;
 import static android.content.pm.cts.util.PackageTestUtils.setLskfScoped;
-import static android.content.pm.Flags.FLAG_APP_LOCK_SHORTCUT_REMOVAL;
 import static android.security.Flags.FLAG_APP_LOCK_APIS;
 
 import static com.android.server.pm.shortcutmanagertest.ShortcutManagerTestUtils.getDefaultLauncher;
@@ -773,7 +773,7 @@ public class LauncherAppsTest {
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
     @RequiresAppLockSupported
     @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
-    @ApiTest(apis = { "android.content.pm.LauncherApps#getApplicationInfo" })
+    @ApiTest(apis = {"android.content.pm.LauncherApps#getApplicationInfo"})
     public void testGetApplicationInfo_withLockAppsPermission_returnsCorrectApplicationInfo()
             throws Exception {
         try (AutoCloseable withAppLockSupportedApp = installPackageScoped(
@@ -793,7 +793,7 @@ public class LauncherAppsTest {
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
     @RequiresAppLockSupported
     @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
-    @ApiTest(apis = { "android.content.pm.LauncherApps#getApplicationInfo" })
+    @ApiTest(apis = {"android.content.pm.LauncherApps#getApplicationInfo"})
     public void testGetApplicationInfo_withoutLockAppsPermission_doesNotSupportAppLock()
             throws Exception {
         try (AutoCloseable withAppLockSupportedApp = installPackageScoped(
@@ -812,7 +812,7 @@ public class LauncherAppsTest {
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
     @RequiresAppLockSupported
     @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
-    @ApiTest(apis = { "android.content.pm.LauncherApps#getActivityList" })
+    @ApiTest(apis = {"android.content.pm.LauncherApps#getActivityList"})
     public void testGetActivityList_withLockAppsPermission_returnsCorrectLauncherActivityInfo()
             throws Exception {
         try (AutoCloseable withAppLockSupportedApp = installPackageScoped(
@@ -833,7 +833,7 @@ public class LauncherAppsTest {
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
     @RequiresAppLockSupported
     @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
-    @ApiTest(apis = { "android.content.pm.LauncherApps#getActivityList" })
+    @ApiTest(apis = {"android.content.pm.LauncherApps#getActivityList"})
     public void testGetActivityList_withoutLockAppsPermission_doesNotSupportAppLock()
             throws Exception {
         try (AutoCloseable withAppLockSupportedApp = installPackageScoped(
@@ -854,7 +854,7 @@ public class LauncherAppsTest {
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
     @RequiresAppLockSupported
     @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
-    @ApiTest(apis = { "android.content.pm.LauncherApps#resolveActivity" })
+    @ApiTest(apis = {"android.content.pm.LauncherApps#resolveActivity"})
     public void testResolveActivity_withLockAppsPermission_returnsCorrectLauncherActivityInfo()
             throws Exception {
         try (AutoCloseable withAppLockSupportedApp = installPackageScoped(
@@ -874,7 +874,7 @@ public class LauncherAppsTest {
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
     @RequiresAppLockSupported
     @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
-    @ApiTest(apis = { "android.content.pm.LauncherApps#resolveActivity" })
+    @ApiTest(apis = {"android.content.pm.LauncherApps#resolveActivity"})
     public void testResolveActivity_withoutLockAppsPermission_doesNotSupportAppLock()
             throws Exception {
         try (AutoCloseable withAppLockSupportedApp = installPackageScoped(
@@ -890,10 +890,11 @@ public class LauncherAppsTest {
     }
 
     @Test
+    @AppModeFull(reason = "Need special permission")
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
     @RequiresAppLockSupported
     @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_SHORTCUT_REMOVAL})
-    @ApiTest(apis = { "android.content.pm.LauncherApps#getShortcutConfigActivityList" })
+    @ApiTest(apis = {"android.content.pm.LauncherApps#getShortcutConfigActivityList"})
     public void testGetShortcutConfigActivityList_forAppLockEnabledPackage_returnsEmpty()
             throws Exception {
         try (AutoCloseable withAppLockSupportedAppInstalled = installPackageScoped(
@@ -909,10 +910,11 @@ public class LauncherAppsTest {
     }
 
     @Test
+    @AppModeFull(reason = "Need special permission")
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
     @RequiresAppLockSupported
     @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_SHORTCUT_REMOVAL})
-    @ApiTest(apis = { "android.content.pm.LauncherApps#getShortcutConfigActivityList" })
+    @ApiTest(apis = {"android.content.pm.LauncherApps#getShortcutConfigActivityList"})
     public void testGetShortcutConfigActivityList_forAppLockDisabledPackage_returnsNonEmpty()
             throws Exception {
         try (AutoCloseable withAppLockSupportedAppInstalled = installPackageScoped(
@@ -925,10 +927,11 @@ public class LauncherAppsTest {
     }
 
     @Test
+    @AppModeFull(reason = "Need special permission")
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
     @RequiresAppLockSupported
     @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_SHORTCUT_REMOVAL})
-    @ApiTest(apis = { "android.content.pm.LauncherApps#getShortcutConfigActivityList" })
+    @ApiTest(apis = {"android.content.pm.LauncherApps#getShortcutConfigActivityList"})
     public void testGetShortcutConfigActivityList_behaviorChangesWithAppLockState()
             throws Exception {
         try (AutoCloseable withAppLockSupportedAppInstalled = installPackageScoped(

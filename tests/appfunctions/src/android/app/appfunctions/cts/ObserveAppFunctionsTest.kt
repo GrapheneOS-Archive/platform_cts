@@ -97,7 +97,6 @@ import org.junit.runner.RunWith
 @RunWith(BedsteadJUnit4::class)
 @RequiresFlagsEnabled(
     Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS,
-    Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2,
 )
 class ObserveAppFunctionsTest {
     @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()

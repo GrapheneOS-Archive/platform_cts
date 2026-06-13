@@ -66,15 +66,27 @@ public class CallDiagnosticServiceTest extends BaseTelecomTestWithMockServices {
             return;
         }
         if (mConnection != null ) {
-            mConnection.onDisconnect();
+            mConnection.setDisconnected(new DisconnectCause(DisconnectCause.LOCAL));
             mConnection.destroy();
             mConnection = null;
         }
-        if (mService != null) {
-            mService.getCalls().clear();
-        }
         for (android.telecom.Connection c : CtsConnectionService.getAllConnectionsFromTelecom()) {
+            c.setDisconnected(new DisconnectCause(DisconnectCause.LOCAL));
             c.destroy();
+        }
+        if (mService != null) {
+            waitUntilConditionIsTrueOrTimeout(new Condition() {
+                @Override
+                public Object expected() {
+                    return 0;
+                }
+
+                @Override
+                public Object actual() {
+                    return mService.getCalls().size();
+                }
+            }, TestUtils.WAIT_FOR_STATE_CHANGE_TIMEOUT_MS, "Calls cleared");
+            mService.getCalls().clear();
         }
         runWithShellPermissionIdentity(() -> {
             // Make sure it is unregistered as well.

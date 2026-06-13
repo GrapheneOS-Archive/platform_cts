@@ -126,6 +126,7 @@ android_test {
     defaults: ["CtsCameraTestCases_defaults"],
     test_config: "AndroidTestDev.xml",
     test_suites: [
+        "cts",
         "general-tests",
     ],
     static_libs: ["CtsCameraUtilsDev"],

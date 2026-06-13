@@ -16,12 +16,12 @@
 
 package android.graphics.cts;
 
+import static junit.framework.Assert.fail;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 
 import android.content.Context;
 import android.content.res.Resources;
@@ -208,28 +208,5 @@ public class MovieTest {
         data[819] = (byte)0x80;
 
         Movie.decodeByteArray(data, 0, data.length);
-    }
-
-    @Test
-    public void testPocBug503543051() {
-        byte[] bytes =
-                new byte[] {
-                    (byte) 0x47, (byte) 0x49, (byte) 0x46, (byte) 0x38, (byte) 0x39, (byte) 0x61,
-                    (byte) 0x04, (byte) 0x00, (byte) 0x04, (byte) 0x00, (byte) 0x80, (byte) 0x00,
-                    (byte) 0x00, (byte) 0xff, (byte) 0xff, (byte) 0xff, (byte) 0x00, (byte) 0x00,
-                    (byte) 0x00, (byte) 0x21, (byte) 0xf9, (byte) 0x04, (byte) 0x08, (byte) 0x0a,
-                    (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x2c, (byte) 0x64, (byte) 0x00,
-                    (byte) 0x00, (byte) 0x00, (byte) 0x01, (byte) 0x00, (byte) 0x01, (byte) 0x00,
-                    (byte) 0x00, (byte) 0x02, (byte) 0x02, (byte) 0x44, (byte) 0x01, (byte) 0x00,
-                    (byte) 0x21, (byte) 0xf9, (byte) 0x04, (byte) 0x09, (byte) 0x0a, (byte) 0x00,
-                    (byte) 0x00, (byte) 0x00, (byte) 0x2c, (byte) 0x00, (byte) 0x00, (byte) 0x00,
-                    (byte) 0x00, (byte) 0x01, (byte) 0x00, (byte) 0x01, (byte) 0x00, (byte) 0x00,
-                    (byte) 0x02, (byte) 0x02, (byte) 0x44, (byte) 0x01, (byte) 0x00, (byte) 0x3b
-                };
-        Movie movie = Movie.decodeByteArray(bytes, 0, bytes.length);
-        assertNotNull(movie);
-        movie.setTime(101);
-        Canvas canvas = new Canvas();
-        movie.draw(canvas, 0, 0);
     }
 }

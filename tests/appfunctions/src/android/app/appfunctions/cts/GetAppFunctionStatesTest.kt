@@ -210,13 +210,14 @@ class GetAppFunctionStatesTest {
             CtsApp.TEST_ALLOWLIST_PACKAGE,
             listOf(DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
         ) {
-            val request = listOf(CtsApp.FunctionNames.ADD, CtsApp.FunctionNames.ADD_DISABLED_BY_DEFAULT)
+            val request =
+                listOf(CtsApp.FunctionNames.ADD, CtsApp.FunctionNames.ADD_DISABLED_BY_DEFAULT)
 
-        val results = getAppFunctionStates(request).associateBy { it.functionName }
+            val results = getAppFunctionStates(request).associateBy { it.functionName }
 
-        assertThat(results).hasSize(2)
-        assertThat(results[CtsApp.FunctionNames.ADD]!!.isEnabled).isTrue()
-        assertThat(results[CtsApp.FunctionNames.ADD_DISABLED_BY_DEFAULT]!!.isEnabled).isFalse()
+            assertThat(results).hasSize(2)
+            assertThat(results[CtsApp.FunctionNames.ADD]!!.isEnabled).isTrue()
+            assertThat(results[CtsApp.FunctionNames.ADD_DISABLED_BY_DEFAULT]!!.isEnabled).isFalse()
         }
     }
 
@@ -234,7 +235,6 @@ class GetAppFunctionStatesTest {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM)
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
     fun getAppFunctionStates_returnsCorrectDefaultState_withSystemPermission() {
         getAppFunctionStates_returnsCorrectDefaultState_base()
     }
@@ -243,7 +243,6 @@ class GetAppFunctionStatesTest {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.DISCOVER_APP_FUNCTIONS)
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
     fun getAppFunctionStates_returnsCorrectDefaultState_withDiscoverPermission() {
         getAppFunctionStates_returnsCorrectDefaultState_base()
     }
@@ -264,7 +263,9 @@ class GetAppFunctionStatesTest {
             assertThat(results).hasSize(2)
             assertThat(results[DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT]!!.isEnabled)
                 .isTrue()
-            assertThat(results[DynamicSchemaHelperApp.FunctionNames.DISABLED_BY_DEFAULT]!!.isEnabled)
+            assertThat(
+                    results[DynamicSchemaHelperApp.FunctionNames.DISABLED_BY_DEFAULT]!!.isEnabled
+                )
                 .isFalse()
         }
     }
@@ -365,7 +366,8 @@ class GetAppFunctionStatesTest {
         ) {
             val registrationService = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
             try {
-                assertThat(registrationService.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)).isTrue()
+                assertThat(registrationService.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID))
+                    .isTrue()
 
                 val results =
                     getAppFunctionStates(
@@ -392,7 +394,8 @@ class GetAppFunctionStatesTest {
         ) {
             val registrationService = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
             try {
-                assertThat(registrationService.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)).isTrue()
+                assertThat(registrationService.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID))
+                    .isTrue()
                 assertThat(registrationService.unregisterAppFunction(CONCAT_STRINGS_FUNCTION_ID))
                     .isTrue()
 
@@ -480,7 +483,11 @@ class GetAppFunctionStatesTest {
                 secondaryUser != TestApis.users().instrumented(),
             )
             installExistingPackageAsUser(CtsApp.PACKAGE_NAME, secondaryUser)
-            installExistingPackageAsUser(DynamicSchemaHelperApp.PACKAGE_NAME, secondaryUser)
+            installExistingPackageAsUser(
+                DynamicSchemaHelperApp.PACKAGE_NAME,
+                secondaryUser,
+                checkIndexation = true,
+            )
             manager =
                 context
                     .createContextAsUser(secondaryUser.userHandle(), 0)
@@ -605,7 +612,8 @@ class GetAppFunctionStatesTest {
                     val state =
                         getAppFunctionStates(
                                 listOf(
-                                    DynamicSchemaHelperApp.FunctionNames.DYNAMIC_ACTIVITY_CONCAT_STRINGS
+                                    DynamicSchemaHelperApp.FunctionNames
+                                        .DYNAMIC_ACTIVITY_CONCAT_STRINGS
                                 )
                             )
                             .single()

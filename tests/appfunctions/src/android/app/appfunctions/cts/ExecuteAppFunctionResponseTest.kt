@@ -24,7 +24,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.Parcel
-import android.app.appfunctions.flags.Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
@@ -115,7 +114,6 @@ class ExecuteAppFunctionResponseTest {
             ]
     )
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
     fun build_nonEmptySuccessResponse_emptyGrantUriList() {
         val resultGd: GenericDocument =
             GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
@@ -152,7 +150,6 @@ class ExecuteAppFunctionResponseTest {
             ]
     )
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
     fun build_nonEmptySuccessResponse_nonEmptyGrantUriList() {
         val resultGd: GenericDocument =
             GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")

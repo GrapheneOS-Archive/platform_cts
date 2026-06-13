@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 The Android Open Source Project
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.android.cts.pcc.egresstests.app">
+
+    <application>
+        <!-- Mock Assistant Activity to satisfy role requirements -->
+        <activity android:name=".MockAssistantActivity"
+                  android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSISTANT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- The Assistant Egress Proxy Service extending PccEgressProxyService -->
+        <service android:name=".EgressTestService"
+                 android:permission="android.permission.BIND_PCC_EGRESS_PROXY"
+                 android:exported="true">
+            <intent-filter>
+                <action android:name="android.app.privatecompute.PccEgressReceiverService" />
+            </intent-filter>
+        </service>
+
+        <!-- E2E Instrumentation Trigger Service -->
+        <!-- Must be exported as it is bound by the CTS runner in a separate package -->
+        <service android:name=".EgressTriggerService"
+                 android:exported="true" />
+    </application>
+
+</manifest>

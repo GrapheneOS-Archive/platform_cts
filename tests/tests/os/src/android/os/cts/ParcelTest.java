@@ -29,7 +29,7 @@ import static org.junit.Assert.fail;
 import android.os.BadParcelableException;
 import android.os.Binder;
 import android.os.Bundle;
-import android.os.Flags;
+
 import android.os.IBinder;
 import android.os.IInterface;
 import android.os.Parcel;
@@ -37,9 +37,7 @@ import android.os.ParcelFileDescriptor;
 import android.os.Parcelable;
 import android.platform.test.annotations.AsbSecurityTest;
 import android.platform.test.annotations.DisabledOnRavenwood;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+
 import android.platform.test.ravenwood.RavenwoodRule;
 import android.util.Log;
 import android.util.SparseArray;
@@ -65,8 +63,7 @@ public class ParcelTest {
     @Rule
     public RavenwoodRule mRavenwood = new RavenwoodRule.Builder().build();
 
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
 
     private static final float DELTA_FLOAT = 0.0f;
     private static final double DELTA_DOUBLE = 0.0d;
@@ -420,14 +417,14 @@ public class ParcelTest {
     private static final int TEST_DATA_LENGTH = TEST_DATA.length + 100;
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_PARCEL_MARSHALL_BYTEBUFFER)
+
     public void testMarshall_ByteBuffer_wrapped() {
         ByteBuffer bb = ByteBuffer.allocate(TEST_DATA_LENGTH);
         testMarshall_ByteBuffer(bb);
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_PARCEL_MARSHALL_BYTEBUFFER)
+
     public void testMarshall_DirectByteBuffer() {
         ByteBuffer bb = ByteBuffer.allocateDirect(TEST_DATA_LENGTH);
         testMarshall_ByteBuffer(bb);

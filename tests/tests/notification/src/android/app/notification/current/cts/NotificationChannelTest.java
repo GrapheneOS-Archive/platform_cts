@@ -109,20 +109,18 @@ public class NotificationChannelTest {
 
         testWriteReadParcel(channel);
 
-        if (Flags.notificationChannelVibrationEffectApi()) {
-            // Note that we have a separate test/assertion above, and a separate one for the
-            // VibrationEffect API below. The reason we need two assertions (instead of just
-            // the last one) is because we need the first assertion to test the behavior of
-            // the `setVibrationPattern` API. Otherwise, `setVibrationEffect` will override
-            // `setVibrationPattern`, meaning that we will never be testing latter API.
-            channel.setVibrationEffect(
-                    VibrationEffect
-                            .startComposition()
-                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK)
-                            .compose());
+        // Note that we have a separate test/assertion above, and a separate one for the
+        // VibrationEffect API below. The reason we need two assertions (instead of just
+        // the last one) is because we need the first assertion to test the behavior of
+        // the `setVibrationPattern` API. Otherwise, `setVibrationEffect` will override
+        // `setVibrationPattern`, meaning that we will never be testing latter API.
+        channel.setVibrationEffect(
+                VibrationEffect
+                        .startComposition()
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK)
+                        .compose());
 
-            testWriteReadParcel(channel);
-        }
+        testWriteReadParcel(channel);
     }
 
     @Test
@@ -186,7 +184,6 @@ public class NotificationChannelTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_NOTIFICATION_CHANNEL_VIBRATION_EFFECT_API)
     public void testVibrationPatternAndEffect() {
         final long[] pattern = new long[] {1, 7, 1, 7, 3};
         final VibrationEffect patternEquivalentEffect = VibrationEffect.createWaveform(pattern, -1);

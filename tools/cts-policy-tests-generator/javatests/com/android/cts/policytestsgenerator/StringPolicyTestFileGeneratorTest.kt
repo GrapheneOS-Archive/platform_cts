@@ -137,7 +137,7 @@ class StringPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                     override val invalidValueTestCases by lazy {
                         listOf(
                             InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
-                            InvalidValueTestCase("\r\n\t", expectedError="Unprintable characters are not allowed"),
+                            InvalidValueTestCase("\r\n\t", expectedError="Pure whitespace is not allowed"),
                         ) }
 
                     override fun getDeviceState() = deviceState
@@ -296,12 +296,12 @@ class StringPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                     override val validValues by lazy {
                         listOf(
                             "",
-                            "aaaaa",
+                            "a".repeat(5),
                         ) }
 
                     override val invalidValueTestCases by lazy {
                         listOf(
-                            InvalidValueTestCase("aaaaaa", expectedError="String length exceeds max length"),
+                            InvalidValueTestCase("a".repeat(6), expectedError="longer than the maximum length"),
                             InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase("value \n value", expectedError="Unprintable characters are not allowed"),
                             InvalidValueTestCase("\r\n\t", expectedError="Unprintable characters are not allowed"),

@@ -30,6 +30,7 @@ import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.app.AppOpsManager;
+import android.app.compat.CompatChanges;
 import android.app.job.JobInfo;
 import android.app.job.JobParameters;
 import android.content.Context;
@@ -94,6 +95,10 @@ public class JobThrottlingTest {
     private static final long SHELL_TIMEOUT = 3_000;
     // TODO: mark Settings.System.SCREEN_OFF_TIMEOUT as @TestApi
     private static final String SCREEN_OFF_TIMEOUT = "screen_off_timeout";
+
+    private static final long INTRODUCE_NEW_PENDING_AND_STOP_DEVICE_STATE_REASONS = 430347691L;
+    private static final long INTRODUCE_NEW_PENDING_AND_STOP_REASONS_FOR_CONSTRAINT_CONNECTIVITY =
+            485846231L;
 
     enum Bucket {
         ACTIVE,
@@ -976,6 +981,8 @@ public class JobThrottlingTest {
     @RequiresFlagsEnabled(android.app.job.Flags.FLAG_ENHANCED_PENDING_AND_STOP_REASONS_API)
     @Test
     public void testLongExpeditedJobStoppedByBatterySaver() throws Exception {
+        assumeTrue(
+                CompatChanges.isChangeEnabled(INTRODUCE_NEW_PENDING_AND_STOP_DEVICE_STATE_REASONS));
         BatteryUtils.assumeBatterySaverFeature();
 
         // Intentionally set a value below 1 minute to ensure the range checks work.
@@ -1143,8 +1150,26 @@ public class JobThrottlingTest {
         }
     }
 
+    @RequiresFlagsDisabled(
+            android.app.job.Flags.FLAG_CONNECTIVITY_ENHANCED_PENDING_AND_STOP_REASONS)
     @Test
     public void testRestrictingStopReason_RestrictedBucket_connectivity() throws Exception {
+        checkRestrictedBucketConnectivityStopReason(
+                JobParameters.STOP_REASON_CONSTRAINT_CONNECTIVITY);
+    }
+
+    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_CONNECTIVITY_ENHANCED_PENDING_AND_STOP_REASONS)
+    @Test
+    public void testEnhancedRestrictingStopReason_RestrictedBucket_connectivity() throws Exception {
+        assumeTrue(
+                CompatChanges.isChangeEnabled(
+                        INTRODUCE_NEW_PENDING_AND_STOP_REASONS_FOR_CONSTRAINT_CONNECTIVITY));
+        checkRestrictedBucketConnectivityStopReason(
+                JobParameters.STOP_REASON_CONSTRAINT_CONNECTIVITY_NETWORK_UNAVAILABLE);
+    }
+
+    private void checkRestrictedBucketConnectivityStopReason(int expectedStopReason)
+            throws Exception {
         assumeTrue("app standby not enabled", mAppStandbyEnabled);
         // Tests cannot disable ethernet network.
         assumeFalse("not testable, since ethernet is connected", hasEthernetConnection());
@@ -1174,8 +1199,7 @@ public class JobThrottlingTest {
         mNetworkingHelper.setAllNetworksEnabled(false);
         assertTrue("New job didn't stop when connectivity dropped",
                 mTestAppInterface.awaitJobStop(DEFAULT_WAIT_TIMEOUT));
-        assertEquals(JobParameters.STOP_REASON_CONSTRAINT_CONNECTIVITY,
-                mTestAppInterface.getLastParams().getStopReason());
+        assertEquals(expectedStopReason, mTestAppInterface.getLastParams().getStopReason());
     }
 
     @Test
@@ -1359,6 +1383,8 @@ public class JobThrottlingTest {
     @RequiresFlagsEnabled(android.app.job.Flags.FLAG_ENHANCED_PENDING_AND_STOP_REASONS_API)
     @Test
     public void testRestrictingStopReason_BatterySaver() throws Exception {
+        assumeTrue(
+                CompatChanges.isChangeEnabled(INTRODUCE_NEW_PENDING_AND_STOP_DEVICE_STATE_REASONS));
         assumeTestAppNotCarrierPrivileged(TEST_APP_PACKAGE);
         BatteryUtils.assumeBatterySaverFeature();
 
@@ -1422,6 +1448,8 @@ public class JobThrottlingTest {
     @RequiresFlagsEnabled(android.app.job.Flags.FLAG_ENHANCED_PENDING_AND_STOP_REASONS_API)
     @Test
     public void testStopReason_Thermal() throws Exception {
+        assumeTrue(
+                CompatChanges.isChangeEnabled(INTRODUCE_NEW_PENDING_AND_STOP_DEVICE_STATE_REASONS));
         try {
             mTestAppInterface.scheduleJob(false, NETWORK_TYPE_NONE, false);
             runJob();

@@ -309,7 +309,6 @@ class SearchAppFunctionsTest {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.DISCOVER_APP_FUNCTIONS)
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
     fun searchAppFunctions_hasReadAppFunctionMetadataPermission_shouldSeeAllPackages() =
         doBlocking {
             installPackage(
@@ -346,7 +345,6 @@ class SearchAppFunctionsTest {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM)
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTION_PERMISSION_V2)
     fun searchAppFunctions_hasExecuteSystemPermission_shouldSeeAllPackages() = doBlocking {
         installPackage(
             UpdatableHelperApp.ApkPaths.BASE_APP,
