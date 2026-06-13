@@ -1049,8 +1049,6 @@ public class SurfaceViewTests extends ActivityTestBase {
 
     @Test
     public void surfaceViewRespectsClipBounds() throws InterruptedException {
-        Assume.assumeTrue(Flags.clipSurfaceviews());
-
         Rect clipRect = new Rect(20, 20, 70, 70);
         CountDownLatch latch = new CountDownLatch(1);
         sRedCanvasCallback.setFence(latch);
@@ -1085,8 +1083,6 @@ public class SurfaceViewTests extends ActivityTestBase {
 
     @Test
     public void surfaceViewRespectsParentClipBounds() throws InterruptedException {
-        Assume.assumeTrue(Flags.clipSurfaceviews());
-
         CountDownLatch latch = new CountDownLatch(1);
         sRedCanvasCallback.setFence(latch);
         ViewInitializer initializer = (View view) -> {
@@ -1123,8 +1119,6 @@ public class SurfaceViewTests extends ActivityTestBase {
 
     @Test
     public void surfaceViewDisabledClip() throws InterruptedException {
-        Assume.assumeTrue(Flags.clipSurfaceviews());
-
         CountDownLatch latch = new CountDownLatch(1);
         sRedCanvasCallback.setFence(latch);
         ViewInitializer initializer = (View view) -> {
@@ -1159,8 +1153,6 @@ public class SurfaceViewTests extends ActivityTestBase {
 
     @Test
     public void surfaceViewScaledClipZAbove() throws InterruptedException {
-        Assume.assumeTrue(Flags.clipSurfaceviews());
-
         Rect clipRect = new Rect(21, 20, 60, 60);
         CountDownLatch latch = new CountDownLatch(1);
         sRedCanvasCallback.setFence(latch);
@@ -1197,8 +1189,6 @@ public class SurfaceViewTests extends ActivityTestBase {
 
     @Test
     public void surfaceViewScaledClipZBelow() throws InterruptedException {
-        Assume.assumeTrue(Flags.clipSurfaceviews());
-
         Rect clipRect = new Rect(20, 20, 60, 60);
         CountDownLatch latch = new CountDownLatch(1);
         sRedCanvasCallback.setFence(latch);
@@ -1503,7 +1493,6 @@ public class SurfaceViewTests extends ActivityTestBase {
 
     @Test
     public void testSurfaceViewRotatedClip() {
-        Assume.assumeTrue(Flags.clipSurfaceviews());
         Assume.assumeTrue(Flags.rotatedClipWorkaroundSurfaceviews());
 
         CountDownLatch latch = new CountDownLatch(1);
