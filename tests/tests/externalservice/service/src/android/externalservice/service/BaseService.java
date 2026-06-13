@@ -25,6 +25,8 @@ import android.os.Message;
 import android.os.Messenger;
 import android.os.Process;
 import android.os.RemoteException;
+import android.os.SystemProperties;
+import android.system.Os;
 import android.util.Log;
 
 import android.externalservice.common.RunningServiceInfo;
@@ -56,6 +58,7 @@ public class BaseService extends Service {
                 case ServiceMessages.MSG_IDENTIFY:
                     Message reply = Message.obtain(null, ServiceMessages.MSG_IDENTIFY_RESPONSE);
                     RunningServiceInfo serviceInfo = new RunningServiceInfo();
+                    serviceInfo.isExecSpawned = Os.getenv("IS_EXEC_SPAWNED_APP_PROCESS") != null;
                     serviceInfo.uid = Process.myUid();
                     serviceInfo.pid = Process.myPid();
                     serviceInfo.packageName = mContext.getPackageName();

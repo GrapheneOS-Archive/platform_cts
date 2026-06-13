@@ -31,6 +31,9 @@ import android.util.Log;
  * and information about how it was created.
  */
 public class RunningServiceInfo implements Parcelable {
+    /** Whether this is an exec spawned process */
+    public boolean isExecSpawned;
+
     /** Timeout to wait for the condition variable to be opened when retrieving service info. */
     public static final int CONDITION_TIMEOUT = 10 * 1000 /* 10 seconds */;
 
@@ -50,6 +53,7 @@ public class RunningServiceInfo implements Parcelable {
     public String zygotePackage;
 
     public void writeToParcel(Parcel dest, int parcelableFlags) {
+        dest.writeBoolean(isExecSpawned);
         dest.writeInt(uid);
         dest.writeInt(pid);
         dest.writeString(packageName);
@@ -61,6 +65,7 @@ public class RunningServiceInfo implements Parcelable {
             = new Parcelable.Creator<RunningServiceInfo>() {
         public RunningServiceInfo createFromParcel(Parcel source) {
             RunningServiceInfo info = new RunningServiceInfo();
+            info.isExecSpawned = source.readBoolean();
             info.uid = source.readInt();
             info.pid = source.readInt();
             info.packageName = source.readString();

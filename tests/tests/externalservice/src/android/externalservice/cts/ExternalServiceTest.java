@@ -392,11 +392,21 @@ public class ExternalServiceTest {
         assertNotEquals(Process.myUid(), id.uid);
         assertNotEquals(Process.myPid(), id.pid);
         assertEquals(mContext.getPackageName(), id.packageName);
-        assertNotEquals(id.pid, id.zygotePid);
+        if (id.isExecSpawned) {
+            // app zygote isn't used, zygote preloading is done inside service process
+            assertEquals(id.pid, id.zygotePid);
+        } else {
+            assertNotEquals(id.pid, id.zygotePid);
+        }
         assertNotEquals(Process.myPid(), id.zygotePid);
         assertNotEquals(-1, id.zygotePid);
-        assertEquals(SERVICE_PACKAGE, id.zygotePackage);
+        if (id.isExecSpawned) {
+            assertEquals(mContext.getPackageName(), id.zygotePackage);
+        } else {
+            assertEquals(SERVICE_PACKAGE, id.zygotePackage);
+        }
     }
+
 
     /** Tests binding an externalService that is started by the native zygote. */
     @Test
@@ -506,11 +516,33 @@ public class ExternalServiceTest {
         // Make sure that both services were started by the same zygote.
         assertNotEquals(-1, creatorServiceId.zygotePid);
         assertNotEquals(-1, serviceId.zygotePid);
-        assertNotEquals(creatorServiceId.pid, creatorServiceId.zygotePid);
-        assertNotEquals(serviceId.pid, serviceId.zygotePid);
+
+        if (creatorServiceId.isExecSpawned) {
+            // app zygote isn't used, zygote preloading is done inside service process
+            assertEquals(creatorServiceId.pid, creatorServiceId.zygotePid);
+        } else {
+            assertNotEquals(creatorServiceId.pid, creatorServiceId.zygotePid);
+        }
+
+        if (serviceId.isExecSpawned) {
+            assertEquals(serviceId.pid, serviceId.zygotePid);
+        } else {
+            assertNotEquals(serviceId.pid, serviceId.zygotePid);
+        }
+
         assertEquals(SERVICE_PACKAGE, creatorServiceId.zygotePackage);
-        assertEquals(SERVICE_PACKAGE, serviceId.zygotePackage);
-        assertEquals(creatorServiceId.zygotePid, serviceId.zygotePid);
+
+        if (serviceId.isExecSpawned) {
+            assertEquals(mContext.getPackageName(), serviceId.zygotePackage);
+        } else {
+            assertEquals(SERVICE_PACKAGE, serviceId.zygotePackage);
+        }
+
+        if (serviceId.isExecSpawned) {
+            assertNotEquals(creatorServiceId.zygotePid, serviceId.zygotePid);
+        } else {
+            assertEquals(creatorServiceId.zygotePid, serviceId.zygotePid);
+        }
 
         int myUid = Process.myUid();
         int myPid = Process.myPid();
