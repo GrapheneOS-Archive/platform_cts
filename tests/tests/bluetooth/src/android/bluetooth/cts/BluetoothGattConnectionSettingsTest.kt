@@ -28,6 +28,7 @@ import com.android.bluetooth.flags.Flags
 import com.google.common.truth.Expect
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.Executor
+import kotlin.test.assertFailsWith
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -74,6 +75,58 @@ class BluetoothGattConnectionSettingsTest {
         expect.that(settings.isAutoConnectEnabled()).isFalse()
         expect.that(settings.isOpportunisticEnabled()).isFalse()
         expect.that(settings.isAutomaticMtuEnabled()).isTrue()
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_GATT_CONN_SETTINGS, Flags.FLAG_RSSI_THRESHOLD_FOR_LE_CONN)
+    fun validateRssiThreshold() {
+        val defaultSettings = BluetoothGattConnectionSettings.Builder().build()
+        expect.that(defaultSettings.getRssiThresholdDbm())
+            .isEqualTo(BluetoothGattConnectionSettings.RSSI_THRESHOLD_NOT_SET)
+
+        val customSettings =
+            BluetoothGattConnectionSettings.Builder()
+                .setRssiThresholdDbm(-50)
+                .build()
+        expect.that(customSettings.getRssiThresholdDbm()).isEqualTo(-50)
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_GATT_CONN_SETTINGS, Flags.FLAG_RSSI_THRESHOLD_FOR_LE_CONN)
+    fun validatePathlossThreshold() {
+        val defaultSettings = BluetoothGattConnectionSettings.Builder().build()
+        expect.that(defaultSettings.getPathlossThresholdDb())
+            .isEqualTo(BluetoothGattConnectionSettings.PATHLOSS_THRESHOLD_NOT_SET)
+
+        val customSettings =
+            BluetoothGattConnectionSettings.Builder()
+                .setPathlossThresholdDb(50)
+                .build()
+        expect.that(customSettings.getPathlossThresholdDb()).isEqualTo(50)
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_GATT_CONN_SETTINGS, Flags.FLAG_RSSI_THRESHOLD_FOR_LE_CONN)
+    fun setRssiThreshold_invalidInput() {
+        val builder = BluetoothGattConnectionSettings.Builder()
+        assertFailsWith<IllegalArgumentException> {
+            builder.setRssiThresholdDbm(-129)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            builder.setRssiThresholdDbm(21)
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_GATT_CONN_SETTINGS, Flags.FLAG_RSSI_THRESHOLD_FOR_LE_CONN)
+    fun setPathlossThreshold_invalidInput() {
+        val builder = BluetoothGattConnectionSettings.Builder()
+        assertFailsWith<IllegalArgumentException> {
+            builder.setPathlossThresholdDb(-2)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            builder.setPathlossThresholdDb(101)
+        }
     }
 
     companion object {
