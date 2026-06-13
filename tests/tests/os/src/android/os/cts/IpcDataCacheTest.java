@@ -19,19 +19,14 @@ package android.os.cts;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.fail;
 
-import android.os.Flags;
 import android.os.IpcDataCache;
 import android.platform.test.annotations.AppModeSdkSandbox;
 import android.platform.test.annotations.DisabledOnRavenwood;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.filters.SmallTest;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 
 /**
@@ -46,8 +41,6 @@ import org.junit.Test;
 @SmallTest
 @AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 public class IpcDataCacheTest {
-
-    @Rule public final CheckFlagsRule mFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     // Configuration for creating caches
     private static final String MODULE = IpcDataCache.MODULE_TEST;
@@ -353,7 +346,6 @@ public class IpcDataCacheTest {
     // the API is flag-guarded and is therefore not guaranteed to be present in all builds.  This
     // test just verifies that the two APIs are interchangeable.
     @DisabledOnRavenwood(reason = "permissions are stubbed out in ravenwood")
-    @RequiresFlagsEnabled(Flags.FLAG_IPC_DATA_CACHE_TESTMODE_APIS)
     @Test
     public void testCacheTestMode() {
         // Create a cache that will write a system nonce.
@@ -393,9 +385,9 @@ public class IpcDataCacheTest {
         sysCache.invalidateCache();
     }
 
-    // Create a cache in the specified module.
+    // Create a cache in the specified module and verify that it can be written.
     private void testModule(String module) {
-        TestCache cache = new TestCache(IpcDataCache.MODULE_SYSTEM, "system");
+        TestCache cache = new TestCache(module, "testCache");
         cache.invalidateCache();
         IpcDataCache.setTestMode(false);
         try {
@@ -418,15 +410,6 @@ public class IpcDataCacheTest {
     public void testModules() {
         testModule(IpcDataCache.MODULE_BLUETOOTH);
         testModule(IpcDataCache.MODULE_SYSTEM);
-    }
-
-    // This is the same as testModules() except that it covers modules that are are currently
-    // flag-guarded.  When the flag is committed, the module list here can be moved into
-    // {@link #testModules}.
-    @DisabledOnRavenwood(reason = "permissions are stubbed out in ravenwood")
-    @RequiresFlagsEnabled(Flags.FLAG_IPC_DATA_CACHE_MODULE_ADSERVICES)
-    @Test
-    public void testModulesFlagged() {
         testModule(IpcDataCache.MODULE_ADSERVICES);
     }
 }
