@@ -147,7 +147,7 @@ public class BitmapTests extends ActivityTestBase {
 
                     mAnimator = ViewAnimationUtils.createCircularReveal(
                             child, 0, 0, 0, 90);
-                    mAnimator.setDuration(3000);
+                    mAnimator.setDuration(30000);
                     mAnimator.start();
 
                     Handler handler = new Handler(Looper.getMainLooper());
