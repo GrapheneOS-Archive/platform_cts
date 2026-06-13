@@ -2141,6 +2141,7 @@ public final class ServiceTest {
         IsolatedConnection conn1b = null;
         IsolatedConnection conn2 = null;
         int appZygotePid;
+        boolean isExecSpawning = android.system.Os.getenv("IS_EXEC_SPAWNED_APP_PROCESS") != null;
         try {
             conn1a = new IsolatedConnection();
             mContext.bindIsolatedService(
@@ -2169,7 +2170,12 @@ public final class ServiceTest {
                             InstrumentationRegistry.getInstrumentation(),
                             "ps -p " + ppid1a + " -o NAME=");
             result = result.replaceAll("\\s+", "");
-            assertThat(result).isEqualTo(APP_ZYGOTE_PROCESS_NAME);
+            if (isExecSpawning) {
+                // app zygotes aren't used when exec spawning is used
+                assertThat(result).isEqualTo("zygote64");
+            } else {
+                assertThat(result).isEqualTo(APP_ZYGOTE_PROCESS_NAME);
+            }
             appZygotePid = ppid1a;
         } finally {
             if (conn2 != null) {
@@ -2197,14 +2203,16 @@ public final class ServiceTest {
                 mContext.unbindService(conn1a);
             }
         }
-        // Sleep for 10 seconds, verify the app_zygote is gone
-        Thread.sleep(10000);
-        String result =
-                SystemUtil.runShellCommand(
-                        InstrumentationRegistry.getInstrumentation(),
-                        "ps -p " + appZygotePid + " -o NAME=");
-        result = result.replaceAll("\\s+", "");
-        assertThat(result).isEmpty();
+        if (!isExecSpawning) {
+            // Sleep for 10 seconds, verify the app_zygote is gone
+            Thread.sleep(10000);
+            String result =
+                    SystemUtil.runShellCommand(
+                            InstrumentationRegistry.getInstrumentation(),
+                            "ps -p " + appZygotePid + " -o NAME=");
+            result = result.replaceAll("\\s+", "");
+            assertThat(result).isEmpty();
+        }
     }
 
     /** Test that the system properly orders processes bound by an activity within the LRU list. */
