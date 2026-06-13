@@ -61,6 +61,8 @@ import static android.view.WindowManager.DISPLAY_IME_POLICY_LOCAL;
 
 import static com.android.server.display.feature.flags.Flags.FLAG_ENABLE_DISPLAY_CONTENT_MODE_MANAGEMENT;
 
+import static com.google.common.truth.Truth.assertThat;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -72,6 +74,7 @@ import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.ActivityOptions;
 import android.app.PendingIntent;
+import android.app.TaskInfo;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -91,11 +94,14 @@ import android.server.wm.WindowManagerState.Task;
 import android.view.SurfaceView;
 
 import com.android.compatibility.common.util.ApiTest;
+import com.android.compatibility.common.util.SystemUtil;
 
 import org.junit.Before;
 import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
+
+import java.util.List;
 
 /**
  * Build/Install/Run:
@@ -1194,6 +1200,53 @@ public class MultiDisplayActivityLaunchTests extends MultiDisplayTestBase {
 
         assertFalse("The activity should not be launched on the secondary display",
                 mWmState.hasActivityInDisplay(newDisplay.mId, TEST_ACTIVITY));
+    }
+
+    /**
+     * Verifying that the activities launched on the different displays are returned in the list of
+     * running Tasks and the Tasks are associated to the corresponding target display id.
+     */
+    @Test
+    @ApiTest(apis = {"android.app.TaskInfo#getDisplayId"})
+    public void testRunningTasksOnMultipleDisplays() {
+        final DisplayContent secondaryDisplay =
+                createManagedVirtualDisplaySession().createDisplay();
+        final ActivityManager activityManager =
+                mTargetContext.getSystemService(ActivityManager.class);
+        try {
+            // start TEST_ACTIVITY on the default display.
+            launchActivity(TEST_ACTIVITY);
+            // start SECOND_ACTIVITY on the secondary display.
+            launchActivityOnDisplay(SECOND_ACTIVITY, secondaryDisplay.mId);
+
+            final List<ActivityManager.RunningTaskInfo> runningTaskList =
+                    SystemUtil.runWithShellPermissionIdentity(
+                            () -> activityManager.getRunningTasks(20),
+                            android.Manifest.permission.REAL_GET_TASKS);
+            final TaskInfo taskInfoTest = getTaskInfo(runningTaskList, TEST_ACTIVITY);
+            final TaskInfo taskInfoSecond = getTaskInfo(runningTaskList, SECOND_ACTIVITY);
+            assertThat(taskInfoTest).isNotNull();
+            assertThat(taskInfoSecond).isNotNull();
+
+            // The tasks are running on the corresponding target display
+            assertThat(taskInfoTest.getDisplayId()).isEqualTo(getMainDisplayId());
+            assertThat(taskInfoSecond.getDisplayId()).isEqualTo(secondaryDisplay.mId);
+        } finally {
+            // Manually finish the activities to ensure transitions settle before teardown
+            activityManager.getAppTasks().forEach(ActivityManager.AppTask::finishAndRemoveTask);
+            mWmState.waitForAppTransitionIdleOnDisplay(secondaryDisplay.mId);
+            mWmState.waitForAppTransitionIdleOnDisplay(getMainDisplayId());
+        }
+    }
+
+    private <T extends TaskInfo> TaskInfo getTaskInfo(
+            List<T> taskList, ComponentName activityComponentName) {
+        for (TaskInfo ti : taskList) {
+            if (ti.baseActivity != null && ti.baseActivity.equals(activityComponentName)) {
+                return ti;
+            }
+        }
+        return null;
     }
 
     private void assertBroughtExistingTaskToAnotherDisplay(int flags, ComponentName topActivity) {
