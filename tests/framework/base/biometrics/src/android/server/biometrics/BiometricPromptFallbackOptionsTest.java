@@ -540,9 +540,6 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
                 "android.hardware.biometrics.BiometricPrompt.Builder#addFallbackOption",
                 "android.hardware.biometrics.FallbackOption#getIconType"
             })
-    @RequiresFlagsEnabled({
-        Flags.FLAG_ADD_FALLBACK_ICONS
-    })
     @Test
     public void testFallbackOptions_icons() {
         final String resetText = "Reset Password";

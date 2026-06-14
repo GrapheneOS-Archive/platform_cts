@@ -16,9 +16,6 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.graphics.Color;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
@@ -29,10 +26,10 @@ import android.view.View;
 import android.widget.TextView;
 
 import com.android.compatibility.common.util.CddTest;
-import com.android.compatibility.common.util.ResultType;
-import com.android.compatibility.common.util.ResultUnit;
-import com.android.cts.verifier.CtsVerifierReportLog;
-import com.android.cts.verifier.PassFailButtons;
+import com.android.cts.verifier.audio.base.AudioTestBaseActivity;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
 import com.android.cts.verifier.audio.audiolib.AudioSystemFlags;
@@ -40,7 +37,7 @@ import com.android.cts.verifier.audio.audiolib.DisplayUtils;
 
 @CddTest(requirement = "7.8.2.1/C-1-1,C-1-2,C-1-3,C-1-4,C-2-1")
 public class AnalogHeadsetAudioActivity
-        extends PassFailButtons.Activity {
+        extends AudioTestBaseActivity {
     private static final String TAG = AnalogHeadsetAudioActivity.class.getSimpleName();
     private static final boolean DEBUG = false;
 
@@ -119,7 +116,10 @@ public class AnalogHeadsetAudioActivity
         displayHeadsetSupport();
 
         setPassFailButtonClickListeners();
-        getPassButton().setEnabled(calculatePass());
+        updateTestState();
+        if (mHeadsetSupport != AudioDeviceUtils.SUPPORTSDEVICE_YES) {
+            showSkipDialog(R.string.skip_reason_lacks_support_template, "analog headset");
+        }
 
         DisplayUtils.setKeepScreenOn(this, true);
     }
@@ -173,87 +173,54 @@ public class AnalogHeadsetAudioActivity
         return sb.toString();
     }
 
-    private boolean calculatePass() {
+    private void updateTestState() {
         if (mHeadsetSupport != AudioDeviceUtils.SUPPORTSDEVICE_YES) {
             mResultsTxt.setText(getString(R.string.analog_headset_nosupportpass));
-            return true;
-        } else if (!isReportLogOkToPass()) {
-            mResultsTxt.setText(getString(R.string.audio_general_reportlogtest));
-            return false;
-        } else {
-            boolean pass = mHeadsetDeviceInfo != null
-                    && (mIsTVOrFixedVolume
-                        || ((mHasHeadsetHook || mHasPlayPause) && mHasVolUp && mHasVolDown));
-            if (pass) {
-                mResultsTxt.setText(getString(R.string.analog_headset_pass));
-            }
+            markAsSkipped(SkipReason.ANALOG_HEADSET_UNSUPPORTED);
+        } else if (mHeadsetDeviceInfo == null) {
             mResultsTxt.setText(generateStateString());
-            return pass;
+            resetTestStatus();
+        } else {
+            boolean pass = mIsTVOrFixedVolume
+                    || ((mHasHeadsetHook || mHasPlayPause) && mHasVolUp && mHasVolDown);
+            mResultsTxt.setText(generateStateString());
+            if (!hasRun()) {
+                resetTestStatus();
+            } else if (pass) {
+                markAsPassed(null);
+            } else {
+                markAsFailed(null);
+            }
         }
     }
 
     @Override
-    public boolean requiresReportLog() {
-        return true;
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.ANALOG_HEADSET_ACTIVITY;
     }
 
     @Override
-    public String getReportFileName() { return PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME; }
-
-    @Override
-    public final String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, SECTION_ANALOG_HEADSET);
+    public boolean hasRun() {
+        return mHeadsetDeviceInfo != null
+                && (mIsTVOrFixedVolume
+                        || mHasHeadsetHook
+                        || mHasPlayPause
+                        || mHasVolUp
+                        || mHasVolDown);
     }
 
-    //
-    // Reporting
-    //
     @Override
-    public void recordTestResults() {
-        CtsVerifierReportLog reportLog = getReportLog();
-        reportLog.addValue(
-                KEY_HAS_HEADSET_PORT,
-                mHeadsetDeviceInfo != null ? 1 : 0,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
+    public void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder) {
+        var builder =
+                CtsVerifierAudioTestCases.AnalogHeadsetAudioActivity.newBuilder()
+                        .setHasHeadsetPort(mHeadsetDeviceInfo != null ? 1 : 0)
+                        .setHeadsetConnected(mHeadsetDeviceInfo != null ? 1 : 0)
+                        .setKeycodeHeadsetHook(mHasHeadsetHook ? 1 : 0)
+                        .setKeycodePlayPause(mHasPlayPause ? 1 : 0)
+                        .setKeycodeVolumeUp(mHasVolUp ? 1 : 0)
+                        .setKeycodeVolumeDown(mHasVolDown ? 1 : 0);
 
-//        reportLog.addValue(
-//                KEY_CLAIMS_HEADSET_PORT,
-//                mPlaybackSuccess ? 1 : 0,
-//                ResultType.NEUTRAL,
-//                ResultUnit.NONE);
-
-        reportLog.addValue(
-                KEY_HEADSET_CONNECTED,
-                mHeadsetDeviceInfo != null ? 1 : 0,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-
-        reportLog.addValue(
-                KEY_KEYCODE_HEADSETHOOK,
-                mHasHeadsetHook ? 1 : 0,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-
-        reportLog.addValue(
-                KEY_KEYCODE_PLAY_PAUSE,
-                mHasPlayPause ? 1 : 0,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-
-        reportLog.addValue(
-                KEY_KEYCODE_VOLUME_UP,
-                mHasVolUp ? 1 : 0,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-
-        reportLog.addValue(
-                KEY_KEYCODE_VOLUME_DOWN,
-                mHasVolDown ? 1 : 0,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-
-        reportLog.submit();
+        recordBuilder.setAnalogHeadsetActivity(builder.build());
     }
 
     //
@@ -265,6 +232,7 @@ public class AnalogHeadsetAudioActivity
         mHasVolUp = false;
         mHasVolDown = false;
         showKeyMessagesState();
+        updateTestState();
     }
 
     private void showKeyMessagesState() {
@@ -319,25 +287,25 @@ public class AnalogHeadsetAudioActivity
                 case KeyEvent.KEYCODE_HEADSETHOOK:
                     mHasHeadsetHook = true;
                     showKeyMessagesState();
-                    getPassButton().setEnabled(calculatePass());
+                    updateTestState();
                     break;
 
                 case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
                     mHasPlayPause = true;
                     showKeyMessagesState();
-                    getPassButton().setEnabled(calculatePass());
+                    updateTestState();
                     break;
 
                 case KeyEvent.KEYCODE_VOLUME_UP:
                     mHasVolUp = true;
                     showKeyMessagesState();
-                    getPassButton().setEnabled(calculatePass());
+                    updateTestState();
                     break;
 
                 case KeyEvent.KEYCODE_VOLUME_DOWN:
                     mHasVolDown = true;
                     showKeyMessagesState();
-                    getPassButton().setEnabled(calculatePass());
+                    updateTestState();
                     break;
             }
         }

@@ -26,7 +26,6 @@ android_test_helper_app {
     target_sdk_version: "34",
     srcs: [
         ":CtsStatsdAdpfAppSource",
-        ":statslog-statsdatom-cts-java-gen",
     ],
     libs: [
         "android.test.runner.stubs.system",
@@ -37,6 +36,7 @@ android_test_helper_app {
         "ctstestrunner-axt",
         "compatibility-device-util-axt",
         "androidx.test.rules",
+        "statslog-cts",
     ],
 }
 

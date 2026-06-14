@@ -25,7 +25,6 @@ android_test_helper_app {
     min_sdk_version: "28",
     srcs: [
         ":CtsStatsdAlarmHelperSource",
-        ":statslog-statsdatom-cts-java-gen",
     ],
     libs: [
         "android.test.runner.stubs.system",
@@ -39,6 +38,7 @@ android_test_helper_app {
         "androidx.legacy_legacy-support-v4",
         "androidx.test.rules",
         "cts-net-utils",
+        "statslog-cts",
     ],
     compile_multilib: "both",
     v4_signature: true,

@@ -56,7 +56,6 @@ android_test_helper_app {
     target_sdk_version: "36",
     srcs: [
         "src/**/*.java",
-        ":statslog-statsdatom-cts-java-gen",
     ],
     libs: [
         "androidx.annotation_annotation",
@@ -76,6 +75,7 @@ android_test_helper_app {
         "collector-device-lib",
         "cts_adpf_atom_common",
         "flag-junit",
+        "statslog-cts",
     ],
     jni_libs: [
         "liblmkhelper_statsdatom",
@@ -86,23 +86,10 @@ android_test_helper_app {
     v4_signature: true,
 }
 
-java_library_static {
+java_stats_log_library {
     name: "statslog-cts",
-    srcs: [
-        ":statslog-statsdatom-cts-java-gen",
-    ],
-    libs: [
-        "androidx.annotation_annotation",
-    ],
-    visibility: [
-        "//cts/hostsidetests/statsdapp/apps:__subpackages__",
-        "//vendor:__subpackages__",
-    ],
-}
-
-genrule {
-    name: "statslog-statsdatom-cts-java-gen",
-    tools: ["stats-log-api-gen"],
-    cmd: "$(location stats-log-api-gen) --java $(out) --module cts --javaPackage com.android.server.cts.device.statsdatom --javaClass StatsLogStatsdCts",
-    out: ["com/android/server/cts/device/statsdatom/StatsLogStatsdCts.java"],
+    module_name: "cts",
+    package_name: "com.android.server.cts.device.statsdatom",
+    class_name: "StatsLogStatsdCts",
+    sdk_version: "system_current",
 }
