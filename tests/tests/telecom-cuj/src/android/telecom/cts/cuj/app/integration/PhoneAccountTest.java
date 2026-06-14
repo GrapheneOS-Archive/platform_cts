@@ -347,7 +347,6 @@ public class PhoneAccountTest extends BaseAppVerifier {
     }
 
     /** Verify RTT related capabilities. */
-    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_CHANGE_RTT_TO_AUDIO)
     @Test
     public void testRttCapabilities() throws Exception {
         if (!mShouldTestTelecom) {
