@@ -3445,7 +3445,6 @@ public class VehiclePropertyVerifiers {
                         .setReadPermission(ImmutableSet.of(Car.PERMISSION_TIRES));
 
         if (VehiclePropertyVerifier.isAtLeastB()) {
-            verifierBuilder.requireMinMaxValues();
             verifierBuilder.addReadPermission(Car.PERMISSION_TIRES_3P);
         }
         return verifierBuilder;
