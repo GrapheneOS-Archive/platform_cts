@@ -428,4 +428,24 @@ public class MultiCodecPerfTestBase {
 
         return isWidevineL1Supported() && isInternetAvailable();
     }
+
+    /**
+     * Helper subclass of {@link Pair} that formats the string representation of a pair using an
+     * underscore instead of a space, preventing spaces in parameterized test names.
+     */
+    public static class MediaTypeCodecPair<F, S> extends Pair<F, S> {
+        public MediaTypeCodecPair(F first, S second) {
+            super(first, second);
+        }
+
+        /** Convenience method to create a new {@link MediaTypeCodecPair} instance. */
+        public static <A, B> MediaTypeCodecPair<A, B> create(A a, B b) {
+            return new MediaTypeCodecPair<>(a, b);
+        }
+
+        @Override
+        public String toString() {
+            return "Pair{" + first + "_" + second + "}";
+        }
+    }
 }
