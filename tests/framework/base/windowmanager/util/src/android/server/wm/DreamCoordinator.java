@@ -16,21 +16,26 @@
 
 package android.server.wm;
 
+import static org.junit.Assume.assumeTrue;
+
 import android.app.DreamManager;
 import android.content.ComponentName;
 import android.content.Context;
+import android.provider.Settings;
 
-import static org.junit.Assume.assumeTrue;
-
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.SystemUtil;
 
 public class DreamCoordinator {
+    private static final int SETTINGS_PROPAGATION_TIMEOUT_MS = 5000;
     private final DreamManager mDreamManager;
+    private final Context mContext;
 
     private boolean mSetup;
     private boolean mDefaultDreamServiceEnabled;
 
     public DreamCoordinator(Context context) {
+        mContext = context;
         mDreamManager = context.getSystemService(DreamManager.class);
     }
 
@@ -85,6 +90,7 @@ public class DreamCoordinator {
 
     public ComponentName setActiveDream(ComponentName dream) {
         SystemUtil.runWithShellPermissionIdentity(() -> mDreamManager.setActiveDream(dream));
+        waitActiveDream(dream, SETTINGS_PROPAGATION_TIMEOUT_MS);
         return getDreamActivityName(dream);
     }
 
@@ -100,5 +106,21 @@ public class DreamCoordinator {
 
     public boolean isDreaming() {
         return SystemUtil.runWithShellPermissionIdentity(mDreamManager::isDreaming);
+    }
+
+    private void waitActiveDream(ComponentName dream, int timeoutMs) {
+        PollingCheck.waitFor(timeoutMs, () -> {
+            final String setting = Settings.Secure.getString(mContext.getContentResolver(),
+                    "screensaver_components");
+            if (setting == null) {
+                return false;
+            }
+            final String[] components = setting.split(",");
+            if (components.length == 0) {
+                return false;
+            }
+            final ComponentName activeDream = ComponentName.unflattenFromString(components[0]);
+            return dream.equals(activeDream);
+        });
     }
 }
