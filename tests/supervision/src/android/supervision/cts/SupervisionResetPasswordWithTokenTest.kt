@@ -233,12 +233,8 @@ class SupervisionResetPasswordWithTokenTest : BaseSupervisionTest() {
 
     private fun withTestAppForUser(action: (user: UserReference, app: TestAppInstance) -> Unit) {
         TestApis.users().createUser().forTesting(true).createAndStart().use { user ->
-            try {
-                TestAppProvider().any().install(user).use { app ->
-                    callWithShellPermissionIdentity(MANAGE_ROLE_HOLDERS) { action(user, app) }
-                }
-            } finally {
-                user.remove()
+            TestAppProvider().any().install(user).use { app ->
+                callWithShellPermissionIdentity(MANAGE_ROLE_HOLDERS) { action(user, app) }
             }
         }
     }
