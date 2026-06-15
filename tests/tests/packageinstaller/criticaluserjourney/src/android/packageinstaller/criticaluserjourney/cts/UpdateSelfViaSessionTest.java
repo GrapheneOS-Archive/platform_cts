@@ -42,9 +42,14 @@ public class UpdateSelfViaSessionTest extends InstallationTestBase {
 
         toggleToGrantRequestInstallPackagesPermission();
 
-        clickUpdateButtonForInstallerUpdateSelf();
+        waitForPackageReplaced(INSTALLER_PACKAGE_NAME, () -> {
+            try {
+                clickUpdateButtonForInstallerUpdateSelf();
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
 
-        assertInstallSuccess();
         assertInstallerVersion2Installed();
     }
 
@@ -110,9 +115,14 @@ public class UpdateSelfViaSessionTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickUpdateButtonForInstallerUpdateSelf();
+        waitForPackageReplaced(INSTALLER_PACKAGE_NAME, () -> {
+            try {
+                clickUpdateButtonForInstallerUpdateSelf();
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
 
-        assertInstallSuccess();
         assertInstallerVersion2Installed();
     }
 
