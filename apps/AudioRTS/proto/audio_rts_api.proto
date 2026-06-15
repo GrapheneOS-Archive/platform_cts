@@ -7,12 +7,14 @@ option java_multiple_files = true;
 option java_outer_classname = "AudioRtsServiceProto";
 
 // ----------- Test Synchronization Service -----------
-// Service for notifying the host when a test starts or ends.
-// This is used to synchronize the test execution on the device with the
-// test runner on the host.
+// Service for notifying the host when a test starts or ends, and for
+// dynamically registering discovered verification targets from the device.
 service TestSyncService {
   rpc StartTest(StartTestRequest) returns (StartTestResponse) {}
   rpc EndTest(EndTestRequest) returns (EndTestResponse) {}
+
+  // Dynamically registers discovered verification targets from the client to the host runner
+  rpc RegisterRtsTests(RegisterRtsTestsRequest) returns (RegisterRtsTestsResponse) {}
 }
 
 message StartTestRequest {
@@ -30,6 +32,19 @@ message EndTestRequest {
 }
 
 message EndTestResponse {
+  bool acknowledged = 1;
+}
+
+message RegisterRtsTestsRequest {
+  repeated RtsTestEntry rts_test_entries = 1;
+}
+
+message RtsTestEntry {
+  string test_name = 1;
+  repeated string required_hardware = 2;
+}
+
+message RegisterRtsTestsResponse {
   bool acknowledged = 1;
 }
 
