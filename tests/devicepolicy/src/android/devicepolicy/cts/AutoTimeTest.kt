@@ -42,11 +42,7 @@ import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
 @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING, Flags.FLAG_POLICY_STREAMLINING_AUTO_TIME)
-@UsesEnterprisePolicies(
-    scopeUser = AutoTimePolicyScopeUser::class,
-    scopeDevice = AutoTimePolicyScopeDevice::class,
-    scopeParentUser = AutoTimePolicyScopeParentUser::class,
-)
+@UsesEnterprisePolicies(scopeDevice = AutoTimePolicyScopeDevice::class)
 @ApiTest(
     apis =
         [

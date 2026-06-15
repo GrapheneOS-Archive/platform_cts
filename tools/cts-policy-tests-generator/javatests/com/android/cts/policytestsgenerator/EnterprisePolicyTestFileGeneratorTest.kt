@@ -28,7 +28,7 @@ import org.junit.runner.RunWith
 class EnterprisePolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
 
     @Test
-    fun scopeUser_notAllowed_generatesEmptyEnterprisePolicy() {
+    fun scopeUser_notAllowed_doesNotGenerateEnterprisePolicy() {
         val metadata =
             policyMetadata(
                 "MY_POLICY_NAME",
@@ -41,21 +41,22 @@ class EnterprisePolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
 
         val output_file = TestFileGenerator(metadata).generate()
 
-        assertThat(output_file.getEnterprisePolicy(PolicyScope.POLICY_SCOPE_USER))
+        assertThat(output_file.getEnterprisePolicy(PolicyScope.POLICY_SCOPE_USER)).isNull()
+        assertThat(output_file.getUsesEnterprisePolicies())
             .isEqualTo(
                 """
-                @EnterprisePolicy(
-                    dpc = [],
-                    permissions = [],
+                @UsesEnterprisePolicies(
+
+                    scopeDevice = MyPolicyNamePolicyScopeDevice::class,
+                    scopeParentUser = MyPolicyNamePolicyScopeParentUser::class,
                 )
-                public final class MyPolicyNamePolicyScopeUser
                 """
                     .trimIndent()
             )
     }
 
     @Test
-    fun scopeParentUser_notAllowed_generatesEmptyEnterprisePolicy() {
+    fun scopeParentUser_notAllowed_doesNotGenerateEnterprisePolicy() {
         val metadata =
             policyMetadata(
                 "MY_POLICY_NAME",
@@ -68,21 +69,22 @@ class EnterprisePolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
 
         val output_file = TestFileGenerator(metadata).generate()
 
-        assertThat(output_file.getEnterprisePolicy(PolicyScope.POLICY_SCOPE_PARENT_USER))
+        assertThat(output_file.getEnterprisePolicy(PolicyScope.POLICY_SCOPE_PARENT_USER)).isNull()
+        assertThat(output_file.getUsesEnterprisePolicies())
             .isEqualTo(
                 """
-                @EnterprisePolicy(
-                    dpc = [],
-                    permissions = [],
+                @UsesEnterprisePolicies(
+                    scopeUser = MyPolicyNamePolicyScopeUser::class,
+                    scopeDevice = MyPolicyNamePolicyScopeDevice::class,
+
                 )
-                public final class MyPolicyNamePolicyScopeParentUser
                 """
                     .trimIndent()
             )
     }
 
     @Test
-    fun scopeDevice_notAllowed_generatesEmptyEnterprisePolicy() {
+    fun scopeDevice_notAllowed_doesNotGenerateEnterprisePolicy() {
         val metadata =
             policyMetadata(
                 "MY_POLICY_NAME",
@@ -95,14 +97,15 @@ class EnterprisePolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
 
         val output_file = TestFileGenerator(metadata).generate()
 
-        assertThat(output_file.getEnterprisePolicy(PolicyScope.POLICY_SCOPE_DEVICE))
+        assertThat(output_file.getEnterprisePolicy(PolicyScope.POLICY_SCOPE_DEVICE)).isNull()
+        assertThat(output_file.getUsesEnterprisePolicies())
             .isEqualTo(
                 """
-                @EnterprisePolicy(
-                    dpc = [],
-                    permissions = [],
+                @UsesEnterprisePolicies(
+                    scopeUser = MyPolicyNamePolicyScopeUser::class,
+
+                    scopeParentUser = MyPolicyNamePolicyScopeParentUser::class,
                 )
-                public final class MyPolicyNamePolicyScopeDevice
                 """
                     .trimIndent()
             )

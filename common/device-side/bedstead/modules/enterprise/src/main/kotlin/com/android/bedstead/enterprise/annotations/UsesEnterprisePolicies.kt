@@ -21,6 +21,9 @@ import com.google.auto.value.AutoAnnotation
 import java.lang.annotation.Inherited
 import kotlin.reflect.KClass
 
+// Default value used for scopes that are not supported.
+@EnterprisePolicy(dpc = [], permissions = []) public final class UnsupportedScope
+
 /**
  * Mark a test class as testing the given {@code EnterprisePolicy}.
  *
@@ -35,18 +38,27 @@ annotation class UsesEnterprisePolicies(
     /**
      * The {@link EnterprisePolicy} used when the test annotations use scope {@code
      * POLICY_SCOPE_USER}.
+     *
+     * Not setting this value indicates the policy can not be set by any admin with scope {@code
+     * POLICY_SCOPE_USER}.
      */
-    val scopeUser: KClass<*>,
+    val scopeUser: KClass<*> = UnsupportedScope::class,
     /**
      * The {@link EnterprisePolicy} used when the test annotations use scope {@code
      * POLICY_SCOPE_DEVICE}.
+     *
+     * Not setting this value indicates the policy can not be set by any admin with scope {@code
+     * POLICY_SCOPE_DEVICE}.
      */
-    val scopeDevice: KClass<*>,
+    val scopeDevice: KClass<*> = UnsupportedScope::class,
     /**
      * The {@link EnterprisePolicy} used when the test annotations use scope {@code
      * POLICY_SCOPE_PARENT_USER}.
+     *
+     * Not setting this value indicates the policy can not be set by any admin with scope {@code
+     * POLICY_SCOPE_PARENT_USER}.
      */
-    val scopeParentUser: KClass<*>,
+    val scopeParentUser: KClass<*> = UnsupportedScope::class,
 )
 
 @AutoAnnotation
