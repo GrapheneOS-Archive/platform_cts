@@ -38,7 +38,7 @@
     <option name="compatibility:include-filter" value="CtsLocationGnssTestCases[instant] android.location.cts.gnss.GnssLocationUpdateIntervalTest#testTimeDriftBetweenUtcTimeAndElapsedRealtime"/>
     <option name="compatibility:include-filter" value="CtsLocationGnssTestCases[instant] android.location.cts.gnss.GnssLocationValuesTest#testLocationRegularFields"/>
     <option name="compatibility:include-filter" value="CtsLocationGnssTestCases[instant] android.location.cts.gnss.GnssLocationValuesTest#testRequestWhenLocationSettingOff"/>
-    <option name="compatibility:include-filter" value="CtsLocationGnssTestCases[instant] android.location.cts.gnss.GnssMeasurementRegistrationTest#testGnssMeasurementRegistration_enableFullTracking"/>
+    <option name="compatibility:include-filter" value="CtsLocationGnssTestCases[instant] android.location.cts.gnss.GnssMeasurementRegistrationTest#testGnssMeasurementRegistration_2secInterval"/>
     <option name="compatibility:include-filter" value="CtsLocationGnssTestCases[instant] android.location.cts.gnss.GnssMeasurementValuesTest#testListenForGnssMeasurements"/>
     <option name="compatibility:include-filter" value="CtsLocationGnssTestCases[instant] android.location.cts.gnss.GnssMeasurementsConstellationTest#testGnssMultiConstellationSupported"/>
     <option name="compatibility:include-filter" value="CtsLocationGnssTestCases[instant] android.location.cts.gnss.GnssNavigationMessageRegistrationTest#testGnssNavigationMessageRegistration"/>
