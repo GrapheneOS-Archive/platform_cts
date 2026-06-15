@@ -177,6 +177,7 @@ TAKE_PHOTO_CMD = 'input keyevent KEYCODE_CAMERA'
 WAIT_INTERVAL_FIVE_SECONDS = datetime.timedelta(seconds=5)
 WATCH_WAIT_TIME_SECONDS = 2
 ZOOM_RATIO_STR = 'zoomRatio'
+ZOOM_RATIO_TEXT_FIELD_VISIBLE_ATTEMPTS = 10
 MORE_BUTTON_TXT = 'More'
 JCA_HIDE_COMPONENTS_RES_ID = 'btn_debug_hide_components'
 
@@ -332,6 +333,54 @@ def set_jca_flash_mode(dut, log_path, flash_mode_desc):
   dut.ui(res=QUICK_SETTINGS_RESOURCE_ID).click()
 
 
+def _make_zoom_ratio_text_field_visible(dut, log_path, text_field):
+  """Make sure the text field for setting the zoom ratio is visible.
+
+  Args:
+    dut: An Android controller device object.
+    log_path: str; log path to save screenshots.
+    text_field: A snippet-uiautomator selector object for the text field.
+  Raises:
+    AssertionError: If the text field is not found after multiple attempts.
+  """
+  for attempt in range(ZOOM_RATIO_TEXT_FIELD_VISIBLE_ATTEMPTS):
+    logging.debug(
+        'Attempt %d to open debug overlay and set zoom ratio', attempt + 1)
+    debug_button_exists = dut.ui(
+        res=UI_DEBUG_OVERLAY_BUTTON_RESOURCE_ID).wait.exists(
+            UI_OBJECT_WAIT_TIME_SECONDS)
+    if not debug_button_exists:
+      logging.warning(
+          'Debug button not found, trying again on the same screen.')
+      dut.take_screenshot(
+          log_path, prefix='cannot_find_debug_button')
+      dut.ui(pkg=JETPACK_CAMERA_APP_PACKAGE_NAME).click()
+      continue
+    dut.ui(res=UI_DEBUG_OVERLAY_BUTTON_RESOURCE_ID).click()
+    # Wait for debug overlay menu to appear
+    set_zoom_ratio_button = dut.ui(
+        res=UI_DEBUG_OVERLAY_SET_ZOOM_RATIO_BUTTON_RESOURCE_ID)
+    if not set_zoom_ratio_button.wait.exists(
+        UI_OBJECT_WAIT_TIME_SECONDS):
+      dut.take_screenshot(
+          log_path, prefix='cannot_find_set_zoom_ratio_button')
+      logging.debug('JCA UI dump: %s', dut.ui.dump())
+      logging.warning(
+          'Set Zoom Ratio button not found! Trying again on the same screen.')
+      continue
+    # Click the set zoom ratio button to open the dialog
+    set_zoom_ratio_button.click()
+    if text_field.wait.exists(UI_OBJECT_WAIT_TIME_SECONDS):
+      break
+    # Attempt unsuccessful, pressing back to try again.
+    dut.ui.press.back()
+  else:
+    dut.take_screenshot(log_path, prefix='cannot_find_text_field')
+    logging.debug('JCA UI dump: %s', dut.ui.dump())
+    # TODO: b/522622230 - trigger a retry instead of failing.
+    raise AssertionError('Text field not found after multiple attempts!')
+
+
 def jca_ui_zoom(dut, zoom_ratio, log_path):
   """Interacts with the debug JCA overlay UI to zoom to the desired zoom ratio.
 
@@ -362,28 +411,7 @@ def jca_ui_zoom(dut, zoom_ratio, log_path):
   text_field = dut.ui(
       res=UI_DEBUG_OVERLAY_SET_ZOOM_RATIO_TEXT_FIELD_RESOURCE_ID)
   if not text_field.wait.exists(UI_OBJECT_WAIT_TIME_SECONDS):
-    # Text field doesn't exist, need to open debug overlay first
-    dut.ui(res=UI_DEBUG_OVERLAY_BUTTON_RESOURCE_ID).click()
-    # Wait for debug overlay menu to appear
-    set_zoom_ratio_button = dut.ui(
-        res=UI_DEBUG_OVERLAY_SET_ZOOM_RATIO_BUTTON_RESOURCE_ID)
-    if not set_zoom_ratio_button.wait.exists(
-        UI_OBJECT_WAIT_TIME_SECONDS):
-      dut.take_screenshot(log_path, prefix='cannot_find_set_zoom_ratio_button')
-      logging.debug('JCA UI dump: %s', dut.ui.dump())
-      raise AssertionError('Set Zoom Ratio button not found!')
-    # Click the set zoom ratio button to open the dialog
-    set_zoom_ratio_button.click()
-    # Wait for the text field to appear after opening the dialog
-    if not text_field.wait.exists(UI_OBJECT_WAIT_TIME_SECONDS):
-      dut.ui(pkg=JETPACK_CAMERA_APP_PACKAGE_NAME).click()
-      if text_field.wait.exists(UI_OBJECT_WAIT_TIME_SECONDS):
-        logging.debug(
-            'JCA UI needed to be clicked after clicking set zoom ratio button')
-      else:
-        dut.take_screenshot(log_path, prefix='cannot_find_text_field')
-        logging.debug('JCA UI dump: %s', dut.ui.dump())
-        raise AssertionError('Text field not found!')
+    _make_zoom_ratio_text_field_visible(dut, log_path, text_field)
   text_field.set_text(str(zoom_ratio))
   set_zoom_ratio_set_button = dut.ui(
       res=UI_DEBUG_OVERLAY_SET_ZOOM_RATIO_SET_BUTTON_RESOURCE_ID)
