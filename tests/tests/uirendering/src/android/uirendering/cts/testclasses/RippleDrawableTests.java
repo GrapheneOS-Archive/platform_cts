@@ -18,7 +18,6 @@ package android.uirendering.cts.testclasses;
 
 import static org.junit.Assert.assertTrue;
 
-import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -36,13 +35,11 @@ import android.uirendering.cts.testinfrastructure.ActivityTestBase;
 import android.uirendering.cts.testinfrastructure.ViewInitializer;
 import android.widget.FrameLayout;
 
-import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.MediumTest;
 import androidx.test.runner.AndroidJUnit4;
 
 import com.android.graphics.hwui.flags.Flags;
 
-import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -55,12 +52,6 @@ public class RippleDrawableTests extends ActivityTestBase {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
-    private Context mContext;
-
-    @Before
-    public void setup() {
-        mContext = InstrumentationRegistry.getTargetContext();
-    }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_RIPPLE_DRAWABLE_HW_ACCEL_MASK)
