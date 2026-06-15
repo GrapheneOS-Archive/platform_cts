@@ -22,6 +22,7 @@ object Components : BackgroundActivityComponentsProvider() {
     @JvmField val APP_A_PACKAGE_NAME = packageName
 
     @JvmField val APP_A_TEST_SERVICE = TEST_SERVICE
+    @JvmField val APP_A_TEST_WALLPAPER_SERVICE = component("TestWallpaperService")
 
     @JvmField val APP_A_BACKGROUND_ACTIVITY = BACKGROUND_ACTIVITY
     @JvmField val APP_A_SECOND_BACKGROUND_ACTIVITY = SECOND_BACKGROUND_ACTIVITY
