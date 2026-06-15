@@ -35,9 +35,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class MockDataService {
     private static final String TAG = "MockDataService";
+    private static final Pattern PROTOCOL_TYPE_PATTERN =
+            Pattern.compile("\\bprotocolType=(-?\\d+)");
     private String mTag;
     private Context mContext;
 
@@ -407,6 +411,20 @@ public class MockDataService {
         return mIsImsDataNetworkNotified;
     }
 
+    private int getProtocolType(String string) {
+        Matcher matcher = PROTOCOL_TYPE_PATTERN.matcher(string);
+        if (matcher.find()) {
+            try {
+                int protocolType = Integer.parseInt(matcher.group(1));
+                Log.d(mTag, "getProtocolType: " + protocolType);
+                return protocolType;
+            } catch (NumberFormatException e) {
+                Log.e(mTag, "getProtocolType(): Failed to parse protocol type", e);
+            }
+        }
+        return PdpProtocolType.IP;
+    }
+
     public synchronized void setBridgeTheDataConnection(String string) {
         try {
             String[] lines = new String[] {};
@@ -428,6 +446,7 @@ public class MockDataService {
                     this.mInternetGateways = getGateways(str);
                     this.mInternetMtuV4 = getMtu(str);
                     this.mInternetMtuV6 = getMtu(str);
+                    this.mInternetType = getProtocolType(str);
                 } else if (capabilities.contains("IMS")) {
                     Log.d(mTag, "[ims]:" + str);
                     sSupportedCapabilities.add("ims");
@@ -438,6 +457,7 @@ public class MockDataService {
                     this.mImsPcscf = getPcscf(str);
                     this.mImsMtuV4 = getMtu(str);
                     this.mImsMtuV6 = getMtu(str);
+                    this.mImsType = getProtocolType(str);
                 }
             }
         } catch (Exception e) {
