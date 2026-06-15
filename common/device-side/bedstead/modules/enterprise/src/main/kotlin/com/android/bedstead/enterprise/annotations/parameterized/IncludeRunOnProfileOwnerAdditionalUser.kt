@@ -1,0 +1,50 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.android.bedstead.enterprise.annotations.parameterized
+
+import com.android.bedstead.enterprise.annotations.EnsureHasNoDelegate
+import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner
+import com.android.bedstead.enterprise.annotations.EnsureHasProfileOwner
+import com.android.bedstead.harrier.annotations.ParameterizedAnnotationScope
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority.Companion.EARLY
+import com.android.bedstead.harrier.annotations.meta.ParameterizedAnnotation
+import com.android.bedstead.multiuser.annotations.RequireRunOnAdditionalUser
+import com.google.auto.value.AutoAnnotation
+import kotlin.annotation.AnnotationRetention.RUNTIME
+import kotlin.annotation.AnnotationTarget.CLASS
+import kotlin.annotation.AnnotationTarget.FUNCTION
+import kotlin.annotation.AnnotationTarget.PROPERTY_GETTER
+import kotlin.annotation.AnnotationTarget.PROPERTY_SETTER
+
+/**
+ * Parameterize a test so that it runs on an additional user with a profile owner and no device
+ * owner.
+ */
+@Target(FUNCTION, PROPERTY_GETTER, PROPERTY_SETTER, CLASS)
+@Retention(RUNTIME)
+@AnnotationPriority(EARLY)
+@ParameterizedAnnotation(scope = ParameterizedAnnotationScope.ENTERPRISE)
+@RequireRunOnAdditionalUser
+@EnsureHasNoDeviceOwner
+@EnsureHasProfileOwner(isPrimary = true, key = "dpc")
+@EnsureHasNoDelegate
+annotation class IncludeRunOnProfileOwnerAdditionalUser
+
+@AutoAnnotation
+fun includeRunOnProfileOwnerAdditionalUser(): IncludeRunOnProfileOwnerAdditionalUser {
+    return AutoAnnotation_IncludeRunOnProfileOwnerAdditionalUserKt_includeRunOnProfileOwnerAdditionalUser()
+}

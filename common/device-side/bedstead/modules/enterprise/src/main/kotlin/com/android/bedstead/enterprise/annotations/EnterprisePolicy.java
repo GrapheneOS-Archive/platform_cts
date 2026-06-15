@@ -131,10 +131,10 @@ public @interface EnterprisePolicy {
      */
     int APPLIED_BY_PROFILE_OWNER_ON_USER0 = 1 << 12;
     /**
-     * A policy that can be applied by an unaffiliated Profile Owner for a User (not Profile) with
-     * a Device Owner.
+     * A policy that can be applied by a Profile Owner for a full User (not Profile) running on a
+     * secondary user.
      */
-    int APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER_WITH_DO = 1 << 13;
+    int APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER = 1 << 13;
     /** A policy that can be applied by a profile owner of an affiliated user. */
     int APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER = 1 << 14;
 
@@ -144,7 +144,7 @@ public @interface EnterprisePolicy {
      */
     int APPLIED_BY_PROFILE_OWNER_USER =
             APPLIED_BY_PROFILE_OWNER_ON_USER0
-                    | APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER_WITH_DO
+                    | APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER
                     | APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER;
 
     /** A policy that can be applied by an affiliated profile owner on a user or profile. */

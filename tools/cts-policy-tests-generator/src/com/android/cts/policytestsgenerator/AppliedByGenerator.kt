@@ -107,7 +107,7 @@ object AppliedByGenerator {
             DpcType.DPC_TYPE_MANAGED_PROFILE_OWNER_OF_PERSONAL_OWNED_DEVICE ->
                 listOf("APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE")
             DpcType.DPC_TYPE_UNAFFILIATED_FULL_USER_PROFILE_OWNER ->
-                listOf("APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER_WITH_DO")
+                listOf("APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER")
             DpcType.DPC_TYPE_AFFILIATED_FULL_USER_PROFILE_OWNER ->
                 listOf("APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER")
             else -> throw IllegalArgumentException("Unknown DpcType: $dpcType")
