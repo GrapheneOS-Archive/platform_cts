@@ -432,17 +432,31 @@ public class VirtualCameraCaptureHelper {
     /** Create a new capture session with the provided ImageReader as output targets. */
     public CameraCaptureSession createCaptureSession(Collection<ImageReader> readers)
             throws CameraAccessException {
+        return createCaptureSession(readers, null);
+    }
+
+    /**
+     * Create a new capture session with the provided ImageReader as output targets and optional
+     * session parameters.
+     */
+    public CameraCaptureSession createCaptureSession(
+            Collection<ImageReader> readers, @Nullable CaptureRequest sessionParameters)
+            throws CameraAccessException {
         CameraDevice cameraDevice = getOrOpenCameraDevice();
         ArrayList<OutputConfiguration> outputConfigurations = new ArrayList<>(readers.size());
         for (ImageReader reader : readers) {
             outputConfigurations.add(new OutputConfiguration(reader.getSurface()));
         }
-        cameraDevice.createCaptureSession(
+        SessionConfiguration sessionConfig =
                 new SessionConfiguration(
                         SessionConfiguration.SESSION_REGULAR,
                         outputConfigurations,
                         mCameraExecutor,
-                        mSessionStateCallback));
+                        mSessionStateCallback);
+        if (sessionParameters != null) {
+            sessionConfig.setSessionParameters(sessionParameters);
+        }
+        cameraDevice.createCaptureSession(sessionConfig);
         mVirtualCameraCallback.waitForSessionConfigured();
         Mockito.verify(mSessionStateCallback, Mockito.timeout(TIMEOUT_MILLIS)).onConfigured(
                 mCameraCaptureSessionCaptor.capture());

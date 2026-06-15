@@ -45,13 +45,11 @@ import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.util.concurrent.MoreExecutors.directExecutor;
 
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.mock;
@@ -951,8 +949,12 @@ public class VirtualCameraTest {
         CameraCharacteristics cameraCharacteristics =
                 mCameraManager.getCameraCharacteristics(cameraDevice.getId());
 
-        // Available session configuration keys are not set by default
-        assertNull(cameraCharacteristics.getAvailableSessionKeys());
+        // Available session configuration keys are not set by default (except custom vendor tags)
+        List<CaptureRequest.Key<?>> keys = cameraCharacteristics.getAvailableSessionKeys();
+        if (keys != null) {
+            String customBlobTag = "com.android.virtualcamera.custom_configuration_blob";
+            keys.forEach(k -> assertThat(k.getName()).isEqualTo(customBlobTag));
+        }
 
         try (ImageReader reader = createImageReader(YUV_420_888)) {
             SessionConfiguration requestedSessionConfiguration = createSessionConfig(reader);
