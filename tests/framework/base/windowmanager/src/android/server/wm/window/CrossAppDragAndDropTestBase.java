@@ -17,7 +17,6 @@
 package android.server.wm.window;
 
 import static android.server.wm.dndsourceapp.Components.DRAG_SOURCE;
-import static android.server.wm.dndsourceapp.Components.DRAG_SOURCE_DROP_TARGET;
 import static android.server.wm.dndtargetapp.Components.DROP_TARGET;
 import static android.server.wm.dndtargetappsdk23.Components.DROP_TARGET_SDK23;
 
@@ -42,7 +41,6 @@ import com.google.common.collect.ImmutableSet;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
-import org.junit.Test;
 
 import platform.test.desktop.LogicalDisplayPointPx;
 
@@ -57,29 +55,29 @@ public abstract class CrossAppDragAndDropTestBase extends ActivityManagerTestBas
 
     private static final int SWIPE_STEPS = 100;
 
-    private static final String FILE_GLOBAL = "file_global";
-    private static final String FILE_LOCAL = "file_local";
-    private static final String DISALLOW_GLOBAL = "disallow_global";
-    private static final String GLOBAL_SAME_APP = "global_same_app";
-    private static final String CANCEL_SOON = "cancel_soon";
-    private static final String GRANT_NONE = "grant_none";
-    private static final String GRANT_READ = "grant_read";
-    private static final String GRANT_WRITE = "grant_write";
-    private static final String GRANT_READ_PREFIX = "grant_read_prefix";
-    private static final String GRANT_READ_NOPREFIX = "grant_read_noprefix";
-    private static final String GRANT_READ_PERSISTABLE = "grant_read_persistable";
+    protected static final String FILE_GLOBAL = "file_global";
+    protected static final String FILE_LOCAL = "file_local";
+    protected static final String DISALLOW_GLOBAL = "disallow_global";
+    protected static final String GLOBAL_SAME_APP = "global_same_app";
+    protected static final String CANCEL_SOON = "cancel_soon";
+    protected static final String GRANT_NONE = "grant_none";
+    protected static final String GRANT_READ = "grant_read";
+    protected static final String GRANT_WRITE = "grant_write";
+    protected static final String GRANT_READ_PREFIX = "grant_read_prefix";
+    protected static final String GRANT_READ_NOPREFIX = "grant_read_noprefix";
+    protected static final String GRANT_READ_PERSISTABLE = "grant_read_persistable";
 
-    private static final String REQUEST_NONE = "request_none";
-    private static final String REQUEST_READ = "request_read";
-    private static final String REQUEST_READ_NESTED = "request_read_nested";
-    private static final String REQUEST_TAKE_PERSISTABLE = "request_take_persistable";
-    private static final String REQUEST_WRITE = "request_write";
+    protected static final String REQUEST_NONE = "request_none";
+    protected static final String REQUEST_READ = "request_read";
+    protected static final String REQUEST_READ_NESTED = "request_read_nested";
+    protected static final String REQUEST_TAKE_PERSISTABLE = "request_take_persistable";
+    protected static final String REQUEST_WRITE = "request_write";
 
-    private static final String TARGET_ON_RECEIVE_CONTENT_LISTENER_TEXT_VIEW =
+    protected static final String TARGET_ON_RECEIVE_CONTENT_LISTENER_TEXT_VIEW =
             "textview_on_receive_content_listener";
-    private static final String TARGET_ON_RECEIVE_CONTENT_LISTENER_EDIT_TEXT =
+    protected static final String TARGET_ON_RECEIVE_CONTENT_LISTENER_EDIT_TEXT =
             "edittext_on_receive_content_listener";
-    private static final String TARGET_ON_RECEIVE_CONTENT_LISTENER_LINEAR_LAYOUT =
+    protected static final String TARGET_ON_RECEIVE_CONTENT_LISTENER_LINEAR_LAYOUT =
             "linearlayout_on_receive_content_listener";
     private static final ImmutableSet<String> ON_RECEIVE_CONTENT_LISTENER_MODES =
             ImmutableSet.of(
@@ -101,11 +99,11 @@ public abstract class CrossAppDragAndDropTestBase extends ActivityManagerTestBas
     private static final String RESULT_KEY_CLIP_DESCR_ERROR = "CLIP_DESCR_ERROR";
     private static final String RESULT_KEY_LOCAL_STATE_ERROR = "LOCAL_STATE_ERROR";
 
-    private static final String RESULT_IGNORE = "Ignore";
-    private static final String RESULT_MISSING = "Missing";
-    private static final String RESULT_OK = "OK";
-    private static final String RESULT_EXCEPTION = "Exception";
-    private static final String RESULT_NULL_DROP_PERMISSIONS = "Null DragAndDropPermissions";
+    protected static final String RESULT_IGNORE = "Ignore";
+    protected static final String RESULT_MISSING = "Missing";
+    protected static final String RESULT_OK = "OK";
+    protected static final String RESULT_EXCEPTION = "Exception";
+    protected static final String RESULT_NULL_DROP_PERMISSIONS = "Null DragAndDropPermissions";
 
     protected static final String EXTRA_MODE = "mode";
     protected static final String EXTRA_LOGTAG = "logtag";
@@ -160,7 +158,7 @@ public abstract class CrossAppDragAndDropTestBase extends ActivityManagerTestBas
         return null;
     }
 
-    private void assertDropResult(String sourceMode, String targetMode, String expectedDropResult)
+    protected void assertDropResult(String sourceMode, String targetMode, String expectedDropResult)
             throws Exception {
         assertDragAndDropResults(
                 DRAG_SOURCE,
@@ -172,7 +170,7 @@ public abstract class CrossAppDragAndDropTestBase extends ActivityManagerTestBas
                 RESULT_OK);
     }
 
-    private void assertNoGlobalDragEvents(
+    protected void assertNoGlobalDragEvents(
             ComponentName sourceComponentName,
             String sourceMode,
             ComponentName targetComponentName,
@@ -188,7 +186,7 @@ public abstract class CrossAppDragAndDropTestBase extends ActivityManagerTestBas
                 RESULT_MISSING);
     }
 
-    private void assertDragAndDropResults(
+    protected void assertDragAndDropResults(
             ComponentName sourceComponentName,
             String sourceMode,
             ComponentName targetComponentName,
@@ -262,150 +260,5 @@ public abstract class CrossAppDragAndDropTestBase extends ActivityManagerTestBas
             assertTrue("Missing " + resultKey, results.containsKey(resultKey));
             assertEquals(resultKey + " result mismatch,", expectedResult, results.get(resultKey));
         }
-    }
-
-    @Test
-    public void testCancelSoon() throws Exception {
-        assertDropResult(CANCEL_SOON, REQUEST_NONE, RESULT_MISSING);
-    }
-
-    @Test
-    public void testDisallowGlobal() throws Exception {
-        // Verify that dragging to another window doesn't work without FLAG_DRAG_GLOBAL
-        assertNoGlobalDragEvents(DRAG_SOURCE, DISALLOW_GLOBAL, DROP_TARGET, RESULT_OK);
-    }
-
-    @Test
-    public void testDisallowGlobalBelowSdk24() throws Exception {
-        assertNoGlobalDragEvents(DRAG_SOURCE, GRANT_NONE, DROP_TARGET_SDK23, RESULT_OK);
-    }
-
-    @Test
-    public void testDisallowGlobalSameAppWithDifferentUids() throws Exception {
-        // Verify that dragging to another window from a different app doesn't work with
-        // FLAG_DRAG_GLOBAL_SAME_APP
-        assertNoGlobalDragEvents(DRAG_SOURCE, GLOBAL_SAME_APP, DROP_TARGET, RESULT_OK);
-    }
-
-    @Test
-    public void testGlobalSameAppWithSameUids() throws Exception {
-        // Verify that dragging to another window from the same app works with
-        // FLAG_DRAG_GLOBAL_SAME_APP
-        assertDragAndDropResults(
-                DRAG_SOURCE,
-                GLOBAL_SAME_APP,
-                DRAG_SOURCE_DROP_TARGET,
-                REQUEST_NONE,
-                RESULT_OK,
-                RESULT_OK,
-                RESULT_IGNORE);
-    }
-
-    @Test
-    public void testFileUriLocal() throws Exception {
-        assertNoGlobalDragEvents(DRAG_SOURCE, FILE_LOCAL, DROP_TARGET, RESULT_OK);
-    }
-
-    @Test
-    public void testFileUriGlobal() throws Exception {
-        assertNoGlobalDragEvents(DRAG_SOURCE, FILE_GLOBAL, DROP_TARGET, RESULT_EXCEPTION);
-    }
-
-    @Test
-    public void testGrantNoneRequestNone() throws Exception {
-        assertDropResult(GRANT_NONE, REQUEST_NONE, RESULT_EXCEPTION);
-    }
-
-    @Test
-    public void testGrantNoneRequestRead() throws Exception {
-        assertDropResult(GRANT_NONE, REQUEST_READ, RESULT_NULL_DROP_PERMISSIONS);
-    }
-
-    @Test
-    public void testGrantNoneRequestWrite() throws Exception {
-        assertDropResult(GRANT_NONE, REQUEST_WRITE, RESULT_NULL_DROP_PERMISSIONS);
-    }
-
-    @Test
-    public void testGrantReadRequestNone() throws Exception {
-        assertDropResult(GRANT_READ, REQUEST_NONE, RESULT_EXCEPTION);
-    }
-
-    @Test
-    public void testGrantReadRequestRead() throws Exception {
-        assertDropResult(GRANT_READ, REQUEST_READ, RESULT_OK);
-    }
-
-    @Test
-    public void testGrantReadRequestWrite() throws Exception {
-        assertDropResult(GRANT_READ, REQUEST_WRITE, RESULT_EXCEPTION);
-    }
-
-    @Test
-    public void testGrantReadNoPrefixRequestReadNested() throws Exception {
-        assertDropResult(GRANT_READ_NOPREFIX, REQUEST_READ_NESTED, RESULT_EXCEPTION);
-    }
-
-    @Test
-    public void testGrantReadPrefixRequestReadNested() throws Exception {
-        assertDropResult(GRANT_READ_PREFIX, REQUEST_READ_NESTED, RESULT_OK);
-    }
-
-    @Test
-    public void testGrantPersistableRequestTakePersistable() throws Exception {
-        assertDropResult(GRANT_READ_PERSISTABLE, REQUEST_TAKE_PERSISTABLE, RESULT_OK);
-    }
-
-    @Test
-    public void testGrantReadRequestTakePersistable() throws Exception {
-        assertDropResult(GRANT_READ, REQUEST_TAKE_PERSISTABLE, RESULT_EXCEPTION);
-    }
-
-    @Test
-    public void testGrantWriteRequestNone() throws Exception {
-        assertDropResult(GRANT_WRITE, REQUEST_NONE, RESULT_EXCEPTION);
-    }
-
-    @Test
-    public void testGrantWriteRequestRead() throws Exception {
-        assertDropResult(GRANT_WRITE, REQUEST_READ, RESULT_EXCEPTION);
-    }
-
-    @Test
-    public void testGrantWriteRequestWrite() throws Exception {
-        assertDropResult(GRANT_WRITE, REQUEST_WRITE, RESULT_OK);
-    }
-
-    @Test
-    public void testOnReceiveContentListener_TextView_GrantRead() throws Exception {
-        assertDropResult(GRANT_READ, TARGET_ON_RECEIVE_CONTENT_LISTENER_TEXT_VIEW, RESULT_OK);
-    }
-
-    @Test
-    public void testOnReceiveContentListener_TextView_GrantNone() throws Exception {
-        assertDropResult(
-                GRANT_NONE, TARGET_ON_RECEIVE_CONTENT_LISTENER_TEXT_VIEW, RESULT_EXCEPTION);
-    }
-
-    @Test
-    public void testOnReceiveContentListener_EditText_GrantRead() throws Exception {
-        assertDropResult(GRANT_READ, TARGET_ON_RECEIVE_CONTENT_LISTENER_EDIT_TEXT, RESULT_OK);
-    }
-
-    @Test
-    public void testOnReceiveContentListener_EditText_GrantNone() throws Exception {
-        assertDropResult(
-                GRANT_NONE, TARGET_ON_RECEIVE_CONTENT_LISTENER_EDIT_TEXT, RESULT_EXCEPTION);
-    }
-
-    @Test
-    public void testOnReceiveContentListener_LinearLayout_GrantRead() throws Exception {
-        assertDropResult(GRANT_READ, TARGET_ON_RECEIVE_CONTENT_LISTENER_LINEAR_LAYOUT, RESULT_OK);
-    }
-
-    @Test
-    public void testOnReceiveContentListener_LinearLayout_GrantNone() throws Exception {
-        assertDropResult(
-                GRANT_NONE, TARGET_ON_RECEIVE_CONTENT_LISTENER_LINEAR_LAYOUT, RESULT_EXCEPTION);
     }
 }
