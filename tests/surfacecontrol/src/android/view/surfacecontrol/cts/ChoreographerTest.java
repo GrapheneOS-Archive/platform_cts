@@ -77,6 +77,7 @@ public class ChoreographerTest {
         Choreographer.setFrameDelay(oldFrameDelay);
     }
 
+    @DisabledOnRavenwood(reason = "Flaky on Ravenwood due to lack of VSYNC")
     @Test
     public void testPostCallbackWithoutDelay() {
         final Runnable addedCallback1 = mock(Runnable.class);
@@ -342,6 +343,7 @@ public class ChoreographerTest {
         }
     }
 
+    @DisabledOnRavenwood(reason = "Flaky on Ravenwood due to lack of VSYNC")
     @Test
     public void testPostVsyncCallbackWithoutDelay() {
         final BasicVsyncCallback addedCallback1 = new BasicVsyncCallback();
