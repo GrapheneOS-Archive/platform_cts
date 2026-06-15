@@ -51,11 +51,11 @@ import android.telephony.TelephonyCallback;
 import android.telephony.TelephonyManager;
 import android.telephony.ims.ImsManager;
 import android.telephony.ims.ImsMmTelManager;
+import android.telephony.mockmodem.MockModemManager;
 import android.telephony.satellite.EnableRequestAttributes;
 import android.telephony.satellite.EnableResponse;
 import android.telephony.satellite.PlmnSatelliteConfig;
 import android.telephony.satellite.SatelliteManager;
-import android.telephony.mockmodem.MockModemManager;
 
 import androidx.annotation.RequiresPermission;
 
@@ -118,7 +118,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
         if (!shouldTestSatelliteWithMockService()) return;
 
         // Fail-fast check before loop
-        MockModemManager.enforceMockModemDeveloperSetting();
+        MockModemManager.enforceMockModemDeveloperSetting(false);
 
         boolean initialized = false;
         for (int retry = 0; retry < 30; retry++) {

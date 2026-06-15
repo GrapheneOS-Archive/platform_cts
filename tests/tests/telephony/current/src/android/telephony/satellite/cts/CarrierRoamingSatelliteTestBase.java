@@ -221,7 +221,7 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
         beforeAllTestsBase();
         logd(TAG, "beforeAllCarrierRoamingTestsBase");
 
-        MockModemManager.enforceMockModemDeveloperSetting();
+        MockModemManager.enforceMockModemDeveloperSetting(false);
         sMockModemManager = new MockModemManager();
         assertNotNull(sMockModemManager);
         assertTrue("Failed to connect to mock modem service",
