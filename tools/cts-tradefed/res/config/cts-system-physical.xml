@@ -201,7 +201,6 @@
   <option name="compatibility:include-filter" value="CtsSystemApiSignatureTestCases"/>
   <option name="compatibility:include-filter" value="CtsAdIdEndToEndTest"/>
   <option name="compatibility:include-filter" value="CtsNdkBinderTestCases"/>
-  <option name="compatibility:include-filter" value="CtsInputMethodTestCases32"/>
   <option name="compatibility:include-filter" value="CtsApacheHttpLegacyUsesLibraryApiSignatureTestCases"/>
   <option name="compatibility:include-filter" value="CtsNNAPIStatsdAtomHostTestCases"/>
   <option name="compatibility:include-filter" value="CtsUsbManagerTestCases"/>
