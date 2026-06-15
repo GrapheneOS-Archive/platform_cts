@@ -45,7 +45,7 @@ import org.junit.runner.RunWith
             Permission(
                 appliedWith =
                     [
-                        "android.permission.MANAGE_DEVICE_POLICY_LOCKSCREEN_MESSAGE",
+                        "android.permission.MANAGE_DEVICE_POLICY_LOCK_SCREEN_MESSAGE",
                         "android.permission.MANAGE_DEVICE_POLICY_ACROSS_USERS",
                     ],
                 appliesTo = APPLIES_GLOBALLY,

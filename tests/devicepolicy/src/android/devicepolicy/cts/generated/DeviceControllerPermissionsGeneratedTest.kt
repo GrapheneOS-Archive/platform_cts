@@ -24,7 +24,7 @@ import android.Manifest.permission.MANAGE_DEVICE_POLICY_CONTENT_SAFETY_APPS
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_FACTORY_RESET
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_FUN
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_INSTALL_UNKNOWN_SOURCES
-import android.Manifest.permission.MANAGE_DEVICE_POLICY_LOCKSCREEN_MESSAGE
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_LOCK_SCREEN_MESSAGE
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_MANAGED_SUBSCRIPTIONS
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_NETWORK_LOGGING
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_PHYSICAL_MEDIA
@@ -135,8 +135,8 @@ class DeviceControllerPermissionsGeneratedTest {
         )
         assertPermissionIsGranted(
             packageName,
-            MANAGE_DEVICE_POLICY_LOCKSCREEN_MESSAGE,
-            "LOCKSCREEN_MESSAGE",
+            MANAGE_DEVICE_POLICY_LOCK_SCREEN_MESSAGE,
+            "LOCK_SCREEN_MESSAGE",
         )
         assertPermissionIsNotGranted(
             packageName,
