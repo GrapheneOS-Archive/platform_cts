@@ -97,6 +97,14 @@ class TestAppInteractionReceiver(private val context: Context) :
     }
 
     suspend fun <T : Action> nextActionOrNull(clazz: Class<T>, timeout: Duration): T? {
+        return nextActionOrNull(clazz, timeout) { true }
+    }
+
+    suspend fun <T : Action> nextActionOrNull(
+        clazz: Class<T>,
+        timeout: Duration,
+        predicate: (T) -> Boolean
+    ): T? {
         ensureBound()
         return withTimeoutOrNull(timeout) {
             while (isActive) {
@@ -106,7 +114,10 @@ class TestAppInteractionReceiver(private val context: Context) :
                 val action = interaction.action
                 if (clazz.isInstance(action)) {
                     @Suppress("UNCHECKED_CAST")
-                    return@withTimeoutOrNull action as T
+                    val typedAction = action as T
+                    if (predicate(typedAction)) {
+                        return@withTimeoutOrNull typedAction
+                    }
                 }
             }
             null
@@ -116,6 +127,15 @@ class TestAppInteractionReceiver(private val context: Context) :
     inline fun <reified T : Action> nextAction(): T = runBlocking {
         checkNotNull(nextActionOrNull(T::class.java, 20.seconds)) {
             "Timed out waiting to receive the next action of type ${T::class.simpleName}"
+        }
+    }
+
+    inline fun <reified T : Action> nextAction(
+        noinline predicate: (T) -> Boolean
+    ): T = runBlocking {
+        checkNotNull(nextActionOrNull(T::class.java, 20.seconds, predicate)) {
+            "Timed out waiting to receive the next action of type ${T::class.simpleName}" +
+                    " matching the predicate"
         }
     }
 
