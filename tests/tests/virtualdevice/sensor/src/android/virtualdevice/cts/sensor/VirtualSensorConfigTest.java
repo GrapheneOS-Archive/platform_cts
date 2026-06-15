@@ -28,17 +28,12 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
 
 import android.companion.virtual.sensor.VirtualSensorConfig;
-import android.companion.virtualdevice.flags.Flags;
 import android.hardware.Sensor;
 import android.os.Parcel;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -48,9 +43,6 @@ public class VirtualSensorConfigTest {
 
     private static final String SENSOR_NAME = "VirtualSensorName";
     private static final String SENSOR_VENDOR = "VirtualSensorVendor";
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Test
     public void parcelAndUnparcel_matches() {
@@ -113,7 +105,6 @@ public class VirtualSensorConfigTest {
         assertThat(recreatedConfig.getFlags()).isEqualTo(1 | REPORTING_MODE_ON_CHANGE << 1);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_SENSOR_ADDITIONAL_INFO)
     @Test
     public void additionalInfoNotSupported() {
         final VirtualSensorConfig configWithoutAdditionalInfoSupport =
@@ -122,7 +113,6 @@ public class VirtualSensorConfigTest {
         assertThat(configWithoutAdditionalInfoSupport.isAdditionalInfoSupported()).isFalse();
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_SENSOR_ADDITIONAL_INFO)
     @Test
     public void additionalInfoSupported() {
         final VirtualSensorConfig configWithAdditionalInfoSupport =

@@ -23,30 +23,21 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
 
 import android.companion.virtual.sensor.VirtualSensorAdditionalInfo;
-import android.companion.virtualdevice.flags.Flags;
 import android.hardware.SensorAdditionalInfo;
 import android.os.Parcel;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 @AppModeFull(reason = "VirtualDeviceManager cannot be accessed by instant apps")
-@RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_SENSOR_ADDITIONAL_INFO)
 public class VirtualSensorAdditionalInfoTest {
 
     private static final float[] VALUES_1 = new float[] {1.2f, 3.4f};
     private static final float[] VALUES_2 = new float[] {5.6f, 7.8f};
-
-    @Rule
-    public CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Test
     public void parcelAndUnparcel_matches() {
