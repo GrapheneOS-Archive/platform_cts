@@ -560,6 +560,13 @@ public class RingerTest extends BaseAppVerifier {
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                 audioManager, am -> am.setRingerMode(AudioManager.RINGER_MODE_NORMAL));
 
+        int originalVolume = ShellIdentityUtils.invokeWithShellPermissions(
+                () -> audioManager.getStreamVolume(AudioManager.STREAM_RING));
+        if (originalVolume == 0) {
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    audioManager, am -> am.setStreamVolume(AudioManager.STREAM_RING, 1, 0));
+        }
+
         NotificationManager notificationManager =
                 mContext.getSystemService(NotificationManager.class);
         assertNotNull("NotificationManager should not be null", notificationManager);
@@ -646,6 +653,10 @@ public class RingerTest extends BaseAppVerifier {
             // Disconnect the incoming call
             setCallStateAndVerify(app, mt, STATE_DISCONNECTED);
         } finally {
+            if (originalVolume == 0) {
+                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                        audioManager, am -> am.setStreamVolume(AudioManager.STREAM_RING, 0, 0));
+            }
             // Restore the cached DND state
             // Ensure the original DND state is restored even if the test assertions fail.
             final int filterToRestore = originalInterruptionFilter;
