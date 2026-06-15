@@ -55,6 +55,7 @@ import android.window.TaskFragmentParentInfo;
 import android.window.TaskFragmentTransaction;
 import android.window.WindowContainerTransaction;
 
+import androidx.annotation.CallSuper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.test.InstrumentationRegistry;
@@ -104,6 +105,7 @@ public class TaskFragmentOrganizerTestBase extends WindowManagerTestBase {
     }
 
     @After
+    @CallSuper
     public void tearDown() {
         if (mTaskFragmentOrganizer != null) {
             mTaskFragmentOrganizer.unregisterOrganizer();
