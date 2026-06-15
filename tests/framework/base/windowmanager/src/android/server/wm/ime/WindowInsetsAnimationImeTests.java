@@ -38,9 +38,9 @@ import android.content.pm.PackageManager;
 import android.platform.test.annotations.Presubmit;
 import android.server.wm.ActivityManagerTestBase;
 import android.server.wm.MockImeHelper;
+import android.server.wm.WindowInsetsAnimationTestBase;
 import android.server.wm.WindowManagerState;
 import android.server.wm.WindowManagerTestBase;
-import android.server.wm.WindowInsetsAnimationTestBase;
 import android.view.WindowInsets;
 
 import androidx.test.filters.FlakyTest;
@@ -95,7 +95,9 @@ public class WindowInsetsAnimationImeTests extends WindowInsetsAnimationTestBase
         mActivity =
                 WindowManagerTestBase.startActivityInWindowingMode(
                         TestActivity.class, WINDOWING_MODE_FULLSCREEN);
+        waitForIdle();
         mRootView = mActivity.getWindow().getDecorView();
+        mActivity.resetAnimationDone();
     }
 
     @FlakyTest(bugId = 293267558)

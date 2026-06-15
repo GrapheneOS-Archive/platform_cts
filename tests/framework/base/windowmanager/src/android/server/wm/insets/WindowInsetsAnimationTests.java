@@ -36,6 +36,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -73,6 +74,8 @@ public class WindowInsetsAnimationTests extends WindowInsetsAnimationTestBase {
                 startActivity(TestActivity.class, DEFAULT_DISPLAY, true, WINDOWING_MODE_FULLSCREEN);
         mRootView = mActivity.getWindow().getDecorView();
         assumeTrue(hasWindowInsets(mRootView, systemBars()));
+        waitForIdle();
+        mActivity.resetAnimationDone();
     }
 
     @Test
@@ -94,7 +97,7 @@ public class WindowInsetsAnimationTests extends WindowInsetsAnimationTestBase {
                 .runOnMainSync(() -> mRootView.getWindowInsetsController().hide(systemBars()));
 
         waitForOrFail("Waiting until animation done", () -> mActivity.mCallback.animationDone);
-        mActivity.mCallback.animationDone = false;
+        mActivity.resetAnimationDone();
 
         WindowInsets before = mActivity.mLastWindowInsets;
 
@@ -271,6 +274,7 @@ public class WindowInsetsAnimationTests extends WindowInsetsAnimationTestBase {
 
     @Test
     public void testAnimationCallbacks_withLegacyFlags() {
+        clearInvocations(mActivity.mCallback);
         getInstrumentation()
                 .runOnMainSync(
                         () -> {
