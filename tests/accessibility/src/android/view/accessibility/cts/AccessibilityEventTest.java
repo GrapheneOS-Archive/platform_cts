@@ -325,7 +325,6 @@ public class AccessibilityEventTest {
 
     @Test
     @ApiTest(apis = {"android.view.accessibility.AccessibilityEvent#CONTENT_CHANGE_TYPE_EXPANDED"})
-    @RequiresFlagsEnabled(Flags.FLAG_A11Y_EXPANSION_STATE_API)
     public void testContentChangeTypeExpandedEvent() throws Throwable {
         final AccessibilityEvent awaitedEvent =
                 sUiAutomation.executeAndWaitForEvent(
