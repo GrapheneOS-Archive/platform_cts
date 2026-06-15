@@ -902,9 +902,7 @@ public class AccessibilityNodeInfoTest {
         }
 
         // 1 Boolean property
-        if (Flags.a11yIsRequiredApi()) {
-            info.setFieldRequired(true);
-        }
+        info.setFieldRequired(true);
 
         // Populate 1 field
         populateSelection(info);
@@ -1274,12 +1272,10 @@ public class AccessibilityNodeInfoTest {
         }
 
         // 1 Boolean Property
-        if (Flags.a11yIsRequiredApi()) {
-            assertSame(
-                    "isFieldRequired has incorrect value",
-                    expectedInfo.isFieldRequired(),
-                    receivedInfo.isFieldRequired());
-        }
+        assertSame(
+                "isFieldRequired has incorrect value",
+                expectedInfo.isFieldRequired(),
+                receivedInfo.isFieldRequired());
 
         // 1 field
         if (Flags.a11ySelectionApi()) {
@@ -1407,10 +1403,8 @@ public class AccessibilityNodeInfoTest {
                     AccessibilityNodeInfo.EXPANDED_STATE_UNDEFINED);
         }
 
-        // 1 Boolean Proptery
-        if (Flags.a11yIsRequiredApi()) {
-            assertFalse("isFieldRequired not properly reset", info.isFieldRequired());
-        }
+        // 1 Boolean Property
+        assertFalse("isFieldRequired not properly reset", info.isFieldRequired());
 
         // 1 field
         if (Flags.a11ySelectionApi()) {
