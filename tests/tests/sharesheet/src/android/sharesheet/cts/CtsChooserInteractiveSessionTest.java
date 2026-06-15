@@ -19,7 +19,6 @@ package android.sharesheet.cts;
 import static android.Manifest.permission.START_ACTIVITIES_FROM_BACKGROUND;
 import static android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
 import static android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
-import static android.service.chooser.Flags.FLAG_INTERACTIVE_CHOOSER;
 import static android.service.chooser.Flags.FLAG_INTERACTIVE_CHOOSER_DEFAULT_BOUNDS;
 
 import static androidx.test.espresso.Espresso.onView;
@@ -78,7 +77,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
 @RunWith(AndroidJUnit4.class)
-@RequiresFlagsEnabled(FLAG_INTERACTIVE_CHOOSER)
 public class CtsChooserInteractiveSessionTest {
     private static final int WAIT_AND_ASSERT_FOUND_TIMEOUT_MS = 5_000;
     private static final int MIN_CHOOSER_HEIGHT_DP = 48;
