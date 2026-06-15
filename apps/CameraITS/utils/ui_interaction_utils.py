@@ -500,22 +500,98 @@ def _click_jca_settings_button(dut):
   dut.ui(res=SETTINGS_BUTTON_RESOURCE_ID).click()
 
 
-def _click_jca_video_stabilization_settings(dut):
+def _click_jca_video_stabilization_settings(dut, log_path, stabilization_mode):
   """Click Video Stabilization settings in JCA settings menu.
+
   Args:
     dut: An Android controller device object.
+    log_path: str; log path to save screenshots.
+    stabilization_mode: int; constant describing the video stabilization mode.
+      Acceptable values: JCA_VIDEO_STABILIZATION_MODE_OFF,
+                         JCA_VIDEO_STABILIZATION_MODE_HIGH_QUALITY,
+                         JCA_VIDEO_STABILIZATION_MODE_ON,
+                         JCA_VIDEO_STABILIZATION_MODE_OPTICAL
+
+  Returns:
+    True if the stabilization settings menu was opened, False if it was not
+    opened because the mode was already OFF and the settings were disabled.
   """
   scrollable_menu = dut.ui(scrollable=True)
-  if not scrollable_menu.exists:
-    # Fallback to generic scrollable if container not found
-    scrollable_menu = dut.ui(scrollable=True)
 
   # Try scrolling down
-  found = scrollable_menu.scroll.down(res=SETTINGS_VIDEO_STABILIZATION_RESOURCE_ID)
-  if not found and not dut.ui(res=SETTINGS_VIDEO_STABILIZATION_RESOURCE_ID).exists:
-    raise AssertionError('Video Stabilization button not found even after scrolling!')
+  found = scrollable_menu.scroll.down(
+      res=SETTINGS_VIDEO_STABILIZATION_RESOURCE_ID)
+  if not found and not dut.ui(
+      res=SETTINGS_VIDEO_STABILIZATION_RESOURCE_ID).exists:
+    raise AssertionError(
+        'Video Stabilization button not found even after scrolling!')
 
-  dut.ui(res=SETTINGS_VIDEO_STABILIZATION_RESOURCE_ID).click()
+  # Ensure that the stabilization options are enabled.
+  # They will be disabled if the camera does not support stabilization
+  if not dut.ui(res=SETTINGS_VIDEO_STABILIZATION_RESOURCE_ID).enabled:
+    logging.debug('Setting video stabilization mode is disabled on JCA.')
+    dut.take_screenshot(
+        log_path, prefix='setting_video_stabilization_disabled')
+    if stabilization_mode == JCA_VIDEO_STABILIZATION_MODE_OFF:
+      return False
+    else:
+      raise AssertionError(
+          'Set Video Stabilization settings is disabled! '
+          'Default camera app is using stabilization '
+          '(such as PREVIEW, VIDEO, or OIS), but that '
+          'stabilization mode is not available to 3P apps.'
+      )
+  else:
+    dut.ui(res=SETTINGS_VIDEO_STABILIZATION_RESOURCE_ID).click()
+    return True
+
+
+def _select_jca_video_stabilization_mode(dut, log_path, stabilization_mode):
+  """Selects the specific stabilization mode within the opened sub-dialog.
+
+  Args:
+    dut: An Android controller device object.
+    log_path: str; log path to save screenshots.
+    stabilization_mode: int; constant describing the video stabilization mode.
+  """
+  stabilization_mode_desc = JCA_STABILIZATION_MODES[stabilization_mode]
+  stabilization_mode_res_id = (
+      JCA_VIDEO_STABILIZATION_MODES_RES_ID[stabilization_mode_desc])
+
+  # Check if object is already selected.
+  is_mode_selected = dut.ui(res=stabilization_mode_res_id).selected
+
+  if not is_mode_selected:
+    logging.debug('%s not immediately selected. Attempting to scroll.',
+                  stabilization_mode_res_id)
+    scrollable_menu = dut.ui(scrollable=True)
+    if scrollable_menu.wait.exists(UI_OBJECT_WAIT_TIME_SECONDS):
+      logging.debug('Scrolling down to find %s...', stabilization_mode_res_id)
+
+      # NOTE: We pass a dummy resource ID like "forced_scrolling" to force
+      # UIAutomator to perform a full scroll. Elements clipped by scrolling
+      # containers often return True for exists(), causing targeted scroll
+      # operations to bypass scrolling entirely.
+      scrollable_menu.scroll.down(res="forced_scrolling")
+
+      if not dut.ui(res=stabilization_mode_res_id).exists:
+        dut.take_screenshot(
+            log_path, prefix='failed_to_find_video_stabilization_mode')
+        raise AssertionError(
+            f'Video Stabilization Mode "{stabilization_mode_res_id}"'
+            f' not found even after scrolling!')
+      else:
+        logging.debug('Found %s after scrolling.', stabilization_mode_res_id)
+
+  dut.ui(res=stabilization_mode_res_id).click()
+  time.sleep(ACTIVITY_WAIT_TIME_SECONDS)
+  logging.debug('JCA Video Stabilization set to %s successfully.',
+                stabilization_mode_res_id)
+  screenshot_prefix = (
+      f'jca_stabilization_mode_{stabilization_mode_res_id}_set'
+  )
+  dut.take_screenshot(log_path, prefix=screenshot_prefix)
+  dut.ui(text=SETTINGS_CLOSE_TEXT).click()
 
 
 def _set_jca_video_stabilization(dut, log_path, stabilization_mode):
@@ -541,62 +617,10 @@ def _set_jca_video_stabilization(dut, log_path, stabilization_mode):
     when the video stabilization mode is OFF
   """
   _click_jca_settings_button(dut)
-  _click_jca_video_stabilization_settings(dut)
+  if _click_jca_video_stabilization_settings(
+      dut, log_path, stabilization_mode):
+    _select_jca_video_stabilization_mode(dut, log_path, stabilization_mode)
 
-  # Ensure that the stabilzation options are enabled.
-  # They will be disabled if the camera does not support stabilization
-  if not dut.ui(res=SETTINGS_VIDEO_STABILIZATION_RESOURCE_ID).enabled:
-    logging.debug('Setting video stabilization mode is disabled on JCA.')
-    dut.take_screenshot(
-        log_path, prefix='setting_video_stabilization_disabled')
-    if stabilization_mode == JCA_VIDEO_STABILIZATION_MODE_OFF:
-      dut.ui(res=SETTINGS_BACK_BUTTON_RESOURCE_ID).click()
-      return
-    else:
-      raise AssertionError(
-          'Set Video Stabilization settings is disabled! '
-          'Default camera app is using stabilization '
-          '(such as PREVIEW, VIDEO, or OIS), but that '
-          'stabilization mode is not available to 3P apps.'
-      )
-
-  dut.ui(res=SETTINGS_VIDEO_STABILIZATION_RESOURCE_ID).click()
-
-  stabilization_mode_desc = JCA_STABILIZATION_MODES[stabilization_mode]
-  stabilization_mode_res_id = JCA_VIDEO_STABILIZATION_MODES_RES_ID[stabilization_mode_desc]
-
-  # Check if object is already selected.
-  # If not selected or off-screen, attempt to scroll and click.
-  is_mode_selected = dut.ui(res=stabilization_mode_res_id).selected
-
-  if not is_mode_selected:
-    logging.debug('%s not immediately selected. Attempting to scroll.', stabilization_mode_res_id)
-    scrollable_menu = dut.ui(scrollable=True)
-    if scrollable_menu.wait.exists(UI_OBJECT_WAIT_TIME_SECONDS):
-      logging.debug('Scrolling down to find %s...', stabilization_mode_res_id)
-
-      # NOTE: We pass a dummy resource ID like "forced_scrolling" to force UIAutomator
-      # to perform a full scroll. Elements clipped by scrolling containers often
-      # return True for exists(), causing targeted scroll operations to bypass scrolling entirely.
-      scrollable_menu.scroll.down(res="forced_scrolling")
-
-      if not dut.ui(res=stabilization_mode_res_id).exists:
-        dut.take_screenshot(log_path, prefix='failed_to_find_video_stabilization_mode')
-        raise AssertionError(
-            f'Video Stabilization Mode "{stabilization_mode_res_id}"'
-            f' not found even after scrolling!')
-      else:
-        logging.debug('Found %s after scrolling.', stabilization_mode_res_id)
-
-  dut.ui(res=stabilization_mode_res_id).click()
-  time.sleep(ACTIVITY_WAIT_TIME_SECONDS)
-  logging.debug('JCA Video Stabilization set to %s successfully.',
-                stabilization_mode_res_id)
-  screenshot_prefix = (
-      f'jca_stabilization_mode_{stabilization_mode_res_id}_set'
-  )
-  dut.take_screenshot(log_path, prefix=screenshot_prefix)
-  dut.ui(text=SETTINGS_CLOSE_TEXT).click()
   dut.ui(res=SETTINGS_BACK_BUTTON_RESOURCE_ID).click()
   # Verify that the setting was applied
   if stabilization_mode == JCA_VIDEO_STABILIZATION_MODE_ON:
@@ -616,6 +640,8 @@ def _set_jca_video_stabilization(dut, log_path, stabilization_mode):
   else:
     if 'stabilize' in dut.ui.dump().lower():
       raise AssertionError('JCA video stabilization_mode not set to OFF.')
+
+
 
 
 def _set_jca_video_quality(dut, log_path, video_quality):
