@@ -16,8 +16,8 @@
 
 package android.devicepolicy.cts
 
-import android.app.admin.PolicyIdentifier
 import android.app.admin.flags.Flags
+import android.app.admin.policy.DataLeakPrevention
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER
@@ -98,17 +98,20 @@ public final class ScreenCapturePolicyScopeDevice
 @ApiTest(
     apis =
         [
-            "android.app.admin.PolicyIdentifier#SCREEN_CAPTURE",
-            "android.app.admin.PolicyIdentifier#SCREEN_CAPTURE_ALLOWED",
-            "android.app.admin.PolicyIdentifier#SCREEN_CAPTURE_DISALLOWED",
+            "android.app.admin.policy.DataLeakPrevention#SCREEN_CAPTURE",
+            "android.app.admin.policy.DataLeakPrevention#SCREEN_CAPTURE_ALLOWED",
+            "android.app.admin.policy.DataLeakPrevention#SCREEN_CAPTURE_DISALLOWED",
         ]
 )
 class ScreenCaptureGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier by lazy { PolicyIdentifier.SCREEN_CAPTURE }
+    override val policyIdentifier by lazy { DataLeakPrevention.SCREEN_CAPTURE }
 
     override val validValues by lazy {
-        listOf(PolicyIdentifier.SCREEN_CAPTURE_DISALLOWED, PolicyIdentifier.SCREEN_CAPTURE_ALLOWED)
+        listOf(
+            DataLeakPrevention.SCREEN_CAPTURE_DISALLOWED,
+            DataLeakPrevention.SCREEN_CAPTURE_ALLOWED,
+        )
     }
 
     override val invalidValueTestCases by lazy {
