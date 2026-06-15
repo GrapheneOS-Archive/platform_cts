@@ -46,7 +46,7 @@ def get_git_info():
 
         pathspecs = [f':(top)*{ext}' for ext in SUPPORTED_EXTENSIONS]
         diff_result = subprocess.run(
-            ['git', 'diff', 'HEAD', '-U5', '--'] + pathspecs,
+            ['git', 'diff', 'HEAD', '-U100000', '--'] + pathspecs,
             capture_output=True,
             text=True,
             check=True
