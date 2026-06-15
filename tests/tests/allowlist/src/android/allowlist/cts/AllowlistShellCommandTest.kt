@@ -52,6 +52,16 @@ class AllowlistShellCommandTest {
     private val testTarget2 = "test.target2"
     private val hexFormat = HexFormat.of()
 
+    private val certHistory = listOf(byteArrayOf(0x1), byteArrayOf(0x2))
+    private val testPackageCertHistory = SignedPackage.createWithCertificateDigestHistory(
+        "test.package.certhistory",
+        certHistory
+    )
+    private val testTargetCertHistory = SignedPackage.createWithCertificateDigestHistory(
+        "test.target.certhistory",
+        certHistory
+    )
+
     private val context = InstrumentationRegistry.getInstrumentation().context
     private val allowlistManager = context.getSystemService(AllowlistManager::class.java)!!
 
@@ -100,6 +110,32 @@ class AllowlistShellCommandTest {
         val allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
         assertThat(allowedPackages).contains(testPackage1)
         assertThat(allowedPackages).contains(testPackage2)
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testAddPackage_withCertHistory_returnsPackageWithCertHistory() {
+        runShellCommand(
+            "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    testPackageCertHistory.toShellString()
+        )
+
+        val request = createRequest(arrayListOf())
+        val allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        assertThat(allowedPackages).contains(testPackageCertHistory)
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testAddPackage_withCertHistory_nonEmptyFilter_returnsFilteredPackages() {
+        runShellCommand(
+            "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage1.toShellString()},${testPackageCertHistory.toShellString()}"
+        )
+
+        val request = createRequest(arrayListOf(testPackageCertHistory))
+        val allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        assertThat(allowedPackages).containsExactly(testPackageCertHistory)
     }
 
     @Test
@@ -192,6 +228,23 @@ class AllowlistShellCommandTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testAddPackageMultiMap_withCertHistoryForPackage_returnsCorrectMultiMap() {
+        val signedTestTarget1 = SignedPackage(testTarget1, null)
+        runShellCommand(
+            "cmd allowlist add-package-multimap " +
+                    "${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackageCertHistory.toShellString()} " +
+                    testTarget1
+        )
+
+        val request = createRequest(arrayListOf(), arrayListOf())
+        val allowedMap = queryAllowlistPackageTargets(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        assertThat(allowedMap).containsKey(testPackageCertHistory)
+        assertThat(allowedMap[testPackageCertHistory]).containsExactly(signedTestTarget1)
+    }
+
+    @Test
     fun testRemovePackage_removedFromShellPackageAllowlist() {
         runShellCommand(
             "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_TEST} " +
@@ -237,6 +290,27 @@ class AllowlistShellCommandTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testRemovePackage_withCertHistory_removedFromAllowlist() {
+        runShellCommand(
+            "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage1.toShellString()},${testPackageCertHistory.toShellString()}"
+        )
+
+        val request = createRequest(arrayListOf())
+        var allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        assertThat(allowedPackages).containsExactly(testPackage1, testPackageCertHistory)
+
+        runShellCommand(
+            "cmd allowlist remove-package ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    testPackageCertHistory.toShellString()
+        )
+
+        allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        assertThat(allowedPackages).containsExactly(testPackage1)
+    }
+
+    @Test
     fun testClearShellAllowlist_allowlistCleared() {
         runShellCommand(
             "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_TEST} " +
@@ -253,7 +327,7 @@ class AllowlistShellCommandTest {
                         AllowlistManager.ALLOWLIST_ID_TEST
             )
         assertThat(output)
-            .contains("SignedPackage{packageName=test.package1, certificateDigest=01}")
+            .contains("SignedPackage{packageName=test.package1, certificateDigestHistory=[01]}")
 
         runShellCommand(
             "cmd allowlist clear-shell-allowlist " +
@@ -283,7 +357,7 @@ class AllowlistShellCommandTest {
                         AllowlistManager.ALLOWLIST_ID_TEST
             )
         assertThat(output)
-            .contains("SignedPackage{packageName=test.package1, certificateDigest=01}")
+            .contains("SignedPackage{packageName=test.package1, certificateDigestHistory=[01]}")
     }
 
     @Test
@@ -299,11 +373,32 @@ class AllowlistShellCommandTest {
                         AllowlistManager.ALLOWLIST_ID_TEST
             )
         assertThat(output)
-            .contains("SignedPackage{packageName=test.package2, certificateDigest=02}")
-        assertThat(output)
-            .contains("SignedPackage{packageName=test.target1, certificateDigest=null}")
-        assertThat(output)
-            .contains("SignedPackage{packageName=test.target2, certificateDigest=null}")
+            .contains("SignedPackage{packageName=test.package2, certificateDigestHistory=[02]}")
+        assertThat(output).contains(
+            "SignedPackage{packageName=test.target1, certificateDigestHistory=null}"
+        )
+        assertThat(output).contains(
+            "SignedPackage{packageName=test.target2, certificateDigestHistory=null}"
+        )
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testListShellAllowlist_withCertHistory_dumpedShellAllowlist() {
+        runShellCommand(
+            "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    testPackageCertHistory.toShellString()
+        )
+
+        val output =
+            runShellCommand(
+                "cmd allowlist list-shell-allowlist " +
+                        AllowlistManager.ALLOWLIST_ID_TEST
+            )
+        assertThat(output).contains(
+            "SignedPackage{packageName=test.package.certhistory, " +
+                "certificateDigestHistory=[01, 02]}"
+        )
     }
 
     @Test
@@ -415,7 +510,8 @@ class AllowlistShellCommandTest {
 
     private fun SignedPackage.toShellString(): String =
         if (hasCertificateDigest()) {
-            "$packageName:${hexFormat.formatHex(certificateDigest)}"
+            val digests = certificateDigestHistory!!.joinToString(":") { hexFormat.formatHex(it) }
+            "$packageName:$digests"
         } else {
             packageName
         }
