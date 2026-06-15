@@ -51,11 +51,11 @@ import android.telephony.TelephonyCallback;
 import android.telephony.TelephonyManager;
 import android.telephony.ims.ImsManager;
 import android.telephony.ims.ImsMmTelManager;
+import android.telephony.mockmodem.MockModemManager;
 import android.telephony.satellite.EnableRequestAttributes;
 import android.telephony.satellite.EnableResponse;
 import android.telephony.satellite.PlmnSatelliteConfig;
 import android.telephony.satellite.SatelliteManager;
-import android.telephony.mockmodem.MockModemManager;
 
 import androidx.annotation.RequiresPermission;
 
@@ -201,6 +201,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     protected void resetSatelliteTechnology() throws Exception {
         logd(TAG, "resetSatelliteTechnology()");
         sMockModemManager.setSatelliteTechnology(SLOT_ID_0, SatelliteTechnology.SAT_TECH_NONE);
+        sMockModemManager.changeNetworkService(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_CHT, false);
         NtnStateCallback ntnCallbackFalse = new NtnStateCallback(false, SatelliteManager.NT_RADIO_TECHNOLOGY_UNKNOWN);
         sTelephonyManager.registerTelephonyCallback(getContext().getMainExecutor(), ntnCallbackFalse);
         try {
@@ -1624,8 +1625,11 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                                 .isEqualTo("SatelliteController");
                 Poll.forValue(
                                 "testCarrierRoamingNtnModeEmergencyOnly: Notification posting",
-                                satelliteNotificationQuery::poll)
+                                () ->
+                                        satelliteNotificationQuery.poll(
+                                                java.time.Duration.ofSeconds(2)))
                         .toBeNull()
+                        .timeout(java.time.Duration.ofSeconds(10))
                         .await();
 
                 // Case 2: Register for Full Service on Satellite
