@@ -2481,7 +2481,6 @@ public class ImsCallingTest extends ImsCallingBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_RTT_HOLD_CARRIER_CONFIG)
     public void testRttHoldIsDisabledByCarrierConfig() throws Exception {
         bindImsService();
         PersistableBundle bundle = new PersistableBundle();
@@ -2516,7 +2515,6 @@ public class ImsCallingTest extends ImsCallingBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_RTT_HOLD_CARRIER_CONFIG)
     public void testRttHoldIsEnabledByCarrierConfig() throws Exception {
         bindImsService();
         PersistableBundle bundle = new PersistableBundle();
@@ -2551,7 +2549,6 @@ public class ImsCallingTest extends ImsCallingBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_RTT_HOLD_CARRIER_CONFIG)
     public void testNonRttNormalCallHoldIsEnabled() throws Exception {
         bindImsService();
         PersistableBundle bundle = new PersistableBundle();
