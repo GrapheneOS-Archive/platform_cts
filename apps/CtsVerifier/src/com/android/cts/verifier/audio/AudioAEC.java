@@ -16,7 +16,7 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.content.Context;
@@ -754,7 +754,7 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
     //
     @Override
     public final String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, SECTION_AEC);
+        return setTestNameSuffix(getDisplayMode(), SECTION_AEC);
     }
 
     @Override

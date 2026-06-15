@@ -70,7 +70,7 @@ public class USBRestrictRecordAActivity extends PassFailButtons.Activity {
         if (displayMode != null) {
             // Update the display mode for USBRestrictRecordAActivity due to b/256545013.
             Log.i(TAG, "onCreate with displayMode=" + displayMode);
-            TestListActivity.sCurrentDisplayMode = displayMode;
+            TestListActivity.setDisplayMode(displayMode);
         }
 
         setContentView(R.layout.usb_restrictrecord);

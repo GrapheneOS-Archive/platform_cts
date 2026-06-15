@@ -177,7 +177,7 @@ public abstract class InteractiveVerifierActivity extends PassFailButtons.Activi
         int scrollY = (savedState == null) ? 0 : savedState.getInt(SCROLLY, 0);
         String displayMode = (savedState == null) ? null : savedState.getString(DISPLAY_MODE, null);
         if (displayMode != null) {
-            TestListActivity.sCurrentDisplayMode = displayMode;
+            TestListActivity.setDisplayMode(displayMode);
         }
         Log.i(TAG, "restored state(" + savedStateIndex + "}, status(" + savedStatus + ")");
         mContext = this;
@@ -229,7 +229,7 @@ public abstract class InteractiveVerifierActivity extends PassFailButtons.Activi
         final int status = mCurrentTest == null ? SETUP : mCurrentTest.status;
         outState.putInt(STATUS, status);
         outState.putInt(SCROLLY, mScrollView.getScrollY());
-        outState.putString(DISPLAY_MODE, TestListActivity.sCurrentDisplayMode);
+        outState.putString(DISPLAY_MODE, TestListActivity.getDisplayMode());
         Log.i(TAG, "saved state(" + stateIndex + "), status(" + status + ")");
     }
 

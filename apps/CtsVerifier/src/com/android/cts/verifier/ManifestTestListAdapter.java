@@ -16,7 +16,7 @@
 
 package com.android.cts.verifier;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+
 
 import android.annotation.SuppressLint;
 import android.content.Context;
@@ -193,7 +193,8 @@ public class ManifestTestListAdapter extends TestListAdapter {
             "com.android.cts.verifier.camera.its.ItsDefaultTestActivity";
 
     /** The name of the camera ITS test (folded mode) of a {@link TestListItem}. */
-    private static final String CAMERA_ITS_DEFAULT_TEST_FOLDED = CAMERA_ITS_DEFAULT_TEST + "[folded]";
+    private static final String CAMERA_ITS_DEFAULT_TEST_FOLDED =
+            CAMERA_ITS_DEFAULT_TEST + "[folded]";
 
     /** The name of the camera ITS sensor fusion test of a {@link TestListItem}. */
     private static final String CAMERA_ITS_SENSOR_FUSION_TEST =
@@ -243,10 +244,10 @@ public class ManifestTestListAdapter extends TestListAdapter {
         if (mTestFilter != null || TestListActivity.getIsSystemEnabled()) {
             // Filter test rows dynamically when the filter is specified or verifier-system plan is
             // enabled.
-            return getRowsWithDisplayMode(sCurrentDisplayMode.toString());
+            return getRowsWithDisplayMode(TestListActivity.getDisplayMode());
         } else {
             return mDisplayModesTests.getOrDefault(
-                    sCurrentDisplayMode.toString(), new ArrayList<>());
+                    TestListActivity.getDisplayMode(), new ArrayList<>());
         }
     }
 

@@ -16,7 +16,7 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.media.AudioDeviceInfo;
@@ -64,7 +64,7 @@ public class AudioDataPathsUSBInterfaceActivity extends AudioDataPathsBaseActivi
 
     @Override
     public String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, SECTION_DATA_PATHS_USB_INTERFACE);
+        return setTestNameSuffix(getDisplayMode(), SECTION_DATA_PATHS_USB_INTERFACE);
     }
 
     @Override

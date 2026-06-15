@@ -16,7 +16,7 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.media.AudioDeviceInfo;
@@ -58,7 +58,7 @@ public class AudioDataPathsSpeakerMicActivity extends AudioDataPathsBaseActivity
 
     @Override
     public String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, SECTION_DATAPATHS_SPEAKERMIC);
+        return setTestNameSuffix(getDisplayMode(), SECTION_DATAPATHS_SPEAKERMIC);
     }
 
     void gatherTestModules(TestManager testManager) {

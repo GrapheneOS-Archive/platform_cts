@@ -16,7 +16,7 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.media.AudioDeviceInfo;
@@ -59,7 +59,8 @@ public class AudioOutputRoutingNotificationsActivity extends AudioNotificationsB
     private boolean mInitialRoutingMessageHandled;
 
     // ReportLog schema
-    private static final String SECTION_OUTPUT_ROUTING = "audio_output_device_routing_notifications_test";
+    private static final String SECTION_OUTPUT_ROUTING =
+            "audio_output_device_routing_notifications_test";
 
     public AudioOutputRoutingNotificationsActivity() {
         super(AudioManager.GET_DEVICES_OUTPUTS);
@@ -165,7 +166,7 @@ public class AudioOutputRoutingNotificationsActivity extends AudioNotificationsB
 
     @Override
     public final String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, SECTION_OUTPUT_ROUTING);
+        return setTestNameSuffix(getDisplayMode(), SECTION_OUTPUT_ROUTING);
     }
     @Override
     public void recordTestResults(){

@@ -67,13 +67,13 @@ public class CtsInteractiveActivity extends Activity {
                 if (displayMode != null) {
                     editor.putString("DISPLAY_MODE", displayMode);
                     // Update the public share mode value to be accessed by the test activity.
-                    TestListActivity.sCurrentDisplayMode = displayMode;
+                    TestListActivity.setDisplayMode(displayMode);
                 } else {
                     // Reset the global display mode if no specific display mode is specified. In
                     // case the existing CTS-V APP on the device is set as FOLD mode (it will cause
                     // CtsVerifierWrappedTestCases hanging there for the result).
-                    TestListActivity.sCurrentDisplayMode =
-                            TestListActivity.DisplayMode.UNFOLDED.toString();
+                    TestListActivity.setDisplayMode(
+                            TestListActivity.DisplayMode.UNFOLDED.toString());
                 }
                 editor.apply();
 
@@ -114,10 +114,9 @@ public class CtsInteractiveActivity extends Activity {
         } else {
             String displayMode = preferences.getString("DISPLAY_MODE", null);
             if (displayMode != null) {
-                TestListActivity.sCurrentDisplayMode = displayMode;
+                TestListActivity.setDisplayMode(displayMode);
             } else {
-                TestListActivity.sCurrentDisplayMode =
-                        TestListActivity.DisplayMode.UNFOLDED.toString();
+                TestListActivity.setDisplayMode(TestListActivity.DisplayMode.UNFOLDED.toString());
             }
             startActivityForResult(getTestIntent(activityName, displayMode), 0);
         }

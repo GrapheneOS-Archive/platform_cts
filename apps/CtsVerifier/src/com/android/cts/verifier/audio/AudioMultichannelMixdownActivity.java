@@ -16,7 +16,7 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.content.Context;
@@ -1302,6 +1302,6 @@ public class AudioMultichannelMixdownActivity
 
     @Override
     public final String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, SECTION_AUDIO_MULTI_CHANNEL_MIXDOWN);
+        return setTestNameSuffix(getDisplayMode(), SECTION_AUDIO_MULTI_CHANNEL_MIXDOWN);
     }
 }

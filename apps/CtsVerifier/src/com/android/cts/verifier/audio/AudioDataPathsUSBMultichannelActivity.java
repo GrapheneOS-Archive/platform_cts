@@ -16,7 +16,7 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.media.AudioDeviceCallback;
@@ -158,7 +158,7 @@ public class AudioDataPathsUSBMultichannelActivity extends AudioDataPathsBaseAct
 
     @Override
     public String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, SECTION_DATA_PATHS_USB_MULTICHANNEL);
+        return setTestNameSuffix(getDisplayMode(), SECTION_DATA_PATHS_USB_MULTICHANNEL);
     }
 
     @Override

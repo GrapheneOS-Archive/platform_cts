@@ -16,7 +16,7 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.media.AudioAttributes;
@@ -302,7 +302,7 @@ public class PreferredMixerAttributesTestActivity extends PassFailButtons.Activi
 
     @Override
     public final String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, SECTION_AUDIO_PREFERRED_MIXER_ATTRIBUTES);
+        return setTestNameSuffix(getDisplayMode(), SECTION_AUDIO_PREFERRED_MIXER_ATTRIBUTES);
     }
 
     @Override

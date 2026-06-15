@@ -17,7 +17,7 @@
 package com.android.cts.verifier;
 
 import static com.android.cts.verifier.ReportExporter.LOGS_DIRECTORY;
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 
 import android.content.ContentResolver;
 import android.content.Context;
@@ -146,7 +146,7 @@ public abstract class TestListAdapter extends BaseAdapter {
 
         protected TestListItem(Builder builder) {
             this.title = builder.mTitle;
-            this.testName = setTestNameSuffix(sCurrentDisplayMode, builder.mTestName);
+            this.testName = setTestNameSuffix(getDisplayMode(), builder.mTestName);
             this.intent = builder.mIntent;
             this.requiredFeatures = builder.mRequiredFeatures;
             this.requiredConfigs = builder.mRequiredConfigs;

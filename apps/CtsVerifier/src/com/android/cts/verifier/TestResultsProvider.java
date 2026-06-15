@@ -16,7 +16,7 @@
 
 package com.android.cts.verifier;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.app.backup.BackupManager;
@@ -110,7 +110,7 @@ public class TestResultsProvider extends ContentProvider {
      */
     public static Uri getTestNameUri(Context context) {
         String name = context.getClass().getName();
-        name = setTestNameSuffix(sCurrentDisplayMode, name);
+        name = setTestNameSuffix(getDisplayMode(), name);
         return getTestNameUri(context, name);
     }
 
