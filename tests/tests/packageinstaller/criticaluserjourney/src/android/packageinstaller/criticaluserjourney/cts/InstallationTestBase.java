@@ -40,7 +40,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.IntentSender;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
+import android.content.pm.PackageManager;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.util.Log;
@@ -66,6 +68,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
@@ -1185,6 +1188,34 @@ public class InstallationTestBase extends PackageInstallerCujTestBase {
      */
     public static void assertInstallerVersion2Installed() {
         assertThat(isInstallerVersion2Installed()).isTrue();
+    }
+
+    /**
+     * Wait for the package {@code packageName} to be replaced after executing {@code trigger}.
+     */
+    public static void waitForPackageReplaced(String packageName, Runnable trigger)
+            throws Exception {
+        final CompletableFuture<Boolean> future = new CompletableFuture<>();
+        final BroadcastReceiver receiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                Uri data = intent.getData();
+                if (data != null && packageName.equals(data.getSchemeSpecificPart())) {
+                    Log.i(TAG, "Received ACTION_PACKAGE_REPLACED for " + packageName);
+                    future.complete(true);
+                }
+            }
+        };
+        IntentFilter filter = new IntentFilter(Intent.ACTION_PACKAGE_REPLACED);
+        filter.addDataScheme("package");
+        getContext().registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
+
+        try {
+            trigger.run();
+            assertThat(future.get(10, TimeUnit.SECONDS)).isTrue();
+        } finally {
+            getContext().unregisterReceiver(receiver);
+        }
     }
 
     /** Assert the developer verification user confirmation dialog has been displayed. */
