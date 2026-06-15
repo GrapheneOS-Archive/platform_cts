@@ -108,6 +108,8 @@ public abstract class BaseDefaultPermissionGrantPolicyTest extends BusinessLogic
         packagesToVerify.remove("androidx.test.services");
        // Ignore GTS infrastructure
         packagesToVerify.remove("com.google.android.permission.gts");
+        // Ignore Tradefed Telephony infrastructure
+        packagesToVerify.remove("android.telephony.utility");
 
         SparseArray<UidState> pregrantUidStates = new SparseArray<>();
 
