@@ -112,6 +112,13 @@ test_module_config {
 }
 
 test_module_config {
+    name: "CtsWindowManagerDeviceWindow_window_crossappdraganddropcrossdisplaytests",
+    base: "CtsWindowManagerDeviceWindow",
+    test_suites: ["general-tests"],
+    include_filters: ["android.server.wm.window.CrossAppDragAndDropCrossDisplayTests"],
+}
+
+test_module_config {
     name: "CtsWindowManagerDeviceWindow_window_windowinputtests",
     base: "CtsWindowManagerDeviceWindow",
     test_suites: ["general-tests"],
