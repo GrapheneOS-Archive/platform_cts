@@ -98,8 +98,6 @@ import static android.server.wm.apptv.Components.TV_LAUNCH_ENTER_PIP_ACTIVITY;
 import static android.server.wm.apptv.Components.TV_PIP_ACTIVITY;
 import static android.view.Display.DEFAULT_DISPLAY;
 
-import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
-
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.lessThan;
 import static org.hamcrest.Matchers.lessThanOrEqualTo;
@@ -118,7 +116,6 @@ import android.app.PictureInPictureParams;
 import android.app.TaskInfo;
 import android.content.ComponentName;
 import android.content.Intent;
-import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Rect;
@@ -193,6 +190,9 @@ public class PinnedStackTests extends ActivityManagerTestBase {
     private static final int ABOVE_MAX_ASPECT_RATIO_NUMERATOR = MAX_ASPECT_RATIO_NUMERATOR + 1;
     // Corresponds to com.android.internal.R.dimen.overridable_minimal_size_pip_resizable_task
     private static final int OVERRIDABLE_MINIMAL_SIZE_PIP_RESIZABLE_TASK = 48;
+    // The minHeight and minWidth defined in AndroidManidest.xml for PIP_ACTIVITY_WITH_MINIMAL_SIZE
+    private static final int MIN_HEIGHT_DP = 80;
+    private static final int MIN_WIDTH_DP = 100;
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -393,9 +393,14 @@ public class PinnedStackTests extends ActivityManagerTestBase {
         assertPinnedStackExists();
 
         // query the minimal size
-        final PackageManager pm = getInstrumentation().getTargetContext().getPackageManager();
-        final ActivityInfo info = pm.getActivityInfo(PIP_ACTIVITY_WITH_MINIMAL_SIZE, 0 /* flags */);
-        final Size minSize = new Size(info.windowLayout.minWidth, info.windowLayout.minHeight);
+        final WindowManagerState.WindowState windowState =
+                mWmState.getWindowState(PIP_ACTIVITY_WITH_MINIMAL_SIZE);
+        final WindowManagerState.DisplayContent display =
+                mWmState.getDisplay(windowState.getDisplayId());
+        final Size minSize =
+                new Size(
+                        dpToPx(MIN_WIDTH_DP, display.getDpi()),
+                        dpToPx(MIN_HEIGHT_DP, display.getDpi()));
 
         // compare the bounds with minimal size
         final Rect pipBounds = getPinnedStackBounds();
