@@ -23,14 +23,12 @@ import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.graphics.Bitmap;
-import android.hardware.radio.Flags;
 import android.hardware.radio.ProgramList;
 import android.hardware.radio.ProgramSelector;
 import android.hardware.radio.RadioAlert;
 import android.hardware.radio.RadioManager;
 import android.hardware.radio.RadioMetadata;
 import android.hardware.radio.RadioTuner;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
@@ -312,7 +310,6 @@ public final class RadioTunerTest extends AbstractRadioTestCase {
             "android.hardware.radio.RadioAlert.Polygon#getCoordinates",
             "android.hardware.radio.RadioAlert.Coordinate#getLatitude",
             "android.hardware.radio.RadioAlert.Coordinate#getLongitude"})
-    @RequiresFlagsEnabled(Flags.FLAG_HD_RADIO_EMERGENCY_ALERT_SYSTEM)
     public void getAlert_forDynamicProgramListAndCurrentProgramInfo() throws Exception {
         openAmFmTuner();
         TestOnCompleteListener completeListener = new TestOnCompleteListener();
