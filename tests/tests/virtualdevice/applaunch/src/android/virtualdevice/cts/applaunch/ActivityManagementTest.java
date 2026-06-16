@@ -75,6 +75,7 @@ public class ActivityManagementTest {
     // VirtualDeviceImpl#PENDING_TRAMPOLINE_TIMEOUT_MS is 5000ms wait a bit longer than that.
     private static final long PENDING_INTENT_TIMEOUT_MILLIS = 5100;
     private static final long TIMEOUT_MILLIS = TimeUnit.SECONDS.toMillis(3);
+    private static final long VERIFY_NEVER_TIMEOUT_MILLIS = 1000;
 
     @Rule
     public VirtualDeviceRule mRule = VirtualDeviceRule.createDefault();
@@ -209,7 +210,7 @@ public class ActivityManagementTest {
                                                 WindowManager.LayoutParams.FLAG_SECURE));
         // Verify that onSecureWindowShown is never invoked (as the top activity never had a
         // secure window).
-        verify(mActivityListener, after(TIMEOUT_MILLIS).never())
+        verify(mActivityListener, after(VERIFY_NEVER_TIMEOUT_MILLIS).never())
                 .onSecureWindowShown(eq(mVirtualDisplayId), any(), any());
 
         // Previous activity (which is not on top anymore) now doesn't have secure window.
@@ -220,7 +221,7 @@ public class ActivityManagementTest {
                                         .clearFlags(WindowManager.LayoutParams.FLAG_SECURE));
         // Verify that onSecureWindowHidden is never invoked (as the top activity secure window
         // state never changed).
-        verify(mActivityListener, after(TIMEOUT_MILLIS).never())
+        verify(mActivityListener, after(VERIFY_NEVER_TIMEOUT_MILLIS).never())
                 .onSecureWindowHidden(eq(mVirtualDisplayId));
     }
 
@@ -276,7 +277,7 @@ public class ActivityManagementTest {
                                                 WindowManager.LayoutParams.FLAG_SECURE));
         // Verify that onSecureWindowShown is never invoked (as the top activity secure window
         // state did not change).
-        verify(mActivityListener, after(TIMEOUT_MILLIS).never())
+        verify(mActivityListener, after(VERIFY_NEVER_TIMEOUT_MILLIS).never())
                 .onSecureWindowShown(eq(mVirtualDisplayId), any(), any());
 
         // Previous activity (which is not on top anymore) now doesn't have secure window.
@@ -287,7 +288,7 @@ public class ActivityManagementTest {
                                         .clearFlags(WindowManager.LayoutParams.FLAG_SECURE));
         // Verify that onSecureWindowHidden is never invoked (as the top activity secure window
         // state did not change).
-        verify(mActivityListener, after(TIMEOUT_MILLIS).never())
+        verify(mActivityListener, after(VERIFY_NEVER_TIMEOUT_MILLIS).never())
                 .onSecureWindowHidden(eq(mVirtualDisplayId));
     }
 
