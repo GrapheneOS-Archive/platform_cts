@@ -233,8 +233,7 @@ class ComputerControlMirrorViewTest {
             val height = mirrorView.height
             injectTouchToMirrorView(mirrorView, width / 2f, height / 2f)
 
-            val tap = testAppInteractions.nextAction<Action.Tap>()
-            assertThat(tap).isNotNull()
+            testAppInteractions.nextAction<Action.Tap>()
         }
     }
 
@@ -246,8 +245,7 @@ class ComputerControlMirrorViewTest {
             val height = mirrorView.height
             injectTouchToMirrorView(mirrorView, width / 2f, height / 2f)
 
-            val tap = testAppInteractions.nextAction<Action.Tap>()
-            assertThat(tap).isNotNull()
+            testAppInteractions.nextAction<Action.Tap>()
         }
     }
 
@@ -384,7 +382,6 @@ class ComputerControlMirrorViewTest {
 
                 // Verify AppActivity receives the text
                 val textChange = testAppInteractions.nextAction<Action.TextFieldValueChange>()
-                assertThat(textChange).isNotNull()
                 assertThat(textChange.textFieldId).isEqualTo(TestAppConstants.TEXT_FIELD_1)
                 assertThat(textChange.text).isEqualTo("Hello Virtual Device")
             }
@@ -407,10 +404,9 @@ class ComputerControlMirrorViewTest {
             }
 
             // Verify testAppInteractions receives Action.WindowInsetsChanged with matching insets
-            val insetsChange = testAppInteractions.nextAction<Action.WindowInsetsChanged> {
+            testAppInteractions.nextAction<Action.WindowInsetsChanged> {
                 it.insets == targetInsets
             }
-            assertThat(insetsChange).isNotNull()
         }
     }
 
