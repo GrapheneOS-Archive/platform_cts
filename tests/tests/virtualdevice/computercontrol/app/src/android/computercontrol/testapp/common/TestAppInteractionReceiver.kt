@@ -96,14 +96,10 @@ class TestAppInteractionReceiver(private val context: Context) :
         runBlocking { withTimeout(5.seconds) { closeJob.join() } }
     }
 
-    suspend fun <T : Action> nextActionOrNull(clazz: Class<T>, timeout: Duration): T? {
-        return nextActionOrNull(clazz, timeout) { true }
-    }
-
     suspend fun <T : Action> nextActionOrNull(
         clazz: Class<T>,
         timeout: Duration,
-        predicate: (T) -> Boolean
+        predicate: (T) -> Boolean = { true }
     ): T? {
         ensureBound()
         return withTimeoutOrNull(timeout) {
@@ -124,18 +120,11 @@ class TestAppInteractionReceiver(private val context: Context) :
         }
     }
 
-    inline fun <reified T : Action> nextAction(): T = runBlocking {
-        checkNotNull(nextActionOrNull(T::class.java, 20.seconds)) {
-            "Timed out waiting to receive the next action of type ${T::class.simpleName}"
-        }
-    }
-
     inline fun <reified T : Action> nextAction(
-        noinline predicate: (T) -> Boolean
+        noinline predicate: (T) -> Boolean = { true }
     ): T = runBlocking {
         checkNotNull(nextActionOrNull(T::class.java, 20.seconds, predicate)) {
-            "Timed out waiting to receive the next action of type ${T::class.simpleName}" +
-                    " matching the predicate"
+            "Timed out waiting to receive the next action of type ${T::class.simpleName}"
         }
     }
 
