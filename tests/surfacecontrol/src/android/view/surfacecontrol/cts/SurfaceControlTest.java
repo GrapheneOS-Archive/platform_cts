@@ -64,6 +64,7 @@ import android.view.Surface;
 import android.view.SurfaceControl;
 import android.view.SurfaceHolder;
 import android.view.cts.surfacevalidator.ASurfaceControlTestActivity;
+import android.view.cts.surfacevalidator.ASurfaceControlTestActivity.HdrRectChecker;
 import android.view.cts.surfacevalidator.ASurfaceControlTestActivity.PixelChecker;
 import android.view.cts.surfacevalidator.ASurfaceControlTestActivity.RectChecker;
 import android.view.cts.surfacevalidator.ASurfaceControlTestActivity2;
@@ -2275,6 +2276,52 @@ public class SurfaceControlTest {
                 }
             }
         );
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_LUTS_API)
+    public void testSurfaceTransaction_setLuts_HLG_twoLuts() throws Throwable {
+        verifyTest(
+                new BasicSurfaceHolderCallback() {
+                    @Override
+                    public void surfaceCreated(SurfaceHolder holder) {
+                        SurfaceControl surfaceControl = createFromWindow(holder);
+                        DisplayLuts displayLuts = new DisplayLuts();
+                        DisplayLuts.Entry entry1 =
+                                new DisplayLuts.Entry(
+                                        new float[] {1f, 1f},
+                                        LutProperties.ONE_DIMENSION,
+                                        LutProperties.SAMPLING_KEY_RGB);
+                        DisplayLuts.Entry entry2 =
+                                new DisplayLuts.Entry(
+                                        new float[] {
+                                            0f, 0f, 0f, 0f, 1f, 1f, 1f, 1f, // R
+                                            0f, 0f, 1f, 1f, 0f, 0f, 1f, 1f, // G
+                                            0f, 1f, 0f, 1f, 0f, 1f, 0f, 1f // B
+                                        },
+                                        LutProperties.THREE_DIMENSION,
+                                        LutProperties.SAMPLING_KEY_RGB);
+                        displayLuts.set(entry1, entry2);
+                        setSolidBuffer(
+                                surfaceControl,
+                                DEFAULT_LAYOUT_WIDTH,
+                                DEFAULT_LAYOUT_HEIGHT,
+                                Color.WHITE);
+                        new SurfaceControl.Transaction()
+                                .setDataSpace(surfaceControl, DataSpace.DATASPACE_BT2020_HLG)
+                                .setLuts(surfaceControl, displayLuts)
+                                .apply();
+                    }
+                },
+                new HdrRectChecker(
+                        new Rect(0, 0, DEFAULT_LAYOUT_WIDTH, DEFAULT_LAYOUT_HEIGHT),
+                        Color.valueOf(
+                                1.0f,
+                                1.0f,
+                                1.0f,
+                                1.0f,
+                                ColorSpace.get(ColorSpace.Named.LINEAR_EXTENDED_SRGB)),
+                        0.02f));
     }
 
     @Test

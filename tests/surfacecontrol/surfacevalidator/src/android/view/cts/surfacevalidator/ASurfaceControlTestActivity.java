@@ -30,7 +30,10 @@ import android.app.Activity;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorSpace;
+import android.graphics.Gainmap;
 import android.graphics.Insets;
 import android.graphics.Rect;
 import android.os.Bundle;
@@ -262,6 +265,109 @@ public class ASurfaceControlTestActivity extends Activity {
         @Override
         public List<Rect> getBoundsToCheck(Bitmap bitmap) {
             return mBoundsToCheck;
+        }
+    }
+
+    public static class HdrRectChecker extends RectChecker {
+        private final float mTolerance;
+        // Expected color in display-relative space, range [0, 1] where 1.0 is the max color value
+        // from the display.
+        private final Color mExpectedColor;
+
+        public HdrRectChecker(Rect boundsToCheck, Color expectedColor, float tolerance) {
+            super(boundsToCheck);
+            mExpectedColor = expectedColor;
+            mTolerance = tolerance;
+        }
+
+        @Override
+        public int getNumMatchingPixels(Bitmap bitmap, Window window) {
+            Bitmap fp16Bitmap =
+                    Bitmap.createBitmap(
+                            bitmap.getWidth(),
+                            bitmap.getHeight(),
+                            Bitmap.Config.RGBA_F16,
+                            true,
+                            ColorSpace.get(ColorSpace.Named.BT2020_PQ));
+            Canvas canvas = new Canvas(fp16Bitmap);
+            canvas.drawBitmap(bitmap, 0, 0, null);
+
+            Gainmap gainmap = bitmap.getGainmap();
+            float displayRatioForFullHdr = 1.0f;
+            if (gainmap != null) {
+                displayRatioForFullHdr = gainmap.getDisplayRatioForFullHdr();
+            }
+
+            ColorSpace linearExtendedSrgb = ColorSpace.get(ColorSpace.Named.LINEAR_EXTENDED_SRGB);
+            Color expectedLinear = mExpectedColor.convert(linearExtendedSrgb);
+
+            Log.i(
+                    TAG,
+                    String.format(
+                            "HdrRectChecker: displayRatioForFullHdr=%.3f expectedLinear=(%.3f,"
+                                    + " %.3f, %.3f)",
+                            displayRatioForFullHdr,
+                            expectedLinear.red(),
+                            expectedLinear.green(),
+                            expectedLinear.blue()));
+
+            int numMatchingPixels = 0;
+            int numErrorsLogged = 0;
+            Insets insets = window.getDecorView().getRootWindowInsets().getInsets(systemBars());
+            int offsetX = OFFSET_X + insets.left;
+            int offsetY = OFFSET_Y + insets.top;
+            for (Rect boundsToCheck : getBoundsToCheck(bitmap)) {
+                for (int x = boundsToCheck.left; x < boundsToCheck.right; x++) {
+                    for (int y = boundsToCheck.top; y < boundsToCheck.bottom; y++) {
+                        Color color = fp16Bitmap.getColor(x + offsetX, y + offsetY);
+                        Color linearColor = color.convert(linearExtendedSrgb);
+                        float r = linearColor.red() / displayRatioForFullHdr;
+                        float g = linearColor.green() / displayRatioForFullHdr;
+                        float b = linearColor.blue() / displayRatioForFullHdr;
+
+                        if (x == boundsToCheck.left && y == boundsToCheck.top) {
+                            Log.i(
+                                    TAG,
+                                    String.format(
+                                            "First pixel: color=(%.3f, %.3f, %.3f) space=%s"
+                                                    + " normalized=(%.3f, %.3f, %.3f)",
+                                            color.red(),
+                                            color.green(),
+                                            color.blue(),
+                                            color.getColorSpace().getName(),
+                                            r,
+                                            g,
+                                            b));
+                        }
+                        if (matchesColor(r, g, b, expectedLinear, mTolerance)) {
+                            numMatchingPixels++;
+                        } else if (DEBUG && numErrorsLogged < 100) {
+                            Log.e(
+                                    TAG,
+                                    String.format(
+                                            "Failed to match (%d, %d) normalized=(%.3f, %.3f, %.3f)"
+                                                    + " expected=(%.3f, %.3f, %.3f)",
+                                            x,
+                                            y,
+                                            r,
+                                            g,
+                                            b,
+                                            expectedLinear.red(),
+                                            expectedLinear.green(),
+                                            expectedLinear.blue()));
+                            numErrorsLogged++;
+                        }
+                    }
+                }
+            }
+            fp16Bitmap.recycle();
+            return numMatchingPixels;
+        }
+
+        private boolean matchesColor(float r, float g, float b, Color expected, float tolerance) {
+            return Math.abs(r - expected.red()) <= tolerance
+                    && Math.abs(g - expected.green()) <= tolerance
+                    && Math.abs(b - expected.blue()) <= tolerance;
         }
     }
 
