@@ -53,6 +53,7 @@ import androidx.test.runner.AndroidJUnit4;
 
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.multiuser.annotations.RequireRunNotOnVisibleBackgroundNonProfileUser;
+import com.android.compatibility.common.util.PollingCheck;
 
 import junit.framework.Assert;
 
@@ -178,16 +179,14 @@ public class LegacyNotificationManagerTest {
                 SUPPRESSED_EFFECT_SCREEN_ON | SUPPRESSED_EFFECT_SCREEN_OFF);
         mNotificationManager.setNotificationPolicy(appPolicy);
 
-        // Applying policy is asynchronous
-        Thread.sleep(300);
-
         int expected = userPolicy.suppressedVisualEffects
                 | SUPPRESSED_EFFECT_SCREEN_ON | SUPPRESSED_EFFECT_SCREEN_OFF
                 | SUPPRESSED_EFFECT_PEEK | SUPPRESSED_EFFECT_LIGHTS
                 | SUPPRESSED_EFFECT_FULL_SCREEN_INTENT;
 
-        assertEquals(expected,
-                mNotificationManager.getNotificationPolicy().suppressedVisualEffects);
+        PollingCheck.waitFor(3000,
+                () -> mNotificationManager.getNotificationPolicy()
+                        .suppressedVisualEffects == expected);
     }
 
     @Test
