@@ -1783,9 +1783,6 @@
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.PersonalContextManagerTest#testPersonalContextMode_setPersonalContextModeEnabled_succeeds"/>
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases android.service.personalcontext.cts.PersonalContextManagerTest#testPersonalContextMode_setPersonalContextModeEnabled_toggle"/>
     <!-- CtsPhotoPickerTest -->
-    <option name="compatibility:include-filter" value="CtsPhotoPickerTest android.photopicker.cts.ActionGetContentOnlyTest#testBrowse_multiSelect"/>
-    <option name="compatibility:include-filter" value="CtsPhotoPickerTest android.photopicker.cts.ActionGetContentOnlyTest#testBrowse_singleSelect"/>
-    <option name="compatibility:include-filter" value="CtsPhotoPickerTest android.photopicker.cts.ActionGetContentOnlyTest#testPickerAccentColorWithGetContent"/>
     <option name="compatibility:include-filter" value="CtsPhotoPickerTest android.photopicker.cts.ActionPickImagesOnlyTest#testExtraPickerAccentColorInvalidColorInput"/>
     <option name="compatibility:include-filter" value="CtsPhotoPickerTest android.photopicker.cts.CloudPhotoPickerTest#testMediaStoreOpenFile"/>
     <option name="compatibility:include-filter" value="CtsPhotoPickerTest android.photopicker.cts.EmbeddedPhotoPickerFeatureInfoTest#testFeatureInfoParceling_withEmbeddedUiCustomizationParams"/>
