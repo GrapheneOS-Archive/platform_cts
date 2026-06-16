@@ -186,7 +186,8 @@ class NumFacesTest(its_base_test.ItsBaseTest):
 
             # Save image with green rectangles
             img_name = f'{file_name_stem}_fd_mode_{fd_mode}.jpg'
-            image_processing_utils.write_uint8_image(img_with_rectangle, img_name)
+            image_processing_utils.write_uint8_image(
+                img_with_rectangle, img_name)
             if fnd_faces != _NUM_FACES:
               raise AssertionError('Wrong num of faces found! Found: '
                                    f'{fnd_faces}, expected: {_NUM_FACES}')

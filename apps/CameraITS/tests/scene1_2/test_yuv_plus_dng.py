@@ -102,7 +102,8 @@ class YuvPlusDngTest(its_base_test.ItsBaseTest):
               if np.any(diff >= marginal_pass_tol):
                 marginal_pass_msgs.append(
                     f'SENSOR_CALIBRATION_TRANSFORM{i} marginally passed. '
-                    f'Max diff: {np.max(diff):.4f}, ATOL: {marginal_pass_tol:.4f}'
+                    f'Max diff: {np.max(diff):.4f}, '
+                    f'ATOL: {marginal_pass_tol:.4f}'
                 )
           else:
             logging.debug('Check skipped: no SENSOR_CALIBRATION_TRANSFORM%d', i)

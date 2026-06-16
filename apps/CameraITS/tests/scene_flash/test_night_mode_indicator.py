@@ -57,6 +57,9 @@ def _start_preview(cam, file_stem, camera_id, target_preview_size,
     camera_id: string, camera ID to use for capture
     target_preview_size: tuple, (width, height) of the preview size to use
     camera_session_type: string, either 'camera2' or 'cameraExtension'
+
+  Returns:
+    integer, the Night Mode Indicator state value.
   """
   extension = _EXTENSION_NONE
   if camera_session_type == _SESSION_TYPE_CAMERA_EXTENSION:
