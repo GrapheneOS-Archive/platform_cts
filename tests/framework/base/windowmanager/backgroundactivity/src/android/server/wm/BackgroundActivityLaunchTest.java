@@ -1606,17 +1606,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     }
 
     private void pressHomeAndResumeAppSwitch() {
-        // Press home key to ensure stopAppSwitches is called because the last-stop-app-switch-time
-        // is a criteria of allowing background start.
-        pressHomeButton();
-        // Resume the stopped state (it won't affect last-stop-app-switch-time) so we don't need to
-        // wait extra time to prevent the next launch from being delayed.
-        resumeAppSwitches();
-        mWmState.waitForHomeActivityVisible();
-        // Resuming app switches again after home became visible because the previous call might
-        // have raced with pressHomeButton().
-        // TODO(b/155454710): Remove previous call after making sure all the tests don't depend on
-        // the timing here.
+        pressHomeAndWaitHomeResumed();
         resumeAppSwitches();
     }
 
