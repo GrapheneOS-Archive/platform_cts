@@ -45,6 +45,9 @@ import com.android.cts.input.inputeventmatchers.withKeyCode
 import com.android.hardware.input.Flags.FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION
 import com.android.hardware.input.Flags.FLAG_SUPPORT_POEM_INPUT_CUSTOMIZATION
 import java.security.MessageDigest
+import java.time.Duration
+import java.util.concurrent.TimeUnit
+import com.google.common.truth.Truth.assertThat
 import org.hamcrest.Matchers.allOf
 import org.junit.After
 import org.junit.AfterClass
@@ -522,6 +525,7 @@ class PeripheralCustomizationTest {
         linuxKeyCode: Int,
         expectedAndroidKeyCode: Int
     ) {
+        verifier.queue.clear()
         keyboard.injectKeyDown(linuxKeyCode)
         keyboard.injectKeyUp(linuxKeyCode)
 
@@ -540,27 +544,62 @@ class PeripheralCustomizationTest {
         )
     }
 
+    /**
+     * Injects key presses and polls the verifier queue, waiting for the key mapping
+     * to eventually update to the [expectedAndroidKeyCode].
+     */
     private fun verifyKeyPressWithPolling(
         keyboard: UinputKeyboard,
         linuxKeyCode: Int,
         expectedAndroidKeyCode: Int,
-        numRetries: Long = 50, // Default to polling for 5 seconds.
-        delayMillis: Long = 100
+        timeout: Duration = Duration.ofSeconds(2),
+        pollTimeout: Duration = Duration.ofMillis(20),
+        retryDelay: Duration = Duration.ofMillis(100)
     ) {
-        var lastError: Throwable? = null
-        for (i in 0 until numRetries) {
-            try {
-                verifyKeyPress(keyboard, linuxKeyCode, expectedAndroidKeyCode)
-                return
-            } catch (e: Throwable) {
-                lastError = e
-                SystemClock.sleep(delayMillis)
+        val startTimeMillis = SystemClock.uptimeMillis()
+        val endTimeMillis = startTimeMillis + timeout.toMillis()
+        var lastReceivedDownEvent: KeyEvent? = null
+
+        // Poll the verifier queue until the mapped keycode eventually changes
+        while (SystemClock.uptimeMillis() < endTimeMillis) {
+            // 1. Drain any stale events from the queue
+            verifier.queue.clear()
+
+            // 2. Inject the key press
+            keyboard.injectKeyDown(linuxKeyCode)
+            keyboard.injectKeyUp(linuxKeyCode)
+
+            // 3. Wait for the DOWN event (acts as sleep if queue is empty)
+            val downEvent = verifier.queue.poll(
+                pollTimeout.toMillis(),
+                TimeUnit.MILLISECONDS
+            ) as? KeyEvent
+
+            assertThat(downEvent).isNotNull()
+            lastReceivedDownEvent = downEvent
+            assertThat(downEvent!!.action).isEqualTo(KeyEvent.ACTION_DOWN)
+
+            if (downEvent.keyCode == expectedAndroidKeyCode) {
+                // We got the expected DOWN key! Now wait for UP.
+                val upEvent = verifier.queue.poll(
+                    pollTimeout.toMillis(),
+                    TimeUnit.MILLISECONDS
+                ) as? KeyEvent
+                assertThat(upEvent).isNotNull()
+                assertThat(upEvent!!.action).isEqualTo(KeyEvent.ACTION_UP)
+                assertThat(upEvent.keyCode).isEqualTo(expectedAndroidKeyCode)
+                return // Success! Both DOWN and UP matched.
             }
+
+            // We did not match. Wait a bit before retrying to avoid spinning.
+            SystemClock.sleep(retryDelay.toMillis())
         }
 
+        val elapsedMillis = SystemClock.uptimeMillis() - startTimeMillis
         throw AssertionError(
-            "Timed out waiting for key mapping to update. Expected: $expectedAndroidKeyCode",
-            lastError
+            "Timed out waiting for key mapping to update after ${elapsedMillis}ms. " +
+                "Expected: ${KeyEvent.keyCodeToString(expectedAndroidKeyCode)}. " +
+                "Last received down event: $lastReceivedDownEvent"
         )
     }
 }
