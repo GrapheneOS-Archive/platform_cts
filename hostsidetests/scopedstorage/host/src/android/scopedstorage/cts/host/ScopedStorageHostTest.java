@@ -362,12 +362,9 @@ public class ScopedStorageHostTest extends BaseHostTestCase {
     }
 
     @Test
-    // TODO(b/364875662): Use flag filtering to enable / disable test
     public void testMediaStoreVersion() throws Exception {
-        String flag = executeShellCommand(
-                "aflags list | grep com.android.providers.media.flags.version_lockdown");
         // This change targets Baklava / API 36
-        assumeTrue(flag.contains("enabled") && getDevice().getApiLevel() > 35);
+        assumeTrue(getDevice().getApiLevel() > 35);
         runDeviceTest("testMediaStoreVersionLockdown");
     }
 
