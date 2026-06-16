@@ -25,10 +25,6 @@ import static android.server.wm.backgroundactivity.appb.Components.ForegroundAct
 import static android.server.wm.jetpack.utils.ActivityEmbeddingUtil.assumeActivityEmbeddingSupportedDevice;
 
 import android.content.ComponentName;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-import android.security.Flags;
 
 import androidx.test.filters.FlakyTest;
 
@@ -40,9 +36,6 @@ import org.junit.Rule;
 import org.junit.Test;
 
 public class ActivitySecurityModelEmbeddingTest extends BackgroundActivityTestBase {
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
@@ -85,7 +78,6 @@ public class ActivitySecurityModelEmbeddingTest extends BackgroundActivityTestBa
 
     @Test
     @FlakyTest(bugId = 291212072)
-    @RequiresFlagsEnabled(Flags.FLAG_ASM_RESTRICTIONS_V2)
     public void testEmbeddedLaunchesActivity_launchAllowedOnlyOnTop() {
         // Base State:
         // | A.FGE (A1) | B.FG (B1) |   --> left | right
