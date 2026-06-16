@@ -23,7 +23,6 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
 
 import android.Manifest;
-import android.app.Instrumentation;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -39,12 +38,9 @@ import com.android.bedstead.testapps.annotations.EnsureTestAppInstalled;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.RequiredServiceRule;
 
-import org.junit.After;
-import org.junit.Before;
 import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
-import org.mockito.MockitoAnnotations;
 
 /**
  * Tests that require test mode to be disabled.
@@ -53,35 +49,28 @@ import org.mockito.MockitoAnnotations;
  * CtsPersonalContextTestCases:PersonalContextManagerDisabledTestModeTest
  */
 public class PersonalContextManagerDisabledTestModeTest {
-    @ClassRule public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @Rule
-    public final RequiredServiceRule mRequiredServiceRule =
+    public final RequiredServiceRule requiredServiceRule =
             new RequiredServiceRule(Util.PERSONAL_CONTEXT_SERVICE_NAME);
 
     @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+    public final CheckFlagsRule checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
-    @Rule public final DisableTestModeRule mDisableTestModeRule = new DisableTestModeRule();
+    @Rule
+    public final DisablePersonalContextTestModeRule disableTestModeRule =
+            new DisablePersonalContextTestModeRule();
 
-    private final Instrumentation mInstrumentation = InstrumentationRegistry.getInstrumentation();
+    @Rule
+    public final SetPersonalContextModeEnabledDefaultRule setDefaultModeRule =
+            new SetPersonalContextModeEnabledDefaultRule(
+                    SetPersonalContextModeEnabledDefaultRule.Mode.UNSET);
 
-    private AutoCloseable mMockCloseable;
-
-    private PersonalContextManager mPersonalContextManager;
-
-    @Before
-    public void setUp() throws Exception {
-        mMockCloseable = MockitoAnnotations.openMocks(this);
-
-        mPersonalContextManager =
-                mInstrumentation.getTargetContext().getSystemService(PersonalContextManager.class);
-    }
-
-    @After
-    public void tearDown() throws Exception {
-        mMockCloseable.close();
-    }
+    private final PersonalContextManager mPersonalContextManager =
+            InstrumentationRegistry.getInstrumentation()
+                    .getTargetContext()
+                    .getSystemService(PersonalContextManager.class);
 
     @ApiTest(
             apis = {
@@ -94,7 +83,7 @@ public class PersonalContextManagerDisabledTestModeTest {
         try (TestAppInstance testApp = testApp(sDeviceState)) {
             // Default value is disabled.
             assertThat(mPersonalContextManager.isPersonalContextModeEnabled(testApp.packageName()))
-                    .isEqualTo(false);
+                    .isFalse();
         }
     }
 
@@ -106,6 +95,8 @@ public class PersonalContextManagerDisabledTestModeTest {
                         + "#setPersonalContextModeEnabled",
             })
     @EnsureTestAppInstalled
+    @RequiresFlagsEnabled(Flags.FLAG_ENFORCE_PERSONAL_CONTEXT_PERMISSIONS)
+    @EnsureDoesNotHavePermission(Manifest.permission.CHANGE_PERSONAL_CONTEXT_MODE)
     @Test
     public void testPersonalContextMode_noPermissions_fails() {
         try (TestAppInstance testApp = testApp(sDeviceState)) {
@@ -117,7 +108,7 @@ public class PersonalContextManagerDisabledTestModeTest {
 
             // Value has not changed since the call failed.
             assertThat(mPersonalContextManager.isPersonalContextModeEnabled(testApp.packageName()))
-                    .isEqualTo(false);
+                    .isFalse();
         }
     }
 
