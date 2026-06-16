@@ -16,7 +16,7 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.content.ComponentName;
@@ -27,13 +27,13 @@ import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.media.midi.MidiDeviceInfo;
 import android.media.midi.MidiManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.util.Log;
 import android.view.View;
-import android.os.Build;
 import android.widget.Button;
 import android.widget.TextView;
 
@@ -226,7 +226,7 @@ public abstract class MidiTestActivityBase
 
     @Override
     public String getTestId() {
-        return setTestNameSuffix(sCurrentDisplayMode, getClass().getName());
+        return setTestNameSuffix(getDisplayMode(), getClass().getName());
     }
 
     @Override

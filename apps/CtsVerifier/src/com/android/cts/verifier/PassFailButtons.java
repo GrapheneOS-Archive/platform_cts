@@ -16,7 +16,7 @@
 
 package com.android.cts.verifier;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.app.ActionBar;
@@ -38,12 +38,11 @@ import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.View.OnClickListener;
+import android.webkit.WebView;
 import android.widget.ImageButton;
 import android.widget.Toast;
-import android.webkit.WebView;
 
 import com.android.compatibility.common.util.ReportLog;
-import com.android.compatibility.common.util.TestResultHistory;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -303,7 +302,7 @@ public class PassFailButtons {
 
         @Override
         public String getTestId() {
-            return setTestNameSuffix(sCurrentDisplayMode, getClass().getName());
+            return setTestNameSuffix(getDisplayMode(), getClass().getName());
         }
 
         @Override
@@ -349,7 +348,7 @@ public class PassFailButtons {
 
         @Override
         public String getReportSectionName() {
-            return setTestNameSuffix(sCurrentDisplayMode, SECTION_UNDEFINED);
+            return setTestNameSuffix(getDisplayMode(), SECTION_UNDEFINED);
         }
 
         @Override
@@ -430,7 +429,7 @@ public class PassFailButtons {
 
         @Override
         public String getTestId() {
-            return setTestNameSuffix(sCurrentDisplayMode, getClass().getName());
+            return setTestNameSuffix(getDisplayMode(), getClass().getName());
         }
 
         @Override
@@ -463,7 +462,7 @@ public class PassFailButtons {
 
         @Override
         public String getReportSectionName() {
-            return setTestNameSuffix(sCurrentDisplayMode, SECTION_UNDEFINED);
+            return setTestNameSuffix(getDisplayMode(), SECTION_UNDEFINED);
         }
 
         @Override
@@ -538,7 +537,7 @@ public class PassFailButtons {
 
         @Override
         public String getTestId() {
-            return setTestNameSuffix(sCurrentDisplayMode, getClass().getName());
+            return setTestNameSuffix(getDisplayMode(), getClass().getName());
         }
 
         @Override
@@ -571,7 +570,7 @@ public class PassFailButtons {
 
         @Override
         public String getReportSectionName() {
-            return setTestNameSuffix(sCurrentDisplayMode, SECTION_UNDEFINED);
+            return setTestNameSuffix(getDisplayMode(), SECTION_UNDEFINED);
         }
 
 
@@ -810,7 +809,7 @@ public class PassFailButtons {
     protected static void markSeenInfoDialog(android.app.Activity activity) {
         ContentResolver resolver = activity.getContentResolver();
         ContentValues values = new ContentValues(2);
-        String activityName = setTestNameSuffix(sCurrentDisplayMode, activity.getClass().getName());
+        String activityName = setTestNameSuffix(getDisplayMode(), activity.getClass().getName());
         values.put(TestResultsProvider.COLUMN_TEST_NAME, activityName);
         values.put(TestResultsProvider.COLUMN_TEST_INFO_SEEN, 1);
         int numUpdated = resolver.update(

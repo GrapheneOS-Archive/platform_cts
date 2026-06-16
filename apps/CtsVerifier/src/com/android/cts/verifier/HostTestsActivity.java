@@ -328,15 +328,15 @@ public class HostTestsActivity extends PassFailButtons.TestListActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         // Always use unfolded display mode for host-side tests.
-        mOriginalDisplayMode = TestListActivity.sCurrentDisplayMode;
+        mOriginalDisplayMode = TestListActivity.getDisplayMode();
         if (savedInstanceState != null) {
             // Restore original display mode from savedInstanceState so the original mode isn't
             // overwritten during configuration changes.
             mOriginalDisplayMode =
                     savedInstanceState.getString(
-                            STATE_ORIGINAL_DISPLAY_MODE, TestListActivity.sCurrentDisplayMode);
+                            STATE_ORIGINAL_DISPLAY_MODE, TestListActivity.getDisplayMode());
         }
-        TestListActivity.sCurrentDisplayMode = TestListActivity.DisplayMode.UNFOLDED.toString();
+        TestListActivity.setDisplayMode(TestListActivity.DisplayMode.UNFOLDED.toString());
 
         setContentView(R.layout.pass_fail_list);
         setInfoResources(mTitleId, mMessageId, R.layout.host_tests_dialog);
@@ -395,7 +395,7 @@ public class HostTestsActivity extends PassFailButtons.TestListActivity {
     @Override
     public void finish() {
         // Restore the original display mode when the HostTestsActivity is done.
-        TestListActivity.sCurrentDisplayMode = mOriginalDisplayMode;
+        TestListActivity.setDisplayMode(mOriginalDisplayMode);
         super.finish();
     }
 

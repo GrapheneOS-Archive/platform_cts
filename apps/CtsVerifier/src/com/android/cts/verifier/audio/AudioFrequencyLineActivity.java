@@ -16,7 +16,7 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.media.AudioFormat;
@@ -45,8 +45,6 @@ import com.android.cts.verifier.audio.wavelib.VectorAverage;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
-
-import java.util.Arrays;
 
 /**
  * Tests Audio Device roundtrip latency by using a loopback plug.
@@ -459,7 +457,7 @@ public class AudioFrequencyLineActivity extends AudioFrequencyActivity implement
 
     @Override
     public final String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, SECTION_AUDIOFREQUENCYLINE);
+        return setTestNameSuffix(getDisplayMode(), SECTION_AUDIOFREQUENCYLINE);
     }
 
     private void storeTestResults(Results results) {

@@ -16,7 +16,7 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.media.AudioDeviceInfo;
@@ -43,8 +43,6 @@ import com.android.cts.verifier.audio.wavelib.VectorAverage;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
-
-import java.util.Arrays;
 
 /**
  * Tests Audio built in Microphone response for Voice Recognition audio source feature.
@@ -935,7 +933,7 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
 
     @Override
     public final String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, SECTION_AUDIOFREQUENCYVOICERECOGNITION);
+        return setTestNameSuffix(getDisplayMode(), SECTION_AUDIOFREQUENCYVOICERECOGNITION);
     }
 
     private void storeTestResults(Results results) {

@@ -30,7 +30,7 @@ import static android.media.AudioManager.VIBRATE_SETTING_ONLY_SILENT;
 import static android.media.AudioManager.VIBRATE_TYPE_NOTIFICATION;
 import static android.media.AudioManager.VIBRATE_TYPE_RINGER;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import static org.junit.Assert.assertEquals;
@@ -1278,7 +1278,7 @@ public class RingerModeActivity extends InteractiveVerifierActivity {
     //
     @Override
     public final String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, SECTION_RINGER_MODE);
+        return setTestNameSuffix(getDisplayMode(), SECTION_RINGER_MODE);
     }
 
     @Override

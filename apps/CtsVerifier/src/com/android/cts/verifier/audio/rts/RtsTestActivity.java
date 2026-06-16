@@ -179,8 +179,7 @@ public class RtsTestActivity extends DialogTestListActivity {
 
     private void startRtsTestService(String testName, Bundle extras) {
         String className =
-                TestListAdapter.removeTestNameSuffix(
-                        TestListActivity.sCurrentDisplayMode, testName);
+                TestListAdapter.removeTestNameSuffix(TestListActivity.getDisplayMode(), testName);
 
         Log.i(TAG, "Starting RTS Execution Service for module: " + className + "...");
         Intent intent = new Intent(this, RtsExecutionService.class);

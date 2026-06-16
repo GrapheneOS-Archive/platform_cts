@@ -128,7 +128,7 @@ public class NotificationListenerVerifierActivity extends InteractiveVerifierAct
         if (displayMode != null) {
             // Update the display mode for NotificationListenerVerifierActivity due to b/255265824.
             Log.i(TAG, "onCreate with displayMode=" + displayMode);
-            TestListActivity.sCurrentDisplayMode = displayMode;
+            TestListActivity.setDisplayMode(displayMode);
         }
     }
 

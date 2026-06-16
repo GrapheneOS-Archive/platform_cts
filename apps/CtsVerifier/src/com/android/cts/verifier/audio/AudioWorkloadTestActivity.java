@@ -16,8 +16,9 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
+
 import static java.lang.Math.max;
 
 import android.graphics.Color;
@@ -33,7 +34,9 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
+
 import androidx.annotation.NonNull;
+
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.ResultType;
 import com.android.compatibility.common.util.ResultUnit;
@@ -41,11 +44,14 @@ import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.audiolib.MultiLineChart;
+
 import com.google.common.collect.ImmutableSortedMap;
+
+import org.junit.rules.TestName;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.junit.rules.TestName;
 
 @CddTest(requirements = "5.6/H-3-1")
 public class AudioWorkloadTestActivity extends PassFailButtons.Activity {
@@ -265,7 +271,7 @@ public class AudioWorkloadTestActivity extends PassFailButtons.Activity {
 
     @Override
     public String getTestId() {
-        return setTestNameSuffix(sCurrentDisplayMode, getClass().getName());
+        return setTestNameSuffix(getDisplayMode(), getClass().getName());
     }
 
     @Override
@@ -280,7 +286,7 @@ public class AudioWorkloadTestActivity extends PassFailButtons.Activity {
 
     @Override
     public final String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, SECTION_AUDIO_WORKLOAD);
+        return setTestNameSuffix(getDisplayMode(), SECTION_AUDIO_WORKLOAD);
     }
 
     private void recordCtsVerifierReportLog(){

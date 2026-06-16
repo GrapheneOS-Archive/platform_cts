@@ -16,6 +16,9 @@
 
 package com.android.cts.verifier.audio;
 
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
+import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
+
 import android.content.Context;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
@@ -24,15 +27,11 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.TextView;
 
-
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
 import com.android.compatibility.common.util.ResultType;
 import com.android.compatibility.common.util.ResultUnit;
 import com.android.cts.verifier.CtsVerifierReportLog;
-import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;
+import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
 
 /**
  * Tests Audio Device Connection events for output by prompting the user to insert/remove a
@@ -41,7 +40,8 @@ import com.android.cts.verifier.R;
 public class AudioInputDeviceNotificationsActivity extends AudioWiredDeviceBaseActivity {
 
     private static final String TAG = AudioInputDeviceNotificationsActivity.class.getSimpleName();
-    private static final String SECTION_AUDIO_INPUT_DEVICE_NOTIFICATIONS = "audio_input_device_notifications_test";
+    private static final String SECTION_AUDIO_INPUT_DEVICE_NOTIFICATIONS =
+            "audio_input_device_notifications_test";
 
     private Context mContext;
 
@@ -56,8 +56,10 @@ public class AudioInputDeviceNotificationsActivity extends AudioWiredDeviceBaseA
     private boolean mConnectReceived = false;
     private boolean mDisconnectReceived = false;
 
-    private static final String KEY_NOTIFICATION_RECEIVED_FOR_CONNECT = "notification_received_for_connect";
-    private static final String KEY_NOTIFICATION_RECEIVED_FOR_DISCONNECT = "notification_received_for_disconnect";
+    private static final String KEY_NOTIFICATION_RECEIVED_FOR_CONNECT =
+            "notification_received_for_connect";
+    private static final String KEY_NOTIFICATION_RECEIVED_FOR_DISCONNECT =
+            "notification_received_for_disconnect";
 
     private class TestAudioDeviceCallback extends AudioDeviceCallback {
         public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
@@ -154,7 +156,7 @@ public class AudioInputDeviceNotificationsActivity extends AudioWiredDeviceBaseA
 
     @Override
     public final String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, SECTION_AUDIO_INPUT_DEVICE_NOTIFICATIONS);
+        return setTestNameSuffix(getDisplayMode(), SECTION_AUDIO_INPUT_DEVICE_NOTIFICATIONS);
     }
 
     @Override

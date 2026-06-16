@@ -16,7 +16,7 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.media.MediaRecorder;
@@ -160,7 +160,7 @@ public class AudioMicrophoneMuteToggleActivity extends PassFailButtons.Activity 
 
     @Override
     public final String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, SECTION_MIC_MUTE_TOGGLE);
+        return setTestNameSuffix(getDisplayMode(), SECTION_MIC_MUTE_TOGGLE);
     }
 
     @Override

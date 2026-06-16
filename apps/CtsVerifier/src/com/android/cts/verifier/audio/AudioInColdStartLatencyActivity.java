@@ -16,7 +16,7 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.os.Bundle;
@@ -64,7 +64,7 @@ public class AudioInColdStartLatencyActivity
 
     @Override
     public String getTestId() {
-        return setTestNameSuffix(sCurrentDisplayMode, getClass().getName());
+        return setTestNameSuffix(getDisplayMode(), getClass().getName());
     }
 
     boolean calcTestResult() {
@@ -199,6 +199,6 @@ public class AudioInColdStartLatencyActivity
     //
     @Override
     public final String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, SECTION_INPUT_LATENCY);
+        return setTestNameSuffix(getDisplayMode(), SECTION_INPUT_LATENCY);
     }
 }
