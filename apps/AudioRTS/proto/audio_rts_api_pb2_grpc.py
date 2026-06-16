@@ -7,9 +7,8 @@ import audio_rts_api_pb2 as audio__rts__api__pb2
 
 class TestSyncServiceStub(object):
     """----------- Test Synchronization Service -----------
-    Service for notifying the host when a test starts or ends.
-    This is used to synchronize the test execution on the device with the
-    test runner on the host.
+    Service for notifying the host when a test starts or ends, and for
+    dynamically registering discovered verification targets from the device.
     """
 
     def __init__(self, channel):
@@ -28,13 +27,17 @@ class TestSyncServiceStub(object):
                 request_serializer=audio__rts__api__pb2.EndTestRequest.SerializeToString,
                 response_deserializer=audio__rts__api__pb2.EndTestResponse.FromString,
                 _registered_method=True)
+        self.RegisterRtsTests = channel.unary_unary(
+                '/audio_rts.TestSyncService/RegisterRtsTests',
+                request_serializer=audio__rts__api__pb2.RegisterRtsTestsRequest.SerializeToString,
+                response_deserializer=audio__rts__api__pb2.RegisterRtsTestsResponse.FromString,
+                _registered_method=True)
 
 
 class TestSyncServiceServicer(object):
     """----------- Test Synchronization Service -----------
-    Service for notifying the host when a test starts or ends.
-    This is used to synchronize the test execution on the device with the
-    test runner on the host.
+    Service for notifying the host when a test starts or ends, and for
+    dynamically registering discovered verification targets from the device.
     """
 
     def StartTest(self, request, context):
@@ -45,6 +48,13 @@ class TestSyncServiceServicer(object):
 
     def EndTest(self, request, context):
         """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def RegisterRtsTests(self, request, context):
+        """Dynamically registers discovered verification targets from the client to the host runner
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
@@ -62,6 +72,11 @@ def add_TestSyncServiceServicer_to_server(servicer, server):
                     request_deserializer=audio__rts__api__pb2.EndTestRequest.FromString,
                     response_serializer=audio__rts__api__pb2.EndTestResponse.SerializeToString,
             ),
+            'RegisterRtsTests': grpc.unary_unary_rpc_method_handler(
+                    servicer.RegisterRtsTests,
+                    request_deserializer=audio__rts__api__pb2.RegisterRtsTestsRequest.FromString,
+                    response_serializer=audio__rts__api__pb2.RegisterRtsTestsResponse.SerializeToString,
+            ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
             'audio_rts.TestSyncService', rpc_method_handlers)
@@ -72,9 +87,8 @@ def add_TestSyncServiceServicer_to_server(servicer, server):
  # This class is part of an EXPERIMENTAL API.
 class TestSyncService(object):
     """----------- Test Synchronization Service -----------
-    Service for notifying the host when a test starts or ends.
-    This is used to synchronize the test execution on the device with the
-    test runner on the host.
+    Service for notifying the host when a test starts or ends, and for
+    dynamically registering discovered verification targets from the device.
     """
 
     @staticmethod
@@ -121,6 +135,33 @@ class TestSyncService(object):
             '/audio_rts.TestSyncService/EndTest',
             audio__rts__api__pb2.EndTestRequest.SerializeToString,
             audio__rts__api__pb2.EndTestResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def RegisterRtsTests(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/audio_rts.TestSyncService/RegisterRtsTests',
+            audio__rts__api__pb2.RegisterRtsTestsRequest.SerializeToString,
+            audio__rts__api__pb2.RegisterRtsTestsResponse.FromString,
             options,
             channel_credentials,
             insecure,
