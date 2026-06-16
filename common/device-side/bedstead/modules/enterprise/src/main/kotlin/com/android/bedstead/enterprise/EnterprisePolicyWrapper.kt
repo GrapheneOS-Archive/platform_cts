@@ -18,6 +18,7 @@ package com.android.bedstead.enterprise
 
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_FLAGS
+import kotlin.reflect.KClass
 
 /**
  * A wrapper around an [EnterprisePolicy] annotation, along with the class name of the policy that
@@ -33,7 +34,7 @@ class EnterprisePolicyWrapper(
     val dpc: IntArray,
     val permissions: Array<EnterprisePolicy.Permission>,
     val appOps: Array<EnterprisePolicy.AppOp>,
-    val delegatedScopes: Array<String>,
+    val delegatedScopes: Set<String>,
 ) {
     fun willApply(annotationFlag: Int): Boolean {
         return hasDpcWithFlag(annotationFlag)
@@ -101,7 +102,7 @@ class EnterprisePolicyWrapper(
                     enterprisePolicy.dpc,
                     enterprisePolicy.permissions,
                     enterprisePolicy.appOps,
-                    enterprisePolicy.delegatedScopes,
+                    enterprisePolicy.delegatedScopes.toSet(),
                 )
             wrapper.validate()
             return wrapper
@@ -115,6 +116,68 @@ class EnterprisePolicyWrapper(
         fun fromPolicyClasses(policies: Array<Class<*>>): List<EnterprisePolicyWrapper> {
             check(policies.isNotEmpty()) { "Cannot get EnterprisePolicy for zero policy classes" }
             return policies.map { fromPolicyClass(it) }
+        }
+
+        fun fromPolicyClasses(policies: Array<KClass<*>>): List<EnterprisePolicyWrapper> =
+            fromPolicyClasses(policies.map { it.java }.toTypedArray())
+
+        /**
+         * Create a new [EnterprisePolicyWrapper] by merging a group of policies.
+         *
+         * Example usage:
+         *
+         * Policy 1: APPLIED_BY_DEVICE_OWNER | APPLIES_GLOBALLY, APPLIED_BY_PROFILE_OWNER |
+         * APPLIES_TO_OWN_USER
+         *
+         * Policy 2: APPLIED_BY_DEVICE_OWNER | APPLIES_TO_OWN_USER
+         *
+         * EnterprisePolicy.dpc(): APPLIED_BY_DEVICE_OWNER | APPLIES_GLOBALLY,
+         * APPLIED_BY_PROFILE_OWNER | APPLIES_TO_OWN_USER
+         *
+         * Each policy will have flags validated.
+         *
+         * If policies support different delegation scopes, then they cannot be merged and an
+         * exception will be thrown. These policies require separate tests.
+         */
+        fun unionPolicies(policies: Array<KClass<*>>): EnterprisePolicyWrapper {
+            val list = fromPolicyClasses(policies)
+            return list.fold(
+                initial =
+                    EnterprisePolicyWrapper(
+                        "MergedPolicy",
+                        dpc = IntArray(0),
+                        permissions = emptyArray(),
+                        appOps = emptyArray(),
+                        delegatedScopes = emptySet(),
+                    )
+            ) { current, new ->
+                return@fold EnterprisePolicyWrapper(
+                    current.policyClass,
+                    current.dpc + new.dpc,
+                    current.permissions + new.permissions,
+                    current.appOps + new.appOps,
+                    unionScopes(current, new),
+                )
+            }
+        }
+
+        private fun unionScopes(
+            current: EnterprisePolicyWrapper,
+            new: EnterprisePolicyWrapper,
+        ): Set<String> {
+            if (new.delegatedScopes.isEmpty()) {
+                return current.delegatedScopes
+            }
+
+            check(
+                current.delegatedScopes.isEmpty() ||
+                    current.delegatedScopes.containsAll(new.delegatedScopes)
+            ) {
+                "Cannot merge multiple policies which define different delegated scopes. " +
+                    "You should separate this into multiple tests."
+            }
+
+            return new.delegatedScopes
         }
 
         @JvmStatic
