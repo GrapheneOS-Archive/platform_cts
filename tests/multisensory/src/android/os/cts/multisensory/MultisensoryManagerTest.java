@@ -21,6 +21,7 @@ import static com.google.common.truth.Truth.assertThat;
 import android.content.Context;
 import android.os.Vibrator;
 import android.os.VibratorManager;
+import android.os.cts.multisensory.util.MultisensoryAudioListener;
 import android.os.cts.multisensory.util.MultisensoryVibratorListener;
 import android.os.multisensory.Flags;
 import android.os.multisensory.MultisensoryManager;
@@ -55,19 +56,25 @@ public class MultisensoryManagerTest {
     public final AdoptShellPermissionsRule mAdoptShellPermissionsRule =
             new AdoptShellPermissionsRule(
                     InstrumentationRegistry.getInstrumentation().getUiAutomation(),
-                    android.Manifest.permission.ACCESS_VIBRATOR_STATE);
+                    android.Manifest.permission.ACCESS_VIBRATOR_STATE,
+                    android.Manifest.permission.CAPTURE_AUDIO_OUTPUT,
+                    android.Manifest.permission.MODIFY_AUDIO_SETTINGS,
+                    android.Manifest.permission.RECORD_AUDIO);
 
     private final MultisensoryVibratorListener mVibratorStateListener =
             new MultisensoryVibratorListener();
+    private final MultisensoryAudioListener mAudioListener = new MultisensoryAudioListener();
 
+    private Context mContext;
     private Vibrator mVibrator;
     private MultisensoryManager mUnderTest;
 
     @Before
     public void setUp() throws InterruptedException {
-        Context context = InstrumentationRegistry.getInstrumentation().getContext();
-        mUnderTest = context.getSystemService(MultisensoryManager.class);
-        VibratorManager vibratorManager = context.getSystemService(VibratorManager.class);
+        mContext = InstrumentationRegistry.getInstrumentation().getContext();
+        mUnderTest = mContext.getSystemService(MultisensoryManager.class);
+        mAudioListener.register(mContext);
+        VibratorManager vibratorManager = mContext.getSystemService(VibratorManager.class);
         mVibrator = vibratorManager.getDefaultVibrator();
         mVibrator.cancel();
         mVibrator.addVibratorStateListener(mVibratorStateListener);
@@ -75,12 +82,15 @@ public class MultisensoryManagerTest {
 
     @After
     public void cleanUp() throws InterruptedException {
-        mVibrator.removeVibratorStateListener(mVibratorStateListener);
-        mVibrator.cancel();
+        mAudioListener.unregister();
+        if (mVibrator != null) {
+            mVibrator.removeVibratorStateListener(mVibratorStateListener);
+            mVibrator.cancel();
+        }
     }
 
     @Test
-    public void playToken_forAllTokens_hapticsPlay() throws InterruptedException {
+    public void playToken_forAllTokens_hapticsAndAudioPlay() throws InterruptedException {
         int[] allTokens = MultisensoryManager.getMultisensoryTokens();
         List<Integer> failingTokens = new ArrayList<>();
 
@@ -94,15 +104,20 @@ public class MultisensoryManagerTest {
     }
 
     private boolean verifyTokenDelivered(int tokenConstant) throws InterruptedException {
-        // Ensure the vibrator is idle before starting each token
+        // Ensure the vibrator and audio are idle before starting each token
         mVibratorStateListener.waitForIdle();
         mVibratorStateListener.reset();
+        mAudioListener.reset();
 
         mUnderTest.playToken(tokenConstant);
 
         // In a device without haptics, playing a token is a no-op
-        if (!mVibrator.hasVibrator()) return true;
+        boolean hapticsOk = !mVibrator.hasVibrator() || mVibratorStateListener.awaitAnyVibration();
+        String audioResource =
+                MultisensoryManager.getSoundResourceForToken(
+                        mContext.getContentResolver(), tokenConstant);
+        boolean audioOk = mAudioListener.awaitAnyAudio(tokenConstant, audioResource);
 
-        return mVibratorStateListener.awaitAnyVibration();
+        return hapticsOk && audioOk;
     }
 }
