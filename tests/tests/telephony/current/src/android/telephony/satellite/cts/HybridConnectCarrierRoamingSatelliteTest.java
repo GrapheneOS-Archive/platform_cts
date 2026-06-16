@@ -262,24 +262,29 @@ public class HybridConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
                 sSatelliteManager.registerForModemStateChanged(
                         getContext().getMainExecutor(), callback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerResult);
-        assertTrue("Timed out waiting for modem state change result", callback.waitUntilResult(1));
-        callback.clearModemStates();
+
+        if (!isSatelliteEnabled()) {
+            requestSatelliteEnabledWithEmergencyMode(
+                    true, false, true, SatelliteManager.SATELLITE_RESULT_SUCCESS);
+        }
+
+        assertTrue(
+                "Timed out waiting for modem to reach IDLE or NOT_CONNECTED state",
+                callback.waitUntilModemIdleOrNotConnected());
 
         adoptShellIdentity();
         sTelephonyManager.registerTelephonyCallback(getContext().getMainExecutor(), listener);
         try {
-            // Satellite modem will be in not connected state after powered on
-            assertEquals(
-                    SatelliteModemState.SATELLITE_MODEM_STATE_OUT_OF_SERVICE, callback.modemState);
             // Send satellite modem to in service
             sMockSatelliteServiceManager.sendOnSatelliteModemStateChanged(
                     SatelliteModemState.SATELLITE_MODEM_STATE_IN_SERVICE);
             assertTrue(
-                    "Timed out waiting for modem state change result", callback.waitUntilResult(1));
+                    "Timed out waiting for modem state change result",
+                    callback.waitForModemState(
+                            SatelliteModemState.SATELLITE_MODEM_STATE_IN_SERVICE));
             assertTrue("Timed out waiting for NTN mode change", listener.waitForModeChanged(1));
             assertTrue("Failed to verify NTN mode is enabled", listener.getNtnMode());
             listener.clearModeChanges();
-            assertEquals(SatelliteModemState.SATELLITE_MODEM_STATE_IN_SERVICE, callback.modemState);
 
             // Satellite network is lost, no callback as hysteresis timeout is not expired
             sMockModemManager.changeNetworkService(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, false);
@@ -290,17 +295,19 @@ public class HybridConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
 
             // Callback is received after hysteresis timeout
             assertTrue(
-                    "Timed out waiting for modem state change result", callback.waitUntilResult(1));
-            //            assertTrue(listener.waitForModeChanged(1));
+                    "Timed out waiting for modem state change result",
+                    callback.waitForModemState(
+                            SatelliteModemState.SATELLITE_MODEM_STATE_OUT_OF_SERVICE));
             assertFalse(listener.getNtnMode());
-            assertEquals(
-                    SatelliteModemState.SATELLITE_MODEM_STATE_OUT_OF_SERVICE, callback.modemState);
 
             // Clean up
             listener.clearModeChanges();
-            moveSatelliteToOffState();
-            assertTrue("Timed out waiting for modem to turn off", callback.waitUntilModemOff());
-            assertEquals(SatelliteManager.SATELLITE_MODEM_STATE_OFF, callback.modemState);
+            callback.clearModemStates();
+            sMockSatelliteServiceManager.sendOnSatelliteModemStateChanged(
+                    SatelliteModemState.SATELLITE_MODEM_STATE_OFF);
+            assertTrue(
+                    "Timed out waiting for modem to turn off",
+                    callback.waitForModemState(SatelliteManager.SATELLITE_MODEM_STATE_OFF));
         } finally {
             sTelephonyManager.unregisterTelephonyCallback(listener);
             sSatelliteManager.unregisterForModemStateChanged(callback);

@@ -67,6 +67,7 @@ import androidx.test.InstrumentationRegistry;
 import com.android.compatibility.common.util.CarrierPrivilegeUtils;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.ShellIdentityUtils;
+import com.android.compatibility.common.util.SystemUtil;
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.telephony.satellite.DatagramController;
 import com.android.libraries.entitlement.utils.Ts43Constants;
@@ -103,6 +104,7 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
     protected static final String DUMMY_SATELLITE_PLMN = "135246";
 
     protected static MockModemManager sMockModemManager;
+    protected static boolean sWifiInitState = false;
     protected static WifiStateReceiver sWifiStateReceiver = null;
 
     private static final Context sContext = InstrumentationRegistry.getContext();
@@ -230,10 +232,13 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
             wifiStateIntentFilter.addAction(WifiManager.WIFI_STATE_CHANGED_ACTION);
             getContext().registerReceiver(sWifiStateReceiver, wifiStateIntentFilter);
         }
+        disableWifi();
     }
 
     protected static void afterAllCarrierRoamingTestsBase() throws Exception {
         logd(TAG, "afterAllCarrierRoamingTestsBase");
+
+        restoreWifi();
 
         if (sMockModemManager != null) {
             assertTrue("Failed to disconnect from mock modem service",
@@ -248,6 +253,50 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
         }
 
         afterAllTestsBase();
+    }
+
+    protected static void disableWifi() {
+        if (sWifiManager == null) {
+            sWifiManager = getContext().getSystemService(WifiManager.class);
+        }
+        if (sWifiManager != null && sWifiManager.isWifiEnabled()) {
+            logd("Disabling wifi");
+            sWifiInitState = true;
+            final WifiManager finalWifiManager = sWifiManager;
+            SystemUtil.runWithShellPermissionIdentity(() -> finalWifiManager.setWifiEnabled(false));
+            if (sWifiStateReceiver != null) {
+                sWifiStateReceiver.setWifiExpectedState(false);
+                sWifiStateReceiver.waitUntilWifiStateChanged();
+            } else {
+                try {
+                    TimeUnit.SECONDS.sleep(2);
+                } catch (InterruptedException e) {
+                    loge("disableWifi ex=" + e);
+                }
+            }
+        }
+    }
+
+    protected static void restoreWifi() {
+        if (sWifiManager == null) {
+            sWifiManager = getContext().getSystemService(WifiManager.class);
+        }
+        if (sWifiManager != null && sWifiInitState) {
+            logd("Restoring wifi to enabled");
+            final WifiManager finalWifiManager = sWifiManager;
+            SystemUtil.runWithShellPermissionIdentity(() -> finalWifiManager.setWifiEnabled(true));
+            if (sWifiStateReceiver != null) {
+                sWifiStateReceiver.setWifiExpectedState(true);
+                sWifiStateReceiver.waitUntilWifiStateChanged();
+            } else {
+                try {
+                    TimeUnit.SECONDS.sleep(2);
+                } catch (InterruptedException e) {
+                    loge("restoreWifi ex=" + e);
+                }
+                sWifiInitState = false;
+            }
+        }
     }
 
     /**
@@ -2300,9 +2349,11 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
     protected static void setUpNtnOnlyTestEnvironment(int slotId, int simProfileId,
             String phoneNumber) throws Exception {
         logd(TAG, "setUpNtnOnlyTestEnvironment");
+        prepareForCarrierConfigChanged(slotId);
         assertTrue("Failed to insert SIM card",
                 sMockModemManager.insertSimCard(slotId, simProfileId));
         waitForSimApplicationState(slotId, TelephonyManager.SIM_STATE_LOADED);
+        waitForCarrierConfigChanged();
         moveSimToInService(slotId, simProfileId);
         sNtnOnlySubId = SubscriptionManager.getSubscriptionId(slotId);
         assumeTrue(

@@ -64,6 +64,7 @@ import android.os.Looper;
 import android.os.OutcomeReceiver;
 import android.os.PersistableBundle;
 import android.os.Process;
+import android.os.SystemClock;
 import android.os.UserManager;
 import android.provider.Settings;
 import android.telephony.CarrierConfigManager;
@@ -841,6 +842,28 @@ public class SatelliteManagerTestBase {
                 }
             }
             return true;
+        }
+
+        public boolean waitForModemState(int expectedState) {
+            long endTime = SystemClock.elapsedRealtime() + TIMEOUT;
+            while (SystemClock.elapsedRealtime() < endTime) {
+                synchronized (mModemStatesLock) {
+                    if (modemState == expectedState) {
+                        return true;
+                    }
+                }
+                try {
+                    long remainingTime = endTime - SystemClock.elapsedRealtime();
+                    if (remainingTime > 0) {
+                        mSemaphore.tryAcquire(remainingTime, TimeUnit.MILLISECONDS);
+                    }
+                } catch (Exception ex) {
+                    loge("waitForModemState: Got exception=" + ex);
+                }
+            }
+            synchronized (mModemStatesLock) {
+                return modemState == expectedState;
+            }
         }
 
         public boolean waitUntilModemOff() {
@@ -3615,6 +3638,7 @@ public class SatelliteManagerTestBase {
         logd("setUpSatelliteAccessAllowedAtDefaultTestLocation...");
         assertTrue("Failed to set CTS mode to true",
                 sMockSatelliteServiceManager.setCtsMode(true));
+        setupMockSatelliteService();
         assertTrue("Timed out waiting for satellite supported state change",
                 waitForSatelliteSupported(true));
         assertTrue(
