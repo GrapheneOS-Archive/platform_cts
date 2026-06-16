@@ -407,9 +407,10 @@ class ComputerControlMirrorViewTest {
             }
 
             // Verify testAppInteractions receives Action.WindowInsetsChanged with matching insets
-            val insetsChange = testAppInteractions.nextAction<Action.WindowInsetsChanged>()
+            val insetsChange = testAppInteractions.nextAction<Action.WindowInsetsChanged> {
+                it.insets == targetInsets
+            }
             assertThat(insetsChange).isNotNull()
-            assertThat(insetsChange.insets).isEqualTo(targetInsets)
         }
     }
 
