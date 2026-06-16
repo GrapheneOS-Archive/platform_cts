@@ -16,6 +16,7 @@
 
 package android.telephony.satellite.cts;
 
+import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN_CHT;
 import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN_FET;
 
 import static org.junit.Assert.assertEquals;
@@ -31,6 +32,9 @@ import android.telephony.SubscriptionManager;
 import android.telephony.satellite.SatelliteManager;
 import android.telephony.satellite.SatelliteStateChangeListener;
 import android.telephony.satellite.stub.SatelliteResult;
+import android.telephony.satellite.SatelliteCapabilities;
+import android.util.Log;
+import android.os.OutcomeReceiver;
 
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.internal.telephony.satellite.DatagramController;
@@ -42,6 +46,7 @@ import org.junit.Rule;
 import org.junit.rules.TestName;
 
 import java.time.Duration;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -51,8 +56,11 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
     protected static final long WAIT_FOREVER_TIMEOUT_MILLIS = Duration.ofMinutes(10).toMillis();
 
     protected static final int NTN_ONLY_SLOT_ID = SLOT_ID_0;
+    protected static int[] sSupportedRadioTechnologies;
+
     private static final int NTN_ONLY_SIM_PROFILE_ID = MOCK_SIM_PROFILE_ID_TWN_FET;
     private static final String NTN_ONLY_PHONE_NUMBER = PHONE_NUMBER_0;
+    private static final String TAG = "SatelliteManagerOnMockServiceTestBase";
 
     /* SatelliteCapabilities constant indicating that pointing to satellite is required. */
     protected static final boolean POINTING_TO_SATELLITE_REQUIRED = true;
@@ -60,8 +68,6 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
     protected static final int MAX_BYTES_PER_DATAGRAM = 339;
 
     protected static final String PACKAGE_CONFIGUPDATER = "com.google.android.configupdater";
-
-    private static boolean sWifiInitState = false;
 
     BTWifiNFCStateReceiver mBTWifiNFCSateReceiver = null;
     UwbAdapterStateCallback mUwbAdapterStateCallback = null;
@@ -97,6 +103,7 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
             int[] mSupportedRadioTechnologies) throws Exception {
         logd("beforeAllTests");
         sInitError = null;
+        sSupportedRadioTechnologies = mSupportedRadioTechnologies;
 
         assumeTrue(
                 "Skipping test because runner is not User 0 (System User)",
@@ -111,19 +118,35 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
             sInitError = new AssertionError("beforeAllCarrierRoamingTestsBase failed", e);
             return;
         }
-        disableWifi();
 
         grantSatellitePermission();
         try {
-            setupMockSatelliteService();
-        } catch (AssertionError e) {
-            sInitError = new AssertionError("setupMockSatelliteService failed", e);
+            if (!sMockSatelliteServiceManager.connectSatelliteService()) {
+                loge("Failed to connect to MockSatelliteService");
+                sInitError = new AssertionError("Failed to connect to MockSatelliteService");
+                return;
+            }
+            sMockSatelliteServiceManager.setSupportedRadioTechnologies(mSupportedRadioTechnologies);
+            sMockSatelliteServiceManager.setShouldRespondTelephony(true);
+            sMockSatelliteServiceManager.setShouldRespondEnableRequest(true);
+        } catch (Exception e) {
+            loge("connectMockSatelliteService failed, e=" + e);
+            sInitError = new AssertionError("connectMockSatelliteService failed", e);
             return;
         }
-        sMockSatelliteServiceManager.setSupportedRadioTechnologies(mSupportedRadioTechnologies);
 
-        setUpNtnOnlyTestEnvironment(
-                NTN_ONLY_SLOT_ID, NTN_ONLY_SIM_PROFILE_ID, NTN_ONLY_PHONE_NUMBER);
+        // Clean up any residual mock SIM left in SLOT 1 by other test classes.
+        // This prevents the framework from incorrectly falling back to the leaked subId
+        // and causing instability in subsequent satellite tests.
+        try {
+            setUpNtnOnlyTestEnvironment(
+                    NTN_ONLY_SLOT_ID, NTN_ONLY_SIM_PROFILE_ID, NTN_ONLY_PHONE_NUMBER);
+        } catch (Exception e) {
+            loge("setUpNtnOnlyTestEnvironment failed, e=" + e);
+            sInitError = new AssertionError("setUpNtnOnlyTestEnvironment failed", e);
+            return;
+        }
+
         sNtnOnlySubId = SubscriptionManager.getSubscriptionId(NTN_ONLY_SLOT_ID);
         assumeTrue(
                 "NTN only SubId is INVALID_SUBSCRIPTION_ID",
@@ -210,6 +233,14 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
         assumeTrue(
                 "MockSatelliteServiceManager is null but expected not null",
                 sMockSatelliteServiceManager != null);
+
+        sMockSatelliteServiceManager.setSupportedRadioTechnologies(sSupportedRadioTechnologies);
+
+        try {
+            cleanUpMockSim(SLOT_ID_1, MOCK_SIM_PROFILE_ID_TWN_CHT, false);
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to clean up Slot 1 (expected if already clean): " + e);
+        }
 
         sMockSatelliteServiceManager.executeTelephonyDebugServiceDumpsys(
                 "--clearatoms", "--saveFileImmediately");
@@ -320,49 +351,5 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
         sMockSatelliteServiceManager.mIsPointingUiOverridden = false;
 
         logd("tearDown end");
-    }
-
-    private static void disableWifi() {
-        if (sWifiManager == null) {
-            sWifiManager = getContext().getSystemService(WifiManager.class);
-        }
-        if (sWifiManager != null && sWifiManager.isWifiEnabled()) {
-            logd("Disabling wifi");
-            sWifiInitState = true;
-            final WifiManager finalWifiManager = sWifiManager;
-            SystemUtil.runWithShellPermissionIdentity(() -> finalWifiManager.setWifiEnabled(false));
-            if (sWifiStateReceiver != null) {
-                sWifiStateReceiver.setWifiExpectedState(false);
-                sWifiStateReceiver.waitUntilWifiStateChanged();
-            } else {
-                try {
-                    TimeUnit.SECONDS.sleep(2);
-                } catch (InterruptedException e) {
-                    loge("disableWifi ex=" + e);
-                }
-            }
-        }
-    }
-
-    private static void restoreWifi() {
-        if (sWifiManager == null) {
-            sWifiManager = getContext().getSystemService(WifiManager.class);
-        }
-        if (sWifiManager != null && sWifiInitState) {
-            logd("Restoring wifi to enabled");
-            final WifiManager finalWifiManager = sWifiManager;
-            SystemUtil.runWithShellPermissionIdentity(() -> finalWifiManager.setWifiEnabled(true));
-            if (sWifiStateReceiver != null) {
-                sWifiStateReceiver.setWifiExpectedState(true);
-                sWifiStateReceiver.waitUntilWifiStateChanged();
-            } else {
-                try {
-                    TimeUnit.SECONDS.sleep(2);
-                } catch (InterruptedException e) {
-                    loge("restoreWifi ex=" + e);
-                }
-                sWifiInitState = false;
-            }
-        }
     }
 }
