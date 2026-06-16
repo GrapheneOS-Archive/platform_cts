@@ -676,6 +676,63 @@ public class BiometricSimpleTests extends BiometricTestBase {
 
     @ApiTest(
             apis = {
+                "android.hardware.biometrics.BiometricPrompt.Builder#setAuthenticationPurpose",
+                "android.hardware.biometrics.BiometricPrompt#getAuthenticationPurpose",
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_PROMPT_AUTH_PURPOSE)
+    @Test
+    public void testSetAuthenticationPurpose_validPurposes() {
+        assumeTrue(Utils.isFirstApiLevel29orGreater());
+        for (int purpose :
+                new int[] {
+                    BiometricManager.AUTHENTICATION_PURPOSE_PAYMENT,
+                    BiometricManager.AUTHENTICATION_PURPOSE_LOGIN
+                }) {
+            BiometricPrompt prompt =
+                    new BiometricPrompt.Builder(mContext)
+                            .setTitle("Title")
+                            .setAuthenticationPurpose(purpose)
+                            .build();
+            assertThat(prompt.getAuthenticationPurpose()).isEqualTo(purpose);
+        }
+    }
+
+    @ApiTest(
+            apis = {
+                "android.hardware.biometrics.BiometricPrompt.Builder#setAuthenticationPurpose",
+                "android.hardware.biometrics.BiometricPrompt#getAuthenticationPurpose",
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_PROMPT_AUTH_PURPOSE)
+    @Test
+    public void testSetAuthenticationPurpose_default() {
+        assumeTrue(Utils.isFirstApiLevel29orGreater());
+        BiometricPrompt defaultPrompt =
+                new BiometricPrompt.Builder(mContext).setTitle("Title").build();
+        assertThat(defaultPrompt.getAuthenticationPurpose())
+                .isEqualTo(BiometricManager.AUTHENTICATION_PURPOSE_UNKNOWN);
+    }
+
+    @ApiTest(
+            apis = {
+                "android.hardware.biometrics.BiometricPrompt.Builder#setAuthenticationPurpose",
+                "android.hardware.biometrics.BiometricPrompt#getAuthenticationPurpose",
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_PROMPT_AUTH_PURPOSE)
+    @Test
+    public void testSetAuthenticationPurpose_invalidPurpose() {
+        assumeTrue(Utils.isFirstApiLevel29orGreater());
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> {
+                    new BiometricPrompt.Builder(mContext)
+                            .setTitle("Title")
+                            .setAuthenticationPurpose(-1)
+                            .build();
+                });
+    }
+
+    @ApiTest(
+            apis = {
                 "android.hardware.biometrics.BiometricPrompt.Builder#setAllowedAuthenticators",
                 "android.hardware.biometrics.BiometricPrompt#authenticate",
             })
