@@ -15,7 +15,6 @@
  */
 package android.security.cts.authenticationpolicy
 
-import android.Manifest.permission.INTERACT_ACROSS_USERS
 import android.Manifest.permission.MANAGE_BIOMETRIC
 import android.Manifest.permission.MANAGE_SECURE_LOCK_DEVICE
 import android.Manifest.permission.TEST_BIOMETRIC
@@ -26,6 +25,7 @@ import android.content.Context
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricTestSession
 import android.hardware.biometrics.SensorProperties
+import android.os.UserManager
 import android.platform.test.annotations.Presubmit
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
@@ -66,6 +66,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.After
 import org.junit.Assert.fail
+import org.junit.Assume.assumeFalse
 import org.junit.Assume.assumeNotNull
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -100,6 +101,8 @@ public class AuthenticationPolicyManagerTest {
     private lateinit var biometricManager: BiometricManager
     private lateinit var sensorProperties: MutableList<SensorProperties>
     private lateinit var authenticationPolicyManager: AuthenticationPolicyManager
+    private var isSystemUser: Boolean = false
+    private var isHeadlessSystemUserMode: Boolean = false
 
     companion object {
         const val TAG = "AuthenticationPolicyManagerTest"
@@ -136,6 +139,10 @@ public class AuthenticationPolicyManagerTest {
 
         assumeTrue("setup | secure_lockdown flag must be enabled", secureLockdown())
         assumeTrue("setup | secure_lock_device flag must be enabled", secureLockDevice())
+
+        val userManager = context.getSystemService(UserManager::class.java)
+        isSystemUser = userManager.isSystemUser
+        isHeadlessSystemUserMode = UserManager.isHeadlessSystemUserMode()
 
         waitForAllUnenrolled()
         disableSceneContainer()
@@ -224,6 +231,8 @@ public class AuthenticationPolicyManagerTest {
             "Device must have at least one strong biometric sensor to run this test",
             strongBiometricSensor,
         )
+        assumeFalse("feature is not supported on HSUM devices", isHeadlessSystemUserMode)
+        assumeTrue("feature is supported only for system user", isSystemUser)
 
         biometricManager.createTestSession(strongBiometricSensor!!.sensorId).use { session ->
             enrollForSensor(session, strongBiometricSensor.sensorId)
@@ -270,6 +279,8 @@ public class AuthenticationPolicyManagerTest {
             "Device must have at least one strong biometric sensor to run this test",
             strongBiometricSensor,
         )
+        assumeFalse("feature is not supported on HSUM devices", isHeadlessSystemUserMode)
+        assumeTrue("feature is supported only for system user", isSystemUser)
 
         biometricManager.createTestSession(strongBiometricSensor!!.sensorId).use { session ->
             enrollForSensor(session, strongBiometricSensor.sensorId)
@@ -358,6 +369,8 @@ public class AuthenticationPolicyManagerTest {
         assumeNotNull("test requires non-null SensorProperties", sensorProperties)
         val strongBiometricSensor = sensorProperties.findFirstStrongBiometricSensor()
         assumeTrue("Requires strong sensor", strongBiometricSensor != null)
+        assumeFalse("feature is not supported on HSUM devices", isHeadlessSystemUserMode)
+        assumeTrue("feature is supported only for system user", isSystemUser)
 
         biometricManager.createTestSession(strongBiometricSensor!!.sensorId).use { session ->
             assertThat(authenticationPolicyManager.getSecureLockDeviceAvailability())
@@ -388,6 +401,8 @@ public class AuthenticationPolicyManagerTest {
         assumeNotNull("test requires non-null SensorProperties", sensorProperties)
         val strongBiometricSensor = sensorProperties.findFirstStrongBiometricSensor()
         assumeTrue("Requires strong sensor", strongBiometricSensor != null)
+        assumeFalse("feature is not supported on HSUM devices", isHeadlessSystemUserMode)
+        assumeTrue("feature is supported only for system user", isSystemUser)
 
         biometricManager.createTestSession(strongBiometricSensor!!.sensorId).use { session ->
             authenticationPolicyManager.registerSecureLockDeviceStatusListener(
@@ -440,6 +455,8 @@ public class AuthenticationPolicyManagerTest {
             "Device must have at least one strong biometric sensor to run this test",
             strongBiometricSensor,
         )
+        assumeFalse("feature is not supported on HSUM devices", isHeadlessSystemUserMode)
+        assumeTrue("feature is supported only for system user", isSystemUser)
 
         biometricManager.createTestSession(strongBiometricSensor!!.sensorId).use { session ->
             enrollForSensor(session, strongBiometricSensor.sensorId)
@@ -490,6 +507,8 @@ public class AuthenticationPolicyManagerTest {
         assumeNotNull("test requires non-null SensorProperties", sensorProperties)
         val strongBiometricSensor = sensorProperties.findFirstStrongBiometricSensor()
         assumeTrue("Requires strong sensor", strongBiometricSensor != null)
+        assumeFalse("feature is not supported on HSUM devices", isHeadlessSystemUserMode)
+        assumeTrue("feature is supported only for system user", isSystemUser)
 
         biometricManager.createTestSession(strongBiometricSensor!!.sensorId).use { session ->
             enrollForSensor(session, strongBiometricSensor.sensorId)
