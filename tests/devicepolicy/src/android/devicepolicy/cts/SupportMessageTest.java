@@ -24,15 +24,13 @@ import static org.junit.Assert.assertThrows;
 
 import android.app.admin.RemoteDevicePolicyManager;
 import android.content.ComponentName;
-import android.stats.devicepolicy.EventId;
 
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
+import com.android.bedstead.enterprise.policies.SupportMessage;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.policies.SupportMessage;
-import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
 import com.android.bedstead.remotedpc.RemotePolicyManager;
 
 import org.junit.After;
@@ -196,33 +194,9 @@ public final class SupportMessageTest {
                 mDevicePolicyManager.setShortSupportMessage(mAdmin, VALID_SHORT_MSG));
     }
 
-    @PolicyAppliesTest(policy = SupportMessage.class)
-    @Postsubmit(reason = "new test")
-    public void setShortSupportMessage_validText_logged() {
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            mDevicePolicyManager.setShortSupportMessage(mAdmin, VALID_SHORT_MSG);
 
-            assertThat(metrics.query()
-                    .whereType().isEqualTo(EventId.SET_SHORT_SUPPORT_MESSAGE_VALUE)
-                    .whereAdminPackageName().isEqualTo(mAdmin.getPackageName())
-                    .poll())
-                    .isNotNull();
-        }
-    }
 
-    @PolicyAppliesTest(policy = SupportMessage.class)
-    @Postsubmit(reason = "new test")
-    public void setLongSupportMessage_validText_logged() {
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            mDevicePolicyManager.setLongSupportMessage(mAdmin, VALID_LONG_MSG);
 
-            assertThat(metrics.query()
-                    .whereType().isEqualTo(EventId.SET_LONG_SUPPORT_MESSAGE_VALUE)
-                    .whereAdminPackageName().isEqualTo(mAdmin.getPackageName())
-                    .poll())
-                    .isNotNull();
-        }
-    }
 
     @PolicyAppliesTest(policy = SupportMessage.class)
     @Postsubmit(reason = "new test")

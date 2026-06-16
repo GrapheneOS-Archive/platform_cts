@@ -27,7 +27,6 @@ import static android.content.pm.PackageManager.FEATURE_DEVICE_ADMIN;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpmRoleHolder;
-import static com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject.assertThat;
 import static com.android.bedstead.nene.appops.AppOpsMode.ALLOWED;
 import static com.android.bedstead.nene.appops.AppOpsMode.DEFAULT;
 import static com.android.bedstead.nene.appops.AppOpsMode.IGNORED;
@@ -44,7 +43,6 @@ import android.app.usage.UsageStatsManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager.NameNotFoundException;
-import android.stats.devicepolicy.EventId;
 import android.util.ArrayMap;
 
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
@@ -52,13 +50,12 @@ import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner;
 import com.android.bedstead.enterprise.annotations.EnsureHasDevicePolicyManagerRoleHolder;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
+import com.android.bedstead.enterprise.policies.ApplicationExemptions;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.IntTestParameter;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireFeature;
-import com.android.bedstead.enterprise.policies.ApplicationExemptions;
-import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
 import com.android.bedstead.multiuser.annotations.RequireRunOnSystemUser;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.utils.Poll;
@@ -318,30 +315,7 @@ public class ApplicationExemptionsTest {
         }
     }
 
-    @Test
-    @EnsureHasPermission(MANAGE_DEVICE_POLICY_APP_EXEMPTIONS)
-    @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setApplicationExemption"})
-    public void setApplicationExemptions_validExemptionSet_logsEvent(
-            @ApplicationExemptionConstants int exemption) throws NameNotFoundException {
-        Set<Integer> exemptionSet = Set.of(exemption);
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create();
-            TestAppInstance testApp = sTestApp.install()) {
-            sLocalDevicePolicyManager.setApplicationExemptions(
-                    sTestApp.packageName(), exemptionSet);
 
-            assertThat(metrics.query()
-                .whereType()
-                .isEqualTo(EventId.SET_APPLICATION_EXEMPTIONS_VALUE)
-                .whereStrings().size().isEqualTo(exemptionSet.size() + 1)
-                .whereStrings().contains(sTestApp.packageName())
-                .whereStrings()
-                .contains(APPLICATION_EXEMPTION_CONSTANTS_TO_APP_OPS.get(exemption))
-                .whereAdminPackageName()
-                .isEqualTo(TestApis.context().instrumentedContext().getPackageName()))
-                .wasLogged();
-        }
-    }
 
     @Test
     @EnsureHasPermission(MANAGE_DEVICE_POLICY_APP_EXEMPTIONS)

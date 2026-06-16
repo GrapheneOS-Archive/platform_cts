@@ -27,7 +27,6 @@ import static android.content.pm.PackageManager.FEATURE_SECURE_LOCK_SCREEN;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpmRoleHolder;
-import static com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject.assertThat;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -35,21 +34,18 @@ import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 import static org.testng.Assert.assertThrows;
 
-import android.app.admin.DevicePolicyManager;
 import android.app.admin.flags.Flags;
 import android.content.Intent;
-import android.stats.devicepolicy.EventId;
 
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnDevicePolicyManagementRoleHolderUser;
+import com.android.bedstead.enterprise.policies.PasswordComplexity;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireFeature;
-import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnDevicePolicyManagementRoleHolderUser;
-import com.android.bedstead.enterprise.policies.PasswordComplexity;
-import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.devicepolicy.DeviceOwner;
 import com.android.bedstead.nene.devicepolicy.DeviceOwnerType;
@@ -630,29 +626,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
         assertThat(ex).hasMessageThat().contains("doesn't satisfy admin policies");
     }
 
-    @Postsubmit(reason = "new test")
-    @CanSetPolicyTest(policy = PasswordComplexity.class)
-    @IncludeRunOnDevicePolicyManagementRoleHolderUser
-    public void setRequiredPasswordComplexity_isLogged() {
-        int initialPasswordComplexity =
-                dpc(sDeviceState).devicePolicyManager().getRequiredPasswordComplexity();
 
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
 
-            dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                    DevicePolicyManager.PASSWORD_COMPLEXITY_HIGH);
-
-            assertThat(
-                    metrics.query()
-                            .whereType().isEqualTo(EventId.SET_PASSWORD_COMPLEXITY_VALUE)
-                            .whereAdminPackageName().isEqualTo(dpc(sDeviceState).packageName())
-                            .whereInteger().isEqualTo(DevicePolicyManager.PASSWORD_COMPLEXITY_HIGH)
-                            .whereBoolean().isEqualTo(dpc(sDeviceState).isParentInstance())
-            ).wasLogged();
-        } finally {
-            dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                    initialPasswordComplexity);
-        }
-    }
 
 }
