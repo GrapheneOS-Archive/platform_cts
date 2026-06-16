@@ -92,7 +92,11 @@ open class BaseContentSafetyTest {
 
                 val listenerLatch = CountDownLatch(1)
                 val listener = OnRoleHoldersChangedListener { changedRoleName, _ ->
-                    if (ROLE_CONTENT_SAFETY == changedRoleName && hasExpectedRoleHolders()) {
+                    if (
+                        listenerLatch.count > 0 &&
+                            ROLE_CONTENT_SAFETY == changedRoleName &&
+                            hasExpectedRoleHolders()
+                    ) {
                         listenerLatch.countDown()
                     }
                 }
@@ -132,12 +136,20 @@ open class BaseContentSafetyTest {
     private fun withBypassingContentSafetyRoleQualification(action: () -> Unit) {
         callWithShellPermissionIdentity {
             contentSafetyManager.setShouldAllowBypassingContentSafetyRoleQualification(true)
+            assertThat(contentSafetyManager.shouldAllowBypassingContentSafetyRoleQualification())
+                .isTrue()
+            roleManager.setBypassingRoleQualification(true)
         }
         try {
             action()
         } finally {
             callWithShellPermissionIdentity {
+                roleManager.setBypassingRoleQualification(false)
                 contentSafetyManager.setShouldAllowBypassingContentSafetyRoleQualification(false)
+                assertThat(
+                        contentSafetyManager.shouldAllowBypassingContentSafetyRoleQualification()
+                    )
+                    .isFalse()
             }
         }
     }
