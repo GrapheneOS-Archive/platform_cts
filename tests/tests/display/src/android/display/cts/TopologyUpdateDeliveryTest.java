@@ -16,6 +16,9 @@
 
 package android.display.cts;
 
+import static android.hardware.devicestate.DeviceState.PROPERTY_FEATURE_DUAL_DISPLAY_INTERNAL_DEFAULT;
+import static android.hardware.devicestate.DeviceState.PROPERTY_FEATURE_REAR_DISPLAY_OUTER_DEFAULT;
+
 import static com.android.server.display.feature.flags.Flags.FLAG_ENABLE_DISPLAY_CONTENT_MODE_MANAGEMENT;
 
 import static org.junit.Assert.assertEquals;
@@ -25,6 +28,8 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
 
+import android.hardware.devicestate.DeviceState;
+import android.hardware.devicestate.DeviceStateManager;
 import android.hardware.display.DisplayTopology;
 import android.os.Handler;
 import android.os.Looper;
@@ -33,6 +38,9 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.android.compatibility.common.util.PollingCheck;
 
 import org.junit.After;
 import org.junit.Before;
@@ -64,6 +72,8 @@ public class TopologyUpdateDeliveryTest extends EventDeliveryTestBase {
 
     // Topology updates we expect to receive before timeout
     private final LinkedBlockingQueue<DisplayTopology> mExpectations = new LinkedBlockingQueue<>();
+
+    @Nullable private DeviceState mDeviceState = null;
 
     /**
      * Add the received topology update from the test activity to the queue
@@ -140,6 +150,8 @@ public class TopologyUpdateDeliveryTest extends EventDeliveryTestBase {
     @Before
     public void setUp() {
         super.setUp();
+        mContext.getSystemService(DeviceStateManager.class)
+                .registerCallback(Runnable::run, state -> mDeviceState = state);
     }
 
     @After
@@ -169,6 +181,7 @@ public class TopologyUpdateDeliveryTest extends EventDeliveryTestBase {
 
     private void testTopologyUpdateInternal(boolean cached) {
         Log.d(TAG, "Start test testTopologyUpdate " + cached);
+        assumeDeviceStateSupportsSecondaryDisplays();
         assumeDesktopModeSupported();
 
         // Launch activity and start listening to topology updates
@@ -225,6 +238,21 @@ public class TopologyUpdateDeliveryTest extends EventDeliveryTestBase {
         boolean isDesktopModeSupported =
                 new DesktopModeTestUtil(mContext.getResources()).canEnterDesktopMode();
         assumeTrue("Device does not support desktop mode", isDesktopModeSupported);
+    }
+
+    /**
+     * Certain device states that use both internal displays on a foldable may not support the usage
+     * of secondary displays. Creating a secondary display will cause the device to cancel the state
+     * request that was made, changing the device state. This causes the cts infra to throw errors
+     * due to the device state changing during a test. TODO(b/449222961): Update with specific
+     * property that describes this limitation.
+     */
+    private void assumeDeviceStateSupportsSecondaryDisplays() {
+        PollingCheck.waitFor(2000, () -> mDeviceState != null);
+        boolean stateSupportsSecondaryDisplays =
+                !(mDeviceState.hasProperty(PROPERTY_FEATURE_DUAL_DISPLAY_INTERNAL_DEFAULT)
+                        || mDeviceState.hasProperty(PROPERTY_FEATURE_REAR_DISPLAY_OUTER_DEFAULT));
+        assumeTrue(stateSupportsSecondaryDisplays);
     }
 
     @Test
