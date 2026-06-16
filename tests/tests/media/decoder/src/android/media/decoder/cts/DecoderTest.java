@@ -3473,18 +3473,12 @@ public class DecoderTest extends MediaTestBase {
                 mMediaCodecPlayer.getTimestamp().framePosition, 0);
 
         final long durationMs = mMediaCodecPlayer.getDuration();
-        final long timeOutMs = System.currentTimeMillis() + durationMs + 5 * 1000; // add 5 sec
-        while (!mMediaCodecPlayer.isEnded()) {
-            assertTrue("Tunneled video playback timeout exceeded",
-                    timeOutMs > System.currentTimeMillis());
-            Thread.sleep(SLEEP_TIME_MS);
-            if (mMediaCodecPlayer.getCurrentPosition() >= mMediaCodecPlayer.getDuration()) {
-                Log.d(TAG, "testTunneledVideoPlayback -- current pos = " +
-                        mMediaCodecPlayer.getCurrentPosition() +
-                        ">= duration = " + mMediaCodecPlayer.getDuration());
-                break;
-            }
-        }
+        sleepUntil(() -> mMediaCodecPlayer.isEnded()
+                || mMediaCodecPlayer.getCurrentPosition() >= mMediaCodecPlayer.getDuration(),
+                Duration.ofMillis(durationMs + 5000));
+        assertTrue("Tunneled video playback timeout exceeded",
+                mMediaCodecPlayer.isEnded()
+                        || mMediaCodecPlayer.getCurrentPosition() >= mMediaCodecPlayer.getDuration());
         // mMediaCodecPlayer.reset() handled in TearDown();
     }
 
