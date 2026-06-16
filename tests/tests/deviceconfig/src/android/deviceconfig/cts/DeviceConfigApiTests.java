@@ -211,8 +211,9 @@ public final class DeviceConfigApiTests {
 
         if (!RavenwoodRule.isOnRavenwood()) {
             // Do not need waiting on Ravenwood as everything happens locally in process.
-            TimeUnit.MILLISECONDS.sleep(WAIT_FOR_PROPERTY_CHANGE_TIMEOUT_MILLIS);
+            TimeUnit.MILLISECONDS.sleep(1000);
         }
+
         nullifyProperty(NAMESPACE1, KEY1);
         nullifyProperty(NAMESPACE2, KEY1);
         nullifyProperty(NAMESPACE1, KEY2);
@@ -1665,7 +1666,7 @@ public final class DeviceConfigApiTests {
 
     private void nullifyProperty(String namespace, String key) {
         if (DeviceConfig.getString(namespace, key, null) != null) {
-            setPropertiesAndAssertSuccessfulChange(namespace, key, null);
+            deletePropertyAndAssertSuccessfulChange(namespace, key);
         }
     }
 
