@@ -154,6 +154,13 @@ public class FeatureUtil {
                 .contains("desktop");
     }
 
+    /** Defines device which is compatible with Section 3+ of CDD. */
+    public static boolean isCORE() {
+        // If the device's build characteristics include "core", then it's a core device.
+        return Arrays.asList(SystemProperties.get("ro.build.characteristics").split(","))
+                .contains("core");
+    }
+
     /** Returns true if the device is a low ram device:
      *  1. API level &gt;= O_MR1
      *  2. device has feature LOW_RAM_FEATURE

@@ -27,8 +27,11 @@ import androidx.annotation.NonNull;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import java.io.InputStream;
+import java.util.regex.Pattern;
 
 public class PhotoPickerPackageUtils {
+    public static final Pattern DOCUMENTSUI_PACKAGE_PATTERN = Pattern.compile(".*\\.documentsui");
+
     /**
      * Clears the package data.
      */

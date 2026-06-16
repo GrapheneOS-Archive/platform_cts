@@ -18,19 +18,19 @@ package com.android.bedstead.enterprise.policies;
 
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE;
+import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_USER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_GLOBALLY;
-import static com.android.bedstead.permissions.CommonPermissions.MANAGE_DEVICE_POLICY_USB_DATA_SIGNALLING;
 
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
 
-/**
- * Policy for SetUsbDataSignaling
- */
-@EnterprisePolicy(dpc =
-        APPLIED_BY_DEVICE_OWNER | APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
-                | APPLIES_GLOBALLY)
+/** Policy for SetUsbDataSignaling */
+@EnterprisePolicy(
+        dpc =
+                APPLIED_BY_DEVICE_OWNER
+                        | APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
+                        | APPLIED_BY_PROFILE_OWNER_USER
+                        | APPLIES_GLOBALLY)
 // permission holders don't get sent broadcasts
 //        permissions = @EnterprisePolicy.Permission(
 //        appliedWith = MANAGE_DEVICE_POLICY_USB_DATA_SIGNALLING, appliesTo = APPLIES_GLOBALLY))
-public final class SetUsbDataSignaling {
-}
+public final class SetUsbDataSignaling {}

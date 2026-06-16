@@ -85,6 +85,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -125,6 +126,7 @@ public class ToastTest {
     private ConditionVariable mToastHidden;
     private NotificationManager mNotificationManager;
     private UserHelper mUserHelper;
+    private final List<Toast> mCreatedToasts = Collections.synchronizedList(new ArrayList<>());
 
     @Rule(order = 0)
     public AdoptShellPermissionsRule mAdoptShellPermissionsRule = new AdoptShellPermissionsRule(
@@ -148,6 +150,8 @@ public class ToastTest {
         mLayoutListener = () -> mLayoutDone = true;
         mNotificationManager =
                 mContext.getSystemService(NotificationManager.class);
+        mCreatedToasts.clear();
+
         // disable rate limiting for tests
         SystemUtil.runWithShellPermissionIdentity(() -> mNotificationManager
                 .setToastRateLimitingEnabled(false));
@@ -165,6 +169,11 @@ public class ToastTest {
 
     @After
     public void teardown() {
+        synchronized (mCreatedToasts) {
+            for (Toast toast : mCreatedToasts) {
+                toast.cancel();
+            }
+        }
         waitForToastToExpire();
         // re-enable rate limiting
         SystemUtil.runWithShellPermissionIdentity(() -> mNotificationManager
@@ -257,6 +266,7 @@ public class ToastTest {
                 () -> {
                     mToast = Toast.makeText(context, TEST_TOAST_TEXT, Toast.LENGTH_LONG);
                     mToast.addCallback(new ConditionCallback(mToastShown, mToastHidden));
+                    mCreatedToasts.add(mToast);
                 });
     }
 
@@ -268,6 +278,7 @@ public class ToastTest {
                     TextView view = new TextView(mContext);
                     view.setText(TEST_CUSTOM_TOAST_TEXT);
                     mToast.setView(view);
+                    mCreatedToasts.add(mToast);
                 }
         );
     }
@@ -1141,10 +1152,11 @@ public class ToastTest {
             throws Throwable {
         List<TextToastInfo> toasts = new ArrayList<>();
         mActivityRule.runOnUiThread(() -> {
-            toasts.addAll(Stream
-                    .generate(() -> TextToastInfo.create(mContext, text, length))
-                    .limit(num)
-                    .collect(toList()));
+            for (int i = 0; i < num; i++) {
+                TextToastInfo info = TextToastInfo.create(mContext, text, length);
+                toasts.add(info);
+                mCreatedToasts.add(info.getToast());
+            }
         });
         return toasts;
     }
@@ -1154,10 +1166,11 @@ public class ToastTest {
             throws Throwable {
         List<CustomToastInfo> toasts = new ArrayList<>();
         mActivityRule.runOnUiThread(() -> {
-            toasts.addAll(Stream
-                    .generate(() -> CustomToastInfo.create(mContext, text, length))
-                    .limit(num)
-                    .collect(toList()));
+            for (int i = 0; i < num; i++) {
+                CustomToastInfo info = CustomToastInfo.create(mContext, text, length);
+                toasts.add(info);
+                mCreatedToasts.add(info.getToast());
+            }
         });
         return toasts;
     }

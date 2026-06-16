@@ -20,6 +20,7 @@ import android.bluetooth.BluetoothClass
 import android.os.Parcel
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import com.android.bluetooth.flags.Flags
 import com.google.common.truth.Truth.assertThat
 import org.junit.Before
 import org.junit.Test
@@ -33,6 +34,7 @@ class BluetoothClassTest {
     private lateinit var bluetoothClassHeadphones: BluetoothClass
     private lateinit var bluetoothClassPhone: BluetoothClass
     private lateinit var bluetoothClassService: BluetoothClass
+    private lateinit var bluetoothClassHearingAid: BluetoothClass
 
     private fun createBtClass(deviceClass: Int): BluetoothClass {
         val p = Parcel.obtain()
@@ -49,6 +51,9 @@ class BluetoothClassTest {
         bluetoothClassHeadphones = createBtClass(BluetoothClass.Device.AUDIO_VIDEO_HEADPHONES)
         bluetoothClassPhone = createBtClass(BluetoothClass.Device.Major.PHONE)
         bluetoothClassService = createBtClass(BluetoothClass.Service.NETWORKING)
+        if (Flags.addHearingAidClassOfDevice()) {
+            bluetoothClassHearingAid = createBtClass(BluetoothClass.Device.AUDIO_VIDEO_HEARING_AID)
+        }
     }
 
     @Test
@@ -63,6 +68,10 @@ class BluetoothClassTest {
             .isEqualTo(BluetoothClass.Device.Major.AUDIO_VIDEO)
         assertThat(bluetoothClassPhone.majorDeviceClass)
             .isEqualTo(BluetoothClass.Device.Major.PHONE)
+        if (Flags.addHearingAidClassOfDevice()) {
+            assertThat(bluetoothClassHearingAid.majorDeviceClass)
+                .isEqualTo(BluetoothClass.Device.Major.AUDIO_VIDEO)
+        }
     }
 
     @Test
@@ -71,6 +80,10 @@ class BluetoothClassTest {
             .isEqualTo(BluetoothClass.Device.AUDIO_VIDEO_HEADPHONES)
         assertThat(bluetoothClassPhone.deviceClass)
             .isEqualTo(BluetoothClass.Device.PHONE_UNCATEGORIZED)
+        if (Flags.addHearingAidClassOfDevice()) {
+            assertThat(bluetoothClassHearingAid.deviceClass)
+                .isEqualTo(BluetoothClass.Device.AUDIO_VIDEO_HEARING_AID)
+        }
     }
 
     @Test
@@ -79,6 +92,10 @@ class BluetoothClassTest {
             .isEqualTo(BluetoothClass.Device.AUDIO_VIDEO_HEADPHONES)
         assertThat(bluetoothClassPhone.majorDeviceClass)
             .isEqualTo(BluetoothClass.Device.Major.PHONE)
+        if (Flags.addHearingAidClassOfDevice()) {
+            assertThat(bluetoothClassHearingAid.deviceClass)
+                .isEqualTo(BluetoothClass.Device.AUDIO_VIDEO_HEARING_AID)
+        }
     }
 
     @Test
@@ -92,6 +109,13 @@ class BluetoothClassTest {
 
         assertThat(bluetoothClassService.doesClassMatch(BluetoothClass.PROFILE_PANU)).isTrue()
         assertThat(bluetoothClassService.doesClassMatch(BluetoothClass.PROFILE_OPP)).isFalse()
+
+        if (Flags.addHearingAidClassOfDevice()) {
+            assertThat(bluetoothClassHearingAid.doesClassMatch(BluetoothClass.PROFILE_HEADSET))
+                .isTrue()
+            assertThat(bluetoothClassHearingAid.doesClassMatch(BluetoothClass.PROFILE_A2DP))
+                .isTrue()
+        }
     }
 
     @Test

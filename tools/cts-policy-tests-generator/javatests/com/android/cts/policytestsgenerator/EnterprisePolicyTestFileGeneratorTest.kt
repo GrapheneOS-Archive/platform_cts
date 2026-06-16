@@ -28,7 +28,7 @@ import org.junit.runner.RunWith
 class EnterprisePolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
 
     @Test
-    fun scopeUser_notAllowed_generatesEmptyEnterprisePolicy() {
+    fun scopeUser_notAllowed_doesNotGenerateEnterprisePolicy() {
         val metadata =
             policyMetadata(
                 "MY_POLICY_NAME",
@@ -41,21 +41,22 @@ class EnterprisePolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
 
         val output_file = TestFileGenerator(metadata).generate()
 
-        assertThat(output_file.getEnterprisePolicy(PolicyScope.POLICY_SCOPE_USER))
+        assertThat(output_file.getEnterprisePolicy(PolicyScope.POLICY_SCOPE_USER)).isNull()
+        assertThat(output_file.getUsesEnterprisePolicies())
             .isEqualTo(
                 """
-                @EnterprisePolicy(
-                    dpc = [],
-                    permissions = [],
+                @UsesEnterprisePolicies(
+
+                    scopeDevice = MyPolicyNamePolicyScopeDevice::class,
+                    scopeParentUser = MyPolicyNamePolicyScopeParentUser::class,
                 )
-                public final class MyPolicyNamePolicyScopeUser
                 """
                     .trimIndent()
             )
     }
 
     @Test
-    fun scopeParentUser_notAllowed_generatesEmptyEnterprisePolicy() {
+    fun scopeParentUser_notAllowed_doesNotGenerateEnterprisePolicy() {
         val metadata =
             policyMetadata(
                 "MY_POLICY_NAME",
@@ -68,21 +69,22 @@ class EnterprisePolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
 
         val output_file = TestFileGenerator(metadata).generate()
 
-        assertThat(output_file.getEnterprisePolicy(PolicyScope.POLICY_SCOPE_PARENT_USER))
+        assertThat(output_file.getEnterprisePolicy(PolicyScope.POLICY_SCOPE_PARENT_USER)).isNull()
+        assertThat(output_file.getUsesEnterprisePolicies())
             .isEqualTo(
                 """
-                @EnterprisePolicy(
-                    dpc = [],
-                    permissions = [],
+                @UsesEnterprisePolicies(
+                    scopeUser = MyPolicyNamePolicyScopeUser::class,
+                    scopeDevice = MyPolicyNamePolicyScopeDevice::class,
+
                 )
-                public final class MyPolicyNamePolicyScopeParentUser
                 """
                     .trimIndent()
             )
     }
 
     @Test
-    fun scopeDevice_notAllowed_generatesEmptyEnterprisePolicy() {
+    fun scopeDevice_notAllowed_doesNotGenerateEnterprisePolicy() {
         val metadata =
             policyMetadata(
                 "MY_POLICY_NAME",
@@ -95,14 +97,15 @@ class EnterprisePolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
 
         val output_file = TestFileGenerator(metadata).generate()
 
-        assertThat(output_file.getEnterprisePolicy(PolicyScope.POLICY_SCOPE_DEVICE))
+        assertThat(output_file.getEnterprisePolicy(PolicyScope.POLICY_SCOPE_DEVICE)).isNull()
+        assertThat(output_file.getUsesEnterprisePolicies())
             .isEqualTo(
                 """
-                @EnterprisePolicy(
-                    dpc = [],
-                    permissions = [],
+                @UsesEnterprisePolicies(
+                    scopeUser = MyPolicyNamePolicyScopeUser::class,
+
+                    scopeParentUser = MyPolicyNamePolicyScopeParentUser::class,
                 )
-                public final class MyPolicyNamePolicyScopeDevice
                 """
                     .trimIndent()
             )
@@ -115,7 +118,7 @@ class EnterprisePolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
         "DPC_TYPE_MANAGED_PROFILE_OWNER_OF_ORGANIZATION_OWNED_DEVICE, APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE",
         "DPC_TYPE_PROFILE_OWNER_ON_USER0, APPLIED_BY_PROFILE_OWNER_ON_USER0",
         "DPC_TYPE_MANAGED_PROFILE_OWNER_OF_PERSONAL_OWNED_DEVICE, APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE",
-        "DPC_TYPE_UNAFFILIATED_FULL_USER_PROFILE_OWNER, APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER_WITH_DO",
+        "DPC_TYPE_UNAFFILIATED_FULL_USER_PROFILE_OWNER, APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER",
         "DPC_TYPE_AFFILIATED_FULL_USER_PROFILE_OWNER, APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER",
     )
     fun scopeUser_allowedDpcTypes_generatesCorrespondingAppliedByStatement(
@@ -264,8 +267,8 @@ class EnterprisePolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                             APPLIED_BY_FINANCED_DEVICE_OWNER or APPLIES_GLOBALLY,
                             APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE or APPLIES_GLOBALLY,
                             APPLIED_BY_PROFILE_OWNER_ON_USER0 or APPLIES_GLOBALLY,
+                            APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER or APPLIES_GLOBALLY,
                             APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE or APPLIES_GLOBALLY,
-                            APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_USER_WITH_DO or APPLIES_GLOBALLY,
                         ],
                     permissions =
                         [

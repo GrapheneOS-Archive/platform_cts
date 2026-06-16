@@ -17,331 +17,76 @@
 package android.server.wm.window;
 
 import static android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM;
-import static android.provider.Settings.Secure.INCLUDE_DEFAULT_DISPLAY_IN_TOPOLOGY;
 import static android.server.wm.CliIntentExtra.extraString;
 import static android.server.wm.UiDeviceUtils.dragPointer;
-import static android.server.wm.dndsourceapp.Components.DRAG_SOURCE;
-import static android.server.wm.dndsourceapp.Components.DRAG_SOURCE_DROP_TARGET;
-import static android.server.wm.dndtargetapp.Components.DROP_TARGET;
-import static android.server.wm.dndtargetappsdk23.Components.DROP_TARGET_SDK23;
 import static android.view.Display.DEFAULT_DISPLAY;
-import static android.view.Surface.ROTATION_0;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
-import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.content.ComponentName;
-import android.content.pm.PackageManager;
-import android.content.res.Resources;
 import android.graphics.Point;
-import android.graphics.Rect;
-import android.os.SystemClock;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.Presubmit;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-import android.provider.Settings;
-import android.server.wm.ActivityManagerTestBase;
-import android.server.wm.DeprecatedTargetSdkUtils;
-import android.server.wm.TestLogService;
-import android.server.wm.WindowManagerState.Task;
-import android.util.Log;
-import android.view.Display;
 
-import com.google.common.collect.ImmutableSet;
-
-import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.RuleChain;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
 
-import platform.test.desktop.DesktopModeTestUtil;
-import platform.test.desktop.DesktopMouseTestRule;
 import platform.test.desktop.LogicalDisplayPointPx;
-import platform.test.desktop.SimulatedConnectedDisplayTestRule;
 
-import java.util.List;
-import java.util.Map;
-
-/**
- * Build/Install/Run:
- *     atest CtsWindowManagerDeviceWindow:CrossAppDragAndDropTests
- */
+/** Build/Install/Run: atest CtsWindowManagerDeviceWindow:CrossAppDragAndDropTests */
 @Presubmit
 @AppModeFull(reason = "Requires android.permission.MANAGE_ACTIVITY_TASKS")
 @RunWith(Parameterized.class)
 @android.server.wm.annotation.Group2
-public class CrossAppDragAndDropTests extends ActivityManagerTestBase {
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+public class CrossAppDragAndDropTests extends CrossAppDragAndDropTestBase {
 
-    private static final String TAG = "CrossAppDragAndDrop";
+    public enum LaunchMode {
+        FREEFORM,
+        SPLIT_SCREEN
+    }
 
-    private static final int SWIPE_STEPS = 100;
-
-    private static final String FILE_GLOBAL = "file_global";
-    private static final String FILE_LOCAL = "file_local";
-    private static final String DISALLOW_GLOBAL = "disallow_global";
-    private static final String GLOBAL_SAME_APP = "global_same_app";
-    private static final String CANCEL_SOON = "cancel_soon";
-    private static final String GRANT_NONE = "grant_none";
-    private static final String GRANT_READ = "grant_read";
-    private static final String GRANT_WRITE = "grant_write";
-    private static final String GRANT_READ_PREFIX = "grant_read_prefix";
-    private static final String GRANT_READ_NOPREFIX = "grant_read_noprefix";
-    private static final String GRANT_READ_PERSISTABLE = "grant_read_persistable";
-
-    private static final String REQUEST_NONE = "request_none";
-    private static final String REQUEST_READ = "request_read";
-    private static final String REQUEST_READ_NESTED = "request_read_nested";
-    private static final String REQUEST_TAKE_PERSISTABLE = "request_take_persistable";
-    private static final String REQUEST_WRITE = "request_write";
-
-    private static final String TARGET_ON_RECEIVE_CONTENT_LISTENER_TEXT_VIEW =
-            "textview_on_receive_content_listener";
-    private static final String TARGET_ON_RECEIVE_CONTENT_LISTENER_EDIT_TEXT =
-            "edittext_on_receive_content_listener";
-    private static final String TARGET_ON_RECEIVE_CONTENT_LISTENER_LINEAR_LAYOUT =
-            "linearlayout_on_receive_content_listener";
-    private static final ImmutableSet<String> ON_RECEIVE_CONTENT_LISTENER_MODES = ImmutableSet.of(
-            TARGET_ON_RECEIVE_CONTENT_LISTENER_TEXT_VIEW,
-            TARGET_ON_RECEIVE_CONTENT_LISTENER_EDIT_TEXT,
-            TARGET_ON_RECEIVE_CONTENT_LISTENER_LINEAR_LAYOUT
-    );
-
-    private static final String SOURCE_LOG_TAG = "DragSource";
-    private static final String TARGET_LOG_TAG = "DropTarget";
-
-    private static final String RESULT_KEY_START_DRAG = "START_DRAG";
-    private static final String RESULT_KEY_DRAG_STARTED = "DRAG_STARTED";
-    private static final String RESULT_KEY_DRAG_ENDED = "DRAG_ENDED";
-    private static final String RESULT_KEY_EXTRAS = "EXTRAS";
-    private static final String RESULT_KEY_DROP_RESULT = "DROP";
-    private static final String RESULT_KEY_ACCESS_BEFORE = "BEFORE";
-    private static final String RESULT_KEY_ACCESS_AFTER = "AFTER";
-    private static final String RESULT_KEY_CLIP_DATA_ERROR = "CLIP_DATA_ERROR";
-    private static final String RESULT_KEY_CLIP_DESCR_ERROR = "CLIP_DESCR_ERROR";
-    private static final String RESULT_KEY_LOCAL_STATE_ERROR = "LOCAL_STATE_ERROR";
-
-    private static final String RESULT_IGNORE = "Ignore";
-    private static final String RESULT_MISSING = "Missing";
-    private static final String RESULT_OK = "OK";
-    private static final String RESULT_EXCEPTION = "Exception";
-    private static final String RESULT_NULL_DROP_PERMISSIONS = "Null DragAndDropPermissions";
-
-    private static final String EXTRA_MODE = "mode";
-    private static final String EXTRA_LOGTAG = "logtag";
-
-    private static final ActivityLaunchModeContext SPLIT_SCREEN_LAUNCH_MODE_CONTEXT =
-            new ActivityLaunchModeContext() {
-                @Override
-                void assumeDeviceSupportsLaunchMode() {
-                    assumeTrue(mTestCase.supportsSplitScreenMultiWindow());
-                }
-
-                @Override
-                void launchActivities(ComponentName sourceComponentName, String sourceMode,
-                        ComponentName targetComponentName, String targetMode) {
-                    mTestCase.launchSplitScreenActivities(
-                            sourceComponentName, sourceMode, targetComponentName, targetMode);
-                }
-
-                @Override
-                public String toString() {
-                    return "SplitScreen";
-                }
-            };
-
-    private static final ActivityLaunchModeContext FREEFORM_LAUNCH_MODE_CONTEXT =
-            new ActivityLaunchModeContext() {
-                @Override
-                void assumeDeviceSupportsLaunchMode() {
-                    assumeTrue(mTestCase.supportsFreeform());
-                }
-
-                @Override
-                void launchActivities(ComponentName sourceComponentName, String sourceMode,
-                        ComponentName targetComponentName, String targetMode) throws Exception {
-                    mTestCase.launchFreeformActivities(
-                            sourceComponentName, sourceMode, targetComponentName, targetMode);
-                }
-
-                @Override
-                public String toString() {
-                    return "Freeform";
-                }
-            };
-
-    private static final ActivityLaunchModeContext CROSS_DISPLAY_LAUNCH_MODE_CONTEXT =
-            new ActivityLaunchModeContext() {
-                private int mEnableDefaultDisplayInTopologyState;
-
-                @Override
-                void tearDown() {
-                    super.tearDown();
-                    setEnableDefaultDisplayInTopology(mEnableDefaultDisplayInTopologyState);
-                }
-
-                @Override
-                void assumeDeviceSupportsLaunchMode() {
-                    assumeDesktopModeSupported();
-                    assumeFalse(
-                            mTestCase
-                                    .mContext
-                                    .getPackageManager()
-                                    .hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE));
-                }
-
-                private void assumeDesktopModeSupported() {
-                    Resources resources = mTestCase.mContext.getResources();
-                    boolean isDesktopModeSupported =
-                            new DesktopModeTestUtil(resources).canEnterDesktopMode();
-                    assumeTrue("Device does not support desktop mode", isDesktopModeSupported);
-                }
-
-                @Override
-                void launchActivities(
-                        ComponentName sourceComponentName,
-                        String sourceMode,
-                        ComponentName targetComponentName,
-                        String targetMode) {
-                    setDeviceRotationTo0();
-                    mEnableDefaultDisplayInTopologyState = isDefaultDisplayInTopologyEnabled();
-                    setEnableDefaultDisplayInTopology(/* enable= */ 1);
-
-                    List<Integer> displayIds =
-                            mTestCase.mConnectedDisplayTestRule.setupTestDisplays(1);
-                    mTestCase.runWithShellPermission(() -> mTestCase.mMouseTestRule.setupMouse());
-                    // Launch primary activity.
-                    mTestCase
-                            .getLaunchActivityBuilder()
-                            .setTargetActivity(sourceComponentName)
-                            .setUseInstrumentation()
-                            .setWaitForLaunched(true)
-                            .setIntentExtra(
-                                    bundle -> {
-                                        bundle.putString(EXTRA_MODE, sourceMode);
-                                        bundle.putString(EXTRA_LOGTAG, mTestCase.mSourceLogTag);
-                                    })
-                            .setDisplayId(DEFAULT_DISPLAY)
-                            .execute();
-
-                    // Launch secondary activity.
-                    mTestCase
-                            .getLaunchActivityBuilder()
-                            .setTargetActivity(targetComponentName)
-                            .setUseInstrumentation()
-                            .setWaitForLaunched(true)
-                            .setIntentExtra(
-                                    bundle -> {
-                                        bundle.putString(EXTRA_MODE, targetMode);
-                                        bundle.putString(EXTRA_LOGTAG, mTestCase.mTargetLogTag);
-                                    })
-                            .setDisplayId(displayIds.get(0))
-                            .execute();
-                }
-
-                @Override
-                public String toString() {
-                    return "CrossDisplay";
-                }
-
-                // TODO(b/449871044): Temporary workaround due to events from mouse with associated
-                //   displayId are not processed correctly when default display and external display
-                //   has a different rotation
-                private void setDeviceRotationTo0() {
-                    if (mTestCase.getDeviceRotation(DEFAULT_DISPLAY) == ROTATION_0) {
-                        return;
-                    }
-                    mTestCase.mWmState.waitForAppTransitionIdleOnDisplay(DEFAULT_DISPLAY);
-                    // Portrait / Landscape orientation is not important, as long as it's at
-                    // ROTATION_0. Note that RotationSession is managed by ActivityManagerTestBase
-                    // and will be cleaned up in tearDown()
-                    mTestCase
-                            .createManagedRotationSession()
-                            .set(ROTATION_0, /* waitForRotation= */ true);
-                    mTestCase.mWmState.waitForAppTransitionIdleOnDisplay(DEFAULT_DISPLAY);
-                }
-
-                private int isDefaultDisplayInTopologyEnabled() {
-                    return Settings.Secure.getInt(
-                            mTestCase.mContext.getContentResolver(),
-                            INCLUDE_DEFAULT_DISPLAY_IN_TOPOLOGY,
-                            0);
-                }
-
-                private void setEnableDefaultDisplayInTopology(int enable) {
-                    Settings.Secure.putInt(
-                            mTestCase.mContext.getContentResolver(),
-                            INCLUDE_DEFAULT_DISPLAY_IN_TOPOLOGY,
-                            enable);
-                }
-            };
+    @Parameterized.Parameter public LaunchMode mLaunchMode;
 
     @Parameterized.Parameters(name = "{0}")
     public static Object[] activityLaunchModes() {
-        return new Object[] {
-            FREEFORM_LAUNCH_MODE_CONTEXT,
-            SPLIT_SCREEN_LAUNCH_MODE_CONTEXT,
-            CROSS_DISPLAY_LAUNCH_MODE_CONTEXT
-        };
+        return LaunchMode.values();
     }
-
-    @Parameterized.Parameter
-    public ActivityLaunchModeContext mActivityLaunchModeContext;
-
-    private Map<String, String> mSourceResults;
-    private Map<String, String> mTargetResults;
-
-    private String mSessionId;
-    private String mSourceLogTag;
-    private String mTargetLogTag;
-
-    private final SimulatedConnectedDisplayTestRule mConnectedDisplayTestRule =
-            new SimulatedConnectedDisplayTestRule();
-    private final DesktopMouseTestRule mMouseTestRule =
-            new DesktopMouseTestRule(/* deferSetup= */ true);
-
-    @Rule
-    public RuleChain mRuleChain =
-            RuleChain.outerRule(mConnectedDisplayTestRule).around(mMouseTestRule);
 
     @Before
     @Override
     public void setUp() throws Exception {
         super.setUp();
-        mActivityLaunchModeContext.mTestCase = this;
-        mActivityLaunchModeContext.assumeDeviceSupportsLaunchMode();
-
-        // Use uptime in seconds as unique test invocation id.
-        mSessionId = Long.toString(SystemClock.uptimeMillis() / 1000);
-        mSourceLogTag = SOURCE_LOG_TAG + mSessionId;
-        mTargetLogTag = TARGET_LOG_TAG + mSessionId;
-
-        cleanupState();
+        assumeDeviceSupportsLaunchMode();
     }
 
-    @After
-    public void tearDown() {
-        mActivityLaunchModeContext.tearDown();
-        cleanupState();
+    private void assumeDeviceSupportsLaunchMode() {
+        switch (mLaunchMode) {
+            case FREEFORM -> assumeTrue(supportsFreeform());
+            case SPLIT_SCREEN -> assumeTrue(supportsSplitScreenMultiWindow());
+        }
     }
 
-    /**
-     * Make sure that the special activity stacks are removed and the ActivityManager/WindowManager
-     * is in a good state.
-     */
-    private void cleanupState() {
-        android.server.wm.dndsourceapp.Components.forceStopPackage();
-        android.server.wm.dndtargetapp.Components.forceStopPackage();
-        android.server.wm.dndtargetappsdk23.Components.forceStopPackage();
+    @Override
+    protected void launchActivities(
+            ComponentName sourceComponentName,
+            String sourceMode,
+            ComponentName targetComponentName,
+            String targetMode)
+            throws Exception {
+        switch (mLaunchMode) {
+            case FREEFORM ->
+                    launchFreeformActivities(
+                            sourceComponentName, sourceMode, targetComponentName, targetMode);
+            case SPLIT_SCREEN ->
+                    launchSplitScreenActivities(
+                            sourceComponentName, sourceMode, targetComponentName, targetMode);
+        }
+    }
+
+    @Override
+    protected void injectInput(LogicalDisplayPointPx from, LogicalDisplayPointPx to, int steps) {
+        dragPointer(from.getPoint(), to.getPoint(), steps);
     }
 
     private void launchFreeformActivities(ComponentName sourceComponentName,
@@ -394,269 +139,9 @@ public class CrossAppDragAndDropTests extends ActivityManagerTestBase {
         moveActivitiesToSplitScreen(sourceComponentName, targetComponentName);
     }
 
-    private void injectInput(LogicalDisplayPointPx from, LogicalDisplayPointPx to, int steps) {
-        if (from.getDisplayId() == to.getDisplayId()) {
-            dragPointer(from.getPoint(), to.getPoint(), steps);
-        } else {
-            runWithShellPermission(
-                    () -> {
-                        mMouseTestRule.move(from);
-                        mMouseTestRule.startDrag();
-                        mMouseTestRule.move(to);
-                        mMouseTestRule.stopDrag();
-                    });
-        }
-    }
-
-    private Point getDisplaySize() throws Exception {
+    private Point getDisplaySize() {
         final Point displaySize = new Point();
-        mDm.getDisplay(Display.DEFAULT_DISPLAY).getRealSize(displaySize);
+        mDm.getDisplay(DEFAULT_DISPLAY).getRealSize(displaySize);
         return displaySize;
-    }
-
-    private LogicalDisplayPointPx getWindowCenter(ComponentName name) throws Exception {
-        final Task sideTask = mWmState.getTaskByActivity(name);
-        Rect bounds = sideTask.getBounds();
-        if (bounds != null) {
-            return new LogicalDisplayPointPx(
-                    sideTask.mDisplayId, bounds.centerX(), bounds.centerY());
-        }
-        return null;
-    }
-
-    private void assertDropResult(String sourceMode, String targetMode, String expectedDropResult)
-            throws Exception {
-        assertDragAndDropResults(DRAG_SOURCE, sourceMode, DROP_TARGET, targetMode,
-                RESULT_OK, expectedDropResult, RESULT_OK);
-    }
-
-    private void assertNoGlobalDragEvents(ComponentName sourceComponentName, String sourceMode,
-            ComponentName targetComponentName, String expectedStartDragResult)
-            throws Exception {
-        assertDragAndDropResults(
-                sourceComponentName, sourceMode, targetComponentName, REQUEST_NONE,
-                expectedStartDragResult, RESULT_MISSING, RESULT_MISSING);
-    }
-
-    private void assertDragAndDropResults(ComponentName sourceComponentName, String sourceMode,
-            ComponentName targetComponentName, String targetMode,
-            String expectedStartDragResult, String expectedDropResult,
-            String expectedListenerResults) throws Exception {
-        Log.e(TAG, "session: " + mSessionId + ", source: " + sourceMode
-                + ", target: " + targetMode);
-
-        mActivityLaunchModeContext.launchActivities(
-                sourceComponentName, sourceMode, targetComponentName, targetMode);
-        if (DROP_TARGET_SDK23.equals(targetComponentName)) {
-            DeprecatedTargetSdkUtils.waitAndDismissDeprecatedTargetSdkDialog(mWmState);
-        }
-
-        LogicalDisplayPointPx p1 = getWindowCenter(sourceComponentName);
-        assertNotNull(p1);
-        LogicalDisplayPointPx p2 = getWindowCenter(targetComponentName);
-        assertNotNull(p2);
-
-        TestLogService.registerClient(mSourceLogTag, RESULT_KEY_START_DRAG);
-        TestLogService.registerClient(mTargetLogTag, RESULT_KEY_DRAG_ENDED);
-
-        injectInput(p1, p2, SWIPE_STEPS);
-
-        mSourceResults = TestLogService.getResultsForClient(mSourceLogTag, 1000);
-        assertSourceResult(RESULT_KEY_START_DRAG, expectedStartDragResult);
-
-        mTargetResults = TestLogService.getResultsForClient(mTargetLogTag, 1000);
-        assertTargetResult(RESULT_KEY_DROP_RESULT, expectedDropResult);
-
-        // Skip the following assertions when testing OnReceiveContentListener, since it only
-        // handles drop events.
-        if (!RESULT_IGNORE.equals(expectedListenerResults)
-                && !ON_RECEIVE_CONTENT_LISTENER_MODES.contains(targetMode)) {
-            if (!RESULT_MISSING.equals(expectedDropResult)) {
-                assertTargetResult(RESULT_KEY_ACCESS_BEFORE, RESULT_EXCEPTION);
-                assertTargetResult(RESULT_KEY_ACCESS_AFTER, RESULT_EXCEPTION);
-            }
-            assertListenerResults(expectedListenerResults);
-        }
-    }
-
-    private void assertListenerResults(String expectedResult) throws Exception {
-        assertTargetResult(RESULT_KEY_DRAG_STARTED, expectedResult);
-        assertTargetResult(RESULT_KEY_DRAG_ENDED, expectedResult);
-        assertTargetResult(RESULT_KEY_EXTRAS, expectedResult);
-
-        assertTargetResult(RESULT_KEY_CLIP_DATA_ERROR, RESULT_MISSING);
-        assertTargetResult(RESULT_KEY_CLIP_DESCR_ERROR, RESULT_MISSING);
-        assertTargetResult(RESULT_KEY_LOCAL_STATE_ERROR, RESULT_MISSING);
-    }
-
-    private void assertSourceResult(String resultKey, String expectedResult) throws Exception {
-        assertResult(mSourceResults, resultKey, expectedResult);
-    }
-
-    private void assertTargetResult(String resultKey, String expectedResult) throws Exception {
-        assertResult(mTargetResults, resultKey, expectedResult);
-    }
-
-    private void assertResult(Map<String, String> results, String resultKey, String expectedResult)
-            throws Exception {
-        if (RESULT_MISSING.equals(expectedResult)) {
-            if (results.containsKey(resultKey)) {
-                fail("Unexpected " + resultKey + "=" + results.get(resultKey));
-            }
-        } else {
-            assertTrue("Missing " + resultKey, results.containsKey(resultKey));
-            assertEquals(resultKey + " result mismatch,", expectedResult, results.get(resultKey));
-        }
-    }
-
-    @Test
-    public void testCancelSoon() throws Exception {
-        assertDropResult(CANCEL_SOON, REQUEST_NONE, RESULT_MISSING);
-    }
-
-    @Test
-    public void testDisallowGlobal() throws Exception {
-        // Verify that dragging to another window doesn't work without FLAG_DRAG_GLOBAL
-        assertNoGlobalDragEvents(DRAG_SOURCE, DISALLOW_GLOBAL, DROP_TARGET, RESULT_OK);
-    }
-
-    @Test
-    public void testDisallowGlobalBelowSdk24() throws Exception {
-        assertNoGlobalDragEvents(DRAG_SOURCE, GRANT_NONE, DROP_TARGET_SDK23, RESULT_OK);
-    }
-
-    @Test
-    public void testDisallowGlobalSameAppWithDifferentUids() throws Exception {
-        // Verify that dragging to another window from a different app doesn't work with
-        // FLAG_DRAG_GLOBAL_SAME_APP
-        assertNoGlobalDragEvents(DRAG_SOURCE, GLOBAL_SAME_APP, DROP_TARGET, RESULT_OK);
-    }
-
-    @Test
-    public void testGlobalSameAppWithSameUids() throws Exception {
-        // Verify that dragging to another window from the same app works with
-        // FLAG_DRAG_GLOBAL_SAME_APP
-        assertDragAndDropResults(DRAG_SOURCE, GLOBAL_SAME_APP, DRAG_SOURCE_DROP_TARGET,
-                REQUEST_NONE, RESULT_OK, RESULT_OK, RESULT_IGNORE);
-    }
-
-    @Test
-    public void testFileUriLocal() throws Exception {
-        assertNoGlobalDragEvents(DRAG_SOURCE, FILE_LOCAL, DROP_TARGET, RESULT_OK);
-    }
-
-    @Test
-    public void testFileUriGlobal() throws Exception {
-        assertNoGlobalDragEvents(DRAG_SOURCE, FILE_GLOBAL, DROP_TARGET, RESULT_EXCEPTION);
-    }
-
-    @Test
-    public void testGrantNoneRequestNone() throws Exception {
-        assertDropResult(GRANT_NONE, REQUEST_NONE, RESULT_EXCEPTION);
-    }
-
-    @Test
-    public void testGrantNoneRequestRead() throws Exception {
-        assertDropResult(GRANT_NONE, REQUEST_READ, RESULT_NULL_DROP_PERMISSIONS);
-    }
-
-    @Test
-    public void testGrantNoneRequestWrite() throws Exception {
-        assertDropResult(GRANT_NONE, REQUEST_WRITE, RESULT_NULL_DROP_PERMISSIONS);
-    }
-
-    @Test
-    public void testGrantReadRequestNone() throws Exception {
-        assertDropResult(GRANT_READ, REQUEST_NONE, RESULT_EXCEPTION);
-    }
-
-    @Test
-    public void testGrantReadRequestRead() throws Exception {
-        assertDropResult(GRANT_READ, REQUEST_READ, RESULT_OK);
-    }
-
-    @Test
-    public void testGrantReadRequestWrite() throws Exception {
-        assertDropResult(GRANT_READ, REQUEST_WRITE, RESULT_EXCEPTION);
-    }
-
-    @Test
-    public void testGrantReadNoPrefixRequestReadNested() throws Exception {
-        assertDropResult(GRANT_READ_NOPREFIX, REQUEST_READ_NESTED, RESULT_EXCEPTION);
-    }
-
-    @Test
-    public void testGrantReadPrefixRequestReadNested() throws Exception {
-        assertDropResult(GRANT_READ_PREFIX, REQUEST_READ_NESTED, RESULT_OK);
-    }
-
-    @Test
-    public void testGrantPersistableRequestTakePersistable() throws Exception {
-        assertDropResult(GRANT_READ_PERSISTABLE, REQUEST_TAKE_PERSISTABLE, RESULT_OK);
-    }
-
-    @Test
-    public void testGrantReadRequestTakePersistable() throws Exception {
-        assertDropResult(GRANT_READ, REQUEST_TAKE_PERSISTABLE, RESULT_EXCEPTION);
-    }
-
-    @Test
-    public void testGrantWriteRequestNone() throws Exception {
-        assertDropResult(GRANT_WRITE, REQUEST_NONE, RESULT_EXCEPTION);
-    }
-
-    @Test
-    public void testGrantWriteRequestRead() throws Exception {
-        assertDropResult(GRANT_WRITE, REQUEST_READ, RESULT_EXCEPTION);
-    }
-
-    @Test
-    public void testGrantWriteRequestWrite() throws Exception {
-        assertDropResult(GRANT_WRITE, REQUEST_WRITE, RESULT_OK);
-    }
-
-    @Test
-    public void testOnReceiveContentListener_TextView_GrantRead() throws Exception {
-        assertDropResult(GRANT_READ, TARGET_ON_RECEIVE_CONTENT_LISTENER_TEXT_VIEW, RESULT_OK);
-    }
-
-    @Test
-    public void testOnReceiveContentListener_TextView_GrantNone() throws Exception {
-        assertDropResult(GRANT_NONE, TARGET_ON_RECEIVE_CONTENT_LISTENER_TEXT_VIEW,
-                RESULT_EXCEPTION);
-    }
-
-    @Test
-    public void testOnReceiveContentListener_EditText_GrantRead() throws Exception {
-        assertDropResult(GRANT_READ, TARGET_ON_RECEIVE_CONTENT_LISTENER_EDIT_TEXT, RESULT_OK);
-    }
-
-    @Test
-    public void testOnReceiveContentListener_EditText_GrantNone() throws Exception {
-        assertDropResult(GRANT_NONE, TARGET_ON_RECEIVE_CONTENT_LISTENER_EDIT_TEXT,
-                RESULT_EXCEPTION);
-    }
-
-    @Test
-    public void testOnReceiveContentListener_LinearLayout_GrantRead() throws Exception {
-        assertDropResult(GRANT_READ, TARGET_ON_RECEIVE_CONTENT_LISTENER_LINEAR_LAYOUT, RESULT_OK);
-    }
-
-    @Test
-    public void testOnReceiveContentListener_LinearLayout_GrantNone() throws Exception {
-        assertDropResult(GRANT_NONE, TARGET_ON_RECEIVE_CONTENT_LISTENER_LINEAR_LAYOUT,
-                RESULT_EXCEPTION);
-    }
-
-    private abstract static class ActivityLaunchModeContext {
-        CrossAppDragAndDropTests mTestCase;
-
-        void tearDown() {}
-
-        abstract void assumeDeviceSupportsLaunchMode() throws Exception;
-
-        abstract void launchActivities(ComponentName sourceComponentName,
-                String sourceMode, ComponentName targetComponentName, String targetMode)
-                throws Exception;
     }
 }

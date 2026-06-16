@@ -27,7 +27,6 @@ import static android.view.Display.FRAME_RATE_CATEGORY_NORMAL;
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
 import static com.android.graphics.surfaceflinger.flags.Flags.FLAG_PARSE_EDID_VERSION_AND_INPUT_TYPE_V2;
-import static com.android.server.display.feature.flags.Flags.FLAG_ENABLE_GET_SUGGESTED_FRAME_RATE;
 import static com.android.server.display.feature.flags.Flags.FLAG_ENABLE_GET_SUPPORTED_REFRESH_RATES;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -134,6 +133,8 @@ import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @RunWith(AndroidJUnit4.class)
@@ -1362,7 +1363,6 @@ public class DisplayTest extends TestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_GET_SUGGESTED_FRAME_RATE)
     public void testSuggestedFrameRate() {
         final float normal = mDefaultDisplay.getSuggestedFrameRate(FRAME_RATE_CATEGORY_NORMAL);
         final float high = mDefaultDisplay.getSuggestedFrameRate(FRAME_RATE_CATEGORY_HIGH);
@@ -1373,7 +1373,6 @@ public class DisplayTest extends TestBase {
     }
 
     @Test (expected = IllegalArgumentException.class)
-    @RequiresFlagsEnabled(FLAG_ENABLE_GET_SUGGESTED_FRAME_RATE)
     public void testSuggestedFrameRate_throwsIllegalArgumentException() {
         mDefaultDisplay.getSuggestedFrameRate(2);
     }
@@ -1383,7 +1382,17 @@ public class DisplayTest extends TestBase {
     public void testGetSupportedRefreshRates() {
         final float[] refreshRates = mDefaultDisplay.getSupportedRefreshRates();
         final float epsilon = 0.001F;
+        float maxAllowedRate = getMaxAllowedRefreshRateFromDumpsys();
         for (float refreshRateLegacy : mDefaultDisplay.getSupportedRefreshRatesLegacy()) {
+            if (refreshRateLegacy > maxAllowedRate + epsilon) {
+                Log.d(
+                        TAG,
+                        "Skipping legacy rate "
+                                + refreshRateLegacy
+                                + " because it exceeds max allowed rate "
+                                + maxAllowedRate);
+                continue;
+            }
             boolean isMatchFound = false;
             for (float refreshRate : refreshRates) {
                 isMatchFound = Math.abs(refreshRateLegacy - refreshRate) <= epsilon;
@@ -1549,5 +1558,69 @@ public class DisplayTest extends TestBase {
             android.hardware.devicestate.DeviceState state) {
         return !(state.hasProperty(PROPERTY_FEATURE_DUAL_DISPLAY_INTERNAL_DEFAULT)
                 || state.hasProperty(PROPERTY_FEATURE_REAR_DISPLAY_OUTER_DEFAULT));
+    }
+
+    // TODO(b/510589398): This is a hack to get the allowed refresh rate range from dumpsys.
+    // We cannot introduce new Test APIs in Android 17, so we parse the internal display manager
+    // state to filter out refresh rates that are disallowed by policy (e.g. Smooth Display OFF).
+    private float getMaxAllowedRefreshRateFromDumpsys() {
+        String dumpsys = runShellCommand("dumpsys display");
+        String[] lines = dumpsys.split("\n");
+        boolean inLogicalDisplays = false;
+        boolean inTargetDisplay = false;
+        int displayId = mDefaultDisplay.getDisplayId();
+        String targetDisplayHeader = "Display " + displayId + ":";
+        String specsLine = null;
+        for (String line : lines) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("Logical Displays:")) {
+                inLogicalDisplays = true;
+                continue;
+            }
+            if (inLogicalDisplays) {
+                if (trimmed.equals(targetDisplayHeader)) {
+                    inTargetDisplay = true;
+                    continue;
+                } else if (trimmed.startsWith("Display ") && trimmed.endsWith(":")) {
+                    inTargetDisplay = false;
+                }
+
+                if (inTargetDisplay && trimmed.startsWith("mDesiredDisplayModeSpecs=")) {
+                    specsLine = trimmed;
+                    break;
+                }
+
+                if (line.length() > 0 && !line.startsWith(" ")) {
+                    inLogicalDisplays = false;
+                    inTargetDisplay = false;
+                }
+            }
+        }
+
+        if (specsLine == null) {
+            Log.w(TAG, "Could not find mDesiredDisplayModeSpecs in dumpsys");
+            return Float.MAX_VALUE;
+        }
+
+        Pattern pattern =
+                Pattern.compile(
+                        "appRequest=physical:\\s*\\((.*?)\\s+(.*?)\\)"
+                                + "\\s+render:\\s+\\((.*?)\\s+(.*?)\\)");
+        Matcher matcher = pattern.matcher(specsLine);
+        if (matcher.find()) {
+            String maxPhysStr = matcher.group(2);
+            String maxRenderStr = matcher.group(4);
+
+            float maxPhys =
+                    maxPhysStr.equals("Infinity") ? Float.MAX_VALUE : Float.parseFloat(maxPhysStr);
+            float maxRender =
+                    maxRenderStr.equals("Infinity")
+                            ? Float.MAX_VALUE
+                            : Float.parseFloat(maxRenderStr);
+
+            return Math.min(maxPhys, maxRender);
+        }
+        Log.w(TAG, "Could not parse appRequest from specsLine: " + specsLine);
+        return Float.MAX_VALUE;
     }
 }

@@ -93,11 +93,7 @@ class SupervisionRoleTest : BaseSupervisionTest() {
 
     private fun withUser(forTesting: Boolean = false, action: () -> Unit) {
         TestApis.users().createUser().forTesting(forTesting).create().use { user ->
-            try {
-                callWithShellPermissionIdentity(MANAGE_ROLE_HOLDERS) { action() }
-            } finally {
-                user.remove()
-            }
+            callWithShellPermissionIdentity(MANAGE_ROLE_HOLDERS) { action() }
         }
     }
 

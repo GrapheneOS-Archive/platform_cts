@@ -54,9 +54,11 @@ android_test {
         "junit-params",
         "Nene",
         "net-utils-framework-common",
+        "net-tests-utils",
         "truth",
         "wifi_aconfig_flags_lib",
         "android.net.wifi.flags-aconfig-java",
+        "com.android.tethering.mainline.beta.flags-aconfig-java-deprecated",
         "flag-junit",
     ],
 

@@ -34,6 +34,7 @@
     <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.BugreportManagerTest#startConnectivityBugreport"/>
     <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.BugreportManagerTest#startConnectivityBugreport_consentDenied"/>
     <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.BugreportManagerTest#startConnectivityBugreport_consentTimeout"/>
+    <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testAddSubscriptionToExistingGroupForEsim"/>
     <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testAddSubscriptionToExistingGroupForMultipleSims"/>
     <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testApduFileRead"/>
     <option name="compatibility:include-filter" value="CtsCarrierApiTestCases android.carrierapi.cts.CarrierApiTest#testCarrierConfigIsAccessible"/>

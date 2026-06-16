@@ -254,35 +254,40 @@ public final class Package {
                 canWaitForBroadcast = true;
             }
 
-            String commandOutput = Poll.forValue(() -> {
-                // Expected output "Success"
-                return ShellCommand.builderForUser(user, "pm uninstall")
-                        .addOperand(mPackageName)
-                        .execute();
-            }).toMeet(output -> output.toUpperCase().startsWith("SUCCESS")
-                    || output.toUpperCase().contains("NOT INSTALLED FOR"))
-                    .terminalValue((output) -> {
-                        if (output.contains("DELETE_FAILED_DEVICE_POLICY_MANAGER")) {
-                            // A recently-removed device policy manager can't be removed - but won't
-                            // show as DPC
+            String commandOutput =
+                    Poll.forValue(
+                                    () -> {
+                                        // Expected output "Success"
+                                        return ShellCommand.builderForUser(user, "pm uninstall")
+                                                .addOperand(mPackageName)
+                                                .execute();
+                                    })
+                            .toMeet(
+                                    output ->
+                                            output.toUpperCase().startsWith("SUCCESS")
+                                                    || output.toUpperCase()
+                                                            .contains("NOT INSTALLED FOR"))
+                            .terminalValue(
+                                    output -> {
+                                        if (output.contains(
+                                                "DELETE_FAILED_DEVICE_POLICY_MANAGER")) {
+                                            // A recently-removed device policy manager can't be
+                                            // removed - but won't
+                                            // show as DPC
 
-                            DeviceOwner deviceOwner = TestApis.devicePolicy().getDeviceOwner();
-                            if (deviceOwner != null && deviceOwner.pkg().equals(this)) {
-                                // Terminal, can't remove actual DO
-                                return true;
-                            }
-                            ProfileOwner profileOwner =
-                                    TestApis.devicePolicy().getProfileOwner(user);
-                            // Terminal, can't remove actual PO
-                            return profileOwner != null && profileOwner.pkg().equals(this);
+                                            // DO, PO and DMRH cannot be removed
+                                            return isDeviceOwner()
+                                                    || isProfileOwner(user)
+                                                    || isRoleHolderAsUser(
+                                                            user,
+                                                            RoleManager
+                                                                    .ROLE_DEVICE_POLICY_MANAGEMENT);
+                                        }
 
-                            // Not PO or DO, likely temporary failure
-                        }
-
-                        return true;
-                    })
-                    .errorOnFail()
-                    .await();
+                                        return true;
+                                    })
+                            .errorOnFail()
+                            .await();
 
             if (commandOutput.toUpperCase().startsWith("SUCCESS")) {
                 if (canWaitForBroadcast) {
@@ -1251,6 +1256,23 @@ public final class Package {
     @Experimental
     public boolean isRoleHolder(String role) {
         return TestApis.roles().getRoleHolders(role).contains(this.mPackageName);
+    }
+
+    /** Checks if the current package is a role holder for a given user. */
+    private boolean isRoleHolderAsUser(UserReference user, String role) {
+        return TestApis.roles().getRoleHoldersAsUser(user, role).contains(this.mPackageName);
+    }
+
+    /** Checks if the current package is the device owner on the instrumented user. */
+    private boolean isDeviceOwner() {
+        DeviceOwner deviceOwner = TestApis.devicePolicy().getDeviceOwner();
+        return deviceOwner != null && deviceOwner.pkg().equals(this);
+    }
+
+    private boolean isProfileOwner(UserReference user) {
+        ProfileOwner profileOwner =
+                TestApis.devicePolicy().getProfileOwner(user);
+        return profileOwner != null && profileOwner.pkg().equals(this);
     }
 
     @Experimental

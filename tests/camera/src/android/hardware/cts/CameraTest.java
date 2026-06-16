@@ -1403,7 +1403,7 @@ public class CameraTest extends Assert {
                 // expected
             }
 
-            Thread.sleep(2000);
+            Thread.sleep(1000);
             recorder.stop();
         } finally {
             recorder.release();
@@ -1450,7 +1450,7 @@ public class CameraTest extends Assert {
                 // expected
             }
 
-            Thread.sleep(2000);
+            Thread.sleep(1000);
             recorder.stop();
         } finally {
             recorder.release();
@@ -2920,7 +2920,7 @@ public class CameraTest extends Assert {
             recorder.setPreviewDisplay(holder.getSurface());
             recorder.prepare();
             recorder.start();
-            Thread.sleep(2000);
+            Thread.sleep(1000);
             recorder.stop();
         } finally {
             recorder.release();
@@ -2941,7 +2941,7 @@ public class CameraTest extends Assert {
             recorder.setPreviewDisplay(holder.getSurface());
             recorder.prepare();
             recorder.start();
-            Thread.sleep(2000);
+            Thread.sleep(1000);
             recorder.stop();
         } finally {
             recorder.release();
@@ -3405,7 +3405,7 @@ public class CameraTest extends Assert {
                 testJpegExifByCamera(true);
                 testJpegThumbnailSizeByCamera(true,
                         profile.videoFrameWidth, profile.videoFrameHeight);
-                Thread.sleep(2000);
+                Thread.sleep(1000);
                 recorder.stop();
             } finally {
                 recorder.release();

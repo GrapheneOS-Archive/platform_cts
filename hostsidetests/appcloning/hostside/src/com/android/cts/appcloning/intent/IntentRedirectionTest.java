@@ -21,7 +21,6 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assume.assumeTrue;
 
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 
 import com.android.compatibility.common.util.CddTest;
 import com.android.cts.appcloning.AppCloningBaseHostTest;
@@ -242,7 +241,6 @@ public class IntentRedirectionTest extends AppCloningBaseHostTest {
      * @throws Exception
      */
     @Test
-    @RequiresFlagsEnabled("com.android.providers.media.flags.motion_photo_intent")
     public void testActionMotionPhotoCaptureRedirectionOnlyInOwnerProfile() throws Exception {
 
         String intentAction = "android.provider.action.MOTION_PHOTO_CAPTURE";

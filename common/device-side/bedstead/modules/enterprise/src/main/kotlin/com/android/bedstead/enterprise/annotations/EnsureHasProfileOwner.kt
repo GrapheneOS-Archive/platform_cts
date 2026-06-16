@@ -46,7 +46,7 @@ import com.google.auto.value.AutoAnnotation
  *  Only used if [isPrimary] is true.
  * @param affiliationIds Affiliation ids to be set for the profile owner.
  */
-@Target(AnnotationTarget.FUNCTION, AnnotationTarget.TYPE)
+@Target(AnnotationTarget.FUNCTION, AnnotationTarget.TYPE, AnnotationTarget.ANNOTATION_CLASS)
 @Retention(AnnotationRetention.RUNTIME)
 @AnnotationPriority(DO_PO_PRIORITY)
 @RequireFeature(FEATURE_DEVICE_ADMIN)

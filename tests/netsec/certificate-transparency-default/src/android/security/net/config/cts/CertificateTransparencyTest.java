@@ -16,43 +16,22 @@
 
 package android.security.net.config.cts;
 
-import static com.android.org.conscrypt.net.flags.Flags.FLAG_CERTIFICATE_TRANSPARENCY_DEFAULT_ENABLED;
-
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import android.platform.test.annotations.RequiresFlagsDisabled;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.security.NetworkSecurityPolicy;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 public class CertificateTransparencyTest {
 
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
     private final NetworkSecurityPolicy mInstance = NetworkSecurityPolicy.getInstance();
 
     @Test
-    @RequiresFlagsDisabled(FLAG_CERTIFICATE_TRANSPARENCY_DEFAULT_ENABLED)
-    public void testCertificateTransparencyVerificationRequired_defaultDisabled() throws Exception {
-        assertFalse(mInstance.isCertificateTransparencyVerificationRequired("foo.bar"));
-        assertFalse(mInstance.isCertificateTransparencyVerificationRequired("android.com"));
-        assertFalse(mInstance.isCertificateTransparencyVerificationRequired("example.com"));
-        assertFalse(mInstance.isCertificateTransparencyVerificationRequired("wikipedia.org"));
-    }
-
-    @Test
-    @RequiresFlagsEnabled(FLAG_CERTIFICATE_TRANSPARENCY_DEFAULT_ENABLED)
-    public void testCertificateTransparencyVerificationRequired_defaultEnabled() throws Exception {
+    public void testCertificateTransparencyVerificationRequired_defaultEnabled() {
         assertTrue(mInstance.isCertificateTransparencyVerificationRequired("foo.bar"));
         assertTrue(mInstance.isCertificateTransparencyVerificationRequired("android.com"));
         assertTrue(mInstance.isCertificateTransparencyVerificationRequired("example.com"));

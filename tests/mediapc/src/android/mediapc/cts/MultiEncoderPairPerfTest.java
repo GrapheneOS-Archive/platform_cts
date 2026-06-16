@@ -92,7 +92,7 @@ public class MultiEncoderPairPerfTest extends MultiCodecPerfTestBase {
                         || (codecFilter != null && !codecFilter.matcher(encoder).matches())) {
                     continue;
                 }
-                mediaTypeEncoderPairs.add(Pair.create(mediaType, encoder));
+                mediaTypeEncoderPairs.add(MediaTypeCodecPair.create(mediaType, encoder));
             }
         }
         for (int i = 0; i < mediaTypeEncoderPairs.size(); i++) {

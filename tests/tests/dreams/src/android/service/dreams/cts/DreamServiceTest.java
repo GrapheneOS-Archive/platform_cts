@@ -294,7 +294,7 @@ public class DreamServiceTest extends ActivityManagerTestBase {
         waitAndAssertResumedActivity(mDreamCoordinator.getDreamActivityName(dreamComponent),
                 "Dream activity should be resumed");
         dreamSession.awaitLifecycle(
-                ControlledDreamSession.DREAM_LIFECYCLE_ON_CONTENT_VIEW_FOCUS_GAINED);
+                ControlledDreamSession.DREAM_LIFECYCLE_ON_FOCUS_GAINED);
         return dreamSession;
     }
 
@@ -306,8 +306,7 @@ public class DreamServiceTest extends ActivityManagerTestBase {
     @RequiresFlagsEnabled(Flags.FLAG_DREAM_HANDLES_CONFIRM_KEYS)
     public void testKeyHandling_InsecureKeyguardDismissesOnConfirmKey()
             throws RemoteException, InterruptedException {
-        assumeFalse(mContext.getPackageManager().hasSystemFeature(
-                PackageManager.FEATURE_AUTOMOTIVE));
+        var unused = setupInsecureKeyguard();
         final ControlledDreamSession dreamSession = startControlledDream();
 
         injectKey(KeyEvent.KEYCODE_SPACE, false, true);
@@ -326,19 +325,7 @@ public class DreamServiceTest extends ActivityManagerTestBase {
     @RequiresFlagsEnabled(Flags.FLAG_DREAM_HANDLES_CONFIRM_KEYS)
     public void testKeyHandling_SecureKeyguardConfirmKeyPromptsBouncer()
             throws InterruptedException, RemoteException {
-        assumeFalse(mContext.getPackageManager().hasSystemFeature(
-                PackageManager.FEATURE_AUTOMOTIVE));
-        assumeFalse(mContext.getPackageManager().hasSystemFeature(
-                PackageManager.FEATURE_LEANBACK));
-        // Set secure lock credentials
-        final LockScreenSession lockScreenSession = createManagedLockScreenSession();
-        lockScreenSession.setLockCredential();
-
-        // Go to the keyguard
-        lockScreenSession.gotoKeyguard();
-        mWmState.waitForKeyguardShowingAndNotOccluded();
-        mWmState.assertKeyguardShowingAndNotOccluded();
-
+        final LockScreenSession lockScreenSession = setupSecureKeyguard();
         final ControlledDreamSession dreamSession = startControlledDream();
 
         // Confirm and enter credentials
@@ -360,8 +347,8 @@ public class DreamServiceTest extends ActivityManagerTestBase {
     @RequiresFlagsEnabled(Flags.FLAG_DREAM_HANDLES_CONFIRM_KEYS)
     public void testKeyHandling_InteractiveDreamConsumesConfirmNoWakeup()
             throws InterruptedException, RemoteException {
-        assumeFalse(mContext.getPackageManager().hasSystemFeature(
-                PackageManager.FEATURE_AUTOMOTIVE));
+        var unused = setupSecureKeyguard();
+
         // Start the dream session
         final ControlledDreamSession dreamSession = startControlledDream();
         final IControlledDream dream = dreamSession.getControlledDream();
@@ -389,17 +376,7 @@ public class DreamServiceTest extends ActivityManagerTestBase {
     @RequiresFlagsEnabled(Flags.FLAG_DREAM_HANDLES_CONFIRM_KEYS)
     public void testKeyHandling_InteractiveDreamDoesNotConsumeConfirmPromptsBouncer()
             throws InterruptedException, RemoteException {
-        assumeFalse(mContext.getPackageManager().hasSystemFeature(
-                PackageManager.FEATURE_AUTOMOTIVE));
-        assumeFalse(mContext.getPackageManager().hasSystemFeature(
-                PackageManager.FEATURE_LEANBACK));
-        // Set secure lock credentials
-        final LockScreenSession lockScreenSession = createManagedLockScreenSession();
-        lockScreenSession.setLockCredential();
-
-        lockScreenSession.gotoKeyguard();
-        mWmState.waitForKeyguardShowingAndNotOccluded();
-        mWmState.assertKeyguardShowingAndNotOccluded();
+        final LockScreenSession lockScreenSession = setupSecureKeyguard();
 
         // Start the dream session
         final ControlledDreamSession dreamSession = startControlledDream();
@@ -418,6 +395,34 @@ public class DreamServiceTest extends ActivityManagerTestBase {
         mWmState.waitForHomeActivityVisible();
 
         dreamSession.stop();
+    }
+
+    private LockScreenSession setupSecureKeyguard() {
+        assumeFalse(mContext.getPackageManager().hasSystemFeature(
+                PackageManager.FEATURE_AUTOMOTIVE));
+        assumeFalse(mContext.getPackageManager().hasSystemFeature(
+                PackageManager.FEATURE_LEANBACK));
+        final LockScreenSession lockScreenSession = createManagedLockScreenSession();
+
+        lockScreenSession.setLockCredential();
+
+        lockScreenSession.gotoKeyguard();
+        mWmState.waitForKeyguardShowingAndNotOccluded();
+        mWmState.assertKeyguardShowingAndNotOccluded();
+
+        return lockScreenSession;
+    }
+
+    private LockScreenSession setupInsecureKeyguard() {
+        assumeFalse(mContext.getPackageManager().hasSystemFeature(
+                PackageManager.FEATURE_AUTOMOTIVE));
+        final LockScreenSession lockScreenSession = createManagedLockScreenSession();
+
+        lockScreenSession.gotoKeyguard();
+        mWmState.waitForKeyguardShowingAndNotOccluded();
+        mWmState.assertKeyguardShowingAndNotOccluded();
+
+        return lockScreenSession;
     }
 
     private void removeRootTasksWithDreamTypeActivity() {

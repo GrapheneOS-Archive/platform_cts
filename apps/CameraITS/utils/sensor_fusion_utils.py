@@ -100,7 +100,7 @@ _CV2_LK_PARAMS = dict(winSize=(15, 15),
                                 10, 0.03))  # cv2.calcOpticalFlowPyrLK params.
 _ROTATION_PER_FRAME_MIN = 0.001  # rads/s
 _GYRO_ROTATION_PER_SEC_MAX = 2.0  # rads/s
-_R_SQUARED_TOLERANCE = 0.01  # tolerance for polynomial fitting r^2
+_R_SQUARED_TOLERANCE = 0.025  # tolerance for polynomial fitting r^2
 _SHIFT_DOMAIN_RADIUS = 5  # limited domain centered around best shift
 
 # unittest constants

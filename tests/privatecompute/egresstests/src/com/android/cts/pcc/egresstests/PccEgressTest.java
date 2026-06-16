@@ -20,6 +20,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 
+import android.app.privatecompute.AssistantQueryRequest;
+import android.app.privatecompute.AssistantQueryResponse;
+import android.app.privatecompute.PccEgressException;
 import android.app.privatecompute.flags.Flags;
 import android.content.ComponentName;
 import android.content.Context;
@@ -121,5 +124,66 @@ public class PccEgressTest {
         assertThrows(
                 SecurityException.class,
                 () -> mContext.bindService(intent, connection, Context.BIND_AUTO_CREATE));
+    }
+
+    @Test
+    public void testEgressRequestQueryGetters() {
+        final String expectedQueryId = "query_test_456";
+        final String expectedQueryString = "select * from context";
+        final String expectedSessionId = "session_test_123";
+
+        final AssistantQueryRequest.Query query =
+                new AssistantQueryRequest.Query.Builder(
+                                expectedQueryString, expectedSessionId)
+                        .setQueryId(expectedQueryId)
+                        .build();
+        assertEquals(expectedQueryId, query.getQueryId());
+        assertEquals(expectedQueryString, query.getQueryString());
+        assertEquals(expectedSessionId, query.getSessionId());
+    }
+
+    @Test
+    public void testQueryAssistantRequestGetters() {
+        final AssistantQueryRequest.Query query =
+                new AssistantQueryRequest.Query.Builder("qstr", "sid")
+                        .setQueryId("qid")
+                        .build();
+
+        final AssistantQueryRequest request = new AssistantQueryRequest.Builder(query).build();
+        assertEquals(query, request.getQuery());
+    }
+
+    @Test
+    public void testAssistantQueryResponseGetters() {
+        final String expectedQueryId = "qid_123";
+        final String expectedResponsePayload = "test_response_payload";
+
+        final AssistantQueryResponse response =
+                new AssistantQueryResponse.Builder(expectedQueryId)
+                        .setQueryResponse(expectedResponsePayload)
+                        .build();
+        assertEquals(expectedQueryId, response.getQueryId());
+        assertEquals(expectedResponsePayload, response.getQueryResponse());
+    }
+
+    @Test
+    public void testPccEgressExceptionGetters() {
+        final int[] codes =
+                new int[] {
+                    PccEgressException.STATUS_FAILURE_MISSING_CONSENT,
+                    PccEgressException.STATUS_FAILURE_CALLER_NOT_PCC,
+                    PccEgressException.STATUS_FAILURE_REQUEST_TOO_LARGE,
+                    PccEgressException.STATUS_FAILURE_UNABLE_TO_DELIVER_REQUEST,
+                    PccEgressException.STATUS_FAILURE_INDICATOR_UNAVAILABLE,
+                    PccEgressException.STATUS_FAILURE_NO_RESPONSE_FROM_PROXY,
+                    PccEgressException.STATUS_FAILURE_INVALID_REQUEST,
+                    PccEgressException.STATUS_FAILURE_UNKNOWN
+                };
+
+        for (int code : codes) {
+            final PccEgressException exception = new PccEgressException(code, "error message");
+            assertEquals(code, exception.getStatusCode());
+            assertEquals("error message", exception.getMessage());
+        }
     }
 }
