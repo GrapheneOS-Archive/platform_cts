@@ -27,7 +27,6 @@ import android.net.http.SslCertificate;
 import android.net.http.SslError;
 import android.os.StrictMode;
 import android.os.StrictMode.ThreadPolicy;
-import android.platform.test.annotations.AppModeFull;
 import android.util.Log;
 import android.webkit.ClientCertRequest;
 import android.webkit.SslErrorHandler;
@@ -62,7 +61,6 @@ import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.security.spec.PKCS8EncodedKeySpec;
 
-@AppModeFull(reason = "Instant apps cannot bind sockets")
 @MediumTest
 @RunWith(AndroidJUnit4.class)
 public class WebViewSslTest extends SharedWebViewTest {

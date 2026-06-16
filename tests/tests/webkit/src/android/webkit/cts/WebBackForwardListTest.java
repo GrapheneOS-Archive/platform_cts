@@ -19,7 +19,6 @@ package android.webkit.cts;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
-import android.platform.test.annotations.AppModeFull;
 import android.webkit.WebBackForwardList;
 import android.webkit.WebHistoryItem;
 import android.webkit.WebView;
@@ -83,7 +82,6 @@ public class WebBackForwardListTest extends SharedWebViewTest {
         return builder.build();
     }
 
-    @AppModeFull(reason = "Instant apps cannot bind sockets")
     @Test
     public void testGetCurrentItem() throws Exception {
         WebBackForwardList list = mOnUiThread.copyBackForwardList();

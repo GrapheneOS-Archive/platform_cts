@@ -46,7 +46,6 @@ import android.os.LocaleList;
 import android.os.Looper;
 import android.os.Message;
 import android.os.SystemClock;
-import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.Presubmit;
 import android.util.DisplayMetrics;
 import android.util.Pair;
@@ -112,7 +111,6 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-@AppModeFull
 @MediumTest
 @RunWith(AndroidJUnit4.class)
 public class WebViewTest extends SharedWebViewTest {
