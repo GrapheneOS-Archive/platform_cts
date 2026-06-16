@@ -93,6 +93,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 
 import androidx.annotation.AnyThread;
+import androidx.annotation.GuardedBy;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.test.filters.LargeTest;
@@ -128,8 +129,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntConsumer;
@@ -145,7 +144,6 @@ public final class InputConnectionEndToEndTest extends EndToEndImeTestBase {
     @ClassRule
     @Rule
     public static final DeviceState sDeviceState = new DeviceState();
-    private static final Duration TIME_SLICE = Duration.ofMillis(125);
     private static final Duration IMMEDIATE_TIMEOUT = Duration.ofMillis(200);
 
     @Rule
@@ -205,13 +203,18 @@ public final class InputConnectionEndToEndTest extends EndToEndImeTestBase {
      * A utility method to verify that a method is called with a certain set of parameters.
      */
     private static final class MethodCallVerifier {
-        private final AtomicReference<Bundle> mArgs = new AtomicReference<>();
-        private final AtomicInteger mCallCount = new AtomicInteger(0);
+        private final Object mLock = new Object();
+        @GuardedBy("mLock")
+        private Bundle mArgs;
+        @GuardedBy("mLock")
+        private int mCallCount = 0;
 
         @AnyThread
         void reset() {
-            mArgs.set(null);
-            mCallCount.set(0);
+            synchronized (mLock) {
+                mArgs = null;
+                mCallCount = 0;
+            }
         }
 
         /**
@@ -222,8 +225,11 @@ public final class InputConnectionEndToEndTest extends EndToEndImeTestBase {
         void onMethodCalled(@NonNull Consumer<Bundle> argumentsRecorder) {
             final Bundle bundle = new Bundle();
             argumentsRecorder.accept(bundle);
-            mArgs.set(bundle);
-            mCallCount.incrementAndGet();
+            synchronized (mLock) {
+                mArgs = bundle;
+                mCallCount++;
+                mLock.notifyAll();
+            }
         }
 
         /**
@@ -233,10 +239,15 @@ public final class InputConnectionEndToEndTest extends EndToEndImeTestBase {
          * @throws AssertionError when {@link #onMethodCalled(Consumer)} was not called only once.
          */
         void assertCalledOnce(@NonNull Consumer<Bundle> argumentsVerifier) {
-            assertEquals(1, mCallCount.get());
-            final Bundle bundle = mArgs.get();
-            assertNotNull(bundle);
-            argumentsVerifier.accept(bundle);
+            final Bundle args;
+            final int callCount;
+            synchronized (mLock) {
+                callCount = mCallCount;
+                args = mArgs;
+            }
+            assertEquals(1, callCount);
+            assertNotNull(args);
+            argumentsVerifier.accept(args);
         }
 
         /**
@@ -248,20 +259,39 @@ public final class InputConnectionEndToEndTest extends EndToEndImeTestBase {
          */
         void expectCalledOnce(
                 @NonNull Consumer<Bundle> argumentsVerifier, @NonNull Duration timeout) {
-            // Currently using busy-wait because CountDownLatch is not compatible with reset().
-            // TODO: Consider using other more efficient operation.
-            Duration remainingTime = timeout;
-            while (mCallCount.get() == 0) {
-                if (remainingTime.isNegative()) {
-                    fail("The method must be called, but was not within" + timeout + " msec.");
+            long deadline = SystemClock.uptimeMillis() + timeout.toMillis();
+            final Bundle args;
+            final int callCount;
+            boolean interrupted = false;
+            boolean timedOut = false;
+            synchronized (mLock) {
+                while (mCallCount == 0) {
+                    long remainingMillis = deadline - SystemClock.uptimeMillis();
+                    if (remainingMillis <= 0) {
+                        timedOut = true;
+                        break;
+                    }
+                    try {
+                        mLock.wait(remainingMillis);
+                    } catch (InterruptedException e) {
+                        interrupted = true;
+                        break;
+                    }
                 }
-                SystemClock.sleep(TIME_SLICE.toMillis());
-                remainingTime = remainingTime.minus(TIME_SLICE);
+                callCount = mCallCount;
+                args = mArgs;
             }
-            assertEquals(1, mCallCount.get());
-            final Bundle bundle = mArgs.get();
-            assertNotNull(bundle);
-            argumentsVerifier.accept(bundle);
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+                fail("Interrupted");
+            }
+            if (timedOut) {
+                fail("The method must be called, but was not within "
+                        + timeout.toMillis() + " msec.");
+            }
+            assertEquals(1, callCount);
+            assertNotNull(args);
+            argumentsVerifier.accept(args);
         }
 
         /**
@@ -270,10 +300,14 @@ public final class InputConnectionEndToEndTest extends EndToEndImeTestBase {
          * @param callCountVerificationMessage A message to be used when the assertion fails.
          */
         void assertNotCalled(@Nullable String callCountVerificationMessage) {
+            final int callCount;
+            synchronized (mLock) {
+                callCount = mCallCount;
+            }
             if (callCountVerificationMessage != null) {
-                assertEquals(callCountVerificationMessage, 0, mCallCount.get());
+                assertEquals(callCountVerificationMessage, 0, callCount);
             } else {
-                assertEquals(0, mCallCount.get());
+                assertEquals(0, callCount);
             }
         }
 
@@ -285,23 +319,35 @@ public final class InputConnectionEndToEndTest extends EndToEndImeTestBase {
          */
         void expectNotCalled(
                 @Nullable String callCountVerificationMessage, @NonNull Duration timeout) {
-            // Currently using busy-wait because CountDownLatch is not compatible with reset().
-            // TODO: Consider using other more efficient operation.
-            Duration remainingTime = timeout;
-            while (true) {
-                if (mCallCount.get() != 0) {
-                    fail("The method must not be called. params=" + evaluateBundle(mArgs.get()));
+            long deadline = SystemClock.uptimeMillis() + timeout.toMillis();
+            final int callCount;
+            final Bundle args;
+            boolean interrupted = false;
+            synchronized (mLock) {
+                while (mCallCount == 0) {
+                    long remainingMillis = deadline - SystemClock.uptimeMillis();
+                    if (remainingMillis <= 0) {
+                        break;
+                    }
+                    try {
+                        mLock.wait(remainingMillis);
+                    } catch (InterruptedException e) {
+                        interrupted = true;
+                        break;
+                    }
                 }
-                if (remainingTime.isNegative()) {
-                    break;  // This is indeed an expected scenario, not an error.
-                }
-                SystemClock.sleep(TIME_SLICE.toMillis());
-                remainingTime = remainingTime.minus(TIME_SLICE);
+                callCount = mCallCount;
+                args = mArgs;
             }
-            if (callCountVerificationMessage != null) {
-                assertEquals(callCountVerificationMessage, 0, mCallCount.get());
-            } else {
-                assertEquals(0, mCallCount.get());
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+                fail("Interrupted");
+            }
+            if (callCount != 0) {
+                String prefix = callCountVerificationMessage != null
+                        ? (callCountVerificationMessage + ": ") : "";
+                fail(prefix + "The method must not be called. callCount=" + callCount
+                        + ", params=" + evaluateBundle(args));
             }
         }
 
