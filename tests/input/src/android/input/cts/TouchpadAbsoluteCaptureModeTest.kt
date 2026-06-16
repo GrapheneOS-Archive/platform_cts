@@ -17,7 +17,6 @@
 package android.input.cts
 
 import android.graphics.Point
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -61,7 +60,6 @@ import org.junit.runner.RunWith
 
 @ApiTest(apis = ["android.view.View#requestPointerCapture"])
 @MediumTest
-@RequiresFlagsEnabled(com.android.hardware.input.Flags.FLAG_POINTER_CAPTURE_MODES)
 @RunWith(AndroidJUnit4::class)
 class TouchpadAbsoluteCaptureModeTest {
     private lateinit var touchpad: UinputTouchPad

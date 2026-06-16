@@ -17,7 +17,6 @@
 package android.input.cts
 
 import android.graphics.Point
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -42,7 +41,6 @@ import com.android.cts.input.inputeventmatchers.withPointerCount
 import com.android.cts.input.inputeventmatchers.withPositiveAxisValue
 import com.android.cts.input.inputeventmatchers.withSource
 import com.android.cts.input.inputeventmatchers.withToolType
-import com.android.hardware.input.Flags
 import java.util.concurrent.TimeUnit
 import org.hamcrest.Matcher
 import org.hamcrest.MatcherAssert.assertThat
@@ -56,7 +54,6 @@ import org.junit.runner.RunWith
 
 @ApiTest(apis = ["android.view.View#requestPointerCapture"])
 @MediumTest
-@RequiresFlagsEnabled(Flags.FLAG_POINTER_CAPTURE_MODES)
 @RunWith(AndroidJUnit4::class)
 class TouchpadRelativeCaptureModeTest {
     companion object {
