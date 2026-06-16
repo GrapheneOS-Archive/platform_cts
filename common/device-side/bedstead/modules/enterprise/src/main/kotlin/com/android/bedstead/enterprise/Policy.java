@@ -18,17 +18,16 @@ package com.android.bedstead.enterprise;
 
 import static com.android.bedstead.enterprise.annotations.EnsureHasSystemSupervisionRoleHolderKt.ensureHasSystemSupervisionRoleHolder;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_PROFILE_OWNER;
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_PROFILE_OWNER_PROFILE;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DPM_ROLE_HOLDER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_FINANCED_DEVICE_OWNER;
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PARENT_INSTANCE_OF_NON_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_ON_USER0;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_SINGLE_DEVICE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_SYSTEM_DEVICE_OWNER;
+import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_IN_BACKGROUND;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_AFFILIATED_OTHER_USERS;
@@ -38,7 +37,6 @@ import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLI
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_UNAFFILIATED_OTHER_USERS;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.CAN_BE_DELEGATED;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.DO_NOT_APPLY_TO_CANNOT_SET_POLICY_TESTS;
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.DO_NOT_APPLY_TO_POLICY_DOES_NOT_APPLY_TESTS;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.INHERITABLE;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnAffiliatedDeviceOwnerSecondaryUserKt.includeRunOnAffiliatedDeviceOwnerSecondaryUser;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnBackgroundDeviceOwnerUserKt.includeRunOnBackgroundDeviceOwnerUser;
@@ -80,6 +78,7 @@ import android.cts.testapisreflection.TestApisReflectionKt;
 import com.android.bedstead.enterprise.annotations.EnsureHasDelegate;
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDelegate;
 import com.android.bedstead.enterprise.annotations.EnsureTestAppInstalledAsPrimaryDPC;
+import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.AppOp;
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.Permission;
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnAffiliatedProfileOwnerAdditionalUser;
@@ -395,8 +394,7 @@ public final class Policy {
                             .put(
                                     APPLIED_BY_SYSTEM_DEVICE_OWNER,
                                     (policy, canSet) ->
-                                            hasDpcWithFlag(
-                                                            policy,
+                                            policy.hasDpcWithFlag(
                                                             APPLIED_BY_SYSTEM_DEVICE_OWNER
                                                                     | APPLIES_IN_BACKGROUND)
                                                     ? singleAnnotation(
@@ -408,8 +406,7 @@ public final class Policy {
                             .put(
                                     APPLIED_BY_SINGLE_DEVICE_OWNER,
                                     (policy, canSet) ->
-                                            hasDpcWithFlag(
-                                                            policy,
+                                            policy.hasDpcWithFlag(
                                                             APPLIED_BY_SINGLE_DEVICE_OWNER
                                                                     | APPLIES_IN_BACKGROUND)
                                                     ? singleAnnotation(
@@ -478,20 +475,6 @@ public final class Policy {
                             .collect(
                                     Collectors.toMap(
                                             Map.Entry::getKey, Policy::addGeneratedStates));
-
-    private static final int APPLIED_BY_FLAGS =
-            APPLIED_BY_SYSTEM_DEVICE_OWNER
-                    | APPLIED_BY_SINGLE_DEVICE_OWNER
-                    | APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE
-                    | APPLIED_BY_AFFILIATED_PROFILE_OWNER_PROFILE
-                    | APPLIED_BY_PROFILE_OWNER_ON_USER0
-                    | APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER
-                    | APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER
-                    | APPLIED_BY_FINANCED_DEVICE_OWNER
-                    | APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
-                    | APPLIED_BY_PARENT_INSTANCE_OF_NON_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
-                    | APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
-                    | APPLIED_BY_DPM_ROLE_HOLDER;
 
     // The following is a set of permissions grantable by the SystemSupervsion role.
     private static final Set<String> SYSTEM_SUPERVISION_ROLE_PERMISSIONS =
@@ -645,7 +628,7 @@ public final class Policy {
                     filterAnnotations(
                             annotation.annotationType().getAnnotations(),
                             EnsureHasNoDelegate.class);
-            return Arrays.stream(policy.delegatedScopes())
+            return Arrays.stream(policy.getDelegatedScopes())
                     .map(
                             scope -> {
                                 Annotation[] newAnnotations =
@@ -674,7 +657,7 @@ public final class Policy {
                     entry) {
 
         return (policy, canSet) -> {
-            if (hasDpcWithFlag(policy, entry.getKey() | CAN_BE_DELEGATED)) {
+            if (policy.hasDpcWithFlag(entry.getKey() | CAN_BE_DELEGATED)) {
                 Set<Annotation> results = new HashSet<>(entry.getValue().apply(policy, canSet));
                 results.addAll(
                         results.stream()
@@ -701,19 +684,21 @@ public final class Policy {
 
             for (Map.Entry<Integer, Function<EnterprisePolicyWrapper, Set<Annotation>>> annotation :
                     STATE_ANNOTATIONS.entrySet()) {
-                if (policyWillApply(enterprisePolicy, annotation.getKey())) {
+                if (enterprisePolicy.willApply(annotation.getKey())) {
                     annotations.addAll(annotation.getValue().apply(enterprisePolicy));
                 }
             }
 
-            for (var permission : enterprisePolicy.permissions()) {
+            for (var permission : enterprisePolicy.getPermissions()) {
                 annotations.add(generateParameterizedPermissionAnnotation(permission));
             }
 
-            if (policyClassToAnnotationsMap.get(enterprisePolicy.policyClass()) == null) {
-                policyClassToAnnotationsMap.put(enterprisePolicy.policyClass(), annotations);
+            if (policyClassToAnnotationsMap.get(enterprisePolicy.getPolicyClass()) == null) {
+                policyClassToAnnotationsMap.put(enterprisePolicy.getPolicyClass(), annotations);
             } else {
-                policyClassToAnnotationsMap.get(enterprisePolicy.policyClass()).addAll(annotations);
+                policyClassToAnnotationsMap
+                        .get(enterprisePolicy.getPolicyClass())
+                        .addAll(annotations);
             }
         }
 
@@ -730,12 +715,12 @@ public final class Policy {
 
         for (Map.Entry<Integer, Function<EnterprisePolicyWrapper, Set<Annotation>>> annotation :
                 STATE_ANNOTATIONS.entrySet()) {
-            if (policyWillApply(enterprisePolicy, annotation.getKey())) {
+            if (enterprisePolicy.willApply(annotation.getKey())) {
                 annotations.addAll(annotation.getValue().apply(enterprisePolicy));
             }
         }
 
-        for (AppOp appOp : enterprisePolicy.appOps()) {
+        for (AppOp appOp : enterprisePolicy.getAppOps()) {
             // TODO(b/219750042): Currently we only test that app ops apply to the current user
             Annotation[] withAppOpAnnotations =
                     new Annotation[] {
@@ -753,7 +738,7 @@ public final class Policy {
                             "AppOp_" + appOp.appliedWith(), withAppOpAnnotations));
         }
 
-        for (Permission permission : enterprisePolicy.permissions()) {
+        for (Permission permission : enterprisePolicy.getPermissions()) {
             annotations.add(generateParameterizedPermissionAnnotation(permission));
         }
 
@@ -767,23 +752,6 @@ public final class Policy {
         return new ArrayList<>(annotations);
     }
 
-    private static boolean policyWillApply(
-            EnterprisePolicyWrapper policy, Integer annotationFlags) {
-        return hasDpcWithFlag(policy, annotationFlags);
-    }
-
-    private static boolean policyWillNotApply(
-            EnterprisePolicyWrapper policy, Integer annotationFlag) {
-        if (hasFlag(annotationFlag, DO_NOT_APPLY_TO_POLICY_DOES_NOT_APPLY_TESTS)) {
-            return false; // We don't support using this annotation for PolicyDoesNotApply tests
-        }
-
-        int appliedByFlag = APPLIED_BY_FLAGS & annotationFlag;
-        int otherFlags = annotationFlag ^ appliedByFlag; // remove the appliedByFlag
-        return Arrays.stream(policy.dpc())
-                .anyMatch(it -> hasFlag(it, appliedByFlag) && !hasFlag(it, otherFlags));
-    }
-
     /**
      * Get parameterized test runs for the given policy.
      *
@@ -795,7 +763,7 @@ public final class Policy {
 
         for (Map.Entry<Integer, Function<EnterprisePolicyWrapper, Set<Annotation>>> annotation :
                 STATE_ANNOTATIONS.entrySet()) {
-            if (policyWillNotApply(enterprisePolicy, annotation.getKey())) {
+            if (enterprisePolicy.willNotApply(annotation.getKey())) {
                 annotations.addAll(annotation.getValue().apply(enterprisePolicy));
             }
         }
@@ -818,10 +786,7 @@ public final class Policy {
 
         Set<Annotation> annotations = new HashSet<>();
         if (includeDeviceAdminStates) {
-            int allFlags = 0;
-            for (int p : enterprisePolicy.dpc()) {
-                allFlags = allFlags | p;
-            }
+            int allFlags = enterprisePolicy.appliedByFlags();
 
             for (Map.Entry<Integer, BiFunction<EnterprisePolicyWrapper, Boolean, Set<Annotation>>>
                     appliedByFlag : DPC_STATE_ANNOTATIONS.entrySet()) {
@@ -834,7 +799,8 @@ public final class Policy {
                     }
                 }
 
-                if (hasFlag(appliedByFlag.getKey(), DO_NOT_APPLY_TO_CANNOT_SET_POLICY_TESTS)) {
+                if (EnterprisePolicyWrapper.isFlagSet(
+                        appliedByFlag.getKey(), DO_NOT_APPLY_TO_CANNOT_SET_POLICY_TESTS)) {
                     continue;
                 }
 
@@ -846,7 +812,7 @@ public final class Policy {
         }
 
         if (includeNonDeviceAdminStates) {
-            Set<String> validScopes = ImmutableSet.copyOf(enterprisePolicy.delegatedScopes());
+            Set<String> validScopes = ImmutableSet.copyOf(enterprisePolicy.getDelegatedScopes());
             String[] scopes =
                     ALL_DELEGATE_SCOPES.stream()
                             .filter(i -> !validScopes.contains(i))
@@ -856,10 +822,7 @@ public final class Policy {
                             IncludeRunOnSystemDeviceOwnerUser.class.getAnnotations(),
                             EnsureHasNoDelegate.class);
 
-            String[] validPermissions =
-                    Arrays.stream(enterprisePolicy.permissions())
-                            .flatMap(permission -> Arrays.stream(permission.appliedWith()))
-                            .toArray(String[]::new);
+            String[] validPermissions = enterprisePolicy.allAppliedPermissions();
 
             if (BedsteadJUnit4.isDebug()) {
                 // Add a non-DPC with no delegate scopes
@@ -930,10 +893,7 @@ public final class Policy {
             EnterprisePolicyWrapper enterprisePolicy, boolean singleTestOnly) {
         Set<Annotation> annotations = new HashSet<>();
 
-        int allFlags = 0;
-        for (int p : enterprisePolicy.dpc()) {
-            allFlags = allFlags | p;
-        }
+        int allFlags = enterprisePolicy.appliedByFlags();
 
         for (Map.Entry<Integer, BiFunction<EnterprisePolicyWrapper, Boolean, Set<Annotation>>>
                 appliedByFlag : DPC_STATE_ANNOTATIONS.entrySet()) {
@@ -944,7 +904,7 @@ public final class Policy {
             }
         }
 
-        for (AppOp appOp : enterprisePolicy.appOps()) {
+        for (AppOp appOp : enterprisePolicy.getAppOps()) {
             // TODO(b/219750042): Currently we only test that app ops can be set as the primary user
             Annotation[] withAppOpAnnotations =
                     new Annotation[] {
@@ -962,7 +922,7 @@ public final class Policy {
                             "AppOp_" + appOp.appliedWith(), withAppOpAnnotations));
         }
 
-        for (Permission permission : enterprisePolicy.permissions()) {
+        for (Permission permission : enterprisePolicy.getPermissions()) {
             annotations.add(generateParameterizedPermissionAnnotation(permission));
         }
 
@@ -995,42 +955,6 @@ public final class Policy {
         }
 
         return annotationList;
-    }
-
-    /** Validate flags used by a DPC policy. */
-    public static void validateFlags(String policyName, int[] values) {
-        int usedAppliedByFlags = 0;
-
-        for (int value : values) {
-            validateFlags(policyName, value);
-            int newUsedAppliedByFlags = usedAppliedByFlags | (value & APPLIED_BY_FLAGS);
-            if (newUsedAppliedByFlags == usedAppliedByFlags) {
-                throw new IllegalStateException(
-                        "Cannot have more than one policy flag APPLIED by the same component. "
-                                + "Error in policy "
-                                + policyName);
-            }
-            usedAppliedByFlags = newUsedAppliedByFlags;
-        }
-    }
-
-    private static void validateFlags(String policyName, int value) {
-        int matchingAppliedByFlags = APPLIED_BY_FLAGS & value;
-
-        if (matchingAppliedByFlags == 0) {
-            throw new IllegalStateException(
-                    "All policy flags must specify 1 APPLIED_BY flag. Policy "
-                            + policyName
-                            + " did not.");
-        }
-    }
-
-    private static boolean hasDpcWithFlag(EnterprisePolicyWrapper policy, int matchingFlag) {
-        return Arrays.stream(policy.dpc()).anyMatch(it -> hasFlag(it, matchingFlag));
-    }
-
-    private static boolean hasFlag(int value, int matchingFlag) {
-        return (value & matchingFlag) == matchingFlag;
     }
 
     private static final Map<Class<? extends Annotation>, Set<Class<? extends Annotation>>>
