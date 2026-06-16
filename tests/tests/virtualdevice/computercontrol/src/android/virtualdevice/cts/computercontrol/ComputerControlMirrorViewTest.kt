@@ -26,11 +26,13 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Insets
 import android.platform.test.annotations.RequiresFlagsEnabled
+import android.os.SystemProperties
 import android.view.Display
 import android.view.ViewGroup
 import android.view.WindowInsets
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.compatibility.common.util.PollingCheck
 import com.android.cts.input.UinputTouchScreen
 import com.android.cts.mockime.ImeEventStreamTestUtils.editorMatcher
 import com.android.cts.mockime.ImeEventStreamTestUtils.expectCommand
@@ -177,21 +179,19 @@ class ComputerControlMirrorViewTest {
     }
 
     private fun assertScreenshotBlocked(agent: TestAppAgent) {
-        var blocked = false
-        val startTime = System.currentTimeMillis()
-        while (System.currentTimeMillis() - startTime < 5000) {
-            try {
-                val image = agent.getScreenshot()
-                image?.close()
-                Thread.sleep(100)
-            } catch (e: ComputerControlSession.ScreenshotException) {
-                if (e.errorCode == ComputerControlSession.ScreenshotException.ERROR_PROHIBITED) {
-                    blocked = true
-                    break
+        PollingCheck.waitFor(
+            SCREENSHOT_BLOCKED_TIMEOUT_MS,
+            {
+                try {
+                    val image = agent.getScreenshot()
+                    image?.close()
+                    false
+                } catch (e: ComputerControlSession.ScreenshotException) {
+                    e.errorCode == ComputerControlSession.ScreenshotException.ERROR_PROHIBITED
                 }
-            }
-        }
-        assertThat(blocked).isTrue()
+            },
+            "Screenshot was not blocked"
+        )
     }
 
     // --- Touch Forwarding Tests (Non-Interactive) ---
@@ -367,11 +367,11 @@ class ComputerControlMirrorViewTest {
                 expectEvent(
                     stream,
                     editorMatcher("onStartInput", TestAppConstants.TEXT_FIELD_1),
-                    5000
+                    MOCK_IME_TIMEOUT_MS
                 )
 
                 // Verify MockIme is shown on the host display
-                val imeDisplayId = expectCommand(stream, imeSession.callGetDisplayId(), 5000)
+                val imeDisplayId = expectCommand(stream, imeSession.callGetDisplayId(), MOCK_IME_TIMEOUT_MS)
                     .returnIntegerValue
                 var hostDisplayId = Display.INVALID_DISPLAY
                 computerControlRule.scenario.onActivity { activity ->
@@ -430,5 +430,10 @@ class ComputerControlMirrorViewTest {
             "android.computercontrol.testapp2.SecureContentActivity"
         private val TEST_APP2_SECURE_COMPONENT_NAME =
             ComponentName(TEST_APP2_PACKAGE_NAME, TEST_APP2_SECURE_ACTIVITY_CLASS_NAME)
+
+        private val HW_TIMEOUT_MULTIPLIER =
+            SystemProperties.getInt("ro.hw_timeout_multiplier", 1)
+        private val SCREENSHOT_BLOCKED_TIMEOUT_MS = 5000L * HW_TIMEOUT_MULTIPLIER
+        private val MOCK_IME_TIMEOUT_MS = 5000L * HW_TIMEOUT_MULTIPLIER
     }
 }

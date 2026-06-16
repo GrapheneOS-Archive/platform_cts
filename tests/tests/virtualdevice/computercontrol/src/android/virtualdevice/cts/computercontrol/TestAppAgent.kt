@@ -404,7 +404,11 @@ class TestAppAgent(
         try {
             action()
             Log.d("TestAppAgent", "Waiting for session to be stable")
-            future.getWithMessage(5, TimeUnit.SECONDS, "session to be stable")
+            future.getWithMessage(
+                SESSION_STABILITY_TIMEOUT_SECONDS,
+                TimeUnit.SECONDS,
+                "session to be stable"
+            )
             Log.d("TestAppAgent", "Session is stable")
         } finally {
             session.clearStabilityListener()
@@ -416,6 +420,7 @@ class TestAppAgent(
 
         val SESSION_CREATION_TIMEOUT_SECONDS = 5L * HW_TIMEOUT_MULTIPLIER
         val SESSION_CLOSE_TIMEOUT_SECONDS = 5L * HW_TIMEOUT_MULTIPLIER
+        val SESSION_STABILITY_TIMEOUT_SECONDS = 5L * HW_TIMEOUT_MULTIPLIER
         val INTERACTION_TIMEOUT_SECONDS = 2L * HW_TIMEOUT_MULTIPLIER
         val INVOKE_NONE_WAIT_TIME_MS = 100L * HW_TIMEOUT_MULTIPLIER
     }

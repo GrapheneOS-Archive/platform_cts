@@ -17,6 +17,7 @@
 package android.virtualdevice.cts.computercontrol
 
 import android.content.IntentSender
+import android.os.SystemProperties
 import android.os.UserHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
@@ -178,6 +179,8 @@ class ComputerControlAutomatedPackageListenerTest {
     companion object {
         private const val TEST_APP_PACKAGE_NAME = "android.computercontrol.testapp"
         private const val TEST_APP_2_PACKAGE_NAME = "android.computercontrol.testapp2"
-        private const val TIMEOUT_MILLIS = 2000L
+        private val HW_TIMEOUT_MULTIPLIER =
+            SystemProperties.getInt("ro.hw_timeout_multiplier", 1)
+        private val TIMEOUT_MILLIS = 2000L * HW_TIMEOUT_MULTIPLIER
     }
 }
