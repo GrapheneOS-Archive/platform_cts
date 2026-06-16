@@ -209,14 +209,14 @@ class MultiCameraFrameSyncTest(its_base_test.ItsBaseTest):
     frame_pairs_gray = []
     for pair in frame_pairs:
       frame_pairs_gray.append(
-          [cv2.cvtColor(image_processing_utils.convert_capture_to_rgb_image(
+          [cv2.cvtColor(image_processing_utils.convert_capture_to_rgb_uint8_image(
               f, props=props), cv2.COLOR_RGB2GRAY) for f in pair])
 
     # Save images
     for i, imgs in enumerate(frame_pairs_gray):
       for j in [0, 1]:
         file_name = f'{name_with_log_path}_{ids[j]}_{i:03d}.png'
-        cv2.imwrite(file_name, imgs[j]*255)
+        cv2.imwrite(file_name, imgs[j])
 
     return frame_pairs_gray, ids
 
