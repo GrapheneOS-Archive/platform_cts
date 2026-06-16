@@ -1456,6 +1456,8 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
      * when the IME navigation bar is hidden.
      */
     @Test
+    // This test is not isolated well enough and it may spoil consecutive tests.
+    @FlakyTest(bugId = 517302215)
     public void testOnCustomImeSwitcherButtonRequestedVisible_gestureNav() throws Exception {
         assumeTrue("Device must support the navigation bar",
                 mGestureNavSwitchHelper.hasNavigationBar());
