@@ -44,12 +44,14 @@ android_test {
         ":CtsMediaProviderTestAppA",
         ":CtsMediaProviderTestAppB",
         ":CtsMediaProviderTestAppC",
+        ":CtsMediaProviderTestAppLegacy",
     ],
     platform_apis: true,
     java_resources: [
         ":CtsMediaProviderTestAppA",
         ":CtsMediaProviderTestAppB",
         ":CtsMediaProviderTestAppC",
+        ":CtsMediaProviderTestAppLegacy",
     ],
 }
 
