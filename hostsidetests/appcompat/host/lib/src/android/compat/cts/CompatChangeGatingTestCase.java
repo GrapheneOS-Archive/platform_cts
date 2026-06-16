@@ -91,6 +91,13 @@ public class CompatChangeGatingTestCase extends DeviceTestCase implements IBuild
     protected void setUp() throws Exception {
         super.setUp();
         assertThat(mCtsBuild).isNotNull();
+        runCommand("device_config set_sync_disabled_for_tests until_reboot");
+    }
+
+    @Override
+    protected void tearDown() throws Exception {
+        runCommand("device_config set_sync_disabled_for_tests none");
+        super.tearDown();
     }
 
     @Override
