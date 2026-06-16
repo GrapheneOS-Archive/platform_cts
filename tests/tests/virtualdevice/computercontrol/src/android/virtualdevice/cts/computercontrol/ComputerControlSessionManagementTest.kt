@@ -21,7 +21,9 @@ import android.computercontrol.testapp.common.Action
 import android.computercontrol.testapp.common.TestAppInteractionReceiver
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.LauncherApps
 import android.hardware.display.DisplayManager
+import android.os.Process
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.server.wm.WindowManagerStateHelper
 import android.text.TextUtils
@@ -180,6 +182,52 @@ class ComputerControlSessionManagementTest {
             // Launch the test app2 for the second time.
             testAppAgent.launchApplication(TEST_APP2_PACKAGE_NAME, TEST_APP2_CLASS_NAME)
             computerControlRule.waitAndAssertActivityResumed(TEST_APP2_COMPONENT_NAME)
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_COMPUTER_CONTROL_START_SHORTCUT)
+    fun startShortcut_succeeds() {
+        val launcherApps = context.getSystemService(LauncherApps::class.java)!!
+        val shortcutId = "cts_static_shortcut"
+
+        // 1. Verify we can get the static shortcut via LauncherApps (proves launcher/assistant
+        // access)
+        val query = LauncherApps.ShortcutQuery().apply {
+            setPackage(TEST_APP_PACKAGE_NAME)
+            setShortcutIds(listOf(shortcutId))
+            setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST)
+        }
+        val shortcuts = launcherApps.getShortcuts(query, Process.myUserHandle())
+        assertThat(shortcuts).hasSize(1)
+        assertThat(shortcuts!![0].id).isEqualTo(shortcutId)
+
+        // 2. Launch VDM session with TEST_APP_PACKAGE_NAME as target package
+        val agent = computerControlRule.launchTestAppAgent(listOf(TEST_APP_PACKAGE_NAME))
+        agent.use {
+            // 3. Start the shortcut
+            it.startShortcut(TEST_APP_PACKAGE_NAME, shortcutId)
+
+            // 4. Verify the target activity (AppActivity) was launched on the virtual display
+            val componentName =
+                ComponentName(
+                    TEST_APP_PACKAGE_NAME,
+                    TEST_APP_APP_ACTIVITY_CLASS_NAME
+                )
+            computerControlRule.waitAndAssertActivityResumed(componentName)
+            val displayId = computerControlRule.getDisplayId(componentName)
+            assertThat(displayId).isNotEqualTo(Display.DEFAULT_DISPLAY)
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_COMPUTER_CONTROL_START_SHORTCUT)
+    fun startShortcut_disallowedPackage_throws() {
+        val agent = computerControlRule.launchTestAppAgent(listOf(TEST_APP2_PACKAGE_NAME))
+        agent.use {
+            assertThrows(IllegalArgumentException::class.java) {
+                it.startShortcut(TEST_APP_PACKAGE_NAME, "some_shortcut_id")
+            }
         }
     }
 
@@ -532,6 +580,8 @@ class ComputerControlSessionManagementTest {
         private const val TAG = "ComputerControlSessionManagementTest"
         private const val TEST_APP_PACKAGE_NAME = "android.computercontrol.testapp"
         private const val TEST_APP_CLASS_NAME = "android.computercontrol.testapp.app.MainActivity"
+        private const val TEST_APP_APP_ACTIVITY_CLASS_NAME =
+            "android.computercontrol.testapp.app.AppActivity"
         private const val TEST_APP2_PACKAGE_NAME = "android.computercontrol.testapp2"
         private const val TEST_APP2_CLASS_NAME = "android.computercontrol.testapp2.MainActivity"
         private val TEST_APP_COMPONENT_NAME =

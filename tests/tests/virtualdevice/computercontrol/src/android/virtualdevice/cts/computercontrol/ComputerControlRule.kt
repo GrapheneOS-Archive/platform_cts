@@ -26,12 +26,17 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentSender
 import android.os.Binder
+import android.os.Bundle
 import android.os.IBinder
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import android.provider.Settings
 import android.server.wm.ComponentNameUtils.getWindowName
 import android.server.wm.WindowManagerState
 import android.server.wm.WindowManagerStateHelper
+import android.service.voice.VoiceInteractionService
+import android.service.voice.VoiceInteractionSession
+import android.service.voice.VoiceInteractionSessionService
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -97,10 +102,12 @@ class ComputerControlRule(
     private val roleRule =
         object : ExternalResource() {
             private val roleContexts = mutableListOf<com.android.bedstead.nene.roles.RoleContext>()
+            private var originalVoiceInteractionService: String? = null
 
             override fun before() {
                 TestApis.permissions().withPermission(
                     "android.permission.INTERACT_ACROSS_USERS_FULL",
+                    "android.permission.WRITE_SECURE_SETTINGS"
                 ).use {
                     val instrumentedUser = TestApis.users().instrumented()
                     val userToSet = instrumentedUser.parent() ?: instrumentedUser
@@ -112,6 +119,15 @@ class ComputerControlRule(
                             TestApis.packages()
                                 .instrumented()
                                 .setAsRoleHolder(RoleManager.ROLE_ASSISTANT, userToSet)
+                        )
+                        originalVoiceInteractionService =
+                            Settings.Secure.getString(
+                            context.contentResolver, "voice_interaction_service"
+                        )
+                        Settings.Secure.putString(
+                            context.contentResolver,
+                            "voice_interaction_service",
+                            "android.virtualdevice.cts.computercontrol/.MyVoiceInteractionService"
                         )
                     }
                     if (setHomeRole && roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
@@ -127,9 +143,15 @@ class ComputerControlRule(
             override fun after() {
                 TestApis.permissions().withPermission(
                     "android.permission.MANAGE_ROLE_HOLDERS",
+                    "android.permission.WRITE_SECURE_SETTINGS"
                 ).use {
                     roleContexts.forEach { it.close() }
                     roleContexts.clear()
+                    Settings.Secure.putString(
+                        context.contentResolver,
+                        "voice_interaction_service",
+                        originalVoiceInteractionService
+                    )
                 }
             }
         }
@@ -440,4 +462,12 @@ class ComputerControlAgentActivity : Activity()
 
 class ComputerControlAgentService : Service() {
     override fun onBind(intent: Intent?): IBinder? = Binder()
+}
+
+class MyVoiceInteractionService : VoiceInteractionService()
+
+class MyVoiceInteractionSessionService : VoiceInteractionSessionService() {
+    override fun onNewSession(args: Bundle?): VoiceInteractionSession {
+        return VoiceInteractionSession(this)
+    }
 }

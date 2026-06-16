@@ -217,6 +217,14 @@ class TestAppAgent(
         }
     }
 
+    fun startShortcut(packageName: String, shortcutId: String, options: Bundle? = null) {
+        Log.i("TestAppAgent", "Starting shortcut: $shortcutId for package: $packageName")
+        actAndWaitForStable {
+            session.startShortcut(packageName, shortcutId, options)
+            Log.i("TestAppAgent", "Started shortcut: $shortcutId for package: $packageName")
+        }
+    }
+
     fun handOverApplications() {
         session.handOverApplications()
     }

@@ -17,4 +17,5 @@
 
 <resources>
     <string name="app_name">Computer Control Test App</string>
+    <string name="cts_static_shortcut_label">CTS Static Shortcut</string>
 </resources>
