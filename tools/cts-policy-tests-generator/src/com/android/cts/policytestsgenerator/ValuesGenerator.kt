@@ -219,9 +219,7 @@ object ValuesGenerator {
     private fun generateInvalidPackages(
         metadata: PackagePolicyMetadata
     ): List<InvalidValueTestCase> {
-        return listOf(
-            InvalidValueTestCase("PackageIdentifier(\"\")", description = "Package name is empty")
-        )
+        return listOf(InvalidValueTestCase("PackageIdentifier(\"\")", "Package name is empty"))
     }
 
     private fun generateValidLists(metadata: ListPolicyMetadata): List<String> {
@@ -256,7 +254,7 @@ object ValuesGenerator {
                 add(
                     InvalidValueTestCase(
                         "List(${metadata.maxListLength + 1}) { $elementValue }",
-                        "List length exceeds max list length",
+                        "larger than the maximum allowed list length",
                     )
                 )
             }

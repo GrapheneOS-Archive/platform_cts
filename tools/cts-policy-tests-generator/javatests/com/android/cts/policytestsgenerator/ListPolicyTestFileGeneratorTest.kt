@@ -152,7 +152,7 @@ class ListPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                             InvalidValueTestCase(listOf("   "), expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase(listOf("value \n value"), expectedError="Unprintable characters are not allowed"),
                             InvalidValueTestCase(listOf("\r\n\t"), expectedError="Unprintable characters are not allowed"),
-                            InvalidValueTestCase(List(2) { "" }, expectedError="List length exceeds max list length"),
+                            InvalidValueTestCase(List(2) { "" }, expectedError="larger than the maximum allowed list length"),
                         ) }
 
                     override fun getDeviceState() = deviceState
@@ -241,7 +241,7 @@ class ListPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
 
                     override val invalidValueTestCases by lazy {
                         listOf(
-                            InvalidValueTestCase(listOf(PackageIdentifier(""))), // Package name is empty
+                            InvalidValueTestCase(listOf(PackageIdentifier("")), expectedError="Package name is empty"),
                         ) }
 
                     override fun getDeviceState() = deviceState
@@ -282,7 +282,7 @@ class ListPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
 
                     override val invalidValueTestCases by lazy {
                         listOf(
-                            InvalidValueTestCase(listOf(PackageIdentifier(""))), // Package name is empty
+                            InvalidValueTestCase(listOf(PackageIdentifier("")), expectedError="Package name is empty"),
                             InvalidValueTestCase(listOf(), expectedError="Empty list is not allowed"),
                         ) }
 
@@ -326,8 +326,8 @@ class ListPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
 
                     override val invalidValueTestCases by lazy {
                         listOf(
-                            InvalidValueTestCase(listOf(PackageIdentifier(""))), // Package name is empty
-                            InvalidValueTestCase(List(16) { PackageIdentifier("com.example.app") }, expectedError="List length exceeds max list length"),
+                            InvalidValueTestCase(listOf(PackageIdentifier("")), expectedError="Package name is empty"),
+                            InvalidValueTestCase(List(16) { PackageIdentifier("com.example.app") }, expectedError="larger than the maximum allowed list length"),
                         ) }
 
                     override fun getDeviceState() = deviceState
