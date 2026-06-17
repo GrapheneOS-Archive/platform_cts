@@ -21,6 +21,7 @@ import static android.content.Intent.ACTION_MANAGED_PROFILE_AVAILABLE;
 import static android.content.Intent.ACTION_MANAGED_PROFILE_REMOVED;
 import static android.content.Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE;
 import static android.content.pm.PackageManager.FEATURE_MANAGED_USERS;
+import static android.content.pm.PackageManager.FEATURE_DEVICE_ADMIN;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpmRoleHolder;
@@ -573,6 +574,7 @@ public class DevicePolicyManagementRoleHolderTest {
     @RequiresFlagsEnabled(android.app.admin.flags.Flags.FLAG_SECURE_ADB_ROLE_BYPASSING)
     // TODO(b/476350458): enable test for HSUM
     @RequireNotHeadlessSystemUserMode(reason = "No non-testonly test app which supports headless")
+    @RequireFeature(FEATURE_DEVICE_ADMIN)
     public void nonTestOnlyDeviceOwner_shouldAllowBypassing_false(
             @EnumTestParameter(DmrhQualificationApi.class) DmrhQualificationApi api) {
         TestApp dpc = getDeviceAdminTestApp(/* isTestOnly */ false);
@@ -594,6 +596,7 @@ public class DevicePolicyManagementRoleHolderTest {
     @RequiresFlagsEnabled(android.app.admin.flags.Flags.FLAG_SECURE_ADB_ROLE_BYPASSING)
     // TODO(b/476350458): enable test for HSUM
     @RequireNotHeadlessSystemUserMode(reason = "No non-testonly test app which supports headless")
+    @RequireFeature(FEATURE_DEVICE_ADMIN)
     public void isPackageQualified_defaultDmrh_nonTestOnlyDeviceOwner_true() {
         String defaultDmrh =
                 DevicePolicyManagementRoleUtils.getDefaultRoleHolderPackageName(sContext);
@@ -622,6 +625,7 @@ public class DevicePolicyManagementRoleHolderTest {
     @EnsureHasNoAccounts
     @EnsureHasPermission(android.Manifest.permission.MANAGE_ROLE_HOLDERS)
     @RequiresFlagsEnabled(android.app.admin.flags.Flags.FLAG_SECURE_ADB_ROLE_BYPASSING)
+    @RequireFeature(FEATURE_DEVICE_ADMIN)
     public void testOnlyDeviceOwner_shouldAllowBypassing_true(
             @EnumTestParameter(DmrhQualificationApi.class) DmrhQualificationApi api) {
         TestApp dpc = getDeviceAdminTestApp(/* isTestOnly */ true);
@@ -643,6 +647,7 @@ public class DevicePolicyManagementRoleHolderTest {
     @EnsureHasNoWorkProfile
     @EnsureHasPermission(CommonPermissions.MANAGE_ROLE_HOLDERS)
     @RequiresFlagsEnabled(android.app.admin.flags.Flags.FLAG_SECURE_ADB_ROLE_BYPASSING)
+    @RequireFeature(FEATURE_MANAGED_USERS)
     public void nonTestOnlyProfileOwner_shouldAllowBypassing_false(
             @EnumTestParameter(DmrhQualificationApi.class) DmrhQualificationApi api) {
         TestApp dpc = getDeviceAdminTestApp(/* isTestOnly */ false);
@@ -666,6 +671,7 @@ public class DevicePolicyManagementRoleHolderTest {
     @EnsureHasNoWorkProfile
     @EnsureHasPermission(android.Manifest.permission.MANAGE_ROLE_HOLDERS)
     @RequiresFlagsEnabled(android.app.admin.flags.Flags.FLAG_SECURE_ADB_ROLE_BYPASSING)
+    @RequireFeature(FEATURE_MANAGED_USERS)
     public void testOnlyProfileOwner_shouldAllowBypassing_true(
             @EnumTestParameter(DmrhQualificationApi.class) DmrhQualificationApi api) {
         TestApp dpc = getDeviceAdminTestApp(/* isTestOnly */ true);
