@@ -35,12 +35,13 @@
 
     <test class="com.android.tradefed.testtype.AndroidJUnitTest" >
         <option name="package" value="android.sharesheet.cts" />
-        <option name="runtime-hint" value="7s" />-->
+        <option name="runtime-hint" value="7s" />
     </test>
 
     <!-- Collect the files generated on error -->
     <metrics_collector class="com.android.tradefed.device.metric.FilePullerLogCollector">
         <option name="directory-keys" value="/sdcard/CtsSharesheetTestCases" />
+        <option name="directory-keys" value="/sdcard/Android/data/android.sharesheet.cts/cache" />
         <option name="collect-on-run-ended-only" value="true" />
         <option name="clean-up" value="false" />
     </metrics_collector>

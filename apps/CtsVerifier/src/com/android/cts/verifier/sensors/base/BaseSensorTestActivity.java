@@ -483,7 +483,7 @@ public abstract class BaseSensorTestActivity extends PassFailButtons.Activity
         // the name here, must be the Activity's name because it is what CtsVerifier expects
         String name =
                 TestListAdapter.setTestNameSuffix(
-                        TestListActivity.sCurrentDisplayMode, super.getClass().getName());
+                        TestListActivity.getDisplayMode(), super.getClass().getName());
         String summary = mTestLogger.getOverallSummary();
         SensorTestDetails.ResultCode resultCode = testDetails.getResultCode();
         switch (resultCode) {

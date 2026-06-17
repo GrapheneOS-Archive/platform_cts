@@ -38,11 +38,11 @@ import static android.view.inputmethod.cts.util.TestUtils.runOnMainSync;
 import static android.view.inputmethod.cts.util.TestUtils.runOnMainSyncWithRethrowing;
 
 import static com.android.cts.mockime.ImeEventStreamTestUtils.editorMatcher;
+import static com.android.cts.mockime.ImeEventStreamTestUtils.editorMatcherPassword;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.eventMatcher;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.expectCommand;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.expectEvent;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.expectEventWithKeyValue;
-import static com.android.cts.mockime.ImeEventStreamTestUtils.isTextPasswordInput;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.hideSoftInputMatcher;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.notExpectEvent;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.showSoftInputMatcher;
@@ -97,7 +97,6 @@ import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
-import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.Flags;
 import android.view.inputmethod.InputMethod;
 import android.view.inputmethod.InputMethodInfo;
@@ -1382,21 +1381,8 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
         // Show lock bouncer first.
         lockScreenSession.showBouncer();
 
-        // Wait for onStartInputView with a password input type before committing text.
-        expectEvent(stream, event -> {
-            if (!TextUtils.equals("onStartInputView", event.getEventName())) {
-                return false;
-            }
-            final var editorInfo = event.getArguments().getParcelable(
-                    "editorInfo", EditorInfo.class);
-            return isTextPasswordInput(editorInfo);
-        }, TIMEOUT);
-
-        // Wait for Mock IME to be visible and ready.
-        expectEvent(stream,
-                event -> "onWindowVisibilityChanged".equals(event.getEventName())
-                        && event.getArguments().getInt("visible") == 0,
-                TIMEOUT);
+        // Wait for MockIme to be visible and ready before committing text
+        expectEvent(stream, editorMatcherPassword("onStartInputView"), TIMEOUT);
 
         imeSession.callCommitText(LockScreenSession.LockType.PASSWORD.mCredential,
                 /* newCursorPosition= */ 1);

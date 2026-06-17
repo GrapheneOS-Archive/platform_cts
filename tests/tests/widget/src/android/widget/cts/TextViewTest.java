@@ -191,6 +191,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Test {@link TextView}.
@@ -10182,6 +10185,57 @@ public class TextViewTest {
             s.replace(0, s.length(), builder.toString());
             mChangingText = false;
         }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.widget.flags.Flags.FLAG_ENABLE_CONTEXT_MENU_LOOK_UP)
+    public void testLookUpTextContextMenu() throws Throwable {
+        // Initialize TextView with some text
+        initTextViewForTypingOnUiThread();
+        final String text = "Search text";
+        mActivityRule.runOnUiThread(
+                () -> {
+                    mTextView.setText(text);
+                    mTextView.setTextIsSelectable(true);
+                    // Select all text to enable "Look Up" menu item
+                    Selection.selectAll((Spannable) mTextView.getText());
+                });
+        mInstrumentation.waitForIdleSync();
+
+        // Custom monitor to capture the intent and block actual launch
+        final AtomicReference<Intent> capturedIntent = new AtomicReference<>();
+        final CountDownLatch latch = new CountDownLatch(1);
+        ActivityMonitor monitor =
+                new ActivityMonitor() {
+                    @Override
+                    public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                        if (Intent.ACTION_LOOK_UP_TEXT.equals(intent.getAction())) {
+                            capturedIntent.set(intent);
+                            latch.countDown();
+                            return new Instrumentation.ActivityResult(
+                                    Activity.RESULT_OK, new Intent());
+                        }
+                        return null;
+                    }
+                };
+        mInstrumentation.addMonitor(monitor);
+
+        // Trigger the "Look Up" context menu item programmatically
+        mActivityRule.runOnUiThread(
+                () -> {
+                    mTextView.onTextContextMenuItem(android.R.id.lookUpText);
+                });
+        mInstrumentation.waitForIdleSync();
+
+        // Verify that the intent was captured
+        assertTrue("TextLookUp intent should be sent", latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
+        Intent intent = capturedIntent.get();
+        assertNotNull(intent);
+        assertEquals(Intent.ACTION_LOOK_UP_TEXT, intent.getAction());
+        assertEquals("text/plain", intent.getType());
+        assertEquals(text, intent.getStringExtra(Intent.EXTRA_TEXT));
+
+        mInstrumentation.removeMonitor(monitor);
     }
 
     private TextView createTextView(Activity activity) {

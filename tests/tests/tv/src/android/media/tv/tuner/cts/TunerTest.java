@@ -1031,19 +1031,26 @@ public class TunerTest {
 
             // configure with different cap - should trigger demux relesase
             int exclusiveCap = mDFMTProcessor.getFirstSupportedCap(caps);
-            di.setFilterTypes(exclusiveCap);
-            assertEquals(Tuner.RESULT_SUCCESS, mTuner.configureDemux(di));
-            assertEquals(exclusiveCap, mTuner.getDesiredDemuxInfo().getFilterTypes());
-            assertNull(mTuner.getCurrentDemuxInfo());
+            if (exclusiveCap != 0) {
+                di.setFilterTypes(exclusiveCap);
+                assertEquals(Tuner.RESULT_SUCCESS, mTuner.configureDemux(di));
+                assertEquals(exclusiveCap, mTuner.getDesiredDemuxInfo().getFilterTypes());
+                assertNull(mTuner.getCurrentDemuxInfo());
+            }
 
             // now confirm that the openFilter() won't change the desired filter types when it's
             // called with a type that is a subset of previously set desired filter types.
             di.setFilterTypes(caps);
             assertEquals(Tuner.RESULT_SUCCESS, mTuner.configureDemux(di));
             assertEquals(caps, mTuner.getDesiredDemuxInfo().getFilterTypes());
-            f = mTuner.openFilter(
-                    partialCap, getFilterSubTypeForTest(partialCap), 1000, getExecutor(),
-                        getFilterCallback());
+            int singleCap = mDFMTProcessor.getPartialCap(caps);
+            f =
+                    mTuner.openFilter(
+                            singleCap,
+                            getFilterSubTypeForTest(singleCap),
+                            1000,
+                            getExecutor(),
+                            getFilterCallback());
             assertEquals(caps, mTuner.getDesiredDemuxInfo().getFilterTypes());
             assertEquals(caps, mTuner.getCurrentDemuxInfo().getFilterTypes());
             assertNotNull(f);

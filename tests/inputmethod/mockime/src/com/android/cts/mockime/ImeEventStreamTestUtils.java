@@ -250,24 +250,25 @@ public final class ImeEventStreamTestUtils {
     }
 
     /**
-     * Checks if {@code eventName} has occurred on the EditText(or TextView) of the current
-     * activity mainly for onStartInput restarting check.
+     * Checks if {@code eventName} has occurred in relation to the {@code TextView} of the current
+     * activity, mainly for onStartInput restarting check.
+     *
      * @param eventName event name to check
-     * @param marker Test marker set to {@link android.widget.EditText#setPrivateImeOptions(String)}
-     * @return a predicate that returns {@code true} if event occurred and restarting
-     * is {@code false}.
+     * @param marker Test marker set to {@link android.widget.TextView#setPrivateImeOptions(String)}
+     * @return a predicate that returns {@code true} if event occurred and restarting is {@code
+     *     false}.
      */
     public static DescribedPredicate<ImeEvent> editorMatcherRestartingFalse(
             @NonNull String eventName, @NonNull String marker) {
         return editorMatcherRestarting(eventName, marker, false);
     }
 
-
     /**
-     * Checks if {@code eventName} has occurred on the EditText(or TextView) of the current
+     * Checks if {@code eventName} has occurred in relation to the {@code TextView} of the current
      * activity mainly for onStartInput restarting check.
+     *
      * @param eventName event name to check
-     * @param marker Test marker set to {@link android.widget.EditText#setPrivateImeOptions(String)}
+     * @param marker Test marker set to {@link android.widget.TextView#setPrivateImeOptions(String)}
      * @param restarting the expected value of {@code restarting} to match
      */
     public static DescribedPredicate<ImeEvent> editorMatcherRestarting(
@@ -288,13 +289,45 @@ public final class ImeEventStreamTestUtils {
     }
 
     /**
-    * Checks if {@code eventName} has occurred on the EditText(or TextView) of the current
-    * activity.
-    * @param eventName event name to check
-    * @param fieldId typically same as {@link android.view.View#getId()}.
-    * @return a predicate that returns {@code true} if event occurred.
-    */
-    public static DescribedPredicate<ImeEvent> editorMatcher(@NonNull String eventName, int fieldId) {
+     * Checks if {@code eventName} has occurred in relation to a {@code TextView} with a textual
+     * password {@link InputType}.
+     *
+     * @param eventName Event name to check
+     */
+    public static DescribedPredicate<ImeEvent> editorMatcherPassword(@NonNull String eventName) {
+        return withDescription(
+                eventName + "(password)",
+                event -> {
+                    if (!TextUtils.equals(eventName, event.getEventName())) {
+                        return false;
+                    }
+                    final var editorInfo =
+                            event.getArguments().getParcelable("editorInfo", EditorInfo.class);
+                    final int variation =
+                            (editorInfo.inputType)
+                                    & (InputType.TYPE_MASK_CLASS | InputType.TYPE_MASK_VARIATION);
+                    return variation
+                                    == (InputType.TYPE_CLASS_TEXT
+                                            | InputType.TYPE_TEXT_VARIATION_PASSWORD)
+                            || variation
+                                    == (InputType.TYPE_CLASS_TEXT
+                                            | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
+                            || variation
+                                    == (InputType.TYPE_CLASS_TEXT
+                                            | InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD);
+                });
+    }
+
+    /**
+     * Checks if {@code eventName} has occurred in relation to the {@code TextView} of the current
+     * activity.
+     *
+     * @param eventName event name to check
+     * @param fieldId typically same as {@link android.view.View#getId()}.
+     * @return a predicate that returns {@code true} if event occurred.
+     */
+    public static DescribedPredicate<ImeEvent> editorMatcher(
+            @NonNull String eventName, int fieldId) {
         return withDescription(eventName + "(fieldId=" + fieldId + ")", event -> {
             if (!TextUtils.equals(eventName, event.getEventName())) {
                 return false;
@@ -689,16 +722,6 @@ public final class ImeEventStreamTestUtils {
                 return describe();
             }
         };
-    }
-
-    /**
-     * Returns {@code true} if the {@link EditorInfo#inputType} indicates a password field.
-     */
-    public static boolean isTextPasswordInput(EditorInfo editorInfo) {
-        return editorInfo != null
-                && (editorInfo.inputType & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT
-                && (editorInfo.inputType & InputType.TYPE_MASK_VARIATION)
-                == InputType.TYPE_TEXT_VARIATION_PASSWORD;
     }
 
     public interface DescribedPredicate<T> extends Predicate<ImeEvent> {

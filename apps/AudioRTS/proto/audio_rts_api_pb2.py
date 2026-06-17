@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x13\x61udio_rts_api.proto\x12\taudio_rts\"%\n\x10StartTestRequest\x12\x11\n\ttest_name\x18\x01 \x01(\t\")\n\x11StartTestResponse\x12\x14\n\x0c\x61\x63knowledged\x18\x01 \x01(\x08\"f\n\x0e\x45ndTestRequest\x12\x11\n\ttest_name\x18\x01 \x01(\t\x12(\n\x06result\x18\x02 \x01(\x0e\x32\x18.audio_rts.RtsTestResult\x12\x17\n\x0f\x66\x61ilure_message\x18\x03 \x01(\t\"\'\n\x0f\x45ndTestResponse\x12\x14\n\x0c\x61\x63knowledged\x18\x01 \x01(\x08*q\n\rRtsTestResult\x12\x17\n\x13TEST_RESULT_UNKNOWN\x10\x00\x12\x16\n\x12TEST_RESULT_PASSED\x10\x01\x12\x16\n\x12TEST_RESULT_FAILED\x10\x02\x12\x17\n\x13TEST_RESULT_SKIPPED\x10\x03\x32\x9f\x01\n\x0fTestSyncService\x12H\n\tStartTest\x12\x1b.audio_rts.StartTestRequest\x1a\x1c.audio_rts.StartTestResponse\"\x00\x12\x42\n\x07\x45ndTest\x12\x19.audio_rts.EndTestRequest\x1a\x1a.audio_rts.EndTestResponse\"\x00\x42\x38\n\x1e\x63om.android.cts.audiorts.protoB\x14\x41udioRtsServiceProtoP\x01\x62\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x13\x61udio_rts_api.proto\x12\taudio_rts\"%\n\x10StartTestRequest\x12\x11\n\ttest_name\x18\x01 \x01(\t\")\n\x11StartTestResponse\x12\x14\n\x0c\x61\x63knowledged\x18\x01 \x01(\x08\"f\n\x0e\x45ndTestRequest\x12\x11\n\ttest_name\x18\x01 \x01(\t\x12(\n\x06result\x18\x02 \x01(\x0e\x32\x18.audio_rts.RtsTestResult\x12\x17\n\x0f\x66\x61ilure_message\x18\x03 \x01(\t\"\'\n\x0f\x45ndTestResponse\x12\x14\n\x0c\x61\x63knowledged\x18\x01 \x01(\x08\"L\n\x17RegisterRtsTestsRequest\x12\x31\n\x10rts_test_entries\x18\x01 \x03(\x0b\x32\x17.audio_rts.RtsTestEntry\"<\n\x0cRtsTestEntry\x12\x11\n\ttest_name\x18\x01 \x01(\t\x12\x19\n\x11required_hardware\x18\x02 \x03(\t\"0\n\x18RegisterRtsTestsResponse\x12\x14\n\x0c\x61\x63knowledged\x18\x01 \x01(\x08*q\n\rRtsTestResult\x12\x17\n\x13TEST_RESULT_UNKNOWN\x10\x00\x12\x16\n\x12TEST_RESULT_PASSED\x10\x01\x12\x16\n\x12TEST_RESULT_FAILED\x10\x02\x12\x17\n\x13TEST_RESULT_SKIPPED\x10\x03\x32\xfe\x01\n\x0fTestSyncService\x12H\n\tStartTest\x12\x1b.audio_rts.StartTestRequest\x1a\x1c.audio_rts.StartTestResponse\"\x00\x12\x42\n\x07\x45ndTest\x12\x19.audio_rts.EndTestRequest\x1a\x1a.audio_rts.EndTestResponse\"\x00\x12]\n\x10RegisterRtsTests\x12\".audio_rts.RegisterRtsTestsRequest\x1a#.audio_rts.RegisterRtsTestsResponse\"\x00\x42\x38\n\x1e\x63om.android.cts.audiorts.protoB\x14\x41udioRtsServiceProtoP\x01\x62\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -32,8 +32,8 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'audio_rts_api_pb2', _global
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'\n\036com.android.cts.audiorts.protoB\024AudioRtsServiceProtoP\001'
-  _globals['_RTSTESTRESULT']._serialized_start=261
-  _globals['_RTSTESTRESULT']._serialized_end=374
+  _globals['_RTSTESTRESULT']._serialized_start=451
+  _globals['_RTSTESTRESULT']._serialized_end=564
   _globals['_STARTTESTREQUEST']._serialized_start=34
   _globals['_STARTTESTREQUEST']._serialized_end=71
   _globals['_STARTTESTRESPONSE']._serialized_start=73
@@ -42,6 +42,12 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_ENDTESTREQUEST']._serialized_end=218
   _globals['_ENDTESTRESPONSE']._serialized_start=220
   _globals['_ENDTESTRESPONSE']._serialized_end=259
-  _globals['_TESTSYNCSERVICE']._serialized_start=377
-  _globals['_TESTSYNCSERVICE']._serialized_end=536
+  _globals['_REGISTERRTSTESTSREQUEST']._serialized_start=261
+  _globals['_REGISTERRTSTESTSREQUEST']._serialized_end=337
+  _globals['_RTSTESTENTRY']._serialized_start=339
+  _globals['_RTSTESTENTRY']._serialized_end=399
+  _globals['_REGISTERRTSTESTSRESPONSE']._serialized_start=401
+  _globals['_REGISTERRTSTESTSRESPONSE']._serialized_end=449
+  _globals['_TESTSYNCSERVICE']._serialized_start=567
+  _globals['_TESTSYNCSERVICE']._serialized_end=821
 # @@protoc_insertion_point(module_scope)

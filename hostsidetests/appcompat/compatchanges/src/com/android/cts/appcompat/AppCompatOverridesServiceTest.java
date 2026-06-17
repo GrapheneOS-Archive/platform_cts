@@ -75,7 +75,6 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
 
     @Override
     protected final void tearDown() throws Exception {
-        super.tearDown();
         runCommand("am compat reset-all " + OVERRIDE_PKG);
         uninstallPackage(TEST_PKG, true);
         uninstallPackage(OVERRIDE_PKG, false);
@@ -83,6 +82,7 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
         deleteFlagValue(OVERRIDE_PKG);
         restoreFlagValue(FLAG_OWNED_CHANGE_IDS, initialOwnedChangeIdsValue);
         restoreFlagValue(FLAG_REMOVE_OVERRIDES, initialRemoveOverridesValue);
+        super.tearDown();
     }
 
     public void testPackageOverrideFlagPackageInstalledAfterFlagAdded() throws Exception {

@@ -586,7 +586,6 @@ public class AccessibilityNodeInfoTest {
                 "android.view.accessibility.AccessibilityNodeInfo#getExpandedState",
                 "android.view.accessibility.AccessibilityNodeInfo#setExpandedState"
             })
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_EXPANSION_STATE_API)
     public void testExpandedState_setUsingApi() {
         final AccessibilityNodeInfo info = new AccessibilityNodeInfo();
 
@@ -609,7 +608,6 @@ public class AccessibilityNodeInfoTest {
                 "android.view.accessibility.AccessibilityNodeInfo#getExpandedState",
                 "android.view.accessibility.AccessibilityNodeInfo#setExpandedState"
             })
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_EXPANSION_STATE_API)
     public void testExpandedState_setInvalidExpectException() {
         final AccessibilityNodeInfo info = new AccessibilityNodeInfo();
         assertThrows(
@@ -897,9 +895,7 @@ public class AccessibilityNodeInfoTest {
         info.setAccessibilityDataSensitive(true);
 
         // 1 Integer property
-        if (Flags.a11yExpansionStateApi()) {
-            info.setExpandedState(AccessibilityNodeInfo.EXPANDED_STATE_FULL);
-        }
+        info.setExpandedState(AccessibilityNodeInfo.EXPANDED_STATE_FULL);
 
         // 1 Boolean property
         info.setFieldRequired(true);
@@ -1264,12 +1260,10 @@ public class AccessibilityNodeInfoTest {
                 receivedInfo.isAccessibilityDataSensitive());
 
         // 1 Integer Property
-        if (Flags.a11yExpansionStateApi()) {
-            assertEquals(
-                    "Expanded state has incorrect value",
-                    expectedInfo.getExpandedState(),
-                    receivedInfo.getExpandedState());
-        }
+        assertEquals(
+                "Expanded state has incorrect value",
+                expectedInfo.getExpandedState(),
+                receivedInfo.getExpandedState());
 
         // 1 Boolean Property
         assertSame(
@@ -1396,12 +1390,10 @@ public class AccessibilityNodeInfoTest {
                 info.isAccessibilityDataSensitive());
 
         // 1 Integer Property
-        if (Flags.a11yExpansionStateApi()) {
-            assertEquals(
-                    "expandedState not properly reset",
-                    info.getExpandedState(),
-                    AccessibilityNodeInfo.EXPANDED_STATE_UNDEFINED);
-        }
+        assertEquals(
+                "expandedState not properly reset",
+                info.getExpandedState(),
+                AccessibilityNodeInfo.EXPANDED_STATE_UNDEFINED);
 
         // 1 Boolean Property
         assertFalse("isFieldRequired not properly reset", info.isFieldRequired());

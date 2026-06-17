@@ -16,7 +16,7 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.media.midi.MidiDevice;
@@ -93,7 +93,7 @@ public class MidiJavaTestActivity extends MidiTestActivityBase {
 
     @Override
     public final String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, SECTION_MIDI_JAVA);
+        return setTestNameSuffix(getDisplayMode(), SECTION_MIDI_JAVA);
     }
 
     /**

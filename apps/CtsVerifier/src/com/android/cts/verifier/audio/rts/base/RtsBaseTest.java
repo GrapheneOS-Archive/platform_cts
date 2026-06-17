@@ -243,8 +243,7 @@ public abstract class RtsBaseTest {
 
     protected void createReportLog(String sectionName) {
         String reportSectionName =
-                TestListAdapter.setTestNameSuffix(
-                        TestListActivity.sCurrentDisplayMode, sectionName);
+                TestListAdapter.setTestNameSuffix(TestListActivity.getDisplayMode(), sectionName);
         mReportLog =
                 new CtsVerifierReportLog(
                         PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME, reportSectionName);

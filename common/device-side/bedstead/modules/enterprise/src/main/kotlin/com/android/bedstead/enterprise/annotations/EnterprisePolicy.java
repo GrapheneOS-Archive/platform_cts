@@ -178,7 +178,6 @@ public @interface EnterprisePolicy {
      */
     int APPLIED_BY_DPM_ROLE_HOLDER = 1 << 20 | (DO_NOT_APPLY_TO_CANNOT_SET_POLICY_TESTS);
 
-
     /**
      * A policy which applies even when the user is not in the foreground.
      *
@@ -206,6 +205,20 @@ public @interface EnterprisePolicy {
 
     /** A policy that has not yet been migrated to allow for DPM Role holder access. */
     int CANNOT_BE_APPLIED_BY_ROLE_HOLDER = 1 << 26;
+
+    int APPLIED_BY_FLAGS =
+            APPLIED_BY_SYSTEM_DEVICE_OWNER
+                    | APPLIED_BY_SINGLE_DEVICE_OWNER
+                    | APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE
+                    | APPLIED_BY_AFFILIATED_PROFILE_OWNER_PROFILE
+                    | APPLIED_BY_PROFILE_OWNER_ON_USER0
+                    | APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER
+                    | APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER
+                    | APPLIED_BY_FINANCED_DEVICE_OWNER
+                    | APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
+                    | APPLIED_BY_PARENT_INSTANCE_OF_NON_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
+                    | APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
+                    | APPLIED_BY_DPM_ROLE_HOLDER;
 
     /** Flags indicating DPC states which can set the policy. */
     int[] dpc() default {};

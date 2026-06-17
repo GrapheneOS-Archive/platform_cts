@@ -3,3 +3,4 @@ per-file SecurityPolicyDeviceInfo.java = victorhsieh@google.com,otjdavies@google
 per-file StorageIoInterfaceDeviceInfo.java = file:platform/frameworks/base:/tests/BouncyBall/OWNERS
 # Project ABLE owners
 per-file ActivityManagerConstantsDeviceInfo.java = file:platform/frameworks/base:/tests/BouncyBall/OWNERS
+per-file NativeDeviceInfo.java = file:platform/system/memory/libmeminfo:/OWNERS

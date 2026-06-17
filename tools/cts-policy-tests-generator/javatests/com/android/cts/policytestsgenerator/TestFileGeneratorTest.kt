@@ -112,7 +112,7 @@ class TestFileGeneratorTest : TestFileGeneratorTestBase() {
 
                     override val invalidValueTestCases by lazy {
                         listOf(
-                            InvalidValueTestCase(PackageIdentifier("")), // Package name is empty
+                            InvalidValueTestCase(PackageIdentifier(""), expectedError="Package name is empty"),
                         ) }
 
                     override fun getDeviceState() = deviceState

@@ -16,7 +16,7 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.content.Context;
@@ -753,7 +753,7 @@ public class AudioLoopbackLatencyActivity extends AudioTestBaseActivity {
 
     @Override
     public String getTestId() {
-        return setTestNameSuffix(sCurrentDisplayMode, getClass().getName());
+        return setTestNameSuffix(getDisplayMode(), getClass().getName());
     }
 
     private int getBestRoute() {

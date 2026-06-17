@@ -51,9 +51,17 @@ public class TestListActivity extends AbstractTestListActivity implements View.O
     private static final int CTS_VERIFIER_BACKGROUND_LOCATION_PERMISSION_REQUEST = 2;
 
     private static final String TAG = TestListActivity.class.getSimpleName();
-    // Records the current display mode.
-    // Default is unfolded mode, and it will be changed when clicking the switch button.
-    public static volatile String sCurrentDisplayMode = DisplayMode.UNFOLDED.toString();
+    private static volatile String sCurrentDisplayMode = DisplayMode.UNFOLDED.toString();
+
+    /** Gets the current display mode. */
+    public static String getDisplayMode() {
+        return sCurrentDisplayMode;
+    }
+
+    /** Sets the current display mode. */
+    public static void setDisplayMode(String mode) {
+        sCurrentDisplayMode = mode;
+    }
 
     // Whether the verifier-system plan is enabled.
     private static boolean sIsSystemEnabled = false;

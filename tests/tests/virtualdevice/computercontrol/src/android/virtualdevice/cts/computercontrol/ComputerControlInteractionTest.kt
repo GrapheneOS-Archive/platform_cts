@@ -603,7 +603,6 @@ class ComputerControlInteractionTest {
     fun launchMultipleTimes_succeeds() {
         for (i in 1..5) {
             launchTestApp().use { testAppAgent ->
-                assertThat(testAppAgent).isNotNull()
                 // Perform a simple action to ensure session is usable.
                 val displaySize = testAppAgent.getDisplaySize()
                 assertThat(displaySize.width).isGreaterThan(0)

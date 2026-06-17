@@ -16,6 +16,9 @@
 
 package com.android.cts.verifier.audio;
 
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
+import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
+
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.media.midi.MidiDeviceInfo;
@@ -27,17 +30,14 @@ import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
-import android.app.AlertDialog;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 import com.android.compatibility.common.util.CddTest;
+import com.android.compatibility.common.util.ResultType;
+import com.android.compatibility.common.util.ResultUnit;
 import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.midilib.JavaMidiTestModule;
 import com.android.cts.verifier.audio.midilib.MidiTestModule;
-import com.android.compatibility.common.util.ResultType;
-import com.android.compatibility.common.util.ResultUnit;
 
 import java.util.Collection;
 import java.util.concurrent.Executor;
@@ -81,7 +81,8 @@ public class UsbMidiAudioActivity extends USBAudioPeripheralPlayerActivity {
     private static final String KEY_USB_MIDI_LOOPBACK_OUTPUT = "usb_midi_loopback_output";
     private static final String KEY_HAS_AUDIO_FINISHED_PLAYING = "has_audio_finished_playing";
     private static final String KEY_USB_AUDIO_OUTPUT_PERIPHERAL = "usb_audio_playback_peripheral";
-    private static final String KEY_USB_AUDIO_OUTPUT_PERIPHERAL_PROFILE = "usb_audio_playback_peripheral_profile";
+    private static final String KEY_USB_AUDIO_OUTPUT_PERIPHERAL_PROFILE =
+            "usb_audio_playback_peripheral_profile";
 
     public UsbMidiAudioActivity() {
         super(false); // Mandated peripheral is not required
@@ -208,7 +209,7 @@ public class UsbMidiAudioActivity extends USBAudioPeripheralPlayerActivity {
 
     @Override
     public final String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, SECTION_USB_MIDI_AUDIO);
+        return setTestNameSuffix(getDisplayMode(), SECTION_USB_MIDI_AUDIO);
     }
 
     @Override

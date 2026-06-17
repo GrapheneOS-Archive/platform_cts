@@ -16,7 +16,7 @@
 
 package com.android.cts.verifier;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.removeTestNameSuffix;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
@@ -122,7 +122,7 @@ public class TestResult {
 
     public static void addResultData(Intent intent, int testResult, String testName,
             String testDetails, ReportLog reportLog, TestResultHistoryCollection historyCollection) {
-        testName = setTestNameSuffix(sCurrentDisplayMode, testName);
+        testName = setTestNameSuffix(getDisplayMode(), testName);
         intent.putExtra(TEST_NAME, testName);
         intent.putExtra(TEST_RESULT, testResult);
         intent.putExtra(TEST_DETAILS, testDetails);
@@ -135,7 +135,7 @@ public class TestResult {
      * {@link TestListActivity}.
      */
     static TestResult fromActivityResult(Intent data) {
-        String name = setTestNameSuffix(sCurrentDisplayMode, data.getStringExtra(TEST_NAME));
+        String name = setTestNameSuffix(getDisplayMode(), data.getStringExtra(TEST_NAME));
         return fromActivityResultWithTestName(data, name);
     }
 

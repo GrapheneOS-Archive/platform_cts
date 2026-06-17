@@ -25,7 +25,6 @@ import com.android.cts.verifier.audio.reportlog.AudioMetricsRepository;
 import com.android.cts.verifier.audio.reportlog.AudioTestInfoManager;
 import com.android.cts.verifier.audio.reportlog.AudioTestInfoReporter;
 
-import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.AudioTestHarness;
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
 
@@ -50,9 +49,7 @@ public abstract class AudioTestBaseActivity extends PassFailButtons.Activity
 
         mTestInfoManager =
                 new AudioTestInfoManager(
-                        getTestName(),
-                        TestListActivity.sCurrentDisplayMode,
-                        AudioTestHarness.MANUAL);
+                        getTestName(), TestListActivity.getDisplayMode(), AudioTestHarness.MANUAL);
 
         getTestInfoManager().addListener(newInfo -> updateUiState());
     }
@@ -63,7 +60,7 @@ public abstract class AudioTestBaseActivity extends PassFailButtons.Activity
         // Ensure display mode remains perfectly synchronized if CtsVerifier retains instance
         setTestInfo(
                 getTestInfo().toBuilder()
-                        .setDisplayMode(TestListActivity.sCurrentDisplayMode)
+                        .setDisplayMode(TestListActivity.getDisplayMode())
                         .build());
     }
 

@@ -16,7 +16,7 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.content.BroadcastReceiver;
@@ -899,7 +899,7 @@ public class AudioDisconnectActivity
 
     @Override
     public String getTestId() {
-        return setTestNameSuffix(sCurrentDisplayMode, getClass().getName());
+        return setTestNameSuffix(getDisplayMode(), getClass().getName());
     }
 
     @Override
@@ -914,7 +914,7 @@ public class AudioDisconnectActivity
 
     @Override
     public final String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, SECTION_AUDIO_DISCONNECT_ACTIVITY);
+        return setTestNameSuffix(getDisplayMode(), SECTION_AUDIO_DISCONNECT_ACTIVITY);
     }
 
     @Override

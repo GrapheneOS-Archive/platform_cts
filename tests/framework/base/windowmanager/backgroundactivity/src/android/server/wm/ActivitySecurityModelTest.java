@@ -120,7 +120,6 @@ public class ActivitySecurityModelTest extends BackgroundActivityTestBase {
      * Started: A
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ASM_RESTRICTIONS_V2)
     public void testActivitySandwich_launchBlocked() {
         new ActivityStartVerifier()
                 .setupTaskWithForegroundActivity(APP_A_FOREGROUND_ACTIVITY)
@@ -138,33 +137,6 @@ public class ActivitySecurityModelTest extends BackgroundActivityTestBase {
                 .thenAssertTaskStack(APP_B_FOREGROUND_ACTIVITY, APP_A_FOREGROUND_ACTIVITY);
     }
 
-    /*
-     * Targets: A(curr), B(curr)
-     * Setup: A B | (bottom -- top)
-     * Launcher: A
-     * Started: A
-     */
-    @Test
-    @RequiresFlagsDisabled(Flags.FLAG_ASM_RESTRICTIONS_V2)
-    public void testActivitySandwich_launchAllowed() {
-        new ActivityStartVerifier()
-                .setupTaskWithForegroundActivity(APP_A_FOREGROUND_ACTIVITY)
-                .startFromForegroundActivity(APP_A_LAUNCH_BACKGROUND_ACTIVITIES)
-                .activity(APP_B_FOREGROUND_ACTIVITY)
-                .executeAndAssertLaunch(/*succeeds*/ true)
-                .thenAssertTaskStack(APP_B_FOREGROUND_ACTIVITY, APP_A_FOREGROUND_ACTIVITY);
-
-        // Current State: A B
-        // Test - A launches A - fails
-        new ActivityStartVerifier()
-                .startFromForegroundActivity(APP_A_LAUNCH_BACKGROUND_ACTIVITIES)
-                .activity(APP_A_FOREGROUND_ACTIVITY)
-                .executeAndAssertLaunch(/*succeeds*/ true)
-                .thenAssertTaskStack(
-                        APP_A_FOREGROUND_ACTIVITY,
-                        APP_B_FOREGROUND_ACTIVITY,
-                        APP_A_FOREGROUND_ACTIVITY);
-    }
 
     /*
      * Targets: A(curr), B(33)

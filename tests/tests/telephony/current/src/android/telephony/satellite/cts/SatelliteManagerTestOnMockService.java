@@ -1869,6 +1869,13 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
         grantSatellitePermission();
         assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
 
+        assertTrue(
+                "Failed to set datagram controller timeout duration",
+                sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(
+                        false,
+                        DatagramController.TIMEOUT_TYPE_ALIGN,
+                        TEST_SATELLITE_DEVICE_ALIGN_TIMEOUT_MILLIS));
+
         String mText = "This is a test datagram message from user";
         for (int i = 0; i < 5; i++) {
             logd("testSendSatelliteDatagram_DemoMode_success: moveToSendingState");
@@ -1985,6 +1992,10 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
                 "Failed to set datagram controller timeout duration",
                 sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(
                         true, DatagramController.TIMEOUT_TYPE_DATAGRAM_DELAY_IN_DEMO_MODE, 0));
+        assertTrue(
+                "Failed to set datagram controller timeout duration",
+                sMockSatelliteServiceManager.setDatagramControllerTimeoutDuration(
+                        true, DatagramController.TIMEOUT_TYPE_ALIGN, 0));
         revokeSatellitePermission();
     }
 

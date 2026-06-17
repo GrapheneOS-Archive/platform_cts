@@ -41,7 +41,6 @@ import android.hardware.SensorPrivacyManager;
 import android.media.cts.MediaProjectionRule;
 import android.os.Bundle;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.service.voice.AlwaysOnHotwordDetector;
@@ -200,8 +199,6 @@ public class VoiceInteractionServiceSelfTriggerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            com.android.server.voiceinteraction.flags.Flags.FLAG_ENABLE_RESTRICT_VIS_SELF_TRIGGER)
     @DisableCompatChanges({VoiceInteractionCompat.RESTRICT_VIS_SELF_TRIGGER_COMPAT_ID})
     public void testSelfTrigger_background_noRecentHotword_assistStripped() throws Exception {
         // 1. background the test app
@@ -225,8 +222,6 @@ public class VoiceInteractionServiceSelfTriggerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            com.android.server.voiceinteraction.flags.Flags.FLAG_ENABLE_RESTRICT_VIS_SELF_TRIGGER)
     @DisableCompatChanges({VoiceInteractionCompat.RESTRICT_VIS_SELF_TRIGGER_COMPAT_ID})
     public void testSelfTrigger_background_recentHotword_assistAllowed() throws Exception {
         assumeTrue(mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_MICROPHONE));
@@ -283,8 +278,6 @@ public class VoiceInteractionServiceSelfTriggerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            com.android.server.voiceinteraction.flags.Flags.FLAG_ENABLE_RESTRICT_VIS_SELF_TRIGGER)
     @DisableCompatChanges({VoiceInteractionCompat.RESTRICT_VIS_SELF_TRIGGER_COMPAT_ID})
     public void testSelfTrigger_foreground_noRecentHotword_assistAllowed() throws Exception {
         // 1. Bring test app to foreground
@@ -305,8 +298,6 @@ public class VoiceInteractionServiceSelfTriggerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            com.android.server.voiceinteraction.flags.Flags.FLAG_ENABLE_RESTRICT_VIS_SELF_TRIGGER)
     @DisableCompatChanges({VoiceInteractionCompat.RESTRICT_VIS_SELF_TRIGGER_COMPAT_ID})
     public void testSelfTrigger_background_activeMediaProjection_assistAllowed() throws Exception {
         // 1. Start MediaProjection session FIRST while the test still has foreground state

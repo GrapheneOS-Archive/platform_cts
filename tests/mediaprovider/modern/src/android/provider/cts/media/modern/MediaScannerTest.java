@@ -21,12 +21,17 @@ import static android.provider.cts.ProviderTestUtils.executeShellCommand;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeNotNull;
 
 import android.content.ContentResolver;
 import android.content.Context;
 import android.database.Cursor;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.storage.StorageManager;
+import android.os.storage.StorageVolume;
 import android.provider.MediaStore;
 import android.provider.MediaStore.MediaColumns;
 
@@ -219,6 +224,121 @@ public class MediaScannerTest {
                     MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                     MediaColumns.DATA + "=?",
                     new String[] {file.getAbsolutePath()});
+        }
+    }
+
+    @Test
+    public void testMediaScanner_simultaneousScan() throws Exception {
+        StorageVolume secondaryVolume = getSecondaryVolume();
+        assumeNotNull("Skipping test: No mounted secondary volume found", secondaryVolume);
+
+        String secondaryVolumeName = secondaryVolume.getMediaStoreVolumeName();
+        File secondaryVolumeDir = secondaryVolume.getDirectory();
+        assertNotNull("Secondary volume directory is null", secondaryVolumeDir);
+
+        int files_count = 100;
+        try {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity();
+            // Setup directories
+            File downloadDir =
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+
+            File primaryDir =
+                    new File(
+                            downloadDir,
+                            "CtsSimultaneousScanPrimary_" + System.currentTimeMillis());
+            File secondaryDir =
+                    new File(
+                            secondaryVolumeDir,
+                            "CtsSimultaneousScanSecondary_" + System.currentTimeMillis());
+
+            assertTrue("Failed to create primary directory", primaryDir.mkdirs());
+            assertTrue("Failed to create secondary directory", secondaryDir.mkdirs());
+
+            File primaryNomedia = new File(primaryDir, ".nomedia");
+            File secondaryNomedia = new File(secondaryDir, ".nomedia");
+
+            // Create .nomedia files to prevent MediaStore from scanning the directories initially.
+            assertTrue(primaryNomedia.createNewFile());
+            assertTrue(secondaryNomedia.createNewFile());
+
+            // Stage files in both directory
+            File[] primaryVolumeFiles = new File[files_count];
+            File[] secondaryVolumeFiles = new File[files_count];
+
+            for (int i = 0; i < files_count; i++) {
+                primaryVolumeFiles[i] = new File(primaryDir, "file_" + i + ".jpg");
+                secondaryVolumeFiles[i] = new File(secondaryDir, "file_" + i + ".jpg");
+
+                assertTrue(primaryVolumeFiles[i].createNewFile());
+                assertTrue(secondaryVolumeFiles[i].createNewFile());
+            }
+
+            // Verify 0 files are indexed
+            verifyFilesCountIndexed(MediaStore.VOLUME_EXTERNAL_PRIMARY, primaryDir, 0);
+            verifyFilesCountIndexed(secondaryVolumeName, secondaryDir, 0);
+
+            // Remove .nomedia to allow scanning
+            assertTrue(primaryNomedia.delete());
+            assertTrue(secondaryNomedia.delete());
+
+            // Trigger scans sequentially
+            MediaStore.scanVolume(mResolver, secondaryVolumeName);
+            MediaStore.scanVolume(mResolver, MediaStore.VOLUME_EXTERNAL_PRIMARY);
+
+            // Wait for idle to be absolutely sure
+            MediaStore.waitForIdle(mResolver);
+
+            // Verify all 100 files in both directories are now indexed
+            verifyFilesCountIndexed(MediaStore.VOLUME_EXTERNAL_PRIMARY, primaryDir, files_count);
+            verifyFilesCountIndexed(secondaryVolumeName, secondaryDir, files_count);
+
+            // Cleanup
+            for (int i = 0; i < files_count; i++) {
+                if (primaryVolumeFiles[i] != null) primaryVolumeFiles[i].delete();
+                if (secondaryVolumeFiles[i] != null) secondaryVolumeFiles[i].delete();
+            }
+            primaryDir.delete();
+            secondaryDir.delete();
+
+        } finally {
+            // Drop shell permissions
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .dropShellPermissionIdentity();
+        }
+    }
+
+    private StorageVolume getSecondaryVolume() {
+        StorageManager sm = mContext.getSystemService(StorageManager.class);
+        assertNotNull(sm);
+        for (StorageVolume volume : sm.getStorageVolumes()) {
+            if (!volume.isPrimary() && Environment.MEDIA_MOUNTED.equals(volume.getState())) {
+                return volume;
+            }
+        }
+        return null;
+    }
+
+    private void verifyFilesCountIndexed(String volumeName, File dir, int expectedCount) {
+        Uri queryUri = MediaStore.Images.Media.getContentUri(volumeName);
+        try (Cursor c =
+                mResolver.query(
+                        queryUri,
+                        new String[] {MediaColumns._ID},
+                        MediaColumns.BUCKET_DISPLAY_NAME + "=?",
+                        new String[] {dir.getName()},
+                        /* sortOrder= */ null)) {
+            assertNotNull(c);
+            assertEquals(
+                    "Files count mismatch in directory "
+                            + dir.getName()
+                            + " on volume "
+                            + volumeName,
+                    expectedCount,
+                    c.getCount());
         }
     }
 }

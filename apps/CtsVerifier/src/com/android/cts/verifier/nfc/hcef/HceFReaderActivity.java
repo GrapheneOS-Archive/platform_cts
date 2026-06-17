@@ -15,7 +15,7 @@
  */
 package com.android.cts.verifier.nfc.hcef;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.annotation.TargetApi;
@@ -160,9 +160,9 @@ public class HceFReaderActivity extends PassFailButtons.Activity implements Read
     @Override
     public String getTestId() {
         if (mIsTestForObserveMode) {
-            return setTestNameSuffix(sCurrentDisplayMode, OBSERVE_MODE_TEST_NAME);
+            return setTestNameSuffix(getDisplayMode(), OBSERVE_MODE_TEST_NAME);
         } else {
-            return setTestNameSuffix(sCurrentDisplayMode, TEST_NAME);
+            return setTestNameSuffix(getDisplayMode(), TEST_NAME);
         }
     }
 

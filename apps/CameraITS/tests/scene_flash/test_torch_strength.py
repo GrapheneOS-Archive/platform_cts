@@ -63,14 +63,12 @@ def _take_captures(
 
   Args:
     self: ItsBaseTest object; used for lighting control.
-    lighting_control_port: serial port pointer; used for lighting control
     out_surfaces: list; valid output surfaces for caps.
     cam: ItsSession util object.
     img_name_prefix: image name to be saved, log_path included.
     ae_mode: AE mode to be tested with.
     torch_strength: Flash strength that flash should be fired with.
       Note that 0 is for baseline capture.
-    use_gen2: True if using Gen2 lighting controller.
 
   Returns:
     caps: list of capture objects as described by cam.do_capture().

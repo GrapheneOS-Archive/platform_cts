@@ -16,7 +16,7 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
@@ -44,8 +44,8 @@ import com.android.compatibility.common.util.ResultUnit;
 import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;
-import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
 
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
 import com.google.common.collect.ImmutableList;
 
 import org.json.JSONArray;
@@ -542,7 +542,7 @@ public class AudioCommunicationLatencyActivity extends PassFailButtons.Activity 
 
     @Override
     public String getTestId() {
-        return setTestNameSuffix(sCurrentDisplayMode, getClass().getName());
+        return setTestNameSuffix(getDisplayMode(), getClass().getName());
     }
 
     @Override
@@ -557,7 +557,7 @@ public class AudioCommunicationLatencyActivity extends PassFailButtons.Activity 
 
     @Override
     public final String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, "audio_communication_latency_activity");
+        return setTestNameSuffix(getDisplayMode(), "audio_communication_latency_activity");
     }
 
     @Override

@@ -2576,16 +2576,6 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
         return bundle;
     }
 
-    private static void disableWifi() {
-        if (sWifiManager != null && sWifiManager.isWifiEnabled()) {
-            logd(LOG_TAG, "Disabling wifi");
-            sWifiManager.setWifiEnabled(false);
-            sWifiStateReceiver.setWifiExpectedState(false);
-            runWithShellPermissionIdentity(() -> sWifiManager.setWifiEnabled(false));
-            sWifiStateReceiver.waitUntilWifiStateChanged();
-        }
-    }
-
     private static MockEmergencyRegResult getEmergencyRegResult(
             @AccessNetworkConstants.RadioAccessNetworkType int accessNetwork,
             @NetworkRegistrationInfo.RegistrationState int regState,

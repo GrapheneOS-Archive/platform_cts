@@ -16,7 +16,7 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.content.Context;
@@ -59,9 +59,6 @@ import com.androidplot.xy.XYSeries;
 import com.androidplot.xy.XYStepMode;
 
 import java.util.Arrays;
-
-import org.json.JSONArray;
-import org.json.JSONException;
 
 @CddTest(requirement = "7.8.3/C-1-1,C-1-2,C-2-1")
 public class HifiUltrasoundSpeakerTestActivity extends PassFailButtons.Activity {
@@ -479,7 +476,7 @@ public class HifiUltrasoundSpeakerTestActivity extends PassFailButtons.Activity 
 
   @Override
   public String getTestId() {
-      return setTestNameSuffix(sCurrentDisplayMode, getClass().getName());
+        return setTestNameSuffix(getDisplayMode(), getClass().getName());
   }
 
   @Override
@@ -494,7 +491,7 @@ public class HifiUltrasoundSpeakerTestActivity extends PassFailButtons.Activity 
 
   @Override
   public final String getReportSectionName() {
-      return setTestNameSuffix(sCurrentDisplayMode, SECTION_HIFI_ULTRASOUND_SPEAKER_TEST);
+        return setTestNameSuffix(getDisplayMode(), SECTION_HIFI_ULTRASOUND_SPEAKER_TEST);
   }
 
   /**

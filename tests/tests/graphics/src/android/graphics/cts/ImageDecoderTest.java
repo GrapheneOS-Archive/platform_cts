@@ -95,6 +95,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
@@ -3369,5 +3374,36 @@ public class ImageDecoderTest {
             }
         }
         return false;
+    }
+
+    @Test
+    public void testMamiyaMakerNoteLoopTimeout() {
+        AssetManager assets = getResources().getAssets();
+        String filename = "dngs/test_b495712859.dng";
+
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        Future<?> future =
+                executor.submit(
+                        () -> {
+                            try {
+                                final ImageDecoder.Source src =
+                                        ImageDecoder.createSource(assets, filename);
+                                ImageDecoder.decodeBitmap(src, (decoder, info, s) -> {});
+                            } catch (IOException e) {
+                                // Acceptable behavior, we only care if it hangs
+                            }
+                        });
+
+        try {
+            // Wait for 5 seconds max. If it takes longer, it's likely hung.
+            future.get(5, TimeUnit.SECONDS);
+        } catch (TimeoutException e) {
+            future.cancel(true);
+            fail("Decode hung (infinite loop likely)");
+        } catch (Exception e) {
+            // Other exceptions are acceptable (e.g. execution exception due to invalid file)
+        } finally {
+            executor.shutdownNow();
+        }
     }
 }

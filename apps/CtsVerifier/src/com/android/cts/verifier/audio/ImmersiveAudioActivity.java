@@ -18,7 +18,7 @@ package com.android.cts.verifier.audio;
 
 import static android.content.Context.RECEIVER_EXPORTED;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.content.BroadcastReceiver;
@@ -294,7 +294,7 @@ public class ImmersiveAudioActivity extends PassFailButtons.Activity {
 
     @Override
     public final String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, "immersive_audio_latency");
+        return setTestNameSuffix(getDisplayMode(), "immersive_audio_latency");
     }
 
     @Override

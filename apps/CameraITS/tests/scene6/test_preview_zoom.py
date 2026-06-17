@@ -117,8 +117,6 @@ class PreviewZoomTest(its_base_test.ItsBaseTest):
 
       props = cam.get_camera_properties()
       props = cam.override_with_hidden_physical_camera_props(props)
-      ultrawide_camera_found = cam.has_ultrawide_camera(
-          facing=props['android.lens.facing'])
       tele_camera_found = cam.has_tele_camera(
           facing=props['android.lens.facing'])
       camera_properties_utils.skip_unless(

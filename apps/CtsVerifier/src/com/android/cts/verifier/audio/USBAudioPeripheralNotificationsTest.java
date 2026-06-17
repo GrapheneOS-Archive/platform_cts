@@ -16,7 +16,7 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.content.BroadcastReceiver;
@@ -153,7 +153,7 @@ public class USBAudioPeripheralNotificationsTest extends PassFailButtons.Activit
 
     @Override
     public final String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, SECTION_USBDEVICENOTIFICATIONS);
+        return setTestNameSuffix(getDisplayMode(), SECTION_USBDEVICENOTIFICATIONS);
     }
 
     // ReportLog Schema

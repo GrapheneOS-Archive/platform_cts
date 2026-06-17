@@ -43,7 +43,7 @@ _MIN_CENTER_THRESHOLD_PERCENT = 0.03
 _MIN_AREA = 176 * 144  # assume QCIF to be min preview size
 _KEY_FRAME_INDEX = -1  # last key frame
 _STABILIZED_SCALER_CROP_RTOL = 0.2  # 20% relative tolerance
-_IMAGE_METADATA_FOV_RTOL = 0.03 # 3% relative tolerance
+_IMAGE_METADATA_FOV_RTOL = 0.03  # 3% relative tolerance
 
 
 def _collect_data(cam, preview_size, stabilize):

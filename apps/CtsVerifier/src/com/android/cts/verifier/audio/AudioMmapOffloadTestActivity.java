@@ -16,7 +16,7 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.sCurrentDisplayMode;
+import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.media.AudioDeviceCallback;
@@ -328,7 +328,7 @@ public class AudioMmapOffloadTestActivity extends PassFailButtons.Activity {
 
     @Override
     public final String getReportSectionName() {
-        return setTestNameSuffix(sCurrentDisplayMode, SECTION_MMAP_OFFLOAD);
+        return setTestNameSuffix(getDisplayMode(), SECTION_MMAP_OFFLOAD);
     }
 
     @Override
