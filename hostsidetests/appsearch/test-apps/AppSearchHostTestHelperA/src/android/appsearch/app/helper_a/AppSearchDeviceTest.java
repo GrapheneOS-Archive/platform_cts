@@ -16,16 +16,16 @@
 
 package android.appsearch.app.helper_a;
 
-import static android.app.appsearch.testutil.AppSearchTestUtils.calculateDigest;
 import static android.app.appsearch.testutil.AppSearchTestUtils.checkIsBatchResultSuccess;
 import static android.app.appsearch.testutil.AppSearchTestUtils.doGet;
+
 import static com.google.common.truth.Truth.assertThat;
+
 import static org.testng.Assert.expectThrows;
 
 import android.Manifest;
 import android.app.UiAutomation;
 import android.app.appsearch.AppSearchBatchResult;
-import android.app.appsearch.AppSearchBlobHandle;
 import android.app.appsearch.AppSearchManager;
 import android.app.appsearch.AppSearchResult;
 import android.app.appsearch.AppSearchSchema;
@@ -36,8 +36,6 @@ import android.app.appsearch.AppSearchSessionShim;
 import android.app.appsearch.EmbeddingVector;
 import android.app.appsearch.GenericDocument;
 import android.app.appsearch.GetByDocumentIdRequest;
-import android.app.appsearch.OpenBlobForReadResponse;
-import android.app.appsearch.OpenBlobForWriteResponse;
 import android.app.appsearch.PackageIdentifier;
 import android.app.appsearch.PutDocumentsRequest;
 import android.app.appsearch.SearchResult;
@@ -47,27 +45,27 @@ import android.app.appsearch.SetSchemaRequest;
 import android.app.appsearch.testutil.AppSearchSessionShimImpl;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.ParcelFileDescriptor;
 import android.util.Log;
+
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
+
 import com.android.appsearch.flags.Flags;
-import com.google.common.collect.ImmutableSet;
+
 import com.google.common.io.BaseEncoding;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
-import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 @RunWith(AndroidJUnit4.class)
 public class AppSearchDeviceTest {
@@ -105,12 +103,7 @@ public class AppSearchDeviceTest {
                                     .setTokenizerType(StringPropertyConfig.TOKENIZER_TYPE_PLAIN)
                                     .setIndexingType(StringPropertyConfig.INDEXING_TYPE_PREFIXES)
                                     .build())
-                    .addProperty(
-                            new AppSearchSchema.BlobHandlePropertyConfig.Builder("blob")
-                                    .setCardinality(
-                                            AppSearchSchema.PropertyConfig.CARDINALITY_OPTIONAL)
-                                    .setDescription("this is a blob.")
-                                    .build())
+
                     .addProperty(
                             new EmbeddingPropertyConfig.Builder("embedding1")
                                     .setCardinality(PropertyConfig.CARDINALITY_REPEATED)
@@ -384,15 +377,7 @@ public class AppSearchDeviceTest {
             searchResults = shimResults.getNextPageAsync().get();
             assertThat(searchResults).hasSize(numDocs);
 
-            // Check blob
-            byte[] data = "hello world".getBytes(StandardCharsets.UTF_8);
-            byte[] digest = calculateDigest(data);
-            AppSearchBlobHandle handle =
-                    AppSearchBlobHandle.createWithSha256(
-                            digest, PKG_A, dbName, STRESS_TEST_NAMESPACE);
-            OpenBlobForReadResponse response =
-                    db.openBlobForReadAsync(ImmutableSet.of(handle)).get();
-            assertThat(response.getResult().getSuccesses()).hasSize(1);
+
 
             shimResults.close();
         }
@@ -419,12 +404,7 @@ public class AppSearchDeviceTest {
                     AppSearchSessionShimImpl.createSearchSessionAsync(
                                     new AppSearchManager.SearchContext.Builder(dbName).build())
                             .get();
-            byte[] data = "hello world".getBytes(StandardCharsets.UTF_8);
-            byte[] digest = calculateDigest(data);
-            AppSearchBlobHandle handle =
-                    AppSearchBlobHandle.createWithSha256(
-                            digest, PKG_A, dbName, STRESS_TEST_NAMESPACE);
-            db.removeBlobAsync(ImmutableSet.of(handle)).get();
+
             db.setSchemaAsync(new SetSchemaRequest.Builder().setForceOverride(true).build()).get();
             db.close();
         }
@@ -436,36 +416,7 @@ public class AppSearchDeviceTest {
         db.setSchemaAsync(new SetSchemaRequest.Builder().addSchemas(STRESS_TEST_SCHEMA).build())
                 .get();
 
-        // Commit a blob
-        byte[] data = "hello world".getBytes(StandardCharsets.UTF_8);
-        byte[] digest = calculateDigest(data);
-        AppSearchBlobHandle handle =
-                AppSearchBlobHandle.createWithSha256(digest, PKG_A, dbName, STRESS_TEST_NAMESPACE);
-        try (OpenBlobForWriteResponse writeResponse =
-                db.openBlobForWriteAsync(ImmutableSet.of(handle)).get()) {
-            AppSearchBatchResult<AppSearchBlobHandle, ParcelFileDescriptor> writeResult =
-                    writeResponse.getResult();
-            writeResponse.getResult();
-            for (Map.Entry<AppSearchBlobHandle, AppSearchResult<ParcelFileDescriptor>> entry :
-                    writeResult.getFailures().entrySet()) {
-                Log.e(
-                        TAG,
-                        "Failed to write blob "
-                                + entry.getKey()
-                                + ": "
-                                + entry.getValue().getErrorMessage());
-            }
-            assertThat(writeResult.isSuccess()).isTrue();
 
-            ParcelFileDescriptor writePfd = writeResult.getSuccesses().get(handle);
-            try (OutputStream outputStream =
-                    new ParcelFileDescriptor.AutoCloseOutputStream(writePfd)) {
-                outputStream.write(data);
-                outputStream.flush();
-            }
-        }
-        assertThat(db.commitBlobAsync(ImmutableSet.of(handle)).get().getResult().isSuccess())
-                .isTrue();
 
         // Put documents
         char[] bigBodyChars = new char[STRESS_TEST_MAX_NUM_BODY_LENGTH];
@@ -482,7 +433,7 @@ public class AppSearchDeviceTest {
             GenericDocument doc =
                     new GenericDocument.Builder<>(STRESS_TEST_NAMESPACE, "id" + i, "Email")
                             .setPropertyString("body", bigBody + " test")
-                            .setPropertyBlobHandle("blob", handle)
+
                             .setPropertyEmbedding(
                                     "embedding1",
                                     new EmbeddingVector(
