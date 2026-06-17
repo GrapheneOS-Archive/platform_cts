@@ -55,6 +55,9 @@ class AssociationInfoBuilderTest : CoreTestBase() {
             if (Flags.supportAiAgent()) {
                 setRemoteAiAgentSupported(true)
             }
+            if (Flags.trustPairing()) {
+                setTrustTypes(intArrayOf(1, 2))
+            }
         }.build()
 
         assertEquals(actual = newAssociationInfo.deviceProfile, expected = DEVICE_PROFILE_WATCH)
@@ -69,6 +72,9 @@ class AssociationInfoBuilderTest : CoreTestBase() {
         assertTrue(newAssociationInfo.isSelfManaged)
         if (Flags.supportAiAgent()) {
             assertTrue(newAssociationInfo.isRemoteAiAgentSupported)
+        }
+        if (Flags.trustPairing()) {
+            assertTrue(newAssociationInfo.trustTypes!!.contentEquals(intArrayOf(1, 2)))
         }
     }
 
