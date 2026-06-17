@@ -46,7 +46,6 @@ import android.view.Surface;
 import android.view.SurfaceHolder;
 
 import com.android.ex.camera2.blocking.BlockingSessionCallback;
-import com.android.internal.camera.flags.Flags;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -503,13 +502,10 @@ public class SurfaceViewPreviewTest extends Camera2SurfaceViewTestCase {
         assertEquals(surfaceViewOutput.getConfiguredSize(), maxPreviewSize);
         assertEquals(surfaceTextureOutput.getConfiguredSize(), maxPreviewSize);
 
-        if (Flags.outputConfigurationGetUsage()) {
-            assertEquals(
-                    surfaceViewOutput.getUsage(),
-                    (HardwareBuffer.USAGE_COMPOSER_OVERLAY
-                            | HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE));
-            assertEquals(surfaceTextureOutput.getUsage(), HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE);
-        }
+        assertEquals(
+                surfaceViewOutput.getUsage(),
+                (HardwareBuffer.USAGE_COMPOSER_OVERLAY | HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE));
+        assertEquals(surfaceTextureOutput.getUsage(), HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE);
 
         List<OutputConfiguration> outputSurfaces = new ArrayList<>();
         outputSurfaces.add(surfaceViewOutput);

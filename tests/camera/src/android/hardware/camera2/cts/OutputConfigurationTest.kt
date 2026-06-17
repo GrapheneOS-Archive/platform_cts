@@ -220,14 +220,12 @@ class OutputConfigurationTest {
             format,
             configuredFormat,
         )
-        if (Flags.outputConfigurationGetUsage()) {
-            val usage = config.usage
-            Assert.assertEquals(
-                "Format $format, OutputConfiguration usage ${expectedUsage.toHexString()}, " +
-                    "but getUsage returns ${usage.toHexString()}",
-                expectedUsage,
-                usage,
-            )
-        }
+        val usage = config.usage
+        Assert.assertEquals(
+            "Format $format, OutputConfiguration usage ${expectedUsage.toHexString()}, " +
+                "but getUsage returns ${usage.toHexString()}",
+            expectedUsage,
+            usage,
+        )
     }
 }
