@@ -157,6 +157,12 @@ public class TestAppController extends Service {
             }
         }
 
+        @Override
+        public void killProcess() {
+            Log.w(TAG, "killProcess()");
+            android.os.Process.killProcess(android.os.Process.myPid());
+        }
+
         private void updateComponentState(boolean enabled, Collection<ComponentName>... components)
                 throws RemoteException {
             Log.w(TAG, "updateComponentState()");

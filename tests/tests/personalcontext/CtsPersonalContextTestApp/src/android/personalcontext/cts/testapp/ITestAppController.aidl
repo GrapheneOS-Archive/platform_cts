@@ -32,4 +32,5 @@ interface ITestAppController {
     List<ComponentName> getRenderers();
 
     void flush();
+    void killProcess();
 }

@@ -51,6 +51,8 @@ public final class WorkflowTestRule implements TestRule {
     private final Map<ComponentName, ComponentManager> mComponents = new LinkedHashMap<>();
 
     private ITestAppController mServiceController;
+    private ServiceConnection mConnection;
+    private boolean mExpectingDisconnect = false;
     private String mTestName;
 
     public String getTestName() {
@@ -175,8 +177,7 @@ public final class WorkflowTestRule implements TestRule {
 
         final CountDownLatch connectedLatch = new CountDownLatch(1);
 
-        context.bindService(
-                new Intent().setComponent(serviceComponent),
+        mConnection =
                 new ServiceConnection() {
                     @Override
                     public void onServiceConnected(ComponentName name, IBinder binder) {
@@ -216,10 +217,13 @@ public final class WorkflowTestRule implements TestRule {
 
                     @Override
                     public void onServiceDisconnected(ComponentName name) {
-                        throw new RuntimeException("Service disconnected unexpectedly");
+                        if (!mExpectingDisconnect) {
+                            throw new RuntimeException("Service disconnected unexpectedly");
+                        }
                     }
-                },
-                Context.BIND_AUTO_CREATE);
+                };
+        context.bindService(
+                new Intent().setComponent(serviceComponent), mConnection, Context.BIND_AUTO_CREATE);
 
         // Wait until the service is all configured and ready.
         if (!connectedLatch.await(5000, TimeUnit.MILLISECONDS)) {
@@ -230,9 +234,21 @@ public final class WorkflowTestRule implements TestRule {
     private void teardown() throws RemoteException {
         if (mServiceController != null) {
             mServiceController.disableAllComponents();
+            try {
+                mExpectingDisconnect = true;
+                mServiceController.killProcess();
+            } catch (RemoteException e) {
+                // Expected because the process dies.
+            }
+        }
+        if (mConnection != null) {
+            final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+            context.unbindService(mConnection);
+            mConnection = null;
         }
 
         mComponents.clear();
+        mExpectingDisconnect = false;
     }
 
     @Override
