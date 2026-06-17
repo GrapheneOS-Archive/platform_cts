@@ -340,6 +340,9 @@ public final class DeviceConfigApiTests {
             return;
         }
 
+        Map<String, Map<String, String>> baseOverrides =
+                DeviceConfig.getUnderlyingValuesForOverriddenFlags();
+
         DeviceConfig.setProperty(NAMESPACE3, KEY3, VALUE4, false);
         DeviceConfig.setProperty(NAMESPACE4, KEY4, VALUE3, false);
         DeviceConfig.setLocalOverride(NAMESPACE3, KEY3, VALUE3);
@@ -352,7 +355,10 @@ public final class DeviceConfigApiTests {
         expectedInnerMap.put(KEY4, VALUE3);
         expectedOverrides.put(NAMESPACE4, expectedInnerMap);
 
-        assertEquals(expectedOverrides, DeviceConfig.getUnderlyingValuesForOverriddenFlags());
+        Map<String, Map<String, String>> allExpectedOverrides = new HashMap<>(baseOverrides);
+        allExpectedOverrides.putAll(expectedOverrides);
+
+        assertEquals(allExpectedOverrides, DeviceConfig.getUnderlyingValuesForOverriddenFlags());
     }
 
     /**
