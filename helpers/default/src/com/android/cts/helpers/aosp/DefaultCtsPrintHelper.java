@@ -139,12 +139,17 @@ public class DefaultCtsPrintHelper implements ICtsPrintHelper {
     @Override
     public boolean canSubmitJob() {
         UiObject2 button = mDevice.findObject(By.res("com.android.printspooler:id/print_button"));
-        boolean enabled = button != null && button.isEnabled();
+        // Is the button enabled?
+        if (button == null || !button.isEnabled()) {
+            return false;
+        }
+        // Does the printer need to be set up? Note that we could use the `printerNeedsSetup()`
+        // method, but that would require finding the button a second time.
         boolean needsSetup = false;
         if (android.print.flags.Flags.enableSetupActivity()) {
             needsSetup = button.getText().matches(SETUP_REGEX);
         }
-        return enabled && !needsSetup;
+        return !needsSetup;
     }
 
     @Override
