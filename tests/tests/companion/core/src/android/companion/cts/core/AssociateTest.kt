@@ -27,6 +27,7 @@ import android.companion.Flags
 import android.companion.cts.common.CUSTOM_ID_A
 import android.companion.cts.common.CUSTOM_ID_B
 import android.companion.cts.common.CUSTOM_ID_INVALID
+import android.companion.cts.common.CompanionActivity
 import android.companion.cts.common.MAC_ADDRESS_A
 import android.companion.cts.common.MAC_ADDRESS_B
 import android.companion.cts.common.RecordingCallback
@@ -63,9 +64,17 @@ class AssociateTest : CoreTestBase() {
     @get:Rule
     val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
+    override fun tearDown() {
+        CompanionActivity.safeFinish()
+        CompanionActivity.waitUntilGone()
+        super.tearDown()
+    }
+
     @Test
     fun test_associate() {
         assumeFalse(FeatureUtil.isWatch())
+
+        CompanionActivity.launchAndWait(context)
 
         val request: AssociationRequest = AssociationRequest.Builder()
             .build()
@@ -78,6 +87,24 @@ class AssociateTest : CoreTestBase() {
         // onAssociationPending() method.
         assertEquals(1, callback.invocations.size)
         assertIs<OnAssociationPending>(callback.invocations.first())
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ASSOCIATION_FOREGROUND_VERIFICATION)
+    fun test_associate_background_fails() {
+        assumeFalse(FeatureUtil.isWatch())
+
+        // Ensure activity is finished
+        CompanionActivity.safeFinish()
+        CompanionActivity.waitUntilGone()
+
+        val request: AssociationRequest = AssociationRequest.Builder()
+            .build()
+        val callback = RecordingCallback()
+
+        assertFailsWith(SecurityException::class) {
+            cdm.associate(request, SIMPLE_EXECUTOR, callback)
+        }
     }
 
     @Test
