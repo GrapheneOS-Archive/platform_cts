@@ -17,6 +17,8 @@
     package="android.app.appinteraction.cts"
     android:targetSandboxVersion="2">
 
+    <uses-permission android:name="android.permission.EXECUTE_APP_FUNCTIONS" />
+
     <application>
         <uses-library android:name="android.test.runner"/>
     </application>
