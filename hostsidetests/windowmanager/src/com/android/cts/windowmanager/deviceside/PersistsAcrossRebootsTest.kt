@@ -18,6 +18,8 @@
 package com.android.cts.windowmanager.deviceside
 
 import com.android.compatibility.common.util.ApiTest
+import com.android.ddmlib.Log
+import com.android.tradefed.result.TestDescription
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner
 import com.android.tradefed.testtype.junit4.BaseHostJUnit4Test
 import org.junit.Assert.assertTrue
@@ -48,15 +50,40 @@ class PersistsAcrossRebootsTest : BaseHostJUnit4Test() {
     )
     fun testPersistsAcrossReboots() {
         assertTrue(runDeviceTests(TEST_PKG, TEST_CLASS, TEST_METHOD_PREBOOT))
+        val preBootTaskId = getTestActivityTaskId()
+
         device.frameworkReboot()
+
+        val postBootTaskId = getTestActivityTaskId()
+        if (preBootTaskId != null && postBootTaskId != preBootTaskId) {
+            Log.i(TAG, "Task did not persist reboot, skipping Activity persistence check")
+            return
+        }
+
         assertTrue(runDeviceTests(TEST_PKG, TEST_CLASS, TEST_METHOD_POSTBOOT))
     }
 
+    private fun getTestActivityTaskId(): Int? {
+        assertTrue(runDeviceTests(TEST_PKG, TASK_CHECK_TEST_CLASS, TASK_CHECK_TEST_METHOD))
+        val testRunResult = getLastDeviceRunResults()
+        val metrics = testRunResult.testResults[TASK_CHECK_TEST_DESCRIPTION]?.metrics ?: return null
+        val taskId = metrics[TASK_ID_KEY]?.toIntOrNull()
+        return if (taskId != INVALID_TASK_ID) taskId else null
+    }
+
     companion object {
+        private const val TAG = "PersistsAcrossRebootsTest"
         private const val APP_PKG = "com.android.cts.windowmanager.deviceside"
         private const val TEST_PKG = "$APP_PKG.test"
         private const val TEST_CLASS = "$APP_PKG.PersistAcrossRebootsActivityTest"
         private const val TEST_METHOD_PREBOOT = "testShowDefaultValue_preReboot"
         private const val TEST_METHOD_POSTBOOT = "testShowPersistedValue_postReboot"
+
+        private const val TASK_CHECK_TEST_CLASS = "$APP_PKG.RebootsActivityTaskCheckTest"
+        private const val TASK_CHECK_TEST_METHOD = "checkActivityTask"
+        private val TASK_CHECK_TEST_DESCRIPTION =
+            TestDescription(TASK_CHECK_TEST_CLASS, TASK_CHECK_TEST_METHOD)
+        private const val TASK_ID_KEY = "task_id_key"
+        private const val INVALID_TASK_ID = -1
     }
 }
