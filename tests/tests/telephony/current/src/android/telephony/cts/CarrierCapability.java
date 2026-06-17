@@ -186,6 +186,7 @@ public class CarrierCapability {
     // List of carrier-id that does not support loop back messages
     public static final List<Integer> UNSUPPORT_LOOP_BACK_MESSAGES =
             Arrays.asList(
-                    1           // "T-Mobile - US"
-            );
+                    1, // "T-Mobile - US"
+                    1839 // "Verizon Wireless"
+                    );
 }
