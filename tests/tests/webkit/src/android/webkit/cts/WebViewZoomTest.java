@@ -24,7 +24,6 @@ import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.junit.Assert.*;
 
 import android.net.http.SslError;
-import android.platform.test.annotations.AppModeFull;
 import android.webkit.SslErrorHandler;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -51,7 +50,6 @@ import java.util.concurrent.LinkedBlockingQueue;
 /**
  *  Test WebView zooming behaviour
  */
-@AppModeFull
 @MediumTest
 @RunWith(AndroidJUnit4.class)
 public class WebViewZoomTest extends SharedWebViewTest{
