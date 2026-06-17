@@ -448,10 +448,9 @@ public class CallLogTest extends InstrumentationTestCase {
     }
 
     public void testInsertPreferredDisplayNameValue() {
-        if (!Flags.supportDisplayNameCallLog()) {
+        if (!isVersionSupportedFor(Build.VERSION_CODES.CINNAMON_BUN)) {
             return;
         }
-
         final String[] preferredDisplayNameSelection =
                 new String[] {Calls.NUMBER, Calls.TYPE, Calls.PREFERRED_DISPLAY_NAME};
         try {
