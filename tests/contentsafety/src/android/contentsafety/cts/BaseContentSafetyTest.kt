@@ -17,6 +17,7 @@
 package android.contentsafety.cts
 
 import android.Manifest.permission.GET_ROLE_HOLDERS
+import android.Manifest.permission.INTERACT_ACROSS_USERS_FULL
 import android.Manifest.permission.MANAGE_ROLE_HOLDERS
 import android.Manifest.permission.OBSERVE_ROLE_HOLDERS
 import android.app.admin.DevicePolicyManager
@@ -28,6 +29,7 @@ import android.app.role.RoleManager
 import android.app.role.RoleManager.ROLE_CONTENT_SAFETY
 import android.content.Context
 import android.service.contentsafety.ContentSafetyAppService
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bedstead.enterprise.dpc
 import com.android.bedstead.enterprise.dpmRoleHolder
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
@@ -125,11 +127,14 @@ open class BaseContentSafetyTest {
                     assertThat(hasExpectedRoleHolders()).isTrue()
                 } finally {
                     roleManager.removeOnRoleHoldersChangedListenerAsUser(listener, targetUser)
+                    listenerLatch.countDown()
+                    InstrumentationRegistry.getInstrumentation().waitForIdleSync()
                 }
             },
             MANAGE_ROLE_HOLDERS,
             OBSERVE_ROLE_HOLDERS,
             GET_ROLE_HOLDERS,
+            INTERACT_ACROSS_USERS_FULL,
         )
     }
 
