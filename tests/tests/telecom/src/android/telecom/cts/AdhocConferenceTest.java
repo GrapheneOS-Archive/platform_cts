@@ -173,6 +173,7 @@ public class AdhocConferenceTest extends BaseTelecomTestWithMockServices {
         Call call = mInCallCallbacks.getService().getLastConferenceCall();
         call.answer(VideoProfile.STATE_AUDIO_ONLY);
         MockConference conference = (MockConference) resultPair.first;
+        assertTrue(conference.acquireLock(WAIT_FOR_STATE_CHANGE_TIMEOUT_MS, TimeUnit.MILLISECONDS));
         conference.setConnectionCapabilities(conference.getConnectionCapabilities()
                 | Connection.CAPABILITY_ADD_PARTICIPANT);
 
