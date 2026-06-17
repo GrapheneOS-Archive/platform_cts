@@ -141,6 +141,8 @@ public class TestUtils {
     public static final String QUERY_MIN_ROW_ID = "android.scopedstorage.cts.query_min_row_id";
     public static final String QUERY_OWNER_PACKAGE_NAMES =
             "android.scopedstorage.cts.query_owner_package_names";
+    public static final String QUERY_REPEATED_OWNER_PACKAGE_NAME_BYPASS =
+            "android.scopedstorage.cts.query_repeated_owner_package_name_bypass";
     public static final String QUERY_WITH_ARGS = "android.scopedstorage.cts.query_with_args";
     public static final String OPEN_FILE_FOR_READ_QUERY =
             "android.scopedstorage.cts.openfile_read";
@@ -421,6 +423,16 @@ public class TestUtils {
         }
 
         return getFromTestApp(testApp, uri, actionName, bundle).getBundle(actionName);
+    }
+
+    /**
+     * Makes the given {@code testApp} query with repeated owner_package_name columns to check if
+     * it's correctly redacted.
+     */
+    public static boolean queryRepeatedOwnerPackageNameBypassAs(TestApp testApp, Uri uri)
+            throws Exception {
+        final String actionName = QUERY_REPEATED_OWNER_PACKAGE_NAME_BYPASS;
+        return getFromTestApp(testApp, uri, actionName).getBoolean(actionName, false);
     }
 
     /**
