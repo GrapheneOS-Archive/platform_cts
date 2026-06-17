@@ -40,13 +40,16 @@ import android.database.ContentObserver;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteException;
 import android.net.Uri;
+import android.os.Bundle;
 import android.os.Build;
 import android.os.Handler;
+import android.os.Parcel;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.platform.test.annotations.AsbSecurityTest;
 import android.provider.Telephony.Sms;
 import android.provider.Telephony.Sms.Intents;
+import android.provider.VoicemailContract;
 import android.telecom.PhoneAccount;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
@@ -513,6 +516,47 @@ public class VisualVoicemailServiceTest {
     @Test
     public void testGetVisualVoicemailPackageName_isSelf() {
         assertEquals(PACKAGE, mTelephonyManager.getVisualVoicemailPackageName());
+    }
+
+    @Test
+    @AsbSecurityTest(cveBugId = 517377653)
+    public void testVvmSmsReceiver_ignoresExplicitBroadcastWithInvalidAction() throws Exception {
+        // Construct a fake VisualVoicemailSms object using Parcel (bypassing the hidden Builder)
+        Parcel parcel = Parcel.obtain();
+        try {
+            parcel.writeParcelable(mPhoneAccountHandle, 0); // PhoneAccountHandle
+            parcel.writeString("//CTSVVM"); // Prefix
+            Bundle bundle = new Bundle();
+            bundle.putString("srv", "1");
+            parcel.writeBundle(bundle); // Fields
+            parcel.writeString("dummy message body"); // MessageBody
+            parcel.setDataPosition(0);
+
+            VisualVoicemailSms sms = VisualVoicemailSms.CREATOR.createFromParcel(parcel);
+
+            // Prepare the mock service to listen for SMS (should NOT be called)
+            CompletableFuture<VisualVoicemailSms> future = new CompletableFuture<>();
+            MockVisualVoicemailService.setSmsFuture(future);
+
+            // Send explicit broadcast to VvmSmsReceiver with NULL action (the exploit attempt)
+            Intent intent = new Intent();
+            intent.setClassName("com.android.phone", "com.android.phone.vvm.VvmSmsReceiver");
+            intent.setAction(null); // Bypass system protected broadcast check
+            intent.putExtra(VoicemailContract.EXTRA_VOICEMAIL_SMS, sms);
+            intent.putExtra(VoicemailContract.EXTRA_TARGET_PACKAGE, mContext.getPackageName());
+
+            mContext.sendBroadcast(intent);
+
+            // Assert that the broadcast was ignored and NOT forwarded to our service
+            try {
+                future.get(EVENT_NOT_RECEIVED_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+                fail("VisualVoicemailService received broadcast sent with invalid action");
+            } catch (TimeoutException e) {
+                // Expected: The broadcast should be ignored by the receiver and timeout
+            }
+        } finally {
+            parcel.recycle();
+        }
     }
 
     private VisualVoicemailSms getSmsFromText(String clientPrefix, String text) {
