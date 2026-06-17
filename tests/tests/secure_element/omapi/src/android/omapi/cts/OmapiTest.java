@@ -751,6 +751,7 @@ public class OmapiTest {
     @Test
     @ApiTest(apis = "android.se.omapi.SEService#getVersion")
     public void testGetOmapiVersion() {
+        assumeTrue(supportOMAPIReaders());
         try {
             waitForConnection();
             assertTrue("Unexpected OMAPI version", seService.getVersion().equals(OMAPI_VERSION));
