@@ -43,6 +43,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Parcelable
+import android.os.ParcelFileDescriptor
+import android.companion.AssociationInfo
 import android.os.Process
 import android.text.format.DateFormat
 import android.util.Log
@@ -194,6 +196,33 @@ class CompanionDeviceTestAppActivity : Activity() {
 
         findViewById<Button>(R.id.beginPermissionsSyncButton).setOnClickListener {
             startPermSync()
+        }
+
+        findViewById<Button>(R.id.requestTrustPairingButton).setOnClickListener {
+            cdm.myAssociations.firstNotNullOfOrNull { associationInfo ->
+                val associationId = associationInfo.id
+                toast("requestDeviceTrustPairing $associationId")
+                cdm.requestDeviceTrustPairing(associationId, null, intArrayOf(CompanionDeviceManager.TRUST_TYPE_SCREEN_AUTOMATION, CompanionDeviceManager.TRUST_TYPE_PROACTIVE_ASSISTANCE), mainExecutor, object : CompanionDeviceManager.TrustPairingCallback() {
+                    override fun onTrustPairingPending(intentSender: IntentSender) {
+                        toast("Launching trust pairing dialog")
+                        startIntentSender(intentSender, null, 0, 0, 0)
+                    }
+                    override fun onTrustPairingCanceledFromRemote(association: AssociationInfo, cancelIntentSender: IntentSender) {
+                        toast("Trust pairing canceled from remote")
+                        try {
+                            startIntentSender(cancelIntentSender, null, 0, 0, 0)
+                        } catch (e: Exception) {
+                            toast("Failed to launch trust pairing cancel: ${e.message}")
+                        }
+                    }
+                    override fun onDeviceTrusted(association: AssociationInfo) {
+                        toast("Device trusted!")
+                    }
+                    override fun onFailure(errorCode: Int) {
+                        toast("Trust pairing failed: $errorCode")
+                    }
+                })
+            }
         }
     }
 

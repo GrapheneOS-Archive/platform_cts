@@ -134,6 +134,24 @@ sealed class CompanionService<T : CompanionService<T>>(
         receivedActionRequests.offer(associationInfo.id to request.action)
     }
 
+    val receivedTrustPairingPending: Queue<Int> = ConcurrentLinkedQueue()
+    val receivedDeviceTrusted: Queue<Int> = ConcurrentLinkedQueue()
+
+    override fun onTrustPairingResponsePending(
+        associationInfo: AssociationInfo,
+        intentSender: android.content.IntentSender
+    ) {
+        super.onTrustPairingResponsePending(associationInfo, intentSender)
+        Log.i(TAG, "$this.onTrustPairingResponsePending() associationId=${associationInfo.id}")
+        receivedTrustPairingPending.offer(associationInfo.id)
+    }
+
+    override fun onDeviceTrusted(associationInfo: AssociationInfo) {
+        super.onDeviceTrusted(associationInfo)
+        Log.i(TAG, "$this.onDeviceTrusted() associationId=${associationInfo.id}")
+        receivedDeviceTrusted.offer(associationInfo.id)
+    }
+
     // For now, we need to "post" a Runnable that sets isBound to false to the Main Thread's
     // Handler, because this may be called between invocations of
     // CompanionDeviceService.Stub.onDeviceAppeared() and the "real"
@@ -314,6 +332,38 @@ sealed class InstanceHolder<T : CompanionService<T>> {
                         "Received: ${instance?.receivedActionRequests?.peek()}"
             )
         }
+    }
+
+    fun waitToTrustPairingResponsePending(
+        expectedAssociationId: Int,
+        timeout: Duration = 1.seconds
+    ) {
+        val found = waitFor(timeout) {
+            instance?.receivedTrustPairingPending?.contains(expectedAssociationId) == true
+        }
+
+        if (!found) {
+            throw AssertionError(
+                "onTrustPairingResponsePending with id=$expectedAssociationId has not been received."
+            )
+        }
+        instance?.receivedTrustPairingPending?.remove(expectedAssociationId)
+    }
+
+    fun waitToDeviceTrusted(
+        expectedAssociationId: Int,
+        timeout: Duration = 1.seconds
+    ) {
+        val found = waitFor(timeout) {
+            instance?.receivedDeviceTrusted?.contains(expectedAssociationId) == true
+        }
+
+        if (!found) {
+            throw AssertionError(
+                "onDeviceTrusted with id=$expectedAssociationId has not been received."
+            )
+        }
+        instance?.receivedDeviceTrusted?.remove(expectedAssociationId)
     }
 }
 

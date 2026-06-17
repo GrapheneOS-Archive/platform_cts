@@ -208,5 +208,11 @@
             android:layout_height="wrap_content"
             android:text="Start Perm Sync" />
 
+        <Button
+            android:id="@+id/requestTrustPairingButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Request trust pairing" />
+
     </LinearLayout>
 </ScrollView>
