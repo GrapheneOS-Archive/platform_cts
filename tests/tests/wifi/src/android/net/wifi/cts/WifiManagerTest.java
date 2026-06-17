@@ -4466,7 +4466,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
      * again.
      */
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
-    @RequiresFlagsEnabled(Flags.FLAG_RESTRICT_AUTOJOIN_CALLBACK_API)
     @Test
     public void testStartAndStopRestrictingAutoJoinToSubscriptionId() throws Exception {
         final int fakeSubscriptionId = 5;
