@@ -18,6 +18,7 @@ package android.os.cts.companiondevicetestapp
 
 import android.companion.CompanionDeviceService
 import android.companion.DevicePresenceEvent
+import android.content.Intent
 
 class DevicePresenceListener : CompanionDeviceService() {
 
@@ -36,5 +37,34 @@ class DevicePresenceListener : CompanionDeviceService() {
             toast("onDeviceEvent: association id: ${event.associationId} event: ${event.event}")
         }
         super.onDevicePresenceEvent(event)
+    }
+
+    override fun onTrustPairingResponsePending(
+        associationInfo: android.companion.AssociationInfo,
+        intentSender: android.content.IntentSender
+    ) {
+        toast("onTrustPairingResponsePending association id: ${associationInfo.id}")
+        try {
+            startIntentSender(intentSender, null, 0, 0, 0)
+        } catch (e: Exception) {
+            toast("Failed to launch trust pairing response: ${e.message}")
+        }
+    }
+
+    override fun onTrustPairingCanceledFromRemote(
+        associationInfo: android.companion.AssociationInfo,
+        cancelIntentSender: android.content.IntentSender
+    ) {
+        toast("onTrustPairingCanceledFromRemote association id: ${associationInfo.id}")
+        try {
+            startIntentSender(cancelIntentSender, null, 0, 0, 0)
+        } catch (e: Exception) {
+            toast("Failed to launch trust pairing cancel: ${e.message}")
+        }
+    }
+
+    override fun onDeviceTrusted(associationInfo: android.companion.AssociationInfo) {
+        toast("onDeviceTrusted association id: ${associationInfo.id}")
+        super.onDeviceTrusted(associationInfo)
     }
 }
