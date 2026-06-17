@@ -17,7 +17,6 @@
 package android.server.wm.pip;
 
 import static android.app.Flags.FLAG_ENABLE_PIP_UI_STATE_CALLBACK_ON_ENTERING;
-import static android.app.Flags.FLAG_ENABLE_TV_IMPLICIT_ENTER_PIP_RESTRICTION;
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_HOME;
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_STANDARD;
 import static android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM;
@@ -252,7 +251,6 @@ public class PinnedStackTests extends ActivityManagerTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_TV_IMPLICIT_ENTER_PIP_RESTRICTION)
     public void testTvIsNotInPictureInPictureModeInOnPause() throws Exception {
         assumeTrue(isTv());
 
@@ -271,7 +269,6 @@ public class PinnedStackTests extends ActivityManagerTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_TV_IMPLICIT_ENTER_PIP_RESTRICTION)
     public void testTvAutoEnterPipIsNotInPictureInPictureModeInOnPause() throws Exception {
         assumeTrue(isTv());
 
@@ -455,7 +452,6 @@ public class PinnedStackTests extends ActivityManagerTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_TV_IMPLICIT_ENTER_PIP_RESTRICTION)
     public void testTvDoesNotEnterPipOnBackPressed() {
         assumeTrue(isTv());
 
@@ -480,7 +476,6 @@ public class PinnedStackTests extends ActivityManagerTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_TV_IMPLICIT_ENTER_PIP_RESTRICTION)
     public void testTvDoesNotEnterPipOnBackPressedWithAutoPipEnabled() {
         assumeTrue(isTv());
 
@@ -814,7 +809,6 @@ public class PinnedStackTests extends ActivityManagerTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_TV_IMPLICIT_ENTER_PIP_RESTRICTION)
     public void testTvAutoEnterPictureInPictureRestricted() {
         assumeTrue(isTv());
 
@@ -1205,7 +1199,6 @@ public class PinnedStackTests extends ActivityManagerTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_TV_IMPLICIT_ENTER_PIP_RESTRICTION)
     public void testTvNoAutoEnterPipFromTaskWithMultipleActivities() {
         assumeTrue(isTv());
 
@@ -1784,7 +1777,6 @@ public class PinnedStackTests extends ActivityManagerTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_TV_IMPLICIT_ENTER_PIP_RESTRICTION)
     public void testTvNoAutoPipOnLaunchingActivityWithNoAnimation() {
         assumeTrue(isTv());
 
