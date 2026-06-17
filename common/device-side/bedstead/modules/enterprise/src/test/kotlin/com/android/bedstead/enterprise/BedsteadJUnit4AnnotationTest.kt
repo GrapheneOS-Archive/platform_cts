@@ -98,80 +98,6 @@ class BedsteadJUnit4AnnotationTest {
     }
 
     @Test
-    fun canSetPolicyTest_policyUnion_returnsUnionParameterizedAnnotations() {
-        val parameterizedAnnotations =
-            annotationGenerator.getParameterizedAnnotations(
-                arrayOf(
-                    canSetPolicyTest(
-                        policyUnion =
-                            arrayOf(
-                                AppliedByDeviceOwnerOrProfileOwnerAppliesToOwnUserPolicy::class
-                                    .java,
-                                AppliedByDeviceOwnerAppliesToOwnUserPolicy::class.java,
-                            )
-                    )
-                ),
-                classAnnotations = listOf(),
-            )
-
-        assertThat(parameterizedAnnotations)
-            .containsExactly(
-                includeRunOnSystemDeviceOwnerUser(),
-                includeRunOnSingleDeviceOwnerUser(),
-                includeRunOnAffiliatedProfileOwnerAdditionalUser(),
-                includeRunOnProfileOwnerPrimaryUser(),
-                includeRunOnProfileOwnerProfileWithNoDeviceOwner(),
-            )
-    }
-
-    @Test
-    fun canSetPolicyTest_policyIntersection_returnsIntersectParameterizedAnnotations() {
-        val parameterizedAnnotations =
-            annotationGenerator.getParameterizedAnnotations(
-                arrayOf(
-                    canSetPolicyTest(
-                        policyIntersection =
-                            arrayOf(
-                                AppliedByDeviceOwnerOrProfileOwnerAppliesToOwnUserPolicy::class
-                                    .java,
-                                AppliedByAffiliatedProfileOwnerProfileOrSystemDeviceOwnerOrAffiliatedProfileOwnerUserAppliesToParentPolicy::class
-                                    .java,
-                                AppliedByDeviceOwnerAppliesToOwnUserPolicy::class.java,
-                            )
-                    )
-                ),
-                classAnnotations = listOf(),
-            )
-
-        assertThat(parameterizedAnnotations).containsExactly(includeRunOnSystemDeviceOwnerUser())
-    }
-
-    @Test
-    fun canSetPolicyTest_policyIntersection_singlePolicy_returnsIntersectParameterizedAnnotations() {
-        val parameterizedAnnotations =
-            annotationGenerator.getParameterizedAnnotations(
-                arrayOf(
-                    canSetPolicyTest(
-                        policyIntersection =
-                            arrayOf(
-                                AppliedByDeviceOwnerOrProfileOwnerAppliesToOwnUserPolicy::class.java
-                            )
-                    )
-                ),
-                classAnnotations = listOf(),
-            )
-
-        assertThat(parameterizedAnnotations)
-            .containsExactly(
-                includeRunOnSystemDeviceOwnerUser(),
-                includeRunOnSingleDeviceOwnerUser(),
-                includeRunOnAffiliatedProfileOwnerAdditionalUser(),
-                includeRunOnProfileOwnerPrimaryUser(),
-                includeRunOnProfileOwnerProfileWithNoDeviceOwner(),
-            )
-    }
-
-    @Test
     fun canSetPolicyTest_missingUsesEnterprisePoliciesAnnotationOnParentClass_throws() {
         val error =
             assertThrows(IllegalStateException::class.java) {
@@ -265,25 +191,6 @@ class BedsteadJUnit4AnnotationTest {
     }
 
     @Test
-    fun canSetPolicyTest_policyIntersection_noIntersectPolicy_returnsIncludeNone() {
-        val parameterizedAnnotations =
-            annotationGenerator.getParameterizedAnnotations(
-                arrayOf(
-                    canSetPolicyTest(
-                        policyIntersection =
-                            arrayOf(
-                                AppliedByDeviceOwnerAppliesToOwnUserPolicy::class.java,
-                                AppliedByAffiliatedProfileOwnerAppliesToParentPolicy::class.java,
-                            )
-                    )
-                ),
-                classAnnotations = listOf(),
-            )
-
-        assertThat(parameterizedAnnotations).containsExactly(includeNone())
-    }
-
-    @Test
     fun canSetPolicyTest_noPolicy_throws() {
         assertThrows(IllegalStateException::class.java) {
             annotationGenerator.getParameterizedAnnotations(
@@ -311,8 +218,8 @@ class BedsteadJUnit4AnnotationTest {
             annotationGenerator.getParameterizedAnnotations(
                 arrayOf(
                     canSetPolicyTest(
-                        policyIntersection = policyIntersectPolicies,
-                        policyUnion = policyUnionPolicies,
+                        policy = policyUnionPolicies,
+                        scope = POLICY_SCOPE_DEVICE,
                     )
                 ),
                 classAnnotations = listOf(),

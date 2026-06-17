@@ -46,6 +46,7 @@ import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSin
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSystemDeviceOwnerUser;
 import com.android.bedstead.enterprise.policies.Backup;
 import com.android.bedstead.enterprise.policies.BackupAppliesToParent;
+import com.android.bedstead.enterprise.policies.BackupWithSecurityLogging;
 import com.android.bedstead.enterprise.policies.SecurityLoggingDelegation;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
@@ -203,8 +204,7 @@ public final class BackupTest {
     }
 
     /** Positive test for SecurityLog#TAG_BACKUP_SERVICE_TOGGLED */
-    @CanSetPolicyTest(policyIntersection = {Backup.class,
-            SecurityLoggingDelegation.class})
+    @CanSetPolicyTest(policy = BackupWithSecurityLogging.class)
     @ApiTest(apis = {"android.app.admin.SecurityLog#TAG_BACKUP_SERVICE_TOGGLED"})
     @Postsubmit(reason = "new test")
     public void setBackupServiceEnabled_SecurityLogEventsEmitted(
