@@ -89,6 +89,8 @@
         <option name="push" value="CtsMultiuserCPInitial.apk->/data/local/tmp/cts/security/CtsMultiuserContentProviderInitial.apk" />
         <option name="push" value="CtsMultiuserCPOther.apk->/data/local/tmp/cts/security/CtsMultiuserContentProviderOther.apk" />
         <option name="push" value="LargeInputMethodTestApp.apk->/data/local/tmp/cts/security/LargeInputMethodTestApp.apk" />
+        <option name="push" value="ManifestMetadataWithinLimitTestApp.apk->/data/local/tmp/cts/security/ManifestMetadataWithinLimitTestApp.apk" />
+        <option name="push" value="ManifestMetadataOverLimitTestApp.apk->/data/local/tmp/cts/security/ManifestMetadataOverLimitTestApp.apk" />
         <option name="push" value="ManifestProcessTagWithinLimitTestApp.apk->/data/local/tmp/cts/security/ManifestProcessTagWithinLimitTestApp.apk" />
         <option name="push" value="ManifestProcessTagOverLimitTestApp.apk->/data/local/tmp/cts/security/ManifestProcessTagOverLimitTestApp.apk" />
     </target_preparer>
