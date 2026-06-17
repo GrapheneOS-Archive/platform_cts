@@ -16,11 +16,19 @@
 
 package com.android.bedstead.testapp;
 
+import static android.app.admin.policy.DateTime.AUTO_TIME;
+
+import android.app.admin.DevicePolicyManager;
+import android.app.admin.PolicyIdentifier;
+import android.app.admin.ResolvedDeviceWidePolicyCallback;
 import android.content.Context;
+import android.content.Intent;
 import android.content.IntentFilter;
 import android.security.KeyChain;
 import android.security.KeyChainException;
 import android.util.Log;
+
+import com.android.eventlib.events.CustomEvent;
 
 import com.google.android.enterprise.connectedapps.annotations.CrossUser;
 
@@ -36,9 +44,7 @@ import java.security.SignatureException;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Class used to issue overall control over a remote test app.
- */
+/** Class used to issue overall control over a remote test app. */
 public final class TestAppController {
     private static final String TAG = "TestAppController";
 
@@ -65,15 +71,50 @@ public final class TestAppController {
         context.registerReceiver(broadcastReceiver, intentFilter, flags);
     }
 
-    /**
-     * Unregister a previously registered broadcast receiver.
-     */
+    /** Unregister a previously registered broadcast receiver. */
     @CrossUser
     public void unregisterReceiver(Context context, long receiverId) {
         BaseTestAppBroadcastReceiver receiver = sBroadcastReceivers.remove(receiverId);
         if (receiver != null) {
             context.unregisterReceiver(receiver);
         }
+    }
+
+    /** Subscribe to policy changes. */
+    @CrossUser
+    public void subscribeToAutoTimePolicy(Context context) {
+        DevicePolicyManager dpm = context.getSystemService(DevicePolicyManager.class);
+        PolicyIdentifier<Integer> policyIdentifier = AUTO_TIME;
+
+        dpm.addResolvedDeviceWidePolicyCallback(
+                /* policyIdentifier= */ policyIdentifier,
+                /* executor= */ context.getMainExecutor(),
+                /* callback= */ new ResolvedDeviceWidePolicyCallback<Integer>() {
+                    @Override
+                    public void onValueChanged(
+                            PolicyIdentifier<Integer> id,
+                            Integer /* newValue= */ newValue,
+                            Integer /* oldValue= */ oldValue) {
+                        boolean isInitial = java.util.Objects.equals(newValue, oldValue);
+                        String tag = isInitial ? "PolicyInitial" : "PolicyUpdated";
+
+                        CustomEvent.logger(context).setTag(tag).setData(newValue).log();
+
+                        Intent intent = new Intent("com.android.bedstead.testapp.POLICY_CHANGED");
+                        intent.putExtra("newValue", newValue);
+                        intent.putExtra("isInitial", isInitial);
+                        context.sendBroadcast(intent);
+                    }
+                });
+    }
+
+    /** Set policy. */
+    @CrossUser
+    public void setAutoTimePolicy(Context context, int scope, int value) {
+        DevicePolicyManager dpm = context.getSystemService(DevicePolicyManager.class);
+        PolicyIdentifier<Integer> policyIdentifier = AUTO_TIME;
+
+        dpm.setPolicy(policyIdentifier, scope, value);
     }
 
     /**
