@@ -171,6 +171,11 @@ class DeviceControllerPermissionsGeneratedTest {
             "VERIFY_APPS",
         )
         assertPermissionIsGranted(packageName, MANAGE_DEVICE_POLICY_WIFI, "WIFI_NETWORK_SELECTION")
+        assertPermissionIsGranted(
+            packageName,
+            MANAGE_DEVICE_POLICY_WIFI,
+            "WIFI_TETHERING_MINIMUM_SECURITY_LEVEL",
+        )
     }
 
     private fun assertPermissionIsGranted(
