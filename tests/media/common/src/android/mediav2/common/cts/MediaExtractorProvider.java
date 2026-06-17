@@ -20,7 +20,7 @@ import android.media.MediaCodec;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
 
-import androidx.media3.exoplayer.MediaExtractorCompat;
+import androidx.media3.inspector.MediaExtractorCompat;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
