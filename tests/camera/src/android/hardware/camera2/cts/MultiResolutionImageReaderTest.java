@@ -236,7 +236,6 @@ public class MultiResolutionImageReaderTest extends Camera2AndroidTestCase {
                                                 /*usage*/HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_MULTI_RESOLUTION_CONCURRENT_READERS)
     @Test
     public void testMultiResolutionImageReaderPrivateUsageWithBuilder() throws Exception {
         testMultiResolutionImageReaderForFormat(
@@ -329,14 +328,12 @@ public class MultiResolutionImageReaderTest extends Camera2AndroidTestCase {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_MULTI_RESOLUTION_CONCURRENT_READERS)
     @Test
     public void testMultiResolutionImageReaderConcurrentReaders() throws Exception {
         testMultiResolutionImageReaderConcurrentReadersInternal(
                 /*useReadoutTimestamp*/ false, OutputConfiguration.TIMESTAMP_BASE_DEFAULT);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_MULTI_RESOLUTION_CONCURRENT_READERS)
     @Test
     public void testMultiResolutionImageReaderConcurrentReadersWithSensorTimestamp()
             throws Exception {
@@ -344,7 +341,6 @@ public class MultiResolutionImageReaderTest extends Camera2AndroidTestCase {
                 /*useReadoutTimestamp*/ false, OutputConfiguration.TIMESTAMP_BASE_SENSOR);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_MULTI_RESOLUTION_CONCURRENT_READERS)
     @Test
     public void testMultiResolutionImageReaderConcurrentReadersWithReadoutTimestamp()
             throws Exception {
@@ -352,7 +348,6 @@ public class MultiResolutionImageReaderTest extends Camera2AndroidTestCase {
                 /*useReadoutTimestamp*/ true, OutputConfiguration.TIMESTAMP_BASE_DEFAULT);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_MULTI_RESOLUTION_CONCURRENT_READERS)
     @Test
     public void testMultiResolutionImageReaderConcurrentReadersWithReadoutMonotonicTimestamp()
             throws Exception {
@@ -619,7 +614,6 @@ public class MultiResolutionImageReaderTest extends Camera2AndroidTestCase {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_MULTI_RESOLUTION_CONCURRENT_READERS)
     @Test
     public void testMultiResolutionImageReaderConcurrencyWithBufferQueueLimit() throws Exception {
         for (String id : getCameraIdsUnderTest()) {
@@ -903,7 +897,7 @@ public class MultiResolutionImageReaderTest extends Camera2AndroidTestCase {
             if (usage == 0) {
                 mMultiResolutionImageReader = new MultiResolutionImageReader(
                         multiResolutionStreams, format, MAX_NUM_IMAGES);
-            } else if (Flags.multiResolutionConcurrentReaders() && useBuilder) {
+            } else if (useBuilder) {
                 mMultiResolutionImageReader =
                         new MultiResolutionImageReader.Builder(
                                 multiResolutionStreams, format, MAX_NUM_IMAGES)

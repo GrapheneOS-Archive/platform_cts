@@ -386,8 +386,7 @@ public final class CameraDeviceInfo extends DeviceInfo {
             int[] fmts = map.getOutputFormats();
             if (fmts != null) {
                 for (int fi = 0; fi < Array.getLength(fmts); fi++) {
-                    if (Flags.multiResolutionConcurrentReaders()
-                            && map.isConcurrentReadersSupported(fmts[fi])) {
+                    if (map.isConcurrentReadersSupported(fmts[fi])) {
                         concurrentFormats.add(fmts[fi]);
                     }
                     Collection<MultiResolutionStreamInfo> streamInfo = map.getOutputInfo(fmts[fi]);
