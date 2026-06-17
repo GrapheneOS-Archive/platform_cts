@@ -40,6 +40,7 @@ ARDUINO_ANGLE_MAX = 180.0  # degrees
 ARDUINO_ANGLES_SENSOR_FUSION = (0, 90)  # degrees
 ARDUINO_ANGLES_STABILIZATION = (10, 25)  # degrees
 ARDUINO_BAUDRATE = 9600
+ARDUINO_BOOT_DELAY_SEC = 2.0
 ARDUINO_CMD_LENGTH = 3
 ARDUINO_CMD_TIME = 2.0 * ARDUINO_CMD_LENGTH / ARDUINO_BAUDRATE  # round trip
 ARDUINO_MOVE_TIME_SENSOR_FUSION = 2  # seconds
@@ -249,6 +250,9 @@ def arduino_loopback_cmd(port, cmd):
 def establish_serial_comm(port):
   """Establish connection with serial port."""
   logging.debug('Establishing communication with %s', port.name)
+  logging.debug('Waiting 2 seconds for Arduino boot sequence...')
+  time.sleep(ARDUINO_BOOT_DELAY_SEC)
+  port.reset_input_buffer()
   trys = 1
   hex_test = convert_to_hex(ARDUINO_TEST_CMD)
   logging.debug(' test tx: %s %s %s', hex_test[0], hex_test[1], hex_test[2])
