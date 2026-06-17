@@ -108,7 +108,7 @@ class TrustPairingTest : CoreTestBase() {
         val callback = RecordingTrustPairingCallback()
 
         withShellPermissionIdentity(USE_COMPANION_TRANSPORTS, MANAGE_COMPANION_DEVICES) {
-            cdm.requestDeviceTrustPairing(associationId, null, intArrayOf(), context.mainExecutor, callback)
+            cdm.requestDeviceTrustPairing(associationId, null, intArrayOf(CompanionDeviceManager.TRUST_TYPE_SCREEN_AUTOMATION), context.mainExecutor, callback)
         }
 
         // 1. Verify initiator sends out MESSAGE_ONEWAY_TRUST_PAIRING with INIT flag (0x01)
@@ -134,6 +134,9 @@ class TrustPairingTest : CoreTestBase() {
         // 6. Verify association becomes trusted and callback.onDeviceTrusted is fired
         assertTrue(waitFor { cdm.myAssociations[0].isTrusted })
         assertNotNull(callback.trustedAssociation)
+        assertNotNull(cdm.myAssociations[0].trustTypes)
+        assertEquals(1, cdm.myAssociations[0].trustTypes!!.size)
+        assertEquals(CompanionDeviceManager.TRUST_TYPE_SCREEN_AUTOMATION, cdm.myAssociations[0].trustTypes!![0])
     }
 
     @Test
@@ -145,7 +148,7 @@ class TrustPairingTest : CoreTestBase() {
         cdm.attachSystemDataTransport(associationId, input, output)
 
         // 1. Simulate remote initiator sending MESSAGE_ONEWAY_TRUST_PAIRING with INIT flag (0x01)
-        val remoteInit = CdmMessage(MESSAGE_ONEWAY_TRUST_PAIRING, 1, byteArrayOf(0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+        val remoteInit = CdmMessage(MESSAGE_ONEWAY_TRUST_PAIRING, 1, byteArrayOf(0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0))
         input.feedMessage(remoteInit)
 
         // 2. Verify responder companion app receives onTrustPairingResponsePending
@@ -166,6 +169,9 @@ class TrustPairingTest : CoreTestBase() {
         // 6. Verify association becomes trusted and app receives onDeviceTrusted
         assertTrue(waitFor { cdm.myAssociations[0].isTrusted })
         PrimaryCompanionService.waitToDeviceTrusted(expectedAssociationId = associationId)
+        assertNotNull(cdm.myAssociations[0].trustTypes)
+        assertEquals(1, cdm.myAssociations[0].trustTypes!!.size)
+        assertEquals(CompanionDeviceManager.TRUST_TYPE_SCREEN_AUTOMATION, cdm.myAssociations[0].trustTypes!![0])
     }
 }
 
