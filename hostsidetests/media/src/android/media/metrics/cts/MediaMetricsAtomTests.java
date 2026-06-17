@@ -19,7 +19,6 @@ package android.media.metrics.cts;
 import static android.media.cts.MediaMetricsTestConstants.LOG_SESSION_ID_KEY;
 import static android.media.metrics.Flags.FLAG_ENABLE_EXTENDED_BUNDLE_METRICS;
 import static android.os.statsd.media.MediaEditingExtensionAtoms.MEDIA_EDITING_ENDED_REPORTED_FIELD_NUMBER;
-import static com.android.media.editing.flags.Flags.FLAG_ADD_UID_TO_MEDIA_METRICS_EDITING;
 import static com.android.media.playback.flags.Flags.FLAG_ADD_UID_TO_MEDIA_METRICS_PLAYBACK;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -688,7 +687,6 @@ public class MediaMetricsAtomTests extends BaseHostJUnit4Test {
         assertThat(atom.getErrorCode().toString()).isEqualTo("ERROR_CODE_NONE");
     }
 
-    @RequiresFlagsEnabled(FLAG_ADD_UID_TO_MEDIA_METRICS_EDITING)
     @Test
     public void testEditingEndedEventWithRequesterUid_default() throws Exception {
         ConfigUtils.uploadConfigForPushedAtom(
