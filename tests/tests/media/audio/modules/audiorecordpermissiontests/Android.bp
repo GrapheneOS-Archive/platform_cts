@@ -29,6 +29,7 @@ android_test {
         "audiopermissiontests_shared",
         "com.android.media.audio-aconfig-java",
         "compatibility-device-util-axt",
+        "cts-media-common",
         "mediatestutils",
         "sts-device-util",
     ],
