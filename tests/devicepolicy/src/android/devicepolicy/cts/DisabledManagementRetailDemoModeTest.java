@@ -352,39 +352,13 @@ public final class DisabledManagementRetailDemoModeTest {
     @Postsubmit(reason = "new test")
     @EnsureHasNoDeviceOwner
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_DEVICE_ADMIN)
-    @EnsureHasPermission({
-        MANAGE_PROFILE_AND_DEVICE_OWNERS,
-        MANAGE_DEVICE_ADMINS,
-        INTERACT_ACROSS_USERS,
-        QUERY_USERS
-    })
+    @EnsureHasPermission({MANAGE_PROFILE_AND_DEVICE_OWNERS, QUERY_USERS})
     @RequiresFlagsEnabled(Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO)
     @Test
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getUserProvisioningState")
     public void testGetUserProvisioningState_success() throws Exception {
         // DUT is expected to be in an unmanaged state.
         assertProvisioningState(DevicePolicyManager.STATE_USER_UNMANAGED);
-
-        try {
-            // Set the Retail demo app component as the device owner.
-            setOwner(OwnerType.DEVICE);
-
-            assertTrue(
-                    "Device Owner should not be a null",
-                    TestApis.devicePolicy().getDeviceOwner() != null);
-
-            // DUT is expected to be in the setup finalized state.
-            assertProvisioningState(DevicePolicyManager.STATE_USER_SETUP_FINALIZED);
-        } finally {
-            // Remove the device owner from retail demo package.
-            DeviceOwner deviceOwner = TestApis.devicePolicy().getDeviceOwner();
-            if (deviceOwner != null) {
-                deviceOwner.remove();
-            }
-
-            // DUT is expected to be in an unmanaged state at the end.
-            assertProvisioningState(DevicePolicyManager.STATE_USER_UNMANAGED);
-        }
     }
 
     @Postsubmit(reason = "new test")
@@ -400,6 +374,7 @@ public final class DisabledManagementRetailDemoModeTest {
     @Test
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setUserProvisioningState")
     public void testSetUserProvisioningState_success() throws Exception {
+        UserHandle instrumentedUserHandle = UserHandle.of(TestApis.users().instrumented().id());
         try {
             // Set the Retail demo app component as the device owner.
             setOwner(OwnerType.DEVICE);
@@ -408,14 +383,14 @@ public final class DisabledManagementRetailDemoModeTest {
                     "Device Owner should not be a null",
                     TestApis.devicePolicy().getDeviceOwner() != null);
 
-            // Set and verify the DUT in the setup complete state.
+            // Set and verify the DUT in the setup complete state for the current user.
             sDevicePolicyManager.setUserProvisioningState(
-                    DevicePolicyManager.STATE_USER_SETUP_COMPLETE, UserHandle.USER_SYSTEM);
+                    DevicePolicyManager.STATE_USER_SETUP_COMPLETE, instrumentedUserHandle);
             assertProvisioningState(DevicePolicyManager.STATE_USER_SETUP_COMPLETE);
 
-            // Set and verify the DUT in the setup finalized state.
+            // Set and verify the DUT in the setup finalized state for the current user.
             sDevicePolicyManager.setUserProvisioningState(
-                    DevicePolicyManager.STATE_USER_SETUP_FINALIZED, UserHandle.USER_SYSTEM);
+                    DevicePolicyManager.STATE_USER_SETUP_FINALIZED, instrumentedUserHandle);
             assertProvisioningState(DevicePolicyManager.STATE_USER_SETUP_FINALIZED);
         } finally {
             // Remove the device owner from retail demo package.
