@@ -38,7 +38,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-@SuppressLint("MissingCheckFlagsRule") // TODO: b/463342925 - remove once fixed
 @RunWith(JUnitParamsRunner::class)
 class VirtualMouseTest : VirtualDeviceTestCase() {
     @get:Rule
