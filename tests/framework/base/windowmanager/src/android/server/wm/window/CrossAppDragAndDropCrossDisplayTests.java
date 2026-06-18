@@ -18,6 +18,9 @@ package android.server.wm.window;
 
 import static android.provider.Settings.Secure.INCLUDE_DEFAULT_DISPLAY_IN_TOPOLOGY;
 import static android.server.wm.WindowManagerState.STATE_RESUMED;
+import static android.server.wm.dndsourceapp.Components.DRAG_SOURCE;
+import static android.server.wm.dndsourceapp.Components.DRAG_SOURCE_DROP_TARGET;
+import static android.server.wm.dndtargetapp.Components.DROP_TARGET;
 import static android.view.Display.DEFAULT_DISPLAY;
 import static android.view.Surface.ROTATION_0;
 
@@ -39,6 +42,7 @@ import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.ClassRule;
 import org.junit.Rule;
+import org.junit.Test;
 
 import platform.test.desktop.DesktopModeTestUtil;
 import platform.test.desktop.DesktopMouseTestRule;
@@ -171,5 +175,24 @@ public class CrossAppDragAndDropCrossDisplayTests extends CrossAppDragAndDropTes
                     mMouseTestRule.move(to);
                     mMouseTestRule.stopDrag();
                 });
+    }
+
+    @Test
+    public void testFileUriLocal() throws Exception {
+        assertNoGlobalDragEvents(DRAG_SOURCE, FILE_LOCAL, DROP_TARGET, RESULT_OK);
+    }
+
+    @Test
+    public void testGlobalSameAppWithSameUids() throws Exception {
+        // Verify that dragging to another window from the same app works with
+        // FLAG_DRAG_GLOBAL_SAME_APP
+        assertDragAndDropResults(
+                DRAG_SOURCE,
+                GLOBAL_SAME_APP,
+                DRAG_SOURCE_DROP_TARGET,
+                REQUEST_NONE,
+                RESULT_OK,
+                RESULT_OK,
+                RESULT_IGNORE);
     }
 }
