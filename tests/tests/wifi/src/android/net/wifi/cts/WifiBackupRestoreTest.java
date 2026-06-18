@@ -178,9 +178,7 @@ public class WifiBackupRestoreTest extends WifiJUnit4TestBase {
             }
             return realUserCount > 1;
         });
-        sExpectedShared =
-                !(sFeatureFlags.multiUserWifiEnhancement() && WifiBuildCompat.isAtLeastC())
-                        || !sharedDevice;
+        sExpectedShared = !WifiBuildCompat.isAtLeastC() || !sharedDevice;
         sTestUid = Process.myUid();
 
         // turn on verbose logging for tests

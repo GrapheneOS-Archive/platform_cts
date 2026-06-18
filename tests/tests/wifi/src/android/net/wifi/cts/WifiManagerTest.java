@@ -8216,7 +8216,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     }
 
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(Flags.FLAG_MULTI_USER_WIFI_ENHANCEMENT)
     @ApiTest(
             apis = {
                 "android.net.wifi.WifiManager#setOpenNetworkNotifierEnabled",
@@ -8286,7 +8285,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     }
 
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(Flags.FLAG_MULTI_USER_WIFI_ENHANCEMENT)
     @ApiTest(
             apis = {
                 "android.net.wifi.WifiConfiguration#getCreatorUserId",
