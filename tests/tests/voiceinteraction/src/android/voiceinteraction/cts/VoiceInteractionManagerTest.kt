@@ -25,10 +25,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.permission.flags.Flags.FLAG_ASSIST_SETTINGS_PRIVACY_IMPROVEMENTS_ENABLED
+
 import android.platform.test.annotations.AppModeFull
-import android.platform.test.annotations.RequiresFlagsEnabled
-import android.platform.test.flag.junit.DeviceFlagsValueProvider
+
 import android.provider.Settings
 import android.voiceinteraction.cts.testcore.Helper
 import androidx.test.core.app.ApplicationProvider
@@ -53,11 +52,9 @@ import org.junit.runner.RunWith
 /** Tests for {@link android.app.voiceinteraction.VoiceInteractionManager} APIs. */
 @RunWith(AndroidJUnit4::class)
 @AppModeFull(reason = "No real use case for instant mode")
-@RequiresFlagsEnabled(FLAG_ASSIST_SETTINGS_PRIVACY_IMPROVEMENTS_ENABLED)
 class VoiceInteractionManagerTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
-    @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
     @get:Rule val assistStructureEnabledManagersKeeper =
         SettingsStateKeeperRule(context, ASSIST_STRUCTURE_ENABLED)
     @get:Rule val assistScreenshotEnabledManagersKeeper =
@@ -77,22 +74,16 @@ class VoiceInteractionManagerTest {
     private val voiceInteractionServiceManager =
         SettingsStateManager(context, Settings.Secure.VOICE_INTERACTION_SERVICE)
 
-    private lateinit var appOpsManager: AppOpsManager
-    private lateinit var roleManager: RoleManager
-
-    // VoiceInteractionManager will be null if flag disabled, move init to setup method so it only
-    // gets invoked when flag enabled
-    private lateinit var voiceInteractionManager: VoiceInteractionManager
+    private val appOpsManager = context.getSystemService(AppOpsManager::class.java)!!
+    private val roleManager = context.getSystemService(RoleManager::class.java)!!
+    private val voiceInteractionManager =
+        context.getSystemService(VoiceInteractionManager::class.java)!!
 
     private var assistantRoleHolderPackageUid by Delegates.notNull<Int>()
     private var originalRoleHolder: String? = null
 
     @Before
     fun setup() {
-        appOpsManager = context.getSystemService(AppOpsManager::class.java)!!
-        roleManager = context.getSystemService(RoleManager::class.java)!!
-        voiceInteractionManager =
-            context.getSystemService(VoiceInteractionManager::class.java)!!
         assistantRoleHolderPackageUid =
                 context.packageManager.getPackageUid(ASSISTANT_ROLE_HOLDER_PACKAGE, 0)
 
