@@ -2481,17 +2481,16 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
                 != 0) {
             highestSupportedCipherSuite = WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_256;
         }
-        if (Flags.awarePairing()) {
-            builder.setSupportedCipherSuites(highestSupportedCipherSuite);
-        }
+
+        builder.setSupportedCipherSuites(highestSupportedCipherSuite);
+
         AwarePairingConfig config = builder.build();
         assertTrue(config.isPairingCacheEnabled());
         assertTrue(config.isPairingSetupEnabled());
         assertTrue(config.isPairingVerificationEnabled());
         assertEquals(PAIRING_BOOTSTRAPPING_OPPORTUNISTIC, config.getBootstrappingMethods());
-        if (Flags.awarePairing()) {
-            assertEquals(config.getSupportedCipherSuites(), highestSupportedCipherSuite);
-        }
+
+        assertEquals(config.getSupportedCipherSuites(), highestSupportedCipherSuite);
 
         if (!ApiLevelUtil.isAfter(Build.VERSION_CODES.TIRAMISU)) {
             return;
