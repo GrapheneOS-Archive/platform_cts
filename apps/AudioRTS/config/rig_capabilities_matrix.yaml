@@ -1,0 +1,9 @@
+# Master mapping of Audio RTS Rig Names to their physical hardware capabilities.
+# These capabilities are matched against the @RequiredHardware annotations in the Java tests.
+#
+# Examples:
+# audio_rig_v1:
+#   - "USB_AUDIO"
+
+# Items will be added when the rig_v1 is finalized.
+audio_rig_v1: []
