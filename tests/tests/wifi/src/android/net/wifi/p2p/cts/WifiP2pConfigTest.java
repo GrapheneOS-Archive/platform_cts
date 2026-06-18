@@ -272,8 +272,6 @@ public class WifiP2pConfigTest extends WifiJUnit4TestBase {
                 "android.net.wifi.p2p"
                         + ".WifiP2pPairingBootstrappingConfig#getPairingBootstrappingPassword"
             })
-    @RequiresFlagsEnabled(
-            Flags.FLAG_EXTERNAL_APPROVER_SUPPORT_FOR_WFDR2_PASSWORD_BASED_BOOTSTRAPPING)
     @SdkSuppress(minSdkVersion = 37)
     @Test
     public void wifiP2pConfigGetPairingBootstrappingMethodAndPassword() {

@@ -2067,8 +2067,6 @@ public class ConcurrencyTest extends WifiJUnit4TestBase {
                         + ".ExternalApproverRequestListener#onPasswordGenerated",
                 "android.net.wifi.p2p.WifiP2pManager#setConnectionRequestResult"
             })
-    @RequiresFlagsEnabled(
-            Flags.FLAG_EXTERNAL_APPROVER_SUPPORT_FOR_WFDR2_PASSWORD_BASED_BOOTSTRAPPING)
     @SdkSuppress(minSdkVersion = 37)
     @Test
     public void testP2pExternalApproverForWfdR2DisplayPassword() {
