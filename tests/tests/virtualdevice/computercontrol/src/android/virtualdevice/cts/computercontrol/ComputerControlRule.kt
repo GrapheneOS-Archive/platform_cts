@@ -55,7 +55,12 @@ import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
 
-class ComputerControlRule(vararg extraPermissions: String) : TestRule {
+class ComputerControlRule(
+    private val setHomeRole: Boolean,
+    vararg extraPermissions: String
+) : TestRule {
+    constructor(vararg extraPermissions: String) : this(false, *extraPermissions)
+
     val context: Context = InstrumentationRegistry.getInstrumentation().context
     val extension: ComputerControlExtensions by lazy {
         ComputerControlExtensions.getInstance(context, ComputerControlExtensions.getVersion())!!
@@ -109,7 +114,7 @@ class ComputerControlRule(vararg extraPermissions: String) : TestRule {
                                 .setAsRoleHolder(RoleManager.ROLE_ASSISTANT, userToSet)
                         )
                     }
-                    if (roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                    if (setHomeRole && roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
                         roleContexts.add(
                             TestApis.packages()
                                 .instrumented()

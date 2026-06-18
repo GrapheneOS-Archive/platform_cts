@@ -47,7 +47,7 @@ import org.mockito.MockitoAnnotations
 class ComputerControlAutomatedPackageListenerTest {
 
     @get:Rule
-    val computerControlRule = ComputerControlRule()
+    val computerControlRule = ComputerControlRule(setHomeRole = true)
 
     private val context = getInstrumentation().context
     private val executor = directExecutor()
