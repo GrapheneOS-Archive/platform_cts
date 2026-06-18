@@ -16,8 +16,6 @@
 
 package com.android.cts.pcc.featuretests;
 
-import static android.app.privatecompute.flags.Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT;
-
 import static com.android.cts.pcc.common.StorageTestUtils.deleteIgnoreException;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -41,10 +39,6 @@ import android.os.storage.operations.FileOperationEnqueueResult;
 import android.os.storage.operations.FileOperationRequest;
 import android.os.storage.operations.sources.AppDataFileSource;
 import android.os.storage.operations.targets.PccTarget;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bedstead.harrier.BedsteadJUnit4;
@@ -68,15 +62,11 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 @RunWith(BedsteadJUnit4.class)
-@RequiresFlagsEnabled(FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
 public class PccDataMigrationTest {
 
     private static final String TAG = "PccDataMigrationTest";
 
     @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static final int BIND_SERVICE_TIMEOUT_SECONDS = 10;
     private static final int DISCONNECT_TIMEOUT_SECONDS = 15;
@@ -104,7 +94,6 @@ public class PccDataMigrationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testPccService_canStartFileOperationAndReceiveBroadcast() throws Exception {
         CountDownLatch resultLatch = new CountDownLatch(1);
         ResultReceiver rr =
@@ -124,7 +113,6 @@ public class PccDataMigrationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testHostStartsFileMove_PccListensForCompletion() throws Exception {
         FileManager fileManager = mContext.getSystemService(FileManager.class);
         assertNotNull("FileManager must be available", fileManager);

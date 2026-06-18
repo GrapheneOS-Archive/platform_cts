@@ -1949,7 +1949,6 @@ public class PackageManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testGetPackagesForPccUid() throws Exception {
         installPackage(HELLO_WORLD_PCC);
         try {
@@ -1968,7 +1967,6 @@ public class PackageManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testGetAppUidForPrivateComputeCoreUid() throws Exception {
         installPackage(HELLO_WORLD_PCC);
         try {

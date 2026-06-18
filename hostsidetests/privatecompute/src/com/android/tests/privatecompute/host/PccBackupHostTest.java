@@ -18,8 +18,6 @@ package com.android.tests.privatecompute.host;
 
 import static com.google.common.truth.Truth.assertThat;
 
-import android.app.privatecompute.flags.Flags;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.host.HostFlagsValueProvider;
 
@@ -54,7 +52,6 @@ public class PccBackupHostTest extends BaseHostJUnit4Test {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testMalformedAppInstallationFails() throws Exception {
         File apkFile = getTestInformation().getDependencyFile(PCC_MALFORMED_BACKUP_TEST_APK, false);
 
@@ -69,7 +66,6 @@ public class PccBackupHostTest extends BaseHostJUnit4Test {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testAppInstallationWithBackupAgentSucceeds() throws Exception {
         File apkFile = getTestInformation().getDependencyFile(PCC_BACKUP_TEST_APK, false);
 

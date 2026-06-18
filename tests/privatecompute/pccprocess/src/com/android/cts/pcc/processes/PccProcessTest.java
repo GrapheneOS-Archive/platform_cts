@@ -16,7 +16,6 @@
 
 package com.android.cts.pcc.processes;
 
-import static android.app.privatecompute.flags.Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT;
 import static android.content.pm.PackageManager.PERMISSION_DENIED;
 import static android.content.pm.PackageManager.PERMISSION_GRANTED;
 
@@ -35,9 +34,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.os.Process;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.widget.Toast;
 
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -57,7 +53,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 @RunWith(AndroidJUnit4.class)
-@RequiresFlagsEnabled(FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
 public class PccProcessTest {
 
     private static final String TEST_OP = AppOpsManager.OPSTR_RESERVED_FOR_TESTING;
@@ -68,9 +63,6 @@ public class PccProcessTest {
             "com.android.cts.pcc.PCC_ALLOWED_PERMISSION";
     private static final String CUSTOM_PCC_DENIED_PERMISSION =
             "com.android.cts.pcc.PCC_DENIED_PERMISSION";
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private Context mContext;
 

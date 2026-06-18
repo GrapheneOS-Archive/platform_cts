@@ -16,8 +16,6 @@
 
 package com.android.cts.pcc.featuretests;
 
-import static android.app.privatecompute.flags.Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT;
-
 import static com.android.cts.pcc.common.StorageTestUtils.deleteIgnoreException;
 import static com.android.cts.pcc.common.StorageTestUtils.writeFile;
 import static com.android.cts.pcc.featuretests.services.PccStorageService.COMMAND_CLEANUP;
@@ -42,10 +40,6 @@ import android.os.Bundle;
 import android.os.IBinder;
 import android.os.Process;
 import android.os.storage.StorageManager;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bedstead.harrier.BedsteadJUnit4;
@@ -68,7 +62,6 @@ import java.util.concurrent.TimeUnit;
 
 // TODO: b/498514368 - Verify StorageStats API behaviour when querying stats for different package
 @RunWith(BedsteadJUnit4.class)
-@RequiresFlagsEnabled(FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
 public class PccStorageStatsTest {
     private Context mContext;
     private StorageStatsManager mStorageStatsManager;
@@ -102,9 +95,6 @@ public class PccStorageStatsTest {
     private static int sPccUid = -1;
 
     @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     public void setup() throws Exception {
