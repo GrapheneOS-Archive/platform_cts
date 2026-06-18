@@ -3043,8 +3043,7 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
                 assertEquals(currentConfig.getMaxChannelBandwidth(),
                         testSoftApConfig.getMaxChannelBandwidth());
             }
-            if (Flags.androidVWifiApi()
-                    && SdkLevel.isAtLeastV()) {
+            if (SdkLevel.isAtLeastV()) {
                 assertTrue(Objects.equals(
                         currentConfig.getVendorData(), testSoftApConfig.getVendorData()));
             }
@@ -3416,8 +3415,7 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
                 softApConfigBuilder.setMaxChannelBandwidth(SoftApInfo.CHANNEL_WIDTH_80MHZ);
             }
 
-            if (Flags.androidVWifiApi()
-                    && SdkLevel.isAtLeastV()) {
+            if (SdkLevel.isAtLeastV()) {
                 OuiKeyedData vendorDataElement =
                         new OuiKeyedData.Builder(0x00112233, new PersistableBundle()).build();
                 softApConfigBuilder.setVendorData(Arrays.asList(vendorDataElement));
@@ -3647,8 +3645,7 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
                 assertNotEquals(callback.getCurrentSoftApInfo().getWifiStandard(),
                         ScanResult.WIFI_STANDARD_UNKNOWN);
             }
-            if (Flags.androidVWifiApi()
-                    && SdkLevel.isAtLeastV()
+            if (SdkLevel.isAtLeastV()
                     && callback.getOnSoftapInfoChangedCalledCount() > 1) {
                 assertNotNull(callback.getCurrentSoftApInfo().getVendorData());
             }
@@ -5501,7 +5498,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
      * {@link WifiManager#getPerSsidRoamingModes(Executor, Consumer)},
      * and {@link WifiManager#removePerSsidRoamingMode(WifiSsid)}.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
     @Test
@@ -5577,7 +5573,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
      * Verify the invalid and valid usages of {@code WifiManager#setPnoScanState}.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     public void testSetPnoScanState() throws Exception {
         // Test caller with no permission triggers SecurityException.
         assertThrows("No permission should trigger SecurityException", SecurityException.class,
@@ -6759,7 +6754,7 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     }
 
     private boolean qosR3Supported() {
-        return SdkLevel.isAtLeastV() && Flags.androidVWifiApi();
+        return SdkLevel.isAtLeastV();
     }
 
     /**
@@ -6920,7 +6915,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
      * {@link WifiManager#getMaxMloStrLinkCount(Executor, Consumer)}.
      */
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @Test
     public void testMloCapabilities() throws Exception {
         AtomicInteger linkCount = new AtomicInteger();
@@ -7046,7 +7040,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     }
 
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @Test
     public void testGetSupportedSimultaneousBandCombinations() {
         AtomicInteger nEntries = new AtomicInteger();
@@ -7164,7 +7157,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     }
 
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @Test
     public void testWifiLowLatencyLockListener() throws Exception {
         TestWifiLowLatencyLockListener testListener = new TestWifiLowLatencyLockListener();
@@ -7224,7 +7216,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     /**
      * Tests the builder and get methods for {@link OuiKeyedData}.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
                  codeName = "VanillaIceCream")
     @Test
@@ -7250,7 +7241,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     /**
      * Tests {@link WifiManager#isWepSupported()} does not crash.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @Test
     public void testIsWepSupported() throws Exception {
         sWifiManager.isWepSupported();
@@ -7259,7 +7249,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     /**
      * Tests {@link WifiManager#isWpaPersonalSupported()} does not crash.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @Test
     public void testIsWpaPersonalSupported() throws Exception {
         sWifiManager.isWpaPersonalSupported();
@@ -7269,7 +7258,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
      * Tests {@link WifiManager#setWepAllowed()} and
      * {@link WifiManager#queryWepAllowed()}.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @Test
     public void testSetAndQueryWepAllowed() throws Exception {
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
@@ -7337,7 +7325,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
      * Tests {@link WifiManager#enableMscs(MscsParams)}, {@link WifiManager#disableMscs()},
      * and all get/set methods in {@link MscsParams}.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
     @Test
@@ -7376,7 +7363,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     /**
      * Tests the result from {@link WifiUriParser#parseUri(String)} can be added.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @Test
     public void testZxingNetworkFromUriParserCanBeAdded() throws Exception {
         String testUriZx = "WIFI:S:testAbC;T:nopass";
@@ -7407,7 +7393,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     /*
      * Tests the builder and get methods for {@link QosCharacteristics}.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @Test
     public void testQosCharacteristicsBuilder() {
         int minServiceIntervalMicros = 2000;
@@ -7474,7 +7459,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
      * Tests {@link WifiManager#setSendDhcpHostnameRestriction(int)} and
      * {@link WifiManager#querySendDhcpHostnameRestriction(Executor, IntConsumer)}.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
     @Test
@@ -7515,7 +7499,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
                 "android.net.wifi.WifiConfiguration#setWifi7Enabled",
                 "android.net.wifi.WifiConfiguration#isWifi7Enabled"
             })
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @SdkSuppress(
             minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
@@ -7705,7 +7688,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
      * Validate setting up a TWT session if device supports and get stats and finally close. If the
      * connection is multi-link, pick the first link and set up the TWT session.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM, codeName =
             "VanillaIceCream")
     @Test
@@ -7881,7 +7863,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
      * {@link WifiManager#setD2dAllowedWhenInfraStaDisabled()} and
      * {@link WifiManager#queryD2dAllowedWhenInfraStaDisabled()}.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
     @Test
     public void testD2dAllowedWhenInfraStaDisabled() throws Exception {
@@ -8035,7 +8016,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
      * Tests {@link WifiManager#retrieveWifiBackupData()},
      * {@link WifiManager#restoreWifiBackupData()}.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
     @Test

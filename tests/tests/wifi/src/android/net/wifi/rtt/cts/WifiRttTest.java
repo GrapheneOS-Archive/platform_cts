@@ -1156,7 +1156,6 @@ public class WifiRttTest extends TestBase {
     /**
      * Test RangingResult.Builder
      */
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @Test
     @ApiTest(apis = { "android.net.wifi.rtt.RangingResult.Builder#setMacAddress",
             "android.net.wifi.rtt.RangingResult.Builder#setPeerHandle",
@@ -1291,7 +1290,6 @@ public class WifiRttTest extends TestBase {
      *   - Result margin < threshold (constant)
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     public void testRangingToTest11azApUsingScanResult() throws InterruptedException {
         assumeTrue(
                 "Device does not support 11az NTB Initiator, skipping test",
@@ -1309,7 +1307,6 @@ public class WifiRttTest extends TestBase {
     /*
      * Test that vendor data can be set and retrieved properly in RangingRequest and RangingResult.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
     @Test
@@ -1349,7 +1346,6 @@ public class WifiRttTest extends TestBase {
      *   - Result margin < threshold (constant)
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @ApiTest(apis = {"android.net.wifi.rtt.ResponderConfig.Builder#set80211azNtbSupported",
             "android.net.wifi.rtt.ResponderConfig#is80211azNtbSupported"})
     public void testRangingToTest11azApUsingResponderConfig() throws InterruptedException {
@@ -1754,7 +1750,6 @@ public class WifiRttTest extends TestBase {
      * or equal to the calculated model error.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     public void testRangingToTest11azApErrorModel() throws InterruptedException {
         assumeTrue(
                 "Device does not support 11az NTB Initiator, skipping test",

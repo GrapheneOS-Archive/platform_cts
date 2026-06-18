@@ -53,7 +53,6 @@ import android.net.wifi.hotspot2.pps.HomeSp;
 import android.os.Build;
 import android.os.ParcelUuid;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.support.test.uiautomator.UiDevice;
@@ -70,7 +69,6 @@ import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.PropertyUtil;
 import com.android.compatibility.common.util.ShellIdentityUtils;
-import com.android.wifi.flags.Flags;
 
 import org.junit.After;
 import org.junit.AfterClass;
@@ -1336,7 +1334,6 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
      */
     @ApiTest(apis = {"android.net.wifi.WifiNetworkSuggestion.Builder#setWifi7Enabled",
             "android.net.wifi.WifiNetworkSuggestion#isWifi7Enabled"})
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @Test
     public void testWifi7EnabledDefaultBehavior() throws Exception {
         // Make sure device supports Wi-Fi 7
@@ -1370,7 +1367,6 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
                 "android.net.wifi.WifiNetworkSuggestion.Builder#setWifi7Enabled",
                 "android.net.wifi.WifiNetworkSuggestion#isWifi7Enabled"
             })
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @Test
     public void testWifi7Disabled() throws Exception {
@@ -1407,7 +1403,6 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
                 "android.net.wifi.WifiNetworkSuggestion.Builder#setWifi7Enabled",
                 "android.net.wifi.WifiNetworkSuggestion#isWifi7Enabled"
             })
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @Test
     public void testWifi7Enabled() throws Exception {
