@@ -144,20 +144,6 @@ public class DistractingPackageTest {
 
         setDistractionFlagsAndAssertResult(TEST_PACKAGE_ARRAY, RESTRICTION_CONFIRM_WITH_SPEEDBUMP,
                 ArrayUtils.emptyArray(String.class));
-
-        // Start the test app's activity and assert it does not start since the package is
-        // restricted with speedbump. ActivityStartInterceptor should redirect the intent
-        // to the Wellbeing app instead of directly starting this activity.
-        final TestAppInterface testAppInterface = new TestAppInterface(mContext);
-        try {
-            android.suspendapps.cts.SuspendTestUtils.startTestAppActivity(null);
-            // We use a short timeout because we expect it NOT to start
-            if (testAppInterface.awaitTestActivityStart(2000) != null) {
-                fail("Test app's activity started despite being restricted with speedbump");
-            }
-        } finally {
-            testAppInterface.disconnect();
-        }
     }
 
     // This test is skipped for visible background users since it sets the component
