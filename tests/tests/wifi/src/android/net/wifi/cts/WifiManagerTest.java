@@ -2370,7 +2370,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     }
 
     /** Tests {@link WifiManager#startLocalOnlyHotspotWithConfiguration()}. */
-    @RequiresFlagsEnabled(Flags.FLAG_PUBLIC_BANDS_FOR_LOHS)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
     @Test
     public void testStartLocalOnlyHotspotWithConfiguration() throws Exception {
