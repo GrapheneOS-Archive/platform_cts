@@ -1603,7 +1603,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
 
     /** Verify setting the scan schedule. */
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
-    @RequiresFlagsEnabled(Flags.FLAG_WIFI_PNO_SCAN_SCHEDULE_API)
     @ApiTest(apis = {"android.net.wifi.WifiManager#setScreenOffScanSchedule"})
     @Test
     public void testSetScreenOffScanSchedule() {
