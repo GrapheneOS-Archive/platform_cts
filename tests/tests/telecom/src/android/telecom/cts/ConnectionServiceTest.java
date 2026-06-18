@@ -57,10 +57,23 @@ public class ConnectionServiceTest extends BaseTelecomTestWithMockServices {
     private static final Uri SELF_MANAGED_TEST_ADDRESS =
             Uri.fromParts("sip", "call1@test.com", null);
 
+    private static boolean sCallLogProviderWarmedUp = false;
+
     @Override
     protected void setUp() throws Exception {
         super.setUp();
         mContext = getInstrumentation().getContext();
+        if (!sCallLogProviderWarmedUp) {
+            sCallLogProviderWarmedUp = true;
+            try {
+                mContext.getContentResolver().query(
+                        CallLog.Calls.CONTENT_URI,
+                        new String[]{CallLog.Calls._ID},
+                        null, null, null);
+            } catch (Exception e) {
+                android.util.Log.w("ConnectionServiceTest", "Failed to warm up CallLogProvider", e);
+            }
+        }
         if (mShouldTestTelecom) {
             setupConnectionService(null, FLAG_REGISTER | FLAG_ENABLE);
             mTelecomManager.registerPhoneAccount(TestUtils.TEST_SELF_MANAGED_PHONE_ACCOUNT_1);
