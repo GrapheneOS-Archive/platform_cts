@@ -204,7 +204,7 @@ public class TestBase extends WifiJUnit4TestBase {
             assertTrue("Wi-Fi RTT is not available (should be)", mWifiRttManager.isAvailable());
         }
         mCharacteristics = mWifiRttManager.getRttCharacteristics();
-        if (WifiBuildCompat.isAtLeastC() && Flags.proximityRanging()) {
+        if (WifiBuildCompat.isAtLeastC()) {
             try {
                 mProximityDetectionCharacteristics =
                         ShellIdentityUtils.invokeWithShellPermissions(

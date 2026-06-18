@@ -63,7 +63,6 @@ import android.net.wifi.usd.ProximityRangingInfo;
 import android.os.Build;
 import android.os.PersistableBundle;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
@@ -77,7 +76,6 @@ import com.android.compatibility.common.util.DeviceReportLog;
 import com.android.compatibility.common.util.ResultType;
 import com.android.compatibility.common.util.ResultUnit;
 import com.android.compatibility.common.util.ShellIdentityUtils;
-import com.android.wifi.flags.Flags;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -1833,7 +1831,6 @@ public class WifiRttTest extends TestBase {
 
     /** Test setProximityDetectionDeviceName API */
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(Flags.FLAG_PROXIMITY_RANGING)
     @Test
     @ApiTest(
             apis = {
@@ -1870,7 +1867,6 @@ public class WifiRttTest extends TestBase {
 
     /** Test ProximityDetectionCharacteristics APIs */
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(Flags.FLAG_PROXIMITY_RANGING)
     @Test
     @ApiTest(
             apis = {
@@ -1948,7 +1944,6 @@ public class WifiRttTest extends TestBase {
      * Proximity Detection is supported.
      */
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(Flags.FLAG_PROXIMITY_RANGING)
     @Test
     @ApiTest(
             apis = {
@@ -1979,7 +1974,6 @@ public class WifiRttTest extends TestBase {
 
     /** Test that ProximityDetectionMacAddressCallback receives MacAddress changed callback. */
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(Flags.FLAG_PROXIMITY_RANGING)
     @Test
     @ApiTest(
             apis = {
@@ -2020,7 +2014,6 @@ public class WifiRttTest extends TestBase {
      * continuous RTT operations - Stop continuous RTT
      */
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(Flags.FLAG_PROXIMITY_RANGING)
     @Test
     @ApiTest(
             apis = {
@@ -2109,7 +2102,6 @@ public class WifiRttTest extends TestBase {
 
     /** Test RangingResult for proximity Ranging */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_PROXIMITY_RANGING)
     @ApiTest(
             apis = {
                 "android.net.wifi.rtt.RangingResult.Builder#setUsdPeerId",
@@ -2145,7 +2137,6 @@ public class WifiRttTest extends TestBase {
 
     /** Test creating ResponderConfig from Proximity Detection peer info. */
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(Flags.FLAG_PROXIMITY_RANGING)
     @Test
     @ApiTest(
             apis = {
