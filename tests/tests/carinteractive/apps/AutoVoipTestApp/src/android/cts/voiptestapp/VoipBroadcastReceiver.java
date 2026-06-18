@@ -31,6 +31,7 @@ public class VoipBroadcastReceiver extends BroadcastReceiver {
     private static final String TAG = "VTA.VoipBroadcastReceiver";
 
     private static final String PLACE_CALL_INTENT = "PLACE_CALL";
+    private static final String RECEIVE_CALL_INTENT = "RECEIVE_CALL";
     private static final String ANSWER_INTENT = "ANSWER_CALL";
     private static final String DECLINE_INTENT = "DECLINE_CALL";
 
@@ -39,11 +40,10 @@ public class VoipBroadcastReceiver extends BroadcastReceiver {
         Log.i(TAG, "Received notification broadcast with action: " + intent.getAction());
 
         switch (intent.getAction()) {
-            case ANSWER_INTENT -> {
-                // no-op
-            }
+            case ANSWER_INTENT -> VoipCallManager.getInstance(context).answerRingingCalls();
             case DECLINE_INTENT -> VoipCallManager.getInstance(context).clearConnections();
             case PLACE_CALL_INTENT -> VoipCallManager.getInstance(context).placeOutgoingCall();
+            case RECEIVE_CALL_INTENT -> VoipCallManager.getInstance(context).receiveIncomingCall();
             default -> {
                 // no-op
             }

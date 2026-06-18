@@ -69,14 +69,21 @@ public class VoipConnectionService extends ConnectionService {
     @Override
     public Connection onCreateIncomingConnection(
             PhoneAccountHandle connectionManagerPhoneAccount, ConnectionRequest request) {
-        // no-op
-        return null;
+        Log.i(TAG, "onCreateIncomingConnection");
+        VoipConnection ongoingConnection = new VoipConnection(getApplicationContext());
+        ongoingConnection.setAddress(
+                request.getAddress() == null ? DEFAULT_ADDRESS : request.getAddress(),
+                TelecomManager.PRESENTATION_ALLOWED);
+        ongoingConnection.setRinging();
+
+        VoipCallManager.getInstance(getApplicationContext()).startNotificationService();
+        return ongoingConnection;
     }
 
     @Override
     public void onCreateIncomingConnectionFailed(
             PhoneAccountHandle connectionManagerPhoneAccount, ConnectionRequest request) {
-        // no-op
+        Log.i(TAG, "onCreateIncomingConnectionFailed");
     }
 
     private void startDialing(VoipConnection ongoingConnection) {

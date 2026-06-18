@@ -19,12 +19,29 @@ import android.content.Intent;
 
 import androidx.annotation.NonNull;
 import androidx.car.app.Screen;
+import androidx.car.app.ScreenManager;
 import androidx.car.app.Session;
 
 public class TestSession extends Session {
+    private static final String SHOW_MEDIA_PLAYBACK =
+            "androidx.car.app.media.action.SHOW_MEDIA_PLAYBACK";
+
     @NonNull
     @Override
     public Screen onCreateScreen(@NonNull Intent intent) {
+        return createTestScreen(intent);
+    }
+
+    @Override
+    public void onNewIntent(@NonNull Intent intent) {
+        getCarContext().getCarService(ScreenManager.class).push(createTestScreen(intent));
+    }
+
+    @NonNull
+    private Screen createTestScreen(@NonNull Intent intent) {
+        if (SHOW_MEDIA_PLAYBACK.equals(intent.getAction())) {
+            return new ShowMediaPlaybackScreen(getCarContext());
+        }
         return new TestScreen(getCarContext());
     }
 }
