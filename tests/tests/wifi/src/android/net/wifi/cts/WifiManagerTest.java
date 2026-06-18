@@ -3042,20 +3042,20 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
                         testSoftApConfig.getMaxChannelBandwidth());
             }
             if (SdkLevel.isAtLeastV()) {
-                assertTrue(Objects.equals(
-                        currentConfig.getVendorData(), testSoftApConfig.getVendorData()));
+                assertTrue(
+                        Objects.equals(
+                                currentConfig.getVendorData(), testSoftApConfig.getVendorData()));
             }
 
             if (WifiBuildCompat.isAtLeastB()) {
-                assertEquals(currentConfig.isClientIsolationEnabled(),
+                assertEquals(
+                        currentConfig.isClientIsolationEnabled(),
                         testSoftApConfig.isClientIsolationEnabled());
             }
-
 
             assertEquals(
                     currentConfig.isBandOptimizationEnabled(),
                     testSoftApConfig.isBandOptimizationEnabled());
-
         }
     }
 
@@ -3422,7 +3422,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
                 softApConfigBuilder.setClientIsolationEnabled(true);
             }
 
-
             softApConfigBuilder.setBandOptimizationEnabled(false);
 
             // Test SoftApConfiguration set and get
@@ -3653,7 +3652,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
 
                 // Test AP configuration is WPA2, MldAddress should be NULL
                 assertNull(callback.getCurrentSoftApInfo().getMldAddress());
-
             }
         } finally {
             // stop tethering which used to verify stopSoftAp
@@ -6754,9 +6752,7 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         return SdkLevel.isAtLeastV();
     }
 
-    /**
-     * Tests the builder and get methods for {@link QosPolicyParams}.
-     */
+    /** Tests the builder and get methods for {@link QosPolicyParams}. */
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     @Test
     public void testQosPolicyParamsBuilder() throws Exception {
@@ -7585,7 +7581,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
                 "android.net.wifi.WifiInfo#getMaxSupportedTxLinkSpeedMbps",
                 "android.net.wifi.WifiInfo#getMaxSupportedRxLinkSpeedMbps"
             })
-    @RequiresFlagsEnabled(Flags.FLAG_MLO_LINK_SPEED_API)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
     @Test
