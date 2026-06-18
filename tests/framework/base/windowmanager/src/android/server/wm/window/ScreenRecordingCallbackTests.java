@@ -152,6 +152,10 @@ public class ScreenRecordingCallbackTests extends WindowManagerTestBase {
         }
         activityOptions.setLaunchWindowingMode(WINDOWING_MODE_FULLSCREEN);
         mContext.startActivity(intent, activityOptions.toBundle());
+
+        mWmState.waitForFocusedActivity("Wait for ExternalActivity to be focused", componentName);
+        int displayId = mWmState.getDisplayByActivity(componentName);
+        mWmState.waitForAppTransitionIdleOnDisplay(displayId);
     }
 
     /**
