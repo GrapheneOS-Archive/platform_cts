@@ -23,12 +23,15 @@ import android.allowlist.cts.AllowlistTestUtils.waitForListenerRequest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.SignedPackage
+import android.content.pm.SignedPackageWithMetadata
 import android.os.Bundle
 import android.os.allowlist.AllowlistManager
 import android.os.allowlist.AllowlistRequest
 import android.os.allowlist.AllowlistResponse
 import android.os.allowlist.SignedPackageMultiMap
-import android.permission.flags.Flags
+import android.os.allowlist.SignedPackageWithMetadataMultiMap
+import android.permission.flags.Flags.FLAG_ALLOWLIST_TEST_PROVIDER_ENABLED
+import android.permission.flags.Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED
 import android.platform.test.annotations.AppModeFull
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
@@ -50,7 +53,7 @@ import org.junit.Test
  * These tests ensure the platform side of the allowlist service is functioning properly. Notably,
  * they do not involve the real AllowlistProviderService, only a test one built into the system.
  */
-@RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_TEST_PROVIDER_ENABLED)
+@RequiresFlagsEnabled(FLAG_ALLOWLIST_TEST_PROVIDER_ENABLED)
 @AppModeFull(reason = "AllowlistManager cannot be accessed by instant apps")
 @SuppressLint("MissingPermission")
 class AllowlistManagerTest {
@@ -62,6 +65,7 @@ class AllowlistManagerTest {
     private val emptyListener = Consumer<AllowlistRequest> { }
     private val context: Context = InstrumentationRegistry.getInstrumentation().context
     private val allowlistManager = context.getSystemService(AllowlistManager::class.java)!!
+    private val testMetadataKey = "test_metadata_key"
 
     @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
@@ -249,7 +253,7 @@ class AllowlistManagerTest {
         apis = ["android.os.allowlist.AllowlistManager#queryAllowlist"]
     )
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    @RequiresFlagsEnabled(FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
     fun testQueryAllowlist_regionSupported_success() {
         runWithShellPermissionIdentity {
             val request = AllowlistRequest(AllowlistManager.ALLOWLIST_ID_TEST, Bundle())
@@ -535,5 +539,171 @@ class AllowlistManagerTest {
 
         assertThat(response1).isNotEqualTo(response2)
         assertThat(response1.hashCode()).isNotEqualTo(response2.hashCode())
+    }
+
+    @ApiTest(
+        apis = ["android.os.allowlist.AllowlistManager#queryAllowlist"]
+    )
+    @Test
+    @RequiresFlagsEnabled(FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testQueryAllowlist_filterPackages_metadata_success() {
+        runWithShellPermissionIdentity {
+            val data = Bundle().apply {
+                putParcelableArrayList(
+                    AllowlistManager.REQUEST_KEY_FILTER_PACKAGES,
+                    arrayListOf(testPackage1)
+                )
+            }
+            val request = AllowlistRequest(AllowlistManager.ALLOWLIST_ID_TEST, data)
+
+            val metadata = Bundle().apply {
+                putString(
+                    testMetadataKey,
+                    "https://example.com/test.package1"
+                )
+            }
+            val pkgWithMetadata = SignedPackageWithMetadata(testPackage1, metadata)
+
+            val responseData = Bundle().apply {
+                putParcelableArrayList(
+                    AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGES_WITH_METADATA,
+                    arrayListOf(pkgWithMetadata)
+                )
+            }
+            val customResponse =
+                AllowlistResponse(AllowlistManager.RESPONSE_STATUS_SUCCESS, responseData)
+
+            setTestProviderResponse(context, customResponse)
+
+            val latch = CountDownLatch(1)
+            var response: AllowlistResponse? = null
+
+            allowlistManager.queryAllowlist(request, context.mainExecutor) { resp ->
+                response = resp
+                latch.countDown()
+            }
+            assertThat(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
+            assertThat(response).isNotNull()
+            assertThat(response!!.status).isEqualTo(AllowlistManager.RESPONSE_STATUS_SUCCESS)
+
+            val returnedPackages = response!!.data.getParcelableArrayList(
+                AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGES_WITH_METADATA,
+                SignedPackageWithMetadata::class.java
+            )
+            assertThat(returnedPackages).isNotNull()
+            assertThat(returnedPackages!!.size).isEqualTo(1)
+
+            val returnedPkgWithMetadata = returnedPackages[0]
+            assertThat(returnedPkgWithMetadata.getSignedPackage()).isEqualTo(testPackage1)
+            assertThat(
+                returnedPkgWithMetadata.metadata.getString(
+                    testMetadataKey
+                )
+            ).isEqualTo("https://example.com/test.package1")
+        }
+    }
+
+    @ApiTest(
+        apis = ["android.os.allowlist.AllowlistManager#queryAllowlist"]
+    )
+    @Test
+    @RequiresFlagsEnabled(FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testQueryAllowlist_filterAgentsAndTargets_metadata_success() {
+        runWithShellPermissionIdentity {
+            val data = Bundle().apply {
+                putParcelableArrayList(
+                    AllowlistManager.REQUEST_KEY_FILTER_PACKAGES,
+                    arrayListOf(testPackage1)
+                )
+                putParcelableArrayList(
+                    AllowlistManager.REQUEST_KEY_FILTER_TARGETS,
+                    arrayListOf(testTarget1)
+                )
+            }
+            val request = AllowlistRequest(AllowlistManager.ALLOWLIST_ID_TEST, data)
+
+            val agentMetadata = Bundle().apply {
+                putString(testMetadataKey, "https://example.com/agent")
+            }
+            val agentWithMetadata = SignedPackageWithMetadata(testPackage1, agentMetadata)
+
+            val targetMetadata = Bundle().apply {
+                putString(testMetadataKey, "https://example.com/target")
+            }
+            val targetWithMetadata = SignedPackageWithMetadata(testTarget1, targetMetadata)
+
+            val responseData = Bundle().apply {
+                putParcelable(
+                    AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGE_WITH_METADATA_MULTI_MAP,
+                    SignedPackageWithMetadataMultiMap(mapOf(
+                        agentWithMetadata to listOf(targetWithMetadata)
+                    ))
+                )
+            }
+            val customResponse =
+                AllowlistResponse(AllowlistManager.RESPONSE_STATUS_SUCCESS, responseData)
+
+            setTestProviderResponse(context, customResponse)
+
+            val latch = CountDownLatch(1)
+            var response: AllowlistResponse? = null
+
+            allowlistManager.queryAllowlist(request, context.mainExecutor) { resp ->
+                response = resp
+                latch.countDown()
+            }
+            assertThat(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
+            assertThat(response).isNotNull()
+            assertThat(response!!.status).isEqualTo(AllowlistManager.RESPONSE_STATUS_SUCCESS)
+
+            val allowedAgentsAndTargets =
+                response!!.data.getParcelable(
+                    AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGE_WITH_METADATA_MULTI_MAP,
+                    SignedPackageWithMetadataMultiMap::class.java
+                )?.map
+
+            assertThat(allowedAgentsAndTargets).isNotNull()
+            assertThat(allowedAgentsAndTargets!!.keys).containsExactly(agentWithMetadata)
+
+            val targets = allowedAgentsAndTargets[agentWithMetadata]
+            assertThat(targets).isNotNull()
+            assertThat(targets!!.size).isEqualTo(1)
+            assertThat(targets[0]).isEqualTo(targetWithMetadata)
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testSignedPackageWithMetadata_equalsAndHashCode() {
+        val metadata1 = Bundle().apply { putString("key", "value") }
+        val metadata2 = Bundle().apply { putString("key", "value") }
+        val metadata3 = Bundle().apply { putString("key", "different") }
+
+        val pkg1 = SignedPackageWithMetadata(testPackage1, metadata1)
+        val pkg2 = SignedPackageWithMetadata(testPackage1, metadata2)
+        val pkg3 = SignedPackageWithMetadata(testPackage1, metadata3)
+        val pkg4 = SignedPackageWithMetadata(testPackage2, metadata1)
+
+        assertThat(pkg1).isEqualTo(pkg2)
+        assertThat(pkg1.hashCode()).isEqualTo(pkg2.hashCode())
+
+        assertThat(pkg1).isNotEqualTo(pkg3)
+        assertThat(pkg1).isNotEqualTo(pkg4)
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testSignedPackageWithMetadataMultiMap_equalsAndHashCode() {
+        val metadata = Bundle().apply { putString("key", "value") }
+        val pkg1 = SignedPackageWithMetadata(testPackage1, metadata)
+        val pkg2 = SignedPackageWithMetadata(testPackage2, metadata)
+
+        val map1 = SignedPackageWithMetadataMultiMap(mapOf(pkg1 to listOf(pkg2)))
+        val map2 = SignedPackageWithMetadataMultiMap(mapOf(pkg1 to listOf(pkg2)))
+        val map3 = SignedPackageWithMetadataMultiMap(mapOf(pkg1 to listOf()))
+
+        assertThat(map1).isEqualTo(map2)
+        assertThat(map1.hashCode()).isEqualTo(map2.hashCode())
+        assertThat(map1).isNotEqualTo(map3)
     }
 }
