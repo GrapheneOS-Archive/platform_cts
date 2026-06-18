@@ -24,7 +24,6 @@ import com.android.bedstead.enterprise.Policy.includeRunOnOrganizationOwnedProfi
 import com.android.bedstead.enterprise.Policy.includeRunOnParentOfOrganizationOwnedProfileOwner
 import com.android.bedstead.enterprise.Policy.includeRunOnProfileOwnerPrimaryUser
 import com.android.bedstead.enterprise.Policy.includeRunOnProfileOwnerProfileWithNoDeviceOwner
-import com.android.bedstead.enterprise.Policy.includeRunOnUnaffiliatedProfileOwnerAdditionalUser
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_FINANCED_DEVICE_OWNER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
@@ -39,6 +38,7 @@ import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnAff
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnCloneProfileAlongsideOrganizationOwnedProfile
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnFinancedDeviceOwnerUser
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnPrivateProfileAlongsideOrganizationOwnedProfile
+import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnProfileOwnerAdditionalUser
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnSingleDeviceOwnerUser
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnSystemDeviceOwnerUser
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnUserController
@@ -47,7 +47,6 @@ import com.android.bedstead.enterprise.annotations.policyDoesNotApplyTest
 import com.android.bedstead.enterprise.annotations.usesEnterprisePolicies
 import com.android.bedstead.harrier.BedsteadAnnotationGenerator
 import com.android.bedstead.harrier.DynamicParameterizedAnnotation
-import com.android.bedstead.harrier.annotations.parameterized.includeNone
 import com.android.bedstead.nene.utils.Assert.assertThrows
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -94,6 +93,7 @@ class BedsteadJUnit4AnnotationTest {
                 includeRunOnAffiliatedProfileOwnerAdditionalUser(),
                 includeRunOnProfileOwnerPrimaryUser(),
                 includeRunOnProfileOwnerProfileWithNoDeviceOwner(),
+                includeRunOnProfileOwnerAdditionalUser(),
             )
     }
 
@@ -202,12 +202,6 @@ class BedsteadJUnit4AnnotationTest {
 
     @Test
     fun canSetPolicyTest_multiplePolicy_throws() {
-        val policyIntersectPolicies =
-            arrayOf(
-                AppliedByDeviceOwnerOrProfileOwnerAppliesToOwnUserPolicy::class.java,
-                AppliedByDeviceOwnerAppliesToOwnUserPolicy::class.java,
-            )
-
         val policyUnionPolicies =
             arrayOf(
                 AppliedByDeviceOwnerOrProfileOwnerAppliesToOwnUserPolicy::class.java,
@@ -241,7 +235,7 @@ class BedsteadJUnit4AnnotationTest {
 
         assertThat(exception)
             .hasMessageThat()
-            .contains("Exactly 1 of policy/policyUnion/policyIntersection/scope must be set")
+            .contains("Exactly 1 of policy/scope must be set")
     }
 
     @Test
@@ -265,9 +259,10 @@ class BedsteadJUnit4AnnotationTest {
             .containsExactly(
                 includeRunOnSystemDeviceOwnerUser(),
                 includeRunOnSingleDeviceOwnerUser(),
-                includeRunOnUnaffiliatedProfileOwnerAdditionalUser(),
+                includeRunOnAffiliatedProfileOwnerAdditionalUser(),
                 includeRunOnProfileOwnerPrimaryUser(),
                 includeRunOnProfileOwnerProfileWithNoDeviceOwner(),
+                includeRunOnProfileOwnerAdditionalUser(),
             )
     }
 
