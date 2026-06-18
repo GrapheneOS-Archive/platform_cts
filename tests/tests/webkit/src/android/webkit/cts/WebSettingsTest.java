@@ -32,8 +32,6 @@ import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Build;
 import android.os.Message;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Base64;
 import android.view.ViewGroup;
 import android.view.ViewParent;
@@ -148,12 +146,6 @@ public class WebSettingsTest extends SharedWebViewTest {
     @Rule
     public ActivityScenarioRule mActivityScenarioRule =
             new ActivityScenarioRule(WebViewCtsActivity.class);
-
-    // Passing null because this code is reused in the SDK sandbox test, where it's run as an SDK
-    // instead of using instrumentation and so cannot get a UiAutomation.
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule =
-            DeviceFlagsValueProvider.createCheckFlagsRule(null);
 
     private WebSettings mSettings;
     private SharedSdkWebServer mWebServer;
