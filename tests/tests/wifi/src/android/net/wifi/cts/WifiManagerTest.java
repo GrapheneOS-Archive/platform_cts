@@ -7973,7 +7973,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     /**
      * Tests {@link WifiManager#getBssidBlocklist(List, Executor, Consumer)}
      */
-    @RequiresFlagsEnabled(Flags.FLAG_GET_BSSID_BLOCKLIST_API)
     @Test
     @ApiTest(apis = {"android.net.wifi.WifiManager#getBssidBlocklist"})
     public void testGetBssidBlocklist() throws Exception {
