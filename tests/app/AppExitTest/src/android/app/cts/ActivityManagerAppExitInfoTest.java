@@ -1728,25 +1728,16 @@ public final class ActivityManagerAppExitInfoTest {
         startService(ACTION_ACQUIRE_STABLE_PROVIDER, STUB_SERVICE_NAME, false, false);
 
         final ActivityManager am = mContext.getSystemService(ActivityManager.class);
-        long now = System.currentTimeMillis();
-        final long timeout = now + WAITFOR_MSEC;
-        int providerPid = -1;
-        while (now < timeout && providerPid < 0) {
-            sleep(1000);
-            List<RunningAppProcessInfo> list = ShellIdentityUtils.invokeMethodWithShellPermissions(
-                    am, ActivityManager::getRunningAppProcesses,
-                    android.Manifest.permission.REAL_GET_TASKS);
-            for (RunningAppProcessInfo info: list) {
-                if (info.processName.equals(STUB_REMOTE_PROCESS_NAME)) {
-                    providerPid = info.pid;
-                    break;
-                }
-            }
-            now = System.currentTimeMillis();
-        }
-        assertTrue(providerPid > 0);
+        runWithShellPermissionIdentity(() -> {
+            PollingCheck.check("Dependency process " + STUB_REMOTE_PROCESS_NAME + " did not start",
+                    WAITFOR_MSEC, () -> {
+                List<RunningAppProcessInfo> list = am.getRunningAppProcesses();
+                return list != null && list.stream()
+                        .anyMatch(info -> STUB_REMOTE_PROCESS_NAME.equals(info.processName));
+            });
+        }, android.Manifest.permission.REAL_GET_TASKS);
 
-        now = System.currentTimeMillis();
+        final long now = System.currentTimeMillis();
         // Now let the provider exit itself
         startService(ACTION_KILL_PROVIDER, STUB_SERVICE_NAME, false, false, false, false, null);
 
