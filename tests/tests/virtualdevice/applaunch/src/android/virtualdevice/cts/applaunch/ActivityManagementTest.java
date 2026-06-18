@@ -26,6 +26,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -34,12 +35,12 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.companion.virtual.VirtualDeviceManager;
 import android.companion.virtual.VirtualDeviceManager.VirtualDevice;
+import android.companion.virtualdevice.flags.Flags;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
-import android.companion.virtualdevice.flags.Flags;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.view.WindowManager;
@@ -58,6 +59,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
@@ -117,13 +119,12 @@ public class ActivityManagementTest {
         EmptyActivity activity =
                 mRule.startActivityOnDisplaySync(mVirtualDisplayId, EmptyActivity.class);
 
-        verify(mActivityListener, timeout(TIMEOUT_MILLIS).times(1))
+        InOrder inOrder = inOrder(mActivityListener);
+        inOrder.verify(mActivityListener, timeout(TIMEOUT_MILLIS).times(1))
                 .onActivityLaunchRequested(
-                        eq(mVirtualDisplayId),
-                        eq(mEmptyActivityComponent),
-                        eq(mContext.getUser()));
-        verify(mActivityListener, timeout(TIMEOUT_MILLIS).times(1)).onTopActivityChanged(
-                eq(mVirtualDisplayId), eq(mEmptyActivityComponent));
+                        eq(mVirtualDisplayId), eq(mEmptyActivityComponent), eq(mContext.getUser()));
+        inOrder.verify(mActivityListener, timeout(TIMEOUT_MILLIS).times(1))
+                .onTopActivityChanged(eq(mVirtualDisplayId), eq(mEmptyActivityComponent));
         assertActivityOnVirtualDisplay(mEmptyActivityComponent);
 
         mVirtualDevice.removeActivityListener(mActivityListener);
@@ -139,13 +140,12 @@ public class ActivityManagementTest {
         EmptyActivity activity =
                 mRule.startActivityOnDisplaySync(mVirtualDisplayId, EmptyActivity.class);
 
-        verify(mActivityListener, timeout(TIMEOUT_MILLIS).times(1))
+        InOrder inOrder = inOrder(mActivityListener);
+        inOrder.verify(mActivityListener, timeout(TIMEOUT_MILLIS).times(1))
                 .onActivityLaunchRequested(
-                        eq(mVirtualDisplayId),
-                        eq(mEmptyActivityComponent),
-                        eq(mContext.getUser()));
-        verify(mActivityListener, timeout(TIMEOUT_MILLIS).times(1)).onTopActivityChanged(
-                eq(mVirtualDisplayId), eq(mEmptyActivityComponent));
+                        eq(mVirtualDisplayId), eq(mEmptyActivityComponent), eq(mContext.getUser()));
+        inOrder.verify(mActivityListener, timeout(TIMEOUT_MILLIS).times(1))
+                .onTopActivityChanged(eq(mVirtualDisplayId), eq(mEmptyActivityComponent));
         assertActivityOnVirtualDisplay(mEmptyActivityComponent);
 
         activity.finish();
@@ -163,14 +163,16 @@ public class ActivityManagementTest {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         mRule.sendIntentToDisplay(intent, mVirtualDisplayId);
 
-        verify(mActivityListener, timeout(TIMEOUT_MILLIS).times(1))
+        InOrder inOrder = inOrder(mActivityListener);
+        inOrder.verify(mActivityListener, timeout(TIMEOUT_MILLIS).times(1))
                 .onActivityLaunchRequested(
+                        eq(mVirtualDisplayId), eq(mEmptyActivityComponent), eq(mContext.getUser()));
+        inOrder.verify(mActivityListener, timeout(TIMEOUT_MILLIS).times(1))
+                .onActivityLaunchBlocked(
                         eq(mVirtualDisplayId),
                         eq(mEmptyActivityComponent),
-                        eq(mContext.getUser()));
-        verify(mActivityListener, timeout(TIMEOUT_MILLIS).times(1)).onActivityLaunchBlocked(
-                eq(mVirtualDisplayId), eq(mEmptyActivityComponent), eq(mContext.getUser()),
-                any());
+                        eq(mContext.getUser()),
+                        any());
     }
 
     @Test
