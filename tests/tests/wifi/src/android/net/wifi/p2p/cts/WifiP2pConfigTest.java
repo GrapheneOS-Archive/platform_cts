@@ -36,7 +36,6 @@ import android.net.wifi.p2p.WifiP2pConfig;
 import android.net.wifi.p2p.WifiP2pPairingBootstrappingConfig;
 import android.os.Build;
 import android.os.PersistableBundle;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
@@ -45,7 +44,6 @@ import androidx.test.filters.SdkSuppress;
 
 import com.android.compatibility.common.util.ApiLevelUtil;
 import com.android.compatibility.common.util.ApiTest;
-import com.android.wifi.flags.Flags;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -302,7 +300,6 @@ public class WifiP2pConfigTest extends WifiJUnit4TestBase {
                 "android.net.wifi.p2p.WifiP2pConfig"
                         + ".Builder#setPairingDiscoveryChannelFrequencyMhz"
             })
-    @RequiresFlagsEnabled(Flags.FLAG_SET_PAIRING_DISCOVERY_CHANNEL_FREQUENCY)
     @SdkSuppress(minSdkVersion = 37)
     @Test
     public void wifiP2pConfigBuilderWithPairingDiscoveryChannelFrequency() throws Exception {
