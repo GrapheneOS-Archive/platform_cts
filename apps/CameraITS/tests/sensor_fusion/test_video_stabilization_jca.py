@@ -138,6 +138,7 @@ def _assert_stabilization_results(max_cam_gyro_angles, log_path):
   for ratio_name, frame_data in max_cam_gyro_angles.items():
     max_gyro_angles = frame_data['gyro']
     max_camera_angle = frame_data['cam']
+    video_path = frame_data['video_path']
     frame_shape = frame_data['frame_shape']
     logging.debug('Resolution for aspect ratio %s: %s',
                   ratio_name, frame_shape)
@@ -157,7 +158,9 @@ def _assert_stabilization_results(max_cam_gyro_angles, log_path):
             f'Threshold: {_VIDEO_STABILIZATION_FACTOR}.'
         )
       else:
-        its_session_utils.remove_tmp_files(log_path, 'ITS_JCA_*')
+        its_session_utils.remove_tmp_files(
+            log_path, pathlib.Path(video_path).name
+        )
 
   if test_failures:
     raise AssertionError('\n'.join(test_failures))
@@ -260,7 +263,8 @@ class VideoStabilizationJCATest(its_base_test.UiAutomatorItsBaseTest):
                 _VIDEO_DELAY_TIME, gyro_events, log_path, _NAME, ratio_tested))
         max_cam_gyro_angles[ratio_name] = {'gyro': max_gyro_angle,
                                            'cam': max_camera_angle,
-                                           'frame_shape': frame_shape}
+                                           'frame_shape': frame_shape,
+                                           'video_path': recording_path}
         # Assert phone is moved enough during test.
         if max_gyro_angle < _MIN_PHONE_MOVEMENT_ANGLE:
           raise AssertionError(
