@@ -32,7 +32,7 @@ public class BaseMediaRouter2HostSideTest extends BaseHostJUnit4Test {
     protected boolean forceStopAndWaitForRunningStatus(String packageName) throws Throwable {
         getDevice().executeShellCommand("am force-stop " + packageName);
         return waitForPackageRunningStatus(
-                MEDIA_ROUTER_TEST_PACKAGE, /* isPackageExpectedToRun= */ false);
+                packageName, /* isPackageExpectedToRun= */ false);
     }
 
     /**
