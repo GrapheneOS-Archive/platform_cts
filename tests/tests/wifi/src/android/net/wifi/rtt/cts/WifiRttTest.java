@@ -887,7 +887,6 @@ public class WifiRttTest extends TestBase {
 
     /** Verify ranging request with aware peer handle set by setPeerHandle(). */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_IMPROVE_RANGING_API)
     @ApiTest(apis = {"android.net.wifi.rtt.ResponderConfig.Builder#setPeerHandle"})
     public void testAwareRttWithSetPeerHandle() throws InterruptedException {
         if (!WifiFeature.isAwareSupported(getContext())) {
@@ -1516,7 +1515,6 @@ public class WifiRttTest extends TestBase {
      * new builder do not affect the original configuration.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_IMPROVE_RANGING_API)
     @ApiTest(
             apis = {
                 "android.net.wifi.rtt.ResponderConfig#Builder",
@@ -1617,7 +1615,6 @@ public class WifiRttTest extends TestBase {
 
     /** Test ResponderConfig.Builder for PeerHandle. */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_IMPROVE_RANGING_API)
     @ApiTest(
             apis = {
                 "android.net.wifi.rtt.ResponderConfig.Builder#setPeerHandle",
