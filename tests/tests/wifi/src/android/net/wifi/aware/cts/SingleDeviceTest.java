@@ -1744,7 +1744,6 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
      * subscribe, destroy.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_AWARE_INGRESS_EGRESS_DISTANCE)
     @ApiTest(
             apis = {
                 "android.net.wifi.aware.SubscribeConfig.Builder#setEgressDistanceMm",
