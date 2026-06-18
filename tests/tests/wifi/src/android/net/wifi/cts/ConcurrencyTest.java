@@ -78,7 +78,6 @@ import android.os.OutcomeReceiver;
 import android.os.PersistableBundle;
 import android.os.WorkSource;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
@@ -93,7 +92,6 @@ import com.android.compatibility.common.util.ApiLevelUtil;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.ShellIdentityUtils;
-import com.android.wifi.flags.Flags;
 
 import org.junit.After;
 import org.junit.AfterClass;
@@ -1787,7 +1785,6 @@ public class ConcurrencyTest extends WifiJUnit4TestBase {
                 "android.net.wifi.p2p.WifiP2pConnectionInfo#getRxNss"
             })
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(Flags.FLAG_WIFI_P2P_CONNECTION_INFO)
     @Test
     public void testGetWifiP2pGroupClientConnectionInfo() {
         WifiP2pGroup group = new WifiP2pGroup();

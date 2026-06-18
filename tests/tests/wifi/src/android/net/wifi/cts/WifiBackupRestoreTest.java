@@ -61,7 +61,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.compatibility.common.util.ThrowingRunnable;
-import com.android.wifi.flags.FeatureFlags;
+
 
 import org.junit.AfterClass;
 import org.junit.Before;
@@ -136,7 +136,7 @@ public class WifiBackupRestoreTest extends WifiJUnit4TestBase {
     private static UiDevice sUiDevice;
     private static boolean sWasVerboseLoggingEnabled;
     private static boolean sShouldRunTest = false;
-    private static FeatureFlags sFeatureFlags;
+
     private static int sTestUid;
     // Expectations on whether the restored networks are shared. On shared devices when flag and sdk
     // enable multi-user feature, shared networks will be converted to private networks on restore.
@@ -165,7 +165,7 @@ public class WifiBackupRestoreTest extends WifiJUnit4TestBase {
 
         sWifiManager = sContext.getSystemService(WifiManager.class);
         assertThat(sWifiManager).isNotNull();
-        sFeatureFlags = new com.android.wifi.flags.FeatureFlagsImpl();
+
 
         final UserManager userManager = sContext.getSystemService(UserManager.class);
         assertThat(userManager).isNotNull();
@@ -178,6 +178,7 @@ public class WifiBackupRestoreTest extends WifiJUnit4TestBase {
             }
             return realUserCount > 1;
         });
+
         sExpectedShared = !WifiBuildCompat.isAtLeastC() || !sharedDevice;
         sTestUid = Process.myUid();
 
