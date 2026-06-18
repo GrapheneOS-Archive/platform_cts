@@ -22,15 +22,18 @@ import android.app.Service;
 import android.content.Intent;
 import android.os.IBinder;
 import android.os.Process;
+import android.util.Log;
 
 import java.util.List;
 
 public class StubRemoteService extends Service {
+    private static final String TAG = "StubRemoteService";
+    public static final String EXTRA_BLOCK_ON_BIND = "block_on_bind";
 
     @Override
     public void onCreate() {
         super.onCreate();
-        android.util.Log.d("Process test stub", "StubRemoteServiceProcessPid:" + Process.myPid());
+        Log.d(TAG, "StubRemoteServiceProcessPid:" + Process.myPid());
     }
 
     private final ISecondary.Stub mSecondaryBinder = new ISecondary.Stub() {
@@ -66,6 +69,12 @@ public class StubRemoteService extends Service {
 
     @Override
     public IBinder onBind(Intent intent) {
+        if (intent.getBooleanExtra(EXTRA_BLOCK_ON_BIND, false)) {
+            Log.d(TAG, "Blocking onBind indefinitely");
+            while (true) {
+                continue;
+            }
+        }
         final String action = intent.getAction();
         if (action != null
                 && action.startsWith(ISecondary.class.getName())) {
