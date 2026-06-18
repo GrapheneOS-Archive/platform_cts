@@ -8122,7 +8122,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
      * Verify the invalid and valid usages of {@code WifiManager#queryPrivilegedConfiguredNetworks}.
      */
     @ApiTest(apis = {"android.net.wifi.WifiManager#queryPrivilegedConfiguredNetworks"})
-    @RequiresFlagsEnabled(Flags.FLAG_GET_CONFIG_EMPTY_REASON)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
     @Test
     public void testQueryPrivilegedConfiguredNetworks() throws Exception {
