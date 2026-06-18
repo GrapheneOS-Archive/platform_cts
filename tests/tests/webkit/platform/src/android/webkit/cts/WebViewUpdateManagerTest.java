@@ -27,10 +27,6 @@ import android.Manifest;
 import android.app.UiAutomation;
 import android.content.Context;
 import android.content.pm.PackageInfo;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-import android.webkit.Flags;
 import android.webkit.WebView;
 import android.webkit.WebViewProviderInfo;
 import android.webkit.WebViewProviderResponse;
@@ -45,7 +41,6 @@ import com.android.compatibility.common.util.NullWebViewUtils;
 
 import org.junit.Assume;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -53,11 +48,7 @@ import java.util.Arrays;
 
 @MediumTest
 @RunWith(AndroidJUnit4.class)
-@RequiresFlagsEnabled(Flags.FLAG_UPDATE_SERVICE_IPC_WRAPPER)
 public class WebViewUpdateManagerTest {
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
     private Context mContext;
     private WebViewUpdateManager mUpdateManager;
 
