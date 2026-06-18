@@ -1343,8 +1343,8 @@ public class AudioManagerTest {
 
         assumeTrue(
                 "AudioManagerTest testUsageAssistant_controlledByStreamAssistant() skipped due to"
-                        + " VSR API level < 202604",
-                PropertyUtil.getVsrApiLevel() >= 202604);
+                        + " Vendor API level < 202604",
+                PropertyUtil.getVendorApiLevel() >= 202604);
 
         assumeTrue(
                 "AudioManagerTest testUsageAssistant_controlledByStreamAssistant() skipped due to"
