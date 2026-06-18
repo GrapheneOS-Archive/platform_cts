@@ -18,8 +18,6 @@ package com.android.test.notificationsizeverifier
 
 import android.content.Context
 import android.content.pm.PackageManager
-import android.platform.test.annotations.RequiresFlagsEnabled
-import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.interactive.Step
@@ -27,17 +25,14 @@ import com.android.interactive.annotations.Interactive
 import com.android.interactive.annotations.NotFullyAutomated
 import com.android.interactive.steps.sysui.VerifyNotificationCustomContentRendered
 import com.android.interactive.steps.sysui.VerifyNotificationCustomContentStripped
-import com.android.server.notification.Flags
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Assume
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-@RequiresFlagsEnabled(Flags.FLAG_NOTIFICATION_CUSTOM_VIEW_URI_RESTRICTION)
 class NotificationSizeVerifierDeviceTest {
     private lateinit var context: Context
     private lateinit var poster: NotificationPoster
@@ -53,9 +48,6 @@ class NotificationSizeVerifierDeviceTest {
         private const val LOG_COMPAT_CHANGE = "android.permission.LOG_COMPAT_CHANGE"
         private const val READ_COMPAT_CHANGE_CONFIG = "android.permission.READ_COMPAT_CHANGE_CONFIG"
     }
-
-    @get:Rule
-    val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     @Before
     fun setUp() {

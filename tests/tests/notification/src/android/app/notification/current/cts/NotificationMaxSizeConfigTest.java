@@ -19,16 +19,11 @@ package android.app.notification.current.cts;
 import static org.junit.Assert.assertEquals;
 
 import android.content.res.Resources;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.android.compatibility.common.util.ApiTest;
-import com.android.server.notification.Flags;
 
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -40,8 +35,6 @@ public class NotificationMaxSizeConfigTest {
     // documented in the API.
     private static final int NOTIFICATION_STRIP_SIZE_BYTES = 5000000;
 
-    @Rule public CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
     @Test
     @ApiTest(
             apis = {
@@ -49,7 +42,6 @@ public class NotificationMaxSizeConfigTest {
                 "android.app.Notification.Builder#setCustomContentView",
                 "android.app.Notification.Builder#setCustomHeadsUpContentView"
             })
-    @RequiresFlagsEnabled(Flags.FLAG_NOTIFICATION_CUSTOM_VIEW_URI_RESTRICTION)
     public void config_notificationStripRemoteViewSizeBytes_is5MB() {
         Resources systemRes = Resources.getSystem();
         int resId =
