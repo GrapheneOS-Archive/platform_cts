@@ -6100,7 +6100,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
      * Tests {@link WifiAvailableChannel#getChannelWidth()}.
      */
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
-    @RequiresFlagsEnabled(Flags.FLAG_GET_CHANNEL_WIDTH_API)
     @ApiTest(apis = {"android.net.wifi.WifiAvailableChannel#getChannelWidth"})
     @Test
     public void testGetAllowedChannelsWidth() throws Exception {
