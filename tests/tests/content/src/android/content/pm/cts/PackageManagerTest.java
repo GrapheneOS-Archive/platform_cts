@@ -119,7 +119,6 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.ArchivedActivityInfo;
 import android.content.pm.ArchivedPackageInfo;
 import android.content.pm.ComponentInfo;
-import android.content.pm.Flags;
 import android.content.pm.IPackageManager;
 import android.content.pm.InstallSourceInfo;
 import android.content.pm.InstrumentationInfo;
@@ -4410,7 +4409,6 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_PROTECT_SYSTEM_REQUIRED_PACKAGES)
     public void testDisableSystemRequiredPackage() {
         assertThrows(
                 SecurityException.class,
