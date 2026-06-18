@@ -416,6 +416,8 @@ public class DreamServiceTest extends ActivityManagerTestBase {
     private LockScreenSession setupInsecureKeyguard() {
         assumeFalse(mContext.getPackageManager().hasSystemFeature(
                 PackageManager.FEATURE_AUTOMOTIVE));
+        assumeFalse(mContext.getPackageManager().hasSystemFeature(
+                PackageManager.FEATURE_LEANBACK));
         final LockScreenSession lockScreenSession = createManagedLockScreenSession();
 
         lockScreenSession.gotoKeyguard();
