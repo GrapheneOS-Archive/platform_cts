@@ -1681,7 +1681,6 @@ public class WifiRttTest extends TestBase {
 
     /** Test RangingResult with STATUS_BUSY_TRY_LATER. */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_RTT_BUSY_TRY_LATER_API)
     public void testRangingResultBusyTryLaterStatus() {
         final int retryAfterDurationMillis = 1000;
         RangingResult rangingResult =
