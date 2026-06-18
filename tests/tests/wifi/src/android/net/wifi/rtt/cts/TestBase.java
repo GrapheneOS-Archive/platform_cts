@@ -381,7 +381,6 @@ public class TestBase extends WifiJUnit4TestBase {
     }
 
     private static boolean isSecureRangingResponder(ScanResult scanResult) {
-        if (!Flags.secureRanging()) return false;
         return (scanResult.capabilities != null && scanResult.capabilities.contains("PASN")
                 && scanResult.isSecureHeLtfSupported());
     }

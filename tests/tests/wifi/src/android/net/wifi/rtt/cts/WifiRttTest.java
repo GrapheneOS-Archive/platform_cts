@@ -1244,7 +1244,6 @@ public class WifiRttTest extends TestBase {
     }
 
     /** Test Secure RangingResult.Builder */
-    @RequiresFlagsEnabled(Flags.FLAG_SECURE_RANGING)
     @Test
     @ApiTest(
             apis = {
@@ -1404,7 +1403,6 @@ public class WifiRttTest extends TestBase {
      *   - Result margin < threshold (constant)
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SECURE_RANGING)
     @ApiTest(
             apis = {
                 "android.net.wifi.rtt.RangingRequest#getSecurityMode",
@@ -1469,7 +1467,6 @@ public class WifiRttTest extends TestBase {
      * a required configuration for secure ranging config.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SECURE_RANGING)
     @ApiTest(
             apis = {
                 "android.net.wifi.rtt.PasnConfig#Builder",
