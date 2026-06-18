@@ -2105,7 +2105,6 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
 
     /** Validate success subscribe with supported periodic ranging. */
     @Test
-    @RequiresFlagsEnabled(com.android.wifi.flags.Flags.FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
     @ApiTest(apis = {"android.net.wifi.aware.Characteristics#getSupportedPeriodicRangingIntervals"})
     public void subscribeWithSupportedPeriodicRanging() {
         if (!TestUtils.shouldTestWifiAware(mContext)) {
