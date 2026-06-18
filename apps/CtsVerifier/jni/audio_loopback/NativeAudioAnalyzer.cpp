@@ -194,15 +194,13 @@ aaudio_data_callback_result_t NativeAudioAnalyzer::dataCallbackProc(
 
     } else {
         // The full duplex stream is now stable so process the audio.
-        int32_t numInputBytes = numFrames * mActualInputChannelCount * sizeof(float);
-        memset(mInputFloatData, 0 /* value */, numInputBytes);
 
         int64_t inputFramesWritten = AAudioStream_getFramesWritten(mInputStream);
         int64_t inputFramesRead = AAudioStream_getFramesRead(mInputStream);
         int64_t framesAvailable = inputFramesWritten - inputFramesRead;
 
         // Read the INPUT data.
-        actualFramesRead = readFormattedData(numFrames); // READ
+        actualFramesRead = readFormattedData(numFrames); // READ ONCE
         if (actualFramesRead < 0) {
             callbackResult = AAUDIO_CALLBACK_RESULT_STOP;
         } else {
@@ -233,7 +231,7 @@ aaudio_data_callback_result_t NativeAudioAnalyzer::dataCallbackProc(
             // Process the INPUT and generate the OUTPUT.
             mLoopbackProcessor->process(mInputFloatData,
                                                mActualInputChannelCount,
-                                               numFrames,
+                                               actualFramesRead,
                                                outputFloatData.get(),
                                                mActualOutputChannelCount,
                                                numFrames);
@@ -459,6 +457,10 @@ aaudio_result_t NativeAudioAnalyzer::openAudio(int inputDeviceId, int outputDevi
 
 aaudio_result_t NativeAudioAnalyzer::startAudio() {
     mLoopbackProcessor->prepareToTest();
+
+    mNumCallbacksToDrain = kNumCallbacksToDrain;
+    mNumCallbacksToDiscard = 0;
+    mNumCallbacksToNotRead = 0;
 
     mWriteReadDeltaValid = false;
 
