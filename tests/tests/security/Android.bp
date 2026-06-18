@@ -127,6 +127,8 @@ android_test {
         ":CtsMultiuserCPOther",
         ":LargeInputMethodTestApp",
         ":CtsSuspendTestApp",
+        ":ManifestMetadataWithinLimitTestApp",
+        ":ManifestMetadataOverLimitTestApp",
         ":ManifestProcessTagWithinLimitTestApp",
         ":ManifestProcessTagOverLimitTestApp",
         ":CreateUserForwarderApp",
@@ -305,6 +307,32 @@ android_test_helper_app {
     min_sdk_version: "30",
     resource_dirs: ["testdata/forcestopassistanttestapp/res"],
     target_sdk_version: "30",
+}
+
+genrule {
+    name: "manifestmetadata-within-limit",
+    srcs: ["testdata/manifestmetadatalimittestapp/AndroidManifest.xml"],
+    out: ["testdata/manifestmetadatalimittestapp/WithinLimitAndroidManifest.xml"],
+    tool_files: ["testdata/manifestmetadatalimittestapp/inject_metadata.awk"],
+    cmd: "awk -v num=256 -f $(location) $(in) > $(out)",
+}
+
+android_test_helper_app {
+    name: "ManifestMetadataWithinLimitTestApp",
+    manifest: ":manifestmetadata-within-limit",
+}
+
+genrule {
+    name: "manifestmetadata-over-limit",
+    srcs: ["testdata/manifestmetadatalimittestapp/AndroidManifest.xml"],
+    out: ["testdata/manifestmetadatalimittestapp/OverLimitAndroidManifest.xml"],
+    tool_files: ["testdata/manifestmetadatalimittestapp/inject_metadata.awk"],
+    cmd: "awk -v num=257 -f $(location) $(in) > $(out)",
+}
+
+android_test_helper_app {
+    name: "ManifestMetadataOverLimitTestApp",
+    manifest: ":manifestmetadata-over-limit",
 }
 
 android_app_certificate {
