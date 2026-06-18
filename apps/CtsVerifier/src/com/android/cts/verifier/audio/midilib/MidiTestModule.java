@@ -17,12 +17,10 @@
 package com.android.cts.verifier.audio.midilib;
 
 import android.media.midi.MidiDeviceInfo;
-import android.util.Log;
 
 import com.android.cts.verifier.audio.MidiTestActivityBase;
 
-import org.json.JSONException;
-import org.json.JSONObject;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.MidiStream;
 
 import java.util.Collection;
 import java.util.Timer;
@@ -139,20 +137,13 @@ public abstract class MidiTestModule {
         mTimeoutTimer.schedule(task, TEST_TIMEOUT_MS);
     }
 
-    /** Returns the test results as a JSON object */
-    public JSONObject getTestResultsAsJsonObject() {
-        JSONObject testResultsJson = new JSONObject();
-        try {
-            testResultsJson.put(
-                    MidiTestActivityBase.KEY_DEVICE_TYPE, getDeviceTypeString(mDeviceType));
-            testResultsJson.put(
-                    MidiTestActivityBase.KEY_TEST_STATUS, getTestStatusString(getTestStatus()));
-            testResultsJson.put(MidiTestActivityBase.KEY_INPUT_NAME, getInputName());
-            testResultsJson.put(MidiTestActivityBase.KEY_OUTPUT_NAME, getOutputName());
-        } catch (JSONException e) {
-            Log.e(TAG, "Failed to create test data JSON object", e);
-        }
-        return testResultsJson;
+    public MidiStream toProto(MidiTestActivityBase activity) {
+        return MidiStream.newBuilder()
+                .setDeviceType(getDeviceTypeString(mDeviceType))
+                .setTestStatus(activity.getTestStatusString(getTestStatus()))
+                .setInputName(getInputName() == null ? "" : getInputName())
+                .setOutputName(getOutputName() == null ? "" : getOutputName())
+                .build();
     }
 
     protected String getDeviceTypeString(int deviceType) {

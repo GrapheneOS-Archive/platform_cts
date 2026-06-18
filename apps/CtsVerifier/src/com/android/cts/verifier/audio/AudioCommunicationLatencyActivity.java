@@ -29,7 +29,6 @@ import android.media.AudioManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -39,18 +38,15 @@ import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 
-import com.android.compatibility.common.util.ResultType;
-import com.android.compatibility.common.util.ResultUnit;
-import com.android.cts.verifier.CtsVerifierReportLog;
-import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;
+import com.android.cts.verifier.audio.base.AudioTestBaseActivity;
 
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.CommunicationDeviceLatencyResult;
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
 import com.google.common.collect.ImmutableList;
-
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -62,7 +58,7 @@ import java.util.concurrent.Executors;
 import java.util.stream.DoubleStream;
 
 /** CTS Verifier test to measure communication device switching latency. */
-public class AudioCommunicationLatencyActivity extends PassFailButtons.Activity {
+public class AudioCommunicationLatencyActivity extends AudioTestBaseActivity {
     private static final String TAG = "AudioCommunicationLatencyActivity";
     private static final Duration LATENCY_MUST_THRESHOLD = Duration.ofMillis(1500);
     private static final float LATENCY_MUST_REPORT = (float) LATENCY_MUST_THRESHOLD.toMillis();
@@ -122,24 +118,38 @@ public class AudioCommunicationLatencyActivity extends PassFailButtons.Activity 
                 R.string.audio_communication_latency_test,
                 R.string.audio_communication_latency_test_info,
                 -1);
-        getPassButton().setEnabled(false);
 
         mAudioManager = getSystemService(AudioManager.class);
         mDeviceListLayout = findViewById(R.id.device_list_layout);
-
         mFinalResultsText = findViewById(R.id.final_test_result_text);
-
         mAudioDeviceCallback = new TestAudioDeviceCallback();
 
-        if (!hasValidCommunication()) {
-            // Show a message that the test is not supported and enable the pass button.
-            setTestResult(
-                    null,
-                    getString(R.string.audio_communication_no_support),
-                    TestResult.NOT_SUPPORTED);
-            getPassButton().setEnabled(true);
-        } else {
-            setupDeviceList();
+        setupDeviceList();
+
+        SkipReason skipReason = checkSkipReason();
+        if (skipReason != null) {
+            mFinalResultsText.setText(getString(R.string.audio_communication_no_support));
+            mFinalResultsText.setVisibility(View.VISIBLE);
+            updatePassButton();
+            switch (skipReason) {
+                case AUDIO_OUTPUT_UNSUPPORTED ->
+                        showSkipDialog(R.string.skip_reason_lacks_support_template, "audio output");
+                case TELEPHONY_UNSUPPORTED ->
+                        showSkipDialog(R.string.skip_reason_lacks_support_template, "telephony");
+                case DEVICE_IS_TV ->
+                        showSkipDialog(R.string.skip_reason_device_is_specific_type_template, "TV");
+                case DEVICE_IS_AUTOMOTIVE ->
+                        showSkipDialog(
+                                R.string.skip_reason_device_is_specific_type_template,
+                                "Automotive");
+                case INSUFFICIENT_COMMUNICATION_DEVICES ->
+                        showSkipDialog(
+                                R.string.skip_reason_lacks_support_template,
+                                "multiple communication devices");
+                default ->
+                        showSkipDialog(
+                                R.string.skip_reason_lacks_support_template, "audio communication");
+            }
         }
     }
 
@@ -262,7 +272,7 @@ public class AudioCommunicationLatencyActivity extends PassFailButtons.Activity 
 
         deviceData.mTestResult = TestResult.RUNNING;
         host.updateView();
-        getPassButton().setEnabled(false);
+        updatePassButton();
 
         mExecutor.execute(
                 () -> {
@@ -298,12 +308,23 @@ public class AudioCommunicationLatencyActivity extends PassFailButtons.Activity 
 
     /** Enables the pass button only if all device tests are completed (PASS or NOT_SUPPORTED). */
     private void updatePassButton() {
-        // Auto pass if there is only one device or less since there is no communication switch
-        if (!hasMoreThanOneDeviceToTest()) {
-            getPassButton().setEnabled(true);
-            mFinalResultsText.setText(getString(R.string.not_enought_devices_to_run));
+        SkipReason skipReason = checkSkipReason();
+        if (skipReason != null) {
+            markAsSkipped(skipReason);
+            if (skipReason == SkipReason.INSUFFICIENT_COMMUNICATION_DEVICES) {
+                mFinalResultsText.setText(getString(R.string.not_enought_devices_to_run));
+                mFinalResultsText.setVisibility(View.VISIBLE);
+            }
             return;
         }
+
+        boolean anyFailed =
+                mTestHosts.stream()
+                        .anyMatch(host -> host.mDeviceData.mTestResult == TestResult.FAIL);
+
+        boolean anyRunning =
+                mTestHosts.stream()
+                        .anyMatch(host -> host.mDeviceData.mTestResult == TestResult.RUNNING);
 
         boolean allTestsCompleted =
                 mTestHosts.stream()
@@ -313,7 +334,15 @@ public class AudioCommunicationLatencyActivity extends PassFailButtons.Activity 
                                                 || host.mDeviceData.mTestResult
                                                         == TestResult.NOT_SUPPORTED);
 
-        getPassButton().setEnabled(allTestsCompleted);
+        if (anyRunning) {
+            resetTestStatus();
+        } else if (anyFailed) {
+            markAsFailed(null);
+        } else if (allTestsCompleted) {
+            markAsPassed(null);
+        } else {
+            resetTestStatus();
+        }
         mFinalResultsText.setVisibility(View.GONE);
     }
 
@@ -546,63 +575,55 @@ public class AudioCommunicationLatencyActivity extends PassFailButtons.Activity 
     }
 
     @Override
-    public boolean requiresReportLog() {
-        return true;
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.AUDIO_COMMUNICATION_LATENCY_ACTIVITY;
     }
 
     @Override
-    public String getReportFileName() {
-        return PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME;
+    public boolean hasRun() {
+        if (mTestHosts == null) {
+            return false;
+        }
+        return mTestHosts.stream()
+                .anyMatch(
+                        host ->
+                                host.mDeviceData.mTestResult == TestResult.PASS
+                                        || host.mDeviceData.mTestResult == TestResult.FAIL);
     }
 
     @Override
-    public final String getReportSectionName() {
-        return setTestNameSuffix(getDisplayMode(), "audio_communication_latency_activity");
-    }
+    public void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder) {
+        var builder = CtsVerifierAudioTestCases.AudioCommunicationLatencyActivity.newBuilder();
+        builder.setOverallStatus(getTestInfo().getTestStatus());
 
-    @Override
-    public void recordTestResults() {
-        CtsVerifierReportLog reportLog = getReportLog();
-        JSONArray resultsArray = new JSONArray();
-        TestStatus status = TestStatus.TEST_STATUS_PASSED;
-        int notSupportedCount = 0;
-
-        for (AudioDeviceTestHost host : mTestHosts) {
-            DeviceData deviceData = host.mDeviceData;
-            boolean notSupported = deviceData.mTestResult == TestResult.NOT_SUPPORTED;
-            if (notSupported) {
-                notSupportedCount++;
-            } else if (deviceData.mTestResult != TestResult.PASS) {
-                status = TestStatus.TEST_STATUS_FAILED;
-            }
-
-            try {
-                resultsArray.put(deviceData.toJson());
-            } catch (JSONException e) {
-                Log.e(TAG, "Error building report JSON", e);
+        if (mTestHosts != null) {
+            for (AudioDeviceTestHost host : mTestHosts) {
+                builder.addLatencyResults(host.mDeviceData.toProto());
             }
         }
-        // For the cases when there is less than one supported device,
-        // there are not enough devices to run the test thus not supported.
-        if (notSupportedCount >= mTestHosts.size() - 1) {
-            status = TestStatus.TEST_STATUS_SKIPPED_UNSUPPORTED_DEVICE;
-        }
-        reportLog.addValues(KEY_LATENCY_RESULTS, resultsArray);
-        reportLog.addValue(KEY_OVERALL_STATUS, status.name(), ResultType.NEUTRAL, ResultUnit.NONE);
-        reportLog.submit();
+
+        recordBuilder.setAudioCommunicationLatencyActivity(builder.build());
     }
 
-    private boolean hasValidCommunication() {
+    @Nullable
+    private SkipReason checkSkipReason() {
         PackageManager pm = getPackageManager();
-        // Must support audio communication testing:
-        //   - Must support audio output
-        //   - Must support audio telephony
-        //   - Must not be TV or Auto (audio policy mix do not support set communication
-        //     output switching due to the audio policy manager routing priority)
-        return pm.hasSystemFeature(PackageManager.FEATURE_AUDIO_OUTPUT)
-                && pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
-                && !pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
-                && !pm.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE);
+        if (!pm.hasSystemFeature(PackageManager.FEATURE_AUDIO_OUTPUT)) {
+            return SkipReason.AUDIO_OUTPUT_UNSUPPORTED;
+        }
+        if (!pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
+            return SkipReason.TELEPHONY_UNSUPPORTED;
+        }
+        if (pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) {
+            return SkipReason.DEVICE_IS_TV;
+        }
+        if (pm.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)) {
+            return SkipReason.DEVICE_IS_AUTOMOTIVE;
+        }
+        if (!hasMoreThanOneDeviceToTest()) {
+            return SkipReason.INSUFFICIENT_COMMUNICATION_DEVICES;
+        }
+        return null;
     }
 
     /** Callback for audio device changes. Updates the availability status in the UI. */
@@ -706,24 +727,23 @@ public class AudioCommunicationLatencyActivity extends PassFailButtons.Activity 
             return mIsSupported;
         }
 
-        JSONObject toJson() throws JSONException {
-            JSONObject json = new JSONObject();
-            json.put(KEY_DEVICE_NAME, mName);
-            json.put(KEY_DEVICE_TYPE, mDeviceType);
-            json.put(KEY_NUM_TEST_RUNS, NUM_TEST_RUNS);
-            json.put(KEY_TEST_STATUS, getTestStatusFromCurrentResults());
+        CommunicationDeviceLatencyResult toProto() {
+            var resultBuilder =
+                    CommunicationDeviceLatencyResult.newBuilder()
+                            .setDeviceName(mName)
+                            .setDeviceType(mDeviceType)
+                            .setNumTestRuns(NUM_TEST_RUNS)
+                            .setTestStatus(getTestStatusFromCurrentResults());
 
             if (mTestResult == TestResult.PASS || mTestResult == TestResult.FAIL) {
-                json.put(KEY_LATENCY_AVERAGE_MS, mAverageLatency);
-                json.put(KEY_LATENCY_MIN_MS, mMinLatency);
-                json.put(KEY_LATENCY_MAX_MS, mMaxLatency);
-                json.put(KEY_STD_DEV_LATENCY_MS, mStdDevLatency);
-                // Reporting latency threshold since we may change this in the future,
-                // but furthermore this may be device type dependent depending on future test
-                // results.
-                json.put(KEY_AVG_THRESHOLD_MS, LATENCY_MUST_REPORT);
+                resultBuilder
+                        .setLatencyAverageMs(mAverageLatency)
+                        .setLatencyMinMs(mMinLatency)
+                        .setLatencyMaxMs(mMaxLatency)
+                        .setLatencyStdDevMs(mStdDevLatency)
+                        .setLatencyAverageMsThreshold(LATENCY_MUST_REPORT);
             }
-            return json;
+            return resultBuilder.build();
         }
 
         private TestStatus getTestStatusFromCurrentResults() {
@@ -731,7 +751,7 @@ public class AudioCommunicationLatencyActivity extends PassFailButtons.Activity 
                 case NOT_TESTED -> TestStatus.TEST_STATUS_NOT_RUN;
                 case FAIL -> TestStatus.TEST_STATUS_FAILED;
                 case PASS -> TestStatus.TEST_STATUS_PASSED;
-                case NOT_SUPPORTED -> TestStatus.TEST_STATUS_SKIPPED_UNSUPPORTED_DEVICE;
+                case NOT_SUPPORTED -> TestStatus.TEST_STATUS_SKIPPED;
                 default -> TestStatus.TEST_STATUS_UNSPECIFIED;
             };
         }

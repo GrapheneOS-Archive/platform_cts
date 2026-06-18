@@ -16,9 +16,6 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.getDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.media.midi.MidiDevice;
 import android.media.midi.MidiDeviceInfo;
 import android.media.midi.MidiManager;
@@ -30,6 +27,8 @@ import com.android.compatibility.common.util.CddTest;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.midilib.JavaMidiTestModule;
 import com.android.cts.verifier.audio.midilib.MidiIODevice;
+
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
 
 import java.io.IOException;
 import java.util.Collection;
@@ -63,8 +62,6 @@ public class MidiJavaTestActivity extends MidiTestActivityBase {
     private static final String TAG = "MidiJavaTestActivity";
     private static final boolean DEBUG = true;
 
-    // ReportLog Schema
-    private static final String SECTION_MIDI_JAVA = "midi_java";
 
     public MidiJavaTestActivity() {
         super();
@@ -83,8 +80,6 @@ public class MidiJavaTestActivity extends MidiTestActivityBase {
 
         super.onCreate(savedInstanceState);
 
-        mRequireReportLogToPass = true;
-
         startMidiEchoServer();
         scanMidiDevices();
 
@@ -92,8 +87,8 @@ public class MidiJavaTestActivity extends MidiTestActivityBase {
     }
 
     @Override
-    public final String getReportSectionName() {
-        return setTestNameSuffix(getDisplayMode(), SECTION_MIDI_JAVA);
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.MIDI_JAVA;
     }
 
     /**

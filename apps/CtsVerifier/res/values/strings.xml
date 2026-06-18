@@ -7506,6 +7506,7 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="skip_reason_device_is_emulator">The device is an emulator, so this test is skippable and a pass will be granted regardless of the result.</string>
     <string name="skip_reason_lacks_support_template">The device lacks %1$s support, so this test is skippable and a pass will be granted regardless of the result.</string>
     <string name="skip_reason_not_specific_device_template">The device is not categorized as %1$s, so this test is skippable and a pass will be granted regardless of the result.</string>
+    <string name="skip_reason_device_is_specific_type_template">The device is categorized as %1$s, so this test is skippable and a pass will be granted regardless of the result.</string>
 
     <!-- Strings for SimLockTestActivity -->
     <string name="sim_lock_test">SIM Lock Tests</string>
