@@ -3048,7 +3048,7 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
                         currentConfig.getVendorData(), testSoftApConfig.getVendorData()));
             }
 
-            if (Flags.apIsolate() && WifiBuildCompat.isAtLeastB()) {
+            if (WifiBuildCompat.isAtLeastB()) {
                 assertEquals(currentConfig.isClientIsolationEnabled(),
                         testSoftApConfig.isClientIsolationEnabled());
             }
@@ -3420,7 +3420,7 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
                         new OuiKeyedData.Builder(0x00112233, new PersistableBundle()).build();
                 softApConfigBuilder.setVendorData(Arrays.asList(vendorDataElement));
             }
-            if (Flags.apIsolate() && WifiBuildCompat.isAtLeastB()) {
+            if (WifiBuildCompat.isAtLeastB()) {
                 softApConfigBuilder.setClientIsolationEnabled(true);
             }
 
