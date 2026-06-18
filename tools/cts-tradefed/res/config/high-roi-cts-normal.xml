@@ -442,19 +442,6 @@
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionInteractionHistoryTest#executeAppFunctionInDifferentUser_shouldCreateInteractionHistoryInTargetUser"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionInteractionHistoryTest#executeAppFunction_shouldCreateInteractionHistoryInCurrentUser[IncludeRunOnPrimaryUser]"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionInteractionHistoryTest#uninstallTargetPackage_shouldDeleteInteractionHistory"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerTest#executeAppFunction_crossUser_success"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerTest#executeAppFunction_crossUser_success_nonParam"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerTest#executeAppFunction_crossUser_targetWorkProfileRestricted_fail[IncludeRunOnProfileOwnerPrimaryUser]"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerTest#executeAppFunction_crossUser_targetWorkProfileRestricted_fail[IncludeRunOnSystemDeviceOwnerUser]"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerTest#executeAppFunction_deviceOwnerRestricted_fail[IncludeRunOnProfileOwnerPrimaryUser]"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerTest#executeAppFunction_deviceOwnerRestricted_fail[IncludeRunOnSystemDeviceOwnerUser]"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerTest#executeAppFunction_failed_uncaughtClientException_nonParam"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerTest#executeAppFunction_largeBytes_success"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerTest#executeAppFunction_platformManager_platformAppFunctionService_success[IncludeRunOnPrimaryUser]"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerTest#executeAppFunction_platformManager_platformAppFunctionService_success_nonParam"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerTest#executeAppFunction_throwsException_nonParam"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerTest#isAppFunctionEnabled_functionNotExist"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerTest#setAppFunctionEnabled_functionDefaultEnabled[IncludeRunOnPrimaryUser]"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerV2Test#checkManagerNotNull"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerV2Test#executeAppFunctionWithPermission_processStateIsBfgs"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionManagerV2Test#executeAppFunction_cancellationSignal_cancellationTimedOut_unbind"/>
@@ -638,7 +625,6 @@
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases[run-on-secondary-user] android.app.appfunctions.cts.GetAppFunctionStatesTest#getAppFunctionStates_returnsCorrectDefaultState_withPermission[IncludeRunOnSecondaryUser]"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases[run-on-secondary-user] android.app.appfunctions.cts.ObserveAppFunctionsTest#registerDynamicFunction_callsOnAppFunctionsChangedIfEnabled[IncludeRunOnSecondaryUser]"/>
     <!-- CtsAppFunctionTestCases[run-on-work-profile] -->
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases[run-on-work-profile] android.app.appfunctions.cts.AppFunctionManagerTest#executeAppFunction_crossUser_targetWorkProfileRestricted_fail[IncludeRunOnProfileOwnerProfileWithNoDeviceOwner]"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases[run-on-work-profile] android.app.appfunctions.cts.AppFunctionManagerV2Test#executeAppFunction_deviceOwnerRestricted_fail[IncludeRunOnProfileOwnerProfileWithNoDeviceOwner]"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases[run-on-work-profile] android.app.appfunctions.cts.AppFunctionManagerV2Test#executeAppFunction_runInWorkProfile_fail"/>
     <!-- CtsAppInteractionTestCases -->
