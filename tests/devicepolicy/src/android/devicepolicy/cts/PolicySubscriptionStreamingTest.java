@@ -17,6 +17,9 @@
 package android.devicepolicy.cts;
 
 import static android.app.admin.DevicePolicyManager.POLICY_SCOPE_DEVICE;
+import static android.app.admin.DevicePolicyManager.POLICY_SCOPE_USER;
+import static android.app.admin.policy.DataLeakPrevention.UNIVERSAL_CLIPBOARD_ALLOWED;
+import static android.app.admin.policy.DataLeakPrevention.UNIVERSAL_CLIPBOARD_DISALLOWED;
 import static android.app.admin.policy.DateTime.AUTO_TIME_DISABLED;
 import static android.app.admin.policy.DateTime.AUTO_TIME_ENABLED;
 import static android.app.admin.policy.DateTime.AUTO_TIME_USER_CHOICE;
@@ -97,6 +100,57 @@ public final class PolicySubscriptionStreamingTest {
             assertThat(updateEvent.data()).isEqualTo(AUTO_TIME_ENABLED);
         } finally {
             dpcInstance.setAutoTimePolicy(POLICY_SCOPE_DEVICE, AUTO_TIME_USER_CHOICE);
+        }
+    }
+
+    @Test
+    @EnsureHasDeviceOwner(isPrimary = true)
+    @RequiresFlagsEnabled(android.app.admin.flags.Flags.FLAG_POLICY_STREAMLINING_SUBSCRIPTIONS)
+    public void addResolvedPerUserPolicyCallback_doesNotNotifyInitialValue() {
+        var dpcInstance = dpc(sDeviceState).testApp().instance(dpc(sDeviceState).user());
+
+        EventLogs.resetLogs();
+
+        dpcInstance.subscribeToUniversalClipboardPolicy();
+
+        EventLogs<CustomEvent> logs =
+                CustomEvent.queryPackage(dpcInstance.packageName())
+                        .whereTag()
+                        .isEqualTo("PolicyInitial");
+
+        var initialEvent = logs.poll(Duration.ofSeconds(5));
+        assertThat(initialEvent).isNull();
+    }
+
+    @Test
+    @EnsureHasDeviceOwner(isPrimary = true)
+    @RequiresFlagsEnabled(android.app.admin.flags.Flags.FLAG_POLICY_STREAMLINING_SUBSCRIPTIONS)
+    public void addResolvedPerUserPolicyCallback_notifiesOnChanges() throws Exception {
+        var dpcInstance = dpc(sDeviceState).testApp().instance(dpc(sDeviceState).user());
+
+        try {
+            EventLogs.resetLogs();
+
+            EventLogs<CustomEvent> updateLogs =
+                    CustomEvent.queryPackage(dpcInstance.packageName())
+                            .whereTag()
+                            .isEqualTo("PolicyUpdated")
+                            .whereData()
+                            .isEqualTo(UNIVERSAL_CLIPBOARD_DISALLOWED);
+
+            dpcInstance.setUniversalClipboardPolicy(POLICY_SCOPE_USER, UNIVERSAL_CLIPBOARD_ALLOWED);
+            dpcInstance.subscribeToUniversalClipboardPolicy();
+
+            // Trigger change
+            dpcInstance.setUniversalClipboardPolicy(
+                    POLICY_SCOPE_USER, UNIVERSAL_CLIPBOARD_DISALLOWED);
+
+            // Wait for update
+            var updateEvent = updateLogs.poll(Duration.ofSeconds(30));
+            assertThat(updateEvent).isNotNull();
+            assertThat(updateEvent.data()).isEqualTo(UNIVERSAL_CLIPBOARD_DISALLOWED);
+        } finally {
+            dpcInstance.setUniversalClipboardPolicy(POLICY_SCOPE_USER, null);
         }
     }
 }
