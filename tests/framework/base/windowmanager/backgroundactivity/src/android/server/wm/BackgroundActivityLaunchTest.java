@@ -26,6 +26,7 @@ import static android.app.AppOpsManager.MODE_ERRORED;
 import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
 import static android.server.wm.BuildUtils.HW_TIMEOUT_MULTIPLIER;
 import static android.server.wm.ShellCommandHelper.executeShellCommand;
+import static android.server.wm.ShellCommandHelper.executeShellCommandAndGetStdout;
 import static android.server.wm.UiDeviceUtils.pressHomeButton;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_BACKGROUND_ACTIVITY;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_FOREGROUND_ACTIVITY;
@@ -120,6 +121,7 @@ import com.android.compatibility.common.util.AppOpsUtils;
 import com.android.modules.utils.build.SdkLevel;
 import com.android.window.flags.Flags;
 
+import org.junit.After;
 import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
@@ -1752,5 +1754,121 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         final ActivityOptions launchOptions = ActivityOptions.makeBasic();
         launchOptions.setLaunchWindowingMode(WINDOWING_MODE_FULLSCREEN);
         return launchOptions;
+    }
+
+    private static final long RESTRICT_COMPANION_BAL = 525133623L;
+
+    private void associateCompanionApp(String packageName) {
+        String userId = String.valueOf(mContext.getUserId());
+        String macAddress = "00:00:00:00:00:aa";
+        // Try new format first (with options)
+        String cmd =
+                "cmd companiondevice associate "
+                        + userId
+                        + " "
+                        + packageName
+                        + " --mac-address "
+                        + macAddress
+                        + " --self-managed true";
+        String output = executeShellCommandAndGetStdout(cmd);
+        if (output.contains("Unknown option") || output.contains("Exception occurred")) {
+            // Try old format
+            cmd =
+                    "cmd companiondevice associate "
+                            + userId
+                            + " "
+                            + packageName
+                            + " "
+                            + macAddress
+                            + " null true";
+            executeShellCommand(cmd);
+        }
+    }
+
+    private void disassociateCompanionApp(String packageName) {
+        String userId = String.valueOf(mContext.getUserId());
+        String macAddress = "00:00:00:00:00:aa";
+        // Try new format first
+        String cmd =
+                "cmd companiondevice disassociate "
+                        + userId
+                        + " "
+                        + packageName
+                        + " --mac-address "
+                        + macAddress;
+        String output = executeShellCommandAndGetStdout(cmd);
+        if (output.contains("Unknown option") || output.contains("Exception occurred")) {
+            // Try old format
+            cmd =
+                    "cmd companiondevice disassociate "
+                            + userId
+                            + " "
+                            + packageName
+                            + " "
+                            + macAddress;
+            executeShellCommand(cmd);
+        }
+    }
+
+    @Override
+    @After
+    public void tearDown() throws Exception {
+        // Disassociate companion apps
+        disassociateCompanionApp(APP_A_PACKAGE_NAME);
+        disassociateCompanionApp(APP_A_33_PACKAGE_NAME);
+        // Reset compat changes
+        executeShellCommand("am compat reset " + RESTRICT_COMPANION_BAL + " " + APP_A_PACKAGE_NAME);
+        executeShellCommand(
+                "am compat reset " + RESTRICT_COMPANION_BAL + " " + APP_A_33_PACKAGE_NAME);
+        super.tearDown();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_BAL_RESTRICT_COMPANION_BAL)
+    public void testCompanionAppBal_blockedIfCurrentSdk() throws Exception {
+        // Force enable compat change for AppA (simulating target SDK > CINNAMON_BUN)
+        executeShellCommand(
+                "am compat enable " + RESTRICT_COMPANION_BAL + " " + APP_A_PACKAGE_NAME);
+
+        associateCompanionApp(APP_A_PACKAGE_NAME);
+
+        // Start AppA background activity and verify it is blocked
+        sendBroadcastAndWait(APP_A_SIMPLE_BROADCAST_RECEIVER);
+        startBackgroundActivity(APP_A_TEST_SERVICE, APP_A_BACKGROUND_ACTIVITY);
+
+        assertPackageNotFocused(APP_A_PACKAGE_NAME);
+        assertTaskStackIsEmpty(APP_A_BACKGROUND_ACTIVITY);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_BAL_RESTRICT_COMPANION_BAL)
+    public void testCompanionAppBal_allowedIfLegacySdk() throws Exception {
+        // Compat change is disabled by default for AppA33 (target SDK 33 <= CINNAMON_BUN)
+        executeShellCommand(
+                "am compat reset " + RESTRICT_COMPANION_BAL + " " + APP_A_33_PACKAGE_NAME);
+
+        associateCompanionApp(APP_A_33_PACKAGE_NAME);
+
+        // Start AppA33 background activity and verify it is allowed
+        startBackgroundActivity(APP_A_33_TEST_SERVICE, APP_A_33_BACKGROUND_ACTIVITY);
+
+        assertActivityFocused(APP_A_33_BACKGROUND_ACTIVITY);
+        assertTaskStackHasComponents(APP_A_33_BACKGROUND_ACTIVITY, APP_A_33_BACKGROUND_ACTIVITY);
+    }
+
+    @Test
+    @RequiresFlagsDisabled(Flags.FLAG_BAL_RESTRICT_COMPANION_BAL)
+    public void testCompanionAppBal_allowedIfFlagDisabled() throws Exception {
+        // Even if compat change is enabled, if flag is disabled, BAL should be allowed.
+        executeShellCommand(
+                "am compat enable " + RESTRICT_COMPANION_BAL + " " + APP_A_PACKAGE_NAME);
+
+        associateCompanionApp(APP_A_PACKAGE_NAME);
+
+        sendBroadcastAndWait(APP_A_SIMPLE_BROADCAST_RECEIVER);
+        startBackgroundActivity(APP_A_TEST_SERVICE, APP_A_BACKGROUND_ACTIVITY);
+
+        assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
+        assertTaskStackHasComponents(APP_A_BACKGROUND_ACTIVITY, APP_A_BACKGROUND_ACTIVITY);
     }
 }
