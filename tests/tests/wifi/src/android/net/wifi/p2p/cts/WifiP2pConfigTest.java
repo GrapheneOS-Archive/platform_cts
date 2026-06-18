@@ -199,7 +199,6 @@ public class WifiP2pConfigTest extends WifiJUnit4TestBase {
     }
 
     @ApiTest(apis = {"android.net.wifi.p2p.WifiP2pConfig#getPccModeConnectionType"})
-    @RequiresFlagsEnabled(Flags.FLAG_WIFI_DIRECT_R2)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
     @Test
     public void wifiP2pConfigBuilderWithPccModeConnectionType() {
@@ -215,7 +214,6 @@ public class WifiP2pConfigTest extends WifiJUnit4TestBase {
 
     @ApiTest(apis = {"android.net.wifi.p2p.WifiP2pConfig#getGroupOwnerVersion",
             "android.net.wifi.p2p.WifiP2pConfig#setGroupOwnerVersion"})
-    @RequiresFlagsEnabled(Flags.FLAG_WIFI_DIRECT_R2)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
     @Test
     public void wifiP2pConfigSetGetGroupOwnerVersion() {
@@ -226,7 +224,6 @@ public class WifiP2pConfigTest extends WifiJUnit4TestBase {
 
     @ApiTest(apis = {"android.net.wifi.p2p.WifiP2pConfig#getPairingBootstrappingConfig",
             "android.net.wifi.p2p.WifiP2pConfig.Builder#setPairingBootstrappingConfig"})
-    @RequiresFlagsEnabled(Flags.FLAG_WIFI_DIRECT_R2)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
     @Test
     public void wifiP2pConfigBuilderWithWifiP2pPairingBootstrappingConfig() {
@@ -248,7 +245,6 @@ public class WifiP2pConfigTest extends WifiJUnit4TestBase {
                 "android.net.wifi.p2p.WifiP2pConfig#isAuthorizeConnectionFromPeerEnabled",
                 "android.net.wifi.p2p.WifiP2pConfig.Builder#setAuthorizeConnectionFromPeerEnabled"
             })
-    @RequiresFlagsEnabled(Flags.FLAG_WIFI_DIRECT_R2)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
     @Test
     public void wifiP2pConfigBuilderWithAuthorizeConnectionFromPeer() throws Exception {

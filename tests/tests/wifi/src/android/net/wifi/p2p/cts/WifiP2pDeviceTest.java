@@ -77,7 +77,6 @@ public class WifiP2pDeviceTest extends WifiJUnit4TestBase {
             "android.net.wifi.p2p.WifiP2pDevice#isPassphraseKeypadBootstrappingMethodSupported",
             "android.net.wifi.p2p.WifiP2pDevice#isPinCodeDisplayBootstrappingMethodSupported",
             "android.net.wifi.p2p.WifiP2pDevice#isPinCodeKeypadBootstrappingMethodSupported"})
-    @RequiresFlagsEnabled(Flags.FLAG_WIFI_DIRECT_R2)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
     @Test
     public void defaultBootstrappingMethodSupportCheck() {
