@@ -47,6 +47,7 @@ import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireFeature;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnDevicePolicyManagementRoleHolderUser;
 import com.android.bedstead.enterprise.policies.PasswordComplexity;
 import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
 import com.android.bedstead.nene.TestApis;
@@ -127,6 +128,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     // we can't test the local receiver so we can only use a cansetpolicy test - once we add the
     // permission to shell we can create policy applies + policy does not apply tests.
     @CanSetPolicyTest(policy = PasswordComplexity.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity")
     public void setRequiredPasswordComplexity_requiredComplexityIsSet() {
@@ -153,6 +155,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     }
 
     @CanSetPolicyTest(policy = PasswordComplexity.class, singleTestOnly = true)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getPasswordComplexity")
     public void getPasswordComplexity_noPassword_returnsPasswordComplexityNone() {
@@ -162,6 +165,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
 
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @CanSetPolicyTest(policy = PasswordComplexity.class, singleTestOnly = true)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getPasswordComplexity")
     public void getPasswordComplexity_patternLength4_returnsPasswordComplexityLow() {
@@ -176,6 +180,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
 
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @CanSetPolicyTest(policy = PasswordComplexity.class, singleTestOnly = true)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getPasswordComplexity")
     public void getPasswordComplexity_patternLength8_returnsPasswordComplexityLow() {
@@ -190,6 +195,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
 
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @CanSetPolicyTest(policy = PasswordComplexity.class, singleTestOnly = true)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getPasswordComplexity")
     public void getPasswordComplexity_pinOrderedLength4_returnsPasswordComplexityLow() {
@@ -204,6 +210,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
 
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @CanSetPolicyTest(policy = PasswordComplexity.class, singleTestOnly = true)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getPasswordComplexity")
     public void getPasswordComplexity_pinOrderedLength8_returnsPasswordComplexityLow() {
@@ -218,6 +225,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
 
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @CanSetPolicyTest(policy = PasswordComplexity.class, singleTestOnly = true)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getPasswordComplexity")
     public void getPasswordComplexity_pinNotOrderedLength4_returnsPasswordComplexityMedium() {
@@ -232,6 +240,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
 
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @CanSetPolicyTest(policy = PasswordComplexity.class, singleTestOnly = true)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getPasswordComplexity")
     public void getPasswordComplexity_pinNotOrderedLength7_returnsPasswordComplexityMedium() {
@@ -246,6 +255,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
 
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @CanSetPolicyTest(policy = PasswordComplexity.class, singleTestOnly = true)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getPasswordComplexity")
     public void getPasswordComplexity_alphabeticLength4_returnsPasswordComplexityMedium() {
@@ -260,6 +270,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
 
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @CanSetPolicyTest(policy = PasswordComplexity.class, singleTestOnly = true)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getPasswordComplexity")
     public void getPasswordComplexity_alphabeticLength5_returnsPasswordComplexityMedium() {
@@ -274,6 +285,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
 
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @CanSetPolicyTest(policy = PasswordComplexity.class, singleTestOnly = true)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getPasswordComplexity")
     public void getPasswordComplexity_alphanumericLength4_returnsPasswordComplexityMedium() {
@@ -288,6 +300,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
 
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @CanSetPolicyTest(policy = PasswordComplexity.class, singleTestOnly = true)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getPasswordComplexity")
     public void getPasswordComplexity_alphanumericLength5_returnsPasswordComplexityMedium() {
@@ -302,6 +315,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
 
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @CanSetPolicyTest(policy = PasswordComplexity.class, singleTestOnly = true)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getPasswordComplexity")
     public void getPasswordComplexity_pinNotOrderedLength8_returnsPasswordComplexityHigh() {
@@ -316,6 +330,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
 
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @CanSetPolicyTest(policy = PasswordComplexity.class, singleTestOnly = true)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getPasswordComplexity")
     public void getPasswordComplexity_alphabeticLength6_returnsPasswordComplexityHigh() {
@@ -330,6 +345,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
 
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @CanSetPolicyTest(policy = PasswordComplexity.class, singleTestOnly = true)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getPasswordComplexity")
     public void getPasswordComplexity_alphanumericLength6_returnsPasswordComplexityHigh() {
@@ -348,6 +364,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
 
 
     @CanSetPolicyTest(policy = PasswordComplexity.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Interactive
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity")
     public void setRequiredPasswordComplexity_none_canSetNone() throws Exception {
@@ -368,6 +385,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     }
 
     @CanSetPolicyTest(policy = PasswordComplexity.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Interactive
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity")
     public void setRequiredPasswordComplexity_low_cannotSetNone() throws Exception {
@@ -387,6 +405,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     }
 
     @CanSetPolicyTest(policy = PasswordComplexity.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Interactive
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity")
     public void setRequiredPasswordComplexity_low_canSetLowComplexity() throws Exception {
@@ -411,6 +430,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     }
 
     @CanSetPolicyTest(policy = PasswordComplexity.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Interactive
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity")
     public void setRequiredPasswordComplexity_medium_cannotSetLowComplexity() throws Exception {
@@ -433,6 +453,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     }
 
     @CanSetPolicyTest(policy = PasswordComplexity.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Interactive
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity")
     public void setRequiredPasswordComplexity_medium_canSetMediumComplexity() throws Exception {
@@ -457,6 +478,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     }
 
     @CanSetPolicyTest(policy = PasswordComplexity.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Interactive
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity")
     public void setRequiredPasswordComplexity_high_cannotSetMediumComplexity() throws Exception {
@@ -479,6 +501,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     }
 
     @CanSetPolicyTest(policy = PasswordComplexity.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Interactive
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity")
     public void setRequiredPasswordComplexity_high_canSetHighComplexity() throws Exception {
@@ -504,6 +527,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
 
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = PasswordComplexity.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity",
             "android.app.admin.DevicePolicyManager#getRequiredPasswordComplexity"})
     public void setRequiredPasswordComplexity_success() {
@@ -521,6 +545,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     @Postsubmit(reason = "new test")
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @PolicyAppliesTest(policy = PasswordComplexity.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity")
     public void setRequiredPasswordComplexity_low_passwordThatMeetsLowPasswordBandRequired() {
         try {
@@ -537,6 +562,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
 
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = PasswordComplexity.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity")
     public void setRequiredPasswordComplexity_medium_passwordThatMeetsMediumPasswordBandRequired() {
@@ -558,6 +584,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     // currently these reasons might not be accurate...
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = PasswordComplexity.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity")
     public void setRequiredPasswordComplexity_high_passwordThatMeetsHighPasswordBandRequired() {
@@ -605,6 +632,7 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
 
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = PasswordComplexity.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     public void setRequiredPasswordComplexity_isLogged() {
         int initialPasswordComplexity =
                 dpc(sDeviceState).devicePolicyManager().getRequiredPasswordComplexity();

@@ -169,14 +169,6 @@ public @interface EnterprisePolicy {
     // This is to be used to mark specific annotations as not generating PolicyDoesNotApply tests
     int DO_NOT_APPLY_TO_CANNOT_SET_POLICY_TESTS = 1 << 19;
 
-    /**
-     * A policy that the DPM Role Holder can use.
-     *
-     * <p>This should only be used when the role holder is special cased by role. If this capability
-     * is granted by some permission the role holder holds, do not use this flag and instead specify
-     * the permission on the policy.
-     */
-    int APPLIED_BY_DPM_ROLE_HOLDER = 1 << 20 | (DO_NOT_APPLY_TO_CANNOT_SET_POLICY_TESTS);
 
     /**
      * A policy which applies even when the user is not in the foreground.
@@ -217,8 +209,7 @@ public @interface EnterprisePolicy {
                     | APPLIED_BY_FINANCED_DEVICE_OWNER
                     | APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
                     | APPLIED_BY_PARENT_INSTANCE_OF_NON_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
-                    | APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
-                    | APPLIED_BY_DPM_ROLE_HOLDER;
+                    | APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE;
 
     /** Flags indicating DPC states which can set the policy. */
     int[] dpc() default {};
