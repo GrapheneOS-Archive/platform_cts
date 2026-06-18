@@ -42,7 +42,7 @@ import static android.media.AudioManager.VIBRATE_SETTING_ON;
 import static android.media.AudioManager.VIBRATE_SETTING_ONLY_SILENT;
 import static android.media.AudioManager.VIBRATE_TYPE_NOTIFICATION;
 import static android.media.AudioManager.VIBRATE_TYPE_RINGER;
-import static android.media.AudioTrack.WRITE_NON_BLOCKING;
+import static android.media.AudioTrack.WRITE_BLOCKING;
 import static android.media.audio.Flags.FLAG_SCO_MANAGED_BY_AUDIO;
 import static android.media.audio.cts.AudioTestUtil.resetVolumeIndex;
 import static android.media.audio.cts.AudioVolumeTestRule.INIT_VOL;
@@ -156,6 +156,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
@@ -1415,14 +1416,18 @@ public class AudioManagerTest {
                 mAudioManager.adjustStreamVolume(
                         AudioManager.STREAM_ASSISTANT, AudioManager.ADJUST_UNMUTE, 0);
             }
+            ExecutorService executor = Executors.newFixedThreadPool(tracks.size());
             try {
                 byte[] data = new byte[FUTURE_WAIT_SECS * 48000];
 
                 for (AudioTrack track : tracks) {
-                    track.play();
-                    // Write data to keep the track in the playback thread and trigger the mute
-                    // event
-                    track.write(data, 0, data.length, WRITE_NON_BLOCKING);
+                    executor.submit(
+                            () -> {
+                                track.play();
+                                // Write data to keep the track in the playback thread and trigger
+                                // the mute event
+                                track.write(data, 0, data.length, WRITE_BLOCKING);
+                            });
                 }
 
                 final Map<Integer, MuteStateTransition> muteAssistantTransition =
@@ -1437,6 +1442,8 @@ public class AudioManagerTest {
                         "AudioPlaybackConfiguration should be muted by STREAM_ASSISTANT",
                         allMutedFuture.get(FUTURE_WAIT_SECS, TimeUnit.SECONDS));
             } finally {
+                executor.shutdownNow();
+                executor.close();
                 mAudioManager.unregisterAudioPlaybackCallback(callback);
                 for (AudioTrack track : tracks) {
                     track.stop();
