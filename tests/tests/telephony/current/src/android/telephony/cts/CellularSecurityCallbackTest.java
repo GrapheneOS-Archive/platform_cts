@@ -19,9 +19,16 @@ import static android.telephony.CellularIdentifierDisclosure.CELLULAR_IDENTIFIER
 import static android.telephony.CellularIdentifierDisclosure.NAS_PROTOCOL_MESSAGE_ATTACH_REQUEST;
 import static android.telephony.SecurityAlgorithmUpdate.CONNECTION_EVENT_CS_SIGNALLING_GSM;
 import static android.telephony.SecurityAlgorithmUpdate.SECURITY_ALGORITHM_A50;
+import static android.telephony.SecurityAlgorithmUpdate.SECURITY_ALGORITHM_A53;
+import static android.telephony.SecurityAlgorithmUpdate.SECURITY_ALGORITHM_HMAC_SHA1_96;
+import static android.telephony.SecurityAlgorithmUpdate.SECURITY_LEVEL_INSECURE;
+import static android.telephony.SecurityAlgorithmUpdate.SECURITY_LEVEL_LEGACY;
+import static android.telephony.SecurityAlgorithmUpdate.SECURITY_LEVEL_SECURE;
 import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_US_FI;
 
 import static androidx.test.InstrumentationRegistry.getContext;
+
+import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -54,6 +61,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 
+import java.util.Arrays;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
@@ -74,6 +82,7 @@ public class CellularSecurityCallbackTest {
     private final Executor mSimpleExecutor = Runnable::run;
     private final Object mLock = new Object();
     private boolean mOnSecurityAlgorithmsChangedCalled;
+    private SecurityAlgorithmUpdate mSecurityAlgorithmUpdate;
     private boolean mOnCellularIdentifierDisclosedChangedCalled;
     private boolean mOnNetworkSecurityEventsCalled;
     private PackageManager mPackageManager;
@@ -157,6 +166,7 @@ public class CellularSecurityCallbackTest {
         public void onSecurityAlgorithmsChanged(SecurityAlgorithmUpdate update) {
             synchronized (mLock) {
                 mOnSecurityAlgorithmsChangedCalled = true;
+                mSecurityAlgorithmUpdate = update;
                 mLock.notify();
             }
         }
@@ -180,11 +190,13 @@ public class CellularSecurityCallbackTest {
         mSecurityAlgorithmsListener = new SecurityAlgorithmsListener();
 
         registerTelephonyCallbackWithPermission(mSecurityAlgorithmsListener);
-        SecurityAlgorithmUpdate update = new SecurityAlgorithmUpdate(
-                CONNECTION_EVENT_CS_SIGNALLING_GSM,
-                SECURITY_ALGORITHM_A50,
-                SECURITY_ALGORITHM_A50,
-                false);
+        SecurityAlgorithmUpdate update =
+                new SecurityAlgorithmUpdate(
+                        CONNECTION_EVENT_CS_SIGNALLING_GSM,
+                        SECURITY_ALGORITHM_A50,
+                        SECURITY_ALGORITHM_A50,
+                        false,
+                        System.currentTimeMillis());
 
         sMockModemManager.unsolSecurityAlgorithmsUpdated(SLOT_ID_0, update);
         synchronized (mLock) {
@@ -202,6 +214,102 @@ public class CellularSecurityCallbackTest {
         // Unregister callback
         unRegisterTelephonyCallback(mOnSecurityAlgorithmsChangedCalled,
                 mSecurityAlgorithmsListener);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_KEY_ENABLE_CELLULAR_SECURITY_API)
+    public void testSecurityAlgorithmUpdateSecurityLevel() throws Throwable {
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        // Inserting a SIM is necessary otherwise mockmodem will crash
+        assertTrue(
+                "Failed to insert SIM card",
+                sMockModemManager.insertSimCard(SLOT_ID_0, MOCK_SIM_PROFILE_ID_US_FI));
+        // Timeout required after inserting a SIM to prevent the test from flakiness
+        TimeUnit.MILLISECONDS.sleep(TIMEOUT);
+        // Enter service ...
+        sMockModemManager.changeNetworkService(SLOT_ID_0, MOCK_SIM_PROFILE_ID_US_FI, true);
+
+        assertFalse(mOnSecurityAlgorithmsChangedCalled);
+        mSecurityAlgorithmsListener = new SecurityAlgorithmsListener();
+        registerTelephonyCallbackWithPermission(mSecurityAlgorithmsListener);
+
+        // Case 1: Verifying the security algorithm as insecure.
+        SecurityAlgorithmUpdate updateInsecure =
+                new SecurityAlgorithmUpdate(
+                        CONNECTION_EVENT_CS_SIGNALLING_GSM,
+                        SECURITY_ALGORITHM_A50,
+                        SECURITY_ALGORITHM_A50,
+                        false,
+                        System.currentTimeMillis());
+
+        sMockModemManager.unsolSecurityAlgorithmsUpdated(SLOT_ID_0, updateInsecure);
+        synchronized (mLock) {
+            while (!mOnSecurityAlgorithmsChangedCalled) {
+                mLock.wait(WAIT_TIME);
+            }
+        }
+        assertTrue(
+                "onSecurityAlgorithmsChanged should be called", mOnSecurityAlgorithmsChangedCalled);
+        assertTrue(mSecurityAlgorithmUpdate.getTimestampMillis() > 0);
+        assertThat(mSecurityAlgorithmUpdate.getSecurityLevel()).isEqualTo(SECURITY_LEVEL_INSECURE);
+
+        // Leave service
+        sMockModemManager.changeNetworkService(SLOT_ID_0, MOCK_SIM_PROFILE_ID_US_FI, false);
+        mOnSecurityAlgorithmsChangedCalled = false;
+
+        // Case 2: Verifying the security algorithm as secure.
+        SecurityAlgorithmUpdate updateSecure =
+                new SecurityAlgorithmUpdate(
+                        CONNECTION_EVENT_CS_SIGNALLING_GSM,
+                        SECURITY_ALGORITHM_A53,
+                        SECURITY_ALGORITHM_A53,
+                        false,
+                        System.currentTimeMillis());
+
+        sMockModemManager.unsolSecurityAlgorithmsUpdated(SLOT_ID_0, updateSecure);
+        synchronized (mLock) {
+            while (!mOnSecurityAlgorithmsChangedCalled) {
+                mLock.wait(WAIT_TIME);
+            }
+        }
+        assertTrue(
+                "onSecurityAlgorithmsChanged should be called", mOnSecurityAlgorithmsChangedCalled);
+        assertTrue(mSecurityAlgorithmUpdate.getTimestampMillis() > 0);
+        assertThat(mSecurityAlgorithmUpdate.getSecurityLevel()).isEqualTo(SECURITY_LEVEL_SECURE);
+
+        // Leave service
+        sMockModemManager.changeNetworkService(SLOT_ID_0, MOCK_SIM_PROFILE_ID_US_FI, false);
+        mOnSecurityAlgorithmsChangedCalled = false;
+
+        // Case 3   : Verifying the security algorithm as legacy.
+        SecurityAlgorithmUpdate updateLegacy =
+                new SecurityAlgorithmUpdate(
+                        CONNECTION_EVENT_CS_SIGNALLING_GSM,
+                        SECURITY_ALGORITHM_HMAC_SHA1_96,
+                        SECURITY_ALGORITHM_HMAC_SHA1_96,
+                        false,
+                        System.currentTimeMillis());
+
+        sMockModemManager.unsolSecurityAlgorithmsUpdated(SLOT_ID_0, updateLegacy);
+        synchronized (mLock) {
+            while (!mOnSecurityAlgorithmsChangedCalled) {
+                mLock.wait(WAIT_TIME);
+            }
+        }
+        assertTrue(
+                "onSecurityAlgorithmsChanged should be called", mOnSecurityAlgorithmsChangedCalled);
+        assertTrue(mSecurityAlgorithmUpdate.getTimestampMillis() > 0);
+        assertThat(mSecurityAlgorithmUpdate.getSecurityLevel()).isEqualTo(SECURITY_LEVEL_LEGACY);
+
+        // Leave service
+        sMockModemManager.changeNetworkService(SLOT_ID_0, MOCK_SIM_PROFILE_ID_US_FI, false);
+        // Remove the SIM
+        assertTrue("Failed to remove SIM card", sMockModemManager.removeSimCard(SLOT_ID_0));
+        // Unregister callback
+        unRegisterTelephonyCallback(
+                mOnSecurityAlgorithmsChangedCalled, mSecurityAlgorithmsListener);
     }
 
     private CellularIdentifierDisclosedListener mCellularIdentifierDisclosedListener;
@@ -236,11 +344,13 @@ public class CellularSecurityCallbackTest {
         registerTelephonyCallbackWithPermission(mCellularIdentifierDisclosedListener);
 
         // Create Identifier here
-        CellularIdentifierDisclosure disclosure = new CellularIdentifierDisclosure(
-                NAS_PROTOCOL_MESSAGE_ATTACH_REQUEST,
-                CELLULAR_IDENTIFIER_IMSI,
-                "001001",
-                false);
+        CellularIdentifierDisclosure disclosure =
+                new CellularIdentifierDisclosure(
+                        NAS_PROTOCOL_MESSAGE_ATTACH_REQUEST,
+                        CELLULAR_IDENTIFIER_IMSI,
+                        "001001",
+                        false,
+                        System.currentTimeMillis());
 
         sMockModemManager.unsolCellularIdentifierDisclosed(SLOT_ID_0, disclosure);
         synchronized (mLock) {
@@ -308,13 +418,18 @@ public class CellularSecurityCallbackTest {
         // Reset for the next event.
         mOnNetworkSecurityEventsCalled = false;
 
-        NetworkSecurityEvent event = new NetworkSecurityEvent(
-                NetworkSecurityEvent.ALERT_CATEGORY_DOWNGRADE,
-                NetworkSecurityEvent.ALERT_STATUS_DETECTED,
-                new int[]{NetworkSecurityEvent.REASON_CODE_DOWNGRADE_FORCED_HANDOVER},
-                123L, 456, 789, "101112",
-                android.telephony.ServiceState.RIL_RADIO_TECHNOLOGY_LTE,
-                false);
+        NetworkSecurityEvent event =
+                new NetworkSecurityEvent(
+                        NetworkSecurityEvent.ALERT_CATEGORY_DOWNGRADE,
+                        NetworkSecurityEvent.ALERT_STATUS_DETECTED,
+                        new int[] {NetworkSecurityEvent.REASON_CODE_DOWNGRADE_FORCED_HANDOVER},
+                        123L,
+                        456,
+                        789,
+                        "101112",
+                        android.telephony.ServiceState.RIL_RADIO_TECHNOLOGY_LTE,
+                        false,
+                        System.currentTimeMillis());
         Set<NetworkSecurityEvent> events = new ArraySet<>();
         events.add(event);
         sMockModemManager.unsolOnNetworkSecurityEvents(SLOT_ID_0, events);
@@ -326,7 +441,7 @@ public class CellularSecurityCallbackTest {
         assertTrue("onNetworkSecurityEvents should be called", mOnNetworkSecurityEventsCalled);
         assertNotNull("NetworkSecurityEvents should not be null", mNetworkSecurityEvents);
         assertEquals(1, mNetworkSecurityEvents.size());
-        assertEquals(event, mNetworkSecurityEvents.iterator().next());
+        validateNetworkSecurityEvent(event, mNetworkSecurityEvents.iterator().next());
         // Leave service
         sMockModemManager.changeNetworkService(SLOT_ID_0, MOCK_SIM_PROFILE_ID_US_FI, false);
         // Remove the SIM
@@ -334,5 +449,18 @@ public class CellularSecurityCallbackTest {
         // Test unregister
         unRegisterTelephonyCallback(
                 mOnNetworkSecurityEventsCalled, mNetworkSecurityEventsCallback);
+    }
+
+    private void validateNetworkSecurityEvent(
+            NetworkSecurityEvent sendEvent, NetworkSecurityEvent receivedEvent) {
+        assertEquals(sendEvent.getAlertCategory(), receivedEvent.getAlertCategory());
+        assertEquals(sendEvent.getAlertStatus(), receivedEvent.getAlertStatus());
+        assertTrue(Arrays.equals(sendEvent.getReasonCodes(), receivedEvent.getReasonCodes()));
+        assertEquals(sendEvent.getCellId(), receivedEvent.getCellId());
+        assertEquals(sendEvent.getPhysicalCellId(), receivedEvent.getPhysicalCellId());
+        assertEquals(sendEvent.getArfcn(), receivedEvent.getArfcn());
+        assertEquals(sendEvent.getPlmn(), receivedEvent.getPlmn());
+        assertEquals(sendEvent.getRat(), receivedEvent.getRat());
+        assertEquals(sendEvent.isEmergency(), receivedEvent.isEmergency());
     }
 }
