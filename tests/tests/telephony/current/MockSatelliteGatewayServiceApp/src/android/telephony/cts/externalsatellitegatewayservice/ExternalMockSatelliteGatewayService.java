@@ -16,13 +16,14 @@
 
 package android.telephony.cts.externalsatellitegatewayservice;
 
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import android.app.Service;
 import android.content.Intent;
 import android.os.IBinder;
 import android.os.RemoteException;
 import android.util.Log;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -61,6 +62,24 @@ public class ExternalMockSatelliteGatewayService extends Service {
         }
         logd("CTS service bound");
         return mCtsBinder;
+    }
+
+    @Override
+    public boolean onUnbind(Intent intent) {
+        if (SERVICE_INTERFACE.equals(intent.getAction())) {
+            logd("Telephony service unbound");
+            mIsBound.set(false);
+        }
+        return true;
+    }
+
+    @Override
+    public void onRebind(Intent intent) {
+        if (SERVICE_INTERFACE.equals(intent.getAction())) {
+            logd("Telephony service rebound");
+            mIsBound.set(true);
+            notifyTelephonyServiceBound();
+        }
     }
 
     private void notifyTelephonyServiceBound() {

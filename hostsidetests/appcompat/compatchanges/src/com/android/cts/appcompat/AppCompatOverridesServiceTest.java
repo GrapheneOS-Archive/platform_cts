@@ -106,7 +106,6 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
 
         // Now uninstall the app and the override should be removed
         uninstallPackage(OVERRIDE_PKG, true);
-        RunUtil.getDefault().sleep(WAIT_TIME_MS);
 
         ctsChange = getChange(CTS_CHANGE_ID);
         assertThat(ctsChange.hasRawOverrides).isFalse();
@@ -251,7 +250,6 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
         // Now remove entry in flag and the override should be removed
         deleteFlagValue(OVERRIDE_PKG);
         uninstallPackage(OVERRIDE_PKG, false);
-        RunUtil.getDefault().sleep(WAIT_TIME_MS);
 
         ctsChange = getChange(CTS_CHANGE_ID);
         assertThat(ctsChange.hasRawOverrides).isFalse();
@@ -274,7 +272,6 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
         // Now uninstall the app and the override should be removed
         uninstallPackage(OVERRIDE_PKG, false);
         deleteFlagValue(OVERRIDE_PKG);
-        RunUtil.getDefault().sleep(WAIT_TIME_MS);
 
         ctsChange = getChange(CTS_CHANGE_ID);
         assertThat(ctsChange.hasRawOverrides).isFalse();
@@ -323,16 +320,17 @@ public class AppCompatOverridesServiceTest extends CompatChangeGatingTestCase {
 
     private Change getChange(long changeId, Boolean expectedHasRawOverrides) throws Exception {
         Change ctsChange = null;
-        int maxTries = 5;
-        for (int i = 0; i < maxTries; i++) {
-            Thread.sleep(WAIT_TIME_MS);
+        long timeout = System.currentTimeMillis() + 15_000;
+        while (System.currentTimeMillis() < timeout) {
             ctsChange = getOnDeviceChangeIdConfig(changeId);
             if (ctsChange != null
                     && (expectedHasRawOverrides == null
                             || ctsChange.hasRawOverrides == expectedHasRawOverrides)) {
-                break;
+                return ctsChange;
             }
+            RunUtil.getDefault().sleep(500);
         }
+        ctsChange = getOnDeviceChangeIdConfig(changeId);
         assertWithMessage("CTS specific change %s not found on device", changeId)
                 .that(ctsChange).isNotNull();
         return ctsChange;

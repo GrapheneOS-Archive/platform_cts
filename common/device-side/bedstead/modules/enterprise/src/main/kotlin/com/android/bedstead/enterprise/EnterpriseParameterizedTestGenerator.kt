@@ -77,10 +77,6 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
         val enterprisePolicy =
             if (policy.isNotEmpty()) {
                 unionPolicies(policy)
-            } else if (policyUnion.isNotEmpty()) {
-                unionPolicies(policyUnion)
-            } else if (policyIntersection.isNotEmpty()) {
-                intersectPolicies(policyIntersection.map { it.java }.toTypedArray())
             } else {
                 check(scope != 0) { "validate() should have rejected this annotation" }
                 getPolicyWithScope(classAnnotations, scope)
@@ -109,11 +105,9 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
     private fun CanSetPolicyTest.validate() {
         var numberOfUniquePolicySet = 0
         if (policy.isNotEmpty()) numberOfUniquePolicySet++
-        if (policyUnion.isNotEmpty()) numberOfUniquePolicySet++
-        if (policyIntersection.isNotEmpty()) numberOfUniquePolicySet++
         if (scope != 0) numberOfUniquePolicySet++
         check(numberOfUniquePolicySet == 1) {
-            "Exactly 1 of policy/policyUnion/policyIntersection/scope must be set"
+            "Exactly 1 of policy/scope must be set"
         }
     }
 
@@ -174,69 +168,6 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
         return EnterprisePolicyWrapper(
             "MergedPolicy",
             dpc.toIntArray(),
-            permissions.toTypedArray(),
-            appOps.toTypedArray(),
-            delegatedScopes.filterNotNull().toTypedArray(),
-        )
-    }
-
-    /**
-     * Create a new [EnterprisePolicy] with DPC that fulfills all the requirements of all the
-     * provided policies.
-     *
-     * Example usage:
-     *
-     * Policy 1: APPLIED_BY_DEVICE_OWNER | APPLIES_GLOBALLY, APPLIED_BY_PROFILE_OWNER |
-     * APPLIES_TO_OWN_USER
-     *
-     * Policy 2: APPLIED_BY_DEVICE_OWNER | APPLIES_TO_OWN_USER
-     *
-     * EnterprisePolicy.dpc(): APPLIED_BY_DEVICE_OWNER | APPLIES_TO_OWN_USER
-     *
-     * Each policy will have flags validated.
-     */
-    private fun intersectPolicies(policies: Array<Class<*>>): EnterprisePolicyWrapper {
-        check(policies.isNotEmpty()) { "Cannot intersect 0 policies" }
-        if (policies.size == 1) {
-            // Nothing to intersect, just return the only one
-            return EnterprisePolicyWrapper.fromPolicyClass(policies[0])
-        }
-
-        val permissions: MutableSet<EnterprisePolicy.Permission> = HashSet()
-        val appOps: MutableSet<EnterprisePolicy.AppOp> = HashSet()
-        var delegatedScopes: Set<String?> = HashSet()
-
-        var intersectDpc = 0.inv()
-
-        for (policy in policies) {
-            val wrapper = EnterprisePolicyWrapper.fromPolicyClass(policy)
-
-            for (dpcPolicy in wrapper.dpc) {
-                intersectDpc = intersectDpc and dpcPolicy
-            }
-
-            // TODO: (b/331606832) support permissions intersection
-            permissions.addAll(wrapper.permissions)
-
-            // TODO: (b/341401594) support appOps intersection
-            appOps.addAll(wrapper.appOps)
-
-            if (wrapper.delegatedScopes.isNotEmpty()) {
-                val newDelegatedScopes = ImmutableSet.copyOf(wrapper.delegatedScopes)
-                check(
-                    delegatedScopes.isEmpty() || delegatedScopes.containsAll(newDelegatedScopes)
-                ) {
-                    ("Cannot intersect multiple policies which define different delegated scopes." +
-                        " You should separate this into multiple tests.")
-                }
-
-                delegatedScopes = newDelegatedScopes
-            }
-        }
-
-        return EnterprisePolicyWrapper(
-            "IntersectedPolicy",
-            intArrayOf(intersectDpc),
             permissions.toTypedArray(),
             appOps.toTypedArray(),
             delegatedScopes.filterNotNull().toTypedArray(),

@@ -1575,6 +1575,11 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                     "Timed out waiting for modem state change", stateCallback.waitUntilResult(2));
             assertFalse(isSatelliteEnabled());
         } finally {
+            try {
+                sSatelliteManager.setDeviceAlignedWithSatellite(false);
+            } catch (Exception e) {
+                logd("Failed to reset device alignment: " + e);
+            }
             assertTrue(
                     "Failed to set satellite controller timeout duration",
                     sMockSatelliteServiceManager.setSatelliteControllerTimeoutDuration(

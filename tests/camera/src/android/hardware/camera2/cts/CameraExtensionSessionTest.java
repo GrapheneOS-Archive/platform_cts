@@ -27,7 +27,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.timeout;
@@ -954,13 +954,11 @@ public class CameraExtensionSessionTest extends Camera2ParameterizedTestCase {
                                     new HandlerExecutor(mTestRule.getHandler()),
                                     repeatingCaptureCallback);
 
-                    Thread.sleep(REPEATING_REQUEST_TIMEOUT_MS);
-
-                    verify(repeatingCallbackMock, atLeastOnce())
+                    verify(repeatingCallbackMock, timeout(REPEATING_REQUEST_TIMEOUT_MS).atLeast(10))
+                            .onCaptureProcessStarted(extensionSession, repeatingRequest);
+                    verify(repeatingCallbackMock, atLeast(10))
                             .onCaptureStarted(eq(extensionSession), eq(repeatingRequest),
                                     anyLong());
-                    verify(repeatingCallbackMock, atLeastOnce())
-                            .onCaptureProcessStarted(extensionSession, repeatingRequest);
                     if (captureResultsSupported) {
                         verify(repeatingCallbackMock,
                                 timeout(MULTI_FRAME_CAPTURE_IMAGE_TIMEOUT_MS).atLeastOnce())
@@ -1602,13 +1600,11 @@ public class CameraExtensionSessionTest extends Camera2ParameterizedTestCase {
                                     new HandlerExecutor(mTestRule.getHandler()),
                                     repeatingCaptureCallback);
 
-                    Thread.sleep(REPEATING_REQUEST_TIMEOUT_MS);
-
-                    verify(repeatingCallbackMock, atLeastOnce())
+                    verify(repeatingCallbackMock, timeout(REPEATING_REQUEST_TIMEOUT_MS).atLeast(10))
+                            .onCaptureProcessStarted(extensionSession, repeatingRequest);
+                    verify(repeatingCallbackMock, atLeast(10))
                             .onCaptureStarted(eq(extensionSession), eq(repeatingRequest),
                                     anyLong());
-                    verify(repeatingCallbackMock, atLeastOnce())
-                            .onCaptureProcessStarted(extensionSession, repeatingRequest);
                     if (captureResultsSupported) {
                         verify(repeatingCallbackMock,
                                 timeout(MULTI_FRAME_CAPTURE_IMAGE_TIMEOUT_MS).atLeastOnce())

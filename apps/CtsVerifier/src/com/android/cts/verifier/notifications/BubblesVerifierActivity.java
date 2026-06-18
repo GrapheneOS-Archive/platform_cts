@@ -200,14 +200,18 @@ public class BubblesVerifierActivity extends PassFailButtons.Activity {
             {
                 mTests.add(new PortraitAndLandscape());
             }
-            mTests.add(new ScrimBehindExpandedView());
+            WindowMetrics maximumWindowMetrics = getWindowManager().getMaximumWindowMetrics();
+            float maxWidth =
+                    maximumWindowMetrics.getBounds().width() / maximumWindowMetrics.getDensity();
+            // There should be no scrim present if the display supports desktop windowing; use
+            // display width as a proxy.
+            if (maxWidth < 600) {
+                mTests.add(new ScrimBehindExpandedView());
+            }
             if (getPackageManager().hasSystemFeature(FEATURE_INPUT_METHODS)) {
                 mTests.add(new ImeInsetsExpandedView());
             }
 
-            WindowMetrics maximumWindowMetrics = getWindowManager().getMaximumWindowMetrics();
-            float maxWidth =
-                    maximumWindowMetrics.getBounds().width() / maximumWindowMetrics.getDensity();
             // These tests only apply to non bubble bar configurations, bubble bar is active on
             // displays larger than 600dp
             if (maxWidth < 600) {

@@ -16,6 +16,9 @@
 
 package android.contentsafety.cts;
 
+import android.app.contentsafety.CheckContentCallback;
+import android.app.contentsafety.ClassifiableContent;
+import android.app.contentsafety.ContentClassificationResult;
 import android.os.CancellationSignal;
 import android.os.OutcomeReceiver;
 import android.os.ParcelFileDescriptor;
@@ -34,6 +37,19 @@ import java.util.function.Consumer;
 
 public class CtsContentSafetyIsolatedService extends ContentSafetySandboxedService {
     static final String TAG = "SampleCtsContentSafetyIsolatedService";
+
+    @Override
+    public void onRequestClassification(
+            @NonNull List<ClassifiableContent> input, @NonNull CheckContentCallback callback) {
+        List<ContentClassificationResult> results = new ArrayList<>();
+        for (ClassifiableContent content : input) {
+            results.add(
+                    new ContentClassificationResult(
+                            content.getId(), ContentClassificationResult.TYPE_ALLOWED));
+        }
+        callback.onClassification(results);
+        callback.onClassificationComplete();
+    }
 
     @Override
     public void onCheckContentRequest(

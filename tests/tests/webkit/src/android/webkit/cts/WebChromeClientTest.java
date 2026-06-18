@@ -25,7 +25,6 @@ import static org.junit.Assert.assertTrue;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Message;
-import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -64,7 +63,6 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 
-@AppModeFull
 @MediumTest
 @RunWith(AndroidJUnit4.class)
 public class WebChromeClientTest extends SharedWebViewTest {

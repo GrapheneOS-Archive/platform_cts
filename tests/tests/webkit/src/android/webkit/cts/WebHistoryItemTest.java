@@ -22,7 +22,6 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.platform.test.annotations.AppModeFull;
 import android.webkit.WebBackForwardList;
 import android.webkit.WebHistoryItem;
 import android.webkit.WebIconDatabase;
@@ -44,9 +43,7 @@ import org.junit.runner.RunWith;
 
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.TimeUnit;
 
-@AppModeFull
 @MediumTest
 @RunWith(AndroidJUnit4.class)
 public class WebHistoryItemTest extends SharedWebViewTest {

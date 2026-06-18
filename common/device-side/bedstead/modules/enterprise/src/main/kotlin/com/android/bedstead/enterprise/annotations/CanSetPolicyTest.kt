@@ -43,56 +43,14 @@ annotation class CanSetPolicyTest(
      * If multiple policies are specified, then they will be merged so that all valid states for
      * all specified policies are considered as valid.
      *
-     * Same as [policyUnion].
-     *
      * <p> Example usage
      * Policy1: APPLIED_BY_DEVICE_OWNER | APPLIES_GLOBALLY, APPLIED_BY_PROFILE_OWNER | APPLIES_TO_OWN_USER
      * Policy 2: APPLIED_BY_DEVICE_OWNER | APPLIES_TO_OWN_USER
      * policy: APPLIED_BY_DEVICE_OWNER | APPLIES_GLOBALLY, APPLIED_BY_PROFILE_OWNER | APPLIES_TO_OWN_USER
      *
-     * Only 1 of policy/policyUnion/policyIntersection/scope must be set at a time
-     *
      * This is used to calculate which states are required to be tested.
      */
     val policy: Array<KClass<*>> = [],
-    /**
-     * The policy being tested.
-     *
-     * Setting policyUnion will run tests in all states where the caller has access to either of the policies specified
-     *
-     * If multiple policies are specified, then they will be merged so that all valid states for
-     * all specified policies are considered as valid.
-     *
-     * Same as [policy].
-     *
-     * <p> Example usage
-     * Policy1: APPLIED_BY_DEVICE_OWNER | APPLIES_GLOBALLY, APPLIED_BY_PROFILE_OWNER | APPLIES_TO_OWN_USER
-     * Policy 2: APPLIED_BY_DEVICE_OWNER | APPLIES_TO_OWN_USER
-     * policyUnion: APPLIED_BY_DEVICE_OWNER | APPLIES_GLOBALLY, APPLIED_BY_PROFILE_OWNER | APPLIES_TO_OWN_USER
-     *
-     * Only 1 of policy/policyUnion/policyIntersection/scope must be set at a time
-     *
-     * This is used to calculate which states are required to be tested.
-     */
-    val policyUnion: Array<KClass<*>> = [],
-    /**
-     * The policy being tested.
-     *
-     * Setting policyIntersection will run tests in all states where the caller has access to all of the policies specified
-     *
-     * If multiple policies are specified, then they will be filtered so that only states that
-     * apply to all specified policies are considered as valid.
-     *
-     * <p> Example usage
-     * Policy1: APPLIED_BY_DEVICE_OWNER | APPLIES_GLOBALLY, APPLIED_BY_PROFILE_OWNER | APPLIES_TO_OWN_USER
-     * Policy 2: APPLIED_BY_DEVICE_OWNER | APPLIES_TO_OWN_USER
-     * policyIntersection: APPLIED_BY_DEVICE_OWNER | APPLIES_TO_OWN_USER
-     *
-     * Only 1 of policy/policyUnion/policyIntersection/scope must be set at a time
-     *
-     * This is used to calculate which states are required to be tested.
-     */
-    val policyIntersection: Array<KClass<*>> = [],
     /**
      * The policy scope (POLICY_SCOPE_USER or POLICY_SCOPE_DEVICE or POLICY_SCOPE_PARENT_USER)
      * being tested.
@@ -122,14 +80,10 @@ annotation class CanSetPolicyTest(
 @AutoAnnotation
 fun canSetPolicyTest(
     policy: Array<Class<*>>? = emptyArray(),
-    policyUnion: Array<Class<*>>? = emptyArray(),
-    policyIntersection: Array<Class<*>>? = emptyArray(),
     scope: Int = 0,
 ): CanSetPolicyTest {
     return AutoAnnotation_CanSetPolicyTestKt_canSetPolicyTest(
         policy,
-        policyUnion,
-        policyIntersection,
         scope
     )
 }

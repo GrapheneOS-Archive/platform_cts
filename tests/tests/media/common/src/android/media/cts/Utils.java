@@ -128,10 +128,8 @@ public class Utils {
                 byte[] buffer = new byte[4096];
                 while (in.read(buffer) > 0) {}
             } catch (IOException e) {
-                throw new IOException("Could not read stdout of command: " + command, e);
+                throw new IOException("Could not read stdout of command: " + command, e);
             }
-        } finally {
-            uiAutomation.destroy();
         }
 
         AmUtils.waitForBroadcastBarrier();

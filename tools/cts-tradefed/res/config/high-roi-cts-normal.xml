@@ -6775,8 +6775,6 @@
     <option name="compatibility:include-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.VirtualDeviceImeTest#validCustomImeComponent_customImeShouldBeOnVirtualDisplay"/>
     <option name="compatibility:include-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.VirtualDeviceImeTest#virtualDeviceOnlyIme_reflectedInInputMethodInfo"/>
     <option name="compatibility:include-filter" value="CtsInputMethodTestCases com.android.cts.mockime.MockImeSessionCrashTest#testRetrieveExitReasonsWhenMockImeSessionCrashes"/>
-    <!-- CtsInputMethodTestCases32 -->
-    <option name="compatibility:include-filter" value="CtsInputMethodTestCases32 android.view.inputmethod.cts.sdk32.InputMethodManagerTest#getInputMethodWindowVisibleHeight_returnsZeroIfNotFocused"/>
     <!-- CtsInputTestCases -->
     <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.A11yBounceKeysTest#testKeyAcceptedIfPressedAfterBounceThreshold"/>
     <option name="compatibility:include-filter" value="CtsInputTestCases android.input.cts.A11yBounceKeysTest#testKeyIgnoredIfPressedWithinBounceThreshold"/>

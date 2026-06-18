@@ -23,7 +23,6 @@ import android.location.Location;
 import android.location.LocationManager;
 import android.location.LocationProvider;
 import android.os.SystemClock;
-import android.platform.test.annotations.AppModeFull;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -62,7 +61,6 @@ import java.util.TreeSet;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 
-@AppModeFull(reason = "Instant apps do not have access to location information")
 @MediumTest
 @RunWith(AndroidJUnit4.class)
 public class GeolocationTest {

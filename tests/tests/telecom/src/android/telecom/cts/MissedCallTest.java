@@ -18,9 +18,10 @@ package android.telecom.cts;
 
 import android.app.role.RoleManager;
 import android.content.Intent;
-import android.os.Process;
 import android.net.Uri;
+import android.os.Process;
 import android.os.UserHandle;
+import android.provider.CallLog;
 import android.telecom.Call;
 import android.telecom.Connection;
 import android.telecom.DisconnectCause;
@@ -111,5 +112,35 @@ public class MissedCallTest extends BaseTelecomTestWithMockServices {
 
         // Just check that the current app ID is in the result.
         return result;
+    }
+
+    public void testUnwantedCall_NotifyDialer() throws Exception {
+        if (!mShouldTestTelecom || !TestUtils.hasTelephonyFeature(mContext)) {
+            return;
+        }
+        if (!android.telecom.flags.Flags.unwantedCallIndication()) {
+            return;
+        }
+        setupConnectionService(null, FLAG_REGISTER | FLAG_ENABLE);
+
+        addAndVerifyNewIncomingCall(createTestNumber(), null);
+        final MockConnection connection = verifyConnectionForIncomingCall();
+
+        final MockInCallService inCallService = mInCallCallbacks.getService();
+
+        final Call call = inCallService.getLastCall();
+
+        assertCallState(call, Call.STATE_RINGING);
+        assertConnectionState(connection, Connection.STATE_RINGING);
+
+        connection.setDisconnected(
+                new DisconnectCause(
+                        DisconnectCause.MISSED, null, null, DisconnectCause.REASON_UNWANTED));
+        connection.destroy();
+        mShowMissedCallNotificationIntentCounter.waitForCount(1);
+
+        Intent intent = (Intent) mShowMissedCallNotificationIntentCounter.getArgs(0)[0];
+        long missedReason = intent.getLongExtra(TelecomManager.EXTRA_NOTIFICATION_MISSED_REASON, 0);
+        assertEquals(CallLog.Calls.AUTO_MISSED_UNWANTED, missedReason);
     }
 }

@@ -211,8 +211,9 @@ public final class DeviceConfigApiTests {
 
         if (!RavenwoodRule.isOnRavenwood()) {
             // Do not need waiting on Ravenwood as everything happens locally in process.
-            TimeUnit.MILLISECONDS.sleep(WAIT_FOR_PROPERTY_CHANGE_TIMEOUT_MILLIS);
+            TimeUnit.MILLISECONDS.sleep(1000);
         }
+
         nullifyProperty(NAMESPACE1, KEY1);
         nullifyProperty(NAMESPACE2, KEY1);
         nullifyProperty(NAMESPACE1, KEY2);
@@ -339,6 +340,9 @@ public final class DeviceConfigApiTests {
             return;
         }
 
+        Map<String, Map<String, String>> baseOverrides =
+                DeviceConfig.getUnderlyingValuesForOverriddenFlags();
+
         DeviceConfig.setProperty(NAMESPACE3, KEY3, VALUE4, false);
         DeviceConfig.setProperty(NAMESPACE4, KEY4, VALUE3, false);
         DeviceConfig.setLocalOverride(NAMESPACE3, KEY3, VALUE3);
@@ -351,7 +355,10 @@ public final class DeviceConfigApiTests {
         expectedInnerMap.put(KEY4, VALUE3);
         expectedOverrides.put(NAMESPACE4, expectedInnerMap);
 
-        assertEquals(expectedOverrides, DeviceConfig.getUnderlyingValuesForOverriddenFlags());
+        Map<String, Map<String, String>> allExpectedOverrides = new HashMap<>(baseOverrides);
+        allExpectedOverrides.putAll(expectedOverrides);
+
+        assertEquals(allExpectedOverrides, DeviceConfig.getUnderlyingValuesForOverriddenFlags());
     }
 
     /**
@@ -1665,7 +1672,7 @@ public final class DeviceConfigApiTests {
 
     private void nullifyProperty(String namespace, String key) {
         if (DeviceConfig.getString(namespace, key, null) != null) {
-            setPropertiesAndAssertSuccessfulChange(namespace, key, null);
+            deletePropertyAndAssertSuccessfulChange(namespace, key);
         }
     }
 

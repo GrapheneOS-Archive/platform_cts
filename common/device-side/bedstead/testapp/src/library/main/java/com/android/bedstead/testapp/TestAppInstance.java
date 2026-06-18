@@ -109,8 +109,8 @@ public class TestAppInstance implements AutoCloseable, ConnectionListener {
             new TestAppInstancePermissions(this);
 
     /**
-     * Use {@link TestApp#install} or {@link TestApp#instance} to get an instance of
-     * {@link TestAppInstance}.
+     * Use {@link TestApp#install} or {@link TestApp#instance} to get an instance of {@link
+     * TestAppInstance}.
      */
     public TestAppInstance(TestApp testApp, UserReference user) {
         if (testApp == null || user == null) {
@@ -118,11 +118,11 @@ public class TestAppInstance implements AutoCloseable, ConnectionListener {
         }
         mTestApp = testApp;
         mUser = user;
-        mConnector = TestAppConnector.create(TestApis.context().instrumentedContext(),
-                new TestAppBinder(this));
+        mConnector =
+                TestAppConnector.create(
+                        TestApis.context().instrumentedContext(), new TestAppBinder(this));
         mConnector.addConnectionListener(this);
-        mTestAppController =
-                ProfileTestAppController.create(mConnector);
+        mTestAppController = ProfileTestAppController.create(mConnector);
         mTestAppActivities = TestAppActivities.create(this);
     }
 
@@ -130,45 +130,32 @@ public class TestAppInstance implements AutoCloseable, ConnectionListener {
         return mConnector;
     }
 
-    /**
-     * Access activities on the test app.
-     */
+    /** Access activities on the test app. */
     public TestAppActivities activities() {
         return mTestAppActivities;
     }
 
-    /**
-     * The {@link TestApp} this instance refers to.
-     */
+    /** The {@link TestApp} this instance refers to. */
     public TestApp testApp() {
         return mTestApp;
     }
 
-    /**
-     * See {@link TestApp#packageName()}.
-     */
+    /** See {@link TestApp#packageName()}. */
     public String packageName() {
-       return testApp().packageName();
+        return testApp().packageName();
     }
 
-    /**
-     * The {@link UserReference} this instance refers to.
-     */
+    /** The {@link UserReference} this instance refers to. */
     public UserReference user() {
         return mUser;
     }
 
-    /**
-     * The {@link Package} of the {@link TestApp} this instance refers to.
-     */
+    /** The {@link Package} of the {@link TestApp} this instance refers to. */
     public Package pkg() {
         return Package.of(packageName());
     }
 
-    /**
-     * Uninstall the {@link TestApp} from the user referenced by
-     * this {@link TestAppInstance}.
-     */
+    /** Uninstall the {@link TestApp} from the user referenced by this {@link TestAppInstance}. */
     public void uninstall() {
         mTestApp.uninstall(mUser);
     }
@@ -189,9 +176,7 @@ public class TestAppInstance implements AutoCloseable, ConnectionListener {
         registerReceiver(intentFilter, 0);
     }
 
-    /**
-     * See {@link registerReceiver(IntentFilter)}.
-     */
+    /** See {@link #registerReceiver(IntentFilter)}. */
     public void registerReceiver(IntentFilter intentFilter, int flags) {
         if (mRegisteredBroadcastReceivers.containsKey(intentFilter)) {
             return;
@@ -207,7 +192,7 @@ public class TestAppInstance implements AutoCloseable, ConnectionListener {
     }
 
     private void registerReceiver(IntentFilter intentFilter, long receiverId, int flags) {
-        try (ProfileConnectionHolder h = mConnector.connect()){
+        try (ProfileConnectionHolder h = mConnector.connect()) {
             mTestAppController.other().registerReceiver(receiverId, intentFilter, flags);
             mRegisteredBroadcastReceivers.put(intentFilter, receiverId);
         } catch (UnavailableProfileException e) {
@@ -215,9 +200,25 @@ public class TestAppInstance implements AutoCloseable, ConnectionListener {
         }
     }
 
-    /**
-     * Unregister the receiver
-     */
+    /** Subscribe to policy changes. */
+    public void subscribeToAutoTimePolicy() {
+        try (ProfileConnectionHolder h = mConnector.connect()) {
+            mTestAppController.other().subscribeToAutoTimePolicy();
+        } catch (UnavailableProfileException e) {
+            throw new IllegalStateException("Could not connect to test app", e);
+        }
+    }
+
+    /** Set policy. */
+    public void setAutoTimePolicy(int scope, int value) {
+        try (ProfileConnectionHolder h = mConnector.connect()) {
+            mTestAppController.other().setAutoTimePolicy(scope, value);
+        } catch (UnavailableProfileException e) {
+            throw new IllegalStateException("Could not connect to test app", e);
+        }
+    }
+
+    /** Unregister the receiver */
     public TestAppInstance unregisterReceiver(IntentFilter intentFilter) {
         if (!mRegisteredBroadcastReceivers.containsKey(intentFilter)) {
             return this;
@@ -225,7 +226,7 @@ public class TestAppInstance implements AutoCloseable, ConnectionListener {
 
         long receiverId = mRegisteredBroadcastReceivers.remove(intentFilter);
 
-        try (ProfileConnectionHolder h = mConnector.connect()){
+        try (ProfileConnectionHolder h = mConnector.connect()) {
             mTestAppController.other().unregisterReceiver(receiverId);
             mRegisteredBroadcastReceivers.put(intentFilter, receiverId);
         } catch (UnavailableProfileException e) {
@@ -247,13 +248,13 @@ public class TestAppInstance implements AutoCloseable, ConnectionListener {
      * @see {@link #stopKeepAlive()}.
      */
     public TestAppInstance keepAlive() {
-        keepAlive(/* manualKeepAlive=*/ true);
+        keepAlive(/* manualKeepAlive= */ true);
         return this;
     }
 
     /**
-     * Starts keep alive mode and marks it as manual so that it won't be automatically ended if
-     * the last broadcast receiver is unregistered.
+     * Starts keep alive mode and marks it as manual so that it won't be automatically ended if the
+     * last broadcast receiver is unregistered.
      */
     private void keepAlive(boolean manualKeepAlive) {
         mKeepAliveManually = manualKeepAlive;
@@ -305,9 +306,7 @@ public class TestAppInstance implements AutoCloseable, ConnectionListener {
         return this;
     }
 
-    /**
-     * Gets the {@link ProcessReference} of the app, if any.
-     */
+    /** Gets the {@link ProcessReference} of the app, if any. */
     @Nullable
     public ProcessReference process() {
         return mTestApp.pkg().runningProcess(mUser);
@@ -490,7 +489,7 @@ public class TestAppInstance implements AutoCloseable, ConnectionListener {
     /**
      * Access the {@link android.telephony.euicc.EuiccManager} using this test app.
      *
-     * <p> Almost all methods are available. Those that are not will be missing from the interface.
+     * <p>Almost all methods are available. Those that are not will be missing from the interface.
      */
     public RemoteEuiccManager euiccManager() {
         return new RemoteEuiccManagerWrapper(mConnector, mUser, mTestApp.pkg());
@@ -514,16 +513,12 @@ public class TestAppInstance implements AutoCloseable, ConnectionListener {
         return new RemoteSupervisionManagerWrapper(mConnector, mUser, mTestApp.pkg());
     }
 
-    /**
-     * Access permissions for this test app.
-     */
+    /** Access permissions for this test app. */
     public TestAppInstancePermissions permissions() {
         return mTestAppInstancePermissions;
     }
 
-    /**
-     * Access AppOps for this test app.
-     */
+    /** Access AppOps for this test app. */
     public AppOps appOps() {
         return testApp().pkg().appOps(mUser);
     }
@@ -566,10 +561,14 @@ public class TestAppInstance implements AutoCloseable, ConnectionListener {
     @Override
     public String toString() {
         return "TestAppInstance{"
-                + "testApp=" + mTestApp
-                + ", user=" + mUser
-                + ", registeredBroadcastReceivers=" + mRegisteredBroadcastReceivers
-                + ", keepAliveManually=" + mKeepAliveManually
+                + "testApp="
+                + mTestApp
+                + ", user="
+                + mUser
+                + ", registeredBroadcastReceivers="
+                + mRegisteredBroadcastReceivers
+                + ", keepAliveManually="
+                + mKeepAliveManually
                 + '}';
     }
 

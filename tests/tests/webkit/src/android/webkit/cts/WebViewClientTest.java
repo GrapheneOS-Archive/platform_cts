@@ -25,7 +25,6 @@ import static org.junit.Assert.assertTrue;
 import android.app.Activity;
 import android.graphics.Bitmap;
 import android.os.Message;
-import android.platform.test.annotations.AppModeFull;
 import android.view.KeyEvent;
 import android.view.ViewGroup;
 import android.view.ViewParent;
@@ -66,7 +65,6 @@ import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 
-@AppModeFull
 @MediumTest
 @RunWith(AndroidJUnit4.class)
 public class WebViewClientTest extends SharedWebViewTest {

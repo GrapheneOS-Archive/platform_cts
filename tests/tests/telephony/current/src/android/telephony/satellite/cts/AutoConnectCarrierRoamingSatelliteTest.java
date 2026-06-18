@@ -1651,4 +1651,55 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             }
         }
     }
+
+    @Test
+    @RequiresFlagsEnabled({
+            Flags.FLAG_NR_NTN,
+            Flags.FLAG_SATELLITE_26Q2_APIS,
+            Flags.FLAG_SATELLITE_UPSELL_26Q4
+    })
+    public void testAutoEnablementConfiguresModem() throws Exception {
+        logd(TAG, "testAutoEnablementConfiguresModem");
+        if (!shouldTestSatelliteWithMockService()) return;
+        assumeTrue(
+                "Skipping test: HAL version is lower than 2.4",
+                getHalVersion(TelephonyManager.HAL_SERVICE_NETWORK) >= RADIO_HAL_VERSION_2_4);
+
+        int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
+
+        // Disable satellite first to ensure enablement later triggers configuration
+        requestSatelliteEnabled(subId, false);
+
+        // Clear previous events on mock modem
+        sMockModemManager.clearEventOnSetSatelliteNetworkInfo();
+        sMockModemManager.clearEventOnSetSatellitePlmn();
+
+        try {
+            // Request satellite enablement for AUTOMATIC connect type
+            logd(TAG, "testAutoEnablementConfiguresModem: Request enablement");
+            requestSatelliteEnabled(subId, true);
+
+            // Verify that the connection setup reached the mock modem
+            assertTrue(
+                    "Modem should receive setSatellitePlmn when auto-enablement is triggered",
+                    sMockModemManager.waitForEventOnSetSatellitePlmn(1));
+            assertTrue(
+                    "Modem should receive setSatelliteNetworkInfo when auto-enablement is"
+                            + " triggered",
+                    sMockModemManager.waitForEventOnSetSatelliteNetworkInfo(1));
+
+            // Verify the configured PLMNs
+            List<NetworkInfo> allowedNetworkInfos =
+                    getAllowedSatelliteNetworkInfoListConfigured(SLOT_ID_0);
+            assertNotNull(allowedNetworkInfos);
+            assertFalse(
+                    "Allowed network info list should not be empty", allowedNetworkInfos.isEmpty());
+
+            String simPlmn = sMockModemManager.getSimInfo(SLOT_ID_0, SIM_INFO_TYPE_MCC_MNC);
+            assertEquals(simPlmn, allowedNetworkInfos.get(0).plmn);
+
+        } finally {
+            requestSatelliteEnabled(subId, false);
+        }
+    }
 }

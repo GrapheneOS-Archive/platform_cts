@@ -83,7 +83,15 @@ public class MockSatelliteGatewayService extends Service {
             logd("Remote service unbound");
             notifyRemoteServiceDisconnected();
         }
-        return false;
+        return true;
+    }
+
+    @Override
+    public void onRebind(Intent intent) {
+        if (SatelliteGatewayService.SERVICE_INTERFACE.equals(intent.getAction())) {
+            logd("Remote service rebound");
+            notifyRemoteServiceConnected();
+        }
     }
 
     @Override

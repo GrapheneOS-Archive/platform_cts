@@ -91,6 +91,7 @@
         <option name="push" value="LargeInputMethodTestApp.apk->/data/local/tmp/cts/security/LargeInputMethodTestApp.apk" />
         <option name="push" value="ManifestProcessTagWithinLimitTestApp.apk->/data/local/tmp/cts/security/ManifestProcessTagWithinLimitTestApp.apk" />
         <option name="push" value="ManifestProcessTagOverLimitTestApp.apk->/data/local/tmp/cts/security/ManifestProcessTagOverLimitTestApp.apk" />
+        <option name="push" value="Bug_459460815_Helper.apk->/data/local/tmp/cts/security/Bug_459460815_Helper.apk" />
     </target_preparer>
 
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">

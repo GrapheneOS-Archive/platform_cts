@@ -130,6 +130,7 @@ android_test {
         ":ManifestProcessTagWithinLimitTestApp",
         ":ManifestProcessTagOverLimitTestApp",
         ":CreateUserForwarderApp",
+        ":Bug_459460815_Helper",
     ],
     assets: [":all_apex_certs{.der}"],
     use_embedded_native_libs: false,
@@ -449,4 +450,25 @@ android_test {
     ],
     test_config: "PccProcessSecurityTest.xml",
     manifest: "AndroidManifestPcc.xml",
+}
+
+android_test_helper_app {
+    name: "Bug_459460815_Helper",
+    defaults: [
+        "cts_support_defaults",
+    ],
+    srcs: [
+        "testdata/Bug_459460815/src/**/*.java",
+    ],
+    test_suites: [
+        "cts",
+        "general-tests",
+        "sts",
+    ],
+    static_libs: [
+        "androidx.test.core",
+        "androidx.test.rules",
+    ],
+    manifest: "testdata/Bug_459460815/AndroidManifest.xml",
+    sdk_version: "test_current",
 }

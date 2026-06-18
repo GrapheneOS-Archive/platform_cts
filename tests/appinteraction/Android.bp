@@ -38,8 +38,11 @@ android_test {
         "bedstead-root",
         "testng",
     ],
-    manifest: "AndroidManifest.xml",
     sdk_version: "test_current",
+    data: [
+        ":CtsAppFunctionsTestAgentHelper",
+        ":CtsAppFunctionsTestHelper",
+    ],
     srcs: [
         "src/**/*.java",
         "src/**/*.kt",

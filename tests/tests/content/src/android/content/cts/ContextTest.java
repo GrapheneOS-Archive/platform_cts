@@ -1056,7 +1056,15 @@ public class ContextTest {
 
                     mContext.setWallpaper(bitmap);
                     mWallpaperChanged = true;
-                    SystemClock.sleep(500);
+                    final Bitmap initialBitmap = testDrawable instanceof BitmapDrawable
+                            ? ((BitmapDrawable) testDrawable).getBitmap() : null;
+                    PollingCheck.waitFor(5000, () -> {
+                        final Drawable current = mContext.peekWallpaper();
+                        if (!(current instanceof BitmapDrawable)) return false;
+                        final Bitmap currentBitmap = ((BitmapDrawable) current).getBitmap();
+                        return currentBitmap != null && (initialBitmap == null
+                                || !currentBitmap.sameAs(initialBitmap));
+                    });
 
                     assertThat(mContext.peekWallpaper()).isNotSameInstanceAs(testDrawable);
                     assertThat(mContext.getWallpaper()).isNotNull();
@@ -1071,7 +1079,15 @@ public class ContextTest {
                             mContext.getResources().openRawResource(R.drawable.scenery);
 
                     mContext.setWallpaper(stream);
-                    SystemClock.sleep(1000);
+                    final Bitmap initialBitmap2 = testDrawable instanceof BitmapDrawable
+                            ? ((BitmapDrawable) testDrawable).getBitmap() : null;
+                    PollingCheck.waitFor(5000, () -> {
+                        final Drawable current = mContext.peekWallpaper();
+                        if (!(current instanceof BitmapDrawable)) return false;
+                        final Bitmap currentBitmap = ((BitmapDrawable) current).getBitmap();
+                        return currentBitmap != null && (initialBitmap2 == null
+                                || !currentBitmap.sameAs(initialBitmap2));
+                    });
 
                     assertThat(mContext.peekWallpaper()).isNotSameInstanceAs(testDrawable);
                 },

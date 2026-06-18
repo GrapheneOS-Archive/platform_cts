@@ -20,7 +20,6 @@ import static android.Manifest.permission.ACCESS_HIDDEN_PROFILES;
 import static android.Manifest.permission.ACCESS_HIDDEN_PROFILES_FULL;
 import static android.multiuser.Flags.FLAG_ADD_LAUNCHER_USER_CONFIG;
 import static android.multiuser.Flags.FLAG_ENABLE_PERMISSION_TO_ACCESS_HIDDEN_PROFILES;
-import static android.os.Flags.FLAG_GET_PRIVATE_SPACE_SETTINGS;
 
 import static com.android.bedstead.permissions.CommonPermissions.INTERACT_ACROSS_USERS_FULL;
 import static com.android.bedstead.permissions.CommonPermissions.START_TASKS_FROM_RECENTS;
@@ -105,10 +104,7 @@ public class LauncherAppsForHiddenProfilesTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        FLAG_ENABLE_PERMISSION_TO_ACCESS_HIDDEN_PROFILES,
-        FLAG_GET_PRIVATE_SPACE_SETTINGS
-    })
+    @RequiresFlagsEnabled(FLAG_ENABLE_PERMISSION_TO_ACCESS_HIDDEN_PROFILES)
     public void testGeneralApis_notDefaultLauncherWithNormalPerm_hiddenProfileInfoStripped() {
         try (UserReference privateProfile = createProfileAndSetupTestState();
                 PermissionContext p =
@@ -118,10 +114,7 @@ public class LauncherAppsForHiddenProfilesTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        FLAG_ENABLE_PERMISSION_TO_ACCESS_HIDDEN_PROFILES,
-        FLAG_GET_PRIVATE_SPACE_SETTINGS
-    })
+    @RequiresFlagsEnabled(FLAG_ENABLE_PERMISSION_TO_ACCESS_HIDDEN_PROFILES)
     public void testGeneralApis_defaultLauncherNoPerms_hiddenProfileInfoStripped() {
         try (UserReference privateProfile = createProfileAndSetupTestState();
                 PermissionContext p =
@@ -136,7 +129,6 @@ public class LauncherAppsForHiddenProfilesTest {
     @Test
     @RequiresFlagsEnabled({
         FLAG_ENABLE_PERMISSION_TO_ACCESS_HIDDEN_PROFILES,
-        FLAG_GET_PRIVATE_SPACE_SETTINGS,
         FLAG_ADD_LAUNCHER_USER_CONFIG
     })
     public void testGeneralApis_withSystemPerm_hiddenProfileInfoAvailable() {
@@ -150,7 +142,6 @@ public class LauncherAppsForHiddenProfilesTest {
     @Test
     @RequiresFlagsEnabled({
         FLAG_ENABLE_PERMISSION_TO_ACCESS_HIDDEN_PROFILES,
-        FLAG_GET_PRIVATE_SPACE_SETTINGS,
         FLAG_ADD_LAUNCHER_USER_CONFIG
     })
     public void testGeneralApis_defaultLauncherWithNormalPerm_hiddenProfileInfoAvailable() {
