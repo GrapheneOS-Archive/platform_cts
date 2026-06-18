@@ -8066,8 +8066,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
             uiAutomation.dropShellPermissionIdentity();
         }
     }
-
-    @RequiresFlagsEnabled(Flags.FLAG_BSSID_BLOCKLIST_FOR_SUGGESTION)
     @Test
     public void testBlockingOption() {
         BlockingOption option = new BlockingOption
