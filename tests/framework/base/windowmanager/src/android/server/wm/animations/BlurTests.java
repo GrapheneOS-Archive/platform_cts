@@ -26,7 +26,6 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
-import static org.junit.Assume.assumeTrue;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.timeout;
 
@@ -103,7 +102,6 @@ public class BlurTests extends WindowManagerTestBase {
             new ExternalResource() {
                 @Override
                 protected void before() throws Throwable {
-                    assumeTrue(supportsBlur());
 
                     final ActivityScenario<BackgroundActivity> scenario =
                             mBackgroundActivityRule.getScenario();

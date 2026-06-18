@@ -151,7 +151,6 @@ import android.os.PowerManager;
 import android.os.Process;
 import android.os.RemoteCallback;
 import android.os.SystemClock;
-import android.os.SystemProperties;
 import android.provider.Settings;
 import android.server.wm.CommandSession.ActivityCallback;
 import android.server.wm.CommandSession.ActivitySession;
@@ -1208,11 +1207,6 @@ public abstract class ActivityManagerTestBase {
             sGestureNavSwitchHelper = new GestureNavSwitchHelper();
         }
         assumeTrue(sGestureNavSwitchHelper.enableGestureNavigationMode());
-    }
-
-    protected boolean supportsBlur() {
-        return SystemProperties.get("ro.surface_flinger.supports_background_blur", "default")
-                .equals("1");
     }
 
     protected boolean isWatch() {
