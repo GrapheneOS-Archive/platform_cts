@@ -40,7 +40,6 @@ import android.view.Display;
 
 import com.android.compatibility.common.util.ApiTest;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -49,6 +48,10 @@ import java.util.List;
 /**
  * Build/Install/Run:
  *     atest CtsWindowManagerDeviceDisplay:PresentationTest
+ *
+ * <p>Note: Package cleanup for {@code android.server.wm.app} is automatically handled
+ * by the base class {@link android.server.wm.ActivityManagerTestBase} via its teardown rules, so
+ * explicit force-stop is not required in this subclass.
  */
 @Presubmit
 public class PresentationTest extends MultiDisplayTestBase {
@@ -69,11 +72,6 @@ public class PresentationTest extends MultiDisplayTestBase {
         assumeTrue(supportsMultiDisplay());
         super.setUp();
         mVirtualDisplaySession = createManagedVirtualDisplaySession();
-    }
-
-    @After
-    public void tearDown() {
-        Components.forceStopPackage();
     }
 
     /**
