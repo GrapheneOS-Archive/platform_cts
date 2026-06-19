@@ -31,47 +31,37 @@ import com.android.bedstead.nene.exceptions.NeneException
 import com.android.bedstead.nene.utils.BlockingCallback.DefaultBlockingCallback
 import com.android.bedstead.nene.utils.ShellCommand
 import com.android.bedstead.settings.LOG_TAG
-import com.android.bedstead.settings.SETTINGS_PACKAGE_NAME
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /**
  * A blocking wrapper of [AppFunctionManager].
  */
-class AppFunctionsBlockingClient(private val packageName: String = SETTINGS_PACKAGE_NAME) {
+internal class AppFunctionsBlockingClient(private val packageName: String) {
 
     private val context = TestApis.context().instrumentedContext()
     private val appFunctionManager: AppFunctionManager =
         context.getSystemService(AppFunctionManager::class.java)
 
-    internal fun getDeviceState(functionIdentifier: String): List<PerScreenDeviceStates> {
-        return getResultDocument(functionIdentifier).asDeviceStateResult()
+    internal fun getDeviceStateMetadata(): GenericDocument {
+        return getResultDocument("getDeviceStateMetadata")
     }
 
-    /**
-     * Returns getDeviceStateMetadata as list of [PerScreenMetadata].
-     */
-    fun getDeviceStateMetadata(): List<PerScreenMetadata> {
-        return getResultDocument("getDeviceStateMetadata").asDeviceStateMetadataResult()
-    }
-
-    internal fun getDeviceStateMetadataItemization(): List<ItemizationType> {
+    internal fun getDeviceStateMetadataItemization(): Array<out GenericDocument> {
         return getResultDocument("getDeviceStateMetadata").getPropertyDocumentArray(
             "androidAppfunctionsReturnValue.itemizationTypes"
-        )!!.map {
-            it.asItemizationType()
-        }
+        )!!
     }
 
-    private fun getResultDocument(functionIdentifier: String): GenericDocument {
+    internal fun getResultDocument(functionIdentifier: String): GenericDocument {
         val request = ExecuteAppFunctionRequest.Builder(packageName, functionIdentifier).build()
         return executeAppFunction(request).resultDocument
     }
 
     /**
-     * Executes getDeviceStateItem app function and returns the response.
+     * Executes getDeviceStateItem app function and returns the result document.
      */
-    fun getDeviceStateItem(key: String): ExecuteAppFunctionResponse {
+    internal fun getDeviceStateItem(key: String): GenericDocument {
         val innerParams = GenericDocument.Builder<GenericDocument.Builder<*>>(
             "namespace",
             "id",
@@ -92,17 +82,17 @@ class AppFunctionsBlockingClient(private val packageName: String = SETTINGS_PACK
             .setParameters(params)
             .build()
 
-        return executeAppFunction(request)
+        return executeAppFunction(request).resultDocument
     }
 
     /**
-     * Executes setDeviceStateItem app function and returns the response.
+     * Executes setDeviceStateItem app function and returns the result document.
      */
-    fun setDeviceStateItem(
+    internal fun setDeviceStateItem(
         key: String,
         value: String,
         itemizationKey: String = ""
-    ): ExecuteAppFunctionResponse {
+    ): GenericDocument {
         val builder = GenericDocument.Builder<GenericDocument.Builder<*>>(
             "namespace",
             "id",
@@ -128,7 +118,7 @@ class AppFunctionsBlockingClient(private val packageName: String = SETTINGS_PACK
             "setDeviceStateItem"
         ).setParameters(params).build()
 
-        return executeAppFunction(request)
+        return executeAppFunction(request).resultDocument
     }
 
     private fun executeAppFunction(

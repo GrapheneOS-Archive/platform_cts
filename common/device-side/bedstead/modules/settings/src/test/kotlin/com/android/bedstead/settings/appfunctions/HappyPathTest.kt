@@ -17,10 +17,13 @@ package com.android.bedstead.settings.appfunctions
 
 import com.android.bedstead.harrier.AnnotationExecutorUtil.checkFailOrSkip
 import com.android.bedstead.harrier.BedsteadJUnit4
+import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.harrier.annotations.FailureMode
 import com.android.bedstead.nene.types.OptionalBoolean
 import com.google.common.truth.Truth
 import com.google.common.truth.Truth.assertThat
+import org.junit.ClassRule
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -41,13 +44,12 @@ class HappyPathTest {
         )
         assertThat(deviceStateItem.metadata!!.possibleValues).isNotNull()
 
+        val repository = deviceState.getAppFunctionsRepository()
         val newValue = deviceStateItem.metadata!!.arbitraryValue(deviceStateItem.value!!)
-        val setResponse = client.setDeviceStateItem(
-            key = deviceStateItem.key,
-            value = newValue,
-            itemizationKey = deviceStateItem.itemizationKey
+        val deviceStateItemResponse = repository.setDeviceStateItem(
+            deviceStateItem = deviceStateItem,
+            newValue = newValue,
         )
-        val deviceStateItemResponse = setResponse!!.resultDocument.asSetDeviceStateItemResult()
 
         Truth.assertWithMessage(
             "failureReason=${deviceStateItemResponse.failureReason}, " +
@@ -57,19 +59,12 @@ class HappyPathTest {
         ).that(deviceStateItemResponse.failureReason).isNull()
         assertThat(deviceStateItemResponse.isSuccessful).isEqualTo(true)
         assertThat(deviceStateItemResponse.currentValue).isEqualTo(newValue)
-
-        // restore original state
-        val secondSetResponse = client.setDeviceStateItem(
-            key = deviceStateItem.key,
-            value = deviceStateItem.value!!,
-            itemizationKey = deviceStateItem.itemizationKey
-        )
-        assertThat(
-            secondSetResponse?.resultDocument?.asSetDeviceStateItemResult()?.isSuccessful
-        ).isTrue()
     }
 
     companion object {
-        val client = AppFunctionsBlockingClient()
+        @JvmField
+        @ClassRule
+        @Rule
+        val deviceState = DeviceState()
     }
 }

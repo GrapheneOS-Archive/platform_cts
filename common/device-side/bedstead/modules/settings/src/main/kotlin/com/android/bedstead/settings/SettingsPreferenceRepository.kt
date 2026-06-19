@@ -27,8 +27,9 @@ import android.util.Log
  */
 class SettingsPreferenceRepository(
     private val packageName: String,
-    private val changedPreferences: MutableMap<String, ChangedPreferenceState> = mutableMapOf()
 ) {
+
+    private val changedPreferences: MutableMap<String, ChangedPreferenceState> = mutableMapOf()
 
     private val blockingClient by lazy { BlockingSettingsPreferenceServiceClient(packageName) }
 

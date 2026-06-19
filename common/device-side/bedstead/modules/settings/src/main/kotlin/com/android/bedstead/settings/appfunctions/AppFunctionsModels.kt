@@ -44,11 +44,26 @@ data class PerScreenDeviceStates(
     companion object {
         /**
          * Extracts package name from description, to be used for itemizationKey.
+         * @return package name or empty string when not available.
          */
-        fun extraPackageName(description: String) = description.substringAfter(
-            delimiter = "[extra_package_name=",
-            missingDelimiterValue = ""
-        ).substringBefore("]")
+        fun extraPackageName(description: String): String {
+            packageDelimiters.forEach {
+                val delimiterIndex = description.indexOf(it)
+                if (delimiterIndex != -1) {
+                    val startIndex = delimiterIndex + it.length
+                    return description.substring(
+                        startIndex,
+                        description.indexOf("]", startIndex)
+                    )
+                }
+            }
+            return ""
+        }
+
+        private val packageDelimiters = listOf(
+            "[extra_package_name=",
+            "[package="
+        )
     }
 }
 
@@ -107,64 +122,9 @@ data class DeviceStateItemMetadata(
     val possibleValues: String?,
     val purpose: String?,
     val writable: Boolean,
+    val sensitivity: String?,
     val itemizationType: ItemizationType? = null
-) {
-
-    fun arbitraryValue(currentValue: String): String {
-        if (possibleValues!! == "BOOL") {
-            return when (currentValue) {
-                "true" -> "false"
-                "false" -> "true"
-                else -> throw IllegalArgumentException(
-                    "currentValue=$currentValue, but true or false expected"
-                )
-            }
-        } else if (possibleValues.startsWith("INTEGER")) {
-            val constraint = IntegerConstraint.fromString(possibleValues)
-            return constraint.arbitraryValue(currentValue.toInt()).toString()
-        } else if (possibleValues == "itemization:AnyString") {
-            return "$currentValue randomString"
-        } else if (possibleValues.startsWith(AppFunctionsComponent.ITEMIZATION_PREFIX)) {
-            val itemizationDetailKeyList = itemizationType?.values?.map {
-                it.key
-            } ?: throw AssertionError(
-                "possibleValues starts with itemization: but itemizationType is null"
-            )
-
-            if (!itemizationDetailKeyList.contains(currentValue)) {
-                throw AssertionError(
-                    "itemizationDetailKeyList doesn't contain the current value, " +
-                            "itemizationDetailKeyList=$itemizationDetailKeyList, " +
-                            "currentValue=$currentValue"
-                )
-            }
-
-            if (itemizationDetailKeyList.size < 2) {
-                throw AssertionError(
-                    "itemizationDetailKeyList is lower than 2, cannot provide an arbitrary value"
-                )
-            }
-
-            return itemizationDetailKeyList.find { it != currentValue }!!
-        } else {
-            // CSV
-            val possibleValuesList = possibleValues.split(',').map {
-                val index = it.indexOf(" (")
-                if (index != -1) {
-                    it.substring(0, index).trim()
-                } else {
-                    it
-                }
-            }
-            if (possibleValuesList.contains(currentValue) && possibleValuesList.size > 1) {
-                return possibleValuesList.find { it != currentValue }!!
-            }
-            throw IllegalStateException(
-                "possibleValues=$possibleValues, it's not supported by arbitraryValue()"
-            )
-        }
-    }
-}
+)
 
 /**
  * A human-readable representation of AppFunction's SetDeviceStateItemResponse.
@@ -193,40 +153,5 @@ data class ItemizationDetail(
 ) {
     val keyWithoutTags: String by lazy {
         key.removeExternalDataTags() ?: ""
-    }
-}
-
-private data class IntegerConstraint(
-    val min: Int,
-    val max: Int,
-    val step: Int = 1
-) {
-    fun arbitraryValue(currentValue: Int): Int {
-        return if (min == currentValue) {
-            max
-        } else {
-            min
-        }
-    }
-
-    companion object {
-        fun fromString(input: String): IntegerConstraint {
-            // Extract content: "INTEGER(min=0)" -> "min=0" | "INTEGER" -> ""
-            val content = input
-                .substringAfter(delimiter = "(", missingDelimiterValue = "")
-                .substringBefore(delimiter = ")", missingDelimiterValue = "")
-
-            // Regex handles optional whitespace and negative numbers
-            val pattern = """(\w+)\s*=\s*(-?\d+)""".toRegex()
-            val params = pattern.findAll(content).associate {
-                it.groupValues[1] to it.groupValues[2].toInt()
-            }
-
-            return IntegerConstraint(
-                min = params["min"] ?: Int.MIN_VALUE,
-                max = params["max"] ?: Int.MAX_VALUE,
-                step = params["step"] ?: 1
-            )
-        }
     }
 }
