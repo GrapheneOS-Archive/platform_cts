@@ -642,7 +642,9 @@ public class InstallationTestBase extends PackageInstallerCujTestBase {
         UiObject2 more =
                 findObject(By.text(morePattern), /* checkNull= */ false, /* timeoutMs= */ 2 * 1000);
         if (more != null) {
-            more.click();
+            // Click the parent layout (more_details_clickable_layout) instead of the text view
+            // to ensure a larger touch target that directly receives the click event.
+            more.getParent().click();
             waitForUiIdle();
 
             BySelector installWithoutScanningSelector = By.textContains(
@@ -997,7 +999,9 @@ public class InstallationTestBase extends PackageInstallerCujTestBase {
 
     /** Click the More details button and wait for the dialog to update. */
     public static void clickMoreDetailsButton() throws Exception {
-        clickAndWaitForNewWindow(findPackageInstallerObject(BUTTON_MORE_DETAILS));
+        // Click the parent layout (more_details_clickable_layout) instead of the text view
+        // to ensure a larger touch target that directly receives the click event.
+        clickAndWaitForNewWindow(findPackageInstallerObject(BUTTON_MORE_DETAILS).getParent());
     }
 
     /** Click the Install without verifying button and wait for the dialog to disappear. */

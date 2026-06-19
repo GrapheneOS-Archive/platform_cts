@@ -297,6 +297,19 @@ public class PackageInstallerCujTestBase {
 
     /** Use UiScrollable to scroll forward. */
     public static void scrollForward() throws Exception {
+        try {
+            // Explicitly target the installer's inner ScrollView (custom_view_panel) first.
+            // When custom dialog views are passed to standard AlertDialog.Builder, AlertDialog
+            // wraps them in its own outer ScrollView. Targeting generic scrollable(true) matches
+            // the outer container (which cannot scroll if its direct child fits inside it).
+            final String customPanelId = getPackageInstallerPackageName() + ":id/custom_view_panel";
+            new UiScrollable(new UiSelector().resourceId(customPanelId))
+                    .setSwipeDeadZonePercentage(getSwipeDeadZonePercentage())
+                    .scrollForward();
+            return;
+        } catch (Exception ignored) {
+            // Fallback to scrolling the first scrollable container found
+        }
         new UiScrollable(new UiSelector().scrollable(true))
                 .setSwipeDeadZonePercentage(getSwipeDeadZonePercentage())
                 .scrollForward();
