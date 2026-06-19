@@ -303,7 +303,6 @@ public class DreamServiceTest extends ActivityManagerTestBase {
      * dismisses the keyguard.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DREAM_HANDLES_CONFIRM_KEYS)
     public void testKeyHandling_InsecureKeyguardDismissesOnConfirmKey()
             throws RemoteException, InterruptedException {
         var unused = setupInsecureKeyguard();
@@ -322,7 +321,6 @@ public class DreamServiceTest extends ActivityManagerTestBase {
      * Checks that dismissing a dream from confirm key over a secure keyguard prompts the bouncer.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DREAM_HANDLES_CONFIRM_KEYS)
     public void testKeyHandling_SecureKeyguardConfirmKeyPromptsBouncer()
             throws InterruptedException, RemoteException {
         final LockScreenSession lockScreenSession = setupSecureKeyguard();
@@ -344,7 +342,6 @@ public class DreamServiceTest extends ActivityManagerTestBase {
      * in the case a confirm key is consumed.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DREAM_HANDLES_CONFIRM_KEYS)
     public void testKeyHandling_InteractiveDreamConsumesConfirmNoWakeup()
             throws InterruptedException, RemoteException {
         var unused = setupSecureKeyguard();
@@ -373,7 +370,6 @@ public class DreamServiceTest extends ActivityManagerTestBase {
      * causes the bouncer to show.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DREAM_HANDLES_CONFIRM_KEYS)
     public void testKeyHandling_InteractiveDreamDoesNotConsumeConfirmPromptsBouncer()
             throws InterruptedException, RemoteException {
         final LockScreenSession lockScreenSession = setupSecureKeyguard();
