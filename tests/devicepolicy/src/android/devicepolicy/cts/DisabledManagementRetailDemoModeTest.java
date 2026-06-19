@@ -39,6 +39,7 @@ import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner;
 import com.android.bedstead.enterprise.annotations.EnsureHasNoProfileOwner;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.BeforeClass;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireDoesNotHaveFeature;
 import com.android.bedstead.nene.TestApis;
@@ -50,8 +51,9 @@ import com.android.bedstead.testapp.TestApp;
 import com.android.bedstead.testapp.TestAppProvider;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.PollingCheck;
-import com.android.internal.R;
+import com.android.xts.root.annotations.RequireRootInstrumentation;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.ClassRule;
 import org.junit.Rule;
@@ -86,10 +88,18 @@ public final class DisabledManagementRetailDemoModeTest {
     private ComponentName mAdminComponent;
     private String mPkg;
 
+    @BeforeClass
+    public static void setUpClass() {
+        sTestAppProvider.snapshot();
+    }
+
     @Before
     public void setUp() throws Exception {
         // Retrieve the configured retail demo package name.
-        mPkg = sContext.getString(R.string.config_retailDemoPackage);
+        int resId =
+                sContext.getResources()
+                        .getIdentifier("config_retailDemoPackage", "string", "android");
+        mPkg = resId > 0 ? sContext.getString(resId) : null;
         assumeTrue("Test requires a valid package", mPkg != null && !mPkg.isEmpty());
 
         TestApp testApp = sTestAppProvider.query().wherePackageName().isEqualTo(mPkg).get();
@@ -110,6 +120,11 @@ public final class DisabledManagementRetailDemoModeTest {
         for (UserReference user : TestApis.users().all()) {
             TestApis.packages().find(mPkg).enable(user);
         }
+    }
+
+    @After
+    public void tearDown() {
+        sTestAppProvider.restore();
     }
 
     @Postsubmit(reason = "new test")
@@ -291,9 +306,13 @@ public final class DisabledManagementRetailDemoModeTest {
         MANAGE_PROFILE_AND_DEVICE_OWNERS,
         MANAGE_DEVICE_ADMINS,
         INTERACT_ACROSS_USERS,
-        QUERY_USERS
+        QUERY_USERS,
+        android.Manifest.permission.MANAGE_USERS
     })
     @RequiresFlagsEnabled(Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO)
+    // TODO(b/526465001): Write a test not needing root instrumentation and consider removing
+    // this one 
+    @RequireRootInstrumentation(reason = "Requires MANAGE_USERS permission")
     @Test
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getDeviceOwnerUserId")
     public void testGetDeviceOwnerUserId_success() throws Exception {
