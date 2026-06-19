@@ -17,7 +17,6 @@
 package android.car.cts.powerpolicy;
 
 import com.android.car.power.CarPowerDumpProto;
-import com.android.car.power.CarPowerDumpProto.PolicyReaderProto;
 import com.android.car.power.CarPowerDumpProto.PowerComponentHandlerProto;
 import com.android.car.power.CarPowerDumpProto.PowerComponentHandlerProto.PowerComponentToState;
 import com.android.car.power.CarPowerDumpProto.SilentModeHandlerProto;
@@ -40,10 +39,7 @@ public final class CpmsFrameworkLayerStateInfo {
     public static final String CURRENT_STATE_HDR = "mCurrentState:";
     public static final String CURRENT_POLICY_ID_HDR = "mCurrentPowerPolicyId:";
     public static final String PENDING_POLICY_ID_HDR = "mPendingPowerPolicyId:";
-    public static final String CURRENT_POLICY_GROUP_ID_HDR = "mCurrentPowerPolicyGroupId:";
     public static final String NUMBER_POLICY_LISTENERS_HDR = "# of power policy change listener:";
-    public static final String POWER_POLICY_GROUPS_HDR = "Power policy groups:";
-    public static final String PREEMPTIVE_POWER_POLICY_HDR = "Preemptive power policy:";
     public static final String COMPONENT_STATE_HDR = "Power components state:";
     public static final String COMPONENT_CONTROLLED_HDR =
             "Components powered off by power policy:";
@@ -63,10 +59,8 @@ public final class CpmsFrameworkLayerStateInfo {
     private final List<String> mControlledEnables;
     private final List<String> mControlledDisables;
     private final String[] mChangedComponents;
-    private final PowerPolicyGroups mPowerPolicyGroups;
     private final String mCurrentPolicyId;
     private final String mPendingPolicyId;
-    private final String mCurrentPolicyGroupId;
     private final int mNumberPolicyListeners;
     private final boolean mSilentModeSupported;
     private final boolean mMonitoringHw;
@@ -75,8 +69,8 @@ public final class CpmsFrameworkLayerStateInfo {
     private final int mCurrentState;
 
     private CpmsFrameworkLayerStateInfo(String currentPolicyId, String pendingPolicyId,
-            String currentPolicyGroupId, int numberPolicyListeners, String[] changedComponents,
-            List<String> enables, List<String> disables, PowerPolicyGroups policyGroups,
+            int numberPolicyListeners, String[] changedComponents,
+            List<String> enables, List<String> disables,
             List<String> controlledEnables, List<String> controlledDisables,
             boolean silentModeSupported, boolean monitoringHw, boolean silentModeByHw,
             boolean forcedSilentMode, int currentState) {
@@ -85,10 +79,8 @@ public final class CpmsFrameworkLayerStateInfo {
         mControlledEnables = controlledEnables;
         mControlledDisables = controlledDisables;
         mChangedComponents = changedComponents;
-        mPowerPolicyGroups = policyGroups;
         mCurrentPolicyId = currentPolicyId;
         mPendingPolicyId = pendingPolicyId;
-        mCurrentPolicyGroupId = currentPolicyGroupId;
         mNumberPolicyListeners = numberPolicyListeners;
         mSilentModeSupported = silentModeSupported;
         mMonitoringHw = monitoringHw;
@@ -125,14 +117,6 @@ public final class CpmsFrameworkLayerStateInfo {
         return PowerPolicyDef.PowerComponent.asComponentArray(mDisables);
     }
 
-    public String getCurrentPolicyGroupId() {
-        return mCurrentPolicyGroupId;
-    }
-
-    public PowerPolicyGroups getPowerPolicyGroups() {
-        return mPowerPolicyGroups;
-    }
-
     public int getNumberPolicyListeners() {
         return mNumberPolicyListeners;
     }
@@ -151,7 +135,6 @@ public final class CpmsFrameworkLayerStateInfo {
         sb.append("mCurrentState=").append(mCurrentState).append(' ');
         sb.append("mCurrentPolicyId=").append(mCurrentPolicyId).append(' ');
         sb.append("mPendingPolicyId=").append(mPendingPolicyId).append(' ');
-        sb.append("mCurrentPolicyGroupId=").append(mCurrentPolicyGroupId).append(' ');
         sb.append("mNumberPolicyListeners=").append(mNumberPolicyListeners).append(' ');
         sb.append("silentmode=").append(mMonitoringHw).append(',');
         sb.append(mSilentModeByHw).append(',').append(mForcedSilentMode).append(' ');
@@ -177,20 +160,18 @@ public final class CpmsFrameworkLayerStateInfo {
                 && mNumberPolicyListeners == that.mNumberPolicyListeners
                 && mEnables.equals(that.mEnables)
                 && mDisables.equals(that.mDisables)
-                && mPowerPolicyGroups.equals(that.mPowerPolicyGroups)
                 && mControlledDisables.equals(that.mControlledDisables)
                 && Arrays.equals(mChangedComponents, that.mChangedComponents)
                 && Objects.equals(mCurrentPolicyId, that.mCurrentPolicyId)
                 && Objects.equals(mPendingPolicyId, that.mPendingPolicyId)
-                && Objects.equals(mCurrentPolicyGroupId, that.mCurrentPolicyGroupId)
                 && mControlledEnables.equals(that.mControlledEnables);
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(mEnables, mDisables, mControlledEnables, mControlledDisables,
-                Arrays.hashCode(mChangedComponents), mPowerPolicyGroups, mCurrentPolicyId,
-                mPendingPolicyId, mCurrentPolicyGroupId, mCurrentState, mMonitoringHw,
+                Arrays.hashCode(mChangedComponents), mCurrentPolicyId,
+                mPendingPolicyId, mCurrentState, mMonitoringHw,
                 mSilentModeByHw, mForcedSilentMode, mNumberPolicyListeners);
     }
 
@@ -205,13 +186,11 @@ public final class CpmsFrameworkLayerStateInfo {
         int currentState = -1;
         String currentPolicyId = null;
         String pendingPolicyId = null;
-        String currentPolicyGroupId = null;
         List<String> enables = null;
         List<String> disables = null;
         List<String> controlledEnables = null;
         List<String> controlledDisables = null;
         String[] changedComponents = null;
-        PowerPolicyGroups policyGroups = null;
         boolean silentModeSupported = false;
         boolean monitoringHw = false;
         boolean silentModeByHw = false;
@@ -232,14 +211,6 @@ public final class CpmsFrameworkLayerStateInfo {
                     break;
                 case PENDING_POLICY_ID_HDR:
                     pendingPolicyId = parser.getStringData(PENDING_POLICY_ID_HDR);
-                    break;
-                case CURRENT_POLICY_GROUP_ID_HDR:
-                    currentPolicyGroupId = parser.getStringData(CURRENT_POLICY_GROUP_ID_HDR);
-                    break;
-                case POWER_POLICY_GROUPS_HDR:
-                    List<String> groupList = parser.getStringArray(POWER_POLICY_GROUPS_HDR,
-                            PREEMPTIVE_POWER_POLICY_HDR);
-                    policyGroups = PowerPolicyGroups.parse(groupList);
                     break;
                 case COMPONENT_STATE_HDR:
                     parser.parseComponentStates(COMPONENT_STATE_HDR,
@@ -289,8 +260,8 @@ public final class CpmsFrameworkLayerStateInfo {
         }
 
         return new CpmsFrameworkLayerStateInfo(currentPolicyId, pendingPolicyId,
-                currentPolicyGroupId, numberPolicyListeners, changedComponents, enables,
-                disables, policyGroups, controlledEnables, controlledDisables, silentModeSupported,
+                numberPolicyListeners, changedComponents, enables,
+                disables, controlledEnables, controlledDisables, silentModeSupported,
                 monitoringHw, silentModeByHw, forcedSilentMode, currentState);
     }
 
@@ -299,11 +270,9 @@ public final class CpmsFrameworkLayerStateInfo {
                 CURRENT_STATE_HDR,
                 CURRENT_POLICY_ID_HDR,
                 PENDING_POLICY_ID_HDR,
-                CURRENT_POLICY_GROUP_ID_HDR,
                 NUMBER_POLICY_LISTENERS_HDR,
                 COMPONENT_STATE_HDR,
                 COMPONENT_CONTROLLED_HDR,
-                POWER_POLICY_GROUPS_HDR,
                 COMPONENT_CHANGED_HDR,
                 MONITORING_HW_HDR,
                 SILENT_MODE_BY_HW_HDR,
@@ -474,7 +443,6 @@ public final class CpmsFrameworkLayerStateInfo {
         int currentState = proto.getCurrentState().getCarPowerManagerState();
         String currentPolicyId = proto.getCurrentPowerPolicyId();
         String pendingPolicyId = proto.getPendingPowerPolicyId();
-        String currentPolicyGroupId = proto.getCurrentPowerPolicyGroupId();
         PowerComponentHandlerProto componentHandlerProto = proto.getPowerComponentHandler();
         List<String> enables = new ArrayList<>();
         List<String> disables = new ArrayList<>();
@@ -505,9 +473,6 @@ public final class CpmsFrameworkLayerStateInfo {
         Collections.sort(controlledDisables);
         String[] changedComponents =
                 componentHandlerProto.getLastModifiedComponents().split(",\\s");
-        PolicyReaderProto policyReaderProto = proto.getPolicyReader();
-        CLog.i("policy reader proto exists: " + proto.hasPolicyReader());
-        PowerPolicyGroups policyGroups = PowerPolicyGroups.parseProto(policyReaderProto);
         SilentModeHandlerProto silentModeProto = proto.getSilentModeHandler();
         boolean silentModeSupported = silentModeProto.getIsSilentModeSupported();
         boolean monitoringHw = silentModeProto.getIsMonitoringHwStateSignal();
@@ -516,8 +481,8 @@ public final class CpmsFrameworkLayerStateInfo {
         int numberPolicyListeners = proto.getPowerPolicyListeners();
 
         return new CpmsFrameworkLayerStateInfo(currentPolicyId, pendingPolicyId,
-                currentPolicyGroupId, numberPolicyListeners, changedComponents, enables,
-                disables, policyGroups, /* controlledEnables= */ new ArrayList<>(),
+                numberPolicyListeners, changedComponents, enables,
+                disables, /* controlledEnables= */ new ArrayList<>(),
                 controlledDisables, silentModeSupported, monitoringHw, silentModeByHw,
                 forcedSilentMode, currentState);
     }
