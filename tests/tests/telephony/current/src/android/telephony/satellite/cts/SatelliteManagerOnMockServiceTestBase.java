@@ -25,18 +25,14 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
 import android.os.Process;
-import android.net.wifi.WifiManager;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.telephony.SubscriptionManager;
 import android.telephony.satellite.SatelliteManager;
 import android.telephony.satellite.SatelliteStateChangeListener;
 import android.telephony.satellite.stub.SatelliteResult;
-import android.telephony.satellite.SatelliteCapabilities;
 import android.util.Log;
-import android.os.OutcomeReceiver;
 
-import com.android.compatibility.common.util.SystemUtil;
 import com.android.internal.telephony.satellite.DatagramController;
 
 import org.junit.After;
@@ -46,9 +42,7 @@ import org.junit.Rule;
 import org.junit.rules.TestName;
 
 import java.time.Duration;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
 public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelliteTestBase {
     protected static final long TEST_SATELLITE_LISTENING_TIMEOUT_MILLIS = 100;

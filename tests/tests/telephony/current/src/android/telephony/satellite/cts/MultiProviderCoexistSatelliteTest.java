@@ -24,14 +24,12 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
 
-import android.content.Context;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.telephony.SubscriptionManager;
 import android.telephony.satellite.SatelliteManager;
 import android.util.Pair;
-import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.internal.telephony.flags.Flags;
 

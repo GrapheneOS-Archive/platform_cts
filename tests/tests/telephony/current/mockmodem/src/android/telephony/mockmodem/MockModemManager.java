@@ -69,15 +69,32 @@ public class MockModemManager {
     private static final int WAIT_UPDATE_TIMEOUT_MS = 1000;  // 1sec delay
     private MockModemService mMockModemService;
 
+    /**
+     * Enforce mock modem developer setting.
+     *
+     * @throws Exception if mock modem is not allowed.
+     */
     public static void enforceMockModemDeveloperSetting() throws Exception {
-        boolean isAllowed = SystemProperties.getBoolean(ALLOW_MOCK_MODEM_PROPERTY, true);
+        enforceMockModemDeveloperSetting(true);
+    }
+
+    /**
+     * Enforce mock modem developer setting with a default value.
+     *
+     * @param defaultMockModemAllowed default value to use if the property is not set.
+     * @throws Exception if mock modem is not allowed.
+     */
+    public static void enforceMockModemDeveloperSetting(boolean defaultMockModemAllowed)
+            throws Exception {
+        boolean isAllowed =
+                SystemProperties.getBoolean(ALLOW_MOCK_MODEM_PROPERTY, defaultMockModemAllowed);
         boolean isAllowedForBoot =
                 SystemProperties.getBoolean(BOOT_ALLOW_MOCK_MODEM_PROPERTY, false);
         // Check for developer settings for user build. Always allow for debug builds
         if (!(isAllowed || isAllowedForBoot) && !DEBUG) {
             throw new IllegalStateException(
-                "!! Enable Mock Modem before running this test !! "
-                    + "Developer options => Allow Mock Modem");
+                    "!! Enable Mock Modem before running this test !! "
+                            + "Developer options => Allow Mock Modem");
         }
     }
 
