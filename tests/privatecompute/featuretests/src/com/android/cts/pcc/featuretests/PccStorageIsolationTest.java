@@ -16,8 +16,6 @@
 
 package com.android.cts.pcc.featuretests;
 
-import static android.app.privatecompute.flags.Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT;
-
 import static com.android.cts.pcc.common.StorageTestUtils.deleteIgnoreException;
 import static com.android.cts.pcc.common.StorageTestUtils.deleteThrowException;
 import static com.android.cts.pcc.featuretests.services.StorageTestServiceStub.ERROR_WRITE_FAILED;
@@ -38,9 +36,6 @@ import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
 import android.os.RemoteException;
 import android.os.ServiceSpecificException;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -67,15 +62,11 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 @RunWith(BedsteadJUnit4.class)
-@RequiresFlagsEnabled(FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
 public class PccStorageIsolationTest {
 
     private static final String TAG = "PccStorageIsolationTest";
 
     @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static final String PCC_DIR_SUFFIX = "-pcc";
     private static final int BIND_SERVICE_TIMEOUT_SECONDS = 10;
@@ -110,7 +101,6 @@ public class PccStorageIsolationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testGetFilesDir_nonPccService_doesNotContainPcc() throws RemoteException {
         String nonPccStorageServiceFilesDirString = mNonPccStorageService.getFilesDirString();
 
@@ -118,7 +108,6 @@ public class PccStorageIsolationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testPccService_cannotOpenNonPccFileByPath() throws Exception {
         File nonPccFile = new File(mContext.getFilesDir(), "test_path_open.txt");
         try {
@@ -144,7 +133,6 @@ public class PccStorageIsolationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testPccService_canReadFilePassedAsFdFromNonPcc() throws Exception {
         File nonPccFile = new File(mContext.getFilesDir(), "test_fd_pass.txt");
         try {
@@ -170,7 +158,6 @@ public class PccStorageIsolationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testHostApp_cannotReadPccFileByPath() throws Exception {
         // Tradefed TargetPreparer already created this file before the test started.
         String hostDataDir = mContext.getApplicationInfo().dataDir;
@@ -192,7 +179,6 @@ public class PccStorageIsolationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testWritePermissions_nonPccService_sandboxesAreIsolated() throws RemoteException {
         File nonPccDir = mContext.getDataDir();
         File nonPccFilesDir = mContext.getFilesDir();

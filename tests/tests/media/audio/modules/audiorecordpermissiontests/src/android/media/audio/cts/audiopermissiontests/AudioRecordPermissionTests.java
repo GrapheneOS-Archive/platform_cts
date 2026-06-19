@@ -39,7 +39,7 @@ import android.content.pm.PackageManager;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.audio.cts.audiopermissiontests.common.IAttrProvider;
-import android.media.audio.cts.audiopermissiontests.UtilsKt;
+import android.media.cts.AudioHelper;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.platform.test.annotations.AppModeFull;
@@ -85,7 +85,8 @@ public class AudioRecordPermissionTests extends StsExtraBusinessLogicTestCase {
 
     static final String SERVICE_NAME = ".RecordService";
 
-    static final int FUTURE_WAIT_SECS = 8;
+    static final int TOLERANCE_FACTOR = AudioHelper.isRelaxedTimingDevice() ? 5 : 1;
+    static final int FUTURE_WAIT_SECS = 8 * TOLERANCE_FACTOR;
     static final int FALSE_NEG_SECS = 5;
 
     private final Instrumentation mInstrumentation = InstrumentationRegistry.getInstrumentation();

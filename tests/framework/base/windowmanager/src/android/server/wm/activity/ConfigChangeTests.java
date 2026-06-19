@@ -66,13 +66,13 @@ import android.view.InputDevice;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
-import com.android.compatibility.common.util.ApiTest;
-import com.android.cts.input.ConfigurationItem;
-import com.android.cts.input.UinputKeyboard;
-import com.android.cts.input.UinputDevice;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.RequireNotAutomotive;
+import com.android.compatibility.common.util.ApiTest;
+import com.android.cts.input.ConfigurationItem;
+import com.android.cts.input.UinputDevice;
+import com.android.cts.input.UinputKeyboard;
 import com.android.cts.input.UinputRegisterCommand;
 import com.android.window.flags.Flags;
 
@@ -524,6 +524,7 @@ public class ConfigChangeTests extends ActivityManagerTestBase {
                 InstrumentationRegistry.getInstrumentation(),
                 InputDevice.SOURCE_DPAD, createDeviceRegisterCommand(), null)) {
             assertRelaunchOrConfigChanged(activityName, numRelaunch, numConfigChange);
+            waitAndAssertResumedActivity(activityName, "Activity must be resumed");
             separateTestJournal();
         }
 

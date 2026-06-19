@@ -19,8 +19,6 @@ package com.android.tests.privatecompute.host;
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
-import android.app.privatecompute.flags.Flags;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.host.HostFlagsValueProvider;
 
@@ -58,7 +56,6 @@ public class PccProcessHostTest extends BaseHostJUnit4Test {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testForceStop_killsPccProcess() throws Exception {
         // 1. Install App
         installPackageAsUser(PCC_TEST_APK, true, mUserId);

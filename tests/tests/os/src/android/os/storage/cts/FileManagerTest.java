@@ -22,7 +22,6 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
-import android.app.privatecompute.flags.Flags;
 import android.content.Context;
 import android.os.Build;
 import android.os.Parcel;
@@ -32,10 +31,6 @@ import android.os.storage.operations.FileOperationRequest;
 import android.os.storage.operations.FileOperationResult;
 import android.os.storage.operations.sources.AppDataFileSource;
 import android.os.storage.operations.targets.PccTarget;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-
 import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.filters.SmallTest;
@@ -50,12 +45,8 @@ import java.io.File;
 
 @RunWith(AndroidJUnit4.class)
 @SmallTest
-@RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
 public class FileManagerTest {
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private Context mContext;
     private FileManager mFileManager;

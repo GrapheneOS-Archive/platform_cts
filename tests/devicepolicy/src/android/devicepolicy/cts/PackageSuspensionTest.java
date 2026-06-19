@@ -33,6 +33,7 @@ import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.EnsureHasDevicePolicyManagerRoleHolder;
 import com.android.bedstead.enterprise.annotations.EnsureHasProfileOwner;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnDevicePolicyManagementRoleHolderUser;
 import com.android.bedstead.enterprise.policies.SuspendPackage;
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled;
 import com.android.bedstead.harrier.BedsteadJUnit4;
@@ -62,6 +63,7 @@ public final class PackageSuspensionTest {
     }
 
     @CanSetPolicyTest(policy = SuspendPackage.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @EnsureTestAppInstalled
     public void isPackageSuspended_packageIsSuspended_returnsTrue() throws Exception {
@@ -81,6 +83,7 @@ public final class PackageSuspensionTest {
     }
 
     @CanSetPolicyTest(policy = SuspendPackage.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @EnsureTestAppInstalled
     public void isPackageSuspended_packageIsNotSuspended_returnFalse() throws Exception {
@@ -94,6 +97,7 @@ public final class PackageSuspensionTest {
     }
 
     @CanSetPolicyTest(policy = SuspendPackage.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @EnsureTestAppInstalled
     public void setPackagesSuspended_suspendSuccessful() throws Exception {
@@ -113,6 +117,7 @@ public final class PackageSuspensionTest {
     }
 
     @CanSetPolicyTest(policy = SuspendPackage.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @EnsureTestAppInstalled
     public void setPackagesSuspended_suspendAlreadySuspendedPackage_returnsEmpty() {
@@ -135,6 +140,7 @@ public final class PackageSuspensionTest {
     }
 
     @CanSetPolicyTest(policy = SuspendPackage.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     public void setPackagesSuspended_suspendUninstalledPackage_notSuspended() throws Exception {
         skipRoleHolderTestIfFlagNotEnabled();
@@ -144,6 +150,7 @@ public final class PackageSuspensionTest {
     }
 
     @CanSetPolicyTest(policy = SuspendPackage.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @EnsureTestAppInstalled
     public void setPackagesSuspended_unsuspendSuccessful() throws Exception {
@@ -167,6 +174,7 @@ public final class PackageSuspensionTest {
     }
 
     @CanSetPolicyTest(policy = SuspendPackage.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @EnsureTestAppInstalled
     public void setPackagesSuspended_unsuspendAlreadyUnsuspendedPackage_returnsEmpty() {
@@ -179,6 +187,7 @@ public final class PackageSuspensionTest {
     }
 
     @CanSetPolicyTest(policy = SuspendPackage.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     public void setPackagesSuspended_unsuspendNonexistentPackage_remainUnuspended() {
         skipRoleHolderTestIfFlagNotEnabled();
@@ -189,6 +198,7 @@ public final class PackageSuspensionTest {
     }
 
     @CanSetPolicyTest(policy = SuspendPackage.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @EnsureTestAppInstalled
     public void setPackagesSuspended_suspendMultipleTimes_allPackagesSuspended() throws Exception {
@@ -215,6 +225,7 @@ public final class PackageSuspensionTest {
     }
 
     @CanSetPolicyTest(policy = SuspendPackage.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @EnsureTestAppInstalled
     public void setPackagesSuspended_unsuspendMultipleTimes_allPackagesUnsuspended()
@@ -246,6 +257,7 @@ public final class PackageSuspensionTest {
     }
 
     @CanSetPolicyTest(policy = SuspendPackage.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Postsubmit(reason = "new test")
     @EnsureTestAppInstalled
     public void setPackagesSuspended_suspendMixedPackages_onlySomeSuspended() throws Exception {

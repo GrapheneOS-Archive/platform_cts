@@ -139,6 +139,19 @@ class AllowlistShellCommandTest {
     }
 
     @Test
+    fun testAddPackage_nullFilter_returnsAllPackages() {
+        runShellCommand(
+            "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage1.toShellString()},${testPackage2.toShellString()}"
+        )
+
+        val request = createRequest(null)
+        val allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        assertThat(allowedPackages).contains(testPackage1)
+        assertThat(allowedPackages).contains(testPackage2)
+    }
+
+    @Test
     fun testAddPackage_nonEmptyFilter_returnsFilteredPackages() {
         runShellCommand(
             "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_TEST} " +
@@ -170,6 +183,23 @@ class AllowlistShellCommandTest {
         )
 
         val request = createRequest(arrayListOf(), arrayListOf())
+        val allowedMap = queryAllowlistPackageTargets(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        assertThat(allowedMap).containsKey(testPackage1)
+        assertThat(allowedMap[testPackage1]?.map { it.packageName }).containsExactly(
+            testTarget1,
+            testTarget2
+        )
+    }
+
+    @Test
+    fun testAddPackageMultiMap_nullFilter_returnsAll() {
+        runShellCommand(
+            "cmd allowlist add-package-multimap " +
+                    "${AllowlistManager.ALLOWLIST_ID_TEST} ${testPackage1.toShellString()} " +
+                    "$testTarget1,$testTarget2"
+        )
+
+        val request = createRequest(null, null)
         val allowedMap = queryAllowlistPackageTargets(AllowlistManager.ALLOWLIST_ID_TEST, request)
         assertThat(allowedMap).containsKey(testPackage1)
         assertThat(allowedMap[testPackage1]?.map { it.packageName }).containsExactly(

@@ -292,9 +292,9 @@ public class CompatChangeGatingTestCase extends DeviceTestCase implements IBuild
                         .setId(eventName.hashCode())
                         .setWhat(atomName.hashCode()));
         StatsdConfigProto.StatsdConfig config = configBuilder.build();
+        File configFile = null;
         try {
-            File configFile = File.createTempFile("statsdconfig", ".config");
-            configFile.deleteOnExit();
+            configFile = File.createTempFile("statsdconfig", ".config");
             Files.write(config.toByteArray(), configFile);
             String remotePath = "/data/local/tmp/" + configFile.getName();
             device.pushFile(configFile, remotePath);
@@ -303,6 +303,10 @@ public class CompatChangeGatingTestCase extends DeviceTestCase implements IBuild
             runCommand("am compat log-change-checks-to-statsd on");
         } catch (IOException e) {
             throw new RuntimeException("IO error when writing to temp file.", e);
+        } finally {
+            if (configFile != null && configFile.exists()) {
+                configFile.delete();
+            }
         }
         // Purge data
         getReportList(configId);

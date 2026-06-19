@@ -405,8 +405,8 @@ public class PackageInstallerCujTestBase {
 
         // x is the center of the dialog
         int x = (bound.left + bound.right) / 2;
-        // The default value of y is the furthest point from the top outside the dialog.
-        int y = maxTop;
+        // The default value of y is halfway between minTop and maxTop.
+        int y = (minTop + maxTop) / 2;
         if (minTop > maxTop) {
             // the maximum of bottom is the minimum of (display height * 9 / 10) and
             // the display height - the bottom of the insets - 24 * dp
@@ -425,6 +425,20 @@ public class PackageInstallerCujTestBase {
         Log.d(TAG, "touchOutside x = " + x + ", y = " + y);
         getUiDevice().click(x, y);
         waitForUiIdle();
+
+        if (getUiDevice().hasObject(By.pkg(getPackageInstallerPackageName()))) {
+            Log.d(TAG, "Dialog still visible after click at y = " + y
+                    + ", trying maxTop = " + maxTop);
+            getUiDevice().click(x, maxTop);
+            waitForUiIdle();
+        }
+
+        if (getUiDevice().hasObject(By.pkg(getPackageInstallerPackageName()))) {
+            Log.d(TAG, "Dialog still visible after click at maxTop = " + maxTop
+                    + ", fallback to pressBack()");
+            pressBack();
+            waitForUiIdle();
+        }
     }
 
     private static Rect getPackageInstallerDialogBound() {

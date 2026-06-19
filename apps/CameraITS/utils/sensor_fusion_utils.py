@@ -103,6 +103,7 @@ _ROTATION_PER_FRAME_MIN = 0.001  # rads/s
 _GYRO_ROTATION_PER_SEC_MAX = 2.0  # rads/s
 _R_SQUARED_TOLERANCE = 0.025  # tolerance for polynomial fitting r^2
 _SHIFT_DOMAIN_RADIUS = 5  # limited domain centered around best shift
+_RANSAC_REPROJ_THRESH = 3.0  # RANSAC reprojection threshold (pixels)
 
 # unittest constants
 _COARSE_FIT_RANGE = 20  # Range area around coarse fit to do optimization.
@@ -564,7 +565,28 @@ def derive_rotation(
                 str(j+start_frame).zfill(3), num_features)
   p1, st, _ = cv2.calcOpticalFlowPyrLK(gframe0, gframe1, p0_filtered, None,
                                        **_CV2_LK_PARAMS)
-  tform = procrustes_rotation(p0_filtered[st == 1], p1[st == 1])
+  p0_tracked = p0_filtered[st == 1]
+  p1_tracked = p1[st == 1]
+  if len(p0_tracked) >= _FEATURE_PTS_MIN:
+    # Use RANSAC to filter out outlier tracked points
+    _, inliers = cv2.estimateAffinePartial2D(
+        p0_tracked, p1_tracked, method=cv2.RANSAC,
+        ransacReprojThreshold=_RANSAC_REPROJ_THRESH)
+    if inliers is not None:
+      inlier_mask = inliers.ravel() == 1
+      if np.sum(inlier_mask) >= _FEATURE_PTS_MIN:
+        p0_tracked = p0_tracked[inlier_mask]
+        p1_tracked = p1_tracked[inlier_mask]
+        logging.debug('RANSAC filtered %d outliers. Remaining inliers: %d',
+                      len(inlier_mask) - np.sum(inlier_mask),
+                      np.sum(inlier_mask))
+      else:
+        raise AssertionError(
+            'RANSAC filtered too many points: '
+            f'{np.sum(inlier_mask)}/{len(p0_tracked)} left. '
+            'Please make sure that the chart is flat and the DUT is centered.'
+        )
+  tform = procrustes_rotation(p0_tracked, p1_tracked)
   if facing == camera_properties_utils.LENS_FACING['BACK']:
     rotation = -math.atan2(tform[0, 1], tform[0, 0])
   elif facing == camera_properties_utils.LENS_FACING['FRONT']:

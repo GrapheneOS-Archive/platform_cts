@@ -121,4 +121,101 @@ public class PrivilegedMediaRoutingHostTest extends BaseMediaRouter2HostSideTest
                         "requestScan_routeWithRoutingTypesOverlap_showsUp");
         assertThat(result).isTrue();
     }
+
+    @Test
+    @AppModeFull
+    @RequiresDevice
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
+    public void transferTo_withAudioProjectionRoute_transfersSuccessfully() throws Exception {
+        var result =
+                runDeviceTests(
+                        PRIVILEGED_ROUTING_PROVIDER_PACKAGE,
+                        PRIVILEGED_ROUTING_DEVICE_SIDE_TEST_CLASS,
+                        "transferTo_withAudioProjectionRoute_transfersSuccessfully");
+        assertThat(result).isTrue();
+    }
+
+    @Test
+    @AppModeFull
+    @RequiresDevice
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
+    public void transferTo_withNonTransferableRoute_fails() throws Exception {
+        var result =
+                runDeviceTests(
+                        PRIVILEGED_ROUTING_PROVIDER_PACKAGE,
+                        PRIVILEGED_ROUTING_DEVICE_SIDE_TEST_CLASS,
+                        "transferTo_withNonTransferableRoute_fails");
+
+        assertThat(result).isTrue();
+    }
+
+    @Test
+    @AppModeFull
+    @RequiresDevice
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
+    public void selectRoute_withSelectableRoute_selectsSuccessfully() throws Exception {
+        var result =
+                runDeviceTests(
+                        PRIVILEGED_ROUTING_PROVIDER_PACKAGE,
+                        PRIVILEGED_ROUTING_DEVICE_SIDE_TEST_CLASS,
+                        "selectRoute_withSelectableRoute_selectsSuccessfully");
+
+        assertThat(result).isTrue();
+    }
+
+    @Test
+    @AppModeFull
+    @RequiresDevice
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
+    public void selectRoute_withNonSelectableRoute_fails() throws Exception {
+        var result =
+                runDeviceTests(
+                        PRIVILEGED_ROUTING_PROVIDER_PACKAGE,
+                        PRIVILEGED_ROUTING_DEVICE_SIDE_TEST_CLASS,
+                        "selectRoute_withNonSelectableRoute_fails");
+
+        assertThat(result).isTrue();
+    }
+
+    @Test
+    @AppModeFull
+    @RequiresDevice
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
+    public void releaseController_releasesSession() throws Exception {
+        var result =
+                runDeviceTests(
+                        PRIVILEGED_ROUTING_PROVIDER_PACKAGE,
+                        PRIVILEGED_ROUTING_DEVICE_SIDE_TEST_CLASS,
+                        "releaseController_releasesSession");
+
+        assertThat(result).isTrue();
+    }
+
+    @Test
+    @AppModeFull
+    @RequiresDevice
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
+    public void transferToPreviousRoute_releasesSession() throws Exception {
+        var result =
+                runDeviceTests(
+                        PRIVILEGED_ROUTING_PROVIDER_PACKAGE,
+                        PRIVILEGED_ROUTING_DEVICE_SIDE_TEST_CLASS,
+                        "transferToPreviousRoute_releasesSession");
+
+        assertThat(result).isTrue();
+    }
+
+    @Test
+    @AppModeFull
+    @RequiresDevice
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
+    public void releaseSessionByProvider_releasesSession() throws Exception {
+        var result =
+                runDeviceTests(
+                        PRIVILEGED_ROUTING_PROVIDER_PACKAGE,
+                        PRIVILEGED_ROUTING_DEVICE_SIDE_TEST_CLASS,
+                        "releaseSessionByProvider_releasesSession");
+
+        assertThat(result).isTrue();
+    }
 }

@@ -40,6 +40,9 @@ import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnDevicePolicyManagementRoleHolderProfile;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnDevicePolicyManagementRoleHolderSecondaryUser;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnDevicePolicyManagementRoleHolderUser;
 import com.android.bedstead.enterprise.policies.CheckFinance;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.utils.Poll;
@@ -76,6 +79,9 @@ public class CheckFinancedTest {
     private String mOriginalRoleHolderPackage;
 
     @CanSetPolicyTest(policy = CheckFinance.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
+    @IncludeRunOnDevicePolicyManagementRoleHolderSecondaryUser
+    @IncludeRunOnDevicePolicyManagementRoleHolderProfile
     public void isDeviceFinanced_isNotFinanced_returnsFalse()
             throws ExecutionException, InterruptedException {
         try (TestAppInstance testApp = sTestApp.install()) {
@@ -87,6 +93,9 @@ public class CheckFinancedTest {
     }
 
     @CanSetPolicyTest(policy = CheckFinance.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
+    @IncludeRunOnDevicePolicyManagementRoleHolderSecondaryUser
+    @IncludeRunOnDevicePolicyManagementRoleHolderProfile
     public void isDeviceFinanced_isFinanced_returnsTrue()
             throws ExecutionException, InterruptedException {
         try (TestAppInstance testApp = sTestApp.install()) {
@@ -150,6 +159,9 @@ public class CheckFinancedTest {
     }
 
     @CanSetPolicyTest(policy = CheckFinance.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
+    @IncludeRunOnDevicePolicyManagementRoleHolderSecondaryUser
+    @IncludeRunOnDevicePolicyManagementRoleHolderProfile
     public void deviceFinancingStateChanged_roleAdded_ReceivesBroadcast()
             throws ExecutionException, InterruptedException {
         try (TestAppInstance testApp = sTestApp.install()) {

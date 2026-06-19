@@ -16,8 +16,6 @@
 
 package com.android.cts.pcc.processes;
 
-import static android.app.privatecompute.flags.Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT;
-
 import static com.android.cts.pcc.common.StorageTestUtils.deleteIgnoreException;
 import static com.android.cts.pcc.common.StorageTestUtils.deleteThrowException;
 
@@ -29,10 +27,6 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.os.Environment;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-
 import androidx.test.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 
@@ -50,13 +44,9 @@ import java.io.InputStreamReader;
 import java.io.PrintWriter;
 
 @RunWith(AndroidJUnit4.class)
-@RequiresFlagsEnabled(FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
 public class PccStorageTest {
 
     private static final String PCC_DIR_SUFFIX = "-pcc";
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private Context mContext;
 

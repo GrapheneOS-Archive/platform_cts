@@ -16,8 +16,6 @@
 
 package com.android.cts.pcc.processes;
 
-import static android.app.privatecompute.flags.Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT;
-
 import static com.google.common.truth.Truth.assertThat;
 
 import android.content.ComponentName;
@@ -26,10 +24,6 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.os.IBinder;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 
@@ -45,7 +39,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 @RunWith(AndroidJUnit4.class)
-@RequiresFlagsEnabled(FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
 public class PccAppVisibilityTest {
 
     private static final String QUERIED_PACKAGE = "com.android.cts.pcc.queryablebypackage";
@@ -56,9 +49,6 @@ public class PccAppVisibilityTest {
             "com.android.cts.pcc.checkingvisibilityapp";
 
     private static final int TIMEOUT_SECONDS = 5;
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private Context mContext;
     private PackageManager mPackageManager;

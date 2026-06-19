@@ -50,4 +50,10 @@ public final class AudioVolumeBehaviorCompatHostTest extends CompatChangeGatingT
                 /*enabledChanges*/ ImmutableSet.of(),
                 /*disabledChanges*/ ImmutableSet.of(CHANGE_ID));
     }
+
+    @Override
+    protected void tearDown() throws Exception {
+        uninstallPackage(TEST_PKG, true);
+        super.tearDown();
+    }
 }

@@ -51,7 +51,11 @@ import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.EnsureHasDevicePolicyManagerRoleHolder;
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDpc;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
-import com.android.bedstead.enterprise.policies.AllowWorkProfileTelephonyForNonDPMRH;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnDevicePolicyManagementRoleHolderProfile;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnDevicePolicyManagementRoleHolderSecondaryUser;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnDevicePolicyManagementRoleHolderUser;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnProfileOwnerPrimaryUser;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSystemDeviceOwnerUser;
 import com.android.bedstead.enterprise.policies.ManagedSubscriptions;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.devicepolicy.ProfileOwner;
@@ -286,7 +290,9 @@ public final class ManagedSubscriptionsPolicyTest {
         }
     }
 
-    @CanSetPolicyTest(policy = AllowWorkProfileTelephonyForNonDPMRH.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
+    @IncludeRunOnDevicePolicyManagementRoleHolderSecondaryUser
+    @IncludeRunOnDevicePolicyManagementRoleHolderProfile
     @Postsubmit(reason = "new test")
     @Test
     @Ignore("TODO(298915118): Enable after work telephony requirements are re-added")
@@ -304,7 +310,8 @@ public final class ManagedSubscriptionsPolicyTest {
         }
     }
 
-    @CannotSetPolicyTest(policy = AllowWorkProfileTelephonyForNonDPMRH.class)
+    @IncludeRunOnSystemDeviceOwnerUser
+    @IncludeRunOnProfileOwnerPrimaryUser
     @EnsureGlobalSettingSet(key =
             Settings.Global.ALLOW_WORK_PROFILE_TELEPHONY_FOR_NON_DPM_ROLE_HOLDERS, value = "0")
     @Postsubmit(reason = "new test")

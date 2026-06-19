@@ -22,10 +22,6 @@ import static org.junit.Assert.fail;
 import android.Manifest;
 import android.app.backup.BackupManager;
 import android.app.backup.BackupObserver;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-
 import androidx.test.filters.SdkSuppress;
 
 import com.android.bedstead.harrier.BedsteadJUnit4;
@@ -47,9 +43,6 @@ public class PccBackupAgentTest extends BaseBackupCtsTest {
 
     @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
     private BackupManager mBackupManager;
     private TestBackupObserver mBackupObserver;
 
@@ -68,7 +61,6 @@ public class PccBackupAgentTest extends BaseBackupCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     @EnsureHasPermission(Manifest.permission.BACKUP)
     public void testPccAgent_transportEncrypted_runsInPccProcess() throws Exception {
         if (!isBackupSupported()) {
@@ -81,7 +73,6 @@ public class PccBackupAgentTest extends BaseBackupCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     @EnsureHasPermission(Manifest.permission.BACKUP)
     @SdkSuppress(minSdkVersion = 37)
     // TODO(b/493223114): Modify test config to run this test only on Android 37+.
@@ -96,7 +87,6 @@ public class PccBackupAgentTest extends BaseBackupCtsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     @EnsureHasPermission(Manifest.permission.BACKUP)
     @SdkSuppress(minSdkVersion = 37)
     // TODO(b/493223114): Modify test config to run this test only on Android 37+.

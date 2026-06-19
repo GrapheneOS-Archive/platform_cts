@@ -18,7 +18,6 @@
 package com.android.bedstead.enterprise.policies;
 
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER;
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DPM_ROLE_HOLDER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_FINANCED_DEVICE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PARENT_INSTANCE_OF_PROFILE_OWNER_PROFILE;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER;
@@ -40,7 +39,7 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
  */
 @EnterprisePolicy(dpc = {APPLIED_BY_DEVICE_OWNER | APPLIED_BY_PROFILE_OWNER
         | APPLIED_BY_PARENT_INSTANCE_OF_PROFILE_OWNER_PROFILE | APPLIES_TO_OWN_USER,
-        APPLIED_BY_DPM_ROLE_HOLDER | APPLIED_BY_FINANCED_DEVICE_OWNER | APPLIES_TO_OWN_USER}
+        APPLIED_BY_FINANCED_DEVICE_OWNER | APPLIES_TO_OWN_USER}
 )
 //TODO: enable once unmanaged_mode_migration is enabled permanently (b/342873200)
 //        permissions = @EnterprisePolicy.Permission(

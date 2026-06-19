@@ -428,11 +428,10 @@ public class PeopleContract_PeopleProviderTest {
         };
 
         try (Cursor result =
-                mResolver.query(
+                queryAndWaitForNotification(
                         PeopleContract.Persons.CONTENT_URI,
                         comprehensiveProjection,
-                        queryArgs,
-                        null)) {
+                        queryArgs)) {
             assertThat(result).isNotNull();
             assertThat(result.getCount()).isEqualTo(1);
 
@@ -497,5 +496,52 @@ public class PeopleContract_PeopleProviderTest {
                 launchedIntent.getParcelableExtra(
                         PeopleContract.Intents.EXTRA_PEOPLE_QUERY_ARGS, Bundle.class);
         assertQueriesEqual(receivedQueryArgs, queryArgs);
+    }
+
+    private Cursor queryAndWaitForNotification(Uri uri, String[] projection, Bundle args) {
+        Uri[] notificationUriArr = new Uri[1];
+        int initialCount = 0;
+        // 1. Initial query
+        Cursor initialResult = mResolver.query(uri, projection, args, null);
+        if (initialResult != null) {
+            initialCount = initialResult.getCount();
+            Bundle extras = initialResult.getExtras();
+            if (extras != null) {
+                notificationUriArr[0] = extras.getParcelable(
+                        PeopleContract.EXTRA_NOTIFICATION_URI, Uri.class);
+            }
+            if (initialCount > 0) {
+                // Cache hit! Return this cursor.
+                return initialResult;
+            }
+            initialResult.close();
+        }
+
+        Uri notificationUri = notificationUriArr[0];
+        if (notificationUri == null) {
+            return mResolver.query(uri, projection, args, null);
+        }
+
+        CountDownLatch latch = new CountDownLatch(1);
+        ContentObserver observer =
+                new ContentObserver(new Handler(Looper.getMainLooper())) {
+                    @Override
+                    public void onChange(boolean selfChange, Uri uri) {
+                        latch.countDown();
+                    }
+                };
+
+        mResolver.registerContentObserver(notificationUri, false, observer);
+        try {
+            if (!latch.await(5, TimeUnit.SECONDS)) {
+                // timeout, proceed anyway
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("Interrupted waiting for backfill notification", e);
+        } finally {
+            mResolver.unregisterContentObserver(observer);
+        }
+        return mResolver.query(uri, projection, args, null);
     }
 }

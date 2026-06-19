@@ -222,9 +222,17 @@ public final class PackageTestUtils {
     /**
      * Returns {@code true} if the device supports App Lock, {@code false} otherwise.
      *
-     * <p>App Lock is not supported on Watch, Auto, and TV.
+     * <p>App Lock is not supported on Watch, Auto, and TV devices, and can be disabled by OEMs via
+     * the config_enableAppLock resource.
      */
     public static boolean shouldTestAppLock(Context context) {
+        int resId = context.getResources().getIdentifier("config_enableAppLock", "bool", "android");
+
+        // If the resource does not exist or App Lock feature is not enabled
+        if (resId == 0 || !context.getResources().getBoolean(resId)) {
+            return false;
+        }
+
         PackageManager packageManager = context.getPackageManager();
         if (packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)) {
             return false;

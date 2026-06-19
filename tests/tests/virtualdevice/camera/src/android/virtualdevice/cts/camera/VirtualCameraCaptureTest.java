@@ -63,7 +63,6 @@ import android.hardware.camera2.params.SessionConfiguration;
 import android.media.Image;
 import android.media.ImageReader;
 import android.media.ImageWriter;
-import android.os.SystemClock;
 import android.os.Trace;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
@@ -80,6 +79,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.test.core.app.ApplicationProvider;
 
+import com.android.compatibility.common.util.PollingCheck;
 import com.google.common.collect.Range;
 
 import junitparams.JUnitParamsRunner;
@@ -112,6 +112,7 @@ import java.util.function.ObjLongConsumer;
 public class VirtualCameraCaptureTest {
     private static final int SECOND_TO_NANOS = 1_000_000_000;
     private static final int MILLISECOND_TO_NANOS = 1_000_000;
+    private static final long TIMEOUT_MS = 15_000L;
 
     private final VirtualCameraCaptureHelper mCaptureHelper = new VirtualCameraCaptureHelper();
     private VirtualDevice mVirtualDevice;
@@ -886,19 +887,20 @@ public class VirtualCameraCaptureTest {
         mCaptureHelper.captureImages(config);
 
         // First frame should be successful.
-        // Wait for some time to allow timeouts to happen.
-        SystemClock.sleep(15000);
+        // Verify that onError was called on the camera device due to fatal timeout.
+        Mockito.verify(mCaptureHelper.getCameraStateCallback(),
+                        Mockito.timeout(TIMEOUT_MS).atLeastOnce())
+                .onError(Mockito.any(),
+                        Mockito.eq(CameraDevice.StateCallback.ERROR_CAMERA_DEVICE));
 
         // We expect:
         // 1. One successful capture (the one we painted).
         // 2. Subsequent captures to fail with ERROR_REQUEST (due to timeout).
         // 3. Eventually a fatal error (DEVICE_ERROR) triggered.
         assertThat(mCaptureHelper.getCaptureResults()).isNotEmpty();
-        assertThat(mCaptureHelper.getCaptureFailures()).isNotEmpty();
 
-        // Verify that onError was called on the camera device due to fatal timeout.
-        Mockito.verify(mCaptureHelper.getCameraStateCallback(), Mockito.atLeastOnce())
-                .onError(Mockito.any(), Mockito.eq(CameraDevice.StateCallback.ERROR_CAMERA_DEVICE));
+        // Wait until capture failures are populated to avoid race condition.
+        PollingCheck.waitFor(TIMEOUT_MS, () -> !mCaptureHelper.getCaptureFailures().isEmpty());
     }
 
     @Test

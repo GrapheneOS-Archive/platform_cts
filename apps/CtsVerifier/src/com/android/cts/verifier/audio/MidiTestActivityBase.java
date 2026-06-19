@@ -16,9 +16,6 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.getDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -37,15 +34,14 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
 
-import com.android.compatibility.common.util.ResultType;
-import com.android.compatibility.common.util.ResultUnit;
-import com.android.cts.verifier.CtsVerifierReportLog;
-import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;
+import com.android.cts.verifier.audio.base.AudioTestBaseActivity;
 import com.android.cts.verifier.audio.midilib.MidiTestModule;
 import com.android.midi.VerifierMidiEchoService;
 
-import org.json.JSONArray;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
 
 import java.util.Collection;
 import java.util.concurrent.Executor;
@@ -54,7 +50,7 @@ import java.util.concurrent.Executor;
  * Common information and behaviors for the MidiJavaTestActivity and MidiNativeTestActivity
  */
 public abstract class MidiTestActivityBase
-        extends PassFailButtons.Activity
+        extends AudioTestBaseActivity
         implements View.OnClickListener {
 
     private static final String TAG = "MidiTestActivityBase";
@@ -75,6 +71,7 @@ public abstract class MidiTestActivityBase
 
     // Flags
     protected boolean mHasMIDI;
+    protected boolean mTestHasRun = false;
 
     private MidiTestModule mUSBTestModule;
     private MidiTestModule mVirtualTestModule;
@@ -114,10 +111,12 @@ public abstract class MidiTestActivityBase
 
         mMidiManager = getSystemService(MidiManager.class);
 
-        // Standard PassFailButtons.Activity initialization
         setPassFailButtonClickListeners();
         setInfoResources(R.string.midi_test, R.string.midi_info, -1);
-        mRequireReportLogToPass = true;
+
+        if (!hasMIDI() && Build.VERSION.MEDIA_PERFORMANCE_CLASS < 33) {
+            showSkipDialog(R.string.skip_reason_lacks_support_template, "MIDI");
+        }
 
         // May as well calculate this right off the bat.
         mHasMIDI = hasMIDI();
@@ -210,48 +209,52 @@ public abstract class MidiTestActivityBase
                 // Media Performance Class 33 and above MUST support class compliant MIDI devices
                 // and declare the MIDI feature flag.
                 hasPassed = false;
+                markAsFailed("Fails Media Performance Class 33+ MIDI requirement");
             } else {
-                // if it doesn't report MIDI support, then it doesn't have to pass the other tests.
                 hasPassed = true;
+                markAsSkipped(SkipReason.MIDI_UNSUPPORTED);
             }
         } else {
             hasPassed = mUSBTestModule.hasTestPassed() &&
                     mVirtualTestModule.hasTestPassed() &&
                     mBTTestModule.hasTestPassed();
+            if (!hasRun()) {
+                resetTestStatus();
+            } else if (hasPassed) {
+                markAsPassed(null);
+            } else {
+                markAsFailed(null);
+            }
         }
 
-        getPassButton().setEnabled(hasPassed);
         return hasPassed;
     }
 
     @Override
-    public String getTestId() {
-        return setTestNameSuffix(getDisplayMode(), getClass().getName());
+    public boolean hasRun() {
+        return mTestHasRun;
     }
 
     @Override
-    public boolean requiresReportLog() {
-        return true;
-    }
+    public void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder) {
+        var builder = CtsVerifierAudioTestCases.MidiActivity.newBuilder()
+                .setHasMidi(mHasMIDI);
 
-    @Override
-    public String getReportFileName() {
-        return PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME;
-    }
+        if (mUSBTestModule != null) {
+            builder.addStreams(mUSBTestModule.toProto(this));
+        }
+        if (mVirtualTestModule != null) {
+            builder.addStreams(mVirtualTestModule.toProto(this));
+        }
+        if (mBTTestModule != null) {
+            builder.addStreams(mBTTestModule.toProto(this));
+        }
 
-    @Override
-    public void recordTestResults() {
-        CtsVerifierReportLog reportLog = getReportLog();
-        reportLog.addValue(KEY_HAS_MIDI, mHasMIDI, ResultType.NEUTRAL, ResultUnit.NONE);
-
-        JSONArray streams = new JSONArray();
-        streams.put(mUSBTestModule.getTestResultsAsJsonObject());
-        streams.put(mVirtualTestModule.getTestResultsAsJsonObject());
-        streams.put(mBTTestModule.getTestResultsAsJsonObject());
-
-        reportLog.addValues(KEY_STREAMS, streams);
-
-        reportLog.submit();
+        if (getMetricRecordType() == AudioMetricsRecord.MetricsRecordCase.MIDI_JAVA) {
+            recordBuilder.setMidiJava(builder.build());
+        } else {
+            recordBuilder.setMidiNative(builder.build());
+        }
     }
 
     void scanMidiDevices() {
@@ -380,10 +383,13 @@ public abstract class MidiTestActivityBase
     public void onClick(View view) {
         int id = view.getId();
         if (id == R.id.midiTestUSBInterfaceBtn) {
+            mTestHasRun = true;
             startWiredLoopbackTest();
         } else if (id == R.id.midiTestVirtInterfaceBtn) {
+            mTestHasRun = true;
             startVirtualLoopbackTest();
         } else if (id == R.id.midiTestBTInterfaceBtn) {
+            mTestHasRun = true;
             startBTLoopbackTest();
         } else {
             assert false : "Unhandled button click";

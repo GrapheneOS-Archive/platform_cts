@@ -17,7 +17,6 @@
 package com.android.bedstead.enterprise.policies;
 
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER;
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DPM_ROLE_HOLDER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.CAN_BE_DELEGATED;
@@ -37,7 +36,6 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
                     | APPLIED_BY_PROFILE_OWNER
                     | APPLIES_TO_OWN_USER
                     | CAN_BE_DELEGATED,
-            APPLIED_BY_DPM_ROLE_HOLDER | APPLIES_TO_OWN_USER
         },
         delegatedScopes = DELEGATION_CERT_SELECTION,
         permissions = {

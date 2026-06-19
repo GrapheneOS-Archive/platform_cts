@@ -54,12 +54,13 @@ public class PrivilegedMediaRoutingPermissionDeviceTest {
     private static final long SHORT_WAIT_MS = 3000;
 
     private Context mContext;
-    private final MediaRouter2.RouteCallback mCallback = new MediaRouter2.RouteCallback() {};
+    private MediaRouter2 mProxyRouter;
     private PrivilegedMediaRoutingTestsUtils.ScanState mScanState;
 
     @Before
     public void setUp() {
         mContext = InstrumentationRegistry.getInstrumentation().getContext();
+        mProxyRouter = MediaRouter2.getInstance(mContext, mContext.getPackageName());
         assertWithMessage("Service is running before the test started.")
                 .that(PrivilegedRouteProviderService.getInstance())
                 .isNull();
@@ -67,7 +68,7 @@ public class PrivilegedMediaRoutingPermissionDeviceTest {
 
     @After
     public void tearDown() {
-        PrivilegedMediaRoutingTestsUtils.cleanup(mScanState, mCallback);
+        PrivilegedMediaRoutingTestsUtils.cleanup(mScanState, mProxyRouter);
         mScanState = null;
         PollingCheck.waitFor(
                 PrivilegedMediaRoutingTestsUtils.TIMEOUT_MS,
@@ -76,9 +77,8 @@ public class PrivilegedMediaRoutingPermissionDeviceTest {
 
     @Test
     public void nonPrivilegedProvider_notWokenUpByProxyScanOnly() {
-        MediaRouter2 proxyRouter = MediaRouter2.getInstance(mContext, mContext.getPackageName());
         MediaRouter2.ScanToken scanToken =
-                proxyRouter.requestScan(
+                mProxyRouter.requestScan(
                         new MediaRouter2.ScanRequest.Builder()
                                 .setScreenOffScan(true)
                                 .setRoutingTypes(
@@ -92,7 +92,7 @@ public class PrivilegedMediaRoutingPermissionDeviceTest {
                         SHORT_WAIT_MS,
                         /* supplier= */ PrivilegedRouteProviderService::getInstance,
                         /* condition */ Objects::nonNull);
-        proxyRouter.cancelScanRequest(scanToken);
+        mProxyRouter.cancelScanRequest(scanToken);
 
         assertThat(service).isNull();
     }
@@ -105,13 +105,13 @@ public class PrivilegedMediaRoutingPermissionDeviceTest {
         // that they are not made visible.
         mScanState =
                 PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
-                        mContext, mCallback, /* registerDiscoveryPreference= */ true);
+                        mContext, /* registerDiscoveryPreference= */ true);
 
         mScanState.service.notifyRoutes(List.of(AUDIO_PROJECTION_ROUTE, DISPLAY_MIRRORING_ROUTE));
 
         var discoveredRoutes =
                 PrivilegedMediaRoutingTestsUtils.waitForRoutesWithNames(
-                        mScanState.proxyRouter,
+                        mProxyRouter,
                         Set.of(ROUTE_NAME_AUDIO_PROJECTION, ROUTE_NAME_DISPLAY_MIRRORING),
                         /* throwIfNotFound= */ false);
         assertThat(discoveredRoutes).isEmpty();

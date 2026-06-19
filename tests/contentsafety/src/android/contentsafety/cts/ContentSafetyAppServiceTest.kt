@@ -30,7 +30,6 @@ import com.android.eventlib.EventLogs
 import com.android.eventlib.truth.EventLogsSubject.assertThat
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.Before
@@ -72,7 +71,7 @@ class ContentSafetyAppServiceTest : BaseContentSafetyTest() {
 
             contentSafetyManager.requestContentClassification(
                 content,
-                Executors.newSingleThreadExecutor(),
+                context.mainExecutor,
                 object : OutcomeReceiver<ContentClassificationResult, Exception> {
                     override fun onResult(result: ContentClassificationResult) {
                         classificationResult.set(result)

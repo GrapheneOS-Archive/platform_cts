@@ -18,8 +18,6 @@ package com.android.tests.privatecompute.host;
 
 import static com.google.common.truth.Truth.assertThat;
 
-import android.app.privatecompute.flags.Flags;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.host.HostFlagsValueProvider;
 
@@ -75,7 +73,6 @@ public final class PccStorageHostTest extends BaseHostJUnit4Test {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testPccAppLifecycle() throws Exception {
 
         // User creation, app install and uninstall are costly operations in terms of time and
@@ -148,7 +145,6 @@ public final class PccStorageHostTest extends BaseHostJUnit4Test {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testInstallNonPccApp_onlyStandardDirectoriesExist() throws Exception {
         installPackageAsUser(NON_PCC_TEST_APK, true, mSecondaryUserId);
         assertThat(isPackageInstalledForUser(APP_PACKAGE_NAME, mSecondaryUserId)).isTrue();
@@ -170,7 +166,6 @@ public final class PccStorageHostTest extends BaseHostJUnit4Test {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testMultiUserIsolation() throws Exception {
         // Install for both users
         installPackageAsUser(PCC_TEST_APK, true, mInitialUserId);
@@ -210,7 +205,6 @@ public final class PccStorageHostTest extends BaseHostJUnit4Test {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testNonPccToPccUpgrade_pccDirectoryAdded() throws Exception {
         installPackageAsUser(NON_PCC_TEST_APK, true, mSecondaryUserId);
 
@@ -223,7 +217,6 @@ public final class PccStorageHostTest extends BaseHostJUnit4Test {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testNonPccToPccUpgrade_multiUser_pccDirectoryAddedForAllUsers() throws Exception {
         // Install non-PCC version for both users
         installPackageAsUser(NON_PCC_TEST_APK, true, mInitialUserId);
@@ -244,7 +237,6 @@ public final class PccStorageHostTest extends BaseHostJUnit4Test {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testNonPccToPccUpgrade_installOneUser_upgradeAnotherUser() throws Exception {
         // Install non-PCC version only for initial user
         installPackageAsUser(NON_PCC_TEST_APK, true, mInitialUserId);
@@ -267,7 +259,6 @@ public final class PccStorageHostTest extends BaseHostJUnit4Test {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testPccToNonPccUpgrade_pccDirectoryRemoved() throws Exception {
         installPackageAsUser(PCC_TEST_APK, true, mSecondaryUserId);
 
@@ -279,7 +270,6 @@ public final class PccStorageHostTest extends BaseHostJUnit4Test {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void testPccDirectoryOwnership_onSecondaryUser_matchesUserUid() throws Exception {
         // 1. Get the secondary user
         assertThat(mSecondaryUserId).isNotEqualTo(mInitialUserId);

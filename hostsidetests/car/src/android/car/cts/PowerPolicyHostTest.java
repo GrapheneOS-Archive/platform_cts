@@ -99,6 +99,36 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
     @After
     public void restoreInitCondition() throws Exception {
         applyPowerPolicy(PowerPolicyDef.IdSet.DEFAULT_ALL_ON);
+        try {
+            unsetPowerPolicyGroup();
+        } catch (Exception e) {
+            CLog.w("Failed to unset power policy group: " + e.getMessage());
+        }
+        try {
+            removePowerPolicyGroup(PowerPolicyGroups.TestSet.GROUP_ID1);
+        } catch (Exception e) {
+            CLog.w("Failed to remove power policy group: " + e.getMessage());
+        }
+        try {
+            removePowerPolicy(PowerPolicyDef.IdSet.TEST1);
+        } catch (Exception e) {
+            CLog.w("Failed to remove policy TEST1: " + e.getMessage());
+        }
+        try {
+            removePowerPolicy(PowerPolicyDef.IdSet.TEST2);
+        } catch (Exception e) {
+            CLog.w("Failed to remove policy TEST2: " + e.getMessage());
+        }
+        try {
+            removePowerPolicy(PowerPolicyDef.IdSet.LISTENER_TEST);
+        } catch (Exception e) {
+            CLog.w("Failed to remove policy LISTENER_TEST: " + e.getMessage());
+        }
+        try {
+            removePowerPolicy(PowerPolicyDef.createWithComponentOff("LOCATION").getPolicyId());
+        } catch (Exception e) {
+            CLog.w("Failed to remove LOCATION policy: " + e.getMessage());
+        }
     }
 
     @Test
@@ -214,12 +244,68 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
         testHelper = getTestHelper(testcase, stepNo++, teststep);
         testHelper.checkCurrentPolicyGroupId(PowerPolicyGroups.TestSet.GROUP_ID1);
 
-        // reboot device to clear created TEST1 and TEST2 test cases.
-        // need to find a way to move reboot device into AfterAll
-        rebootDevice();
-        teststep = "reboot to clear added test power policies";
-        // device was restarted, need to wait for ON state
-        waitForOnState();
+        teststep = "remove added test power policies and groups";
+        // --- Symmetrical Removal Tests (b/286899884) ---
+        // 1. Remove inactive group (GROUP_ID2) -> Should succeed
+        removePowerPolicyGroup(PowerPolicyGroups.TestSet.GROUP_ID2);
+
+        // 2. Remove unreferenced policy (LISTENER_TEST) -> Should succeed
+        removePowerPolicy(PowerPolicyDef.IdSet.LISTENER_TEST);
+
+        // 3. Verify they are gone, but active ones remain
+        testHelper = getTestHelper(testcase, stepNo++, teststep);
+        assertWithMessage("GROUP_ID2 should be removed")
+                .that(getCpmsFrameworkLayerStateInfo().getPowerPolicyGroups().getGroupIds())
+                .doesNotContain(PowerPolicyGroups.TestSet.GROUP_ID2);
+        assertWithMessage("LISTENER_TEST should be removed")
+                .that(testHelper.isPowerPolicyIdDefined(PowerPolicyDef.PolicySet.LISTENER_TEST))
+                .isFalse();
+        assertWithMessage("GROUP_ID1 should still be defined")
+                .that(getCpmsFrameworkLayerStateInfo().getPowerPolicyGroups().getGroupIds())
+                .contains(PowerPolicyGroups.TestSet.GROUP_ID1);
+        assertWithMessage("TEST1 should still be defined")
+                .that(testHelper.isPowerPolicyIdDefined(PowerPolicyDef.PolicySet.TEST1))
+                .isTrue();
+
+        // 4. Try to remove active group (GROUP_ID1) -> Should fail (safety guard)
+        cmdNegativeHelper("car_service remove-power-policy-group %s", PowerPolicyGroups.TestSet.GROUP_ID1);
+
+        // 5. Try to remove referenced policy (TEST1) -> Should fail (safety guard)
+        cmdNegativeHelper("car_service remove-power-policy %s", PowerPolicyDef.IdSet.TEST1);
+
+        // Verify active ones are still there
+        assertWithMessage("GROUP_ID1 should still be defined after failed removal")
+                .that(getCpmsFrameworkLayerStateInfo().getPowerPolicyGroups().getGroupIds())
+                .contains(PowerPolicyGroups.TestSet.GROUP_ID1);
+        assertWithMessage("TEST1 should still be defined after failed removal")
+                .that(testHelper.isPowerPolicyIdDefined(PowerPolicyDef.PolicySet.TEST1))
+                .isTrue();
+        // -------------------------------------
+
+        // Unset the active power policy group
+        unsetPowerPolicyGroup();
+
+        // Prevent State Shadowing Trap: Explicitly restore active power policy to default
+        // before removing custom policies, ensuring verifyPolicyRemovabilityLocked passes.
+        applyPowerPolicy(PowerPolicyDef.IdSet.DEFAULT_ALL_ON);
+
+        // Smoothly and symmetrically remove the custom power policy group and policies without a reboot
+        removePowerPolicyGroup(PowerPolicyGroups.TestSet.GROUP_ID1);
+        removePowerPolicy(PowerPolicyDef.IdSet.TEST1);
+        removePowerPolicy(PowerPolicyDef.IdSet.TEST2);
+
+        // Robustly poll for complete asynchronous Binder IPC state synchronization
+        // across CPMS and CPPD, verifying both custom policy group and policy structure deletions.
+        CommonTestUtils.waitUntil("timed out waiting for custom policy group and policies to be cleared",
+                DEFAULT_TIMEOUT_SEC,
+                () -> {
+                    CpmsFrameworkLayerStateInfo fmInfo = getCpmsFrameworkLayerStateInfo();
+                    CpmsSystemLayerStateInfo sysInfo = getCpmsSystemLayerStateInfo();
+                    return fmInfo != null && sysInfo != null
+                            && !fmInfo.getPowerPolicyGroups().getGroupIds().contains(PowerPolicyGroups.TestSet.GROUP_ID1)
+                            && sysInfo.getTotalRegisteredPolicies() == registeredPoliciesNumber;
+                });
+
         testHelper = getTestHelper(testcase, stepNo++, teststep);
         testHelper.checkTotalRegisteredPolicies(registeredPoliciesNumber);
     }
@@ -229,6 +315,8 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
     }
 
     private void waitForOnState() throws Exception {
+        // Explicitly apply the default power policy to prevent active policy shadowing traps
+        applyPowerPolicy(PowerPolicyDef.IdSet.DEFAULT_ALL_ON);
         // In addition to waiting for ON state, we must also wait for system_power_policy_all_on to
         // be applied. Otherwise, we might return just right after system_power_policy_initial_on is
         // applied, which may impact tests that expect otherwise.
@@ -359,12 +447,26 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
         cmdHelper("car_service set-power-policy-group %s", policyGroupId);
     }
 
+    private void unsetPowerPolicyGroup() throws Exception {
+        cmdHelper("car_service unset-power-policy-group");
+    }
+
     private void setClientTestcase(String testcase, int userId) throws Exception {
         executeCommand("%s settest,%s --user %d", TEST_COMMAND_HEADER, testcase, userId);
     }
 
     private void clearClientTestcase(int userId) throws Exception {
         executeCommand("%s cleartest --user %d", TEST_COMMAND_HEADER, userId);
+    }
+
+    private void removePowerPolicy(String policyId) throws Exception {
+        CLog.d("removePowerPolicy: %s", policyId);
+        cmdHelper("car_service remove-power-policy %s", policyId);
+    }
+
+    private void removePowerPolicyGroup(String policyGroupId) throws Exception {
+        CLog.d("removePowerPolicyGroup: %s", policyGroupId);
+        cmdHelper("car_service remove-power-policy-group %s", policyGroupId);
     }
 
     private void registerPowerPolicyListener(String componentName, int userId) throws Exception {
@@ -510,6 +612,15 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
                 .isEqualTo(0);
     }
 
+    private void cmdNegativeHelper(String command, Object... args) throws Exception {
+        String fullCommand = String.format("timeout 60s cmd -w " + command, args);
+        CommandResult result = getDevice().executeShellV2Command(fullCommand);
+
+        assertWithMessage("Command execution should have failed. Stdout: " + result.getStdout())
+                .that(result.getExitCode())
+                .isNotEqualTo(0);
+    }
+
     private void checkDefaultPowerPolicySet(PowerPolicyTestHelper testHelper) throws Exception {
         testHelper.checkRegisteredPolicy(PowerPolicyDef.PolicySet.INITIAL_ALL_ON);
         testHelper.checkRegisteredPolicy(PowerPolicyDef.PolicySet.DEFAULT_ALL_ON);
@@ -604,17 +715,24 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
                 PowerPolicyDef.createWithComponentOff(testHelper.mComponentName);
         definePowerPolicy(powerOffPolicy.toString());
 
-        testHelper.turnOffComponent();
-        testHelper.waitUntilPowerStateChangeTo(false);
+        try {
+            testHelper.turnOffComponent();
+            testHelper.waitUntilPowerStateChangeTo(false);
 
-        testHelper.turnOnComponent();
-        testHelper.waitUntilPowerStateChangeTo(true);
+            testHelper.turnOnComponent();
+            testHelper.waitUntilPowerStateChangeTo(true);
 
-        applyPowerPolicy(powerOffPolicy.getPolicyId());
-        testHelper.turnOnComponent();
-        testHelper.waitUntilPowerStateChangeTo(true);
+            applyPowerPolicy(powerOffPolicy.getPolicyId());
+            testHelper.turnOnComponent();
+            testHelper.waitUntilPowerStateChangeTo(true);
 
-        testHelper.turnOffComponent();
-        testHelper.waitUntilPowerStateChangeTo(false);
+            testHelper.turnOffComponent();
+            testHelper.waitUntilPowerStateChangeTo(false);
+        } finally {
+            // Symmetrically clean up dynamic component policy in finally block to prevent
+            // in-memory registry leaks across runs even during intermediate assertion failures
+            applyPowerPolicy(PowerPolicyDef.IdSet.DEFAULT_ALL_ON);
+            removePowerPolicy(powerOffPolicy.getPolicyId());
+        }
     }
 }

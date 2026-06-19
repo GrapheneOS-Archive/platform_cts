@@ -15,8 +15,6 @@
  */
 package com.android.cts.pcc.service.pccclient;
 
-import static android.app.privatecompute.flags.Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT;
-
 import static com.android.cts.pcc.service.common.TestUtils.addTriggerPfd;
 import static com.android.cts.pcc.service.common.TestUtils.getNestedBundleWithDepth100;
 
@@ -36,9 +34,6 @@ import android.os.Bundle;
 import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
 import android.os.SharedMemory;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.system.OsConstants;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -56,7 +51,6 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 @RunWith(AndroidJUnit4.class)
-@RequiresFlagsEnabled(FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
 public class PccServiceTest {
     private static final int TIMEOUT_MS = 5000;
     public static final String IPCC_SERVICE_BINDER_DESCRIPTOR =
@@ -73,9 +67,6 @@ public class PccServiceTest {
     private Context mContext;
     private final BlockingQueue<IBinder> mBinderQueue = new LinkedBlockingQueue<>();
     private ServiceConnection mConnection;
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     public void setUp() {

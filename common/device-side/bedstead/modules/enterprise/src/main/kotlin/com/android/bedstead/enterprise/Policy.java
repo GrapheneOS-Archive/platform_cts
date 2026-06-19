@@ -19,7 +19,6 @@ package com.android.bedstead.enterprise;
 import static com.android.bedstead.enterprise.annotations.EnsureHasSystemSupervisionRoleHolderKt.ensureHasSystemSupervisionRoleHolder;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_PROFILE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER;
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DPM_ROLE_HOLDER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_FINANCED_DEVICE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PARENT_INSTANCE_OF_NON_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE;
@@ -223,20 +222,7 @@ public final class Policy {
                                     generateDelegateAnnotation(
                                             includeRunOnBackgroundDeviceOwnerUser(),
                                             /* isPrimary= */ true))
-                            .put(
-                                    APPLIED_BY_DPM_ROLE_HOLDER | APPLIES_TO_OWN_USER,
-                                    singleAnnotation(
-                                            includeRunOnDevicePolicyManagementRoleHolderUser()))
-                            .put(
-                                    APPLIED_BY_DPM_ROLE_HOLDER
-                                            | APPLIES_TO_UNAFFILIATED_OTHER_USERS,
-                                    singleAnnotation(
-                                            includeRunOnDevicePolicyManagementRoleHolderSecondaryUser()))
-                            .put(
-                                    APPLIED_BY_DPM_ROLE_HOLDER
-                                            | APPLIES_TO_UNAFFILIATED_CHILD_PROFILES_WITHOUT_INHERITANCE,
-                                    singleAnnotation(
-                                            includeRunOnDevicePolicyManagementRoleHolderProfile()))
+
                             .put(
                                     APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER | APPLIES_TO_OWN_USER,
                                     singleAnnotation(
@@ -461,12 +447,7 @@ public final class Policy {
                                             singleAnnotation(
                                                             includeRunOnParentOfProfileOwnerUsingParentInstance())
                                                     .apply(flags))
-                            .put(
-                                    APPLIED_BY_DPM_ROLE_HOLDER,
-                                    (flags, canSet) ->
-                                            singleAnnotation(
-                                                            includeRunOnDevicePolicyManagementRoleHolderUser())
-                                                    .apply(flags))
+
                             .build();
 
     private static final Map<Integer, BiFunction<EnterprisePolicyWrapper, Boolean, Set<Annotation>>>
@@ -791,13 +772,7 @@ public final class Policy {
             for (Map.Entry<Integer, BiFunction<EnterprisePolicyWrapper, Boolean, Set<Annotation>>>
                     appliedByFlag : DPC_STATE_ANNOTATIONS.entrySet()) {
 
-                if ((appliedByFlag.getKey() & APPLIED_BY_DPM_ROLE_HOLDER)
-                        == APPLIED_BY_DPM_ROLE_HOLDER) {
-                    if (!includeNonDeviceAdminStates) {
-                        // Temp fix to avoid random failing tests
-                        continue;
-                    }
-                }
+
 
                 if (EnterprisePolicyWrapper.isFlagSet(
                         appliedByFlag.getKey(), DO_NOT_APPLY_TO_CANNOT_SET_POLICY_TESTS)) {

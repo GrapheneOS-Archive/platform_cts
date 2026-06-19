@@ -16,9 +16,6 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.getDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.media.midi.MidiDevice;
 import android.media.midi.MidiDeviceInfo;
 import android.media.midi.MidiManager;
@@ -31,6 +28,8 @@ import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.midilib.MidiIODevice;
 import com.android.cts.verifier.audio.midilib.MidiTestModule;
 import com.android.cts.verifier.audio.midilib.NativeMidiManager;
+
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
 
 import java.io.IOException;
 import java.util.Collection;
@@ -64,8 +63,6 @@ public class MidiNativeTestActivity extends MidiTestActivityBase {
     private static final String TAG = "MidiNativeTestActivity";
     private static final boolean DEBUG = false;
 
-    // ReportLog Schema
-    private static final String SECTION_MIDI_NATIVE = "midi_native";
 
     public MidiNativeTestActivity() {
         super();
@@ -94,6 +91,11 @@ public class MidiNativeTestActivity extends MidiTestActivityBase {
     }
 
     @Override
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.MIDI_NATIVE;
+    }
+
+    @Override
     protected void onPause () {
         super.onPause();
         if (DEBUG) {
@@ -104,11 +106,6 @@ public class MidiNativeTestActivity extends MidiTestActivityBase {
         if (DEBUG) {
             Log.i(TAG, "---- Stop Service: " + isFound);
         }
-    }
-
-    @Override
-    public final String getReportSectionName() {
-        return setTestNameSuffix(getDisplayMode(), SECTION_MIDI_NATIVE);
     }
 
     /**

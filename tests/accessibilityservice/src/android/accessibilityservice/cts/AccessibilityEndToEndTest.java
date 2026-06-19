@@ -3360,8 +3360,6 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            com.android.server.accessibility.Flags.FLAG_TYPE_SPEECH_STATE_CHANGE_ALLOWED)
     public void testSpeechStateChangeEvent_serviceInterestedAllEvent_eventReceived()
             throws Exception {
         AccessibilityServiceInfo info = sUiAutomation.getServiceInfo();
@@ -3389,8 +3387,6 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            com.android.server.accessibility.Flags.FLAG_TYPE_SPEECH_STATE_CHANGE_ALLOWED)
     public void testSpeechStateChangeEvent_serviceNotInterested_eventBlocked() {
         AccessibilityManager manager =
                 sInstrumentation.getContext().getSystemService(AccessibilityManager.class);
@@ -3424,8 +3420,6 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            com.android.server.accessibility.Flags.FLAG_TYPE_SPEECH_STATE_CHANGE_ALLOWED)
     public void testSpeechStateChangeEvent_serviceInterested_eventReceived() throws Exception {
         AccessibilityManager manager =
                 sInstrumentation.getContext().getSystemService(AccessibilityManager.class);
