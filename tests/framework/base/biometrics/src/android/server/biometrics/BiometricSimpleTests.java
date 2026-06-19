@@ -1083,7 +1083,7 @@ public class BiometricSimpleTests extends BiometricTestBase {
                 continue;
             }
 
-            if (Flags.doubleAuth() && authenticator == deviceCredentialAndIdentityCheck) {
+            if (authenticator == deviceCredentialAndIdentityCheck) {
                 continue;
             }
 
