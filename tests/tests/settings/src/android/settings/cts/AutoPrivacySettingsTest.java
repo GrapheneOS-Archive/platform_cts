@@ -112,7 +112,6 @@ public class AutoPrivacySettingsTest {
      */
     @CddTest(requirement = "9.8.2/A-1-3")
     @Test
-    @RequiresFlagsEnabled(com.android.car.settings.Flags.FLAG_MICROPHONE_PRIVACY_UPDATES)
     @RequireRunNotOnVisibleBackgroundNonProfileUser
     public void testPrivacyMicrophoneSettings() throws Exception {
         PackageManager pm = mContext.getPackageManager();
