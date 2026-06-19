@@ -764,6 +764,12 @@
 
         <activity android:name="android.server.wm.other.ScreenCaptureTest$TestActivity" />
         <activity android:name="android.server.wm.other.ScreenCaptureTest$SecureTestActivity" />
+        <activity android:name="android.server.wm.insets.UnsyncedInsetsAnimationActivity"
+                  android:exported="true">
+            <property
+                android:name="android.window.PROPERTY_COMPAT_ALLOW_SYNCHRONIZED_INSETS_ANIMATION"
+                android:value="false"/>
+        </activity>
     </application>
 
     <instrumentation android:name="androidx.test.runner.AndroidJUnitRunner"
