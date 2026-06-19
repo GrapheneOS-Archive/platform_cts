@@ -19,17 +19,12 @@ import android.Manifest
 import android.app.appfunctions.AppFunctionManager
 import android.app.appfunctions.AppFunctionMetadata
 import android.app.appfunctions.AppFunctionSearchSpec
-import android.app.appfunctions.flags.Flags
-import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.CtsNoQueryAllApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.DynamicSchemaHelperApp
 import android.app.appfunctions.testutils.AppFunctionUtils.installPackage
 import android.app.appfunctions.testutils.AppFunctionUtils.searchAppFunctions
 import android.app.appfunctions.testutils.AppFunctionUtils.uninstallPackage
-import android.app.appfunctions.testutils.CtsTestUtil.runWithShellPermission
+import android.app.appfunctions.testutils.SetTemporaryCallerRule
 import android.content.Context
-import android.platform.test.annotations.RequiresFlagsEnabled
-import android.platform.test.flag.junit.CheckFlagsRule
-import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
@@ -45,13 +40,10 @@ import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import android.app.appfunctions.testutils.SetTemporaryCallerRule
 
-@RequiresFlagsEnabled(Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
 @RunWith(BedsteadJUnit4::class)
 class SearchAppFunctionsNoQueryAllPackagesTest {
     @get:Rule val setTemporaryCallerRule = SetTemporaryCallerRule()
-    @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     private val context: Context
         get() = InstrumentationRegistry.getInstrumentation().targetContext
@@ -80,8 +72,8 @@ class SearchAppFunctionsNoQueryAllPackagesTest {
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#searchAppFunctions"])
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
-    fun searchAppFunctions_searchAllWithExecuteAppFunctionPermission_shouldNotSeeInvisiblePackages() =
-        doBlocking {
+    fun searchAppFunctions_searchAllWithExecuteAppFunctionPermission_shouldNotSeeInvisiblePackages(
+    ) = doBlocking {
             val searchSpec = AppFunctionSearchSpec.Builder().build()
 
             val results: List<AppFunctionMetadata> = manager.searchAppFunctions(searchSpec)

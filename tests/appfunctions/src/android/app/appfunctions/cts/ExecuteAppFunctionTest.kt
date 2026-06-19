@@ -29,14 +29,12 @@ import android.app.appfunctions.testutils.AppFunctionUtils.installPackage
 import android.app.appfunctions.testutils.AppFunctionUtils.setInteractionAllowlist
 import android.app.appfunctions.testutils.AppFunctionUtils.uninstallPackage
 import android.app.appfunctions.testutils.CtsTestUtil.retryAssert
+import android.app.appfunctions.testutils.SetTemporaryCallerRule
 import android.app.appsearch.GenericDocument
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.flagging.AconfigPackage
-import android.platform.test.annotations.RequiresFlagsEnabled
-import android.platform.test.flag.junit.CheckFlagsRule
-import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.permissions.annotations.EnsureHasPermission
@@ -52,13 +50,10 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import android.app.appfunctions.testutils.SetTemporaryCallerRule
 
-@RequiresFlagsEnabled(Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
 @RunWith(BedsteadJUnit4::class)
 class ExecuteAppFunctionTest {
     @get:Rule val setTemporaryCallerRule = SetTemporaryCallerRule()
-    @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     private val context: Context
         get() = InstrumentationRegistry.getInstrumentation().targetContext
@@ -187,7 +182,7 @@ class ExecuteAppFunctionTest {
                     MultiServicesHelperApp.Service2.TEST_SERVICE_NAME,
                 ),
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                /* flags= */ 0,
+                0, // flags
             )
 
         retryAssert {
