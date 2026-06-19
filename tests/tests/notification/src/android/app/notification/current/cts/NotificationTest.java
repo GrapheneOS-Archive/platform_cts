@@ -1406,7 +1406,6 @@ public class NotificationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_API_RICH_ONGOING)
     public void testProgressStyle_ignoresInvalidPoints() {
         final Notification.ProgressStyle expectedProgressStyle = new Notification.ProgressStyle();
         expectedProgressStyle
@@ -1442,7 +1441,6 @@ public class NotificationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_API_RICH_ONGOING)
     public void progressStyle_setProgressSegments() {
         final List<Notification.ProgressStyle.Segment> segments =
                 List.of(
@@ -1457,7 +1455,6 @@ public class NotificationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_API_RICH_ONGOING)
     public void progressStyle_setProgressPoints() {
         final List<Notification.ProgressStyle.Point> points =
                 List.of(
@@ -1472,7 +1469,6 @@ public class NotificationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_API_RICH_ONGOING)
     public void progressStyle_setProgressIndeterminate() {
         final Notification.ProgressStyle progressStyle1 = new Notification.ProgressStyle();
         progressStyle1.setProgressIndeterminate(true);
@@ -1480,7 +1476,6 @@ public class NotificationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_API_RICH_ONGOING)
     public void progressStyle_setStyledByProgress() {
         final Notification.ProgressStyle progressStyle1 = new Notification.ProgressStyle();
         progressStyle1.setStyledByProgress(false);
@@ -1488,7 +1483,6 @@ public class NotificationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_API_RICH_ONGOING)
     @RequiresFlagsDisabled(Flags.FLAG_API_NOTIFICATION_SEMANTIC_STYLE)
     public void progressStyle_point_legacy() {
         final int id = 1;
@@ -1504,7 +1498,7 @@ public class NotificationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({Flags.FLAG_API_RICH_ONGOING, Flags.FLAG_API_NOTIFICATION_SEMANTIC_STYLE})
+    @RequiresFlagsEnabled(Flags.FLAG_API_NOTIFICATION_SEMANTIC_STYLE)
     public void progressStyle_point() {
         final int id = 1;
         final int position = 10;
@@ -1524,7 +1518,6 @@ public class NotificationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_API_RICH_ONGOING)
     @RequiresFlagsDisabled(Flags.FLAG_API_NOTIFICATION_SEMANTIC_STYLE)
     public void progressStyle_segment_legacy() {
         final int id = 1;
@@ -1540,7 +1533,7 @@ public class NotificationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({Flags.FLAG_API_RICH_ONGOING, Flags.FLAG_API_NOTIFICATION_SEMANTIC_STYLE})
+    @RequiresFlagsEnabled(Flags.FLAG_API_NOTIFICATION_SEMANTIC_STYLE)
     public void progressStyle_segment() {
         final int id = 1;
         final int length = 100;
@@ -1687,7 +1680,6 @@ public class NotificationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_API_RICH_ONGOING)
     public void testPromotedOngoingFlag() {
         Notification notification = new Notification.Builder(mContext, "test")
                 .setFlag(FLAG_PROMOTED_ONGOING, true)
