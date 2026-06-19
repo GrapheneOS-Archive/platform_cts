@@ -28,6 +28,7 @@ android_test {
         "androidx.media3.media3-common",
         "androidx.media3.media3-effect",
         "androidx.media3.media3-exoplayer",
+        "androidx.media3.media3-inspector",
         "androidx.media3.media3-test-utils",
         "androidx.media3.media3-transformer",
         "ctsmediav2common",

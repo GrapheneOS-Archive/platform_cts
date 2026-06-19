@@ -26,9 +26,9 @@ import android.view.View
 import android.widget.Button
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.MetadataRetriever
 import androidx.media3.exoplayer.source.TrackGroupArray
-import androidx.media3.extractor.metadata.mp4.MotionPhotoMetadata
+import androidx.media3.extractor.metadata.MotionPhotoMetadata
+import androidx.media3.inspector.MetadataRetriever
 import androidx.media3.ui.PlayerView
 import com.android.cts.verifier.R
 import com.google.common.util.concurrent.FutureCallback
@@ -57,7 +57,8 @@ public class CameraPresentMediaDialog : DialogFragment() {
     exoPlayer.playWhenReady = true
     exoPlayer.prepare()
 
-    val metadataFuture = MetadataRetriever.retrieveMetadata(activity, mediaItem)
+    val metadataRetriever = MetadataRetriever.Builder(activity, mediaItem).build()
+    val metadataFuture = metadataRetriever.retrieveTrackGroups()
     Futures.addCallback(
         metadataFuture,
         object : FutureCallback<TrackGroupArray?> {
