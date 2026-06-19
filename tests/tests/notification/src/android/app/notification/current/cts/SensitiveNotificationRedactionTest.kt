@@ -86,6 +86,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
 import org.junit.Assume.assumeNotNull
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -270,6 +271,7 @@ class SensitiveNotificationRedactionTest : BaseNotificationManagerTest() {
     @Test
     @RequiresFlagsEnabled(FLAG_APP_LOCK_CORE, FLAG_APP_LOCK_APIS)
     fun testAppLock_onAppLockEnabled_notificationRepostedAsRedacted() {
+        assumeSecureLockScreenSupported()
         LockSettingsUtil(mContext).withLockScreen().use {
             mAssistant.mMarkSensitiveContent = false
             buildAndSendNotification()
@@ -286,6 +288,7 @@ class SensitiveNotificationRedactionTest : BaseNotificationManagerTest() {
     @Test
     @RequiresFlagsEnabled(FLAG_APP_LOCK_CORE, FLAG_APP_LOCK_APIS)
     fun testAppLock_onAppLockDisabled_notificationRepostedAsUnredacted() {
+        assumeSecureLockScreenSupported()
         mAssistant.mMarkSensitiveContent = false
         LockSettingsUtil(mContext).withLockScreen().use {
             setAppLockEnabledState().use {
@@ -301,6 +304,7 @@ class SensitiveNotificationRedactionTest : BaseNotificationManagerTest() {
     @Test
     @RequiresFlagsEnabled(FLAG_APP_LOCK_CORE, FLAG_APP_LOCK_APIS)
     fun testAppLock_onAppUnlocked_notificationRepostedAsUnredacted() {
+        assumeSecureLockScreenSupported()
         mAssistant.mMarkSensitiveContent = false
 
         LockSettingsUtil(mContext).withLockScreen().use {
@@ -319,6 +323,7 @@ class SensitiveNotificationRedactionTest : BaseNotificationManagerTest() {
     @Test
     @RequiresFlagsEnabled(FLAG_APP_LOCK_CORE, FLAG_APP_LOCK_APIS)
     fun testAppLock_onAppRelocked_notificationRepostedAsRedacted() {
+        assumeSecureLockScreenSupported()
         mAssistant.mMarkSensitiveContent = false
 
         LockSettingsUtil(mContext).withLockScreen().use {
@@ -344,6 +349,7 @@ class SensitiveNotificationRedactionTest : BaseNotificationManagerTest() {
     @Test
     @RequiresFlagsEnabled(FLAG_APP_LOCK_CORE, FLAG_APP_LOCK_APIS)
     fun testAppLock_callStyleNotification_alwaysPostedAsUnredacted() {
+        assumeSecureLockScreenSupported()
         val caller = "Test Caller"
         mAssistant.mMarkSensitiveContent = false
 
@@ -372,6 +378,7 @@ class SensitiveNotificationRedactionTest : BaseNotificationManagerTest() {
     @Test
     @RequiresFlagsEnabled(FLAG_APP_LOCK_CORE, FLAG_APP_LOCK_APIS)
     fun testAppLock_messagingStyleNotification_notBubbled_messagesAreFullyRedacted() {
+        assumeSecureLockScreenSupported()
         mAssistant.mMarkSensitiveContent = false
 
         LockSettingsUtil(mContext).withLockScreen().use {
@@ -400,6 +407,7 @@ class SensitiveNotificationRedactionTest : BaseNotificationManagerTest() {
     @Test
     @RequiresFlagsEnabled(FLAG_APP_LOCK_CORE, FLAG_APP_LOCK_APIS)
     fun testAppLock_messagingStyleNotification_bubbled_messagesAndSenderAreRedacted() {
+        assumeSecureLockScreenSupported()
         // TODO(b/492535797): Add a check for the android.content.pm.app_lock_shortcut_removal flag
         mAssistant.mMarkSensitiveContent = false
 
@@ -462,6 +470,7 @@ class SensitiveNotificationRedactionTest : BaseNotificationManagerTest() {
     @Test
     @RequiresFlagsEnabled(FLAG_APP_LOCK_CORE, FLAG_APP_LOCK_APIS)
     fun testAppLock_assistantGetsUnredactedNotificationWhenLocked() {
+        assumeSecureLockScreenSupported()
         mAssistant.mMarkSensitiveContent = false
         LockSettingsUtil(mContext).withLockScreen().use {
             setAppLockEnabledState().use {
@@ -970,6 +979,14 @@ class SensitiveNotificationRedactionTest : BaseNotificationManagerTest() {
     private fun setAppLockEnabledState(): AutoCloseable {
         setAppLockState(true)
         return AutoCloseable { setAppLockState(false) }
+    }
+
+    private fun assumeSecureLockScreenSupported() {
+        assumeTrue(
+            mContext.packageManager.hasSystemFeature(
+                PackageManager.FEATURE_SECURE_LOCK_SCREEN
+            )
+        )
     }
 
     private fun unlockAppViaPin() {
