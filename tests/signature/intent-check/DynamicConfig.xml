@@ -31,6 +31,7 @@
     Bug: 316270779 android.intent.action.UNARCHIVE_PACKAGE
     Bug: 389672924 android.intent.action.USER_INFO_CHANGED_BACKGROUND
     Bug: 399172476 android.intent.action.OPEN_EYE_DROPPER
+    Bug: 430029115 android.intent.action.USER_LOCKSCREEN_KNOWLEDGE_FACTOR_CHANGED
 -->
 <dynamicConfig>
     <entry key ="intent_whitelist">
@@ -50,5 +51,6 @@
       <value>android.intent.action.UNARCHIVE_PACKAGE</value>
       <value>android.intent.action.USER_INFO_CHANGED_BACKGROUND</value>
       <value>android.intent.action.OPEN_EYE_DROPPER</value>
+      <value>android.intent.action.USER_LOCKSCREEN_KNOWLEDGE_FACTOR_CHANGED</value>
     </entry>
 </dynamicConfig>
