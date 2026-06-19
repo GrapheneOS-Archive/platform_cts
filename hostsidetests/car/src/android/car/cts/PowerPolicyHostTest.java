@@ -209,7 +209,6 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
         testHelper = getTestHelper(testcase, stepNo++, teststep);
         testHelper.checkCurrentPolicy(PowerPolicyDef.IdSet.DEFAULT_ALL_ON);
 
-        // add "test power policy listener" here so that one reboot clears all
         defineAndCheckPolicy(
                 PowerPolicyDef.PolicySet.LISTENER_TEST,
                 testcase,
@@ -222,7 +221,6 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
 
         testPowerPolicyListeners(clientTestcase, component, testResult, clientAction);
 
-        // add respect to user setting test case here to utilize a single device reboot
         testPowerPolicyAndComponentUserSetting();
 
         // add power policy group test here to utilize added test1 and test2 policies
@@ -387,12 +385,6 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
     private CpmsSystemLayerStateInfo getCpmsSystemLayerStateInfo() throws Exception {
         return executeAndParseCommand(new SystemInfoParser<CpmsSystemLayerStateInfo>(
                 CpmsSystemLayerStateInfo.class), CpmsSystemLayerStateInfo.COMMAND);
-    }
-
-    private void rebootDevice() throws Exception {
-        // Use Tradefed's native reboot instead of a raw shell command.
-        // This safely manages the ADB connection state without causing desyncs.
-        getDevice().reboot();
     }
 
     private void enterForcedSilentMode() throws Exception {
@@ -588,15 +580,6 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
                     return (silentInfo.getForcedSilentMode() == expected)
                             && (cpmsInfo.getForcedSilentMode() == expected);
                 });
-    }
-
-    private void waitForDeviceAvailable() throws Exception {
-        try {
-            getDevice().waitForDeviceAvailable();
-        } catch (Exception e) {
-            CLog.w("device is not available, trying one more time");
-            getDevice().waitForDeviceAvailable();
-        }
     }
 
     private void cmdHelper(String command, Object... args) throws Exception {
