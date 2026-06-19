@@ -183,3 +183,43 @@ android_test_helper_app {
         "general-tests",
     ],
 }
+
+android_test_helper_app {
+    name: "CtsContentOdiInternetTestApp",
+    defaults: ["cts_defaults"],
+    sdk_version: "current",
+    manifest: "AndroidManifestOdiInternet.xml",
+    test_suites: [
+        "general-tests",
+    ],
+}
+
+android_test_helper_app {
+    name: "CtsContentOdiSharedUidTestApp",
+    defaults: ["cts_defaults"],
+    sdk_version: "current",
+    manifest: "AndroidManifestOdiSharedUid.xml",
+    test_suites: [
+        "general-tests",
+    ],
+}
+
+android_test_helper_app {
+    name: "CtsContentOdiValidTestApp",
+    defaults: ["cts_defaults"],
+    sdk_version: "current",
+    manifest: "AndroidManifestOdiValid.xml",
+    test_suites: [
+        "general-tests",
+    ],
+}
+
+android_test_helper_app {
+    name: "CtsContentOdiSharedUidInternetTestApp",
+    defaults: ["cts_defaults"],
+    sdk_version: "current",
+    manifest: "AndroidManifestOdiSharedUidInternet.xml",
+    test_suites: [
+        "general-tests",
+    ],
+}
