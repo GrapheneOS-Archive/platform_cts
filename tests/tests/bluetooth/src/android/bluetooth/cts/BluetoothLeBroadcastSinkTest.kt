@@ -360,6 +360,37 @@ class BluetoothLeBroadcastSinkTest {
         }
     }
 
+    @Test
+    fun getSyncedSources_withoutPermission_throwsSecurityException() {
+        TestUtil.dropPermissionAsShellUid()
+        try {
+            assertFailsWith<SecurityException> {
+                service.getSyncedSources()
+            }
+        } finally {
+            TestUtil.adoptPermissionAsShellUid(
+                BLUETOOTH_CONNECT,
+                BLUETOOTH_PRIVILEGED,
+                BLUETOOTH_SCAN,
+            )
+        }
+    }
+
+    @Test
+    fun getSyncedSources_withPrivilegedPermission_returnsList() {
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT)
+        try {
+            val result = service.getSyncedSources()
+            assertThat(result).isNotNull()
+        } finally {
+            TestUtil.adoptPermissionAsShellUid(
+                BLUETOOTH_CONNECT,
+                BLUETOOTH_PRIVILEGED,
+                BLUETOOTH_SCAN,
+            )
+        }
+    }
+
     private companion object {
         val PROXY_TIMEOUT = Duration.ofMillis(500)
     }
