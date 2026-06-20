@@ -44,7 +44,6 @@ import android.server.wm.WindowManagerState.Task;
 import android.server.wm.app.Components;
 import android.view.Display;
 
-import org.junit.After;
 import org.junit.Test;
 
 /**
@@ -60,10 +59,6 @@ public class FreeformWindowingModeTests extends MultiDisplayTestBase {
     private static final int TEST_TASK_SIZE_DP_1 = 220;
     private static final int TEST_TASK_SIZE_DP_2 = TEST_TASK_SIZE_DP_1 * 2;
 
-    @After
-    public void tearDown() {
-        Components.forceStopPackage();
-    }
 
     // NOTE: Launching the FreeformActivity will automatically launch the TestActivity
     // with bounds (0, 0, 1000, 1000)
