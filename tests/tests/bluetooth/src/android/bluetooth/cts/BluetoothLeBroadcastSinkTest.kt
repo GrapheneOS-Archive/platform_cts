@@ -391,6 +391,37 @@ class BluetoothLeBroadcastSinkTest {
         }
     }
 
+    @Test
+    fun getSourceMetadata_withoutPermission_throwsSecurityException() {
+        TestUtil.dropPermissionAsShellUid()
+        try {
+            assertFailsWith<SecurityException> {
+                service.getSourceMetadata(1)
+            }
+        } finally {
+            TestUtil.adoptPermissionAsShellUid(
+                BLUETOOTH_CONNECT,
+                BLUETOOTH_PRIVILEGED,
+                BLUETOOTH_SCAN,
+            )
+        }
+    }
+
+    @Test
+    fun getSourceMetadata_withPrivilegedPermission_returnsNullOrMetadata() {
+        TestUtil.adoptPermissionAsShellUid(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT)
+        try {
+            val result = service.getSourceMetadata(1)
+            assertThat(result).isNull()
+        } finally {
+            TestUtil.adoptPermissionAsShellUid(
+                BLUETOOTH_CONNECT,
+                BLUETOOTH_PRIVILEGED,
+                BLUETOOTH_SCAN,
+            )
+        }
+    }
+
     private companion object {
         val PROXY_TIMEOUT = Duration.ofMillis(500)
     }
