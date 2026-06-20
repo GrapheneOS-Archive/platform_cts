@@ -1428,7 +1428,6 @@ public class TelephonyCallbackTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CELL_IDENTITY_FOR_BARRING_INFO)
     public void testOnBarringInfoChanged_validatesCellIdentity() throws Throwable {
         assertFalse(mOnBarringInfoChangedCalled);
 
