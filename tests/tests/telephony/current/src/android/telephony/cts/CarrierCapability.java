@@ -187,6 +187,7 @@ public class CarrierCapability {
     public static final List<Integer> UNSUPPORT_LOOP_BACK_MESSAGES =
             Arrays.asList(
                     1, // "T-Mobile - US"
-                    1839 // "Verizon Wireless"
+                    1839, // "Verizon Wireless"
+                    1989 // "Google Fi"
                     );
 }
