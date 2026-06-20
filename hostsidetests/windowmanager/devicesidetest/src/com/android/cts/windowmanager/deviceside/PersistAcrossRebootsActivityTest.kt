@@ -74,7 +74,7 @@ class PersistAcrossRebootsActivityTest {
     }
 
     companion object {
-        private val PERSIST_ACROSS_REBOOTS_COMPONENT =
+        val PERSIST_ACROSS_REBOOTS_COMPONENT =
             ComponentName.createRelative(
                 "com.android.cts.windowmanager.deviceside",
                 ".PersistAcrossRebootsActivity"

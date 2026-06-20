@@ -44,14 +44,19 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.withSettings;
 
 import android.platform.test.annotations.Presubmit;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.WindowInsetsAnimationTestBase;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.view.WindowInsetsAnimation;
 import android.view.WindowInsetsAnimation.Bounds;
 import android.view.WindowInsetsAnimation.Callback;
 
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.mockito.InOrder;
 
@@ -65,6 +70,10 @@ import java.util.List;
 @Presubmit
 @android.server.wm.annotation.Group2
 public class WindowInsetsAnimationTests extends WindowInsetsAnimationTestBase {
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule =
+            DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     public void setup() throws Exception {
@@ -297,5 +306,49 @@ public class WindowInsetsAnimationTests extends WindowInsetsAnimationTestBase {
         verify(mActivity.mCallback).onStart(any(), any());
         verify(mActivity.mCallback, atLeastOnce()).onProgress(any(), any());
         verify(mActivity.mCallback).onEnd(any());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(com.android.window.flags.Flags.FLAG_INSETS_ANIMATION_LIFECYCLE_LISTENER)
+    public void testAnimationCallbacks_orderingConsistency() {
+        final ViewTreeObserver.WindowInsetsAnimationListener listener = mock(
+                ViewTreeObserver.WindowInsetsAnimationListener.class);
+        getInstrumentation().runOnMainSync(
+                () -> mRootView.getViewTreeObserver().addWindowInsetsAnimationListener(listener));
+
+        try {
+            getInstrumentation().runOnMainSync(
+                    () -> mRootView.getWindowInsetsController().hide(systemBars()));
+            waitForOrFail("Waiting until animation done", () -> mActivity.mCallback.animationDone);
+            getInstrumentation().waitForIdleSync();
+
+            // Verify that Callback events occur in sequence.
+            final InOrder callbackOrder = inOrder(mActivity.mCallback);
+            callbackOrder.verify(mActivity.mCallback).onPrepare(any(WindowInsetsAnimation.class));
+            callbackOrder.verify(mActivity.mCallback).onStart(any(WindowInsetsAnimation.class),
+                    any());
+            callbackOrder.verify(mActivity.mCallback).onEnd(any(WindowInsetsAnimation.class));
+
+            // Verify that Listener events occur in sequence.
+            final InOrder listenerOrder = inOrder(listener);
+            listenerOrder.verify(listener).onPrepare(any(WindowInsetsAnimation.class));
+            listenerOrder.verify(listener).onEnd(any(WindowInsetsAnimation.class));
+
+            // Verify that Listener#onPrepare happens before Callback#onStart.
+            final InOrder prepareToStartOrder = inOrder(listener, mActivity.mCallback);
+            prepareToStartOrder.verify(listener).onPrepare(any(WindowInsetsAnimation.class));
+            prepareToStartOrder.verify(mActivity.mCallback).onStart(
+                    any(WindowInsetsAnimation.class), any());
+
+            // Verify that Callback#onStart happens before Listener#onEnd.
+            final InOrder startToEndOrder = inOrder(listener, mActivity.mCallback);
+            startToEndOrder.verify(mActivity.mCallback).onStart(any(WindowInsetsAnimation.class),
+                    any());
+            startToEndOrder.verify(listener).onEnd(any(WindowInsetsAnimation.class));
+        } finally {
+            getInstrumentation().runOnMainSync(() -> {
+                mRootView.getViewTreeObserver().removeWindowInsetsAnimationListener(listener);
+            });
+        }
     }
 }

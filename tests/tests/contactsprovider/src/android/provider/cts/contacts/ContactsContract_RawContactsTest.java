@@ -189,15 +189,22 @@ public class ContactsContract_RawContactsTest extends AndroidTestCase {
     // This implicitly tests the Contact create case.
     public void testRawContactCreate_updatesContactUpdatedTimestamp() {
         long startTime = System.currentTimeMillis();
+        Account account =
+                new Account("testRawContactCreate_account", StaticAccountAuthenticator.TYPE);
+        mAccountManager.addAccountExplicitly(account, null, null);
+        try {
+            DatabaseAsserts.ContactIdPair ids =
+                    DatabaseAsserts.assertAndCreateContact(mResolver, account);
+            long lastUpdated =
+                    getContactLastUpdatedTimestampByRawContactId(mResolver, ids.mRawContactId);
 
-        DatabaseAsserts.ContactIdPair ids = DatabaseAsserts.assertAndCreateContact(mResolver);
-        long lastUpdated = getContactLastUpdatedTimestampByRawContactId(mResolver,
-                ids.mRawContactId);
+            assertTrue(lastUpdated > startTime);
 
-        assertTrue(lastUpdated > startTime);
-
-        // Clean up
-        RawContactUtil.delete(mResolver, ids.mRawContactId, true);
+            // Clean up
+            RawContactUtil.delete(mResolver, ids.mRawContactId, true);
+        } finally {
+            mAccountManager.removeAccountExplicitly(account);
+        }
     }
 
     /**

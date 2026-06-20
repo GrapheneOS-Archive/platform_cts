@@ -36,7 +36,6 @@ import static com.android.cts.mockime.ImeEventStreamTestUtils.notExpectEvent;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.withDescription;
 import static com.android.input.flags.Flags.FLAG_DEVICE_ASSOCIATIONS;
 import static com.android.text.flags.Flags.FLAG_HANDWRITING_TRACK_DISABLED;
-import static com.android.text.flags.Flags.FLAG_HANDWRITING_UNSUPPORTED_MESSAGE;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -1022,7 +1021,6 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
      * and handwriting is not started
      */
     @Test
-    @RequiresFlagsEnabled(FLAG_HANDWRITING_UNSUPPORTED_MESSAGE)
     public void testHandwriting_unfocusedEditText_password() throws Exception {
         try (MockImeSession imeSession = MockImeSession.create(
                 InstrumentationRegistry.getInstrumentation().getContext(),
@@ -1078,7 +1076,6 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
      * started.
      */
     @Test
-    @RequiresFlagsEnabled(FLAG_HANDWRITING_UNSUPPORTED_MESSAGE)
     public void testHandwriting_unfocusedEditText_password_showSoftInputOnFocusFalse()
             throws Exception {
         try (MockImeSession imeSession = MockImeSession.create(
@@ -1138,7 +1135,6 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
      * verify handwriting is not started and keyboard is not shown.
      */
     @Test
-    @RequiresFlagsEnabled(FLAG_HANDWRITING_UNSUPPORTED_MESSAGE)
     public void testHandwriting_unfocusedEditText_prefDisabled() throws Exception {
         try (MockImeSession imeSession = MockImeSession.create(
                 InstrumentationRegistry.getInstrumentation().getContext(),
@@ -1197,7 +1193,6 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
      * verify keyboard is shown and handwriting is not started.
      */
     @Test
-    @RequiresFlagsEnabled(FLAG_HANDWRITING_UNSUPPORTED_MESSAGE)
     public void testHandwriting_unfocusedEditText_autoHandwritingDisabled() throws Exception {
         try (MockImeSession imeSession = MockImeSession.create(
                 InstrumentationRegistry.getInstrumentation().getContext(),

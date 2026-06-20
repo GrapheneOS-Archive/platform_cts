@@ -18,7 +18,6 @@ package com.android.bedstead.settings.appfunctions
 import com.android.bedstead.harrier.AnnotationExecutorUtil.checkFailOrSkip
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.annotations.FailureMode
-import com.android.bedstead.settings.appfunctions.AppFunctionsComponent.ITEMIZATION_PREFIX
 import com.google.common.truth.Truth
 import org.junit.Test
 import org.junit.runner.RunWith

@@ -29,6 +29,7 @@ android_test {
     test_config_template: "AndroidTestTemplate.xml",
     static_libs: [
         "CtsMockInputMethodLib",
+        "com.android.window.flags.window-aconfig-java",
         "androidx.annotation_annotation",
         "androidx.lifecycle_lifecycle-common",
         "androidx.test.core-nodeps",

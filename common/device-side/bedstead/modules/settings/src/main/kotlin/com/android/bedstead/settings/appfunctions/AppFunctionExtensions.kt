@@ -16,15 +16,19 @@
 package com.android.bedstead.settings.appfunctions
 
 import android.app.appsearch.GenericDocument
+import com.android.bedstead.harrier.DeviceState
+import com.android.bedstead.settings.SETTINGS_PACKAGE_NAME
 import com.android.bedstead.settings.appfunctions.PerScreenDeviceStates.Companion.extraPackageName
 
 /**
  * Extracts [DeviceStateItem] from device state item result.
  */
-fun GenericDocument.asDeviceStateItemResult(): DeviceStateItem {
+internal fun GenericDocument.asDeviceStateItemResult(
+    appFunctionsCache: AppFunctionsCache?
+): DeviceStateItem {
     return getPropertyDocument(
         "androidAppfunctionsReturnValue.deviceStateItem"
-    )!!.asDeviceStateItem()
+    )!!.asDeviceStateItem(appFunctionsCache)
 }
 
 /**
@@ -36,21 +40,27 @@ fun GenericDocument.asSetDeviceStateItemResult(): SetDeviceStateItemResponse {
     )!!.asSetDeviceStateItemResponse()
 }
 
-internal fun GenericDocument.asDeviceStateMetadataResult(): List<PerScreenMetadata> =
+internal fun GenericDocument.asDeviceStateMetadataResult(
+    appFunctionsCache: AppFunctionsCache?
+): List<PerScreenMetadata> =
     getPropertyDocumentArray(
         "androidAppfunctionsReturnValue.perScreenMetadata"
     )!!.map {
-        it.asPerScreenMetadata()
+        it.asPerScreenMetadata(appFunctionsCache)
     }
 
-internal fun GenericDocument.asDeviceStateResult(): List<PerScreenDeviceStates> =
+internal fun GenericDocument.asDeviceStateResult(
+    appFunctionsCache: AppFunctionsCache?
+): List<PerScreenDeviceStates> =
     getPropertyDocumentArray(
         "androidAppfunctionsReturnValue.perScreenDeviceStates"
     )!!.map {
-        it.asPerScreenDeviceStates()
+        it.asPerScreenDeviceStates(appFunctionsCache)
     }
 
-private fun GenericDocument.asPerScreenDeviceStates(): PerScreenDeviceStates {
+private fun GenericDocument.asPerScreenDeviceStates(
+    appFunctionsCache: AppFunctionsCache?
+): PerScreenDeviceStates {
     val description = getPropertyString("description")!!
     val closingBracketIndex = description.indexOf(']')
     return PerScreenDeviceStates(
@@ -59,20 +69,26 @@ private fun GenericDocument.asPerScreenDeviceStates(): PerScreenDeviceStates {
         }?.substring(KEY_PREFIX.length, closingBracketIndex),
         intentUri = getPropertyString("intentUri"),
         deviceStateItems = getPropertyDocumentArray("deviceStateItems")?.map {
-            it.asDeviceStateItem(itemizationKey = extraPackageName(description))
+            it.asDeviceStateItem(
+                appFunctionsCache,
+                itemizationKey = extraPackageName(description)
+            )
         } ?: emptyList(),
         description = description.substring(closingBracketIndex + 1)
     )
 }
 
-private fun GenericDocument.asDeviceStateItem(itemizationKey: String = ""): DeviceStateItem {
+private fun GenericDocument.asDeviceStateItem(
+    appFunctionsCache: AppFunctionsCache?,
+    itemizationKey: String = ""
+): DeviceStateItem {
     val key = getPropertyString("key")!!
     return DeviceStateItem(
         key = key,
         jsonValue = getPropertyString("jsonValue"),
         name = getPropertyDocument("name")?.asLocalizedString(),
         purpose = getPropertyString("purpose"),
-        metadata = AppFunctionsComponent.findItemMetadata(key),
+        metadata = appFunctionsCache?.findItemMetadata(key),
         itemizationKey = itemizationKey,
     )
 }
@@ -82,19 +98,23 @@ private fun GenericDocument.asLocalizedString() = LocalizedString(
     localized = getPropertyString("localized")!!,
 )
 
-private fun GenericDocument.asPerScreenMetadata() = PerScreenMetadata(
+private fun GenericDocument.asPerScreenMetadata(
+    appFunctionsCache: AppFunctionsCache?
+) = PerScreenMetadata(
     description = getPropertyString("description")!!,
     intentUri = getPropertyString("intentUri"),
     deviceStateItemsMetadata = getPropertyDocumentArray("deviceStateItemsMetadata")?.map {
-        it.asDeviceStateItemMetadata()
+        it.asDeviceStateItemMetadata(appFunctionsCache)
     } ?: listOf(),
     itemizationTypes = getPropertyStringArray("itemizationTypes")?.toList()?.getOrNull(0)?.let {
-        AppFunctionsComponent.findItemizationTypeByKey(it)
+        appFunctionsCache?.findItemizationTypeByKey(it)
     }
 
 )
 
-private fun GenericDocument.asDeviceStateItemMetadata(): DeviceStateItemMetadata {
+private fun GenericDocument.asDeviceStateItemMetadata(
+    appFunctionsCache: AppFunctionsCache?
+): DeviceStateItemMetadata {
     val possibleValues = getPropertyString("possibleValues")
     return DeviceStateItemMetadata(
         key = getPropertyString("key")!!,
@@ -102,7 +122,8 @@ private fun GenericDocument.asDeviceStateItemMetadata(): DeviceStateItemMetadata
         possibleValues = possibleValues,
         purpose = getPropertyString("purpose"),
         writable = getPropertyBoolean("writable"),
-        itemizationType = AppFunctionsComponent.findItemizationType(possibleValues)
+        sensitivity = getPropertyString("sensitivity"),
+        itemizationType = appFunctionsCache?.findItemizationType(possibleValues)
     )
 }
 
@@ -124,5 +145,23 @@ private fun GenericDocument.asItemizationDetail() = ItemizationDetail(
     key = getPropertyString("key")!!,
     value = getPropertyString("value")!!
 )
+
+/**
+ * Generates an arbitrary value matching possibleValues but different from the current one.
+ */
+fun DeviceStateItemMetadata.arbitraryValue(currentValue: String): String {
+    return ArbitraryValueGenerator(this, currentValue).generate()
+}
+
+/**
+ * Gets an [AppFunctionsRepository] instance for [packageName].
+ */
+fun DeviceState.getAppFunctionsRepository(
+    packageName: String = SETTINGS_PACKAGE_NAME
+): AppFunctionsRepository {
+    return getDependency(
+        AppFunctionsComponent::class.java
+    ).getRepository(packageName)
+}
 
 private const val KEY_PREFIX = "[key="

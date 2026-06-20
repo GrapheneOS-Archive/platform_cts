@@ -42,4 +42,9 @@ annotation class DeviceStateItemMetadataParameter(
      * [DeviceStateItemMetadata.writable] value.
      */
     val isWritable: OptionalBoolean = OptionalBoolean.ANY,
+
+    /**
+     * Generates tests only for preferences with keys present in [keys].
+     */
+    val keys: Array<String> = [],
 )

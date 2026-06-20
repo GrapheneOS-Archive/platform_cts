@@ -381,23 +381,23 @@ public class TimeManagerTest {
             // enabled setting triggers more than one callback when there's a work profile, so it's
             // easier just to sleep and confirm >= 1 callbacks have been received.
             sleepForAsyncOperation();
-            int newCallbackCount = listenerTriggerCount.get();
-            assertEquals(0, newCallbackCount);
-            int previousCallbackCount = 0;
+            final int newCallbackCount1 = listenerTriggerCount.get();
+            assertEquals(0, newCallbackCount1);
+            final int previousCallbackCount1 = 0;
 
             UserHandle userHandle = Process.myUserHandle();
             boolean locationEnabled = locationManager.isLocationEnabledForUser(userHandle);
 
             locationManager.setLocationEnabledForUser(!locationEnabled, userHandle);
             sleepForAsyncOperation();
-            newCallbackCount = listenerTriggerCount.get();
-            assertTrue(newCallbackCount > previousCallbackCount);
-            previousCallbackCount = newCallbackCount;
+            final int newCallbackCount2 = listenerTriggerCount.get();
+            assertTrue(newCallbackCount2 > previousCallbackCount1);
+            final int previousCallbackCount2 = newCallbackCount2;
 
             locationManager.setLocationEnabledForUser(locationEnabled, userHandle);
             sleepForAsyncOperation();
-            newCallbackCount = listenerTriggerCount.get();
-            assertTrue(newCallbackCount > previousCallbackCount);
+            final int newCallbackCount3 = listenerTriggerCount.get();
+            assertTrue(newCallbackCount3 > previousCallbackCount2);
         } finally {
             // Remove the listener. Required otherwise the fuzzy equality rules of lambdas causes
             // problems for later tests.
@@ -698,7 +698,9 @@ public class TimeManagerTest {
                 new TimeConfiguration.Builder().setAutoDetectionEnabled(enabled).build());
         // Configuration changes are recorded synchronously, but can be handled asynchronously so
         // sleep. Otherwise, the strategy may not yet understand the config has changed.
-        sleepForAsyncOperation();
+        if (success) {
+            sleepForAsyncOperation();
+        }
         return success;
     }
 
@@ -707,7 +709,9 @@ public class TimeManagerTest {
                 new TimeZoneConfiguration.Builder().setAutoDetectionEnabled(enabled).build());
         // Configuration changes are recorded synchronously, but can be handled asynchronously so
         // sleep. Otherwise, the strategy may not yet understand the config has changed.
-        sleepForAsyncOperation();
+        if (success) {
+            sleepForAsyncOperation();
+        }
         return success;
     }
 

@@ -95,7 +95,7 @@ public class PccEgressTest {
 
     @Test
     public void testUnderstanderServerProxyServiceIsDeclared() {
-        final Intent intent = new Intent("android.app.privatecompute.PccEgressReceiverService");
+        final Intent intent = new Intent("android.app.privatecompute.EgressReceiverService");
         intent.setComponent(PROXY_SERVICE_COMPONENT);
 
         final ResolveInfo resolveInfo =
@@ -109,7 +109,7 @@ public class PccEgressTest {
 
     @Test
     public void testUnderstanderServerProxyServiceBindWithoutPermissionFails() {
-        final Intent intent = new Intent("android.app.privatecompute.PccEgressReceiverService");
+        final Intent intent = new Intent("android.app.privatecompute.EgressReceiverService");
         intent.setComponent(PROXY_SERVICE_COMPONENT);
 
         final ServiceConnection connection =
@@ -133,8 +133,7 @@ public class PccEgressTest {
         final String expectedSessionId = "session_test_123";
 
         final AssistantQueryRequest.Query query =
-                new AssistantQueryRequest.Query.Builder(
-                                expectedQueryString, expectedSessionId)
+                new AssistantQueryRequest.Query.Builder(expectedQueryString, expectedSessionId)
                         .setQueryId(expectedQueryId)
                         .build();
         assertEquals(expectedQueryId, query.getQueryId());
@@ -145,9 +144,7 @@ public class PccEgressTest {
     @Test
     public void testQueryAssistantRequestGetters() {
         final AssistantQueryRequest.Query query =
-                new AssistantQueryRequest.Query.Builder("qstr", "sid")
-                        .setQueryId("qid")
-                        .build();
+                new AssistantQueryRequest.Query.Builder("qstr", "sid").setQueryId("qid").build();
 
         final AssistantQueryRequest request = new AssistantQueryRequest.Builder(query).build();
         assertEquals(query, request.getQuery());
@@ -159,10 +156,23 @@ public class PccEgressTest {
         final String expectedResponsePayload = "test_response_payload";
 
         final AssistantQueryResponse response =
-                new AssistantQueryResponse.Builder(expectedQueryId)
+                new AssistantQueryResponse.Builder()
+                        .setQueryId(expectedQueryId)
                         .setQueryResponse(expectedResponsePayload)
                         .build();
         assertEquals(expectedQueryId, response.getQueryId());
+        assertEquals(expectedResponsePayload, response.getQueryResponse());
+    }
+
+    @Test
+    public void testAssistantQueryResponseGetters_optionalQueryId() {
+        final String expectedResponsePayload = "test_response_payload";
+
+        final AssistantQueryResponse response =
+                new AssistantQueryResponse.Builder()
+                        .setQueryResponse(expectedResponsePayload)
+                        .build();
+        assertEquals(null, response.getQueryId());
         assertEquals(expectedResponsePayload, response.getQueryResponse());
     }
 
