@@ -66,6 +66,7 @@ import android.media.ImageWriter;
 import android.os.Trace;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.util.Log;
 import android.util.Size;
 import android.view.Surface;
 import android.virtualdevice.cts.camera.util.DefaultVirtualCameraCallback;
@@ -80,6 +81,7 @@ import androidx.annotation.Nullable;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.android.compatibility.common.util.PollingCheck;
+
 import com.google.common.collect.Range;
 
 import junitparams.JUnitParamsRunner;
@@ -113,6 +115,7 @@ public class VirtualCameraCaptureTest {
     private static final int SECOND_TO_NANOS = 1_000_000_000;
     private static final int MILLISECOND_TO_NANOS = 1_000_000;
     private static final long TIMEOUT_MS = 15_000L;
+    private static final Duration CAPTURE_PERIOD = Duration.ofMillis(100);
 
     private final VirtualCameraCaptureHelper mCaptureHelper = new VirtualCameraCaptureHelper();
     private VirtualDevice mVirtualDevice;
@@ -609,9 +612,26 @@ public class VirtualCameraCaptureTest {
                         .setImageCount(5)
                         .addOutputFormat(width, height, YUV_420_888);
 
-        mCaptureHelper.createVirtualCamera(width, height, YUV_420_888, fps);
         try (SteadyTimestampCodec steadyTimestampCodec =
                      new SteadyTimestampCodec(width, height, fps)) {
+            VirtualCameraCallback callback =
+                    new DefaultVirtualCameraCallback() {
+                        private long mLastTimestamp = -1L;
+
+                        @Override
+                        public void onProcessCaptureRequest(int streamId, long frameId) {
+                            mLastTimestamp =
+                                    steadyTimestampCodec.waitForNextFrame(mLastTimestamp, 2000L);
+                        }
+                    };
+
+            VirtualCameraConfig.Builder builder =
+                    new VirtualCameraConfig.Builder("VirtualCamera")
+                            .addStreamConfig(width, height, YUV_420_888, fps)
+                            .setLensFacing(LENS_FACING_FRONT)
+                            .setSensorOrientation(VirtualCameraConfig.SENSOR_ORIENTATION_0);
+            mCaptureHelper.createVirtualCamera(builder, callback);
+
             captureConfiguration.setCodecName(steadyTimestampCodec.getCodecName());
             captureConfiguration.setInputSurfaceConsumer(steadyTimestampCodec::setSurfaceAndStart);
             Image image = mCaptureHelper.captureImage(captureConfiguration);
@@ -705,6 +725,75 @@ public class VirtualCameraCaptureTest {
                 .toList();
 
         // Since frame duplication is disabled, we expect exact match of timestamps.
+        assertThat(receivedTimestamps).containsExactlyElementsIn(writtenTimestamps);
+        assertThat(captureResults).hasSize(imageCount);
+    }
+
+    @Test
+    public void captureMultipleImages_withCustomTimestamps_withImageWriter() {
+        int width = 460;
+        int height = 260;
+        int imageCount = 10;
+        long baseTimestampNanos = 1_000_000L;
+        int virtualCameraDeclaredFPS = 30;
+
+        List<Long> writtenTimestamps = Collections.synchronizedList(new ArrayList<>());
+
+        VirtualCameraConfig.Builder builder =
+                new VirtualCameraConfig.Builder("virtualCamera")
+                        .addStreamConfig(width, height, YUV_420_888, virtualCameraDeclaredFPS)
+                        .setLensFacing(LENS_FACING_FRONT);
+
+        mCaptureHelper.createVirtualCamera(
+                builder,
+                new DefaultVirtualCameraCallback() {
+                    private ImageWriter mImageWriter = null;
+
+                    @Override
+                    public void onProcessCaptureRequest(int streamId, long frameId) {
+                        Surface surface = mCaptureHelper.getInputSurface(streamId);
+                        if (surface == null) return;
+
+                        try {
+                            if (mImageWriter == null) {
+                                mImageWriter = ImageWriter.newInstance(surface, 2, YUV_420_888);
+                            }
+                            Image image = mImageWriter.dequeueInputImage();
+                            long timestamp = baseTimestampNanos + frameId * 100_000L;
+                            image.setTimestamp(timestamp);
+                            image.getPlanes()[0].getBuffer().putInt(1);
+                            writtenTimestamps.add(timestamp);
+                            mImageWriter.queueInputImage(image);
+                        } catch (Exception e) {
+                            Log.e("VirtualCameraTest", "Error in onProcessCaptureRequest", e);
+                        }
+                    }
+
+                    @Override
+                    public void onStreamClosed(int streamId) {
+                        if (mImageWriter != null) {
+                            mImageWriter.close();
+                            mImageWriter = null;
+                        }
+                    }
+                });
+
+        CaptureConfiguration config =
+                new CaptureConfiguration()
+                        .addOutputFormat(width, height, YUV_420_888)
+                        .setImageCount(imageCount)
+                        .setCapturePeriod(CAPTURE_PERIOD);
+
+        mCaptureHelper.captureImage(config);
+
+        List<TotalCaptureResult> captureResults = mCaptureHelper.getCaptureResults();
+
+        List<Long> receivedTimestamps =
+                captureResults.stream()
+                        .map(result -> result.get(CaptureResult.SENSOR_TIMESTAMP))
+                        .toList();
+
+        // Verify custom timestamps written to the surface propagate to capture results.
         assertThat(receivedTimestamps).containsExactlyElementsIn(writtenTimestamps);
         assertThat(captureResults).hasSize(imageCount);
     }
@@ -875,7 +964,7 @@ public class VirtualCameraCaptureTest {
                 new CaptureConfiguration()
                         .addOutputFormat(width, height, YUV_420_888)
                         .setImageCount(imageCount)
-                        .setCapturePeriod(Duration.ofMillis(100))
+                        .setCapturePeriod(CAPTURE_PERIOD)
                         .setFailOnCaptureError(false)
                         .setVerifyCaptureComplete(false)
                         .setInputSurfaceConsumer(
@@ -1064,7 +1153,7 @@ public class VirtualCameraCaptureTest {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_CAMERA_MULTIPLE_INPUT_STREAMS)
     public void virtualCamera_camera_multiple_input_streams() throws Exception {
-        int imageCount = 1;
+        int imageCount = 5;
         int streamWidth = 1280;
         int streamHeight = 720;
         int stream2Width = streamWidth / 2;
@@ -1081,12 +1170,10 @@ public class VirtualCameraCaptureTest {
                 builder,
                 new DefaultVirtualCameraCallback() {
                     @Override
-                    public void onStreamConfigured(
-                            int streamId,
-                            @NonNull Surface surface,
-                            int width,
-                            int height,
-                            int format) {
+                    public void onProcessCaptureRequest(int streamId, long frameId) {
+                        Surface surface = mCaptureHelper.getInputSurface(streamId);
+                        if (surface == null) return;
+
                         switch (streamId) {
                             case 0 -> VirtualCameraUtils.paintSurface(surface, Color.RED);
                             case 1 -> VirtualCameraUtils.paintSurface(surface, Color.BLUE);
@@ -1099,15 +1186,26 @@ public class VirtualCameraCaptureTest {
                         .setImageCount(imageCount)
                         .addOutputFormat(streamWidth, streamHeight, YUV_420_888)
                         .addOutputFormat(stream2Width, stream2Height, YUV_420_888)
-                        .setCapturePeriod(
-                                Duration.ofNanos(
-                                        SECOND_TO_NANOS
-                                                / VirtualCameraCaptureHelper.CAMERA_MAX_FPS));
+                        .setAccumulateImages(true)
+                        .setCapturePeriod(CAPTURE_PERIOD);
 
         List<Image> images = mCaptureHelper.captureImages(config);
         try {
-            assertThat(images.get(0)).hasOnlyColor(Color.RED);
-            assertThat(images.get(1)).hasOnlyColor(Color.BLUE);
+            assertThat(images).hasSize(imageCount * 2);
+            List<Image> stream0Images =
+                    images.stream().filter(img -> img.getWidth() == streamWidth).toList();
+            List<Image> stream1Images =
+                    images.stream().filter(img -> img.getWidth() == stream2Width).toList();
+
+            assertThat(stream0Images).hasSize(imageCount);
+            for (Image img : stream0Images) {
+                assertThat(img).hasOnlyColor(Color.RED);
+            }
+
+            assertThat(stream1Images).hasSize(imageCount);
+            for (Image img : stream1Images) {
+                assertThat(img).hasOnlyColor(Color.BLUE);
+            }
         } finally {
             images.stream().filter(Objects::nonNull).forEach(Image::close);
         }
@@ -1116,7 +1214,7 @@ public class VirtualCameraCaptureTest {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_CAMERA_MULTIPLE_INPUT_STREAMS)
     public void virtualCamera_camera_multiple_input_streams_disabled_in_config() {
-        int imageCount = 1;
+        int imageCount = 5;
         int streamWidth = 1280;
         int streamHeight = 720;
         int stream2Width = streamWidth / 2;
@@ -1133,12 +1231,10 @@ public class VirtualCameraCaptureTest {
                 builder,
                 new DefaultVirtualCameraCallback() {
                     @Override
-                    public void onStreamConfigured(
-                            int streamId,
-                            @NonNull Surface surface,
-                            int width,
-                            int height,
-                            int format) {
+                    public void onProcessCaptureRequest(int streamId, long frameId) {
+                        Surface surface = mCaptureHelper.getInputSurface(streamId);
+                        if (surface == null) return;
+
                         switch (streamId) {
                             case 0 -> VirtualCameraUtils.paintSurface(surface, Color.RED);
                             case 1 -> VirtualCameraUtils.paintSurface(surface, Color.BLUE);
@@ -1151,15 +1247,26 @@ public class VirtualCameraCaptureTest {
                         .setImageCount(imageCount)
                         .addOutputFormat(streamWidth, streamHeight, YUV_420_888)
                         .addOutputFormat(stream2Width, stream2Height, YUV_420_888)
-                        .setCapturePeriod(
-                                Duration.ofNanos(
-                                        SECOND_TO_NANOS
-                                                / VirtualCameraCaptureHelper.CAMERA_MAX_FPS));
+                        .setAccumulateImages(true)
+                        .setCapturePeriod(CAPTURE_PERIOD);
 
         List<Image> images = mCaptureHelper.captureImages(config);
         try {
-            assertThat(images.get(0)).hasOnlyColor(Color.RED);
-            assertThat(images.get(1)).hasOnlyColor(Color.RED);
+            assertThat(images).hasSize(imageCount * 2);
+            List<Image> stream0Images =
+                    images.stream().filter(img -> img.getWidth() == streamWidth).toList();
+            List<Image> stream1Images =
+                    images.stream().filter(img -> img.getWidth() == stream2Width).toList();
+
+            assertThat(stream0Images).hasSize(imageCount);
+            for (Image img : stream0Images) {
+                assertThat(img).hasOnlyColor(Color.RED);
+            }
+
+            assertThat(stream1Images).hasSize(imageCount);
+            for (Image img : stream1Images) {
+                assertThat(img).hasOnlyColor(Color.RED);
+            }
         } finally {
             images.stream().filter(Objects::nonNull).forEach(Image::close);
         }

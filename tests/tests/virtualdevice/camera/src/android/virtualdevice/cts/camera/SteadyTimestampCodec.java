@@ -27,9 +27,11 @@ import android.media.MediaCodecInfo;
 import android.media.MediaCodecList;
 import android.media.MediaFormat;
 import android.os.Handler;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.Surface;
 
+import androidx.annotation.GuardedBy;
 import androidx.annotation.NonNull;
 
 import java.io.IOException;
@@ -69,6 +71,9 @@ public class SteadyTimestampCodec implements AutoCloseable {
     private Handler mEncoderHandler;
     private final byte[] mBlackFrameData;
 
+    private final Object mLock = new Object();
+
+    @GuardedBy("mLock")
     private long mLastWrittenTimestampNs = -1L;
 
     private abstract static class MediaCodecCallback extends MediaCodec.Callback {
@@ -235,68 +240,94 @@ public class SteadyTimestampCodec implements AutoCloseable {
     }
 
     private MediaCodec createDecoder(Surface surface) {
-        MediaCodec.Callback decoderCallback = new MediaCodecCallback() {
-            @Override
-            public void onInputBufferAvailable(@NonNull MediaCodec mediaCodec, int i) {
-                if (DEBUG) {
-                    Log.d(TAG, "Decoder onInputBufferAvailable() called with: codec = ["
-                                    + mediaCodec + "], i = [" + i + "] mCodecRunning = "
-                                    + mCodecRunning.get());
-                }
-                if (!mCodecRunning.get()) {
-                    Log.d(TAG, "Decoder onInputBufferAvailable, but no Codec running yet!");
-                    return;
-                }
-                try {
-                    byte[] bytes = mBufferQueue.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
-                    if (!mCodecRunning.get()) {
-                        return;
+        MediaCodec.Callback decoderCallback =
+                new MediaCodecCallback() {
+                    @Override
+                    public void onInputBufferAvailable(@NonNull MediaCodec mediaCodec, int i) {
+                        if (DEBUG) {
+                            Log.d(
+                                    TAG,
+                                    "Decoder onInputBufferAvailable() called with: codec = ["
+                                            + mediaCodec
+                                            + "], i = ["
+                                            + i
+                                            + "] mCodecRunning = "
+                                            + mCodecRunning.get());
+                        }
+                        if (!mCodecRunning.get()) {
+                            Log.d(TAG, "Decoder onInputBufferAvailable, but no Codec running yet!");
+                            return;
+                        }
+                        try {
+                            byte[] bytes = mBufferQueue.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+                            if (!mCodecRunning.get()) {
+                                return;
+                            }
+                            if (bytes == null) {
+                                Log.w(TAG, "Decoder: onInputBufferAvailable() no data queued");
+                                return;
+                            }
+                            ByteBuffer inputBuffer = mediaCodec.getInputBuffer(i);
+                            assertThat(inputBuffer).isNotNull();
+                            inputBuffer.put(bytes);
+                            mediaCodec.queueInputBuffer(i, 0, bytes.length, 0, 0);
+                        } catch (InterruptedException e) {
+                            Log.e(
+                                    TAG,
+                                    "onInputBufferAvailable fails with interrupted Exception: "
+                                            + e);
+                            throw new RuntimeException("Timeout polling for encoded buffer", e);
+                        } catch (IllegalStateException e) {
+                            Log.e(TAG, "onInputBufferAvailable fails with Exception: " + e);
+                            mCodecRunning.set(false);
+                        }
                     }
-                    if (bytes == null) {
-                        Log.w(TAG, "Decoder: onInputBufferAvailable() no data queued");
-                        return;
+
+                    @Override
+                    public void onOutputBufferAvailable(
+                            @NonNull MediaCodec mediaCodec,
+                            int i,
+                            @NonNull MediaCodec.BufferInfo bufferInfo) {
+                        if (DEBUG) {
+                            Log.d(
+                                    TAG,
+                                    "Decoder onOutputBufferAvailable() called with: codec = ["
+                                            + mediaCodec
+                                            + "], i = ["
+                                            + i
+                                            + "] mCodecRunning = "
+                                            + mCodecRunning.get());
+                        }
+                        if (!mCodecRunning.get()) {
+                            Log.d(
+                                    TAG,
+                                    "Decoder onOutputBufferAvailable, but no Codec running yet!");
+                            return;
+                        }
+                        if (DEBUG) {
+                            Log.d(
+                                    TAG,
+                                    "Decoder onOutputBufferAvailable() mRenderTimestampNs:"
+                                            + mRenderTimestampNs);
+                        }
+
+                        try {
+                            mediaCodec.releaseOutputBuffer(i, mRenderTimestampNs);
+                        } catch (IllegalStateException e) {
+                            Log.e(
+                                    TAG,
+                                    "Decoder onOutputBufferAvailable releaseOutputBuffer"
+                                            + " fails with Exception: "
+                                            + e);
+                        }
+
+                        synchronized (mLock) {
+                            mLastWrittenTimestampNs = mRenderTimestampNs;
+                            mRenderTimestampNs += mTimestampIncrementNs;
+                            mLock.notifyAll();
+                        }
                     }
-                    ByteBuffer inputBuffer = mediaCodec.getInputBuffer(i);
-                    assertThat(inputBuffer).isNotNull();
-                    inputBuffer.put(bytes);
-                    mediaCodec.queueInputBuffer(i, 0, bytes.length, 0, 0);
-                } catch (InterruptedException e) {
-                    Log.e(TAG, "onInputBufferAvailable fails with interrupted Exception: " + e);
-                    throw new RuntimeException("Timeout polling for encoded buffer", e);
-                } catch (IllegalStateException e) {
-                    Log.e(TAG, "onInputBufferAvailable fails with Exception: " + e);
-                    mCodecRunning.set(false);
-                }
-            }
-
-            @Override
-            public void onOutputBufferAvailable(@NonNull MediaCodec mediaCodec, int i,
-                    @NonNull MediaCodec.BufferInfo bufferInfo) {
-                if (DEBUG) {
-                    Log.d(TAG, "Decoder onOutputBufferAvailable() called with: codec = ["
-                                    + mediaCodec + "], i = [" + i + "] mCodecRunning = "
-                                    + mCodecRunning.get());
-                }
-                if (!mCodecRunning.get()) {
-                    Log.d(TAG, "Decoder onOutputBufferAvailable, but no Codec running yet!");
-                    return;
-                }
-                if (DEBUG) {
-                    Log.d(TAG, "Decoder onOutputBufferAvailable() mRenderTimestampNs:"
-                            + mRenderTimestampNs);
-                }
-
-                try {
-                    mediaCodec.releaseOutputBuffer(i, mRenderTimestampNs);
-                } catch (IllegalStateException e) {
-                    Log.e(TAG, "Decoder onOutputBufferAvailable releaseOutputBuffer"
-                            + " fails with Exception: " + e);
-                }
-
-                mLastWrittenTimestampNs = mRenderTimestampNs;
-                mRenderTimestampNs += mTimestampIncrementNs;
-            }
-        };
+                };
 
         MediaFormat format = MediaFormat.createVideoFormat(MIMETYPE, mWidth, mHeight);
         format.setInteger(MediaFormat.KEY_FRAME_RATE, mFps);
@@ -357,7 +388,40 @@ public class SteadyTimestampCodec implements AutoCloseable {
     }
 
     public long getLastRenderTimestampNs() {
-        return mLastWrittenTimestampNs;
+        synchronized (mLock) {
+            return mLastWrittenTimestampNs;
+        }
+    }
+
+    /**
+     * Blocks until the codec has rendered a frame with a timestamp greater than the specified
+     * lastTimestampNs, or until the timeout elapses.
+     *
+     * @param lastTimestampNs The timestamp of the last observed frame.
+     * @param timeoutMillis The maximum time to wait in milliseconds.
+     * @return The timestamp of the newly rendered frame, or the existing lastTimestampNs if the
+     *     wait timed out.
+     */
+    public long waitForNextFrame(long lastTimestampNs, long timeoutMillis) {
+        long startTimeMillis = SystemClock.uptimeMillis();
+        synchronized (mLock) {
+            while (mLastWrittenTimestampNs <= lastTimestampNs) {
+                long elapsedMillis = SystemClock.uptimeMillis() - startTimeMillis;
+                long remainingMillis = timeoutMillis - elapsedMillis;
+                if (remainingMillis <= 0) {
+                    Log.w(TAG, "Timed out waiting for next frame after " + timeoutMillis + "ms");
+                    break;
+                }
+                try {
+                    mLock.wait(remainingMillis);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    Log.e(TAG, "Interrupted while waiting for next frame", e);
+                    break;
+                }
+            }
+            return mLastWrittenTimestampNs;
+        }
     }
 
     /** Returns the name of the codec used by the encoder. */

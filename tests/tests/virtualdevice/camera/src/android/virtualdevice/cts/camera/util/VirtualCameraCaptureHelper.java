@@ -318,7 +318,7 @@ public class VirtualCameraCaptureHelper {
                 int readerIndex = i;
                 reader.setOnImageAvailableListener(
                         imageReader -> {
-                            Image image = imageReader.acquireLatestImage();
+                            Image image = imageReader.acquireNextImage();
                             if (config.mAccumulateImages) {
                                 mOutputImages.add(image);
                             } else {
@@ -377,8 +377,9 @@ public class VirtualCameraCaptureHelper {
 
             if (config.mVerifyCaptureComplete) {
                 verifyCaptureComplete(config.mImageCount);
+                long timeout = TIMEOUT_MILLIS * config.mImageCount;
                 assertWithMessage("Timeout waiting for image readers result")
-                        .that(imageReaderLatch.await(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS))
+                        .that(imageReaderLatch.await(timeout, TimeUnit.MILLISECONDS))
                         .isTrue();
             }
             return mOutputImages;
