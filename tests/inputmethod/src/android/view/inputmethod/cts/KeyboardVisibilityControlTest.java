@@ -1260,11 +1260,15 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
 
             final InputMethodManager imm = mTestActivity.getSystemService(InputMethodManager.class);
+            final int targetDisplayId = getOnMainSync(() ->
+                    editText.getDisplay() != null
+                            ? editText.getDisplay().getDisplayId()
+                            : mUserHelper.getMainDisplayId());
             runOnMainSync(() -> imm.showSoftInput(editText, 0));
             expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
 
-            // Hackily await ImeInsetsSourceProvider#setServerVisible(true)
-            SystemClock.sleep(TimeUnit.SECONDS.toMillis(1));
+            final var wmState = new WindowManagerStateHelper();
+            wmState.waitAndAssertImeWindowShownOnDisplay(targetDisplayId);
         }
     }
 
