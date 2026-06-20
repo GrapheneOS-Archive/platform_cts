@@ -30,8 +30,6 @@ import static android.media.cts.MediaRouterTestConstants.ROUTE_ID_VISIBILITY_RES
 import static android.media.cts.app.common.MediaRouter2TestUtils.fetchRoutes;
 import static android.media.cts.app.common.MediaRouter2TestUtils.waitForAndGetRoutes;
 
-import static com.android.media.flags.Flags.FLAG_ENABLE_MR2_PROXY_INVALIDATION_ON_TARGET_UNINSTALL;
-
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertThrows;
@@ -647,7 +645,6 @@ public class MediaRouter2DeviceTest {
 
     @SuppressLint("MissingPermission")
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_MR2_PROXY_INVALIDATION_ON_TARGET_UNINSTALL)
     public void uninstallTargetPackage_invalidatesProxyRouter() throws Exception {
         mInstrumentation
                 .getUiAutomation()
@@ -670,7 +667,6 @@ public class MediaRouter2DeviceTest {
 
     @SuppressLint("MissingPermission")
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_MR2_PROXY_INVALIDATION_ON_TARGET_UNINSTALL)
     public void uninstallTargetPackage_callsAllOnInstanceInvalidatedListeners() throws Exception {
         mInstrumentation
                 .getUiAutomation()
@@ -696,7 +692,6 @@ public class MediaRouter2DeviceTest {
 
     @SuppressLint("MissingPermission")
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_MR2_PROXY_INVALIDATION_ON_TARGET_UNINSTALL)
     public void getInstance_forUninstalledPackage_throwsIllegalArgumentException() {
         mInstrumentation
                 .getUiAutomation()
@@ -712,7 +707,6 @@ public class MediaRouter2DeviceTest {
 
     @SuppressLint("MissingPermission")
     @Test
-    @RequiresFlagsEnabled(FLAG_ENABLE_MR2_PROXY_INVALIDATION_ON_TARGET_UNINSTALL)
     public void uninstallTargetPackage_invalidatesMultipleProxyRouter() throws Exception {
         mInstrumentation
                 .getUiAutomation()

@@ -32,14 +32,11 @@ import static android.media.cts.MediaRouterTestConstants.PROXY_MEDIA_ROUTER_WITH
 import static android.media.cts.MediaRouterTestConstants.PROXY_MEDIA_ROUTER_WITH_MEDIA_ROUTING_CONTROL_APP_TEST_CLASS;
 import static android.media.cts.MediaRouterTestConstants.TARGET_USER_ID_KEY;
 
-import static com.android.media.flags.Flags.FLAG_ENABLE_MR2_PROXY_INVALIDATION_ON_TARGET_UNINSTALL;
-
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresDevice;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 
 import com.android.compatibility.common.tradefed.build.CompatibilityBuildHelper;
 import com.android.tradefed.device.DeviceNotAvailableException;
@@ -434,7 +431,6 @@ public class ProxyMediaRouter2HostSideTest extends BaseMediaRouter2HostSideTest 
     @Test
     @AppModeFull
     @RequiresDevice
-    @RequiresFlagsEnabled(FLAG_ENABLE_MR2_PROXY_INVALIDATION_ON_TARGET_UNINSTALL)
     public void uninstallTargetPackage_invalidatesProxyRouter() throws Exception {
         runDeviceTests(
                 PROXY_MEDIA_ROUTER_WITH_MEDIA_ROUTING_CONTROL_APP_PACKAGE,
@@ -445,7 +441,6 @@ public class ProxyMediaRouter2HostSideTest extends BaseMediaRouter2HostSideTest 
     @Test
     @AppModeFull
     @RequiresDevice
-    @RequiresFlagsEnabled(FLAG_ENABLE_MR2_PROXY_INVALIDATION_ON_TARGET_UNINSTALL)
     public void uninstallTargetPackage_callsAllOnInstanceInvalidatedListeners() throws Exception {
         runDeviceTests(
                 PROXY_MEDIA_ROUTER_WITH_MEDIA_ROUTING_CONTROL_APP_PACKAGE,
@@ -456,7 +451,6 @@ public class ProxyMediaRouter2HostSideTest extends BaseMediaRouter2HostSideTest 
     @Test
     @AppModeFull
     @RequiresDevice
-    @RequiresFlagsEnabled(FLAG_ENABLE_MR2_PROXY_INVALIDATION_ON_TARGET_UNINSTALL)
     public void getInstance_forUninstalledPackage_throwsIllegalArgumentException()
             throws Exception {
         runDeviceTests(
@@ -468,7 +462,6 @@ public class ProxyMediaRouter2HostSideTest extends BaseMediaRouter2HostSideTest 
     @Test
     @AppModeFull
     @RequiresDevice
-    @RequiresFlagsEnabled(FLAG_ENABLE_MR2_PROXY_INVALIDATION_ON_TARGET_UNINSTALL)
     public void uninstallTargetPackage_invalidatesMultipleProxyRouter() throws Exception {
         runDeviceTests(
                 PROXY_MEDIA_ROUTER_WITH_MEDIA_ROUTING_CONTROL_APP_PACKAGE,
