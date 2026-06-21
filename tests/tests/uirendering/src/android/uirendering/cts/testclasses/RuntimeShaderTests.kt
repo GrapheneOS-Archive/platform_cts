@@ -591,7 +591,6 @@ class RuntimeShaderTests : ActivityTestBase() {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SHADER_COLOR_SPACE)
     fun testWorkingColorSpace() {
         val scalingShader =
             RuntimeShader("""
