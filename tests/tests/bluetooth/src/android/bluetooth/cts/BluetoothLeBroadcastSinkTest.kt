@@ -228,6 +228,7 @@ class BluetoothLeBroadcastSinkTest {
     @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
     fun startSearchingForSources_noPermissions_throwsSecurityException() {
+        service.registerCallback(executor, callback)
         // Drop shell permissions Adopted in setUp()
         TestUtil.dropPermissionAsShellUid()
 
@@ -241,6 +242,7 @@ class BluetoothLeBroadcastSinkTest {
                 BLUETOOTH_PRIVILEGED,
                 BLUETOOTH_SCAN,
             )
+            service.unregisterCallback(callback)
         }
     }
 
