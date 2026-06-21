@@ -255,6 +255,7 @@ class BluetoothLeBroadcastSinkTest {
                 .setSelectedChannels(1L)
                 .build()
 
+        service.registerCallback(executor, callback)
         TestUtil.dropPermissionAsShellUid()
         try {
             assertFailsWith<SecurityException> { service.syncSourceStream(settings) }
@@ -264,19 +265,26 @@ class BluetoothLeBroadcastSinkTest {
                 BLUETOOTH_PRIVILEGED,
                 BLUETOOTH_SCAN,
             )
+            service.unregisterCallback(callback)
         }
     }
 
     @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
     fun unsyncSourceStream_invalidBroadcastId_throwsIllegalArgumentException() {
-        assertFailsWith<IllegalArgumentException> { service.unsyncSourceStream(-1) }
-        assertFailsWith<IllegalArgumentException> { service.unsyncSourceStream(0x1000000) }
+        service.registerCallback(executor, callback)
+        try {
+            assertFailsWith<IllegalArgumentException> { service.unsyncSourceStream(-1) }
+            assertFailsWith<IllegalArgumentException> { service.unsyncSourceStream(0x1000000) }
+        } finally {
+            service.unregisterCallback(callback)
+        }
     }
 
     @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
     fun unsyncSourceStream_noPermissions_throwsSecurityException() {
+        service.registerCallback(executor, callback)
         TestUtil.dropPermissionAsShellUid()
         try {
             assertFailsWith<SecurityException> { service.unsyncSourceStream(1) }
@@ -286,6 +294,7 @@ class BluetoothLeBroadcastSinkTest {
                 BLUETOOTH_PRIVILEGED,
                 BLUETOOTH_SCAN,
             )
+            service.unregisterCallback(callback)
         }
     }
 
