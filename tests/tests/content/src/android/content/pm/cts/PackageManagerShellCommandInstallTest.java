@@ -155,6 +155,10 @@ public class PackageManagerShellCommandInstallTest {
     private static final String TEST_APK_PATH = "/data/local/tmp/cts/content/";
     static final String TEST_HW5 = "HelloWorld5.apk";
     static final String TEST_HW_SYSTEM_USER_ONLY = "HelloWorldSystemUserOnly.apk";
+    static final String TEST_ODI_INTERNET = "CtsContentOdiInternetTestApp.apk";
+    static final String TEST_ODI_SHARED_UID = "CtsContentOdiSharedUidTestApp.apk";
+    static final String TEST_ODI_SHARED_UID_INTERNET = "CtsContentOdiSharedUidInternetTestApp.apk";
+    static final String TEST_ODI_VALID = "CtsContentOdiValidTestApp.apk";
     private static final String TEST_HW5_SPLIT0 = "HelloWorld5_hdpi-v4.apk";
     private static final String TEST_HW5_SPLIT1 = "HelloWorld5_mdpi-v4.apk";
     private static final String TEST_HW5_SPLIT2 = "HelloWorld5_xhdpi-v4.apk";
@@ -3897,6 +3901,38 @@ public class PackageManagerShellCommandInstallTest {
         public void reset() {
             mUserReceivedBroadcast = new CompletableFuture();
         }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+            android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_26Q4)
+    public void testOdiInternetConflict() throws Exception {
+        File file = new File(createApkPath(TEST_ODI_INTERNET));
+        String commandResult = executeShellCommand("pm " + mInstall + " -t -g " + file.getPath());
+        assertTrue(
+                "Expected failure for internet conflict, got: " + commandResult,
+                commandResult.startsWith("Failure [INSTALL_FAILED_INVALID_APK:"));
+        assertFalse(isAppInstalled("android.content.cts.odiinternetapp"));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+            android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_26Q4)
+    public void testOdiSharedUidConflict() throws Exception {
+        File file = new File(createApkPath(TEST_ODI_SHARED_UID));
+        String commandResult = executeShellCommand("pm " + mInstall + " -t -g " + file.getPath());
+        assertTrue(
+                "Expected failure for shared uid with ODI, got: " + commandResult,
+                commandResult.startsWith("Failure [INSTALL_FAILED_INVALID_APK:"));
+        assertFalse(isAppInstalled("android.content.cts.odishareduidapp"));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+            android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_26Q4)
+    public void testOdiValidInstall() throws Exception {
+        installPackage(TEST_ODI_VALID);
+        assertTrue(isAppInstalled("android.content.cts.odivalidapp"));
     }
 }
 

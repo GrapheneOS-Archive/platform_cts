@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="android.content.cts.odivalidapp">
+    <uses-permission android:name="android.permission.PROVIDE_ON_DEVICE_INTELLIGENCE" />
+    <application android:hasCode="false" />
+</manifest>

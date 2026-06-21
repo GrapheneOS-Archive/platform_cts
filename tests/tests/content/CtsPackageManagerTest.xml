@@ -110,6 +110,10 @@
         <option name="push-file" key="HelloWorld5DifferentSigner.apk.idsig" value="/data/local/tmp/cts/content/HelloWorld5DifferentSigner.apk.idsig" />
         <option name="push-file" key="HelloWorld5Profileable.apk" value="/data/local/tmp/cts/content/HelloWorld5Profileable.apk" />
         <option name="push-file" key="HelloWorld5Profileable.apk.idsig" value="/data/local/tmp/cts/content/HelloWorld5Profileable.apk.idsig" />
+        <option name="push-file" key="CtsContentOdiInternetTestApp.apk" value="/data/local/tmp/cts/content/CtsContentOdiInternetTestApp.apk" />
+        <option name="push-file" key="CtsContentOdiSharedUidTestApp.apk" value="/data/local/tmp/cts/content/CtsContentOdiSharedUidTestApp.apk" />
+        <option name="push-file" key="CtsContentOdiSharedUidInternetTestApp.apk" value="/data/local/tmp/cts/content/CtsContentOdiSharedUidInternetTestApp.apk" />
+        <option name="push-file" key="CtsContentOdiValidTestApp.apk" value="/data/local/tmp/cts/content/CtsContentOdiValidTestApp.apk" />
         <option name="push-file" key="HelloWorld7.apk" value="/data/local/tmp/cts/content/HelloWorld7.apk" />
         <option name="push-file" key="HelloWorld7.apk.idsig" value="/data/local/tmp/cts/content/HelloWorld7.apk.idsig" />
         <option name="push-file" key="HelloWorld7_hdpi-v4.apk" value="/data/local/tmp/cts/content/HelloWorld7_hdpi-v4.apk" />
