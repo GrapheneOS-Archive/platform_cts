@@ -26,7 +26,6 @@ import android.companion.virtual.VirtualDeviceManager;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.pm.PackageManager;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings;
@@ -38,7 +37,6 @@ import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.annotations.RequireSdkVersion;
 import com.android.compatibility.common.util.FeatureUtil;
 import com.android.compatibility.common.util.SystemUtil;
-import com.android.graphics.surfaceflinger.flags.Flags;
 
 import org.junit.After;
 import org.junit.Before;
@@ -107,7 +105,6 @@ public class SurfaceFlingerTest {
     }
 
     /** Test that synthetic vsync is not enabled while the virtual display is ON. */
-    @RequiresFlagsEnabled(Flags.FLAG_DISABLE_SYNTHETIC_VSYNC_FOR_PERFORMANCE)
     @Test
     public void virtualDisplayOn_syntheticVsyncDisabled() {
         mVirtualDeviceRule.createManagedVirtualDisplay(
@@ -120,7 +117,6 @@ public class SurfaceFlingerTest {
     }
 
     /** Test that synthetic vsync is not enabled while the virtual display is OFF. */
-    @RequiresFlagsEnabled(Flags.FLAG_DISABLE_SYNTHETIC_VSYNC_FOR_PERFORMANCE)
     @Test
     public void virtualDisplayOff_syntheticVsyncEnabled() {
         VirtualDeviceManager.VirtualDevice virtualDevice =
