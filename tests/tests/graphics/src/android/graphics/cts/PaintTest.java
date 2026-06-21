@@ -2403,7 +2403,6 @@ public class PaintTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DEPRECATE_ELEGANT_TEXT_HEIGHT_API)
     public void testDeprecateElegantTextHeight() {
         final Paint p = new Paint();
 
