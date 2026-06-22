@@ -38,8 +38,6 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.os.RemoteException;
-import android.platform.test.annotations.RequiresFlagsDisabled;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.platform.test.flag.junit.SetFlagsRule;
@@ -48,7 +46,6 @@ import android.server.wm.DreamCoordinator;
 import android.server.wm.LockScreenSession;
 import android.server.wm.app.Components;
 import android.service.dreams.DreamService;
-import android.service.dreams.Flags;
 import android.view.ActionMode;
 import android.view.Display;
 import android.view.KeyEvent;
@@ -167,7 +164,6 @@ public class DreamServiceTest extends ActivityManagerTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_USER_SELECTABLE_METADATA)
     public void testMetadataParsing_userSelectableDisabled()
             throws PackageManager.NameNotFoundException {
         final String testDreamClassName =
@@ -175,17 +171,6 @@ public class DreamServiceTest extends ActivityManagerTestBase {
         final DreamService.DreamMetadata metadata = getDreamMetadata(testDreamClassName);
 
         assertThat(metadata.userSelectable).isFalse();
-    }
-
-    @Test
-    @RequiresFlagsDisabled(Flags.FLAG_USER_SELECTABLE_METADATA)
-    public void testMetadataParsing_userSelectable_withFlagDisabled()
-            throws PackageManager.NameNotFoundException {
-        final String testDreamClassName =
-                DREAM_APP_PACKAGE_NAME + "/.TestDreamServiceUserSelectableDisabled";
-        final DreamService.DreamMetadata metadata = getDreamMetadata(testDreamClassName);
-
-        assertThat(metadata.userSelectable).isTrue();
     }
 
     @Test
