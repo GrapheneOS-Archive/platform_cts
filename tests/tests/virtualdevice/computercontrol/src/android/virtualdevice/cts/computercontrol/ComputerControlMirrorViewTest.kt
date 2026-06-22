@@ -226,6 +226,23 @@ class ComputerControlMirrorViewTest {
     // --- Touch Forwarding Tests (Interactive) ---
 
     @Test
+    fun interactiveMirrorView_doesNotForwardInput_whenAlphaIsZeroPointOne() {
+        launchSuspendedSession().use { agent ->
+            val mirrorView = addMirrorViewToHost(agent, interactive = true)
+            computerControlRule.scenario.onActivity { _ ->
+                mirrorView.alpha = 0.1f
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+            val width = mirrorView.width
+            val height = mirrorView.height
+            injectTouchToMirrorView(mirrorView, width / 2f, height / 2f)
+
+            testAppInteractions.assertNoAction<Action.Tap>()
+        }
+    }
+
+    @Test
     fun interactiveMirrorView_forwardsInput_whenCallerBlocked() {
         launchBlockedSession().use { agent ->
             val mirrorView = addMirrorViewToHost(agent, interactive = true)
