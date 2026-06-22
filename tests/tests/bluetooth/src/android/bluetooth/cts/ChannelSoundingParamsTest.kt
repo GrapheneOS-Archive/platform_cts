@@ -24,15 +24,19 @@ import android.bluetooth.le.ChannelSoundingParams.CS_SECURITY_LEVEL_ONE
 import android.bluetooth.le.ChannelSoundingParams.CS_SECURITY_LEVEL_TWO
 import android.bluetooth.le.ChannelSoundingParams.LOCATION_TYPE_OUTDOOR
 import android.bluetooth.le.ChannelSoundingParams.LOCATION_TYPE_UNKNOWN
+import android.bluetooth.le.ChannelSoundingParams.ROLE_INITIATOR
+import android.bluetooth.le.ChannelSoundingParams.ROLE_REFLECTOR
 import android.bluetooth.le.ChannelSoundingParams.SIGHT_TYPE_LINE_OF_SIGHT
 import android.bluetooth.le.ChannelSoundingParams.SIGHT_TYPE_UNKNOWN
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.TestUtil
 import android.bluetooth.test_utils.TestUtil.isBleSupported
 import android.os.Parcel
+import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.bluetooth.flags.Flags
 import com.android.compatibility.common.util.CddTest
 import com.android.modules.utils.build.SdkLevel
 import com.google.common.truth.Truth.assertThat
@@ -128,6 +132,71 @@ class ChannelSoundingParamsTest {
         assertFailsWith<IllegalArgumentException> { builder.setCsSecurityLevel(-1) }
         val params = builder.setCsSecurityLevel(CS_SECURITY_LEVEL_TWO).build()
         assertThat(params.csSecurityLevel).isEqualTo(CS_SECURITY_LEVEL_TWO)
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_CHANNEL_SOUNDING_API_ENHANCEMENTS)
+    @CddTest(requirements = ["7.4.3/C-2-1"])
+    @Test
+    fun createFromParcelWithApiEnhancements() {
+        val parcel = Parcel.obtain()
+        try {
+            val params =
+                ChannelSoundingParams.Builder()
+                    .setSightType(SIGHT_TYPE_LINE_OF_SIGHT)
+                    .setLocationType(LOCATION_TYPE_OUTDOOR)
+                    .setCsSecurityLevel(CS_SECURITY_LEVEL_TWO)
+                    .setRole(ROLE_REFLECTOR)
+                    .setRangingDataAccessibleToResponder(true)
+                    .setMovingAverageFilterEnabled(true)
+                    .build()
+            params.writeToParcel(parcel, 0)
+            parcel.setDataPosition(0)
+            val paramsFromParcel = ChannelSoundingParams.CREATOR.createFromParcel(parcel)
+            assertParamsEquals(params, paramsFromParcel)
+            assertThat(paramsFromParcel.role).isEqualTo(ROLE_REFLECTOR)
+            assertThat(paramsFromParcel.isRangingDataAccessibleToResponder).isTrue()
+            assertThat(paramsFromParcel.isMovingAverageFilterEnabled).isTrue()
+        } finally {
+            parcel.recycle()
+        }
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_CHANNEL_SOUNDING_API_ENHANCEMENTS)
+    @CddTest(requirements = ["7.4.3/C-2-1"])
+    @Test
+    fun defaultParametersWithApiEnhancements() {
+        val params = ChannelSoundingParams.Builder().build()
+        assertThat(params.role).isEqualTo(ROLE_INITIATOR)
+        assertThat(params.isRangingDataAccessibleToResponder).isFalse()
+        assertThat(params.isMovingAverageFilterEnabled).isFalse()
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_CHANNEL_SOUNDING_API_ENHANCEMENTS)
+    @CddTest(requirements = ["7.4.3/C-2-1"])
+    @Test
+    fun setGetRole() {
+        val builder = ChannelSoundingParams.Builder()
+        assertFailsWith<IllegalArgumentException> { builder.setRole(-1) }
+        val params = builder.setRole(ROLE_REFLECTOR).build()
+        assertThat(params.role).isEqualTo(ROLE_REFLECTOR)
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_CHANNEL_SOUNDING_API_ENHANCEMENTS)
+    @CddTest(requirements = ["7.4.3/C-2-1"])
+    @Test
+    fun setGetRangingDataAccessibleToResponder() {
+        val builder = ChannelSoundingParams.Builder()
+        val params = builder.setRangingDataAccessibleToResponder(true).build()
+        assertThat(params.isRangingDataAccessibleToResponder).isTrue()
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_CHANNEL_SOUNDING_API_ENHANCEMENTS)
+    @CddTest(requirements = ["7.4.3/C-2-1"])
+    @Test
+    fun setGetMovingAverageFilterEnabled() {
+        val builder = ChannelSoundingParams.Builder()
+        val params = builder.setMovingAverageFilterEnabled(true).build()
+        assertThat(params.isMovingAverageFilterEnabled).isTrue()
     }
 
     private fun assertParamsEquals(p: ChannelSoundingParams, other: ChannelSoundingParams) {

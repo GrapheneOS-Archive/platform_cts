@@ -52,6 +52,7 @@ public class PhoneAccountOperationsTest extends InstrumentationTestCase {
 
     private TestUtils.InvokeCounter mPhoneAccountRegisteredLatch;
     private TestUtils.InvokeCounter mPhoneAccountUnRegisteredLatch;
+    private TestUtils.InvokeCounter mPhoneAccountChangedLatch;
 
     MockPhoneAccountChangedReceiver.IntentListener mPhoneAccountIntentListener =
             new MockPhoneAccountChangedReceiver.IntentListener() {
@@ -63,6 +64,11 @@ public class PhoneAccountOperationsTest extends InstrumentationTestCase {
                 @Override
                 public void onPhoneAccountUnregistered(PhoneAccountHandle handle) {
                     mPhoneAccountUnRegisteredLatch.invoke(handle);
+                }
+
+                @Override
+                public void onPhoneAccountChanged(PhoneAccountHandle handle) {
+                    mPhoneAccountChangedLatch.invoke(handle);
                 }
             };
 
@@ -158,6 +164,7 @@ public class PhoneAccountOperationsTest extends InstrumentationTestCase {
         mTelecomManager = (TelecomManager) mContext.getSystemService(Context.TELECOM_SERVICE);
         mPhoneAccountRegisteredLatch = new TestUtils.InvokeCounter("registerPhoneAcct");
         mPhoneAccountUnRegisteredLatch = new TestUtils.InvokeCounter("unRegisterPhoneAcct");
+        mPhoneAccountChangedLatch = new TestUtils.InvokeCounter("changePhoneAcct");
     }
 
     @Override
@@ -471,6 +478,43 @@ public class PhoneAccountOperationsTest extends InstrumentationTestCase {
             PhoneAccountHandle handle2 =
                     (PhoneAccountHandle) mPhoneAccountUnRegisteredLatch.getArgs(0)[0];
             assertEquals(TEST_PHONE_ACCOUNT_HANDLE, handle2);
+        } finally {
+            TestUtils.setDefaultDialer(getInstrumentation(), previousDefaultDialer);
+        }
+    }
+
+    /**
+     * Verifies that the {@link TelecomManager#ACTION_PHONE_ACCOUNT_CHANGED} intent is sent to the
+     * default dialer when an existing phone account is updated.
+     */
+    public void testPhoneAccountChangedIntent() throws Exception {
+        if (!shouldTestTelecom(mContext)) {
+            return;
+        }
+        if (!android.telecom.flags.Flags.phoneAccountChangedBroadcast()) {
+            return;
+        }
+
+        MockPhoneAccountChangedReceiver.setIntentListener(mPhoneAccountIntentListener);
+        String previousDefaultDialer = TestUtils.getDefaultDialer(getInstrumentation());
+        try {
+            TestUtils.setDefaultDialer(getInstrumentation(), TestUtils.PACKAGE);
+
+            // First registration
+            mTelecomManager.registerPhoneAccount(TEST_NO_SIM_PHONE_ACCOUNT);
+            mPhoneAccountRegisteredLatch.waitForCount(1);
+
+            // Re-register with changes (e.g. change label)
+            PhoneAccount changedAccount =
+                    TEST_NO_SIM_PHONE_ACCOUNT.toBuilder()
+                            .setShortDescription("New Description")
+                            .build();
+            mTelecomManager.registerPhoneAccount(changedAccount);
+
+            mPhoneAccountChangedLatch.waitForCount(1);
+            PhoneAccountHandle handle =
+                    (PhoneAccountHandle) mPhoneAccountChangedLatch.getArgs(0)[0];
+            assertEquals(TEST_PHONE_ACCOUNT_HANDLE, handle);
         } finally {
             TestUtils.setDefaultDialer(getInstrumentation(), previousDefaultDialer);
         }

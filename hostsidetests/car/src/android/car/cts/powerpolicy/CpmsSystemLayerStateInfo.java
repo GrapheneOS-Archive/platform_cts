@@ -17,6 +17,7 @@
 package android.car.cts.powerpolicy;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 public final class CpmsSystemLayerStateInfo {
@@ -34,9 +35,10 @@ public final class CpmsSystemLayerStateInfo {
     public static final String CURRENT_POWER_COMPONENTS_HDR =
             "Current state of power components:";
     public static final String FORCED_SILENT_MODE_HDR = "Forced silent mode:";
+    private static final String NOT_SET_VALUE = "not set";
 
-    private final ArrayList<String> mPolicyGroups = new ArrayList<String>();
-    private final ArrayList<PowerPolicyDef> mRegisteredPolicies;
+    private final PowerPolicyGroups mPowerPolicyGroups;
+    private final List<PowerPolicyDef> mRegisteredPolicies;
 
     private final PowerPolicyDef mNoUserInteractionPolicy;
     private final PowerPolicyDef mCurrentComponentStates;
@@ -47,7 +49,8 @@ public final class CpmsSystemLayerStateInfo {
 
     private CpmsSystemLayerStateInfo(String currentPolicyId, String pendingPolicyId,
             String currentPolicyGroupId, boolean forcedSilentMode, PowerPolicyDef noUserInteract,
-            PowerPolicyDef currentComponents, ArrayList<PowerPolicyDef> registeredPolicies) {
+            PowerPolicyDef currentComponents, List<PowerPolicyDef> registeredPolicies,
+            PowerPolicyGroups policyGroups) {
         mCurrentPolicyId = currentPolicyId;
         mPendingPolicyId = pendingPolicyId;
         mCurrentPolicyGroupId = currentPolicyGroupId;
@@ -55,6 +58,7 @@ public final class CpmsSystemLayerStateInfo {
         mNoUserInteractionPolicy = noUserInteract;
         mCurrentComponentStates = currentComponents;
         mRegisteredPolicies = registeredPolicies;
+        mPowerPolicyGroups = policyGroups;
     }
 
     public String getCurrentPolicyId() {
@@ -69,12 +73,20 @@ public final class CpmsSystemLayerStateInfo {
         return mPendingPolicyId;
     }
 
+    public String getCurrentPolicyGroupId() {
+        return mCurrentPolicyGroupId;
+    }
+
     public int getTotalRegisteredPolicies() {
         return mRegisteredPolicies.size();
     }
 
-    public ArrayList<PowerPolicyDef> getRegisteredPolicies() {
+    public List<PowerPolicyDef> getRegisteredPolicies() {
         return mRegisteredPolicies;
+    }
+
+    public PowerPolicyGroups getPowerPolicyGroups() {
+        return mPowerPolicyGroups;
     }
 
     @Override
@@ -87,6 +99,7 @@ public final class CpmsSystemLayerStateInfo {
         sb.append(mCurrentPolicyGroupId).append('\n');
         sb.append(REGISTERED_POLICIES_HDR).append('\n');
         mRegisteredPolicies.forEach(p->sb.append(p).append('\n'));
+        sb.append(mPowerPolicyGroups);
         sb.append(NO_USER_INTERACTION_POLICY_HDR).append(' ');
         sb.append(mNoUserInteractionPolicy).append('\n');
         return sb.toString();
@@ -99,7 +112,7 @@ public final class CpmsSystemLayerStateInfo {
         CpmsSystemLayerStateInfo that = (CpmsSystemLayerStateInfo) o;
         return mForcedSilentMode == that.mForcedSilentMode
                 && mRegisteredPolicies.equals(that.mRegisteredPolicies)
-                && mPolicyGroups.equals(that.mPolicyGroups)
+                && Objects.equals(mPowerPolicyGroups, that.mPowerPolicyGroups)
                 && Objects.equals(mNoUserInteractionPolicy, that.mNoUserInteractionPolicy)
                 && Objects.equals(mCurrentComponentStates, that.mCurrentComponentStates)
                 && Objects.equals(mCurrentPolicyId, that.mCurrentPolicyId)
@@ -109,7 +122,7 @@ public final class CpmsSystemLayerStateInfo {
 
     @Override
     public int hashCode() {
-        return Objects.hash(mRegisteredPolicies, mPolicyGroups, mNoUserInteractionPolicy,
+        return Objects.hash(mRegisteredPolicies, mPowerPolicyGroups, mNoUserInteractionPolicy,
                 mCurrentComponentStates, mCurrentPolicyId, mPendingPolicyId, mCurrentPolicyGroupId,
                 mForcedSilentMode);
     }
@@ -121,8 +134,13 @@ public final class CpmsSystemLayerStateInfo {
         String currentPolicyId = infoData.getStringData(CURRENT_POLICY_ID_HDR);
         String pendingPolicyId = infoData.getStringData(PENDING_POLICY_ID_HDR);
         String currentPolicyGroupId = infoData.getStringData(CURRENT_POLICY_GROUP_ID_HDR);
+        if (currentPolicyGroupId == null || currentPolicyGroupId.equals(NOT_SET_VALUE)) {
+            currentPolicyGroupId = "";
+        }
         ArrayList<PowerPolicyDef> registeredPolicies =
                 infoData.getArrayPolicyData(REGISTERED_POLICIES_HDR, POLICY_GROUPS_HDR);
+        PowerPolicyGroups policyGroups = infoData.getPowerPolicyGroupsData(
+                POLICY_GROUPS_HDR, NO_USER_INTERACTION_POLICY_HDR);
         PowerPolicyDef noUserInteractionPolicy =
                 infoData.getSinglePolicyData(NO_USER_INTERACTION_POLICY_HDR);
         PowerPolicyDef currentComponentStates =
@@ -131,7 +149,7 @@ public final class CpmsSystemLayerStateInfo {
 
         return new CpmsSystemLayerStateInfo(currentPolicyId, pendingPolicyId, currentPolicyGroupId,
                 forcedSilentMode, noUserInteractionPolicy, currentComponentStates,
-                registeredPolicies);
+                registeredPolicies, policyGroups);
     }
 
     private static final class CpmsSystemLayerStateInfoData {
@@ -160,10 +178,10 @@ public final class CpmsSystemLayerStateInfo {
 
         private ArrayList<PowerPolicyDef> getArrayPolicyData(String startHdr, String endHdr)
                 throws Exception {
-            ArrayList<PowerPolicyDef> policies = new ArrayList<PowerPolicyDef>();
-            searchHeader(startHdr);
-            while (!mLines[++mIdx].contains(endHdr)) {
-                policies.add(PowerPolicyDef.parse(mLines[mIdx], true, 1));
+            List<String> lines = getLinesBetweenHeaders(startHdr, endHdr);
+            ArrayList<PowerPolicyDef> policies = new ArrayList<>();
+            for (String line : lines) {
+                policies.add(PowerPolicyDef.parse(line, true, 1));
             }
             return policies;
         }
@@ -177,6 +195,25 @@ public final class CpmsSystemLayerStateInfo {
         private PowerPolicyDef getComponentStateData(String hdr) throws Exception {
             searchHeader(hdr);
             return PowerPolicyDef.parse(mLines[++mIdx] + " " + mLines[++mIdx], false, 0);
+        }
+
+        private PowerPolicyGroups getPowerPolicyGroupsData(String startHdr, String endHdr)
+                throws Exception {
+            List<String> lines = getLinesBetweenHeaders(startHdr, endHdr);
+            return PowerPolicyGroups.parse(lines);
+        }
+
+        private List<String> getLinesBetweenHeaders(String startHdr, String endHdr)
+                throws Exception {
+            searchHeader(startHdr);
+            ArrayList<String> lines = new ArrayList<>();
+            while (++mIdx < mLines.length) {
+                if (mLines[mIdx].contains(endHdr)) {
+                    return lines;
+                }
+                lines.add(mLines[mIdx]);
+            }
+            throw new IllegalArgumentException("Could not find end header: " + endHdr);
         }
 
         private void searchHeader(String header) throws Exception {

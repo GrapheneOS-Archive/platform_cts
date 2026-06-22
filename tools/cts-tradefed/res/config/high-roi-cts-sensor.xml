@@ -33,6 +33,7 @@
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorBatchingTests#testRotationVector_fastest_flush"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorHeadTrackerTest#testAddSecondSensor"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorHeadTrackerTest#testSensorManagerFlush"/>
+    <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorParameterRangeTest#testAccelerometerFifoLength"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorParameterRangeTest#testMagnetometerRange"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorSupportTest#testSupportsAccelerometer"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorTest#testBatchAndFlushUseDefaultHandler"/>
@@ -57,6 +58,7 @@
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorBatchingTests#testMagneticField_50hz_batching"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorBatchingTests#testMagneticField_fastest_batching"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorBatchingTests#testMagneticField_fastest_flush"/>
+    <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorSupportTest#testSupportsStepCounter"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorTest#testBatchAndFlushUseDefaultHandler"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SingleSensorTests#testAccelerometer_1hz"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SingleSensorTests#testGravity_200hz"/>

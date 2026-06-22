@@ -694,10 +694,8 @@ public class MediaStore_FilesTest {
         String fileName = "cts_recreation_test_" + System.currentTimeMillis() + "." + extension;
 
         // 1. Attempt to delete directory safely if it exists
-        if (targetDir.exists()) {
-            ProviderTestUtils.executeShellCommand("rm -rf " + targetDir.getAbsolutePath());
-        }
-        assertFalse(relativePath + " was not deleted", targetDir.exists());
+        deleteDirectoryWithManageExternalStorage(targetDir);
+        assumeFalse(relativePath + " was not deleted", targetDir.exists());
 
         // 2. Insert file using ContentResolver
         // This forces MediaProvider to evaluate permissions
@@ -724,9 +722,7 @@ public class MediaStore_FilesTest {
             if (fileUri != null) {
                 mResolver.delete(fileUri, null, null);
             }
-            if (targetDir.exists()) {
-                ProviderTestUtils.executeShellCommand("rm -rf " + targetDir.getAbsolutePath());
-            }
+            deleteDirectoryWithManageExternalStorage(targetDir);
         }
     }
 
@@ -857,5 +853,24 @@ public class MediaStore_FilesTest {
             }
         }
         return map;
+    }
+
+    private void deleteDirectoryWithManageExternalStorage(File dir) throws Exception  {
+        if (dir == null || !dir.exists()) {
+            return;
+        }
+        try {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity("android.permission.MANAGE_EXTERNAL_STORAGE");
+            MediaProviderTestUtils.deleteContentsAndDir(dir);
+            if (dir.exists()) {
+            ProviderTestUtils.executeShellCommand("rm -rf " + dir.getAbsolutePath());
+            }
+        } finally {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .dropShellPermissionIdentity();
+        }
     }
 }

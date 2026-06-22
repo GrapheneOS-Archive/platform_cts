@@ -24,6 +24,7 @@ import com.android.tradefed.log.LogUtil;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
@@ -91,9 +92,10 @@ public final class PowerPolicyGroups {
             String line = defStrs.get(i);
             if (line.contains(groupDefDelimiter)) {
                 // this is policy group definition
-                if (line.contains("WaitForVHAL")) {
-                    waitForVHALPolicy = parsePolicyGroupDef("WaitForVHAL", line);
-                } else if (line.contains("On")) {
+                String statePart = normalizeStateName(line.split(groupDefDelimiter)[0]);
+                if (statePart.equals("WAIT_FOR_VHAL")) {
+                    waitForVHALPolicy = parsePolicyGroupDef("WAIT_FOR_VHAL", line);
+                } else if (statePart.equals("ON")) {
                     onPolicy = parsePolicyGroupDef("On", line);
                 } else {
                     LogUtil.CLog.d("Policy group is ignored: " + line);
@@ -155,13 +157,17 @@ public final class PowerPolicyGroups {
             throw new IllegalArgumentException("malformatted policy group def str: " + defStr);
         }
 
-        if (!stateName.equals(tokens[1].trim())) {
+        if (!normalizeStateName(stateName).equals(normalizeStateName(tokens[1]))) {
             String errMsg = String.format("expected power state: %s but got: %s",
                     stateName, tokens[1]);
             throw new IllegalArgumentException(errMsg);
         }
 
         return tokens[2].trim();
+    }
+
+    private static String normalizeStateName(String state) {
+        return state.trim().toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9_]", "");
     }
 
     public Set<String> getGroupIds() {

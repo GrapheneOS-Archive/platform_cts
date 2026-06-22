@@ -20,12 +20,21 @@ import static android.security.advancedprotection.AdvancedProtectionManager.FEAT
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
 import android.app.admin.DevicePolicyManager;
 import android.os.SystemProperties;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.security.Flags;
+
+import com.android.compatibility.common.util.SystemUtil;
+
+import org.junit.Test;
 
 public class MemoryTaggingExtensionTest extends BaseAdvancedProtectionFeatureTest {
     private static final String MTE_CONTROL_PROPERTY = "arm64.memtag.bootctl";
+    private static final String DEVICE_CONFIG_PROP =
+            "persist.device_config.runtime_native_boot.bootloader_override";
 
     @Override
     protected int getFeatureId() {
@@ -43,8 +52,9 @@ public class MemoryTaggingExtensionTest extends BaseAdvancedProtectionFeatureTes
         final String mteSettingsSystemProperty = "ro.arm64.memtag.bootctl_settings_toggle";
 
         return SystemProperties.getBoolean(
-                mteDpmSystemProperty,
-                SystemProperties.getBoolean(mteSettingsSystemProperty, false));
+                        mteDpmSystemProperty,
+                        SystemProperties.getBoolean(mteSettingsSystemProperty, false))
+                && !SystemProperties.get(DEVICE_CONFIG_PROP).equals("force_off");
     }
 
     @Override
@@ -72,6 +82,26 @@ public class MemoryTaggingExtensionTest extends BaseAdvancedProtectionFeatureTes
                 "The DevicePolicyManager did not return correct value",
                 DevicePolicyManager.MTE_NOT_CONTROLLED_BY_POLICY,
                 getMtePolicyFromDpm());
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_AAPM_DEVICE_CONFIG_BOOTLOADER_OVERRIDE_MTE_FIX)
+    @Test
+    public void testMteForcedOffByDeviceConfig() throws Exception {
+        assumeTrue(isSupportedOnDevice());
+
+        String originalValue = SystemProperties.get(DEVICE_CONFIG_PROP);
+        try {
+            SystemUtil.runShellCommand("setprop " + DEVICE_CONFIG_PROP + " force_off");
+
+            long numFeatures =
+                    mManager.getAdvancedProtectionFeatures().stream()
+                            .filter(feature -> feature.getId() == FEATURE_ID_ENABLE_MTE)
+                            .count();
+            assertEquals("MTE should not be in the feature list when forced off", 0, numFeatures);
+        } finally {
+            String valueToRestore = originalValue.isEmpty() ? "\"\"" : originalValue;
+            SystemUtil.runShellCommand("setprop " + DEVICE_CONFIG_PROP + " " + valueToRestore);
+        }
     }
 
     private int getMtePolicyFromDpm() {

@@ -46,8 +46,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -74,6 +72,8 @@ import android.telephony.mockmodem.MockEmergencyRegResult;
 import android.telephony.mockmodem.MockModemManager;
 import android.util.SparseArray;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -233,6 +233,7 @@ public class DomainSelectionCrossSimRedialingTestOnMockModem extends ImsCallingB
         // Rebind all interfaces which is binding to MockModemService to default.
         if (sMockModemManager != null) {
             sMockModemManager.removeSimCard(sTestSlot);
+            sMockModemManager.removeSimCard(sOtherSlot);
             assertTrue("Failed to disconnect from mock modem service",
                     sMockModemManager.disconnectMockModemService());
             sMockModemManager = null;

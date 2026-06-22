@@ -22,6 +22,7 @@ import static com.google.common.truth.Truth.assertWithMessage;
 import com.android.tradefed.log.LogUtil.CLog;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 public final class PowerPolicyTestHelper {
@@ -96,13 +97,13 @@ public final class PowerPolicyTestHelper {
     }
 
     public void checkTotalRegisteredPolicies(int totalNum) {
-        ArrayList<PowerPolicyDef> policies = mSystemCpms.getRegisteredPolicies();
-        String assertMsg = "registered policies: \n";
+        List<PowerPolicyDef> policies = mSystemCpms.getRegisteredPolicies();
+        StringBuilder assertMsg = new StringBuilder("registered policies: \n");
         for (int i = 0; i < policies.size(); i++) {
-            assertMsg += policies.get(i).toString() + "\n";
+            assertMsg.append(policies.get(i)).append("\n");
         }
-        assertWithMessage(assertMsg)
-                .that(mSystemCpms.getRegisteredPolicies().size()).isEqualTo(totalNum);
+        assertWithMessage(assertMsg.toString())
+                .that(policies.size()).isEqualTo(totalNum);
     }
 
     /**
@@ -137,12 +138,12 @@ public final class PowerPolicyTestHelper {
             expected = "";
         }
         assertWithMessage(/* messageToPrepend = */ "Current policy group ID").that(
-                mFrameCpms.getCurrentPolicyGroupId()).isEqualTo(expected);
+                mSystemCpms.getCurrentPolicyGroupId()).isEqualTo(expected);
     }
 
     public void checkPowerPolicyGroups(PowerPolicyGroups expected) {
         assertWithMessage(/* messageToPrepend = */ "Power policy groups").that(
-                mFrameCpms.getPowerPolicyGroups()).isEqualTo(expected);
+                mSystemCpms.getPowerPolicyGroups()).isEqualTo(expected);
     }
 
     public int getNumberOfRegisteredPolicies() {
@@ -156,11 +157,15 @@ public final class PowerPolicyTestHelper {
             PowerPolicyGroups.PowerPolicyGroupDef groupDef = policyGroups.getGroup(groupId);
             assertWithMessage("Group definition cannot be null").that(groupDef).isNotNull();
             assertWithMessage("Group is not defined").that(
-                    mFrameCpms.getPowerPolicyGroups().containsGroup(groupId, groupDef)).isTrue();
+                    mSystemCpms.getPowerPolicyGroups().containsGroup(groupId, groupDef)).isTrue();
         }
     }
 
     public int getCurrentPowerState() {
         return mFrameCpms.getCurrentState();
+    }
+
+    public boolean isPowerPolicyGroupDefined(String groupId) {
+        return mSystemCpms.getPowerPolicyGroups().getGroupIds().contains(groupId);
     }
 }

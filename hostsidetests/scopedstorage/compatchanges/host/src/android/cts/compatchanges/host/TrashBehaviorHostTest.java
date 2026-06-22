@@ -97,6 +97,15 @@ public class TrashBehaviorHostTest extends CompatChangeGatingTestCase {
                 /*disabledChanges*/ ImmutableSet.of());
     }
 
+    public void testDirectAccessToTrashStorage_Enabled() throws Exception {
+        runDeviceCompatTest(
+                MES_PKG,
+                TEST_CLASS_NAME,
+                /*testMethodName*/ "testDirectAccessToTrashStorage_blocked",
+                /*enabledChanges*/ ImmutableSet.of(TRASH_BEHAVIOR_CHANGE),
+                /*disabledChanges*/ ImmutableSet.of());
+    }
+
     public void testRestoreTrashedFile_deletesEmptyParentInTrash_Enabled() throws Exception {
         runDeviceCompatTest(
                 MES_PKG,
@@ -120,6 +129,15 @@ public class TrashBehaviorHostTest extends CompatChangeGatingTestCase {
                 MES_PKG,
                 TEST_CLASS_NAME,
                 /*testMethodName*/ "testTrashFile_trimsLongFileName",
+                /*enabledChanges*/ ImmutableSet.of(TRASH_BEHAVIOR_CHANGE),
+                /*disabledChanges*/ ImmutableSet.of());
+    }
+
+    public void testTrashAndRestorePrivatePath_Enabled() throws Exception {
+        runDeviceCompatTest(
+                MES_PKG,
+                TEST_CLASS_NAME,
+                /*testMethodName*/ "testTrashAndRestorePrivatePath_throwsSecurityException",
                 /*enabledChanges*/ ImmutableSet.of(TRASH_BEHAVIOR_CHANGE),
                 /*disabledChanges*/ ImmutableSet.of());
     }

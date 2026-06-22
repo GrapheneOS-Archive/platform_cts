@@ -159,9 +159,6 @@ public class TextViewIntegrationTest {
                     TextLinks.TextLinkSpan.class);
             assertThat(spans).hasLength(1);
         });
-        // To wait for the rendering of the activity to be completed, so that the upcoming click
-        // action will work.
-        Thread.sleep(2000);
         try {
             UiObject2 textview = waitForObject(By.text(linkifiedText.toString()));
             textview.click();

@@ -25,7 +25,7 @@ SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 export AUDIO_RTS_TOP=$( cd -- "${SCRIPT_DIR}/.." &> /dev/null && pwd )
 echo "AUDIO_RTS_TOP=${AUDIO_RTS_TOP}"
 
-export PYTHONPATH="${AUDIO_RTS_TOP}:${AUDIO_RTS_TOP}/proto:${PYTHONPATH}"
+export PYTHONPATH="${AUDIO_RTS_TOP}:${AUDIO_RTS_TOP}/runners:${AUDIO_RTS_TOP}/proto:${PYTHONPATH}"
 echo "PYTHONPATH configured: $PYTHONPATH"
 
 # Prevent Python from writing bytecode (.pyc) files to the source tree
