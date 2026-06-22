@@ -49,14 +49,12 @@ public class NintendoSwitchProTest extends InputHidTestCase {
     }
 
     @Test
-    @Ignore("TODO(b/227669886) - update the test to match upstream driver")
     public void testAllKeys() {
         assumeFalse("Skipping test for wear devices", isWatch());
         testInputEvents(R.raw.nintendo_switchpro_keyeventtests);
     }
 
     @Test
-    @Ignore("TODO(b/227669886) - update the test to match upstream driver")
     public void testAllMotions() {
         assumeFalse("Skipping test for wear devices", isWatch());
         testInputEvents(R.raw.nintendo_switchpro_motioneventtests);
