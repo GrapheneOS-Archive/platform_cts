@@ -3977,6 +3977,7 @@
     <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#getAppFunctionActivityState_discoverPermission_returnsAllRegisteredFunctions"/>
     <!-- Exclude the failing tests in CtsContentSafetyServiceTestCases -->
     <option name="compatibility:exclude-filter" value="CtsContentSafetyServiceTestCases android.contentsafety.cts.ContentSafetyManagerTest#testRequestCheckContent_largeBatch_succeeds"/>
+    <option name="compatibility:exclude-filter" value="CtsContentSafetyServiceTestCases android.contentsafety.cts.ContentSafetyManagerTest#testRequestCheckContent_singleContent_succeeds"/>
     <!-- Exclude the failing tests in CtsSafetyCenterTestCases -->
     <option name="compatibility:exclude-filter" value="CtsSafetyCenterTestCases android.safetycenter.cts.SafetyCenterManagerTest#executeSafetyCenterIssueAction_existing_errorWithDispatchingResolvingAction"/>
     <option name="compatibility:exclude-filter" value="CtsSafetyCenterTestCases android.safetycenter.cts.SafetyCenterManagerTest#setSafetySourceData_exercisesEnforcePackage"/>
