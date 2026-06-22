@@ -405,26 +405,39 @@ public class VirtualDisplayTest {
         assertDisplayUnregistered(display);
     }
 
-    /**
-     * Ensures that the power group state is reflected in the display state upon its creation.
-     */
+    /** Ensures that the power group state is reflected in the display state upon its creation. */
     @Test
-    public void testCreateDisplay_nonNullSurface_powerGroupOff_displayStateIsOff() {
+    public void testCreateDisplay_nonNullSurface_powerGroupOff_displayStateIsOff()
+            throws Exception {
         assumeScreenOffSupported();
         assumeTrue(supportsActivitiesOnSecondaryDisplays());
 
         VirtualDisplay virtualDisplay = null;
         Display display = null;
         try {
+            Display defaultDisplay = mDisplayManager.getDisplay(Display.DEFAULT_DISPLAY);
+            DisplayChangeWaiter defaultWaiter = new DisplayChangeWaiter(defaultDisplay);
             UiDeviceUtils.pressSleepButton();
-            virtualDisplay = mDisplayManager.createVirtualDisplay(NAME,
-                    WIDTH, HEIGHT, DENSITY, mSurface,
-                    DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC
-                            | DisplayManager.VIRTUAL_DISPLAY_FLAG_TRUSTED
-                            | DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY);
+            assertTrue(
+                    "Default display did not transition to OFF initially",
+                    defaultWaiter.stateChanged());
+            assertEquals(Display.STATE_OFF, defaultDisplay.getState());
+
+            virtualDisplay =
+                    mDisplayManager.createVirtualDisplay(
+                            NAME,
+                            WIDTH,
+                            HEIGHT,
+                            DENSITY,
+                            mSurface,
+                            DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC
+                                    | DisplayManager.VIRTUAL_DISPLAY_FLAG_TRUSTED
+                                    | DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY);
             display = virtualDisplay.getDisplay();
-            launchTestActivityOnDisplay(display.getDisplayId());
-            assertEquals(display.getState(), Display.STATE_OFF);
+
+            assertTrue(
+                    "Virtual display did not transition to OFF",
+                    waitForFirstDisplayState(display, Display.STATE_OFF));
         } finally {
             UiDeviceUtils.pressWakeupButton();
             if (virtualDisplay != null) {
@@ -1031,5 +1044,13 @@ public class VirtualDisplayTest {
             return -1;
         }
     }
-}
 
+    private static boolean waitForFirstDisplayState(Display display, int targetState) {
+        long deadline = SystemClock.uptimeMillis() + 5000;
+        while (display.getState() == Display.STATE_UNKNOWN
+                && SystemClock.uptimeMillis() < deadline) {
+            SystemClock.sleep(10);
+        }
+        return display.getState() == targetState;
+    }
+}
