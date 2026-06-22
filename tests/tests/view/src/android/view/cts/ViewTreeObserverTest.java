@@ -252,9 +252,7 @@ public class ViewTreeObserverTest {
         reset(listener);
         mViewTreeObserver.removeGlobalOnLayoutListener(listener);
         mViewTreeObserver.dispatchOnGlobalLayout();
-        // Since we've unregistered our listener, we expect it to not be called even after
-        // we've waited for a couple of seconds
-        SystemClock.sleep(TIMEOUT_MS);
+        // Since we've unregistered our listener, we expect it to not be called
         verifyNoMoreInteractions(listener);
     }
 
@@ -272,9 +270,7 @@ public class ViewTreeObserverTest {
         reset(listener);
         mViewTreeObserver.removeOnGlobalLayoutListener(listener);
         mViewTreeObserver.dispatchOnGlobalLayout();
-        // Since we've unregistered our listener, we expect it to not be called even after
-        // we've waited for a couple of seconds
-        SystemClock.sleep(TIMEOUT_MS);
+        // Since we've unregistered our listener, we expect it to not be called
         verifyNoMoreInteractions(listener);
     }
 
@@ -298,9 +294,7 @@ public class ViewTreeObserverTest {
         mViewTreeObserver.removeOnGlobalFocusChangeListener(listener);
         mActivityRule.runOnUiThread(view1::requestFocus);
         mInstrumentation.waitForIdleSync();
-        // Since we've unregistered our listener, we expect it to not be called even after
-        // we've waited for a couple of seconds
-        SystemClock.sleep(TIMEOUT_MS);
+        // Since we've unregistered our listener, we expect it to not be called
         verifyNoMoreInteractions(listener);
     }
 
@@ -321,9 +315,8 @@ public class ViewTreeObserverTest {
             mViewTreeObserver.removeOnPreDrawListener(listener);
             mViewTreeObserver.dispatchOnPreDraw();
         });
-        // Since we've unregistered our listener, we expect it to not be called even after
-        // we've waited for a couple of seconds
-        SystemClock.sleep(TIMEOUT_MS);
+        mInstrumentation.waitForIdleSync();
+        // Since we've unregistered our listener, we expect it to not be called
         verifyNoMoreInteractions(listener);
     }
 
@@ -347,10 +340,7 @@ public class ViewTreeObserverTest {
         mViewTreeObserver.removeOnTouchModeChangeListener(listener);
         mActivityRule.runOnUiThread(mButton::requestFocusFromTouch);
         mInstrumentation.waitForIdleSync();
-
-        // Since we've unregistered our listener we expect it to not be called even after
-        // we've waited for a couple of seconds
-        SystemClock.sleep(TIMEOUT_MS);
+        // Since we've unregistered our listener we expect it to not be called
         verifyNoMoreInteractions(listener);
     }
 
@@ -369,9 +359,7 @@ public class ViewTreeObserverTest {
         reset(listener);
         mViewTreeObserver.removeOnScrollChangedListener(listener);
         mViewTreeObserver.dispatchOnScrollChanged();
-        // Since we've unregistered our listener, we expect it to not be called even after
-        // we've waited for a couple of seconds
-        SystemClock.sleep(TIMEOUT_MS);
+        // Since we've unregistered our listener, we expect it to not be called
         verifyNoMoreInteractions(listener);
     }
 
