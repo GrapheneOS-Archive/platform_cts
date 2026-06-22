@@ -28,7 +28,6 @@ import static android.content.pm.ApplicationInfo.FLAG_INSTALLED;
 import static android.content.pm.ApplicationInfo.FLAG_SYSTEM;
 import static android.content.pm.Flags.FLAG_ARCHIVING;
 import static android.content.pm.Flags.FLAG_GET_PACKAGE_INFO;
-import static android.content.pm.Flags.FLAG_GET_PACKAGE_INFO_WITH_FD;
 import static android.content.pm.Flags.FLAG_PROVIDE_INFO_OF_APK_IN_APEX;
 import static android.content.pm.Flags.FLAG_QUARANTINED_ENABLED;
 import static android.content.pm.Flags.FLAG_RESTRICT_NONPRELOADS_SYSTEM_SHAREDUIDS;
@@ -4272,7 +4271,6 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_GET_PACKAGE_INFO_WITH_FD)
     public void testParseAndroidManifestWithFd_withNullApkFileDescriptor() {
         // Disallow the apk fd is null
         assertThrows(NullPointerException.class,
@@ -4281,7 +4279,6 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_GET_PACKAGE_INFO_WITH_FD)
     public void testParseAndroidManifestWithFd_withNullParserFunction() {
         // Disallow the parser function is null
         assertThrows(NullPointerException.class,
@@ -4293,7 +4290,6 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_GET_PACKAGE_INFO_WITH_FD)
     public void testParseAndroidManifestWithFd_withInvalidApkFile() {
         assertThrows(IOException.class,
                 () -> mPackageManager.parseAndroidManifest(
@@ -4303,7 +4299,6 @@ victim $UID 1 /data/user/0 default:targetSdkVersion=28 none 0 0 1 @null
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_GET_PACKAGE_INFO_WITH_FD)
     public void testParseAndroidManifestWithFd() {
         Bundle testResult;
         try {
