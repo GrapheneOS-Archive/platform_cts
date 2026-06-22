@@ -156,7 +156,7 @@ public class EncryptedClientHelloEndToEndTest extends BaseTestCase {
     }
 
     private void assertConnectWithoutEchSucceeds(List<InetAddress> addresses) throws Exception {
-        assumeTrue("No DNS response", addresses != null);
+        assumeTrue("No DNS response", addresses != null && !addresses.isEmpty());
 
         SSLSocket sslSocket = createSocketWithSNI(addresses.get(0), DEFAULT_HTTPS_PORT, ECH_DOMAIN);
 
