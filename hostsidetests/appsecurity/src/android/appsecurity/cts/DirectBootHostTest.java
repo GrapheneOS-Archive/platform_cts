@@ -44,7 +44,6 @@ import org.junit.runner.RunWith;
  */
 @RunWith(DeviceJUnit4ClassRunner.class)
 public class DirectBootHostTest extends BaseHostJUnit4Test {
-    private static final String TAG = "DirectBootHostTest";
 
     private static final String PKG = "com.android.cts.encryptionapp";
     private static final String CLASS = PKG + ".EncryptionAppTest";
@@ -106,7 +105,9 @@ public class DirectBootHostTest extends BaseHostJUnit4Test {
         doDirectBootTest(false);
     }
 
+    @SuppressWarnings("CatchThrowable")
     public void doDirectBootTest(boolean fbeEnabled) throws Exception {
+        Throwable primaryException = null;
         try {
             // Set up test app and secure lock screens
             new InstallMultiple().addFile(APK).run();
@@ -134,18 +135,66 @@ public class DirectBootHostTest extends BaseHostJUnit4Test {
             } else {
                 runDeviceTestsAsCurrentUser(PKG, CLASS, "testVerifyUnlockedAndDismiss");
             }
-
+        } catch (Throwable t) {
+            primaryException = t;
         } finally {
-            try {
-                // Remove secure lock screens and tear down test app
+            // 1. Run device-side teardown
+            primaryException = runCleanup(primaryException, () -> {
                 runDeviceTestsAsCurrentUser(PKG, CLASS, "testTearDown");
-            } finally {
-                getDevice().uninstallPackage(PKG);
+            });
 
-                // Get ourselves back into a known-good state
-                getDevice().rebootUntilOnline();
-                getDevice().waitForDeviceAvailable();
+            // 2. Uninstall package
+            primaryException = runCleanup(primaryException, () -> {
+                String result = getDevice().uninstallPackage(PKG);
+                if (result != null) {
+                    throw new RuntimeException("Uninstall failed: " + result);
+                }
+            });
+
+            // 3. Perform safety reboot if needed
+            if (primaryException != null) {
+                primaryException = runCleanup(primaryException, () -> {
+                    getDevice().rebootUntilOnline();
+                    getDevice().waitForDeviceAvailable();
+                });
             }
+
+            // 4. Propagate accumulated exceptions
+            if (primaryException != null) {
+                throwException(primaryException);
+            }
+        }
+    }
+
+    @FunctionalInterface
+    private interface CleanupOperation {
+        void run() throws Throwable;
+    }
+
+    private Throwable runCleanup(Throwable primary, CleanupOperation op) {
+        try {
+            op.run();
+        } catch (Throwable t) {
+            primary = accumulateException(primary, t);
+        }
+        return primary;
+    }
+
+    private Throwable accumulateException(Throwable primary, Throwable newException) {
+        if (primary != null) {
+            primary.addSuppressed(newException);
+            return primary;
+        }
+        return newException;
+    }
+
+    private void throwException(Throwable t) throws Exception {
+        if (t instanceof Exception) {
+            throw (Exception) t;
+        } else if (t instanceof Error) {
+            throw (Error) t;
+        } else {
+            throw new RuntimeException(t);
         }
     }
 
