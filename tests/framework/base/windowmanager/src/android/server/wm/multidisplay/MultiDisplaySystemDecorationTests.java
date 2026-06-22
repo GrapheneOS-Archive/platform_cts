@@ -47,12 +47,10 @@ import android.server.wm.TestJournalProvider.TestJournalContainer;
 import android.server.wm.WindowManagerState;
 import android.server.wm.WindowManagerState.DisplayContent;
 import android.server.wm.WindowManagerState.WindowState;
-import android.server.wm.app.Components;
 import android.util.Log;
 
 import com.android.compatibility.common.util.TestUtils;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -67,6 +65,10 @@ import java.util.stream.Collectors;
  * Wallpaper added if display supports system decorations (and not added otherwise)
  * Navigation bar is added if display supports system decorations (and not added otherwise)
  * Secondary Home is shown if display supports system decorations (and not shown otherwise)
+ *
+ * <p>Note: Package cleanup for {@code android.server.wm.app} is automatically handled
+ * by the base class {@link android.server.wm.ActivityManagerTestBase} via its teardown rules, so
+ * explicit force-stop is not required in this subclass.
  */
 @Presubmit
 @android.server.wm.annotation.Group3
@@ -80,11 +82,6 @@ public class MultiDisplaySystemDecorationTests extends MultiDisplayTestBase {
 
         assumeTrue(supportsMultiDisplay());
         assumeTrue(supportsSystemDecorsOnSecondaryDisplays());
-    }
-
-    @After
-    public void tearDown() {
-        Components.forceStopPackage();
     }
 
     // Wallpaper related tests
