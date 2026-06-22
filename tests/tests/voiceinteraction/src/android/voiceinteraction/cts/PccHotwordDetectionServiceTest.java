@@ -28,7 +28,6 @@ import android.os.PersistableBundle;
 import android.os.SystemClock;
 
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.service.voice.AlwaysOnHotwordDetector;
@@ -87,8 +86,6 @@ public class PccHotwordDetectionServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            android.app.privatecompute.flags.Flags.FLAG_ADOPT_PCC_FRAMEWORK_FOR_HOTWORD_DETECTION)
     public void testHotwordDetectionService_isRunningInPcc() throws Throwable {
         mService.createAlwaysOnHotwordDetector();
         mService.waitSandboxedDetectionServiceInitializedCalledOrException();
