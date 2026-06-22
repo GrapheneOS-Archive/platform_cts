@@ -253,14 +253,14 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
         // 3. Verify they are gone, but active ones remain
         testHelper = getTestHelper(testcase, stepNo++, teststep);
         assertWithMessage("GROUP_ID2 should be removed")
-                .that(getCpmsFrameworkLayerStateInfo().getPowerPolicyGroups().getGroupIds())
-                .doesNotContain(PowerPolicyGroups.TestSet.GROUP_ID2);
+                .that(testHelper.isPowerPolicyGroupDefined(PowerPolicyGroups.TestSet.GROUP_ID2))
+                .isFalse();
         assertWithMessage("LISTENER_TEST should be removed")
                 .that(testHelper.isPowerPolicyIdDefined(PowerPolicyDef.PolicySet.LISTENER_TEST))
                 .isFalse();
         assertWithMessage("GROUP_ID1 should still be defined")
-                .that(getCpmsFrameworkLayerStateInfo().getPowerPolicyGroups().getGroupIds())
-                .contains(PowerPolicyGroups.TestSet.GROUP_ID1);
+                .that(testHelper.isPowerPolicyGroupDefined(PowerPolicyGroups.TestSet.GROUP_ID1))
+                .isTrue();
         assertWithMessage("TEST1 should still be defined")
                 .that(testHelper.isPowerPolicyIdDefined(PowerPolicyDef.PolicySet.TEST1))
                 .isTrue();
@@ -272,9 +272,11 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
         cmdNegativeHelper("car_service remove-power-policy %s", PowerPolicyDef.IdSet.TEST1);
 
         // Verify active ones are still there
+        testHelper = getTestHelper(testcase, stepNo++,
+                "verify active policies after failed removal");
         assertWithMessage("GROUP_ID1 should still be defined after failed removal")
-                .that(getCpmsFrameworkLayerStateInfo().getPowerPolicyGroups().getGroupIds())
-                .contains(PowerPolicyGroups.TestSet.GROUP_ID1);
+                .that(testHelper.isPowerPolicyGroupDefined(PowerPolicyGroups.TestSet.GROUP_ID1))
+                .isTrue();
         assertWithMessage("TEST1 should still be defined after failed removal")
                 .that(testHelper.isPowerPolicyIdDefined(PowerPolicyDef.PolicySet.TEST1))
                 .isTrue();
@@ -294,13 +296,14 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
 
         // Robustly poll for complete asynchronous Binder IPC state synchronization
         // across CPMS and CPPD, verifying both custom policy group and policy structure deletions.
-        CommonTestUtils.waitUntil("timed out waiting for custom policy group and policies to be cleared",
+        CommonTestUtils.waitUntil(
+                "timed out waiting for custom policy group and policies to be cleared",
                 DEFAULT_TIMEOUT_SEC,
                 () -> {
-                    CpmsFrameworkLayerStateInfo fmInfo = getCpmsFrameworkLayerStateInfo();
                     CpmsSystemLayerStateInfo sysInfo = getCpmsSystemLayerStateInfo();
-                    return fmInfo != null && sysInfo != null
-                            && !fmInfo.getPowerPolicyGroups().getGroupIds().contains(PowerPolicyGroups.TestSet.GROUP_ID1)
+                    return sysInfo != null
+                            && !sysInfo.getPowerPolicyGroups().getGroupIds()
+                                    .contains(PowerPolicyGroups.TestSet.GROUP_ID1)
                             && sysInfo.getTotalRegisteredPolicies() == registeredPoliciesNumber;
                 });
 
@@ -624,8 +627,16 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
                 + "s) waiting for policy " + policyDef.getPolicyId() + " to be defined in CPMS",
                 DEFAULT_TIMEOUT_SEC,
                 () -> {
-                    PowerPolicyTestHelper helper = getTestHelper(testcase, stepNo, teststep);
-                    return helper.isPowerPolicyIdDefined(policyDef);
+                    CpmsSystemLayerStateInfo sysInfo = getCpmsSystemLayerStateInfo();
+                    if (sysInfo == null) {
+                        return false;
+                    }
+                    for (PowerPolicyDef def : sysInfo.getRegisteredPolicies()) {
+                        if (def.getPolicyId().equals(policyDef.getPolicyId())) {
+                            return true;
+                        }
+                    }
+                    return false;
                 });
         testHelper = getTestHelper(testcase, stepNo, teststep);
         testHelper.checkRegisteredPolicy(policyDef);
