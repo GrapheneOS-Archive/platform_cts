@@ -23,7 +23,6 @@ import static org.junit.Assert.assertNotNull;
 import android.Manifest;
 import android.media.AudioManager;
 import android.media.VolumeInfo;
-import android.media.audio.Flags;
 import android.media.audiopolicy.AudioVolumeGroup;
 import android.os.Parcel;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -181,17 +180,10 @@ public class VolumeInfoTest {
                 srcVI.getMaxVolumeIndex(), targetVI.getMaxVolumeIndex());
         assertEquals("Marshalled/restored volume index doesn't match for " + srcVI,
                 srcVI.getVolumeIndex(), targetVI.getVolumeIndex());
-        if (Flags.deviceVolumeApis()) {
-            assertEquals(
-                    "Marshalled/restored has mute command doesn't match for " + srcVI,
-                    srcVI.hasMuteState(),
-                    targetVI.hasMuteState());
-        } else {
-            assertEquals(
-                    "Marshalled/restored has mute command doesn't match for " + srcVI,
-                    srcVI.hasMuteCommand(),
-                    targetVI.hasMuteCommand());
-        }
+        assertEquals(
+                "Marshalled/restored has mute command doesn't match for " + srcVI,
+                srcVI.hasMuteState(),
+                targetVI.hasMuteState());
         if (hasMute) {
             assertEquals("set source mute command not as retrieved for " + srcVI,
                     mute, srcVI.isMuted());
