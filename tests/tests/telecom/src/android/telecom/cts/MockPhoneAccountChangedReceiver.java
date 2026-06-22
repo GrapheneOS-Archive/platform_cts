@@ -30,6 +30,9 @@ public class MockPhoneAccountChangedReceiver extends BroadcastReceiver {
     public interface IntentListener {
         void onPhoneAccountRegistered(PhoneAccountHandle handle);
         void onPhoneAccountUnregistered(PhoneAccountHandle handle);
+
+        /** Called when a phone account is changed. */
+        void onPhoneAccountChanged(PhoneAccountHandle handle);
     }
 
     private static IntentListener sIntentListener = null;
@@ -44,6 +47,12 @@ public class MockPhoneAccountChangedReceiver extends BroadcastReceiver {
                     intent.getAction())) {
                 sIntentListener.onPhoneAccountUnregistered(TestUtils.getParcelableExtra(intent,
                         TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, PhoneAccountHandle.class));
+            } else if (TelecomManager.ACTION_PHONE_ACCOUNT_CHANGED.equals(intent.getAction())) {
+                sIntentListener.onPhoneAccountChanged(
+                        TestUtils.getParcelableExtra(
+                                intent,
+                                TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,
+                                PhoneAccountHandle.class));
             }
         }
     }
