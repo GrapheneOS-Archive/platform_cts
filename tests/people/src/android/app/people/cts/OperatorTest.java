@@ -1,4 +1,4 @@
-/**
+/*
  * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -28,6 +28,12 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -68,5 +74,25 @@ public class OperatorTest {
         assertThat(parcelled).isNotSameInstanceAs(operator);
         assertThat(parcelled).isEqualTo(operator);
         assertThat(parcelled.hashCode()).isEqualTo(operator.hashCode());
+    }
+
+    @Test
+    public void testOperator_allOpTypesAreUnique() throws Exception {
+        List<Field> opFields = new ArrayList<>();
+        for (Field field : Operator.class.getDeclaredFields()) {
+            if (Modifier.isPublic(field.getModifiers())
+                    && Modifier.isStatic(field.getModifiers())
+                    && Modifier.isFinal(field.getModifiers())
+                    && field.getType().equals(int.class)) {
+                opFields.add(field);
+            }
+        }
+
+        Set<Integer> uniqueOps = new HashSet<>();
+        for (Field field : opFields) {
+            uniqueOps.add(field.getInt(null));
+        }
+        assertThat(uniqueOps).isNotEmpty();
+        assertThat(uniqueOps).hasSize(opFields.size());
     }
 }
