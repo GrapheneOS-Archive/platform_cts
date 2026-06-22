@@ -26,19 +26,73 @@ import android.os.CancellationSignal;
 import android.provider.PeopleContract;
 
 import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 
 /** Mock directory provider registered in manifest to test out-of-process proxy orchestration. */
 public class CtsFakePeopleDirectoryProvider extends ContentProvider {
 
-    public static final String VALID_LOOKUP_KEY = "cts_key_valid";
-    public static final String VALID_PHONE = "555-1234";
-    public static final String VALID_EMAIL = "cts@android.com";
-    public static final String VALID_GROUP_KEY = "cts_group_valid";
-    public static final String VALID_DISPLAY_NAME = "CTS Integrated Person";
-    public static final String VALID_PHOTO_URI = "content://cts_photo";
-    public static final int VALID_CAPABILITY = 3;
+    public static record FakePerson(
+            String displayName,
+            String lookupKey,
+            String photoUri,
+            int capability,
+            String phoneNumber,
+            String email,
+            String groupLookupKey) {
 
-    private static final String[] PROJECTION = {
+        public boolean matches(String queryType, String queryVal) {
+            if (queryVal == null || queryType == null) return false;
+            return switch (queryType) {
+                case PeopleContract.Persons.Query.SELECTION_TYPE_LOOKUP_KEY -> queryVal.equals(lookupKey);
+                case PeopleContract.Persons.Query.SELECTION_TYPE_PHONE -> queryVal.equals(phoneNumber);
+                case PeopleContract.Persons.Query.SELECTION_TYPE_EMAIL -> queryVal.equals(email);
+                case PeopleContract.Persons.Query.SELECTION_TYPE_GROUP_LOOKUP_KEY -> queryVal.equals(groupLookupKey);
+                default -> false;
+            };
+        }
+
+        public Object[] toCursorRow(String queryType, String queryVal) {
+            return new Object[] { displayName, lookupKey, photoUri, capability, queryType, queryVal };
+        }
+    }
+
+    public static record FakeGroup(String displayName, String lookupKey) {
+
+        public boolean matches(String queryType, String queryVal) {
+            if (queryVal == null || queryType == null) return false;
+            return switch (queryType) {
+                case PeopleContract.Groups.Query.SELECTION_TYPE_LOOKUP_KEY -> queryVal.equals(lookupKey);
+                default -> false;
+            };
+        }
+
+        public Object[] toCursorRow(String queryType, String queryVal) {
+            return new Object[] { displayName, lookupKey, queryType, queryVal };
+        }
+    }
+
+    private static final List<FakePerson> sPersons = new CopyOnWriteArrayList<>();
+    private static final List<FakeGroup> sGroups = new CopyOnWriteArrayList<>();
+    public static volatile CountDownLatch sQueryLatch = null;
+
+    public static final FakePerson DEFAULT_PERSON = new FakePerson(
+            "CTS Integrated Person",
+            "cts_person_valid",
+            "content://cts_photo",
+            3,
+            "555-1234",
+            "cts@android.com",
+            "cts_group_valid"
+    );
+
+    public static final FakeGroup DEFAULT_GROUP = new FakeGroup(
+            "CTS Integrated Person",
+            "cts_group_valid"
+    );
+
+    private static final String[] PERSON_PROJECTION = {
         PeopleContract.Persons.DISPLAY_NAME,
         PeopleContract.Persons.LOOKUP_KEY,
         PeopleContract.Persons.PHOTO_URI,
@@ -47,81 +101,67 @@ public class CtsFakePeopleDirectoryProvider extends ContentProvider {
         PeopleContract.QUERY_ARG_SELECTION_VALUE
     };
 
+    private static final String[] GROUP_PROJECTION = {
+        PeopleContract.Groups.DISPLAY_NAME,
+        PeopleContract.Groups.LOOKUP_KEY,
+        PeopleContract.QUERY_ARG_SELECTION_TYPE,
+        PeopleContract.QUERY_ARG_SELECTION_VALUE
+    };
+
+    public static void registerPerson(FakePerson person) { sPersons.add(person); }
+    public static void registerGroup(FakeGroup group) { sGroups.add(group); }
+    public static void clearPersons() { sPersons.clear(); }
+    public static void clearGroups() { sGroups.clear(); }
+    public static List<FakePerson> getPersons() { return sPersons; }
+    public static List<FakeGroup> getGroups() { return sGroups; }
+
+    public static void reset() {
+        sPersons.clear();
+        sGroups.clear();
+        sQueryLatch = null;
+
+        sPersons.add(DEFAULT_PERSON);
+        sGroups.add(DEFAULT_GROUP);
+    }
+
     @Override
     public boolean onCreate() {
+        reset();
         return true;
     }
 
     @Override
     public Cursor query(
             Uri uri, String[] projection, Bundle queryArgs, CancellationSignal cancellationSignal) {
+        if (sQueryLatch != null) {
+            sQueryLatch.countDown();
+        }
         if (queryArgs == null) return null;
 
         ArrayList<Bundle> queries =
                 queryArgs.getParcelableArrayList(PeopleContract.QUERY_ARG_QUERIES, Bundle.class);
         if (queries == null || queries.isEmpty()) return null;
 
-        MatrixCursor cursor = new MatrixCursor(PROJECTION);
+        boolean isGroup = uri.getPath() != null && uri.getPath().startsWith("/groups");
+        MatrixCursor cursor = new MatrixCursor(isGroup ? GROUP_PROJECTION : PERSON_PROJECTION);
 
         for (Bundle request : queries) {
             String type = request.getString(PeopleContract.QUERY_ARG_SELECTION_TYPE);
             String[] values = request.getStringArray(PeopleContract.QUERY_ARG_SELECTION_VALUE);
             if (type == null || values == null) continue;
 
-            if (PeopleContract.Persons.Query.SELECTION_TYPE_LOOKUP_KEY.equals(type)) {
-                for (String val : values) {
-                    if (VALID_LOOKUP_KEY.equals(val)) {
-                        cursor.addRow(
-                                new Object[] {
-                                    VALID_DISPLAY_NAME,
-                                    VALID_LOOKUP_KEY,
-                                    VALID_PHOTO_URI,
-                                    VALID_CAPABILITY,
-                                    type,
-                                    val
-                                });
+            for (String val : values) {
+                if (isGroup) {
+                    for (FakeGroup group : sGroups) {
+                        if (group.matches(type, val)) {
+                            cursor.addRow(group.toCursorRow(type, val));
+                        }
                     }
-                }
-            } else if (PeopleContract.Persons.Query.SELECTION_TYPE_PHONE.equals(type)) {
-                for (String val : values) {
-                    if (VALID_PHONE.equals(val)) {
-                        cursor.addRow(
-                                new Object[] {
-                                    VALID_DISPLAY_NAME,
-                                    VALID_LOOKUP_KEY,
-                                    VALID_PHOTO_URI,
-                                    VALID_CAPABILITY,
-                                    type,
-                                    val
-                                });
-                    }
-                }
-            } else if (PeopleContract.Persons.Query.SELECTION_TYPE_EMAIL.equals(type)) {
-                for (String val : values) {
-                    if (VALID_EMAIL.equals(val)) {
-                        cursor.addRow(
-                                new Object[] {
-                                    VALID_DISPLAY_NAME,
-                                    VALID_LOOKUP_KEY,
-                                    VALID_PHOTO_URI,
-                                    VALID_CAPABILITY,
-                                    type,
-                                    val
-                                });
-                    }
-                }
-            } else if (PeopleContract.Persons.Query.SELECTION_TYPE_GROUP_LOOKUP_KEY.equals(type)) {
-                for (String val : values) {
-                    if (VALID_GROUP_KEY.equals(val)) {
-                        cursor.addRow(
-                                new Object[] {
-                                    VALID_DISPLAY_NAME,
-                                    VALID_LOOKUP_KEY,
-                                    VALID_PHOTO_URI,
-                                    VALID_CAPABILITY,
-                                    type,
-                                    val
-                                });
+                } else {
+                    for (FakePerson person : sPersons) {
+                        if (person.matches(type, val)) {
+                            cursor.addRow(person.toCursorRow(type, val));
+                        }
                     }
                 }
             }
