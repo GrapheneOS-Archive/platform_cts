@@ -258,6 +258,20 @@ public class ApplicationInfoTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_PCC_CALLER_CHECKS_CHANGES)
+    public void testPccUid() {
+        ApplicationInfo info = new ApplicationInfo();
+        info.pccUid = Process.FIRST_PCC_UID;
+        assertEquals(Process.FIRST_PCC_UID, info.pccUid);
+
+        Parcel p = Parcel.obtain();
+        info.writeToParcel(p, 0);
+        p.setDataPosition(0);
+        ApplicationInfo parceledInfo = ApplicationInfo.CREATOR.createFromParcel(p);
+        assertEquals(Process.FIRST_PCC_UID, parceledInfo.pccUid);
+    }
+
+    @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
     @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
     public void testWriteToParcelWithAppLockFlags() throws NameNotFoundException {
