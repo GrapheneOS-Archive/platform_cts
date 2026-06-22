@@ -16,7 +16,6 @@
 
 package android.bluetooth.cts
 
-import android.bluetooth.le.ScanSettings
 import android.Manifest.permission.BLUETOOTH_CONNECT
 import android.Manifest.permission.BLUETOOTH_PRIVILEGED
 import android.Manifest.permission.BLUETOOTH_SCAN
@@ -24,6 +23,7 @@ import android.bluetooth.BluetoothLeBroadcastSink
 import android.bluetooth.BluetoothLeBroadcastSinkSettings
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
+import android.bluetooth.le.ScanSettings
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.TestUtil
 import android.bluetooth.test_utils.TestUtil.isBleSupported
@@ -233,9 +233,7 @@ class BluetoothLeBroadcastSinkTest {
 
         try {
             // Calling without BLUETOOTH_SCAN must fail
-            assertFailsWith<SecurityException> {
-                service.startSearchingForSources(emptyList())
-            }
+            assertFailsWith<SecurityException> { service.startSearchingForSources(emptyList()) }
         } finally {
             // Re-adopt permissions so teardown executes successfully
             TestUtil.adoptPermissionAsShellUid(
