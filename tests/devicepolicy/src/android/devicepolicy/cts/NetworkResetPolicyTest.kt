@@ -16,6 +16,7 @@
 
 package android.devicepolicy.cts
 
+import android.app.admin.DevicePolicyManager.POLICY_SCOPE_DEVICE
 import android.app.admin.flags.Flags
 import android.app.admin.policy.DeviceConnectivityManagement.NETWORK_RESET
 import android.app.admin.policy.DeviceConnectivityManagement.NETWORK_RESET_ALLOWED
@@ -55,10 +56,7 @@ class NetworkResetPolicyTest {
                 )
                 .isTrue()
         } finally {
-            deviceState
-                .dpc()
-                .devicePolicyManager()
-                .setPolicy_integer(NETWORK_RESET, scope, NETWORK_RESET_ALLOWED)
+            deviceState.dpc().devicePolicyManager().setPolicy_integer(NETWORK_RESET, scope, null)
         }
     }
 
@@ -66,9 +64,7 @@ class NetworkResetPolicyTest {
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = [NetworkResetPolicyScopeDevice::class])
     fun setNetworkReset_disallowed_setsRestriction_scopeDevice() {
-        setNetworkReset_disallowed_setsRestriction(
-            android.app.admin.DevicePolicyManager.POLICY_SCOPE_DEVICE
-        )
+        setNetworkReset_disallowed_setsRestriction(POLICY_SCOPE_DEVICE)
     }
 
     private fun setNetworkReset_allowed_clearsRestriction(scope: Int) {
@@ -90,10 +86,7 @@ class NetworkResetPolicyTest {
                 )
                 .isFalse()
         } finally {
-            deviceState
-                .dpc()
-                .devicePolicyManager()
-                .setPolicy_integer(NETWORK_RESET, scope, NETWORK_RESET_ALLOWED)
+            deviceState.dpc().devicePolicyManager().setPolicy_integer(NETWORK_RESET, scope, null)
         }
     }
 
@@ -101,9 +94,7 @@ class NetworkResetPolicyTest {
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = [NetworkResetPolicyScopeDevice::class])
     fun setNetworkReset_allowed_clearsRestriction_scopeDevice() {
-        setNetworkReset_allowed_clearsRestriction(
-            android.app.admin.DevicePolicyManager.POLICY_SCOPE_DEVICE
-        )
+        setNetworkReset_allowed_clearsRestriction(POLICY_SCOPE_DEVICE)
     }
 
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setPolicy"])
@@ -117,11 +108,7 @@ class NetworkResetPolicyTest {
             deviceState
                 .dpc()
                 .devicePolicyManager()
-                .setPolicy_integer(
-                    NETWORK_RESET,
-                    android.app.admin.DevicePolicyManager.POLICY_SCOPE_DEVICE,
-                    NETWORK_RESET_DISALLOWED,
-                )
+                .setPolicy_integer(NETWORK_RESET, POLICY_SCOPE_DEVICE, NETWORK_RESET_DISALLOWED)
         }
     }
 
