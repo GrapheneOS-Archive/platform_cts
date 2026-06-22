@@ -39,8 +39,6 @@ import static android.media.cts.MediaRouterTestConstants.ROUTE_NAME_VISIBILITY_R
 
 import android.media.MediaRoute2Info;
 
-import com.android.media.flags.Flags;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -87,14 +85,12 @@ public final class FakeMediaRoute2ProviderService1 extends BaseFakeRouteProvider
                                         ROUTE_NAME_OSW_PACKAGE_RESTRICTED_TO_BT_APP,
                                         Set.of(MEDIA_ROUTER_TEST_PACKAGE))));
 
-        if (Flags.enableRouteVisibilityControlApi()) {
-            routes.add(
-                    createRestrictedRouteAllowPrivileged(
-                            ROUTE_ID_RESTRICTED_ALLOW_PRIVILEGED,
-                            ROUTE_NAME_RESTRICTED_ALLOW_PRIVILEGED,
-                            Set.of(PROXY_MEDIA_ROUTER_SCANNING_TEST_APP_PACKAGE),
-                            true));
-        }
+        routes.add(
+                createRestrictedRouteAllowPrivileged(
+                        ROUTE_ID_RESTRICTED_ALLOW_PRIVILEGED,
+                        ROUTE_NAME_RESTRICTED_ALLOW_PRIVILEGED,
+                        Set.of(PROXY_MEDIA_ROUTER_SCANNING_TEST_APP_PACKAGE),
+                        true));
         return routes;
     }
 }
