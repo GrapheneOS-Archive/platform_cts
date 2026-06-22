@@ -28,6 +28,7 @@ import android.util.Size
 import android.virtualdevice.cts.computercontrol.ComputerControlRule.Companion.getWithMessage
 import androidx.annotation.GuardedBy
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.compatibility.common.util.PollingCheck
 import com.android.extensions.computercontrol.ComputerControlSession
 import com.android.extensions.computercontrol.ComputerControlUiSnapshot
 import com.android.extensions.computercontrol.view.MirrorView
@@ -389,6 +390,22 @@ class TestAppAgent(
         }
     }
 
+    fun assertScreenshotBlocked() {
+        PollingCheck.waitFor(
+            SCREENSHOT_BLOCKED_TIMEOUT_MS,
+            {
+                try {
+                    val image = getScreenshot()
+                    image?.close()
+                    false
+                } catch (e: ComputerControlSession.ScreenshotException) {
+                    e.errorCode == ComputerControlSession.ScreenshotException.ERROR_PROHIBITED
+                }
+            },
+            "Screenshot was not blocked"
+        )
+    }
+
     fun actAndWaitForStable(action: () -> Unit) {
         val future = CompletableFuture<Void>()
         Log.d("TestAppAgent", "Setting stability listener")
@@ -423,5 +440,6 @@ class TestAppAgent(
         val SESSION_STABILITY_TIMEOUT_SECONDS = 5L * HW_TIMEOUT_MULTIPLIER
         val INTERACTION_TIMEOUT_SECONDS = 2L * HW_TIMEOUT_MULTIPLIER
         val INVOKE_NONE_WAIT_TIME_MS = 100L * HW_TIMEOUT_MULTIPLIER
+        val SCREENSHOT_BLOCKED_TIMEOUT_MS = 2000L * HW_TIMEOUT_MULTIPLIER
     }
 }

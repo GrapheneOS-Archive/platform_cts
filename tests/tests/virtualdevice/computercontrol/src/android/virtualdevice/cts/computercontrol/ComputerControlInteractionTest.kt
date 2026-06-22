@@ -694,11 +694,7 @@ class ComputerControlInteractionTest {
     @Test
     fun screenshot_blocked_whenDisallowedActivityLaunchedInNewTask() {
         launchDisallowedActivityInNewTaskSession().use { testAppAgent ->
-            val exception = assertThrows(ScreenshotException::class.java) {
-                testAppAgent.getScreenshot()
-            }
-            assertThat(exception.errorCode)
-                .isEqualTo(ScreenshotException.ERROR_PROHIBITED)
+            testAppAgent.assertScreenshotBlocked()
         }
     }
 
