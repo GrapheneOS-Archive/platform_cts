@@ -33,12 +33,14 @@ import android.app.ondeviceintelligence.ProcessingCallback;
 import android.app.ondeviceintelligence.ProcessingSignal;
 import android.app.ondeviceintelligence.StreamingProcessingCallback;
 import android.app.ondeviceintelligence.TokenInfo;
+import android.app.ondeviceintelligence.contentprotection.ProtectionRequest;
+import android.app.ondeviceintelligence.contentprotection.ProtectionResponse;
 import android.app.ondeviceintelligence.embedding.EmbeddingRequest;
 import android.app.ondeviceintelligence.embedding.EmbeddingResponse;
 import android.app.ondeviceintelligence.embedding.EmbeddingVector;
+import android.app.ondeviceintelligence.imagedescription.ImageDescriptionCallback;
 import android.app.ondeviceintelligence.imagedescription.ImageDescriptionRequest;
 import android.app.ondeviceintelligence.imagedescription.ImageDescriptionResponse;
-import android.app.ondeviceintelligence.imagedescription.ImageDescriptionCallback;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.CancellationSignal;
@@ -64,12 +66,10 @@ import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 
 public class CtsIsolatedInferenceService extends OnDeviceSandboxedInferenceService {
     static final String TAG = "CtsIsolatedInferenceService";
@@ -467,6 +467,48 @@ public class CtsIsolatedInferenceService extends OnDeviceSandboxedInferenceServi
             @Nullable CancellationSignal cancellationSignal,
             @NonNull ImageDescriptionCallback callback) {
         callback.onResult(getSampleImageDescriptionResponse());
+    }
+
+    @Override
+    public void onScanContent(
+            int callerUid,
+            @NonNull Feature feature,
+            @NonNull ProtectionRequest request,
+            @Nullable CancellationSignal cancellationSignal,
+            @NonNull OutcomeReceiver<ProtectionResponse, OnDeviceIntelligenceException> callback) {
+        Log.i(TAG, "onScanContent called");
+
+        if (cancellationSignal != null) {
+            if (cancellationSignal.isCanceled()) {
+                callback.onError(
+                        new OnDeviceIntelligenceException(
+                                OnDeviceIntelligenceException.PROCESSING_ERROR_CANCELLED,
+                                "Cancelled"));
+                return;
+            }
+            cancellationSignal.setOnCancelListener(
+                    () -> {
+                        Log.i(TAG, "onScanContent: Received cancellation signal");
+                    });
+        }
+
+        Content content = request.getContent();
+        boolean isSensitive = false;
+
+        if (content != null && !content.getParts().isEmpty()) {
+            for (Part part : content.getParts()) {
+                if (part.getText() != null && part.getText().contains("sensitive")) {
+                    isSensitive = true;
+                    break;
+                }
+            }
+        }
+
+        int[] categories =
+                isSensitive ? new int[] {ProtectionResponse.CATEGORY_HEALTH} : new int[0];
+        ProtectionResponse response = new ProtectionResponse(isSensitive, categories);
+
+        callback.onResult(response);
     }
 
     private Future<String> getFileContentFromFdMap(@NonNull Feature feature) {

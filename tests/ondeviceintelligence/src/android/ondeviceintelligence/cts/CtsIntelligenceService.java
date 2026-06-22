@@ -16,21 +16,23 @@
 
 package android.ondeviceintelligence.cts;
 
+import static android.ondeviceintelligence.cts.OnDeviceIntelligenceManagerTest.ID_FILTER_KEY;
 import static android.ondeviceintelligence.cts.OnDeviceIntelligenceManagerTest.TEST_CONTENT;
 import static android.ondeviceintelligence.cts.OnDeviceIntelligenceManagerTest.TEST_FILE_NAME;
 import static android.ondeviceintelligence.cts.OnDeviceIntelligenceManagerTest.TEST_KEY;
-import static android.ondeviceintelligence.cts.OnDeviceIntelligenceManagerTest.ID_FILTER_KEY;
 
 import android.app.ondeviceintelligence.DownloadCallback;
 import android.app.ondeviceintelligence.Feature;
 import android.app.ondeviceintelligence.FeatureDetails;
 import android.app.ondeviceintelligence.OnDeviceIntelligenceException;
+import android.app.ondeviceintelligence.contentprotection.ContentProtectionModel;
+import android.app.ondeviceintelligence.contentprotection.ProtectionResponse;
 import android.app.ondeviceintelligence.embedding.EmbeddingModel;
 import android.app.ondeviceintelligence.imagedescription.ImageDescriptionModel;
 import android.content.Intent;
-import android.os.LocaleList;
-import android.os.CancellationSignal;
 import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.os.LocaleList;
 import android.os.Looper;
 import android.os.OutcomeReceiver;
 import android.os.ParcelFileDescriptor;
@@ -140,6 +142,15 @@ public class CtsIntelligenceService extends OnDeviceIntelligenceService {
                 "test-image-description-model",
                 /* maxTokenLimit= */ 1024,
                 LocaleList.getEmptyLocaleList());
+    }
+
+    /** Returns a sample ContentProtectionModel. */
+    public static ContentProtectionModel getSampleContentProtectionModel() {
+        return new ContentProtectionModel(
+                getSampleFeature(5),
+                "test-content-protection-model",
+                new int[] {ProtectionResponse.CATEGORY_HEALTH, ProtectionResponse.CATEGORY_FINANCE},
+                /* maxTokenLimit= */ 100000);
     }
 
     static final String TAG = "CtsIntelligenceService";
@@ -307,6 +318,15 @@ public class CtsIntelligenceService extends OnDeviceIntelligenceService {
         List<ImageDescriptionModel> list = new ArrayList<>();
         list.add(getSampleImageDescriptionModel());
         callback.onResult(list);
+    }
+
+    @Override
+    public void onFetchContentProtectionModel(
+            int callerUid,
+            @NonNull
+                    OutcomeReceiver<ContentProtectionModel, OnDeviceIntelligenceException>
+                            callback) {
+        callback.onResult(getSampleContentProtectionModel());
     }
 
     /**
