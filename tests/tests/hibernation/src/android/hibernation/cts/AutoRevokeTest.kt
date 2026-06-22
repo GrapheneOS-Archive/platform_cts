@@ -43,8 +43,10 @@ import androidx.test.filters.SdkSuppress
 import androidx.test.runner.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.UiObjectNotFoundException
+import androidx.test.uiautomator.Until
 import com.android.compatibility.common.util.ApiTest
 import com.android.compatibility.common.util.CddTest
 import com.android.compatibility.common.util.DeviceConfigStateChangerRule
@@ -122,6 +124,12 @@ class AutoRevokeTest {
 
         private const val READ_CALENDAR = "android.permission.READ_CALENDAR"
         private const val BLUETOOTH_CONNECT = "android.permission.BLUETOOTH_CONNECT"
+
+        private val UNINSTALL_WATCH_RES_PATTERN = Pattern.compile(".*id/.*(button1|positive_button)")
+        private val UNINSTALL_WATCH_DESC_PATTERN =
+            Pattern.compile("OK|Confirm", Pattern.CASE_INSENSITIVE)
+        private val UNINSTALL_PHONE_TEXT_PATTERN =
+            Pattern.compile("OK|Uninstall", Pattern.CASE_INSENSITIVE)
 
         @JvmStatic
         @BeforeClass
@@ -657,15 +665,20 @@ class AutoRevokeTest {
     }
 
     private fun clickUninstallOk() {
-        val uninstallSelector = if (hasFeatureWatch()) {
-                By.desc(Pattern.compile("OK|Confirm", Pattern.CASE_INSENSITIVE))
-            } else {
-                // Text may be different depending on package uninstall UI and device config
-                // "Uninstall" text is flagged by new use_pia_v2 flag in package manager
-                By.text(Pattern.compile("OK|Uninstall", Pattern.CASE_INSENSITIVE))
-            }
+        val uninstallButton = if (hasFeatureWatch()) {
+            // Attempt to find by Resource ID first using a short timeout without throwing
+            val resButton = UiDevice.getInstance(instrumentation)
+                .wait(Until.findObject(By.res(UNINSTALL_WATCH_RES_PATTERN)), 2000)
 
-        waitFindObject(uninstallSelector).click()
+            // Fallback to description if the resource ID is not found
+            resButton ?: waitFindObject(By.desc(UNINSTALL_WATCH_DESC_PATTERN))
+        } else {
+            // Text may be different depending on package uninstall UI and device config
+            // "Uninstall" text is flagged by new use_pia_v2 flag in package manager
+            waitFindObject(By.text(UNINSTALL_PHONE_TEXT_PATTERN))
+        }
+
+        uninstallButton.click()
     }
 
     private inline fun withDummyApp(
