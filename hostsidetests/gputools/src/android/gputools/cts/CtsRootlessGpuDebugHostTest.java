@@ -87,6 +87,7 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
     private static final String VK_LAYER_C = VK_LAYER_NAME_PREFIX + "C";
     private static final String VK_LAYER_D = VK_LAYER_NAME_PREFIX + "D";
     private static final String VK_LAYER_E = VK_LAYER_NAME_PREFIX + "E";
+    private static final String VK_LAYER_MISNAMED = VK_LAYER_NAME_PREFIX + "Misnamed";
     private static final String DEBUG_APP = "android.rootlessgpudebug.DEBUG.app";
     private static final String RELEASE_APP = "android.rootlessgpudebug.RELEASE.app";
     private static final String INJECT_APP = "android.rootlessgpudebug.INJECT.app";
@@ -598,6 +599,38 @@ public class CtsRootlessGpuDebugHostTest extends BaseHostJUnit4Test {
 
         // Ensure layerA is not initialized
         assertVkLayerInitialized(appStartTime, VK_LAYER_A, false);
+    }
+
+    /**
+     * Negative: This test ensures that a misnamed layer library won't be discovered
+     * by the loader.  Specific things tested include:
+     *
+     * - Ensure the loader will discover, load, and initialize a properly-named
+     *   implicit layer from a layer APK, but not even discover a misnamed implicit
+     *   layer from the same layer APK
+     */
+    @CddTest(requirements = "7.1.4.2/C-1-5")
+    @Test
+    public void testMisnamedLayerLibraryVulkan() throws Exception {
+
+        // Ensure the global layer enable settings is NOT enabled
+        applySetting("enable_gpu_debug_layers", "1");
+        applySetting("gpu_debug_app", DEBUG_APP);
+        applySetting("gpu_debug_layers", VK_LAYER_A + ":" + VK_LAYER_MISNAMED);
+
+        // Specify the external app that hosts layers
+        applySetting("gpu_debug_layer_app", LAYERS_APP);
+
+        // Kick off our DEBUG app
+        String appStartTime = getTime();
+        launchBackgroundService(DEBUG_APP, API_VULKAN);
+
+        // Ensure we discover layerA, but not the misnamed layer
+        assertVkLayerDiscovery(appStartTime, VK_LAYER_MISNAMED, false);
+        assertVkLayerDiscovery(appStartTime, VK_LAYER_A, true);
+
+        // Ensure layerA is initialized
+        assertVkLayerInitialized(appStartTime, VK_LAYER_A, true);
     }
 
     /**
