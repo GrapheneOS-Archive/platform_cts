@@ -167,6 +167,17 @@ public class YuvImageTest {
         }
     }
 
+    @Test
+    public void testVerySmallImage() {
+        int width = 16;
+        int height = 5;
+        byte[] yuv = new byte[width * height * 3 / 2]; // 120 bytes
+        YuvImage image = new YuvImage(yuv, ImageFormat.NV21, width, height, null);
+        java.io.ByteArrayOutputStream stream = new java.io.ByteArrayOutputStream();
+        // This might trigger a crash if we go far enough out of bounds
+        image.compressToJpeg(new Rect(0, 0, width, height), 80, stream);
+    }
+
     @Test(expected=IllegalArgumentException.class)
     public void testYuvImageNegativeWidth(){
         new YuvImage(new byte[100 * 100 * 2], FORMATS[0], -1, 100, null);
