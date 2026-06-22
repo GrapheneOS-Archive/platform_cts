@@ -384,4 +384,54 @@ public class ProcessTest {
         // We're not concerned with the answer, just that it works
         Process.is64Bit();
     }
+
+    @Test
+    @RequiresFlagsEnabled(android.os.Flags.FLAG_EXPOSE_SET_PROCESS_THREAD_GROUP)
+    public void testThreadGroupConstants() {
+        assertEquals(0, Process.THREAD_GROUP_BACKGROUND);
+        assertEquals(1, Process.THREAD_GROUP_FOREGROUND);
+        assertEquals(2, Process.THREAD_GROUP_SYSTEM);
+        assertEquals(-1, Process.THREAD_GROUP_DEFAULT);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.os.Flags.FLAG_EXPOSE_SET_PROCESS_THREAD_GROUP)
+    @DisabledOnRavenwood(reason = "Requires kernel support")
+    public void testSetProcessThreadGroup() {
+        int pid = Process.myPid();
+
+        // Call allowed groups to ensure they don't crash.
+        // Note: cgroup changes will fail silently (no exception thrown) because the test
+        // runs as a non-privileged app UID and libprocessgroup suppresses write errors
+        // for these aggregate profiles.
+        Process.setProcessThreadGroup(pid, Process.THREAD_GROUP_BACKGROUND);
+        Process.setProcessThreadGroup(pid, Process.THREAD_GROUP_SYSTEM);
+        Process.setProcessThreadGroup(pid, Process.THREAD_GROUP_DEFAULT);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.os.Flags.FLAG_EXPOSE_SET_PROCESS_THREAD_GROUP)
+    @DisabledOnRavenwood(reason = "Requires kernel support")
+    public void testSetProcessThreadGroup_exceptions() {
+        int pid = Process.myPid();
+
+        // THREAD_GROUP_FOREGROUND is not allowed (throws IllegalArgumentException).
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> Process.setProcessThreadGroup(pid, Process.THREAD_GROUP_FOREGROUND));
+
+        // Invalid group throws IllegalArgumentException.
+        assertThrows(
+                IllegalArgumentException.class, () -> Process.setProcessThreadGroup(pid, -100));
+
+        // Non-existent PID throws IllegalArgumentException.
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> Process.setProcessThreadGroup(1000000, Process.THREAD_GROUP_DEFAULT));
+
+        // Invalid PID throws IllegalArgumentException.
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> Process.setProcessThreadGroup(-1, Process.THREAD_GROUP_DEFAULT));
+    }
 }
