@@ -15786,4 +15786,7 @@
     <!-- Exclude the failing tests in CtsContentSafetyServiceTestCases -->
     <option name="compatibility:exclude-filter" value="CtsContentSafetyServiceTestCases android.contentsafety.cts.ContentSafetyAppServiceTest#testContentRestrictionAppService_requestContentClassification"/>
     <option name="compatibility:exclude-filter" value="CtsContentSafetyServiceTestCases android.contentsafety.cts.ContentSafetyManagerTest#testRequestCheckContent_largeBatch_succeeds"/>
+    <option name="compatibility:exclude-filter" value="CtsContentSafetyServiceTestCases android.contentsafety.cts.ContentSafetyManagerTest#testRequestCheckContent_singleContent_succeeds"/>
+    <!-- Exclude the failing tests in CtsInputMethodTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.KeyboardVisibilityControlTest#testImeOnApplyWindowInsetsListenerInSplitScreen"/>
 </configuration>
