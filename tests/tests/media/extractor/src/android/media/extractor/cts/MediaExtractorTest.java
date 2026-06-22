@@ -19,7 +19,6 @@ package android.media.extractor.cts;
 import static android.media.MediaFormat.MIMETYPE_AUDIO_IAMF;
 import static android.media.MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION;
 
-import static com.android.media.extractor.flags.Flags.FLAG_EXTRACTOR_MP4_ENABLE_APV;
 import static com.android.media.extractor.flags.Flags.FLAG_EXTRACTOR_MP4_ENABLE_IAMF;
 import static com.android.media.extractor.flags.Flags.FLAG_EXTRACTOR_MP4_ENABLE_VVC;
 
@@ -152,7 +151,6 @@ public class MediaExtractorTest {
         }
     }
 
-    @RequiresFlagsEnabled(FLAG_EXTRACTOR_MP4_ENABLE_APV)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
     @Test
     public void testApvMediaExtractor() throws Exception {

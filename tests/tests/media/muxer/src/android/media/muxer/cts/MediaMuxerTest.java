@@ -16,7 +16,6 @@
 
 package android.media.muxer.cts;
 
-import static com.android.media.extractor.flags.Flags.FLAG_EXTRACTOR_MP4_ENABLE_APV;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
@@ -174,7 +173,6 @@ public class MediaMuxerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_EXTRACTOR_MP4_ENABLE_APV})
     public void testAPVVideoOnlyOutputInMP4() throws Exception {
         assumeTrue(
                 "Device does not have APV decoder and is not a Google device or emulator",
