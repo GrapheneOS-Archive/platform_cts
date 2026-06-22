@@ -937,7 +937,21 @@ public class InstallationTestBase extends PackageInstallerCujTestBase {
     private static void clickUpdateAnywayButton(boolean checkInstallingDialog) throws Exception {
         assertTitleIsTestAppLabel();
 
-        clickAndWaitForNewWindow(findPackageInstallerObject(BUTTON_UPDATE_ANYWAY_LABEL));
+        UiObject2 updateAnyway = findPackageInstallerObject(BUTTON_UPDATE_ANYWAY_LABEL);
+        // Click the parent layout if available to preserve touch-target padding on
+        // compact emulators and ensure a larger touch area.
+        if (updateAnyway.getParent() != null) {
+            updateAnyway.getParent().click();
+        } else {
+            updateAnyway.click();
+        }
+
+        // Wait explicitly for the button to disappear instead of using clickAndWaitForNewWindow.
+        // The "Update anyway" action may just update the current layout. Waiting for a distinct
+        // window transition here would needlessly incur a 3.0-second TYPE_WINDOW_STATE_CHANGED timeout.
+        waitUntilObjectGone(
+                getPackageInstallerBySelector(
+                        By.text(Pattern.compile(BUTTON_UPDATE_ANYWAY_LABEL, Pattern.CASE_INSENSITIVE))));
 
         if (checkInstallingDialog) {
             waitForInstallingDialogGone();
