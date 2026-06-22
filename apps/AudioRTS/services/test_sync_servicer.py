@@ -25,6 +25,7 @@ import grpc
 # Message type aliases
 StartTestResponse = audio_rts_api_pb2.StartTestResponse
 EndTestResponse = audio_rts_api_pb2.EndTestResponse
+RegisterRtsTestsResponse = audio_rts_api_pb2.RegisterRtsTestsResponse
 RtsTestResult = audio_rts_api_pb2.RtsTestResult
 
 
@@ -34,7 +35,9 @@ class TestSyncServicer(audio_rts_api_pb2_grpc.TestSyncServiceServicer):
   def __init__(self):
     self._lock = threading.Lock()
     self._test_completion_event = threading.Event()
+    self._registration_event = threading.Event()
     self._test_result: audio_rts_api_pb2.RtsTestResult | None = None
+    self._registered_test_entries: list[audio_rts_api_pb2.RtsTestEntry] = []
     logging.info("TestSyncServicer initialized.")
 
   def StartTest(
@@ -63,6 +66,26 @@ class TestSyncServicer(audio_rts_api_pb2_grpc.TestSyncServiceServicer):
     self._test_completion_event.set()
     return EndTestResponse(acknowledged=True)
 
+  def RegisterRtsTests(
+      self,
+      request: audio_rts_api_pb2.RegisterRtsTestsRequest,
+      context: grpc.ServicerContext,
+  ) -> RegisterRtsTestsResponse:
+    logging.info(
+        "gRPC RegisterRtsTests received %d verification targets.",
+        len(request.rts_test_entries),
+    )
+    with self._lock:
+      self._registered_test_entries = list(request.rts_test_entries)
+    self._registration_event.set()
+    return RegisterRtsTestsResponse(acknowledged=True)
+
+  def reset_state(self) -> None:
+    """Resets the completion event and test result state for the next test."""
+    self._test_completion_event.clear()
+    with self._lock:
+      self._test_result = None
+
   def get_test_result(self) -> audio_rts_api_pb2.RtsTestResult | None:
     """Returns the last test result received from the DUT."""
     with self._lock:
@@ -71,3 +94,15 @@ class TestSyncServicer(audio_rts_api_pb2_grpc.TestSyncServiceServicer):
   def wait_for_test_completion(self, timeout: float) -> bool:
     """Waits for the test completion event from the DUT."""
     return self._test_completion_event.wait(timeout)
+
+  def wait_for_test_registration(
+      self, timeout: float = 15.0
+  ) -> list[audio_rts_api_pb2.RtsTestEntry]:
+    """Waits for and returns the registered test entries from the DUT."""
+    if not self._registration_event.wait(timeout):
+      raise TimeoutError(
+          "Timed out waiting for test registration from DUT"
+          f" (timeout={timeout}s)."
+      )
+    with self._lock:
+      return list(self._registered_test_entries)

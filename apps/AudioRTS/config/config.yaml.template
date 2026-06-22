@@ -7,10 +7,13 @@ TestBeds:
       AndroidDevice:
         - serial: "<REPLACE_WITH_ADB_DEVICES_SERIAL>"
 
-    UserParams:
+    TestParams:
       # 1. gRPC Port Configuration
       grpc_host_port: 50001
       device_grpc_port: 8080
 
       # 2. Timeout Scaling
       timeout_multiplier: 1.0
+
+      # 3. Hardware Rig Name (Must match a key in rig_capabilities_matrix.yaml)
+      rig_name: "audio_rig_v1"
