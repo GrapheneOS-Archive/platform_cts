@@ -472,7 +472,6 @@ public class MediaRouter2HostSideTest extends BaseMediaRouter2HostSideTest {
 
     @AppModeFull
     @RequiresDevice
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MEDIA_ROUTE_2_INFO_PROVIDER_PACKAGE_NAME)
     @Test
     public void testGetProviderPackageName_propagatesCorrectlyFromProvider() throws Exception {
         runDeviceTests(

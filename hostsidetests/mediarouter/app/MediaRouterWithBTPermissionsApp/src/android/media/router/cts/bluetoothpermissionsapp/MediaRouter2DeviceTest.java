@@ -521,7 +521,6 @@ public class MediaRouter2DeviceTest {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MEDIA_ROUTE_2_INFO_PROVIDER_PACKAGE_NAME)
     @Test
     public void getProviderPackageName_propagatesCorrectlyFromProvider() throws TimeoutException {
         launchScreenOnActivity();
