@@ -889,7 +889,7 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
         boolean originalWifiEnabled = mWifiManager.isWifiEnabled();
         boolean isD2dSupportedWhenInfraStaDisabled = false;
         boolean originalAllowedValue = false;
-        if (SdkLevel.isAtLeastV() && Flags.androidVWifiApi()) {
+        if (SdkLevel.isAtLeastV()) {
             isD2dSupportedWhenInfraStaDisabled = mWifiManager.isD2dSupportedWhenInfraStaDisabled();
             if (isD2dSupportedWhenInfraStaDisabled) {
                 CompletableFuture<Boolean> future = new CompletableFuture<>();
@@ -1133,7 +1133,6 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
      * IdentityChangedListener)} can be called successfully.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
     public void attachDiscoveryWithConfigRequest() throws Exception {
@@ -1631,7 +1630,7 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
     }
 
     private static boolean isVendorDataSupported() {
-        return SdkLevel.isAtLeastV() && Flags.androidVWifiApi();
+        return SdkLevel.isAtLeastV();
     }
 
     private static OuiKeyedData generateOuiKeyedData(int oui) {
@@ -2482,17 +2481,16 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
                 != 0) {
             highestSupportedCipherSuite = WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_256;
         }
-        if (Flags.awarePairing()) {
-            builder.setSupportedCipherSuites(highestSupportedCipherSuite);
-        }
+
+        builder.setSupportedCipherSuites(highestSupportedCipherSuite);
+
         AwarePairingConfig config = builder.build();
         assertTrue(config.isPairingCacheEnabled());
         assertTrue(config.isPairingSetupEnabled());
         assertTrue(config.isPairingVerificationEnabled());
         assertEquals(PAIRING_BOOTSTRAPPING_OPPORTUNISTIC, config.getBootstrappingMethods());
-        if (Flags.awarePairing()) {
-            assertEquals(config.getSupportedCipherSuites(), highestSupportedCipherSuite);
-        }
+
+        assertEquals(config.getSupportedCipherSuites(), highestSupportedCipherSuite);
 
         if (!ApiLevelUtil.isAfter(Build.VERSION_CODES.TIRAMISU)) {
             return;
@@ -2702,7 +2700,6 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
     public void awareWhenInfraStaDisabled() throws Exception {
         if (!TestUtils.shouldTestWifiAware(mContext)) {

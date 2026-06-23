@@ -641,6 +641,7 @@ def verify_zoom_data(test_data, size, plot_name_stem=None,
              f'RTOL: {rel_tol}, ATOL: {_OFFSET_ATOL}. ')
       if not math.isclose(initial_offset, offset_hypot_rel,
                           rel_tol=rel_tol, abs_tol=_OFFSET_ATOL):
+        offset_success = False
         e_msg += f'Offset check failed. {msg}'
       else:
         marginal_offset_tol = (

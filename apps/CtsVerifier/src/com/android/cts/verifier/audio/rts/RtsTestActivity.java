@@ -93,18 +93,21 @@ public class RtsTestActivity extends DialogTestListActivity {
 
     public static final String ACTION_START_RTS_TEST =
             "com.android.cts.verifier.action.START_RTS_TEST";
+    public static final String ACTION_LIST_TESTS = "com.android.cts.verifier.action.LIST_TESTS";
     public static final String ACTION_RTS_TEST_FINISHED =
             "com.android.cts.verifier.action.RTS_TEST_FINISHED";
     public static final String EXTRA_TEST_NAME = "test_name";
+    public static final String EXTRA_PORT = "port";
     public static final String EXTRA_AUDIO_API = "audio_api";
     public static final String EXTRA_TEST_RESULT = "test_result";
     public static final String EXTRA_TEST_MESSAGE = "test_message";
 
     public RtsTestActivity() {
-        super(R.layout.rts_main,
-              com.android.cts.verifier.audio.rts.R.string.rts_test,
-              com.android.cts.verifier.audio.rts.R.string.rts_test_info,
-              com.android.cts.verifier.audio.rts.R.string.rts_test_info);
+        super(
+                R.layout.rts_main,
+                com.android.cts.verifier.audio.rts.R.string.rts_test,
+                com.android.cts.verifier.audio.rts.R.string.rts_test_info,
+                com.android.cts.verifier.audio.rts.R.string.rts_test_info);
     }
 
     @Override
@@ -112,7 +115,6 @@ public class RtsTestActivity extends DialogTestListActivity {
         super.onCreate(savedInstanceState);
         handleIntent(getIntent());
 
-        // Programmatically apply the modular string to the inflated placeholder View
         TextView progressView = findViewById(R.id.rts_progress);
         if (progressView != null) {
             progressView.setText(com.android.cts.verifier.audio.rts.R.string.rts_test_progress);
@@ -126,15 +128,34 @@ public class RtsTestActivity extends DialogTestListActivity {
     }
 
     private void handleIntent(Intent intent) {
-        if (intent != null && ACTION_START_RTS_TEST.equals(intent.getAction())) {
-            String testName = intent.getStringExtra(EXTRA_TEST_NAME);
-            if (testName != null) {
-                startRtsTestService(testName, intent.getExtras());
+        if (intent != null) {
+            String action = intent.getAction();
+            if (ACTION_START_RTS_TEST.equals(action)) {
+                String testName = intent.getStringExtra(EXTRA_TEST_NAME);
+
+                if (testName != null) {
+                    startRtsTestService(testName, intent.getExtras());
+                } else {
+                    Log.w(TAG, "handleIntent: " + EXTRA_TEST_NAME + " is null");
+                }
+            } else if (ACTION_LIST_TESTS.equals(action)) {
+                Log.i(
+                        TAG,
+                        "Received discovery Intent ACTION_LIST_TESTS. Routing down to execution"
+                                + " service...");
+                Intent serviceIntent = new Intent(this, RtsExecutionService.class);
+                serviceIntent.setAction(ACTION_LIST_TESTS);
+                serviceIntent.putExtras(intent);
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(serviceIntent);
+                } else {
+                    startService(serviceIntent);
+                }
+                Toast.makeText(this, "Discovering test targets...", Toast.LENGTH_SHORT).show();
             } else {
-                Log.w(TAG, "handleIntent: " + EXTRA_TEST_NAME + " is null");
+                Log.d(TAG, "handleIntent: Ignored intent or wrong action: " + intent);
             }
-        } else {
-            Log.d(TAG, "handleIntent: Ignored intent or wrong action: " + intent);
         }
     }
 
@@ -159,8 +180,9 @@ public class RtsTestActivity extends DialogTestListActivity {
 
     @Override
     protected void setupTests(ArrayTestListAdapter adapter) {
-        String[] testNames = getResources().getStringArray(
-                com.android.cts.verifier.audio.rts.R.array.audio_rts_tests);
+        String[] testNames =
+                getResources()
+                        .getStringArray(com.android.cts.verifier.audio.rts.R.array.audio_rts_tests);
         for (String testName : testNames) {
             adapter.add(new RtsTestListItem(this, testName));
         }

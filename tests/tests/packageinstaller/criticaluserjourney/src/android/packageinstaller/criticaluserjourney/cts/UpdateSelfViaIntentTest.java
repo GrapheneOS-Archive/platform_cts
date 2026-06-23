@@ -43,9 +43,16 @@ public class UpdateSelfViaIntentTest extends InstallationTestBase {
 
         toggleToGrantRequestInstallPackagesPermission();
 
-        clickUpdateButtonForInstallerUpdateSelf();
+        waitForPackageReplaced(
+                INSTALLER_PACKAGE_NAME,
+                () -> {
+                    try {
+                        clickUpdateButtonForInstallerUpdateSelf();
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                });
 
-        assertInstallSuccessDialogAndLaunchInstallerApp(/* isAppUpdating= */ true);
         assertInstallerVersion2Installed();
     }
 
@@ -108,9 +115,16 @@ public class UpdateSelfViaIntentTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickUpdateButtonForInstallerUpdateSelf();
+        waitForPackageReplaced(
+                INSTALLER_PACKAGE_NAME,
+                () -> {
+                    try {
+                        clickUpdateButtonForInstallerUpdateSelf();
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                });
 
-        assertInstallSuccessDialogAndLaunchInstallerApp(/* isAppUpdating= */ true);
         assertInstallerVersion2Installed();
     }
 

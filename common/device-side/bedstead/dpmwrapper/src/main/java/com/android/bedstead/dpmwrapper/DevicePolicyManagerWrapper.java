@@ -116,6 +116,7 @@ final class DevicePolicyManagerWrapper
             doAnswer(answer).when(spy).setMinimumRequiredWifiSecurityLevel(anyInt());
             doAnswer(answer).when(spy).setWifiSsidPolicy(any());
             doAnswer(answer).when(spy).setUsbDataSignalingEnabled(anyBoolean());
+            doAnswer(answer).when(spy).setPolicy(any(), anyInt(), any());
 
             // Used by DevicePolicySafetyCheckerIntegrationTest
             doAnswer(answer).when(spy).createAndManageUser(any(), any(), any(), any(), anyInt());

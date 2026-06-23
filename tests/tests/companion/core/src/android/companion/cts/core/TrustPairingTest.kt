@@ -20,7 +20,7 @@ import android.Manifest.permission.MANAGE_COMPANION_DEVICES
 import android.Manifest.permission.USE_COMPANION_TRANSPORTS
 import android.annotation.CallSuper
 import android.companion.CompanionDeviceManager
-import android.companion.CompanionDeviceManager.MESSAGE_ONEWAY_TRUST_PAIRING
+import android.companion.CompanionDeviceManager.MESSAGE_REQUEST_TRUST_PAIRING
 import android.companion.Flags
 import android.companion.cts.common.CdmMessage
 import android.companion.cts.common.MAC_ADDRESS_A
@@ -94,7 +94,10 @@ class TrustPairingTest : CoreTestBase() {
             cdm.requestDeviceTrustPairing(associationId, null, intArrayOf(), context.mainExecutor, callback)
         }
 
-        assertEquals(0, callback.errorCode)
+        assertEquals(
+            CompanionDeviceManager.TRUST_PAIRING_TRANSPORT_NOT_ATTACHED,
+            callback.errorCode,
+        )
     }
 
     @Test
@@ -111,24 +114,28 @@ class TrustPairingTest : CoreTestBase() {
             cdm.requestDeviceTrustPairing(associationId, null, intArrayOf(CompanionDeviceManager.TRUST_TYPE_SCREEN_AUTOMATION), context.mainExecutor, callback)
         }
 
-        // 1. Verify initiator sends out MESSAGE_ONEWAY_TRUST_PAIRING with INIT flag (0x01)
-        val initMessage = output.getNextMessage(MESSAGE_ONEWAY_TRUST_PAIRING)
+        // 1. Verify initiator sends out MESSAGE_REQUEST_TRUST_PAIRING with INIT flag (0x01)
+        val initMessage = output.getNextMessage(MESSAGE_REQUEST_TRUST_PAIRING)
         assertNotNull(initMessage)
         assertEquals(0x01.toByte(), initMessage!!.payload[0])
 
+        // Simulate remote device replying with MESSAGE_RESPONSE_SUCCESS
+        input.feedMessage(initMessage!!.success())
+
         // 2. Verify callback.onTrustPairingPending was invoked
+        assertTrue(waitFor { callback.pendingIntentSender != null })
         assertNotNull(callback.pendingIntentSender)
 
         // 3. Simulate User Clicking "Allow" on the Initiator confirmation dialog
         confirmationUi.waitUntilPositiveButtonIsEnabledAndClick()
 
-        // 4. Verify initiator sends out MESSAGE_ONEWAY_TRUST_PAIRING with ACK flag (0x02)
-        val ackMessage = output.getNextMessage(MESSAGE_ONEWAY_TRUST_PAIRING)
+        // 4. Verify initiator sends out MESSAGE_REQUEST_TRUST_PAIRING with ACK flag (0x02)
+        val ackMessage = output.getNextMessage(MESSAGE_REQUEST_TRUST_PAIRING)
         assertNotNull(ackMessage)
         assertEquals(0x02.toByte(), ackMessage!!.payload[0])
 
         // 5. Simulate remote device sending its own ACK (0x02) back to initiator
-        val remoteAck = CdmMessage(MESSAGE_ONEWAY_TRUST_PAIRING, 1, byteArrayOf(0x02))
+        val remoteAck = CdmMessage(MESSAGE_REQUEST_TRUST_PAIRING, 1, byteArrayOf(0x02))
         input.feedMessage(remoteAck)
 
         // 6. Verify association becomes trusted and callback.onDeviceTrusted is fired
@@ -147,8 +154,8 @@ class TrustPairingTest : CoreTestBase() {
         val output = MessageDemuxer {}
         cdm.attachSystemDataTransport(associationId, input, output)
 
-        // 1. Simulate remote initiator sending MESSAGE_ONEWAY_TRUST_PAIRING with INIT flag (0x01)
-        val remoteInit = CdmMessage(MESSAGE_ONEWAY_TRUST_PAIRING, 1, byteArrayOf(0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0))
+        // 1. Simulate remote initiator sending MESSAGE_REQUEST_TRUST_PAIRING with INIT flag (0x01)
+        val remoteInit = CdmMessage(MESSAGE_REQUEST_TRUST_PAIRING, 1, byteArrayOf(0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0))
         input.feedMessage(remoteInit)
 
         // 2. Verify responder companion app receives onTrustPairingResponsePending
@@ -157,13 +164,13 @@ class TrustPairingTest : CoreTestBase() {
         // 3. Simulate User Clicking "Allow" on the Responder confirmation dialog
         confirmationUi.waitUntilPositiveButtonIsEnabledAndClick()
 
-        // 4. Verify responder sends out MESSAGE_ONEWAY_TRUST_PAIRING with ACK flag (0x02)
-        val ackMessage = output.getNextMessage(MESSAGE_ONEWAY_TRUST_PAIRING)
+        // 4. Verify responder sends out MESSAGE_REQUEST_TRUST_PAIRING with ACK flag (0x02)
+        val ackMessage = output.getNextMessage(MESSAGE_REQUEST_TRUST_PAIRING)
         assertNotNull(ackMessage)
         assertEquals(0x02.toByte(), ackMessage!!.payload[0])
 
         // 5. Simulate remote initiator sending its ACK (0x02) back to responder
-        val remoteAck = CdmMessage(MESSAGE_ONEWAY_TRUST_PAIRING, 2, byteArrayOf(0x02))
+        val remoteAck = CdmMessage(MESSAGE_REQUEST_TRUST_PAIRING, 2, byteArrayOf(0x02))
         input.feedMessage(remoteAck)
 
         // 6. Verify association becomes trusted and app receives onDeviceTrusted

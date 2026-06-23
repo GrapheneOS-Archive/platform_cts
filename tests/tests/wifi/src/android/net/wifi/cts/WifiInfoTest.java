@@ -39,7 +39,6 @@ import android.net.wifi.WifiManager.WifiLock;
 import android.os.Build;
 import android.os.PersistableBundle;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.telephony.SubscriptionManager;
@@ -51,7 +50,6 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.android.compatibility.common.util.ApiLevelUtil;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.ShellIdentityUtils;
-import com.android.wifi.flags.Flags;
 
 import org.junit.AfterClass;
 import org.junit.Before;
@@ -341,7 +339,6 @@ public class WifiInfoTest extends WifiJUnit4TestBase{
     /**
      * Test that vendor data can be properly set and retrieved.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
     @Test
@@ -364,7 +361,6 @@ public class WifiInfoTest extends WifiJUnit4TestBase{
     /**
      * Verify getPasspointUniqueId can be called.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @Test
     public void testGetPasspointUniqueId() {
         WifiInfo.Builder builder = new WifiInfo.Builder()

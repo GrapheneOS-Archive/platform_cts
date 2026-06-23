@@ -24,6 +24,7 @@ import static com.android.cts.verifier.managedprovisioning.Utils.createInteracti
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.admin.DevicePolicyManager;
+import android.app.admin.policy.AdvancedSecurityOverrides;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.DataSetObserver;
@@ -97,6 +98,7 @@ public class DeviceOwnerPositiveTestActivity extends PassFailButtons.TestListAct
     private static final String DISALLOW_ADD_WIFI_CONFIG_ID = "DISALLOW_ADD_WIFI_CONFIG";
     private static final String WIFI_SECURITY_LEVEL_RESTRICTION_ID =
             "WIFI_SECURITY_LEVEL_RESTRICTION";
+    private static final String DISALLOW_DEVELOPER_OPTIONS_ID = "DISALLOW_DEVELOPER_OPTIONS";
     private static final String ACTION_CONNECT_INPUT =
             "com.google.android.intent.action.CONNECT_INPUT";
 
@@ -283,6 +285,31 @@ public class DeviceOwnerPositiveTestActivity extends PassFailButtons.TestListAct
                                             .createSetDeviceOwnerUserRestrictionIntent(
                                                     UserManager.DISALLOW_ADD_WIFI_CONFIG, false))
                     }));
+
+            // DISALLOW_DEVELOPER_OPTIONS
+            int resetAdbRes = R.string.device_owner_developer_options_reset;
+            adapter.add(
+                    createInteractiveTestItem(
+                            this,
+                            DISALLOW_DEVELOPER_OPTIONS_ID,
+                            R.string.device_owner_disallow_developer_options,
+                            R.string.device_owner_disallow_developer_options_info,
+                            new ButtonInfo[] {
+                                new ButtonInfo(
+                                        R.string.device_owner_developer_options_disable,
+                                        CommandReceiverActivity.createSetPolicyIntent(
+                                                AdvancedSecurityOverrides.DEVELOPER_OPTIONS,
+                                                DevicePolicyManager.POLICY_SCOPE_DEVICE,
+                                                AdvancedSecurityOverrides
+                                                        .DEVELOPER_OPTIONS_DISALLOWED)),
+                                new ButtonInfo(
+                                        R.string.device_owner_settings_go,
+                                        new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)),
+                                new ButtonInfo(
+                                        resetAdbRes,
+                                        CommandReceiverActivity
+                                                .createResetDeveloperOptionsAndAdbIntent())
+                            }));
 
             // WIFI_SECURITY_LEVEL_RESTRICTION
             adapter.add(createInteractiveTestItem(this, WIFI_SECURITY_LEVEL_RESTRICTION_ID,

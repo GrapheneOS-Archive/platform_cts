@@ -16,6 +16,7 @@
 package com.android.bedstead.enterprise
 
 import android.app.admin.DevicePolicyManager.POLICY_SCOPE_DEVICE
+import android.app.admin.DevicePolicyManager.POLICY_SCOPE_LOGIN_SCREEN
 import android.app.admin.DevicePolicyManager.POLICY_SCOPE_PARENT_USER
 import android.app.admin.DevicePolicyManager.POLICY_SCOPE_USER
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest
@@ -194,10 +195,12 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
                 POLICY_SCOPE_USER -> policyUnderTest.scopeUser
                 POLICY_SCOPE_DEVICE -> policyUnderTest.scopeDevice
                 POLICY_SCOPE_PARENT_USER -> policyUnderTest.scopeParentUser
+                POLICY_SCOPE_LOGIN_SCREEN -> policyUnderTest.scopeLoginScreen
                 else ->
                     throw IllegalStateException(
-                        "Invalid scope $scope. " +
-                            "Must be one of POLICY_SCOPE_USER, POLICY_SCOPE_DEVICE, POLICY_SCOPE_PARENT_USER"
+                        "Invalid scope $scope. Must be one of POLICY_SCOPE_USER, " +
+                            "POLICY_SCOPE_DEVICE, POLICY_SCOPE_PARENT_USER, " +
+                            "POLICY_SCOPE_LOGIN_SCREEN"
                     )
             }
         return EnterprisePolicyWrapper.fromPolicyClass(policyClass.java)

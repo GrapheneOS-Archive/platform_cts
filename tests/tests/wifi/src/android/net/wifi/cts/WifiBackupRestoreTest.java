@@ -48,7 +48,6 @@ import android.os.HandlerThread;
 import android.os.Process;
 import android.os.UserManager;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.support.test.uiautomator.UiDevice;
@@ -63,7 +62,6 @@ import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.compatibility.common.util.ThrowingRunnable;
 import com.android.wifi.flags.FeatureFlags;
-import com.android.wifi.flags.Flags;
 
 import org.junit.AfterClass;
 import org.junit.Before;
@@ -733,7 +731,6 @@ public class WifiBackupRestoreTest extends WifiJUnit4TestBase {
      * Verify corrupted/invalid/unexpected backup data won't break data restoration.
      * Note: The normal data should alos be stored successfully.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
                  codeName = "VanillaIceCream")
     @Test

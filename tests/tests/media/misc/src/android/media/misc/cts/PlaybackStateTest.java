@@ -28,12 +28,14 @@ import android.util.Log;
 import java.util.ArrayList;
 
 import com.android.compatibility.common.util.ApiLevelUtil;
+import com.android.compatibility.common.util.FrameworkSpecificTest;
 import com.android.compatibility.common.util.MediaUtils;
 
 /**
  * Test {@link android.media.session.PlaybackState}.
  */
 @AppModeFull(reason = "TODO: evaluate and port to instant")
+@FrameworkSpecificTest
 public class PlaybackStateTest extends AndroidTestCase {
 
     private static final long TEST_POSITION = 20000L;

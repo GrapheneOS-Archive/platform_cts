@@ -32,7 +32,6 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.android.compatibility.common.util.PollingCheck
 import com.android.cts.input.UinputTouchScreen
 import com.android.cts.mockime.ImeEventStreamTestUtils.editorMatcher
 import com.android.cts.mockime.ImeEventStreamTestUtils.expectCommand
@@ -178,22 +177,6 @@ class ComputerControlMirrorViewTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     }
 
-    private fun assertScreenshotBlocked(agent: TestAppAgent) {
-        PollingCheck.waitFor(
-            SCREENSHOT_BLOCKED_TIMEOUT_MS,
-            {
-                try {
-                    val image = agent.getScreenshot()
-                    image?.close()
-                    false
-                } catch (e: ComputerControlSession.ScreenshotException) {
-                    e.errorCode == ComputerControlSession.ScreenshotException.ERROR_PROHIBITED
-                }
-            },
-            "Screenshot was not blocked"
-        )
-    }
-
     // --- Touch Forwarding Tests (Non-Interactive) ---
 
     @Test
@@ -224,6 +207,23 @@ class ComputerControlMirrorViewTest {
     }
 
     // --- Touch Forwarding Tests (Interactive) ---
+
+    @Test
+    fun interactiveMirrorView_doesNotForwardInput_whenAlphaIsZeroPointOne() {
+        launchSuspendedSession().use { agent ->
+            val mirrorView = addMirrorViewToHost(agent, interactive = true)
+            computerControlRule.scenario.onActivity { _ ->
+                mirrorView.alpha = 0.1f
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+            val width = mirrorView.width
+            val height = mirrorView.height
+            injectTouchToMirrorView(mirrorView, width / 2f, height / 2f)
+
+            testAppInteractions.assertNoAction<Action.Tap>()
+        }
+    }
 
     @Test
     fun interactiveMirrorView_forwardsInput_whenCallerBlocked() {
@@ -291,7 +291,7 @@ class ComputerControlMirrorViewTest {
             val height = mirrorView.height
             injectTouchToMirrorView(mirrorView, width / 2f, height / 2f)
 
-            assertScreenshotBlocked(agent)
+            agent.assertScreenshotBlocked()
         }
     }
 
@@ -307,7 +307,7 @@ class ComputerControlMirrorViewTest {
             val height = mirrorView.height
             injectTouchToMirrorView(mirrorView, width / 2f, height / 2f)
 
-            assertScreenshotBlocked(agent)
+            agent.assertScreenshotBlocked()
         }
     }
 
@@ -323,7 +323,7 @@ class ComputerControlMirrorViewTest {
             val height = mirrorView.height
             injectTouchToMirrorView(mirrorView, width / 2f, height / 2f)
 
-            assertScreenshotBlocked(agent)
+            agent.assertScreenshotBlocked()
         }
     }
 
@@ -429,7 +429,6 @@ class ComputerControlMirrorViewTest {
 
         private val HW_TIMEOUT_MULTIPLIER =
             SystemProperties.getInt("ro.hw_timeout_multiplier", 1)
-        private val SCREENSHOT_BLOCKED_TIMEOUT_MS = 5000L * HW_TIMEOUT_MULTIPLIER
         private val MOCK_IME_TIMEOUT_MS = 5000L * HW_TIMEOUT_MULTIPLIER
     }
 }

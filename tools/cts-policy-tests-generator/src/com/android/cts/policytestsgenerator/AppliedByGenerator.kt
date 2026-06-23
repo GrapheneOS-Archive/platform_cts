@@ -47,6 +47,14 @@ object AppliedByGenerator {
         return toAppliedByStrings(getAllowedDpcTypesWithRequiredCrossUserPermission(metadata))
     }
 
+    fun generateForLoginScreenScope(metadata: PolicyMetadata): List<String> {
+        if (!metadata.allowedScopesList.contains(PolicyScope.POLICY_SCOPE_LOGIN_SCREEN)) {
+            return listOf()
+        }
+
+        return toAppliedByStrings(getAllowedDpcTypesWithRequiredCrossUserPermission(metadata))
+    }
+
     // Returns the DPC types in `metadata.allowedDpcTypesList` that have the
     // `metadata.requiredCrossUserPermission` permission.
     private fun getAllowedDpcTypesWithRequiredCrossUserPermission(

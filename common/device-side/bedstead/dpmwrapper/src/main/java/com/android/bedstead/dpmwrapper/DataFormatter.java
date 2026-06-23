@@ -19,6 +19,7 @@ import static com.android.bedstead.dpmwrapper.Utils.EXTRA_ARG_PREFIX;
 import static com.android.bedstead.dpmwrapper.Utils.VERBOSE;
 
 import android.annotation.Nullable;
+import android.app.admin.PolicyIdentifier;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.CpuUsageInfo;
@@ -59,6 +60,7 @@ final class DataFormatter {
     private static final String TYPE_CPU_USAFE_INFO_ARRAY = "cpu_usage_info_array";
     private static final String TYPE_CERTIFICATE = "certificate";
     private static final String TYPE_PRIVATE_KEY = "private_key";
+    private static final String TYPE_POLICY_IDENTIFIER = "policy_identifier";
 
     // Used when a method is called passing a null argument - the proper method will have to be
     // infered using findMethod()
@@ -254,6 +256,19 @@ final class DataFormatter {
             return;
         }
 
+        if (value instanceof PolicyIdentifier) {
+            logMarshalling(
+                    "Adding PolicyIdentifier",
+                    index,
+                    extraTypeName,
+                    TYPE_POLICY_IDENTIFIER,
+                    extraValueName,
+                    value);
+            intent.putExtra(extraTypeName, TYPE_POLICY_IDENTIFIER);
+            intent.putExtra(extraValueName, ((PolicyIdentifier<?>) value).toString());
+            return;
+        }
+
         throw new IllegalArgumentException("Unsupported value type at index " + index + ": "
                 + (value == null ? "null" : value.getClass()));
     }
@@ -301,6 +316,12 @@ final class DataFormatter {
                     array.add(extras.getByteArray(extraName));
                 }
                 value = array;
+                break;
+            case TYPE_POLICY_IDENTIFIER:
+                String policyId = extras.getString(extraValueName);
+                value = new PolicyIdentifier<>(policyId);
+                logMarshalling(
+                        "Got PolicyIdentifier", index, extraTypeName, type, extraValueName, value);
                 break;
             case TYPE_ARRAY_LIST_STRING:
             case TYPE_ARRAY_LIST_PARCELABLE:
@@ -353,6 +374,9 @@ final class DataFormatter {
                     break;
                 case TYPE_CERTIFICATE:
                     parameterType = Certificate.class;
+                    break;
+                case TYPE_POLICY_IDENTIFIER:
+                    parameterType = PolicyIdentifier.class;
                     break;
                 default:
                     parameterType = value.getClass();

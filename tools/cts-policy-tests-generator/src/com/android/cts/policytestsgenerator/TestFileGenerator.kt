@@ -34,9 +34,11 @@ class TestFileGenerator(val metadata: PolicyMetadata) {
             userDpcs = AppliedByGenerator.generateForUserScope(metadata),
             deviceDpcs = AppliedByGenerator.generateForDeviceScope(metadata),
             parentUserDpcs = AppliedByGenerator.generateForParentUserScope(metadata),
+            loginScreenDpcs = AppliedByGenerator.generateForLoginScreenScope(metadata),
             userPermissions = PermissionsGenerator.generateForUserScope(metadata),
             parentUserPermissions = PermissionsGenerator.generateForParentUserScope(metadata),
             devicePermissions = PermissionsGenerator.generateForDeviceScope(metadata),
+            loginScreenPermissions = PermissionsGenerator.generateForLoginScreenScope(metadata),
             permission = metadata.requiredPermission,
             crossUserPermission = metadata.requiredCrossUserPermission,
             validValues = ValuesGenerator.generateValidValues(metadata),
@@ -53,9 +55,11 @@ private fun generateTestFile(
     userDpcs: List<String>,
     deviceDpcs: List<String>,
     parentUserDpcs: List<String>,
+    loginScreenDpcs: List<String>,
     userPermissions: List<String>,
     parentUserPermissions: List<String>,
     devicePermissions: List<String>,
+    loginScreenPermissions: List<String>,
     permission: String,
     crossUserPermission: String,
     validValues: List<String>,
@@ -74,6 +78,8 @@ private fun generateTestFile(
     val scopeUserSupported = (!userDpcs.isEmpty() || !userPermissions.isEmpty())
     val scopeDeviceSupported = (!deviceDpcs.isEmpty() || !devicePermissions.isEmpty())
     val scopeParentUserSupported = (!parentUserDpcs.isEmpty() || !parentUserPermissions.isEmpty())
+    val scopeLoginScreenSupported =
+        (!loginScreenDpcs.isEmpty() || !loginScreenPermissions.isEmpty())
 
     val scopeUserEnterprisePolicy =
         formatEnterprisePolicy(
@@ -102,6 +108,15 @@ private fun generateTestFile(
             "POLICY_SCOPE_PARENT_USER",
         )
 
+    val scopeLoginScreenEnterprisePolicy =
+        formatEnterprisePolicy(
+            loginScreenDpcs,
+            loginScreenPermissions,
+            "APPLIES_TO_LOGIN_SCREEN",
+            upperCasePolicyName,
+            "POLICY_SCOPE_LOGIN_SCREEN",
+        )
+
     // The generated file includes 'android.app.admin.flags.Flags', so strip it from the flags.
     val strippedFlags = flags.map { it.replaceFirst("android.app.admin.flags.", "") }
 
@@ -110,9 +125,11 @@ private fun generateTestFile(
             userDpcs,
             deviceDpcs,
             parentUserDpcs,
+            loginScreenDpcs,
             scopeUserSupported,
             scopeDeviceSupported,
             scopeParentUserSupported,
+            scopeLoginScreenSupported,
             // Other `...EnterprisePolicy.X` imports that we want to be correctly sorted.
             listOf("Permission"),
         )
@@ -157,6 +174,7 @@ private fun generateTestFile(
       ${if (scopeUserSupported) scopeUserEnterprisePolicy else ""}
       ${if (scopeDeviceSupported) scopeDeviceEnterprisePolicy else ""}
       ${if (scopeParentUserSupported) scopeParentUserEnterprisePolicy else ""}
+      ${if (scopeLoginScreenSupported) scopeLoginScreenEnterprisePolicy else ""}
 
       @RunWith(BedsteadJUnit4::class)
       @RequireFlagsEnabled(
@@ -166,6 +184,7 @@ private fun generateTestFile(
           ${if (scopeUserSupported) "scopeUser = ${camelCasePolicyName}PolicyScopeUser::class," else ""}
           ${if (scopeDeviceSupported) "scopeDevice = ${camelCasePolicyName}PolicyScopeDevice::class," else ""}
           ${if (scopeParentUserSupported) "scopeParentUser = ${camelCasePolicyName}PolicyScopeParentUser::class," else ""}
+          ${if (scopeLoginScreenSupported) "scopeLoginScreen = ${camelCasePolicyName}PolicyScopeLoginScreen::class," else ""}
       )
       @ApiTest(
           apis = ${formatArray(apisUnderTest.quoteAll().sorted(), indent="              ")}
@@ -225,12 +244,14 @@ private fun formatEnterprisePolicyImports(
     userDpcs: List<String>,
     deviceDpcs: List<String>,
     parentUserDpcs: List<String>,
+    loginScreenDpcs: List<String>,
     scopeUserSupported: Boolean,
     scopeDeviceSupported: Boolean,
     scopeParentUserSupported: Boolean,
+    scopeLoginScreenSupported: Boolean,
     otherImports: List<String>,
 ): List<String> {
-    val appliedByStatements = userDpcs + deviceDpcs + parentUserDpcs
+    val appliedByStatements = userDpcs + deviceDpcs + parentUserDpcs + loginScreenDpcs
 
     val appliesToStatements = mutableListOf<String>()
     if (scopeUserSupported) {
@@ -241,6 +262,9 @@ private fun formatEnterprisePolicyImports(
     }
     if (scopeParentUserSupported) {
         appliesToStatements.add("APPLIES_TO_PARENT")
+    }
+    if (scopeLoginScreenSupported) {
+        appliesToStatements.add("APPLIES_TO_LOGIN_SCREEN")
     }
 
     return (appliedByStatements + appliesToStatements + otherImports)

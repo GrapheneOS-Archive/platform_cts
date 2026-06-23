@@ -59,6 +59,14 @@ annotation class UsesEnterprisePolicies(
      * POLICY_SCOPE_PARENT_USER}.
      */
     val scopeParentUser: KClass<*> = UnsupportedScope::class,
+    /**
+     * The {@link EnterprisePolicy} used when the test annotations use scope {@code
+     * POLICY_SCOPE_LOGIN_SCREEN}.
+     *
+     * Not setting this value indicates the policy can not be set by any admin with scope {@code
+     * POLICY_SCOPE_LOGIN_SCREEN}.
+     */
+    val scopeLoginScreen: KClass<*> = UnsupportedScope::class,
 )
 
 @AutoAnnotation
@@ -66,10 +74,12 @@ fun usesEnterprisePolicies(
     scopeUser: Class<*>,
     scopeDevice: Class<*>,
     scopeParentUser: Class<*>,
+    scopeLoginScreen: Class<*>,
 ): UsesEnterprisePolicies {
     return AutoAnnotation_UsesEnterprisePoliciesKt_usesEnterprisePolicies(
         scopeUser,
         scopeDevice,
         scopeParentUser,
+        scopeLoginScreen,
     )
 }

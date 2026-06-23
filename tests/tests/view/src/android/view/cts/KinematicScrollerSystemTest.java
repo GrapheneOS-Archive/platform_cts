@@ -50,6 +50,7 @@ public class KinematicScrollerSystemTest {
     private static final float LAMINAR_DECELERATION = 1.8f;
     private static final float FINAL_APPROACH_DECELERATION = 50f;
     private static final float VELOCITY_DECELERATION_THRESHOLD = 600f;
+    private static final float SLOW_FLING_VELOCITY_THRESHOLD = 300f;
     private static final float VELOCITY_ACCUMULATION_THRESHOLD = 400f;
     private static final float MAXIMUM_ACCUMULATED_VELOCITY = 5000f;
     private static final long VELOCITY_ACCUMULATION_TIME_MILLIS = 50;
@@ -63,6 +64,7 @@ public class KinematicScrollerSystemTest {
                         LAMINAR_DECELERATION,
                         FINAL_APPROACH_DECELERATION,
                         VELOCITY_DECELERATION_THRESHOLD,
+                        SLOW_FLING_VELOCITY_THRESHOLD,
                         VELOCITY_ACCUMULATION_THRESHOLD,
                         MAXIMUM_ACCUMULATED_VELOCITY,
                         VELOCITY_ACCUMULATION_TIME_MILLIS);
@@ -275,6 +277,7 @@ public class KinematicScrollerSystemTest {
                         LAMINAR_DECELERATION,
                         FINAL_APPROACH_DECELERATION,
                         VELOCITY_DECELERATION_THRESHOLD,
+                        SLOW_FLING_VELOCITY_THRESHOLD,
                         VELOCITY_ACCUMULATION_THRESHOLD,
                         MAXIMUM_ACCUMULATED_VELOCITY,
                         VELOCITY_ACCUMULATION_TIME_MILLIS);
@@ -304,6 +307,7 @@ public class KinematicScrollerSystemTest {
                         LAMINAR_DECELERATION,
                         FINAL_APPROACH_DECELERATION,
                         VELOCITY_DECELERATION_THRESHOLD,
+                        SLOW_FLING_VELOCITY_THRESHOLD,
                         VELOCITY_ACCUMULATION_THRESHOLD,
                         MAXIMUM_ACCUMULATED_VELOCITY,
                         VELOCITY_ACCUMULATION_TIME_MILLIS);

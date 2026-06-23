@@ -58,6 +58,7 @@ import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest
 import com.android.bedstead.enterprise.annotations.RequireHasPolicyExemptApps
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnUnaffiliatedProfileOwnerAdditionalUser
 import com.android.bedstead.enterprise.dpc
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
@@ -223,6 +224,7 @@ class LockTaskTest {
     }
 
     @CannotSetPolicyTest(policy = [LockTaskFinance::class])
+    @IncludeRunOnUnaffiliatedProfileOwnerAdditionalUser
     fun setLockTaskPackages_policyIsNotAllowedToBeSet_throwsException() {
         assertThrows(
             SecurityException::class.java

@@ -101,6 +101,10 @@ public @interface EnterprisePolicy {
     int APPLIES_GLOBALLY = APPLIES_TO_OWN_USER | APPLIES_TO_OTHER_USERS
             | APPLIES_TO_CHILD_PROFILES | APPLIES_TO_PARENT;
 
+    /** A policy that applies to the login screen on the device. */
+    // TODO: b/522590330 - Implement the APPLIES_TO_LOGIN_SCREEN properly.
+    int APPLIES_TO_LOGIN_SCREEN = APPLIES_GLOBALLY;
+
 
     // Applied by
 

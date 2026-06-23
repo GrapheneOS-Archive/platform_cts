@@ -38,6 +38,7 @@ android_test {
         "permission-test-util-lib",
         "cts_app_test_shared_lib",
         "android.content.pm.flags-aconfig-java",
+        "android.permission.flags-aconfig-java",
         "android.multiuser.flags-aconfig-java",
         "am_flags_lib",
         "flag-junit",

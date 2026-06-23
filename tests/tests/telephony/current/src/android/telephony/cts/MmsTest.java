@@ -247,6 +247,24 @@ public class MmsTest {
             }
         }
 
+        public boolean waitForResult(long timeout) {
+            synchronized(mLock) {
+                final long startTime = SystemClock.elapsedRealtime();
+                long waitTime = timeout;
+                while (!mDone && waitTime > 0) {
+                    try {
+                        mLock.wait(waitTime);
+                    } catch (InterruptedException e) {
+                        // Ignore
+                    }
+                    waitTime = timeout - (SystemClock.elapsedRealtime() - startTime);
+                }
+                Log.i(TAG, "Wait for result: done=" + mDone);
+                return mDone;
+            }
+        }
+
+
         public boolean verifyNoCalls(long timeout) {
             synchronized (mLock) {
                 try {
@@ -1082,4 +1100,62 @@ public class MmsTest {
             mLatch = new CountDownLatch(1);
         }
     }
+
+    @Test
+    public void testSendMms_unauthorizedVoicemailUri_failsWithIoError() throws Exception {
+        if (!doesSupportMMS()) {
+            Log.i(TAG, "testSendMms_unauthorizedVoicemailUri_failsWithIoError skipped: MMS not supported");
+            return;
+        }
+        // Use a voicemail URI of another package (or a non-existent voicemail) that the CTS app
+        // does not have permission to read.
+        final Uri unauthorizedUri = Uri.parse("content://com.android.voicemail/voicemail/999999");
+
+        resetBroadcastReceivers();
+        mSentReceiver.setExpectedErrorResultCode(SmsManager.MMS_ERROR_IO_ERROR);
+
+        SmsManager.getDefault().sendMultimediaMessage(
+                mContext,
+                unauthorizedUri,
+                null /*locationUrl*/,
+                null /*configOverrides*/,
+                getMmsSentPendingIntent());
+
+        assertTrue("Timeout waiting for MMS sent", mSentReceiver.waitForSuccess(SENT_TIMEOUT));
+        assertEquals(SmsManager.MMS_ERROR_IO_ERROR, mSentReceiver.getResultCode());
+    }
+
+    @Test
+    public void testSendMms_authorizedUri_doesNotFailWithIoError() throws Exception {
+        if (!doesSupportMMS()) {
+            Log.i(TAG, "testSendMms_authorizedUri_doesNotFailWithIoError skipped: MMS not supported");
+            return;
+        }
+        String selfNumber = getValidSelfNumber();
+        final String fileName = "send." + Long.toUnsignedString(mRandom.nextLong()) + ".dat";
+        final File sendFile = new File(mContext.getCacheDir(), fileName);
+        final Uri authorizedUri = setupMmsPdu(sendFile, selfNumber, SUBJECT);
+        try {
+            resetBroadcastReceivers();
+
+            mContext.grantUriPermission("com.android.phone", authorizedUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+            SmsManager.getDefault().sendMultimediaMessage(
+                    mContext,
+                    authorizedUri,
+                    null /*locationUrl*/,
+                    null /*configOverrides*/,
+                    getMmsSentPendingIntent());
+
+            assertTrue("Timeout waiting for MMS result", mSentReceiver.waitForResult(SENT_TIMEOUT));
+            assertTrue("Should not fail with MMS_ERROR_IO_ERROR",
+                    mSentReceiver.getResultCode() != SmsManager.MMS_ERROR_IO_ERROR);
+        } finally {
+            mContext.revokeUriPermission("com.android.phone", authorizedUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if (sendFile.exists()) {
+                sendFile.delete();
+            }
+        }
+    }
 }
+

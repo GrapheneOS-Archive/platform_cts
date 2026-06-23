@@ -16,8 +16,9 @@
 
 package android.view.cts;
 
-import static com.android.compatibility.common.util.CtsMockitoUtils.within;
 import static android.view.flags.Flags.FLAG_ENABLE_DISPATCH_ON_SCROLL_CHANGED;
+
+import static com.android.compatibility.common.util.CtsMockitoUtils.within;
 
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -37,6 +38,9 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.view.View;
 import android.view.ViewTreeObserver;
+import android.view.WindowInsets;
+import android.view.WindowInsetsAnimation;
+import android.view.animation.LinearInterpolator;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -252,9 +256,7 @@ public class ViewTreeObserverTest {
         reset(listener);
         mViewTreeObserver.removeGlobalOnLayoutListener(listener);
         mViewTreeObserver.dispatchOnGlobalLayout();
-        // Since we've unregistered our listener, we expect it to not be called even after
-        // we've waited for a couple of seconds
-        SystemClock.sleep(TIMEOUT_MS);
+        // Since we've unregistered our listener, we expect it to not be called
         verifyNoMoreInteractions(listener);
     }
 
@@ -272,9 +274,7 @@ public class ViewTreeObserverTest {
         reset(listener);
         mViewTreeObserver.removeOnGlobalLayoutListener(listener);
         mViewTreeObserver.dispatchOnGlobalLayout();
-        // Since we've unregistered our listener, we expect it to not be called even after
-        // we've waited for a couple of seconds
-        SystemClock.sleep(TIMEOUT_MS);
+        // Since we've unregistered our listener, we expect it to not be called
         verifyNoMoreInteractions(listener);
     }
 
@@ -298,9 +298,7 @@ public class ViewTreeObserverTest {
         mViewTreeObserver.removeOnGlobalFocusChangeListener(listener);
         mActivityRule.runOnUiThread(view1::requestFocus);
         mInstrumentation.waitForIdleSync();
-        // Since we've unregistered our listener, we expect it to not be called even after
-        // we've waited for a couple of seconds
-        SystemClock.sleep(TIMEOUT_MS);
+        // Since we've unregistered our listener, we expect it to not be called
         verifyNoMoreInteractions(listener);
     }
 
@@ -321,9 +319,8 @@ public class ViewTreeObserverTest {
             mViewTreeObserver.removeOnPreDrawListener(listener);
             mViewTreeObserver.dispatchOnPreDraw();
         });
-        // Since we've unregistered our listener, we expect it to not be called even after
-        // we've waited for a couple of seconds
-        SystemClock.sleep(TIMEOUT_MS);
+        mInstrumentation.waitForIdleSync();
+        // Since we've unregistered our listener, we expect it to not be called
         verifyNoMoreInteractions(listener);
     }
 
@@ -347,10 +344,7 @@ public class ViewTreeObserverTest {
         mViewTreeObserver.removeOnTouchModeChangeListener(listener);
         mActivityRule.runOnUiThread(mButton::requestFocusFromTouch);
         mInstrumentation.waitForIdleSync();
-
-        // Since we've unregistered our listener we expect it to not be called even after
-        // we've waited for a couple of seconds
-        SystemClock.sleep(TIMEOUT_MS);
+        // Since we've unregistered our listener we expect it to not be called
         verifyNoMoreInteractions(listener);
     }
 
@@ -369,9 +363,7 @@ public class ViewTreeObserverTest {
         reset(listener);
         mViewTreeObserver.removeOnScrollChangedListener(listener);
         mViewTreeObserver.dispatchOnScrollChanged();
-        // Since we've unregistered our listener, we expect it to not be called even after
-        // we've waited for a couple of seconds
-        SystemClock.sleep(TIMEOUT_MS);
+        // Since we've unregistered our listener, we expect it to not be called
         verifyNoMoreInteractions(listener);
     }
 
@@ -396,6 +388,54 @@ public class ViewTreeObserverTest {
         mViewTreeObserver.removeOnScrollChangedListener(listener);
         mActivityRule.runOnUiThread(() -> scrollView.fullScroll(View.FOCUS_UP));
 
+        SystemClock.sleep(TIMEOUT_MS);
+        verifyNoMoreInteractions(listener);
+    }
+
+    @Test
+    @UiThreadTest
+    @RequiresFlagsEnabled(com.android.window.flags.Flags.FLAG_INSETS_ANIMATION_LIFECYCLE_LISTENER)
+    public void testAddWindowInsetsAnimationListener() throws Throwable {
+        mViewTreeObserver = mLinearLayout.getViewTreeObserver();
+
+        final ViewTreeObserver.WindowInsetsAnimationListener listener =
+                mock(ViewTreeObserver.WindowInsetsAnimationListener.class);
+        mActivityRule.runOnUiThread(() -> {
+            mViewTreeObserver.addWindowInsetsAnimationListener(listener);
+            try {
+                final WindowInsetsAnimation animation = new WindowInsetsAnimation(
+                        WindowInsets.Type.ime(), new LinearInterpolator(),
+                        1000 /* durationMillis */);
+                mViewTreeObserver.dispatchOnWindowInsetsAnimationPrepare(animation);
+                verify(listener, times(1)).onPrepare(animation);
+
+                mViewTreeObserver.dispatchOnWindowInsetsAnimationEnd(animation);
+                verify(listener, times(1)).onEnd(animation);
+            } finally {
+                mViewTreeObserver.removeWindowInsetsAnimationListener(listener);
+            }
+        });
+    }
+
+    @LargeTest
+    @Test
+    @RequiresFlagsEnabled(com.android.window.flags.Flags.FLAG_INSETS_ANIMATION_LIFECYCLE_LISTENER)
+    public void testRemoveWindowInsetsAnimationListener() throws Throwable {
+        mViewTreeObserver = mLinearLayout.getViewTreeObserver();
+
+        final ViewTreeObserver.WindowInsetsAnimationListener listener =
+                mock(ViewTreeObserver.WindowInsetsAnimationListener.class);
+        mActivityRule.runOnUiThread(() -> {
+            mViewTreeObserver.addWindowInsetsAnimationListener(listener);
+            final WindowInsetsAnimation animation = new WindowInsetsAnimation(
+                    WindowInsets.Type.ime(), new LinearInterpolator(), 1000 /* durationMillis */);
+            mViewTreeObserver.dispatchOnWindowInsetsAnimationPrepare(animation);
+            verify(listener, times(1)).onPrepare(animation);
+
+            reset(listener);
+            mViewTreeObserver.removeWindowInsetsAnimationListener(listener);
+            mViewTreeObserver.dispatchOnWindowInsetsAnimationPrepare(animation);
+        });
         SystemClock.sleep(TIMEOUT_MS);
         verifyNoMoreInteractions(listener);
     }
