@@ -49,6 +49,7 @@ class EnterprisePolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
 
                     scopeDevice = MyPolicyNamePolicyScopeDevice::class,
                     scopeParentUser = MyPolicyNamePolicyScopeParentUser::class,
+
                 )
                 """
                     .trimIndent()
@@ -76,6 +77,40 @@ class EnterprisePolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                 @UsesEnterprisePolicies(
                     scopeUser = MyPolicyNamePolicyScopeUser::class,
                     scopeDevice = MyPolicyNamePolicyScopeDevice::class,
+
+
+                )
+                """
+                    .trimIndent()
+            )
+    }
+
+    @Test
+    fun scopeLoginScreen_notAllowed_generatesEmptyEnterprisePolicy() {
+        val metadata =
+            policyMetadata(
+                "MY_POLICY_NAME",
+                allowedScopes =
+                    listOf(
+                        PolicyScope.POLICY_SCOPE_DEVICE,
+                        PolicyScope.POLICY_SCOPE_USER,
+                        PolicyScope.POLICY_SCOPE_PARENT_USER,
+                    ),
+                allowedDpcTypes = listOf(DpcType.DPC_TYPE_DEVICE_OWNER),
+                permission = "thePermission",
+                crossUserPermission = anyCrossUserPermission,
+            )
+
+        val output_file = TestFileGenerator(metadata).generate()
+
+        assertThat(output_file.getEnterprisePolicy(PolicyScope.POLICY_SCOPE_LOGIN_SCREEN)).isNull()
+        assertThat(output_file.getUsesEnterprisePolicies())
+            .isEqualTo(
+                """
+                @UsesEnterprisePolicies(
+                    scopeUser = MyPolicyNamePolicyScopeUser::class,
+                    scopeDevice = MyPolicyNamePolicyScopeDevice::class,
+                    scopeParentUser = MyPolicyNamePolicyScopeParentUser::class,
 
                 )
                 """
@@ -105,6 +140,7 @@ class EnterprisePolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                     scopeUser = MyPolicyNamePolicyScopeUser::class,
 
                     scopeParentUser = MyPolicyNamePolicyScopeParentUser::class,
+
                 )
                 """
                     .trimIndent()
@@ -323,6 +359,133 @@ class EnterprisePolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                         ],
                 )
                 public final class TestingParentUserScopePolicyScopeParentUser
+                """
+                    .trimIndent()
+            )
+    }
+
+    @Test
+    fun scopeLoginScreen_allowedDpcTypes_manageDevicePolicyAcrossUsersFull_generatesFilteredDpcList() {
+        val metadata =
+            policyMetadata(
+                "TESTING_LOGIN_SCREEN_SCOPE",
+                allowedScopes = listOf(PolicyScope.POLICY_SCOPE_LOGIN_SCREEN),
+                allowedDpcTypes = allDpcTypes,
+                permission = "theNormalPermission",
+                crossUserPermission = "android.permission.MANAGE_DEVICE_POLICY_ACROSS_USERS_FULL",
+            )
+
+        val output_file = TestFileGenerator(metadata).generate()
+
+        assertThat(output_file.getEnterprisePolicy(PolicyScope.POLICY_SCOPE_LOGIN_SCREEN))
+            .isEqualTo(
+                """
+                @EnterprisePolicy(
+                    dpc =
+                        [
+                            APPLIED_BY_DEVICE_OWNER or APPLIES_TO_LOGIN_SCREEN,
+                            APPLIED_BY_FINANCED_DEVICE_OWNER or APPLIES_TO_LOGIN_SCREEN,
+                        ],
+                    permissions =
+                        [
+                            Permission(
+                                appliedWith =
+                                    [
+                                        "theNormalPermission",
+                                        "android.permission.MANAGE_DEVICE_POLICY_ACROSS_USERS_FULL",
+                                    ],
+                                appliesTo = APPLIES_TO_LOGIN_SCREEN,
+                            ),
+                        ],
+                )
+                public final class TestingLoginScreenScopePolicyScopeLoginScreen
+                """
+                    .trimIndent()
+            )
+    }
+
+    @Test
+    fun scopeLoginScreen_allowedDpcTypes_manageDevicePolicyAcrossUsers_generatesFilteredDpcList() {
+        val metadata =
+            policyMetadata(
+                "TESTING_LOGIN_SCREEN_SCOPE",
+                allowedScopes = listOf(PolicyScope.POLICY_SCOPE_LOGIN_SCREEN),
+                allowedDpcTypes = allDpcTypes,
+                permission = "theNormalPermission",
+                crossUserPermission = "android.permission.MANAGE_DEVICE_POLICY_ACROSS_USERS",
+            )
+
+        val output_file = TestFileGenerator(metadata).generate()
+
+        assertThat(output_file.getEnterprisePolicy(PolicyScope.POLICY_SCOPE_LOGIN_SCREEN))
+            .isEqualTo(
+                """
+                @EnterprisePolicy(
+                    dpc =
+                        [
+                            APPLIED_BY_DEVICE_OWNER or APPLIES_TO_LOGIN_SCREEN,
+                            APPLIED_BY_FINANCED_DEVICE_OWNER or APPLIES_TO_LOGIN_SCREEN,
+                            APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE or APPLIES_TO_LOGIN_SCREEN,
+                        ],
+                    permissions =
+                        [
+                            Permission(
+                                appliedWith =
+                                    [
+                                        "theNormalPermission",
+                                        "android.permission.MANAGE_DEVICE_POLICY_ACROSS_USERS",
+                                    ],
+                                appliesTo = APPLIES_TO_LOGIN_SCREEN,
+                            ),
+                        ],
+                )
+                public final class TestingLoginScreenScopePolicyScopeLoginScreen
+                """
+                    .trimIndent()
+            )
+    }
+
+    @Test
+    fun scopeLoginScreen_allowedDpcTypes_manageDevicePolicyAcrossUsersSecurityCritical_generatesFilteredDpcList() {
+        val metadata =
+            policyMetadata(
+                "TESTING_LOGIN_SCREEN_SCOPE",
+                allowedScopes = listOf(PolicyScope.POLICY_SCOPE_LOGIN_SCREEN),
+                allowedDpcTypes = allDpcTypes,
+                permission = "theNormalPermission",
+                crossUserPermission =
+                    "android.permission.MANAGE_DEVICE_POLICY_ACROSS_USERS_SECURITY_CRITICAL",
+            )
+
+        val output_file = TestFileGenerator(metadata).generate()
+
+        assertThat(output_file.getEnterprisePolicy(PolicyScope.POLICY_SCOPE_LOGIN_SCREEN))
+            .isEqualTo(
+                """
+                @EnterprisePolicy(
+                    dpc =
+                        [
+                            APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER or APPLIES_TO_LOGIN_SCREEN,
+                            APPLIED_BY_DEVICE_OWNER or APPLIES_TO_LOGIN_SCREEN,
+                            APPLIED_BY_FINANCED_DEVICE_OWNER or APPLIES_TO_LOGIN_SCREEN,
+                            APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE or APPLIES_TO_LOGIN_SCREEN,
+                            APPLIED_BY_PROFILE_OWNER_ON_USER0 or APPLIES_TO_LOGIN_SCREEN,
+                            APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER or APPLIES_TO_LOGIN_SCREEN,
+                            APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE or APPLIES_TO_LOGIN_SCREEN,
+                        ],
+                    permissions =
+                        [
+                            Permission(
+                                appliedWith =
+                                    [
+                                        "theNormalPermission",
+                                        "android.permission.MANAGE_DEVICE_POLICY_ACROSS_USERS_SECURITY_CRITICAL",
+                                    ],
+                                appliesTo = APPLIES_TO_LOGIN_SCREEN,
+                            ),
+                        ],
+                )
+                public final class TestingLoginScreenScopePolicyScopeLoginScreen
                 """
                     .trimIndent()
             )

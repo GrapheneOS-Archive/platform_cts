@@ -46,4 +46,13 @@ object PermissionsGenerator {
             it.isNotEmpty()
         }
     }
+
+    fun generateForLoginScreenScope(metadata: PolicyMetadata): List<String> {
+        if (!metadata.allowedScopesList.contains(PolicyScope.POLICY_SCOPE_LOGIN_SCREEN)) {
+            return listOf()
+        }
+        return listOf(metadata.requiredPermission, metadata.requiredCrossUserPermission).filter {
+            it.isNotEmpty()
+        }
+    }
 }
