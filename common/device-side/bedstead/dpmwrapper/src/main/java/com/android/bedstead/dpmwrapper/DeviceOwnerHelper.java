@@ -29,6 +29,7 @@ import static com.android.bedstead.dpmwrapper.Utils.isHeadlessSystemUser;
 
 import android.annotation.Nullable;
 import android.app.admin.DeviceAdminReceiver;
+import android.app.admin.PolicyIdentifier;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
@@ -178,6 +179,14 @@ public final class DeviceOwnerHelper {
                 || methodName.equals("setEndUserSessionMessage"))) {
             return clazz.getDeclaredMethod(methodName,
                     new Class<?>[] { ComponentName.class, CharSequence.class });
+        }
+
+        // Methods that use a generic type T. Due to type erasure, provide Object for reflection.
+        if (methodName.equals("setPolicy")
+                && parameterTypes != null
+                && parameterTypes.length == 3) {
+            return clazz.getDeclaredMethod(
+                    methodName, new Class<?>[] {PolicyIdentifier.class, int.class, Object.class});
         }
 
         // Calls with null parameters (and hence the type cannot be inferred)
