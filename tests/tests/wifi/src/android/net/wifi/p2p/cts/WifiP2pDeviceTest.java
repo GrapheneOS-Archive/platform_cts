@@ -22,7 +22,6 @@ import android.net.wifi.cts.WifiJUnit4TestBase;
 import android.net.wifi.p2p.WifiP2pConnectionInfo;
 import android.net.wifi.p2p.WifiP2pDevice;
 import android.os.Build;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
@@ -30,7 +29,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 
 import com.android.compatibility.common.util.ApiTest;
-import com.android.wifi.flags.Flags;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -77,7 +75,6 @@ public class WifiP2pDeviceTest extends WifiJUnit4TestBase {
             "android.net.wifi.p2p.WifiP2pDevice#isPassphraseKeypadBootstrappingMethodSupported",
             "android.net.wifi.p2p.WifiP2pDevice#isPinCodeDisplayBootstrappingMethodSupported",
             "android.net.wifi.p2p.WifiP2pDevice#isPinCodeKeypadBootstrappingMethodSupported"})
-    @RequiresFlagsEnabled(Flags.FLAG_WIFI_DIRECT_R2)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
     @Test
     public void defaultBootstrappingMethodSupportCheck() {
@@ -98,7 +95,6 @@ public class WifiP2pDeviceTest extends WifiJUnit4TestBase {
                 "android.net.wifi.p2p.WifiP2pConnectionInfo#getRxNss"
             })
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(Flags.FLAG_WIFI_P2P_CONNECTION_INFO)
     @Test
     public void testGetWifiP2pConnectionInfo() {
         WifiP2pDevice dev = new WifiP2pDevice();

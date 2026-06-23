@@ -1603,7 +1603,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
 
     /** Verify setting the scan schedule. */
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
-    @RequiresFlagsEnabled(Flags.FLAG_WIFI_PNO_SCAN_SCHEDULE_API)
     @ApiTest(apis = {"android.net.wifi.WifiManager#setScreenOffScanSchedule"})
     @Test
     public void testSetScreenOffScanSchedule() {
@@ -2370,7 +2369,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     }
 
     /** Tests {@link WifiManager#startLocalOnlyHotspotWithConfiguration()}. */
-    @RequiresFlagsEnabled(Flags.FLAG_PUBLIC_BANDS_FOR_LOHS)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
     @Test
     public void testStartLocalOnlyHotspotWithConfiguration() throws Exception {
@@ -3044,20 +3042,20 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
                         testSoftApConfig.getMaxChannelBandwidth());
             }
             if (SdkLevel.isAtLeastV()) {
-                assertTrue(Objects.equals(
-                        currentConfig.getVendorData(), testSoftApConfig.getVendorData()));
+                assertTrue(
+                        Objects.equals(
+                                currentConfig.getVendorData(), testSoftApConfig.getVendorData()));
             }
 
-            if (Flags.apIsolate() && WifiBuildCompat.isAtLeastB()) {
-                assertEquals(currentConfig.isClientIsolationEnabled(),
+            if (WifiBuildCompat.isAtLeastB()) {
+                assertEquals(
+                        currentConfig.isClientIsolationEnabled(),
                         testSoftApConfig.isClientIsolationEnabled());
             }
 
-            if (Flags.bandOptimizationControl()) {
-                assertEquals(
-                        currentConfig.isBandOptimizationEnabled(),
-                        testSoftApConfig.isBandOptimizationEnabled());
-            }
+            assertEquals(
+                    currentConfig.isBandOptimizationEnabled(),
+                    testSoftApConfig.isBandOptimizationEnabled());
         }
     }
 
@@ -3420,13 +3418,12 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
                         new OuiKeyedData.Builder(0x00112233, new PersistableBundle()).build();
                 softApConfigBuilder.setVendorData(Arrays.asList(vendorDataElement));
             }
-            if (Flags.apIsolate() && WifiBuildCompat.isAtLeastB()) {
+            if (WifiBuildCompat.isAtLeastB()) {
                 softApConfigBuilder.setClientIsolationEnabled(true);
             }
 
-            if (Flags.bandOptimizationControl()) {
-                softApConfigBuilder.setBandOptimizationEnabled(false);
-            }
+            softApConfigBuilder.setBandOptimizationEnabled(false);
+
             // Test SoftApConfiguration set and get
             verifySetGetSoftApConfig(softApConfigBuilder.build());
 
@@ -3652,10 +3649,9 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
 
             if (callback.getOnSoftapInfoChangedCalledCount() > 1) {
                 assertTrue(callback.getCurrentSoftApInfo().getAutoShutdownTimeoutMillis() > 0);
-                if (Flags.mloSap()) {
-                    // Test AP configuration is WPA2, MldAddress should be NULL
-                    assertNull(callback.getCurrentSoftApInfo().getMldAddress());
-                }
+
+                // Test AP configuration is WPA2, MldAddress should be NULL
+                assertNull(callback.getCurrentSoftApInfo().getMldAddress());
             }
         } finally {
             // stop tethering which used to verify stopSoftAp
@@ -6756,9 +6752,7 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         return SdkLevel.isAtLeastV();
     }
 
-    /**
-     * Tests the builder and get methods for {@link QosPolicyParams}.
-     */
+    /** Tests the builder and get methods for {@link QosPolicyParams}. */
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     @Test
     public void testQosPolicyParamsBuilder() throws Exception {
@@ -7587,7 +7581,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
                 "android.net.wifi.WifiInfo#getMaxSupportedTxLinkSpeedMbps",
                 "android.net.wifi.WifiInfo#getMaxSupportedRxLinkSpeedMbps"
             })
-    @RequiresFlagsEnabled(Flags.FLAG_MLO_LINK_SPEED_API)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
     @Test
@@ -8066,8 +8059,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
             uiAutomation.dropShellPermissionIdentity();
         }
     }
-
-    @RequiresFlagsEnabled(Flags.FLAG_BSSID_BLOCKLIST_FOR_SUGGESTION)
     @Test
     public void testBlockingOption() {
         BlockingOption option = new BlockingOption
@@ -8126,7 +8117,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
      * Verify the invalid and valid usages of {@code WifiManager#queryPrivilegedConfiguredNetworks}.
      */
     @ApiTest(apis = {"android.net.wifi.WifiManager#queryPrivilegedConfiguredNetworks"})
-    @RequiresFlagsEnabled(Flags.FLAG_GET_CONFIG_EMPTY_REASON)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
     @Test
     public void testQueryPrivilegedConfiguredNetworks() throws Exception {
@@ -8192,8 +8182,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
             uiAutomation.dropShellPermissionIdentity();
         }
     }
-
-    @RequiresFlagsEnabled(Flags.FLAG_REFRESH_MAC_RANDOMIZATION_API)
     @Test
     public void testRefreshMacRandomization() throws Exception {
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
@@ -8219,7 +8207,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     }
 
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(Flags.FLAG_MULTI_USER_WIFI_ENHANCEMENT)
     @ApiTest(
             apis = {
                 "android.net.wifi.WifiManager#setOpenNetworkNotifierEnabled",
@@ -8289,7 +8276,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     }
 
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(Flags.FLAG_MULTI_USER_WIFI_ENHANCEMENT)
     @ApiTest(
             apis = {
                 "android.net.wifi.WifiConfiguration#getCreatorUserId",

@@ -256,7 +256,6 @@ public class WifiConfigurationTest extends WifiJUnit4TestBase {
     // TODO: b/394417020 - change SdkSuppress as minSdkVersion to 2026 Q2
     @Test
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(Flags.FLAG_MULTI_USER_WIFI_ENHANCEMENT)
     @ApiTest(
             apis = {
                 "android.net.wifi.WifiConfiguration#setAllowedToUpdateByOtherUsers",

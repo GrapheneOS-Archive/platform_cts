@@ -824,7 +824,6 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
                     & WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_256) != 0));
         }
         if (characteristics.getNumberOfSupportedDataPaths() > 1
-                && Flags.allowOverrideMaxNdpSession()
                 && ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU)) {
             int deviceNdpNum = characteristics.getNumberOfSupportedDataPaths();
             AwareParams params = new AwareParams();
@@ -1745,7 +1744,6 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
      * subscribe, destroy.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_AWARE_INGRESS_EGRESS_DISTANCE)
     @ApiTest(
             apis = {
                 "android.net.wifi.aware.SubscribeConfig.Builder#setEgressDistanceMm",
@@ -2107,7 +2105,6 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
 
     /** Validate success subscribe with supported periodic ranging. */
     @Test
-    @RequiresFlagsEnabled(com.android.wifi.flags.Flags.FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
     @ApiTest(apis = {"android.net.wifi.aware.Characteristics#getSupportedPeriodicRangingIntervals"})
     public void subscribeWithSupportedPeriodicRanging() {
         if (!TestUtils.shouldTestWifiAware(mContext)) {
@@ -2793,7 +2790,6 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
     @ApiTest(apis = {"android.net.wifi.aware.WifiAwareManager#getTxtRecordTlvBuffer",
             "android.net.wifi.aware.WifiAwareManager#getTxtRecordMap"})
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SEND_SERVICE_SPECIFIC_INFO_IN_BOOTSTRAPPING_REQUEST)
     public void testTxtRecordTlvBuffer() {
         Map<String, String> txtRecord = new HashMap<>();
         txtRecord.put("key1", "value1");

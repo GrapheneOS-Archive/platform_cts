@@ -78,7 +78,6 @@ import android.os.OutcomeReceiver;
 import android.os.PersistableBundle;
 import android.os.WorkSource;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
@@ -93,7 +92,6 @@ import com.android.compatibility.common.util.ApiLevelUtil;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.ShellIdentityUtils;
-import com.android.wifi.flags.Flags;
 
 import org.junit.After;
 import org.junit.AfterClass;
@@ -1749,7 +1747,6 @@ public class ConcurrencyTest extends WifiJUnit4TestBase {
     }
 
     @ApiTest(apis = {"android.net.wifi.p2p.WifiP2pManager#isPccModeSupported"})
-    @RequiresFlagsEnabled(Flags.FLAG_WIFI_DIRECT_R2)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
     @Test
     public void testIsPccModeSupported() throws Exception {
@@ -1757,7 +1754,6 @@ public class ConcurrencyTest extends WifiJUnit4TestBase {
     }
 
     @ApiTest(apis = {"android.net.wifi.p2p.WifiP2pManager#isWiFiDirectR2Supported"})
-    @RequiresFlagsEnabled(Flags.FLAG_WIFI_DIRECT_R2)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
     @Test
     public void testIsWiFiDirectR2Supported() throws Exception {
@@ -1765,7 +1761,6 @@ public class ConcurrencyTest extends WifiJUnit4TestBase {
     }
 
     @ApiTest(apis = {"android.net.wifi.p2p.WifiP2pGroup#getSecurityType"})
-    @RequiresFlagsEnabled(Flags.FLAG_WIFI_DIRECT_R2)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
     @Test
     public void testWifiP2pGroupGetSecurityType() {
@@ -1774,7 +1769,6 @@ public class ConcurrencyTest extends WifiJUnit4TestBase {
     }
 
     @ApiTest(apis = {"android.net.wifi.p2p.WifiP2pGroup#getGroupOwnerBssid"})
-    @RequiresFlagsEnabled(Flags.FLAG_WIFI_DIRECT_R2)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
     @Test
     public void testWifiP2pGroupGetGroupOwnerBssid() {
@@ -1791,7 +1785,6 @@ public class ConcurrencyTest extends WifiJUnit4TestBase {
                 "android.net.wifi.p2p.WifiP2pConnectionInfo#getRxNss"
             })
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(Flags.FLAG_WIFI_P2P_CONNECTION_INFO)
     @Test
     public void testGetWifiP2pGroupClientConnectionInfo() {
         WifiP2pGroup group = new WifiP2pGroup();
@@ -1808,7 +1801,6 @@ public class ConcurrencyTest extends WifiJUnit4TestBase {
             "android.net.wifi.p2p.WifiP2pManager#clearLocalServices",
             "android.net.wifi.p2p.WifiP2pManager#removeLocalService",
             "android.net.wifi.p2p.nsd.WifiP2pServiceInfo#getWifiP2pUsdBasedServiceConfig"})
-    @RequiresFlagsEnabled(Flags.FLAG_WIFI_DIRECT_R2)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
     @Test
     public void testUsdBasedLocalServiceAdvertisement() {
@@ -1817,10 +1809,6 @@ public class ConcurrencyTest extends WifiJUnit4TestBase {
             return;
         }
 
-        if (!Flags.wifiDirectR2()) {
-            Log.d(TAG, "Skipping the test as Wi-Fi Direct R2 feature is not enabled");
-            return;
-        }
 
         /* 1. Create a service information with USD based service configuration */
         WifiP2pUsdBasedServiceConfig expectedUsdConfig = new WifiP2pUsdBasedServiceConfig.Builder(
@@ -1889,7 +1877,6 @@ public class ConcurrencyTest extends WifiJUnit4TestBase {
                 "android.net.wifi.p2p.nsd.WifiP2pUsdBasedServiceResponse#getServiceProtocolType",
                 "android.net.wifi.p2p.nsd.WifiP2pUsdBasedServiceResponse#getServiceSpecificInfo"
             })
-    @RequiresFlagsEnabled(Flags.FLAG_WIFI_DIRECT_R2)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
     @Test
     public void testDiscoverUsdBasedServices() {
@@ -1898,10 +1885,6 @@ public class ConcurrencyTest extends WifiJUnit4TestBase {
             return;
         }
 
-        if (!Flags.wifiDirectR2()) {
-            Log.d(TAG, "Skipping the test as Wi-Fi Direct R2 feature is not enabled");
-            return;
-        }
 
         // This only store the listener to the WifiP2pManager internal variable, nothing to fail.
         sWifiP2pManager.setServiceResponseListener(
@@ -1997,7 +1980,6 @@ public class ConcurrencyTest extends WifiJUnit4TestBase {
                 "android.net.wifi.p2p.WifiP2pDirInfo#getNonce",
                 "android.net.wifi.p2p.WifiP2pDirInfo#getMacAddress"
             })
-    @RequiresFlagsEnabled(Flags.FLAG_WIFI_DIRECT_R2)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
     @Test
     public void testGetDirInfo() {
@@ -2006,10 +1988,6 @@ public class ConcurrencyTest extends WifiJUnit4TestBase {
             return;
         }
 
-        if (!Flags.wifiDirectR2()) {
-            Log.d(TAG, "Skipping the test as Wi-Fi Direct R2 feature is not enabled");
-            return;
-        }
 
         OutcomeReceiver<WifiP2pDirInfo, Exception> testDirInfoListener =
                 new OutcomeReceiver<>() {
@@ -2040,7 +2018,6 @@ public class ConcurrencyTest extends WifiJUnit4TestBase {
     }
 
     @ApiTest(apis = {"android.net.wifi.p2p.WifiP2pManager#validateP2pDirInfo"})
-    @RequiresFlagsEnabled(Flags.FLAG_WIFI_DIRECT_R2)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
     @Test
     public void testValidateDirInfo() {
@@ -2049,10 +2026,6 @@ public class ConcurrencyTest extends WifiJUnit4TestBase {
             return;
         }
 
-        if (!Flags.wifiDirectR2()) {
-            Log.d(TAG, "Skipping the test as Wi-Fi Direct R2 feature is not enabled");
-            return;
-        }
 
         OutcomeReceiver<Boolean, Exception> testDirInfoValidationListener =
                 new OutcomeReceiver<>() {
@@ -2091,8 +2064,6 @@ public class ConcurrencyTest extends WifiJUnit4TestBase {
                         + ".ExternalApproverRequestListener#onPasswordGenerated",
                 "android.net.wifi.p2p.WifiP2pManager#setConnectionRequestResult"
             })
-    @RequiresFlagsEnabled(
-            Flags.FLAG_EXTERNAL_APPROVER_SUPPORT_FOR_WFDR2_PASSWORD_BASED_BOOTSTRAPPING)
     @SdkSuppress(minSdkVersion = 37)
     @Test
     public void testP2pExternalApproverForWfdR2DisplayPassword() {
