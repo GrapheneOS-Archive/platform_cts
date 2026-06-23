@@ -39,6 +39,7 @@ android_test {
         "androidx.test.ext.junit",
         "androidx.test.uiautomator_uiautomator",
         "android.permission.flags-aconfig-java",
+        "android.app.privatecompute.flags-aconfig-java",
     ],
     srcs: [
         "src/**/*.java",
@@ -68,6 +69,7 @@ android_test {
         "androidx.test.ext.junit",
         "androidx.test.uiautomator_uiautomator",
         "android.permission.flags-aconfig-java",
+        "android.app.privatecompute.flags-aconfig-java",
         "bedstead",
     ],
 
@@ -83,9 +85,11 @@ android_test {
         "general-tests",
     ],
     srcs: [
-
         "src/android/view/textclassifier/cts/TextClassificationTest.java",
-
+        "src/android/view/textclassifier/cts/TextClassifierServiceCrashTest.java",
+        "src/android/view/textclassifier/cts/CtsTextClassifierService.java",
+        "src/android/view/textclassifier/cts/TextClassifierTestWatcher.java",
+        "src/android/view/textclassifier/cts/CtsCrashTextClassifierService.java",
     ],
     per_testcase_directory: true,
     resource_dirs: ["res"],

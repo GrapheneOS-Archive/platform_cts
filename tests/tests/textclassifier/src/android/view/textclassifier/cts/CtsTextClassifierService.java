@@ -34,8 +34,8 @@ import android.view.textclassifier.TextLanguage;
 import android.view.textclassifier.TextLinks;
 import android.view.textclassifier.TextSelection;
 
-import androidx.core.os.BuildCompat;
 import androidx.annotation.NonNull;
+import androidx.core.os.BuildCompat;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -44,10 +44,8 @@ import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Implementation of {@link TextClassifierService} used in the tests.
- */
-public final class CtsTextClassifierService extends TextClassifierService {
+/** Implementation of {@link TextClassifierService} used in the tests. */
+public class CtsTextClassifierService extends TextClassifierService {
 
     private static final String TAG = "CtsTextClassifierService";
     public static final String MY_PACKAGE = "android.view.textclassifier.cts";
@@ -121,7 +119,7 @@ public final class CtsTextClassifierService extends TextClassifierService {
         callback.onSuccess(createTextClassification());
     }
 
-    private TextClassification createTextClassification() {
+    TextClassification createTextClassification() {
         return new TextClassification.Builder()
                 .addAction(new RemoteAction(
                         ICON_RES,
