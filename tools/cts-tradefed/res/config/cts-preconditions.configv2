@@ -18,8 +18,8 @@
     <target_preparer class="DeviceInfoCollectorDecorator">
         <option name="apk" value="CtsDeviceInfo.apk"/>
         <option name="package_name" value="com.android.compatibility.common.deviceinfo"/>
-        <option name="src-dir" value="/sdcard/device-info-files/"/>
-        <option name="dest-dir" value="device-info-files/"/>
+        <option name="src_dir" value="/sdcard/device-info-files/"/>
+        <option name="dest_dir" value="device-info-files/"/>
     </target_preparer>
 
 </configuration>
