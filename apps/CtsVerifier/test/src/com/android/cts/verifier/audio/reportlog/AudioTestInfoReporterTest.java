@@ -177,8 +177,16 @@ public class AudioTestInfoReporterTest {
     public void testMarkAsFailedButNotMandated() {
         mReporter.markAsFailedButNotMandated("Soft fail audit trail");
         AudioTestInfo info = mReporter.getTestInfo();
-        assertEquals(TestStatus.TEST_STATUS_PASSED_ON_COMPLETION, info.getTestStatus());
+        assertEquals(TestStatus.TEST_STATUS_FAILED_NOT_YET_MANDATED, info.getTestStatus());
         assertEquals("Soft fail audit trail", info.getTestDetail());
+    }
+
+    @Test
+    public void testMarkAsMarginalPassed() {
+        mReporter.markAsMarginalPassed("Marginal pass detail");
+        AudioTestInfo info = mReporter.getTestInfo();
+        assertEquals(TestStatus.TEST_STATUS_MARGINAL_PASSED, info.getTestStatus());
+        assertEquals("Marginal pass detail", info.getTestDetail());
     }
 
     @Test
