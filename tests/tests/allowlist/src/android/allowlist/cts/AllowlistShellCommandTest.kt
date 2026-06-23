@@ -542,6 +542,25 @@ class AllowlistShellCommandTest {
         assertThat(allowedPackages).containsExactly(testPackage1)
     }
 
+    @Test
+    fun testAddPackages_rootEnabledAllowlist_throwsSecurityException() {
+        val output = runShellCommand(
+            "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_COMPUTER_CONTROL} " +
+                    testPackage1.toShellString()
+        )
+        assertThat(output).contains("SecurityException")
+        assertThat(output).contains("Root privileges are required")
+    }
+
+    @Test
+    fun testAddPackages_defaultDenyAllowlist_throwsSecurityException() {
+        val output = runShellCommand(
+            "cmd allowlist add-packages ${Integer.MAX_VALUE} ${testPackage1.toShellString()}"
+        )
+        assertThat(output).contains("SecurityException")
+        assertThat(output).contains("Root privileges are required")
+    }
+
     private fun queryAllowlistPackages(
         allowlistId: Int,
         request: AllowlistRequest,
