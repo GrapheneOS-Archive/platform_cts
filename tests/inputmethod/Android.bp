@@ -81,6 +81,7 @@ android_test {
         ":CtsMockInputMethodWithSubtypes",
         ":CtsInputMethodTestLauncher",
         ":TestIme",
+        ":CtsMockLargeResourceSpellChecker",
     ],
     per_testcase_directory: true,
 }
