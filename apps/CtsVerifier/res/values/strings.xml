@@ -7403,6 +7403,7 @@ You should be prompted to select credentials; choose the ones you just installed
         <!-- Interactive modules -->
         <item>CtsNotificationSizeVerifierHostTest</item>
         <item>CtsSysuiInteractiveTestCases</item>
+        <item>CtsAgentTaskInteractiveTestCases</item>
         <item>CtsUsbTypecTestCases</item>
         <item>CtsCarInteractiveTestCases</item>
         <item>CtsPermissionInteractiveTestCases</item>
