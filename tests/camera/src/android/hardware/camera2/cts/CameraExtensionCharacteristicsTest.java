@@ -35,6 +35,7 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings;
 import android.util.ArraySet;
+import android.util.FeatureFlagUtils;
 import android.util.Log;
 import android.util.Range;
 import android.util.Size;
@@ -84,6 +85,11 @@ public class CameraExtensionCharacteristicsTest {
                 CameraExtensionCharacteristics.EXTENSION_BOKEH,
                 CameraExtensionCharacteristics.EXTENSION_HDR,
                 CameraExtensionCharacteristics.EXTENSION_NIGHT));
+        // TODO: b/517988641 - verify that SELFIE_SEGMENTATION_PATH is available if extension is
+        // enabled.
+        if (Flags.extensionGreenScreen()) {
+            mExtensionList.add(CameraExtensionCharacteristics.EXTENSION_SELFIE_SEGMENTATION);
+        }
         try {
             mOriginalFallbackValue = Settings.Secure.getInt(
                     mContext.getContentResolver(), Settings.Secure.CAMERA_EXTENSIONS_FALLBACK);
