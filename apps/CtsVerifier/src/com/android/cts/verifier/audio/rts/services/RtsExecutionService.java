@@ -27,13 +27,19 @@ import android.util.Log;
 
 import androidx.annotation.Nullable;
 
+import com.android.cts.audiorts.proto.RtsTestEntry;
 import com.android.cts.audiorts.proto.RtsTestResult;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.rts.RtsTestActivity;
+import com.android.cts.verifier.audio.rts.base.RequiredHardware;
 import com.android.cts.verifier.audio.rts.base.RtsBaseTest;
+import com.android.cts.verifier.audio.rts.base.RtsHostConnection;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Foreground Service process acting as the isolated background execution scheduling engine for RTS
@@ -43,8 +49,11 @@ public class RtsExecutionService extends Service {
     private static final String TAG = "RtsExecutionService";
     private static final String CHANNEL_ID = "RtsExecutionServiceChannel";
     private static final int NOTIFICATION_ID = 1;
+    private static final int DEFAULT_BRIDGE_PORT = 8080;
 
     private Thread mTestThread;
+    private Thread mDiscoveryThread;
+    private final AtomicReference<RtsHostConnection> mActiveConnection = new AtomicReference<>();
 
     @Override
     public void onCreate() {
@@ -69,7 +78,20 @@ public class RtsExecutionService extends Service {
 
         startForeground(NOTIFICATION_ID, notification);
 
-        String testName = intent.getStringExtra(RtsTestActivity.EXTRA_TEST_NAME);
+        if (intent != null && RtsTestActivity.ACTION_LIST_TESTS.equals(intent.getAction())) {
+            int port = intent.getIntExtra(RtsTestActivity.EXTRA_PORT, DEFAULT_BRIDGE_PORT);
+            performTestDiscovery(startId, port);
+            return START_NOT_STICKY;
+        }
+
+        String testName =
+                (intent != null) ? intent.getStringExtra(RtsTestActivity.EXTRA_TEST_NAME) : null;
+
+        if (testName == null) {
+            Log.w(TAG, "onStartCommand received null testName or empty action.");
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
 
         if (mTestThread != null && mTestThread.isAlive()) {
             Log.w(
@@ -86,19 +108,7 @@ public class RtsExecutionService extends Service {
                                     TAG,
                                     "Test execution thread spawned for target unit: " + testName);
                             try {
-                                String className;
-                                if (testName.contains(".")) {
-                                    className = testName; // Direct FQCN string mapping support
-                                } else {
-                                    className =
-                                            "com.android.cts.verifier.audio.rts.tests."
-                                                    + testName; // Backward compatible fallback
-                                }
-                                Log.i(
-                                        TAG,
-                                        "Loading target test via string reflection FQCN path: "
-                                                + className);
-                                Class<?> testClass = Class.forName(className);
+                                Class<?> testClass = loadTestClass(testName);
                                 Constructor<?> constructor =
                                         testClass.getConstructor(Context.class);
 
@@ -163,6 +173,86 @@ public class RtsExecutionService extends Service {
         return START_NOT_STICKY;
     }
 
+    private void performTestDiscovery(int startId, int port) {
+        if (mDiscoveryThread != null && mDiscoveryThread.isAlive()) {
+            Log.w(
+                    TAG,
+                    "A previous discovery thread is still active. Interrupting to clear thread"
+                            + " collision.");
+            mDiscoveryThread.interrupt();
+        }
+
+        RtsHostConnection connectionToUnbind = mActiveConnection.getAndSet(null);
+        if (connectionToUnbind != null) {
+            connectionToUnbind.unbind();
+        }
+
+        Log.i(TAG, "Initiating dynamic test target discovery handshake...");
+        final RtsHostConnection[] connectionHolder = new RtsHostConnection[1];
+        RtsHostConnection connection =
+                new RtsHostConnection(
+                        this,
+                        new RtsHostConnection.Listener() {
+                            @Override
+                            public void onServiceConnected() {
+                                mDiscoveryThread =
+                                        new Thread(
+                                                () -> {
+                                                    executeDiscoveryPush(startId, connectionHolder[0]);
+                                                },
+                                                "RtsDiscoveryThread");
+                                mDiscoveryThread.start();
+                            }
+
+                            @Override
+                            public void onServiceDisconnected() {}
+                        });
+        connectionHolder[0] = connection;
+        mActiveConnection.set(connection);
+        if (!connection.bind("localhost", port)) {
+            Log.e(TAG, "Failed to bind to RtsHostBridgeService.");
+            mActiveConnection.set(null);
+            stopSelf(startId);
+        }
+    }
+
+    private void executeDiscoveryPush(int startId, RtsHostConnection connection) {
+        List<RtsTestEntry> entries = new ArrayList<>();
+        String[] testNames =
+                getResources()
+                        .getStringArray(com.android.cts.verifier.audio.rts.R.array.audio_rts_tests);
+
+        for (String testName : testNames) {
+            try {
+                Class<?> clazz = loadTestClass(testName);
+
+                RtsTestEntry.Builder entryBuilder =
+                        RtsTestEntry.newBuilder().setTestName(clazz.getName());
+
+                RequiredHardware hardwareAnnotation = clazz.getAnnotation(RequiredHardware.class);
+                if (hardwareAnnotation != null) {
+                    for (String hw : hardwareAnnotation.value()) {
+                        entryBuilder.addRequiredHardware(hw);
+                    }
+                }
+
+                entries.add(entryBuilder.build());
+                Log.i(TAG, "Discovered test target: " + clazz.getName());
+            } catch (ClassNotFoundException e) {
+                Log.w(TAG, "Target test class not found during reflection discovery: " + testName);
+            }
+        }
+
+        if (connection != null) {
+            boolean ack = connection.registerRtsTestTargets(entries);
+            Log.i(TAG, "gRPC RegisterRtsTests transmission status: acknowledged=" + ack);
+            if (mActiveConnection.compareAndSet(connection, null)) {
+                connection.unbind();
+            }
+        }
+        stopSelf(startId);
+    }
+
     @Override
     public void onDestroy() {
         if (mTestThread != null && mTestThread.isAlive()) {
@@ -172,6 +262,13 @@ public class RtsExecutionService extends Service {
                             + " interrupt.");
             mTestThread.interrupt();
         }
+        if (mDiscoveryThread != null && mDiscoveryThread.isAlive()) {
+            mDiscoveryThread.interrupt();
+        }
+        RtsHostConnection connectionToUnbind = mActiveConnection.getAndSet(null);
+        if (connectionToUnbind != null) {
+            connectionToUnbind.unbind();
+        }
         super.onDestroy();
     }
 
@@ -179,6 +276,18 @@ public class RtsExecutionService extends Service {
     @Override
     public IBinder onBind(Intent intent) {
         return null;
+    }
+
+    private Class<?> loadTestClass(String testName) throws ClassNotFoundException {
+        try {
+            Class<?> testClass = Class.forName(testName);
+            Log.i(TAG, "Loaded target test via direct string mapping: " + testName);
+            return testClass;
+        } catch (ClassNotFoundException e) {
+            String className = "com.android.cts.verifier.audio.rts.tests." + testName;
+            Log.i(TAG, "Direct FQCN failed, falling back to specific package path: " + className);
+            return Class.forName(className);
+        }
     }
 
     private void sendFailureBroadcast(String testName, String message, int startId) {

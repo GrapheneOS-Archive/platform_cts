@@ -24,10 +24,15 @@ import android.os.IBinder;
 import android.util.Log;
 
 import com.android.cts.audiorts.proto.EndTestRequest;
-import com.android.cts.audiorts.proto.StartTestRequest;
+import com.android.cts.audiorts.proto.RegisterRtsTestsRequest;
+import com.android.cts.audiorts.proto.RegisterRtsTestsResponse;
+import com.android.cts.audiorts.proto.RtsTestEntry;
 import com.android.cts.audiorts.proto.RtsTestResult;
+import com.android.cts.audiorts.proto.StartTestRequest;
 import com.android.cts.audiorts.proto.TestSyncServiceGrpc;
 import com.android.cts.verifier.audio.rts.services.RtsHostBridgeService;
+
+import java.util.List;
 
 /**
  * Android-style connection proxy class that orchestrates bindings to the remote bridge service,
@@ -55,7 +60,7 @@ public class RtsHostConnection {
         mListener = listener;
     }
 
-    public synchronized void bind(String host, int port) {
+    public synchronized boolean bind(String host, int port) {
         mTargetHost = host;
         mTargetPort = port;
 
@@ -63,21 +68,21 @@ public class RtsHostConnection {
             Log.d(
                     TAG,
                     "Already bound to RtsHostBridgeService. Triggering direct connection"
-                        + " re-initialization.");
+                            + " re-initialization.");
             if (mHostBridgeService != null) {
                 mHostBridgeService.initializeChannel(mTargetHost, mTargetPort);
             }
             if (mListener != null) {
                 mListener.onServiceConnected();
             }
-            return;
+            return true;
         }
 
         Log.d(
                 TAG,
                 "Binding active connection tether to RtsHostBridgeService: " + host + ":" + port);
         Intent intent = new Intent(mContext, RtsHostBridgeService.class);
-        mContext.bindService(intent, mConnection, Context.BIND_AUTO_CREATE);
+        return mContext.bindService(intent, mConnection, Context.BIND_AUTO_CREATE);
     }
 
     public synchronized void unbind() {
@@ -96,6 +101,17 @@ public class RtsHostConnection {
 
     public synchronized TestSyncServiceGrpc.TestSyncServiceBlockingStub getTestSyncStub() {
         return (mHostBridgeService != null) ? mHostBridgeService.getTestSyncStub() : null;
+    }
+
+    public boolean registerRtsTestTargets(List<RtsTestEntry> entries) {
+        TestSyncServiceGrpc.TestSyncServiceBlockingStub stub = getTestSyncStub();
+        if (stub != null && entries != null) {
+            RegisterRtsTestsRequest request =
+                    RegisterRtsTestsRequest.newBuilder().addAllRtsTestEntries(entries).build();
+            RegisterRtsTestsResponse response = stub.registerRtsTests(request);
+            return response != null && response.getAcknowledged();
+        }
+        return false;
     }
 
     public void reportTestResult(String testId, RtsTestResult result) {
@@ -122,7 +138,7 @@ public class RtsHostConnection {
                     Log.d(
                             TAG,
                             "onServiceConnected: Binder connection confirmed. Dynamic configuring"
-                                + " target channels...");
+                                    + " target channels...");
                     RtsHostBridgeService.LocalBinder binder =
                             (RtsHostBridgeService.LocalBinder) service;
                     mHostBridgeService = binder.getService();

@@ -106,7 +106,6 @@ android_library {
         "com_android_wm_shell_flags_lib",
         "its-service",
         "cts-verifier-usb-common",
-        "audio_rts_api_proto_java",
         "schema_test_metrics_all_test_metrics_java_proto",
         "gson",
     ],
@@ -165,6 +164,7 @@ android_library {
     resource_dirs: ["audio_rts/res"],
     static_libs: [
         "CtsVerifierLibT",
+        "audio_rts_api_proto_java",
     ],
 }
 
