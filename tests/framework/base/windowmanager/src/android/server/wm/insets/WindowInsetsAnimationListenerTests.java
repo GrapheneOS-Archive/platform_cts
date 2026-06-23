@@ -20,6 +20,7 @@ import static android.view.WindowInsets.Type.ime;
 import static android.view.WindowInsets.Type.systemBars;
 
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
@@ -96,6 +97,9 @@ public class WindowInsetsAnimationListenerTests extends WindowInsetsAnimationTes
     @Test
     @RequiresFlagsEnabled(com.android.window.flags.Flags.FLAG_INSETS_ANIMATION_LIFECYCLE_LISTENER)
     public void testWindowInsetsAnimationListener_offThreadAnimation() {
+        // On some form factors (like car), the IME is controlled by the RemoteInsetsControlTarget.
+        assumeFalse("Listener won't be invoked, as a the animation is not controlled by the app's "
+                + "InsetsController", isCar());
         // Start UnsyncedInsetsAnimationActivity (which has
         // PROPERTY_COMPAT_ALLOW_SYNCHRONIZED_INSETS_ANIMATION = false)
         // so that the animation runs on the background animation thread.
@@ -122,6 +126,11 @@ public class WindowInsetsAnimationListenerTests extends WindowInsetsAnimationTes
         com.android.window.flags.Flags.FLAG_SYNCED_INSETS_ANIMATION
     })
     public void testWindowInsetsAnimationListener_onThreadAnimation() {
+        // Not all form factors have system bars (watch, TV), or animations are controlled by the
+        // RemoteInsetsControlTarget.
+        assumeFalse("Listener won't be invoked, as a the animation is not controlled by the app's "
+                + "InsetsController", isCar());
+        assumeFalse("System bars are not available", isWatch() || isLeanBack());
         // Start standard TestActivity (which runs synced insets animation on the main thread)
         final TestActivity activity =
                 startActivity(
@@ -147,6 +156,11 @@ public class WindowInsetsAnimationListenerTests extends WindowInsetsAnimationTes
     @Test
     @RequiresFlagsEnabled(com.android.window.flags.Flags.FLAG_INSETS_ANIMATION_LIFECYCLE_LISTENER)
     public void testWindowInsetsAnimationListener_coexistenceWithCallback() {
+        // Not all form factors have system bars (watch, TV), or animations are controlled by the
+        // RemoteInsetsControlTarget.
+        assumeFalse("Listener won't be invoked, as a the animation is not controlled by the app's "
+                + "InsetsController", isCar());
+        assumeFalse("System bars are not available", isWatch() || isLeanBack());
         final TestActivity activity =
                 startActivity(
                         TestActivity.class,
