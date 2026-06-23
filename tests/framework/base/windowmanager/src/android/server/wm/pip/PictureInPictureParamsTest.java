@@ -28,7 +28,6 @@ import android.app.PendingIntent;
 import android.app.PictureInPictureParams;
 import android.app.RemoteAction;
 import android.content.Intent;
-import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.graphics.drawable.Icon;
 import android.os.Parcel;
@@ -37,6 +36,7 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.WindowManagerTestBase;
+import android.server.wm.cts.R;
 import android.util.Rational;
 
 import androidx.test.filters.SmallTest;
@@ -347,7 +347,7 @@ public class PictureInPictureParamsTest extends WindowManagerTestBase {
      */
     private RemoteAction createRemoteAction(int index) {
         return new RemoteAction(
-                Icon.createWithBitmap(Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888)),
+                Icon.createWithResource(mContext, R.drawable.faces),
                 "action " + index,
                 "contentDescription " + index,
                 PendingIntent.getBroadcast(
