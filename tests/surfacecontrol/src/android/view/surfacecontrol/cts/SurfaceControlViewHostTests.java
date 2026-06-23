@@ -535,6 +535,14 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
                                 timeout, windowTokenSupplier, 1 /*expectedOrder*/);
 
         assertTrue("Failed to wait for the embedded window to be composited", success);
+
+        success =
+                waitForWindowInfo(
+                        windowInfo -> windowInfo.isTouchable,
+                        timeout,
+                        windowTokenSupplier,
+                        mDisplayId);
+        assertTrue("Failed to wait for the embedded window to be touchable", success);
     }
 
     private Region getTouchableRegion(Supplier<IBinder> windowTokenSupplier)
@@ -1853,6 +1861,13 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
             mPopupWindow.dismiss();
         });
         mInstrumentation.waitForIdleSync();
+
+        String popupWindowName = "PopupWindow:" + Integer.toHexString(mPopupWindow.hashCode());
+        assertTrue(
+                "Popup window not invisible",
+                CtsWindowInfoUtils.waitForWindowInvisible(
+                        popupWindowName, Duration.ofSeconds(WAIT_TIMEOUT_S)));
+        waitForEmbeddedWindowComposited(true /*onTop*/, false /*remote*/);
 
         globalTapOnViewCenter(mSurfaceView);
         ((ClickableButton) mEmbeddedView).assertClicked();
