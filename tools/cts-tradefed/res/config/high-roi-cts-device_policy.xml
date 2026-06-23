@@ -846,5 +846,6 @@
     <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-secondary-user] android.devicepolicy.cts.LockTaskTest#getLockTaskPackages_policyIsNotAllowedToBeFetched_throwsException[IncludeRunOnProfileOwnerAdditionalUser]"/>
     <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-secondary-user] android.devicepolicy.cts.LockTaskTest#setLockTaskFeatures_policyIsNotAllowedToBeSet_throwsException[IncludeRunOnProfileOwnerAdditionalUser]"/>
     <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-secondary-user] android.devicepolicy.cts.LockTaskTest#setLockTaskPackages_policyIsNotAllowedToBeSet_throwsException[IncludeRunOnProfileOwnerAdditionalUser]"/>
+    <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-secondary-user] android.devicepolicy.cts.ScopedKeyManagementTest#removeKeyPair_nonExistentAlias_returnsFalse[IncludeRunOnAffiliatedProfileOwnerAdditionalUser][1]"/>
     <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-secondary-user] android.devicepolicy.cts.ScopedKeyManagementTest#removeKeyPair_userScope_deviceKeyInstalled_returnsFalse[IncludeRunOnAffiliatedProfileOwnerAdditionalUser]"/>
 </configuration>
