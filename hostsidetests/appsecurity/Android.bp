@@ -750,3 +750,193 @@ test_module_config_host {
     test_suites: ["general-tests"],
     include_annotations: ["android.platform.test.annotations.PlatinumTest"],
 }
+
+test_ownership {
+    name: "CtsPermissionsHostTestCasesOwnership",
+    test_module: "CtsPermissionsHostTestCases",
+    component_id: 137825,
+    class_owners: [
+        // Security Overrides (Component 36824)
+        {
+            class_pattern: "ListeningPortsTest",
+            component_id: 36824,
+        },
+        {
+            class_pattern: "HybridSignatureVerificationTest",
+            component_id: 36824,
+        },
+
+        // Storage Overrides (Component 46626)
+        {
+            class_pattern: "StorageHostTest",
+            component_id: 46626,
+        },
+        {
+            class_pattern: "AdoptableHostTest",
+            component_id: 46626,
+        },
+        {
+            class_pattern: "DirectBootHostTest",
+            component_id: 46626,
+        },
+        {
+            class_pattern: "ExternalStorageHostTest",
+            component_id: 46626,
+        },
+        {
+            class_pattern: "NoAppDataStorageHostTest",
+            component_id: 46626,
+        },
+
+        // OTA Overrides (Component 330599)
+        {
+            class_pattern: "ResumeOnRebootHostTest",
+            component_id: 330599,
+        },
+        {
+            class_pattern: "ApexSignatureVerificationTest",
+            component_id: 330599,
+        },
+
+        // Overlay Overrides (Component 568631)
+        {
+            class_pattern: "OverlayHostTest",
+            component_id: 568631,
+        },
+
+        // RRO Overrides (Component 568761)
+        {
+            class_pattern: "CorruptApkTests",
+            component_id: 568761,
+        },
+        // From: cts/hostsidetests/appsecurity/test-apps/rro/OWNERS
+        {
+            class_pattern: "OverlayableTest",
+            component_id: 568761,
+        },
+        {
+            class_pattern: "OverlayTargetService",
+            component_id: 568761,
+        },
+        {
+            class_pattern: "OverlayTargetTest",
+            component_id: 568761,
+        },
+        {
+            class_pattern: "OverlayTargetActivity",
+            component_id: 568761,
+        },
+        {
+            class_pattern: "InjectedOverlay",
+            component_id: 568761,
+        },
+        {
+            class_pattern: "Utils",
+            component_id: 568761,
+        },
+        {
+            class_pattern: "SimpleActivity",
+            component_id: 568761,
+        },
+
+        // Ephemeral App Helper Overrides (Component 533114)
+        // From: cts/hostsidetests/appsecurity/test-apps/EphemeralTestApp/OWNERS
+        {
+            class_pattern: "SomeService",
+            component_id: 533114,
+        },
+        {
+            class_pattern: "NormalProvider",
+            component_id: 533114,
+        },
+        {
+            class_pattern: "ExposedActivity",
+            component_id: 533114,
+        },
+        {
+            class_pattern: "NormalService",
+            component_id: 533114,
+        },
+        {
+            class_pattern: "EphemeralActivity",
+            component_id: 533114,
+        },
+        {
+            class_pattern: "WebViewTestActivity",
+            component_id: 533114,
+        },
+        {
+            class_pattern: "ExposedService",
+            component_id: 533114,
+        },
+        {
+            class_pattern: "EphemeralActivity2",
+            component_id: 533114,
+        },
+        {
+            class_pattern: "ImplicitActivity",
+            component_id: 533114,
+        },
+        {
+            class_pattern: "TestResult",
+            component_id: 533114,
+        },
+        {
+            class_pattern: "StartForResultActivity",
+            component_id: 533114,
+        },
+        {
+            class_pattern: "WebViewTest",
+            component_id: 533114,
+        },
+        {
+            class_pattern: "SearchSuggestionProvider",
+            component_id: 533114,
+        },
+        {
+            class_pattern: "UserActivity",
+            component_id: 533114,
+        },
+        {
+            class_pattern: "EphemeralActivity3",
+            component_id: 533114,
+        },
+        {
+            class_pattern: "ClientTest",
+            component_id: 533114,
+        },
+        {
+            class_pattern: "NormalWebActivity",
+            component_id: 533114,
+        },
+        {
+            class_pattern: "NormalActivity",
+            component_id: 533114,
+        },
+        {
+            class_pattern: "EphemeralProvider",
+            component_id: 533114,
+        },
+        {
+            class_pattern: "EphemeralService",
+            component_id: 533114,
+        },
+        {
+            class_pattern: "EphemeralResult",
+            component_id: 533114,
+        },
+        {
+            class_pattern: "ExposedProvider",
+            component_id: 533114,
+        },
+        // From: cts/hostsidetests/appsecurity/test-apps/MajorVersionApp/OWNERS
+        {
+            class_pattern: "VersionConstants",
+            component_id: 533114,
+        },
+        {
+            class_pattern: "VersionTest",
+            component_id: 533114,
+        },
+    ],
+}
