@@ -63,8 +63,6 @@ public class WifiP2pDeviceTest extends WifiJUnit4TestBase {
         WifiP2pDevice dev = new WifiP2pDevice();
         dev.getVendorElements();
     }
-
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
     @Test

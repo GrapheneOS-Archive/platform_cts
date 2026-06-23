@@ -184,8 +184,6 @@ public class WifiP2pConfigTest extends WifiJUnit4TestBase {
         assertEquals(config.deviceAddress, TEST_DEVICE_ADDRESS);
         assertTrue(config.isJoinExistingGroup());
     }
-
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
     @Test

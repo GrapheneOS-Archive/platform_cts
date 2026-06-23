@@ -28,14 +28,12 @@ import android.net.wifi.UriParserResults;
 import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiUriParser;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.text.TextUtils;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
-import com.android.wifi.flags.Flags;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -78,7 +76,6 @@ public class WifiUriParserTest extends WifiJUnit4TestBase {
     /**
      * Tests {@link WifiUriParser#parseUri(String)}.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @Test
     public void testUriParser() throws Exception {
         // Test zxing open network

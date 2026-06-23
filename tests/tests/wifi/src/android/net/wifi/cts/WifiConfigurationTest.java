@@ -200,7 +200,6 @@ public class WifiConfigurationTest extends WifiJUnit4TestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     public void testSetGetSendDhcpHostnameEnabled() throws Exception {
         WifiConfiguration configuration = new WifiConfiguration();
 
@@ -236,7 +235,6 @@ public class WifiConfigurationTest extends WifiJUnit4TestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ANDROID_V_WIFI_API)
     @ApiTest(
             apis = {
                 "android.net.wifi.WifiConfiguration#setVendorData",
