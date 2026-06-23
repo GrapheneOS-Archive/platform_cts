@@ -36,6 +36,7 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assume.assumeNotNull;
+import static org.junit.Assume.assumeTrue;
 
 import android.annotation.NonNull;
 import android.app.admin.DevicePolicyManager;
@@ -598,6 +599,8 @@ public class DevicePolicyManagementRoleHolderTest {
         String defaultDmrh =
                 DevicePolicyManagementRoleUtils.getDefaultRoleHolderPackageName(sContext);
         assumeNotNull(defaultDmrh);
+        assumeTrue("Default DMRH package must be installed",
+                TestApis.packages().find(defaultDmrh).installedOnUser());
         TestApp dpc = getDeviceAdminTestApp(/* isTestOnly */ false);
         ComponentName adminComponent = getDeviceAdminComponentName(dpc);
 
