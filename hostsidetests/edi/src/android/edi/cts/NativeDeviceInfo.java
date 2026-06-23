@@ -61,6 +61,19 @@ public class NativeDeviceInfo extends DeviceInfo {
         }
     }
 
+    private void collectProxyExec(ITestDevice device, HostInfoStore store) throws Exception {
+        CommandResult commandResult = device.executeShellV2Command(
+                "cat /sys/kernel/sched_proxy_exec/enable");
+
+        if (commandResult.getExitCode() == 0) {
+            store.addResult("proxy_exec_enabled", Integer.decode(commandResult.getStdout().trim()));
+        } else if (commandResult.getStderr().contains("No such file")) {
+            store.addResult("proxy_exec_enabled", -1);
+        } else if (commandResult.getStderr().contains("Permission denied")) {
+            store.addResult("proxy_exec_enabled", -2);
+        }
+    }
+
     @Override
     protected void collectDeviceInfo(HostInfoStore store) throws Exception {
         ITestDevice device = getDevice();
@@ -113,6 +126,7 @@ public class NativeDeviceInfo extends DeviceInfo {
         collectMemCG(device, store);
         collectMGLRU(device, store);
         collectSuspendMechanism(device, store);
+        collectProxyExec(device, store);
     }
 
     private void collectSuspendMechanism(ITestDevice device, HostInfoStore store) throws Exception {
