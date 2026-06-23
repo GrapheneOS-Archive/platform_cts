@@ -49,12 +49,14 @@ import android.telephony.SignalThresholdInfo;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyCallback;
 import android.telephony.TelephonyManager;
+import android.telephony.TelephonyRegistryManager;
 import android.telephony.ims.ImsManager;
 import android.telephony.ims.ImsMmTelManager;
 import android.telephony.mockmodem.MockModemManager;
 import android.telephony.satellite.EnableRequestAttributes;
 import android.telephony.satellite.EnableResponse;
 import android.telephony.satellite.PlmnSatelliteConfig;
+import android.telephony.satellite.SatelliteEntitlementStatus;
 import android.telephony.satellite.SatelliteManager;
 
 import androidx.annotation.RequiresPermission;
@@ -68,11 +70,13 @@ import com.android.bedstead.nene.notifications.NotificationListener;
 import com.android.bedstead.nene.notifications.NotificationListenerQuery;
 import com.android.bedstead.nene.utils.Poll;
 import com.android.compatibility.common.util.PollingCheck;
+import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.internal.telephony.flags.Flags;
 import com.android.internal.telephony.nano.PersistAtomsProto;
 import com.android.internal.telephony.nano.PersistAtomsProto.IncomingSms;
 import com.android.internal.telephony.nano.PersistAtomsProto.OutgoingSms;
 import com.android.internal.telephony.satellite.SatelliteServiceUtils;
+import com.android.libraries.entitlement.utils.Ts43Constants;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
@@ -85,12 +89,15 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
@@ -104,6 +111,8 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     private static final String SMS_SEND_ACTION = "CTS_SMS_SEND_ACTION";
     private static final String TEST_DEST_ADDR = "1234567890";
     private static final String SATELLITE_PLMN = "46692";
+
+    private TelephonyRegistryManager mTelephonyRegistryManager;
 
     /**
      * Setup before all tests.
@@ -390,6 +399,144 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
         logd(TAG, "testNotifyEntitlementStatusChanged_NoPermission_ThrowsSecurityException");
         if (!shouldTestSatelliteWithMockService()) return;
         testNotifyEntitlementStatusChanged_NoPermission_ThrowsSecurityException(SLOT_ID_0);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL_26Q4)
+    public void testOnSatelliteEntitlementStatusUpdated() throws Exception {
+        logd(TAG, "testOnSatelliteEntitlementStatusUpdated");
+        if (!shouldTestSatelliteWithMockService()) return;
+
+        // [Setup] Override entitlement query conditions and set max allowed data mode
+        assumeTrue(
+                "Failed to override entitlement query conditions",
+                sMockSatelliteServiceManager.overrideSatelliteEntilementQueryConditions(
+                        true, false));
+        sMockSatelliteServiceManager.setMaxAllowedDataModeForCtsTest(
+                SatelliteManager.SATELLITE_DATA_SUPPORT_UNCONSTRAINED);
+
+        SatelliteEntitlementStatusListener callback = new SatelliteEntitlementStatusListener();
+        final int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
+
+        try {
+            logd(TAG, "testOnSatelliteEntitlementStatusUpdated: Setup state to Disabled first");
+            grantSatellitePermission();
+            requestAttachEnabledForCarrier(subId, true);
+
+            // Prepare 'Disabled' state
+            prepareValidDisabledEntitlementStatus();
+            enableSatelliteEntitlementSupport(subId);
+
+            // Wait for internal state to settle
+            waitForAccessRestrictionReason(
+                    subId, SatelliteManager.SATELLITE_COMMUNICATION_RESTRICTION_REASON_ENTITLEMENT);
+            waitForSatelliteDisabledForCarrier(SLOT_ID_0);
+            waitForCarrierPlmnListConfigured(SLOT_ID_0, new ArrayList<>());
+
+            // Now register for our new callback
+            adoptShellIdentity();
+            sTelephonyManager.registerTelephonyCallback(getContext().getMainExecutor(), callback);
+
+            // Case 1: Transition to Enabled
+            logd(TAG, "testOnSatelliteEntitlementStatusUpdated: test entitlement enabled");
+            callback.clear();
+            // Prepare mock for Enabled (Unconstrained)
+            final EntilementStatusResponseGenerator generator =
+                    prepareValidEnabledEntitlementStatus(false);
+            final List<String> allowedPlmnList = generator.getAllowedPlmns();
+
+            // Trigger refresh via framework API
+            triggerEntitlementStatusChanged(subId);
+
+            // 1. Verify standard internal updates
+            waitForCarrierPlmnListConfigured(SLOT_ID_0, allowedPlmnList);
+            waitForCarrierPlmnListAvailableInTelephony(subId, allowedPlmnList);
+
+            // 2. Verify our new detailed callback
+            assertTrue("Timed out waiting for Enabled callback", callback.waitForUpdate());
+            SatelliteEntitlementStatus status = callback.getStatus();
+            assertNotNull("Status should not be null", status);
+            assertTrue("Expected entitlement Enabled", status.isEnabled());
+            assertEquals(
+                    "Expected Data Mode Unconstrained",
+                    SatelliteManager.SATELLITE_DATA_SUPPORT_UNCONSTRAINED,
+                    status.getDataMode());
+            assertEquals(
+                    "Expected Voice Status Unconstrained",
+                    SatelliteManager.SATELLITE_VOICE_SUPPORT_UNCONSTRAINED,
+                    status.getVoiceStatus());
+
+            // Case 2: Transition back to Disabled
+            logd(TAG, "testOnSatelliteEntitlementStatusUpdated: test entitlement disabled");
+            callback.clear();
+            prepareValidDisabledEntitlementStatus();
+            triggerEntitlementStatusChanged(subId);
+
+            // 1. Verify standard internal updates
+            waitForCarrierPlmnListConfigured(SLOT_ID_0, new ArrayList<>());
+
+            // 2. Verify our new detailed callback
+            assertTrue("Timed out waiting for Disabled callback", callback.waitForUpdate());
+            status = callback.getStatus();
+            assertNotNull("Status should not be null", status);
+            assertFalse("Expected entitlement Disabled", status.isEnabled());
+
+        } finally {
+            sTelephonyManager.unregisterTelephonyCallback(callback);
+            dropShellIdentity();
+            sMockSatelliteServiceManager.overrideSatelliteEntilementQueryConditions(false, false);
+            sMockSatelliteServiceManager.overrideSatelliteEntilementStatusResponseForCtsTest(
+                    null, false);
+            sMockSatelliteServiceManager.setMaxAllowedDataModeForCtsTest(-1);
+        }
+    }
+
+    private void triggerEntitlementStatusChanged(int subId) {
+        List<String> entitlementStatusChangedAppIds =
+                List.of(Ts43Constants.APP_SATELLITE_ENTITLEMENT, Ts43Constants.APP_UNKNOWN);
+        ZonedDateTime entitlementStatusChangedTime = ZonedDateTime.now(ZoneId.systemDefault());
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                sTelephonyManager,
+                (tm) ->
+                        tm.notifyEntitlementStatusChanged(
+                                subId,
+                                entitlementStatusChangedAppIds,
+                                entitlementStatusChangedTime),
+                "android.permission.MODIFY_PHONE_STATE");
+    }
+
+    private static class SatelliteEntitlementStatusListener extends TelephonyCallback
+            implements TelephonyCallback.SatelliteEntitlementStatusListener {
+        private final Semaphore mSemaphore = new Semaphore(0);
+        private final Object mLock = new Object();
+        private SatelliteEntitlementStatus mStatus;
+
+        @Override
+        public void onSatelliteEntitlementStatusUpdated(
+                int subId, SatelliteEntitlementStatus status) {
+            logd(TAG, "onSatelliteEntitlementStatusUpdated: subId=" + subId + " status=" + status);
+            synchronized (mLock) {
+                mStatus = status;
+            }
+            mSemaphore.release();
+        }
+
+        public boolean waitForUpdate() throws InterruptedException {
+            return mSemaphore.tryAcquire(TIMEOUT, TimeUnit.MILLISECONDS);
+        }
+
+        public SatelliteEntitlementStatus getStatus() {
+            synchronized (mLock) {
+                return mStatus;
+            }
+        }
+
+        public void clear() {
+            mSemaphore.drainPermits();
+            synchronized (mLock) {
+                mStatus = null;
+            }
+        }
     }
 
     @Test
