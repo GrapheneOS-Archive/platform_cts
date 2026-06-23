@@ -88,6 +88,7 @@
         <option name="push" value="CtsIntentResolutionApplicationOverrideTestApp.apk->/data/local/tmp/cts/content/CtsIntentResolutionApplicationOverrideTestApp.apk" />
         <option name="push" value="CtsIntentResolutionComponentOverrideTestApp.apk->/data/local/tmp/cts/content/CtsIntentResolutionComponentOverrideTestApp.apk" />
         <option name="push" value="CtsOnlyForLocationButtonApp.apk->/data/local/tmp/cts/content/CtsOnlyForLocationButtonApp.apk" />
+        <option name="push" value="CtsAppThatRequestsPermissionsWithPccFlag.apk->/data/local/tmp/cts/content/CtsAppThatRequestsPermissionsWithPccFlag.apk" />
     </target_preparer>
 
     <target_preparer class="com.android.tradefed.targetprep.PushFilePreparer">

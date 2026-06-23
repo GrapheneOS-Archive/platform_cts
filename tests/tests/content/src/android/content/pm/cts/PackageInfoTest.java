@@ -149,6 +149,32 @@ public class PackageInfoTest {
         assertTrue("ACCESS_FINE_LOCATION permission not found", foundFineLocation);
     }
 
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_PCC_PERMISSION_CHANGES_V2)
+    public void testOnlyForPrivateComputeCoreFlag() throws Exception {
+        installPackage(SAMPLE_APK_BASE + "CtsAppThatRequestsPermissionsWithPccFlag.apk");
+        PackageInfo pkgInfo =
+                getContext()
+                        .getPackageManager()
+                        .getPackageInfo(
+                                "android.permission.cts.appthatrequestspermissionswithpccflag",
+                                PackageManager.PackageInfoFlags.of(GET_PERMISSIONS));
+
+        boolean foundBluetoothScan = false;
+        for (int i = 0; i < pkgInfo.requestedPermissions.length; i++) {
+            if (Manifest.permission.BLUETOOTH_SCAN.equals(pkgInfo.requestedPermissions[i])) {
+                int flags = pkgInfo.requestedPermissionsFlags[i];
+                assertTrue(
+                        "REQUESTED_PERMISSION_PRIVATE_COMPUTE_CORE_ONLY flag not set",
+                        (flags & PackageInfo.REQUESTED_PERMISSION_PRIVATE_COMPUTE_CORE_ONLY) != 0);
+                foundBluetoothScan = true;
+                break;
+            }
+        }
+        assertTrue("BLUETOOTH_SCAN permission not found", foundBluetoothScan);
+    }
+
     private void checkPkgInfoSame(PackageInfo expected, PackageInfo actual) {
         assertEquals(expected.packageName, actual.packageName);
         assertEquals(expected.getLongVersionCode(), actual.getLongVersionCode());
