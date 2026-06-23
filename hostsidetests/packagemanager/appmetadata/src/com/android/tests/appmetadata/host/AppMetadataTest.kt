@@ -37,6 +37,7 @@ class AppMetadataTest : BaseHostJUnit4Test() {
         const val TEST_PACKAGE: String = "com.android.tests.appmetadata.app"
         const val TEST_CLASS_NAME: String = "$TEST_PACKAGE.AppMetadataDeviceTest"
         const val TEST_METHOD_NAME: String = "installPackageWithAppMetadata"
+        const val ONE_MINUTE = 60 * 1000L
     }
 
     @Rule
@@ -58,6 +59,7 @@ class AppMetadataTest : BaseHostJUnit4Test() {
         assertThat(device.executeShellCommand("pm get-app-metadata $EMPTY_TEST_APP_NAME"))
             .contains("xml version")
         device.reboot()
+        device.waitForBootComplete(ONE_MINUTE)
         assertThat(device.executeShellCommand("pm get-app-metadata $EMPTY_TEST_APP_NAME"))
             .contains("xml version")
     }
