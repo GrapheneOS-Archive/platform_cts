@@ -679,7 +679,7 @@ public class BiometricSimpleTests extends BiometricTestBase {
                 "android.hardware.biometrics.BiometricPrompt.Builder#setAllowedAuthenticators",
                 "android.hardware.biometrics.BiometricPrompt#authenticate",
             })
-    @RequiresFlagsEnabled({Flags.FLAG_IDENTITY_CHECK_API, Flags.FLAG_IDENTITY_CHECK_TEST_API})
+    @RequiresFlagsEnabled(Flags.FLAG_IDENTITY_CHECK_API)
     @Test
     public void
             testBiometricAuth_identityCheckAndDeviceCredential_identityCheckActive_strongSensorAuthenticates()
@@ -715,7 +715,7 @@ public class BiometricSimpleTests extends BiometricTestBase {
                 "android.hardware.biometrics.BiometricPrompt.Builder#setAllowedAuthenticators",
                 "android.hardware.biometrics.BiometricPrompt#authenticate",
             })
-    @RequiresFlagsEnabled({Flags.FLAG_IDENTITY_CHECK_API, Flags.FLAG_IDENTITY_CHECK_TEST_API})
+    @RequiresFlagsEnabled(Flags.FLAG_IDENTITY_CHECK_API)
     @Test
     public void
             testBiometricAuth_identityCheckAndDeviceCredential_identityCheckActive_negativeButtonClicked()
@@ -756,7 +756,7 @@ public class BiometricSimpleTests extends BiometricTestBase {
                 "android.hardware.biometrics.BiometricPrompt.Builder#setAllowedAuthenticators",
                 "android.hardware.biometrics.BiometricPrompt#authenticate",
             })
-    @RequiresFlagsEnabled({Flags.FLAG_IDENTITY_CHECK_API, Flags.FLAG_IDENTITY_CHECK_TEST_API})
+    @RequiresFlagsEnabled(Flags.FLAG_IDENTITY_CHECK_API)
     @Test
     public void testBiometricAuth_identityCheckAndDeviceCredential_identityCheckInactive()
             throws Exception {
@@ -794,7 +794,7 @@ public class BiometricSimpleTests extends BiometricTestBase {
                 "android.hardware.biometrics.BiometricPrompt.Builder#setAllowedAuthenticators",
                 "android.hardware.biometrics.BiometricPrompt#authenticate",
             })
-    @RequiresFlagsEnabled({Flags.FLAG_IDENTITY_CHECK_API, Flags.FLAG_IDENTITY_CHECK_TEST_API})
+    @RequiresFlagsEnabled(Flags.FLAG_IDENTITY_CHECK_API)
     @Test
     public void testBiometricAuth_identityCheckAndBiometricWeak_identityCheckActive()
             throws Exception {
@@ -835,7 +835,7 @@ public class BiometricSimpleTests extends BiometricTestBase {
                 "android.hardware.biometrics.BiometricPrompt.Builder#setAllowedAuthenticators",
                 "android.hardware.biometrics.BiometricPrompt#authenticate",
             })
-    @RequiresFlagsEnabled({Flags.FLAG_IDENTITY_CHECK_API, Flags.FLAG_IDENTITY_CHECK_TEST_API})
+    @RequiresFlagsEnabled(Flags.FLAG_IDENTITY_CHECK_API)
     @Test
     public void testBiometricAuth_identityCheckAndBiometricWeak_identityCheckInactive()
             throws Exception {
@@ -883,7 +883,7 @@ public class BiometricSimpleTests extends BiometricTestBase {
                 "android.hardware.biometrics.BiometricPrompt.Builder#setAllowedAuthenticators",
                 "android.hardware.biometrics.BiometricPrompt#authenticate",
             })
-    @RequiresFlagsEnabled({Flags.FLAG_IDENTITY_CHECK_API, Flags.FLAG_IDENTITY_CHECK_TEST_API})
+    @RequiresFlagsEnabled(Flags.FLAG_IDENTITY_CHECK_API)
     @Test
     public void testBiometricAuth_biometricWeakAndDeviceCredential_identityCheckActive()
             throws Exception {
@@ -925,7 +925,7 @@ public class BiometricSimpleTests extends BiometricTestBase {
                 "android.hardware.biometrics.BiometricPrompt.Builder#setAllowedAuthenticators",
                 "android.hardware.biometrics.BiometricPrompt#authenticate",
             })
-    @RequiresFlagsEnabled({Flags.FLAG_IDENTITY_CHECK_API, Flags.FLAG_IDENTITY_CHECK_TEST_API})
+    @RequiresFlagsEnabled(Flags.FLAG_IDENTITY_CHECK_API)
     @Test
     public void testBiometricAuth_biometricStrongAndDeviceCredential_identityCheckActive()
             throws Exception {
@@ -963,7 +963,7 @@ public class BiometricSimpleTests extends BiometricTestBase {
                 "android.hardware.biometrics.BiometricPrompt.Builder#setAllowedAuthenticators",
                 "android.hardware.biometrics.BiometricPrompt#authenticate",
             })
-    @RequiresFlagsEnabled({Flags.FLAG_IDENTITY_CHECK_API, Flags.FLAG_IDENTITY_CHECK_TEST_API})
+    @RequiresFlagsEnabled(Flags.FLAG_IDENTITY_CHECK_API)
     @Test
     public void testBiometricAuth_deviceCredential_identityCheckActive() throws Exception {
         if (!hasWeakAndStrongSensor()) {
