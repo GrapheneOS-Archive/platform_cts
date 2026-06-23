@@ -28,6 +28,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.Description;
 import org.junit.runner.RunWith;
+import org.junit.runner.notification.Failure;
 
 /** Tests for {@link WarningAnnotationDeviceListener}. */
 @RunWith(AndroidJUnit4.class)
@@ -79,11 +80,13 @@ public class WarningAnnotationDeviceListenerTest {
                                 .getDeclaredMethod("annotatedMethod")
                                 .getAnnotations());
 
-        mListener.testFinished(description);
+        mListener.testFailure(new Failure(description, new Exception("fail")));
 
         assertEquals("Status code should be 2 (INST_STATUS_IN_PROGRESS)", 2, mLastStatus);
         assertNotNull("Bundle should not be null", mLastBundle);
-        assertEquals("unittest", mLastBundle.getString(WarningForApproval.class.getSimpleName()));
+        assertEquals(
+                "unittest",
+                mLastBundle.getString(WarningAnnotationDeviceListener.WARNING_METRIC_KEY));
     }
 
     @Test
@@ -96,7 +99,7 @@ public class WarningAnnotationDeviceListenerTest {
                                 .getDeclaredMethod("nonAnnotatedMethod")
                                 .getAnnotations());
 
-        mListener.testFinished(description);
+        mListener.testFailure(new Failure(description, new Exception("fail")));
 
         assertEquals("Status code should be unmodified", -1, mLastStatus);
         assertNull("Bundle should be null", mLastBundle);
@@ -110,11 +113,29 @@ public class WarningAnnotationDeviceListenerTest {
                         "method",
                         ClassAnnotatedTest.class.getDeclaredMethod("method").getAnnotations());
 
-        mListener.testFinished(description);
+        mListener.testFailure(new Failure(description, new Exception("fail")));
 
         assertEquals("Status code should be 2 (INST_STATUS_IN_PROGRESS)", 2, mLastStatus);
         assertNotNull("Bundle should not be null", mLastBundle);
         assertEquals(
-                "class-level", mLastBundle.getString(WarningForApproval.class.getSimpleName()));
+                "class-level",
+                mLastBundle.getString(WarningAnnotationDeviceListener.WARNING_METRIC_KEY));
+    }
+
+    @Test
+    public void testDoesNotCollectWhenTestPasses() throws Exception {
+        Description description =
+                Description.createTestDescription(
+                        WarningAnnotationDeviceListenerTest.class,
+                        "annotatedMethod",
+                        WarningAnnotationDeviceListenerTest.class
+                                .getDeclaredMethod("annotatedMethod")
+                                .getAnnotations());
+
+        // Simulate test finish without failure
+        mListener.testFinished(description);
+
+        assertEquals("Status code should be unmodified", -1, mLastStatus);
+        assertNull("Bundle should be null", mLastBundle);
     }
 }
