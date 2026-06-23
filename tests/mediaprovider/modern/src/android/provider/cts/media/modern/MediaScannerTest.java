@@ -16,10 +16,7 @@
 
 package android.provider.cts.media.modern;
 
-import static android.provider.cts.ProviderTestUtils.executeShellCommand;
-
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeNotNull;
@@ -75,12 +72,16 @@ public class MediaScannerTest {
         File file = new File(dir, "total_scan_cts.mp3");
         File nomedia = new File(dir, ".nomedia");
 
-        // Create .nomedia file first to prevent automatic scanning
-        executeShellCommand("mkdir -p " + dir.getAbsolutePath());
-        executeShellCommand("touch " + nomedia.getAbsolutePath());
-        MediaProviderTestUtils.stageFile(R.raw.testmp3, file);
-
         try {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity();
+
+            // Create .nomedia file first to prevent automatic scanning
+            assertTrue("Failed to create directory", dir.mkdirs());
+            assertTrue("Failed to create .nomedia file", nomedia.createNewFile());
+            MediaProviderTestUtils.stageFile(R.raw.testmp3, file);
+
             // Wait for any pending scans to finish and verify file is not indexed as audio yet
             MediaStore.waitForIdle(mResolver);
             try (Cursor c =
@@ -94,14 +95,8 @@ public class MediaScannerTest {
                 assertEquals("File should not be indexed before scan", 0, c.getCount());
             }
 
-            // Adopt shell permission to call MEDIA_SERVICE_V2_CALL
-            InstrumentationRegistry.getInstrumentation()
-                    .getUiAutomation()
-                    .adoptShellPermissionIdentity(android.Manifest.permission.WRITE_MEDIA_STORAGE);
-
             // Remove .nomedia to allow scanning
-            executeShellCommand("rm " + nomedia.getAbsolutePath());
-            assertFalse("nomedia file should be removed", nomedia.exists());
+            assertTrue("Failed to delete .nomedia file", nomedia.delete());
 
             // Trigger the Total Scan simulation via MediaProvider service call
             Bundle extras = new Bundle();
@@ -135,16 +130,20 @@ public class MediaScannerTest {
             }
 
         } finally {
+            // Cleanup
+            if (file != null) {
+                file.delete();
+            }
+            if (nomedia != null) {
+                nomedia.delete();
+            }
+            if (dir != null) {
+                dir.delete();
+            }
             // Drop shell permission
             InstrumentationRegistry.getInstrumentation()
                     .getUiAutomation()
                     .dropShellPermissionIdentity();
-            // Cleanup
-            executeShellCommand("rm -rf " + dir.getAbsolutePath());
-            mResolver.delete(
-                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-                    MediaColumns.DATA + "=?",
-                    new String[] {file.getAbsolutePath()});
         }
     }
 
@@ -164,12 +163,16 @@ public class MediaScannerTest {
         File file = new File(dir, "idle_scan_cts.mp3");
         File nomedia = new File(dir, ".nomedia");
 
-        // Create .nomedia file first to prevent automatic scanning
-        executeShellCommand("mkdir -p " + dir.getAbsolutePath());
-        executeShellCommand("touch " + nomedia.getAbsolutePath());
-        MediaProviderTestUtils.stageFile(R.raw.testmp3, file);
-
         try {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity();
+
+            // Create .nomedia file first to prevent automatic scanning
+            assertTrue("Failed to create directory", dir.mkdirs());
+            assertTrue("Failed to create .nomedia file", nomedia.createNewFile());
+            MediaProviderTestUtils.stageFile(R.raw.testmp3, file);
+
             // Wait for any pending scans to finish and verify file is not indexed yet
             MediaStore.waitForIdle(mResolver);
             try (Cursor c =
@@ -183,17 +186,8 @@ public class MediaScannerTest {
                 assertEquals("File should not be indexed before scan", 0, c.getCount());
             }
 
-            // Adopt shell permissions to call RUN_IDLE_MAINTENANCE_CALL
-            // and to perform media storage operations (requires WRITE_MEDIA_STORAGE)
-            InstrumentationRegistry.getInstrumentation()
-                    .getUiAutomation()
-                    .adoptShellPermissionIdentity(
-                            android.Manifest.permission.WRITE_MEDIA_STORAGE,
-                            android.Manifest.permission.DUMP);
-
             // Remove .nomedia to allow scanning
-            executeShellCommand("rm " + nomedia.getAbsolutePath());
-            assertFalse("nomedia file should be removed", nomedia.exists());
+            assertTrue("Failed to delete .nomedia file", nomedia.delete());
 
             // Trigger the Idle Maintenance simulation via MediaProvider call
             mResolver.call(MediaStore.AUTHORITY, RUN_IDLE_MAINTENANCE_CALL, null, null);
@@ -214,16 +208,20 @@ public class MediaScannerTest {
             }
 
         } finally {
+            // Cleanup
+            if (file != null) {
+                file.delete();
+            }
+            if (nomedia != null) {
+                nomedia.delete();
+            }
+            if (dir != null) {
+                dir.delete();
+            }
             // Drop shell permissions
             InstrumentationRegistry.getInstrumentation()
                     .getUiAutomation()
                     .dropShellPermissionIdentity();
-            // Cleanup
-            executeShellCommand("rm -rf " + dir.getAbsolutePath());
-            mResolver.delete(
-                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-                    MediaColumns.DATA + "=?",
-                    new String[] {file.getAbsolutePath()});
         }
     }
 
