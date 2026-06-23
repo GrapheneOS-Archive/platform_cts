@@ -505,6 +505,43 @@ class AllowlistShellCommandTest {
         assertThat(allowedMap[testPackage2]?.map { it.packageName }).containsExactly(testTarget1)
     }
 
+    @Test
+    fun testQueryAllowlist_providerError_withoutShellAllowlist_returnsErrorProvider() {
+        runWithShellPermissionIdentity {
+            allowlistManager.setTestAllowlistProvider("invalid.package.name")
+        }
+
+        val latch = CountDownLatch(1)
+        var response: AllowlistResponse? = null
+
+        runWithShellPermissionIdentity {
+            val request = createRequest(arrayListOf(testPackage1))
+            allowlistManager.queryAllowlist(request, context.mainExecutor) { resp ->
+                response = resp
+                latch.countDown()
+            }
+        }
+        assertThat(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
+        assertThat(response).isNotNull()
+        assertThat(response!!.status).isEqualTo(AllowlistManager.RESPONSE_STATUS_ERROR_PROVIDER)
+    }
+
+    @Test
+    fun testQueryAllowlist_providerError_withShellAllowlist_returnsShellAllowlist() {
+        runShellCommand(
+            "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    testPackage1.toShellString()
+        )
+
+        runWithShellPermissionIdentity {
+            allowlistManager.setTestAllowlistProvider("invalid.package.name")
+        }
+
+        val request = createRequest(arrayListOf(testPackage1))
+        val allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        assertThat(allowedPackages).containsExactly(testPackage1)
+    }
+
     private fun queryAllowlistPackages(
         allowlistId: Int,
         request: AllowlistRequest,
