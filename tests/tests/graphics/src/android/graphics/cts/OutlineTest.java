@@ -23,16 +23,26 @@ import static org.junit.Assert.assertTrue;
 import android.graphics.Outline;
 import android.graphics.Path;
 import android.graphics.Rect;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.filters.SmallTest;
 import androidx.test.runner.AndroidJUnit4;
 
+import com.android.compatibility.common.util.ApiTest;
+import com.android.graphics.hwui.flags.Flags;
+
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 @SmallTest
 @RunWith(AndroidJUnit4.class)
 public class OutlineTest {
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     @Test
     public void testDefaults() {
         Outline outline = new Outline();
@@ -246,5 +256,33 @@ public class OutlineTest {
         outline.offset(-5, -10);
         assertTrue(outline.getRect(outRect));
         assertEquals(new Rect(-5, -10, 5, 0), outRect);
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.graphics.Outline#setOuterShadowOnly",
+                "android.graphics.Outline#isOuterShadowOnly"
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_SET_BACKDROP_RENDER_EFFECT_API)
+    public void testOuterShadowOnly() {
+        Outline outline = new Outline();
+
+        assertFalse(outline.isOuterShadowOnly());
+
+        outline.setOuterShadowOnly(true);
+        assertTrue(outline.isOuterShadowOnly());
+
+        outline.setOuterShadowOnly(false);
+        assertFalse(outline.isOuterShadowOnly());
+
+        Outline orig = new Outline();
+        orig.setOuterShadowOnly(true);
+        Outline copy = new Outline(orig);
+        assertTrue(copy.isOuterShadowOnly());
+
+        Outline target = new Outline();
+        target.set(orig);
+        assertTrue(target.isOuterShadowOnly());
     }
 }

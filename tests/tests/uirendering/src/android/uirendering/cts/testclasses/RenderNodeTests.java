@@ -32,6 +32,7 @@ import android.graphics.ColorMatrixColorFilter;
 import android.graphics.ColorSpace;
 import android.graphics.HardwareBufferRenderer;
 import android.graphics.LinearGradient;
+import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Point;
 import android.graphics.RecordingCanvas;
@@ -54,7 +55,9 @@ import android.uirendering.cts.bitmapverifiers.RectVerifier;
 import android.uirendering.cts.bitmapverifiers.RegionVerifier;
 import android.uirendering.cts.bitmapverifiers.SamplePointVerifier;
 import android.uirendering.cts.testinfrastructure.ActivityTestBase;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
@@ -641,30 +644,33 @@ public class RenderNodeTests extends ActivityTestBase {
     public void testRenderEffectOnParentInvalidatesWhenChildChanges() {
         final CountDownLatch latch = new CountDownLatch(1);
         createTest()
-                .addLayout(R.layout.frame_layout, (view) -> {
-                    FrameLayout root = view.findViewById(R.id.frame_layout);
-                    root.setRenderEffect(
-                            RenderEffect.createBlurEffect(
-                                    30f, 30f, null, Shader.TileMode.CLAMP)
-                    );
-                    View innerView = new View(view.getContext());
-                    innerView.setLayoutParams(
-                            new FrameLayout.LayoutParams(TEST_WIDTH, TEST_HEIGHT));
-                    innerView.setBackgroundColor(Color.BLUE);
-                    root.addView(innerView);
-                    root.getViewTreeObserver().registerFrameCommitCallback(
-                            new Runnable() {
-                                @Override
-                                public void run() {
-                                    innerView.setBackgroundColor(Color.RED);
-                                    latch.countDown();
-                                    root.getViewTreeObserver().unregisterFrameCommitCallback(this);
-                                }
-                            }
-                    );
-                }, true, latch)
-                .runWithVerifier(new ColorVerifier(Color.RED)
-            );
+                .addLayout(
+                        R.layout.frame_layout,
+                        (view) -> {
+                            FrameLayout root = view.findViewById(R.id.frame_layout);
+                            root.setRenderEffect(
+                                    RenderEffect.createBlurEffect(
+                                            30f, 30f, null, Shader.TileMode.CLAMP));
+                            View innerView = new View(view.getContext());
+                            innerView.setLayoutParams(
+                                    new FrameLayout.LayoutParams(TEST_WIDTH, TEST_HEIGHT));
+                            innerView.setBackgroundColor(Color.BLUE);
+                            root.addView(innerView);
+                            root.getViewTreeObserver()
+                                    .registerFrameCommitCallback(
+                                            new Runnable() {
+                                                @Override
+                                                public void run() {
+                                                    innerView.setBackgroundColor(Color.RED);
+                                                    latch.countDown();
+                                                    root.getViewTreeObserver()
+                                                            .unregisterFrameCommitCallback(this);
+                                                }
+                                            });
+                        },
+                        true,
+                        latch)
+                .runWithVerifier(new ColorVerifier(Color.RED));
     }
 
     @Test
@@ -696,6 +702,51 @@ public class RenderNodeTests extends ActivityTestBase {
                         true)
                 .runWithVerifier(
                         new BlurPixelVerifier(Color.BLUE, Color.WHITE, insetBounds, blurRadius));
+    }
+
+    @Test
+    @ApiTest(apis = {"android.graphics.Outline#setOuterShadowOnly"})
+    @RequiresFlagsEnabled(Flags.FLAG_SET_BACKDROP_RENDER_EFFECT_API)
+    public void testViewWithOuterShadowOnly() {
+        final float elevation = 10f;
+        final int margin = 10;
+        final Rect insetBounds =
+                new Rect(margin, margin, TEST_WIDTH - margin, TEST_HEIGHT - margin);
+        createTest()
+                .addLayout(
+                        R.layout.frame_layout,
+                        (view) -> {
+                            FrameLayout root = view.findViewById(R.id.frame_layout);
+                            FrameLayout innerView = new FrameLayout(view.getContext());
+                            innerView.setLayoutParams(
+                                    new FrameLayout.LayoutParams(TEST_WIDTH, TEST_HEIGHT));
+                            innerView.setBackgroundColor(Color.BLUE);
+                            View outerShadowView = new View(view.getContext());
+                            FrameLayout.LayoutParams lp =
+                                    new FrameLayout.LayoutParams(
+                                            TEST_WIDTH - (2 * margin),
+                                            TEST_HEIGHT - (2 * margin),
+                                            Gravity.CENTER);
+                            outerShadowView.setLayoutParams(lp);
+                            outerShadowView.setBackgroundColor(Color.TRANSPARENT);
+                            outerShadowView.setOutlineProvider(
+                                    new ViewOutlineProvider() {
+                                        @Override
+                                        public void getOutline(View view, Outline outline) {
+                                            outline.setRect(
+                                                    0, 0, view.getWidth(), view.getHeight());
+                                            outline.setOuterShadowOnly(true);
+                                        }
+                                    });
+                            outerShadowView.setClipToOutline(true);
+                            outerShadowView.setElevation(elevation);
+                            innerView.addView(outerShadowView);
+                            root.addView(innerView);
+                        },
+                        true)
+                .runWithVerifier(
+                        new RegionVerifier()
+                                .addVerifier(insetBounds, new ColorVerifier(Color.BLUE)));
     }
 
     @Test
