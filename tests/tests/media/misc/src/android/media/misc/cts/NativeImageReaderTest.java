@@ -24,6 +24,7 @@ import android.view.Surface;
 
 import androidx.test.filters.SdkSuppress;
 
+import com.android.compatibility.common.util.FrameworkSpecificTest;
 import com.android.compatibility.common.util.MediaUtils;
 import com.android.compatibility.common.util.UserHelper;
 
@@ -33,6 +34,7 @@ import org.junit.Before;
  * Verification test for AImageReader.
  */
 @AppModeFull(reason = "TODO: evaluate and port to instant")
+@FrameworkSpecificTest
 public class NativeImageReaderTest extends AndroidTestCase {
     private static final String TAG = "NativeImageReaderTest";
     private static final boolean VERBOSE = Log.isLoggable(TAG, Log.VERBOSE);

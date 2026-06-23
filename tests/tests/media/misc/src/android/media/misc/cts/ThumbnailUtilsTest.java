@@ -33,6 +33,7 @@ import android.util.Size;
 import androidx.test.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.ApiLevelUtil;
+import com.android.compatibility.common.util.FrameworkSpecificTest;
 import com.android.compatibility.common.util.MediaUtils;
 import com.android.compatibility.common.util.Preconditions;
 
@@ -52,6 +53,7 @@ import junitparams.JUnitParamsRunner;
 import junitparams.Parameters;
 
 @AppModeFull(reason = "Instant apps cannot access the SD card")
+@FrameworkSpecificTest
 @RunWith(JUnitParamsRunner.class)
 public class ThumbnailUtilsTest {
 
