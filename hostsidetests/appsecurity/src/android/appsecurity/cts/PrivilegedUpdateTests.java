@@ -97,7 +97,6 @@ public class PrivilegedUpdateTests extends DeviceTestCase implements IAbiReceive
     }
 
     public void testPrivilegedAppUpgradeRestricted() throws Exception {
-        getDevice().uninstallPackage(SHIM_PKG);
         String res =
                 getDevice().adbInstallPackage(mBuildHelper.getTestFile(SHIM_UPDATE_FAIL_APK), true);
         assertTrue(res.contains(RESTRICTED_UPGRADE_FAILURE));
@@ -117,19 +116,13 @@ public class PrivilegedUpdateTests extends DeviceTestCase implements IAbiReceive
             return;
         }
 
-        getDevice().uninstallPackage(SHIM_PKG);
-        
-        try {
-            assertNull(getDevice().installPackage(
-                    mBuildHelper.getTestFile(SHIM_UPDATE_APK), true));
-            runDeviceTests(TEST_PKG, ".PrivilegedUpdateTest", "testPrivilegedAppUpgradePriorities");
+        assertNull(getDevice().installPackage(
+                mBuildHelper.getTestFile(SHIM_UPDATE_APK), true));
+        runDeviceTests(TEST_PKG, ".PrivilegedUpdateTest", "testPrivilegedAppUpgradePriorities");
 
-            getDevice().reboot();
+        getDevice().reboot();
 
-            runDeviceTests(TEST_PKG, ".PrivilegedUpdateTest", "testPrivilegedAppUpgradePriorities");
-        } finally {
-            getDevice().uninstallPackage(SHIM_PKG);
-        }
+        runDeviceTests(TEST_PKG, ".PrivilegedUpdateTest", "testPrivilegedAppUpgradePriorities");
     }
 
     public void testDisableSystemApp() throws Exception {
@@ -147,16 +140,12 @@ public class PrivilegedUpdateTests extends DeviceTestCase implements IAbiReceive
 
         getDevice().executeShellCommand("pm enable " + SHIM_PKG);
         runDeviceTests(TEST_PKG, ".PrivilegedAppDisableTest", "testPrivAppAndEnabled");
-        try {
-            assertNull(getDevice().installPackage(
-                    mBuildHelper.getTestFile(SHIM_UPDATE_APK), true));
-            getDevice().executeShellCommand("pm disable-user " + SHIM_PKG);
-            runDeviceTests(TEST_PKG, ".PrivilegedAppDisableTest", "testUpdatedPrivAppAndDisabled");
-            getDevice().executeShellCommand("pm enable " + SHIM_PKG);
-            runDeviceTests(TEST_PKG, ".PrivilegedAppDisableTest", "testUpdatedPrivAppAndEnabled");
-        } finally {
-            getDevice().uninstallPackage(SHIM_PKG);
-        }
+        assertNull(getDevice().installPackage(
+                mBuildHelper.getTestFile(SHIM_UPDATE_APK), true));
+        getDevice().executeShellCommand("pm disable-user " + SHIM_PKG);
+        runDeviceTests(TEST_PKG, ".PrivilegedAppDisableTest", "testUpdatedPrivAppAndDisabled");
+        getDevice().executeShellCommand("pm enable " + SHIM_PKG);
+        runDeviceTests(TEST_PKG, ".PrivilegedAppDisableTest", "testUpdatedPrivAppAndEnabled");
     }
 
     public void testUpdatedSystemAppPreservedOnReboot() throws Exception {
@@ -167,18 +156,14 @@ public class PrivilegedUpdateTests extends DeviceTestCase implements IAbiReceive
 
         getDevice().executeShellCommand("pm enable " + SHIM_PKG);
         runDeviceTests(TEST_PKG, ".PrivilegedAppDisableTest", "testPrivAppAndEnabled");
-        try {
-            assertNull(getDevice().installPackage(
-                    mBuildHelper.getTestFile(SHIM_UPDATE_APK), true));
-            getDevice().executeShellCommand("pm enable " + SHIM_PKG);
-            runDeviceTests(TEST_PKG, ".PrivilegedAppDisableTest", "testUpdatedPrivAppAndEnabled");
+        assertNull(getDevice().installPackage(
+                mBuildHelper.getTestFile(SHIM_UPDATE_APK), true));
+        getDevice().executeShellCommand("pm enable " + SHIM_PKG);
+        runDeviceTests(TEST_PKG, ".PrivilegedAppDisableTest", "testUpdatedPrivAppAndEnabled");
 
-            getDevice().reboot();
+        getDevice().reboot();
 
-            runDeviceTests(TEST_PKG, ".PrivilegedAppDisableTest", "testUpdatedPrivAppAndEnabled");
-        } finally {
-            getDevice().uninstallPackage(SHIM_PKG);
-        }
+        runDeviceTests(TEST_PKG, ".PrivilegedAppDisableTest", "testUpdatedPrivAppAndEnabled");
     }
 
     public void testUninstallDisabledUpdatedSystemApp_remainingDisabled() throws Exception {
@@ -189,14 +174,11 @@ public class PrivilegedUpdateTests extends DeviceTestCase implements IAbiReceive
 
         getDevice().executeShellCommand("pm enable " + SHIM_PKG);
         runDeviceTests(TEST_PKG, ".PrivilegedAppDisableTest", "testPrivAppAndEnabled");
-        try {
-            assertNull(getDevice().installPackage(
-                    mBuildHelper.getTestFile(SHIM_UPDATE_APK), true));
-            getDevice().executeShellCommand("pm disable-user " + SHIM_PKG);
-            runDeviceTests(TEST_PKG, ".PrivilegedAppDisableTest", "testUpdatedPrivAppAndDisabled");
-        } finally {
-            getDevice().uninstallPackage(SHIM_PKG);
-        }
+        assertNull(getDevice().installPackage(
+                mBuildHelper.getTestFile(SHIM_UPDATE_APK), true));
+        getDevice().executeShellCommand("pm disable-user " + SHIM_PKG);
+        runDeviceTests(TEST_PKG, ".PrivilegedAppDisableTest", "testUpdatedPrivAppAndDisabled");
+        getDevice().uninstallPackage(SHIM_PKG);
         runDeviceTests(TEST_PKG, ".PrivilegedAppDisableTest", "testPrivAppAndDisabled");
     }
 
