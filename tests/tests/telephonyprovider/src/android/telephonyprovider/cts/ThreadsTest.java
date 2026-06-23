@@ -43,6 +43,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.stream.Stream;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import org.junit.AfterClass;
@@ -253,5 +258,45 @@ public class ThreadsTest {
         mmsValues.put(Telephony.Mms.THREAD_ID, threadId);
 
         return mContext.getContentResolver().insert(Telephony.Mms.CONTENT_URI, mmsValues);
+    }
+
+    @Test
+    public void testGetOrCreateThreadIdConcurrently() throws Exception {
+        int threadCount = 10;
+        int iterations = 100;
+        ExecutorService executor = Executors.newFixedThreadPool(threadCount);
+        CountDownLatch latch = new CountDownLatch(1);
+        List<Future<Long>> futures = new ArrayList<>();
+
+        String address = "+19998880009";
+
+        for (int i = 0; i < threadCount; i++) {
+            futures.add(executor.submit(() -> {
+                latch.await();
+                long threadId = -1;
+                for (int j = 0; j < iterations; j++) {
+                    threadId = Telephony.Threads.getOrCreateThreadId(mContext, address);
+                }
+                return threadId;
+            }));
+        }
+
+        latch.countDown(); // Start all threads at once
+        executor.shutdown();
+        executor.awaitTermination(10, TimeUnit.SECONDS);
+
+        // Verify all threads got the same thread ID
+        long expectedThreadId = futures.get(0).get();
+        assertThat(expectedThreadId).isGreaterThan(0L);
+        for (Future<Long> future : futures) {
+            assertThat(future.get()).isEqualTo(expectedThreadId);
+        }
+
+        // Verify only one thread was created in the database
+        Cursor cursor = mContentResolver.query(
+                Telephony.Threads.CONTENT_URI.buildUpon().appendQueryParameter("simple", "true").build(),
+                null, null, null);
+        assertThat(cursor.getCount()).isEqualTo(1);
+        cursor.close();
     }
 }
