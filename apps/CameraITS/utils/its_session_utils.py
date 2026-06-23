@@ -160,6 +160,7 @@ _DST_SCENE_DIR = '/sdcard/Download/'
 _BIT_HLG10 = 0x01  # bit 1 for feature mask
 _BIT_STABILIZATION = 0x02  # bit 2 for feature mask
 _CAMERA_RESTART_DELAY_SEC = 10
+_CAMERA_SERVER_START_DELAY_SEC = 2
 
 
 class TestPassingStatus(enum.Enum):
@@ -439,6 +440,17 @@ class ItsSession(object):
 
     its_device_utils.run(
         f'{self.adb} shell am force-stop --user cur {self.PACKAGE}')
+    # Restart cameraserver and camera-provider to release any deadlocks or hung
+    # camera state from prior test failures.
+    its_device_utils.run(f'{self.adb} shell stop cameraserver')
+    if self._device_id:
+      its_device_utils.run_adb_shell_command(
+          self._device_id,
+          'for s in $(getprop | grep -o init.svc.vendor.camera-provider[^:]* | '
+          'sed s/init.svc.//); do stop $s; start $s; done'
+      )
+    its_device_utils.run(f'{self.adb} shell start cameraserver')
+    time.sleep(_CAMERA_SERVER_START_DELAY_SEC)
     its_device_utils.run(
         f'{self.adb} shell am start-foreground-service --user cur '
         f'-t text/plain -a {self.INTENT_START}'
