@@ -121,7 +121,9 @@ public class MainInteractionSession extends VoiceInteractionSession {
         mDisplayAreaBounds = args.getParcelable(Utils.DISPLAY_AREA_BOUNDS_KEY);
         mRemoteCallback = args.getParcelable(Utils.EXTRA_REMOTE_CALLBACK);
         super.onShow(args, showFlags);
-        if (mContentView == null) return; // Happens when ui is not enabled.
+        if (mContentView == null) {
+            return; // Happens when ui is not enabled.
+        }
         mContentView
                 .getViewTreeObserver()
                 .addOnPreDrawListener(
@@ -192,11 +194,10 @@ public class MainInteractionSession extends VoiceInteractionSession {
         mAssistData.putParcelable(Utils.ASSIST_STRUCTURE_KEY, structure);
         mAssistData.putParcelable(Utils.ASSIST_CONTENT_KEY, content);
         mAssistData.putBundle(Utils.ASSIST_BUNDLE_KEY, data);
-        if (android.app.appfunctions.flags.Flags.enableDynamicAppFunctions()) {
-            mAssistData.putParcelable(
-                Utils.APP_FUNCTION_ACTIVITY_ID_KEY,
-                getAppFunctionActivityId(state.getActivityId()));
-        }
+        mAssistData.putParcelable(
+            Utils.APP_FUNCTION_ACTIVITY_ID_KEY,
+            getAppFunctionActivityId(state.getActivityId()));
+
         hasReceivedAssistData = true;
         maybeBroadcastResults();
     }
