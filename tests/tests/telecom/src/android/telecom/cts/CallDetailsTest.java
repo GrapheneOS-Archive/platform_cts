@@ -796,8 +796,7 @@ public class CallDetailsTest extends BaseTelecomTestWithMockServices {
      * Test that the associated user of the call is propagated
      */
     public void testGetAssociatedUser() {
-        if (!mShouldTestTelecom
-                || !isFlagEnabled(android.telecom.flags.Flags::callDetailsGetAssociatedUserApi2)) {
+        if (!mShouldTestTelecom) {
             return;
         }
         UserHandle testUser = mContext.getUser();
