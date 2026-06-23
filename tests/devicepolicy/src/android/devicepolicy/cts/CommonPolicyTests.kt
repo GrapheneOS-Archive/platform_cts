@@ -17,6 +17,7 @@
 package android.devicepolicy.cts
 
 import android.app.admin.DevicePolicyManager.POLICY_SCOPE_DEVICE
+import android.app.admin.DevicePolicyManager.POLICY_SCOPE_LOGIN_SCREEN
 import android.app.admin.DevicePolicyManager.POLICY_SCOPE_PARENT_USER
 import android.app.admin.DevicePolicyManager.POLICY_SCOPE_USER
 import android.app.admin.PackageIdentifier
@@ -112,6 +113,14 @@ public abstract class CommonPolicyTests<T> {
     }
 
     @Test
+    @CanSetPolicyTest(scope = POLICY_SCOPE_LOGIN_SCREEN)
+    @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING_LOGIN_SCREEN)
+    fun scopeLoginScreen_setValueToDefault_accepted() {
+        setInitialValue(POLICY_SCOPE_LOGIN_SCREEN, getValidValue())
+        testSetAndGet(POLICY_SCOPE_LOGIN_SCREEN, null)
+    }
+
+    @Test
     @CanSetPolicyTest(scope = POLICY_SCOPE_USER)
     fun scopeUser_setAndGetValue_accepted() {
         testSetAndGet(POLICY_SCOPE_USER, getValidValue())
@@ -127,6 +136,13 @@ public abstract class CommonPolicyTests<T> {
     @CanSetPolicyTest(scope = POLICY_SCOPE_PARENT_USER)
     fun scopeParentUser_setAndGetValue_accepted() {
         testSetAndGet(POLICY_SCOPE_PARENT_USER, getValidValue())
+    }
+
+    @Test
+    @CanSetPolicyTest(scope = POLICY_SCOPE_LOGIN_SCREEN)
+    @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING_LOGIN_SCREEN)
+    fun scopeLoginScreen_setAndGetValue_accepted() {
+        testSetAndGet(POLICY_SCOPE_LOGIN_SCREEN, getValidValue())
     }
 
     @Test
@@ -150,6 +166,15 @@ public abstract class CommonPolicyTests<T> {
     fun scopeParentUser_validValues_accepted() {
         for (value in validValues) {
             testSetAndGet(POLICY_SCOPE_PARENT_USER, value)
+        }
+    }
+
+    @Test
+    @CanSetPolicyTest(scope = POLICY_SCOPE_LOGIN_SCREEN, singleTestOnly = true)
+    @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING_LOGIN_SCREEN)
+    fun scopeLoginScreen_validValues_accepted() {
+        for (value in validValues) {
+            testSetAndGet(POLICY_SCOPE_LOGIN_SCREEN, value)
         }
     }
 
@@ -178,6 +203,15 @@ public abstract class CommonPolicyTests<T> {
     }
 
     @Test
+    @CanSetPolicyTest(scope = POLICY_SCOPE_LOGIN_SCREEN, singleTestOnly = true)
+    @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING_LOGIN_SCREEN)
+    fun scopeLoginScreen_invalidValues_rejected() {
+        for (testCase in invalidValueTestCases) {
+            testInvalidValue(POLICY_SCOPE_LOGIN_SCREEN, testCase.value, testCase.expectedError)
+        }
+    }
+
+    @Test
     @CannotSetPolicyTest(scope = POLICY_SCOPE_USER, includeNonDeviceAdminStates = false)
     fun scopeUser_cannotSetPolicy_setPolicy_rejected() {
         testSetNotAllowed(POLICY_SCOPE_USER)
@@ -196,6 +230,13 @@ public abstract class CommonPolicyTests<T> {
     }
 
     @Test
+    @CannotSetPolicyTest(scope = POLICY_SCOPE_LOGIN_SCREEN, includeNonDeviceAdminStates = false)
+    @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING_LOGIN_SCREEN)
+    fun scopeLoginScreen_cannotSetPolicy_setPolicy_rejected() {
+        testSetNotAllowed(POLICY_SCOPE_LOGIN_SCREEN)
+    }
+
+    @Test
     @CannotSetPolicyTest(scope = POLICY_SCOPE_USER, includeNonDeviceAdminStates = false)
     fun scopeUser_cannotSetPolicy_getPolicy_rejected() {
         testGetNotAllowed(POLICY_SCOPE_USER)
@@ -211,6 +252,13 @@ public abstract class CommonPolicyTests<T> {
     @CannotSetPolicyTest(scope = POLICY_SCOPE_PARENT_USER, includeNonDeviceAdminStates = false)
     fun scopeParentUser_cannotSetPolicy_getPolicy_rejected() {
         testGetNotAllowed(POLICY_SCOPE_PARENT_USER)
+    }
+
+    @Test
+    @CannotSetPolicyTest(scope = POLICY_SCOPE_LOGIN_SCREEN, includeNonDeviceAdminStates = false)
+    @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING_LOGIN_SCREEN)
+    fun scopeLoginScreen_cannotSetPolicy_getPolicy_rejected() {
+        testGetNotAllowed(POLICY_SCOPE_LOGIN_SCREEN)
     }
 
     private fun testSetAndGet(scope: Int, value: T?) {

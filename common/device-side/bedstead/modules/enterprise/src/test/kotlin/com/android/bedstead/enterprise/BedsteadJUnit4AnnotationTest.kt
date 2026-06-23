@@ -17,6 +17,7 @@
 package com.android.bedstead.enterprise
 
 import android.app.admin.DevicePolicyManager.POLICY_SCOPE_DEVICE
+import android.app.admin.DevicePolicyManager.POLICY_SCOPE_LOGIN_SCREEN
 import android.app.admin.DevicePolicyManager.POLICY_SCOPE_PARENT_USER
 import android.app.admin.DevicePolicyManager.POLICY_SCOPE_USER
 import com.android.bedstead.enterprise.Policy.includeRunOnAffiliatedProfileOwnerAdditionalUser
@@ -28,6 +29,7 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_FINANCED_DEVICE_OWNER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_SYSTEM_DEVICE_OWNER
+import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER
 import com.android.bedstead.enterprise.annotations.canSetPolicyTest
 import com.android.bedstead.enterprise.annotations.cannotSetPolicyTest
@@ -63,6 +65,9 @@ class AppliedByFinancedDeviceOwner
     dpc = [APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE or APPLIES_TO_OWN_USER]
 )
 class AppliedByOrganizationOwnedProfileOwnerProfile
+
+@EnterprisePolicy(dpc = [APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE or APPLIES_TO_OWN_USER])
+class AppliedByUnaffiliatedProfileOwnerProfile
 
 @RunWith(JUnit4::class)
 class BedsteadJUnit4AnnotationTest {
@@ -126,6 +131,7 @@ class BedsteadJUnit4AnnotationTest {
                             scopeDevice = AppliedByFinancedDeviceOwner::class.java,
                             scopeParentUser =
                                 AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
+                            scopeLoginScreen = AppliedByUnaffiliatedProfileOwnerProfile::class.java,
                         )
                     ),
             )
@@ -144,6 +150,7 @@ class BedsteadJUnit4AnnotationTest {
                             scopeDevice = AppliedByFinancedDeviceOwner::class.java,
                             scopeParentUser =
                                 AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
+                            scopeLoginScreen = AppliedByUnaffiliatedProfileOwnerProfile::class.java,
                         )
                     ),
             )
@@ -162,11 +169,32 @@ class BedsteadJUnit4AnnotationTest {
                             scopeDevice = AppliedByFinancedDeviceOwner::class.java,
                             scopeParentUser =
                                 AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
+                            scopeLoginScreen = AppliedByUnaffiliatedProfileOwnerProfile::class.java,
                         )
                     ),
             )
         assertThat(parameterizedAnnotations)
             .containsExactly(includeRunOnOrganizationOwnedProfileOwner())
+    }
+
+    @Test
+    fun canSetPolicyTest_scopeLoginScreen_returnsParameterizedAnnotations() {
+        val parameterizedAnnotations =
+            annotationGenerator.getParameterizedAnnotations(
+                arrayOf(canSetPolicyTest(scope = POLICY_SCOPE_LOGIN_SCREEN)),
+                classAnnotations =
+                    listOf(
+                        usesEnterprisePolicies(
+                            scopeUser = AppliedByFinancedDeviceOwner::class.java,
+                            scopeDevice = AppliedByFinancedDeviceOwner::class.java,
+                            scopeParentUser =
+                                AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
+                            scopeLoginScreen = AppliedByUnaffiliatedProfileOwnerProfile::class.java,
+                        )
+                    ),
+            )
+        assertThat(parameterizedAnnotations)
+            .containsExactly(includeRunOnProfileOwnerProfileWithNoDeviceOwner())
     }
 
     @Test
@@ -182,6 +210,8 @@ class BedsteadJUnit4AnnotationTest {
                                 scopeDevice = AppliedByFinancedDeviceOwner::class.java,
                                 scopeParentUser =
                                     AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
+                                scopeLoginScreen =
+                                    AppliedByUnaffiliatedProfileOwnerProfile::class.java,
                             )
                         ),
                 )
@@ -383,6 +413,7 @@ class BedsteadJUnit4AnnotationTest {
                             scopeDevice = AppliedByFinancedDeviceOwner::class.java,
                             scopeParentUser =
                                 AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
+                            scopeLoginScreen = AppliedByUnaffiliatedProfileOwnerProfile::class.java,
                         )
                     ),
             )
@@ -405,6 +436,7 @@ class BedsteadJUnit4AnnotationTest {
                             scopeDevice = AppliedByFinancedDeviceOwner::class.java,
                             scopeParentUser =
                                 AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
+                            scopeLoginScreen = AppliedByUnaffiliatedProfileOwnerProfile::class.java,
                         )
                     ),
             )
@@ -427,6 +459,7 @@ class BedsteadJUnit4AnnotationTest {
                             scopeDevice = AppliedByFinancedDeviceOwner::class.java,
                             scopeParentUser =
                                 AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
+                            scopeLoginScreen = AppliedByUnaffiliatedProfileOwnerProfile::class.java,
                         )
                     ),
             )
@@ -436,6 +469,30 @@ class BedsteadJUnit4AnnotationTest {
         assertThat(parameterizedAnnotations).isNotEmpty()
         assertThat(parameterizedAnnotations)
             .doesNotContain(includeRunOnOrganizationOwnedProfileOwner())
+    }
+
+    @Test
+    fun cannotSetPolicyTest_scopeLoginScreen_returnsParameterizedAnnotations() {
+        val parameterizedAnnotations =
+            annotationGenerator.getParameterizedAnnotations(
+                arrayOf(cannotSetPolicyTest(scope = POLICY_SCOPE_LOGIN_SCREEN)),
+                classAnnotations =
+                    listOf(
+                        usesEnterprisePolicies(
+                            scopeUser = AppliedBySystemDeviceOwner::class.java,
+                            scopeDevice = AppliedByFinancedDeviceOwner::class.java,
+                            scopeParentUser =
+                                AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
+                            scopeLoginScreen = AppliedByUnaffiliatedProfileOwnerProfile::class.java,
+                        )
+                    ),
+            )
+
+        // It would be unmaintainable to check for all possible test cases here, so we check that
+        // there are some annotations and that the one of the scope is not there.
+        assertThat(parameterizedAnnotations).isNotEmpty()
+        assertThat(parameterizedAnnotations)
+            .doesNotContain(includeRunOnProfileOwnerProfileWithNoDeviceOwner())
     }
 
     @Test
@@ -451,6 +508,8 @@ class BedsteadJUnit4AnnotationTest {
                                 scopeDevice = AppliedByFinancedDeviceOwner::class.java,
                                 scopeParentUser =
                                     AppliedByOrganizationOwnedProfileOwnerProfile::class.java,
+                                scopeLoginScreen =
+                                    AppliedByUnaffiliatedProfileOwnerProfile::class.java,
                             )
                         ),
                 )

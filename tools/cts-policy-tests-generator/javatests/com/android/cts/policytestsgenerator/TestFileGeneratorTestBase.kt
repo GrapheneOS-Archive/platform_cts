@@ -98,6 +98,7 @@ abstract class TestFileGeneratorTestBase {
                 PolicyScope.POLICY_SCOPE_USER -> "User"
                 PolicyScope.POLICY_SCOPE_DEVICE -> "Device"
                 PolicyScope.POLICY_SCOPE_PARENT_USER -> "ParentUser"
+                PolicyScope.POLICY_SCOPE_LOGIN_SCREEN -> "LoginScreen"
                 else -> throw IllegalArgumentException("Invalid policy scope $scope")
             }
         val regex =
