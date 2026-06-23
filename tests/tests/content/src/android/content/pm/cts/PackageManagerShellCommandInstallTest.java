@@ -356,7 +356,7 @@ public class PackageManagerShellCommandInstallTest {
 
         mUserHelper = new UserHelper(getContext());
 
-        uninstallPackageSilently(TEST_APP_PACKAGE);
+        uninstallIfInstalled(TEST_APP_PACKAGE);
 
         mRoleManager = (RoleManager) getContext().getSystemService(Context.ROLE_SERVICE);
         mUserManager = (UserManager) getContext().getSystemService(Context.USER_SERVICE);
@@ -381,10 +381,10 @@ public class PackageManagerShellCommandInstallTest {
 
     @AfterClass
     public static void onAfterClass() throws Exception {
-        uninstallPackageSilently(TEST_APP_PACKAGE);
+        uninstallIfInstalled(TEST_APP_PACKAGE);
 
-        uninstallPackageSilently(TEST_VERIFIER_PACKAGE);
-        uninstallPackageSilently(TEST_SUFFICIENT_VERIFIER_PACKAGE);
+        uninstallIfInstalled(TEST_VERIFIER_PACKAGE);
+        uninstallIfInstalled(TEST_SUFFICIENT_VERIFIER_PACKAGE);
 
         uninstallPackageSilently(TEST_SDK_USER_PACKAGE);
         uninstallPackageSilently(TEST_SDK3_PACKAGE);
@@ -3394,11 +3394,20 @@ public class PackageManagerShellCommandInstallTest {
     }
 
     static boolean isAppInstalled(String packageName) throws IOException {
-        final String commandResult = executeShellCommand("pm list packages");
-        final int prefixLength = "package:".length();
-        return Arrays.stream(commandResult.split("\\r?\\n")).anyMatch(
-                line -> line.length() > prefixLength && line.substring(prefixLength).equals(
-                        packageName));
+        try {
+            getContext()
+                    .getPackageManager()
+                    .getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0));
+            return true;
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
+    private static void uninstallIfInstalled(String packageName) throws IOException {
+        if (isAppInstalled(packageName)) {
+            uninstallPackageSilently(packageName);
+        }
     }
 
     private boolean isSdkInstalled(String name, int versionMajor) throws IOException {
