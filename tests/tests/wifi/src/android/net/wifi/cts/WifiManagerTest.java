@@ -8311,7 +8311,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
 
 
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(Flags.FLAG_GET_SUPPORTED_INTERFACE_NAMES)
     @ApiTest(apis = {"android.net.wifi.WifiManager#getSupportedInterfaceNames"})
     @Test
     public void testGetSupportedInterfaceNames() throws Exception {
