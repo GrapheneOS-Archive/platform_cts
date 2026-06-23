@@ -365,7 +365,7 @@
 
         <activity android:name="android.server.wm.KeyEventActivity"
              android:exported="true"
-             android:configChanges="orientation|screenLayout|keyboard|keyboardHidden|navigation"
+             android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation"
              android:showWhenLocked="true"/>
         <activity android:name="android.server.wm.insets.WindowInsetsPolicyTest$TestActivity"
              android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
