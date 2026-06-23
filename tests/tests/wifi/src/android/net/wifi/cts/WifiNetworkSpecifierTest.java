@@ -56,7 +56,6 @@ import com.android.compatibility.common.util.ApiLevelUtil;
 import com.android.compatibility.common.util.FeatureUtil;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.ShellIdentityUtils;
-import com.android.wifi.flags.Flags;
 
 import org.junit.After;
 import org.junit.AfterClass;
@@ -335,8 +334,7 @@ public class WifiNetworkSpecifierTest extends WifiJUnit4TestBase {
         assertThat(ScanResult.convertFrequencyMhzToChannelIfSupported(specifier
                 .getPreferredChannelFrequenciesMhz()[0]) != ScanResult.UNSPECIFIED).isTrue();
         testSuccessfulConnectionWithSpecifier(specifier);
-        if (Flags.localOnlyDisconnectReason()
-                && ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU)) {
+        if (ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU)) {
             CountDownLatch blocker = new CountDownLatch(1);
             WifiManager.LocalOnlyDisconnectionStatusListener listener =
                     new WifiManager.LocalOnlyDisconnectionStatusListener() {
