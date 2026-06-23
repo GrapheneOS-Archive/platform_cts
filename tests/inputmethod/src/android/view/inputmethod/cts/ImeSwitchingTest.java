@@ -17,7 +17,6 @@
 package android.view.inputmethod.cts;
 
 import static android.server.wm.BuildUtils.HW_TIMEOUT_MULTIPLIER;
-import static android.view.inputmethod.Flags.FLAG_ENFORCE_DEVICE_POLICY_IME;
 import static android.view.inputmethod.cts.util.InputMethodVisibilityVerifier.expectImeVisible;
 import static android.view.inputmethod.cts.util.TestUtils.runOnMainSync;
 
@@ -34,9 +33,6 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.UserHandle;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.LockScreenSession;
 import android.server.wm.WindowManagerStateHelper;
 import android.view.inputmethod.InputMethodManager;
@@ -76,11 +72,6 @@ public final class ImeSwitchingTest extends EndToEndImeTestBase {
     private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(10) * HW_TIMEOUT_MULTIPLIER;
 
     private static final String FEATURE_TV_OPERATOR_TIER = "com.google.android.tv.operator_tier";
-
-    private final DeviceFlagsValueProvider mFlagsValueProvider = new DeviceFlagsValueProvider();
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Test
     public void testSwitchingIme() throws Exception {
@@ -255,7 +246,6 @@ public final class ImeSwitchingTest extends EndToEndImeTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENFORCE_DEVICE_POLICY_IME)
     public void testDevicePolicyIme() throws Throwable {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         final var pm = context.getPackageManager();
@@ -369,8 +359,7 @@ public final class ImeSwitchingTest extends EndToEndImeTestBase {
 
                                 final var editText = new EditText(activity);
                                 editText.setPrivateImeOptions(marker);
-                                if (mFlagsValueProvider.getBoolean(FLAG_ENFORCE_DEVICE_POLICY_IME)
-                                        && enforceDevicePolicy) {
+                                if (enforceDevicePolicy) {
                                     editText.setEnforceImePolicyUser(
                                             UserHandle.of(UserHandle.myUserId()));
                                 }
