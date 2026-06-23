@@ -427,6 +427,9 @@ public class SurfaceControlInputReceiverTests {
                             Duration.ofSeconds(WAIT_TIME_S)));
             final Point coord = new Point(bounds.left + bounds.width() / 2,
                     bounds.top + bounds.height() / 2);
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .syncInputTransactions(true);
             sendTap(InstrumentationRegistry.getInstrumentation(), coord);
 
             assertTrue("Failed to receive touch event on host",
