@@ -23,7 +23,6 @@ import static android.mediav2.common.cts.CodecTestBase.SupportClass.CODEC_ANY;
 import static android.mediav2.common.cts.CodecTestBase.SupportClass.CODEC_OPTIONAL;
 
 import static com.android.media.extractor.flags.Flags.extractorMp4EnableApv;
-import static com.android.media.extractor.flags.Flags.extractorMp4EnableVvc;
 
 import android.media.MediaFormat;
 import android.mediav2.common.cts.CodecDecoderTestBase;
@@ -82,7 +81,7 @@ public class DecoderColorAspectsTest extends CodecDecoderTestBase {
         mCheckESList.add(MediaFormat.MIMETYPE_VIDEO_MPEG2);
         mCheckESList.add(MediaFormat.MIMETYPE_VIDEO_AV1);
         if (IS_AFTER_B) {
-            if (vvcSupport() && extractorMp4EnableVvc()) {
+            if (vvcSupport()) {
                 mCheckESList.add(MediaFormat.MIMETYPE_VIDEO_VVC);
             }
         }
@@ -292,7 +291,7 @@ public class DecoderColorAspectsTest extends CodecDecoderTestBase {
             }
         }
         if (IS_AFTER_B) {
-            if (vvcSupport() && extractorMp4EnableVvc()) {
+            if (vvcSupport()) {
                 exhaustiveArgsList.addAll(Arrays.asList(new Object[][]{
                         {MediaFormat.MIMETYPE_VIDEO_VVC,
                             "bbb_320x180_color_bt2020_smpte2084_lr_vvc.mp4",

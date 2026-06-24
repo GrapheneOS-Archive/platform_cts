@@ -21,7 +21,6 @@ import static android.media.MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION;
 
 import static com.android.media.extractor.flags.Flags.FLAG_EXTRACTOR_MP4_ENABLE_APV;
 import static com.android.media.extractor.flags.Flags.FLAG_EXTRACTOR_MP4_ENABLE_IAMF;
-import static com.android.media.extractor.flags.Flags.FLAG_EXTRACTOR_MP4_ENABLE_VVC;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -293,7 +292,6 @@ public class MediaExtractorTest {
                 profile);
     }
 
-    @RequiresFlagsEnabled(FLAG_EXTRACTOR_MP4_ENABLE_VVC)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     @Test
     public void testVvcMediaExtractor() throws Exception {
@@ -323,7 +321,6 @@ public class MediaExtractorTest {
                 "Mismatched level", MediaCodecInfo.CodecProfileLevel.VVCMainTierLevel20, level);
     }
 
-    @RequiresFlagsEnabled(FLAG_EXTRACTOR_MP4_ENABLE_VVC)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     @Test
     public void testVvcHdrMediaExtractor() throws Exception {
