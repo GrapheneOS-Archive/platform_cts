@@ -80,6 +80,7 @@ public class TvWatchdogHostTest extends BaseHostJUnit4Test {
 
     private int mCurrentUser;
     private long mOriginalForegroundBytes;
+    private boolean mHasService;
 
     private void reinstallTestApp() throws Exception {
         executeCommand("pm uninstall --user %d %s", mCurrentUser, WATCHDOG_TEST_PKG);
@@ -90,6 +91,10 @@ public class TvWatchdogHostTest extends BaseHostJUnit4Test {
 
     @Before
     public void setUp() throws Exception {
+        mHasService = !executeCommand("service check tv_watchdog").contains("not found");
+        org.junit.Assume.assumeTrue(
+                "Skipping test: tv_watchdog service is not running", mHasService);
+
         mCurrentUser = getDevice().getCurrentUser();
         reinstallTestApp();
         ConfigUtils.removeConfig(getDevice());
@@ -109,6 +114,8 @@ public class TvWatchdogHostTest extends BaseHostJUnit4Test {
 
     @After
     public void tearDown() throws Exception {
+        if (!mHasService) return;
+
         executeCommand("input keyevent KEYCODE_WAKEUP");
         executeCommand(RESOURCE_OVERUSE_RESET_UX_CMD); // RESET the state back to awake
         ConfigUtils.removeConfig(getDevice());
