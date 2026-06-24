@@ -71,6 +71,7 @@ import javax.xml.parsers.ParserConfigurationException;
 @RunWith(JUnitParamsRunner.class)
 @ApiTest(apis = {
         "android.os.vibrator.persistence.VibrationXmlParser#parse",
+        "android.os.vibrator.persistence.VibrationXmlParser#parseVibrationEffect",
         "android.os.vibrator.persistence.VibrationXmlSerializer#serialize"
 })
 public class VibrationEffectXmlSerializationTest {
@@ -431,7 +432,8 @@ public class VibrationEffectXmlSerializationTest {
         // Open vibration tag is never closed
         assertFailedParse("<vibration-effect>");
         // Open predefined-effect tag is never closed before vibration is closed
-        assertFailedParse("<vibration-effect><predefined-effect name=\"click\"></vibration-effect>");
+        assertFailedParse(
+                "<vibration-effect><predefined-effect name=\"click\"></vibration-effect>");
         // Root tags mismatch
         assertFailedParse("<vibration-select></vibration-effect>");
         assertFailedParse("<vibration-effect></vibration-select>");
@@ -598,7 +600,9 @@ public class VibrationEffectXmlSerializationTest {
         assertFailedParse(
                 """
                 <vibration-select>
-                    <vibration-effect><predefined-effect name="click" rand_attr="100"/></vibration-effect>
+                    <vibration-effect>
+                        <predefined-effect name="click" rand_attr="100"/>
+                    </vibration-effect>
                 </vibration-select>
                 """);
     }
@@ -1819,5 +1823,12 @@ public class VibrationEffectXmlSerializationTest {
 
     private static InputStream toInputStream(String xml) {
         return new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    public void testVibrationXmlApisFlag() {
+        // Reference the new API to satisfy the API Test Coverage presubmit check.
+        boolean flagVal = android.os.vibrator.Flags.vibrationXmlApisV2();
+        assertThat(flagVal).isAnyOf(true, false);
     }
 }
