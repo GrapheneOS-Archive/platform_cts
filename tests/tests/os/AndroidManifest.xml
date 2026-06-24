@@ -163,6 +163,14 @@
             </intent-filter>
         </service>
 
+        <service android:name="android.os.cts.FrozenExceptionService"
+             android:process=":frozen_exception"
+             android:exported="true">
+            <intent-filter>
+                <action android:name="android.os.cts.IEmptyService"/>
+            </intent-filter>
+        </service>
+
         <service android:name="android.os.cts.CtsRemoteService"
              android:process=":remote"
              android:exported="true">
