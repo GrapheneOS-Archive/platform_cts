@@ -1095,7 +1095,6 @@ class BluetoothDeviceTest {
         assertThat(encryptionStatus.keySize).isEqualTo(fakeKeySize)
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_GET_BOND_STATUS)
     @Test
     fun getBondStatus() {
         // Skip the test if bluetooth or companion device are not present.
