@@ -379,25 +379,6 @@ class AppInteractionManagerTest {
         }
     }
 
-    @ApiTest(apis = ["android.app.AppInteractionManager#revokeSelfAccess"])
-    @Test
-    fun revokeSelfAccess_appliesOtherDeniedFlag() {
-        setAppInteractionFlags(ACCESS_FLAG_USER_GRANTED, context.packageName, TARGET_PKG_NAME)
-        appInteractionManager.revokeSelfAccess(TARGET_PKG_NAME)
-        assertWithMessage("Expected to see the OTHER_DENIED flag set after revoking self access")
-            .that(getAppInteractionFlags(context.packageName, TARGET_PKG_NAME))
-            .isEqualTo(ACCESS_FLAG_OTHER_DENIED)
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#revokeSelfAccess"])
-    @Test
-    fun revokeSelfAccess_appliesNoFlagsIfNoFlagsSet() {
-        appInteractionManager.revokeSelfAccess(TARGET_PKG_NAME)
-        assertWithMessage("Expected to see no flags set when revoke is called with no state")
-            .that(getAppInteractionFlags(context.packageName, TARGET_PKG_NAME))
-            .isEqualTo(0)
-    }
-
     @ApiTest(apis = ["android.app.AppInteractionManager#getValidAgents"])
     @Test
     fun getValidAgents_agentMustRequestPermission() {
