@@ -60,7 +60,11 @@ import org.junit.runner.RunWith;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
@@ -282,8 +286,9 @@ public class NetworkScanApiTest extends BaseCarrierApiTest {
 
     private List<RadioAccessSpecifier> getRadioAccessSpecifier(List<CellInfo> allCellInfo) {
         List<RadioAccessSpecifier> radioAccessSpecifier = new ArrayList<>();
-        List<Integer> wcdmaChannels = new ArrayList<>();
-        List<Integer> gsmChannels = new ArrayList<>();
+        Map<Integer, Set<Integer>> wcdmaBandsAndChannels = new HashMap<>();
+        Map<Integer, Set<Integer>> gsmBandsAndChannels = new HashMap<>();
+
         for (int i = 0; i < allCellInfo.size(); i++) {
             CellInfo cellInfo = allCellInfo.get(i);
             if (cellInfo instanceof CellInfoLte) {
@@ -300,35 +305,188 @@ public class NetworkScanApiTest extends BaseCarrierApiTest {
                             new RadioAccessSpecifier(
                                     ranLte,
                                     cellIdentity.getBands(),
-                                    cellIdentity.getEarfcn() == cellInfo.UNAVAILABLE
+                                    cellIdentity.getEarfcn() == CellInfo.UNAVAILABLE
                                             ? null
                                             : new int[] {cellIdentity.getEarfcn()}));
                 }
             } else if (cellInfo instanceof CellInfoWcdma) {
-                wcdmaChannels.add(((CellInfoWcdma) cellInfo).getCellIdentity().getUarfcn());
+                int uarfcn = ((CellInfoWcdma) cellInfo).getCellIdentity().getUarfcn();
+                int band = getOperatingBandForUarfcn(uarfcn);
+                if (band != INVALID_BAND) {
+                    wcdmaBandsAndChannels.computeIfAbsent(
+                            band, k -> new LinkedHashSet<>()).add(uarfcn);
+                }
             } else if (cellInfo instanceof CellInfoGsm) {
-                gsmChannels.add(((CellInfoGsm) cellInfo).getCellIdentity().getArfcn());
+                int arfcn = ((CellInfoGsm) cellInfo).getCellIdentity().getArfcn();
+                int band = getOperatingBandForArfcn(arfcn);
+                if (band != INVALID_BAND) {
+                    gsmBandsAndChannels.computeIfAbsent(
+                            band, k -> new LinkedHashSet<>()).add(arfcn);
+                }
             }
         }
-        if (!wcdmaChannels.isEmpty()) {
-            Log.d(TAG, "wcdma channels" + wcdmaChannels.toString());
+
+        for (Map.Entry<Integer, Set<Integer>> entry : wcdmaBandsAndChannels.entrySet()) {
+            int band = entry.getKey();
+            Set<Integer> channels = entry.getValue();
+            Log.d(TAG, "wcdma band: " + band + " channels: " + channels);
             int ranWcdma = AccessNetworkConstants.AccessNetworkType.UTRAN;
             radioAccessSpecifier.add(
                     new RadioAccessSpecifier(
                             ranWcdma,
-                            null /* bands */,
-                            wcdmaChannels.stream().mapToInt(i -> i).toArray()));
+                            new int[] {band},
+                            channels.stream().mapToInt(i -> i).toArray()));
         }
-        if (!gsmChannels.isEmpty()) {
-            Log.d(TAG, "gsm channels" + gsmChannels.toString());
+
+        for (Map.Entry<Integer, Set<Integer>> entry : gsmBandsAndChannels.entrySet()) {
+            int band = entry.getKey();
+            Set<Integer> channels = entry.getValue();
+            Log.d(TAG, "gsm band: " + band + " channels: " + channels);
             int ranGsm = AccessNetworkConstants.AccessNetworkType.GERAN;
             radioAccessSpecifier.add(
                     new RadioAccessSpecifier(
                             ranGsm,
-                            null /* bands */,
-                            gsmChannels.stream().mapToInt(i -> i).toArray()));
+                            new int[] {band},
+                            channels.stream().mapToInt(i -> i).toArray()));
         }
+
         return radioAccessSpecifier;
+    }
+
+    private static final int INVALID_BAND = -1;
+
+    private static final int[] ADDL_BAND_2 = {
+        412, 437, 462, 487, 512, 537, 562, 587, 612, 637, 662, 687
+    };
+    private static final int[] ADDL_BAND_4 = {
+        1887, 1912, 1937, 1962, 1987, 2012, 2037, 2062, 2087
+    };
+    private static final int[] ADDL_BAND_5 = {
+        1007, 1012, 1032, 1037, 1062, 1087
+    };
+    private static final int[] ADDL_BAND_6 = {
+        1037, 1062
+    };
+    private static final int[] ADDL_BAND_7 = {
+        2587, 2612, 2637, 2662, 2687, 2712, 2737, 2762, 2787, 2812, 2837, 2862, 2887, 2912
+    };
+    private static final int[] ADDL_BAND_10 = {
+        3412, 3437, 3462, 3487, 3512, 3537, 3562, 3587, 3612, 3637, 3662, 3687
+    };
+    private static final int[] ADDL_BAND_12 = {
+        3932, 3957, 3962, 3987, 3992
+    };
+    private static final int[] ADDL_BAND_13 = {
+        4067, 4092
+    };
+    private static final int[] ADDL_BAND_14 = {
+        4167, 4192
+    };
+    private static final int[] ADDL_BAND_19 = {
+        787, 812, 837
+    };
+    private static final int[] ADDL_BAND_25 = {
+        6292, 6317, 6342, 6367, 6392, 6417, 6442, 6467, 6492, 6517, 6542, 6567, 6592
+    };
+    private static final int[] ADDL_BAND_26 = {
+        5937, 5962, 5987, 5992, 6012, 6017, 6037, 6042, 6062, 6067, 6087
+    };
+
+    private int getOperatingBandForArfcn(int arfcn) {
+        if (arfcn >= 0 && arfcn <= 124) {
+            return AccessNetworkConstants.GeranBand.BAND_E900;
+        } else if (arfcn >= 128 && arfcn <= 251) {
+            return AccessNetworkConstants.GeranBand.BAND_850;
+        } else if (arfcn >= 259 && arfcn <= 293) {
+            return AccessNetworkConstants.GeranBand.BAND_450;
+        } else if (arfcn >= 306 && arfcn <= 340) {
+            return AccessNetworkConstants.GeranBand.BAND_480;
+        } else if (arfcn >= 438 && arfcn <= 511) {
+            return AccessNetworkConstants.GeranBand.BAND_750;
+        } else if (arfcn >= 512 && arfcn <= 885) {
+            // ARFCN between 512 and 810 are also part of BAND_PCS1900.
+            // If the country is US or Canada, map to PCS1900, otherwise DCS1800.
+            if (arfcn <= 810) {
+                String country = mTelephonyManager.getNetworkCountryIso();
+                if ("us".equalsIgnoreCase(country) || "ca".equalsIgnoreCase(country)) {
+                    return AccessNetworkConstants.GeranBand.BAND_PCS1900;
+                }
+            }
+            return AccessNetworkConstants.GeranBand.BAND_DCS1800;
+        } else if (arfcn >= 940 && arfcn <= 974) {
+            return AccessNetworkConstants.GeranBand.BAND_ER900;
+        } else if (arfcn >= 975 && arfcn <= 1023) {
+            return AccessNetworkConstants.GeranBand.BAND_E900;
+        }
+        return INVALID_BAND;
+    }
+
+    private int getOperatingBandForUarfcn(int uarfcn) {
+        if (uarfcn >= 10562 && uarfcn <= 10838) {
+            return AccessNetworkConstants.UtranBand.BAND_1;
+        } else if ((uarfcn >= 9662 && uarfcn <= 9938)
+                || Arrays.binarySearch(ADDL_BAND_2, uarfcn) >= 0) {
+            return AccessNetworkConstants.UtranBand.BAND_2;
+        } else if (uarfcn >= 1162 && uarfcn <= 1513) {
+            return AccessNetworkConstants.UtranBand.BAND_3;
+        } else if ((uarfcn >= 1537 && uarfcn <= 1738)
+                || Arrays.binarySearch(ADDL_BAND_4, uarfcn) >= 0) {
+            return AccessNetworkConstants.UtranBand.BAND_4;
+        } else if (uarfcn >= 4387 && uarfcn <= 4413) {
+            // Band 6 is a subset of band 5. Only Japan uses band 6 and Japan does not have band 5.
+            String country = mTelephonyManager.getNetworkCountryIso();
+            if ("jp".equalsIgnoreCase(country)) {
+                return AccessNetworkConstants.UtranBand.BAND_6;
+            } else {
+                return AccessNetworkConstants.UtranBand.BAND_5;
+            }
+        } else if ((uarfcn >= 4357 && uarfcn <= 4458)
+                || Arrays.binarySearch(ADDL_BAND_5, uarfcn) >= 0) {
+            if (Arrays.binarySearch(ADDL_BAND_6, uarfcn) >= 0) {
+                String country = mTelephonyManager.getNetworkCountryIso();
+                if ("jp".equalsIgnoreCase(country)) {
+                    return AccessNetworkConstants.UtranBand.BAND_6;
+                }
+            }
+            return AccessNetworkConstants.UtranBand.BAND_5;
+        } else if ((uarfcn >= 2237 && uarfcn <= 2563)
+                || Arrays.binarySearch(ADDL_BAND_7, uarfcn) >= 0) {
+            return AccessNetworkConstants.UtranBand.BAND_7;
+        } else if (uarfcn >= 2937 && uarfcn <= 3088) {
+            return AccessNetworkConstants.UtranBand.BAND_8;
+        } else if (uarfcn >= 9237 && uarfcn <= 9387) {
+            return AccessNetworkConstants.UtranBand.BAND_9;
+        } else if ((uarfcn >= 3112 && uarfcn <= 3388)
+                || Arrays.binarySearch(ADDL_BAND_10, uarfcn) >= 0) {
+            return AccessNetworkConstants.UtranBand.BAND_10;
+        } else if (uarfcn >= 3712 && uarfcn <= 3787) {
+            return AccessNetworkConstants.UtranBand.BAND_11;
+        } else if ((uarfcn >= 3842 && uarfcn <= 3903)
+                || Arrays.binarySearch(ADDL_BAND_12, uarfcn) >= 0) {
+            return AccessNetworkConstants.UtranBand.BAND_12;
+        } else if ((uarfcn >= 4017 && uarfcn <= 4043)
+                || Arrays.binarySearch(ADDL_BAND_13, uarfcn) >= 0) {
+            return AccessNetworkConstants.UtranBand.BAND_13;
+        } else if ((uarfcn >= 4117 && uarfcn <= 4143)
+                || Arrays.binarySearch(ADDL_BAND_14, uarfcn) >= 0) {
+            return AccessNetworkConstants.UtranBand.BAND_14;
+        } else if ((uarfcn >= 712 && uarfcn <= 763)
+                || Arrays.binarySearch(ADDL_BAND_19, uarfcn) >= 0) {
+            return AccessNetworkConstants.UtranBand.BAND_19;
+        } else if (uarfcn >= 4512 && uarfcn <= 4638) {
+            return AccessNetworkConstants.UtranBand.BAND_20;
+        } else if (uarfcn >= 862 && uarfcn <= 912) {
+            return AccessNetworkConstants.UtranBand.BAND_21;
+        } else if (uarfcn >= 4662 && uarfcn <= 5038) {
+            return AccessNetworkConstants.UtranBand.BAND_22;
+        } else if ((uarfcn >= 5112 && uarfcn <= 5413)
+                || Arrays.binarySearch(ADDL_BAND_25, uarfcn) >= 0) {
+            return AccessNetworkConstants.UtranBand.BAND_25;
+        } else if ((uarfcn >= 5762 && uarfcn <= 5913)
+                || Arrays.binarySearch(ADDL_BAND_26, uarfcn) >= 0) {
+            return AccessNetworkConstants.UtranBand.BAND_26;
+        }
+        return INVALID_BAND;
     }
 
     /** Tests that the device properly requests a network scan. */
