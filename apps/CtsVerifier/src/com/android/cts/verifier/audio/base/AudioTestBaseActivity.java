@@ -76,6 +76,8 @@ public abstract class AudioTestBaseActivity extends PassFailButtons.Activity
             case TEST_STATUS_SKIPPED:
             case TEST_STATUS_SKIPPED_UNSUPPORTED_DEVICE:
             case TEST_STATUS_PASSED_ON_COMPLETION:
+            case TEST_STATUS_FAILED_NOT_YET_MANDATED:
+            case TEST_STATUS_MARGINAL_PASSED:
                 canPass = true;
                 break;
             case TEST_STATUS_FAILED:
@@ -123,6 +125,8 @@ public abstract class AudioTestBaseActivity extends PassFailButtons.Activity
                 case TEST_STATUS_SKIPPED:
                 case TEST_STATUS_SKIPPED_UNSUPPORTED_DEVICE:
                 case TEST_STATUS_PASSED_ON_COMPLETION:
+                case TEST_STATUS_FAILED_NOT_YET_MANDATED:
+                case TEST_STATUS_MARGINAL_PASSED:
                     // User pressed FAIL button despite passing or skipped metrics
                     markAsFailed("Explicit failure despite passing/skipped metrics.");
                     break;
@@ -140,13 +144,16 @@ public abstract class AudioTestBaseActivity extends PassFailButtons.Activity
             // passed is true
             switch (currentStatus) {
                 case TEST_STATUS_FAILED:
-                    // Contradiction! A tester pressed Pass or a test explicitly called
-                    // setTestResultAndFinish(true)
-                    // despite failing underlying metrics. Record as a soft-fail audit trail
-                    // (PASSED_ON_COMPLETION)
-                    // to avoid production crashes by throwing exceptions.
-                    markAsFailedButNotMandated("Explicit pass despite failed metrics.");
-                    break;
+                    // The test has been marked as failed.
+                    // There are two scenarios we will reach this block:
+                    // 1. The pass button was somehow enabled and pressed by the tester.
+                    // 2. The test itself accidentally called setTestResultAndFinish(true)
+
+                    // ERROR: This block should never be reached under normal operation.
+                    throw new IllegalStateException(
+                            "Contradiction! A tester pressed Pass or a test explicitly called"
+                                + " setTestResultAndFinish(true) despite the test has been marked"
+                                + " as failed.");
                 case TEST_STATUS_UNSPECIFIED:
                 case TEST_STATUS_NOT_RUN:
                     // Transition to passed
@@ -156,6 +163,8 @@ public abstract class AudioTestBaseActivity extends PassFailButtons.Activity
                 case TEST_STATUS_SKIPPED:
                 case TEST_STATUS_SKIPPED_UNSUPPORTED_DEVICE:
                 case TEST_STATUS_PASSED_ON_COMPLETION:
+                case TEST_STATUS_FAILED_NOT_YET_MANDATED:
+                case TEST_STATUS_MARGINAL_PASSED:
                 default:
                     // Preserve existing passing/skipped/soft-pass status
                     break;

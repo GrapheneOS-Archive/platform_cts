@@ -52,7 +52,7 @@ public class AudioMetricsRepositoryTest {
                         .setTestName("audio_workload_test")
                         .setDisplayMode("unfolded")
                         .setTestHarness(AudioTestHarness.MANUAL)
-                        .setTestStatus(TestStatus.TEST_STATUS_PASSED_ON_COMPLETION)
+                        .setTestStatus(TestStatus.TEST_STATUS_FAILED_NOT_YET_MANDATED)
                         .setSkipReason(SkipReason.BELOW_REQUIRED_MPC)
                         .setTestDetail("Max voices reached: 55")
                         .build();
@@ -83,7 +83,7 @@ public class AudioMetricsRepositoryTest {
         assertEquals("audio_workload_test", infoJson.getString("test_name"));
         assertEquals("unfolded", infoJson.getString("display_mode"));
         assertEquals("MANUAL", infoJson.getString("test_harness"));
-        assertEquals("TEST_STATUS_PASSED_ON_COMPLETION", infoJson.getString("test_status"));
+        assertEquals("TEST_STATUS_FAILED_NOT_YET_MANDATED", infoJson.getString("test_status"));
         assertEquals("BELOW_REQUIRED_MPC", infoJson.getString("skip_reason"));
         assertEquals("Max voices reached: 55", infoJson.getString("test_detail"));
 
