@@ -561,10 +561,8 @@ public class PeopleContract_PeopleProviderTest {
                 assertThat(c.moveToFirst()).isTrue();
             }
 
-            // Arm the latch to await the background prefetch query triggered by ContactsProvider,
-            // ensuring the cache is fully warmed before we perform our verification query.
-            CountDownLatch prefetchLatch = new CountDownLatch(1);
-            CtsFakePeopleDirectoryProvider.sQueryLatch = prefetchLatch;
+            boolean initialQueried = latch.await(5, TimeUnit.SECONDS);
+            assertThat(initialQueried).isTrue();
 
             CtsFakePeopleDirectoryProvider.clearPersons();
             CtsFakePeopleDirectoryProvider.registerPerson(
@@ -577,6 +575,11 @@ public class PeopleContract_PeopleProviderTest {
                             CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.email(),
                             CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.groupLookupKey()));
 
+            // Arm the latch to await the background prefetch query triggered by ContactsProvider,
+            // ensuring the cache is fully warmed before we perform our verification query.
+            CountDownLatch prefetchLatch = new CountDownLatch(1);
+            CtsFakePeopleDirectoryProvider.sQueryLatch = prefetchLatch;
+
             boolean success =
                     PeopleContract.Directory.requestRefresh(
                             ApplicationProvider.getApplicationContext(), null);
@@ -586,7 +589,8 @@ public class PeopleContract_PeopleProviderTest {
             assertThat(queried).isTrue();
 
             try (Cursor c =
-                    mResolver.query(PeopleContract.Persons.CONTENT_URI, null, queryArgs, null)) {
+                    queryAndWaitForNotification(
+                            PeopleContract.Persons.CONTENT_URI, null, queryArgs)) {
                 assertThat(c).isNotNull();
                 assertThat(c.moveToFirst()).isTrue();
                 int nameIdx = c.getColumnIndex(PeopleContract.Persons.DISPLAY_NAME);
