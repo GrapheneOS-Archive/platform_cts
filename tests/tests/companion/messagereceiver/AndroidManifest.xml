@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="android.companion.cts.messagereceiver">
+
+    <uses-permission android:name="android.permission.DELIVER_COMPANION_MESSAGES" />
+    <uses-permission android:name="android.permission.ACCESS_COMPANION_MESSAGE_PCC" />
+
+    <instrumentation
+        android:name="androidx.test.runner.AndroidJUnitRunner"
+        android:targetPackage="android.companion.cts.messagereceiver"
+        android:label="CompanionDeviceManager Message Receiver CTS tests">
+
+    </instrumentation>
+
+    <application>
+        <service android:name="android.companion.cts.common.CompanionMessageReceiverService"
+            android:exported="true"
+            android:permission="android.permission.BIND_COMPANION_MESSAGE_SERVICE">
+            <intent-filter>
+                <action android:name="android.companion.CompanionMessageService" />
+            </intent-filter>
+            <meta-data
+                android:name="receiving_message_type"
+                android:value="MESSAGE_ONEWAY_PCC" />
+        </service>
+    </application>
+
+</manifest>
