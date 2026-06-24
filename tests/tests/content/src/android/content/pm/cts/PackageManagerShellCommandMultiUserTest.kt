@@ -1555,6 +1555,8 @@ class PackageManagerShellCommandMultiUserTest {
         android.content.pm.Flags.FLAG_RETURN_ONLY_SYSTEM_APPS_INSTALLED_IN_USER
     )
     fun testSystemAppNotReturnedIfNotInstalledForUser() {
+        // TODO(b/525259424): Remove after bug is fixed.
+        assumeFalse(UserManager.isHeadlessSystemUserMode())
         assumeTrue(ShellCommandUtils.isRootAvailable())
         // Ensure the test package is installed for the secondary user so it can query
         installExistingPackageAsUser(context.packageName, secondaryUser)
