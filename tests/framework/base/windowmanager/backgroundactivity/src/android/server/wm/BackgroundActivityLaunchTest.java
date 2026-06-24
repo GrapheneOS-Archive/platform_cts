@@ -1496,21 +1496,22 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
             intent.putExtra(EVENT_NOTIFIER_EXTRA, resultReceiver);
             mContext.startActivity(intent);
 
-            // Find settings package and bind widget activity and click the create button.
-            String settingsPkgName = "";
+            // Find bind widget activity and click the create button.
+            ComponentName allowBindActivityComponent = null;
             PackageManager pm = mContext.getPackageManager();
             List<ResolveInfo> ris = pm.queryIntentActivities(appWidgetIntent,
                     PackageManager.MATCH_DEFAULT_ONLY);
             for (ResolveInfo ri : ris) {
                 if (ri.activityInfo.name.contains("AllowBindAppWidgetActivity")) {
-                    settingsPkgName = ri.activityInfo.packageName;
+                    allowBindActivityComponent = new ComponentName(
+                            ri.activityInfo.packageName, ri.activityInfo.name);
                 }
             }
-            assertWithMessage("Cannot find settings app").that(settingsPkgName).isNotEmpty();
-            Boolean hasSettingPkg = device.wait(Until.hasObject(By.pkg(settingsPkgName)),
-                    1000 * 10);
-            assertWithMessage("Unable to start AllowBindAppWidgetActivity " + allTaskStateDumps())
-                    .that(hasSettingPkg).isTrue();
+            assertWithMessage("Cannot find AllowBindAppWidgetActivity")
+                    .that(allowBindActivityComponent).isNotNull();
+            mWmState.waitForValidState(allowBindActivityComponent);
+            mWmState.assertVisibility(allowBindActivityComponent, true);
+
             boolean buttonClicked = false;
             BySelector selector = By.clickable(true);
             List<UiObject2> objects = device.findObjects(selector);
@@ -1532,14 +1533,11 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
             assertWithMessage("Create' button not found/clicked in %s", objectTexts)
                     .that(buttonClicked)
                     .isTrue();
-            boolean settingsGone = device.wait(Until.gone(By.pkg(settingsPkgName)), 1000 * 10);
-            assertWithMessage("%s is not gone\n%s", settingsPkgName, allTaskStateDumps())
-                    .that(settingsGone)
-                    .isTrue();
 
-            // Wait the bind widget activity goes away.
-            waitUntilForegroundChanged(settingsPkgName, false,
-                    ACTIVITY_NOT_RESUMED_TIMEOUT_MS);
+            mWmState.waitForActivityRemoved(allowBindActivityComponent);
+            mWmState.waitForActivityState(widgetConfigTestActivity, WindowManagerState.STATE_RESUMED);
+            mWmState.assertResumedActivity("widgetConfigTestActivity should be resumed",
+                    widgetConfigTestActivity);
         }
     }
 
