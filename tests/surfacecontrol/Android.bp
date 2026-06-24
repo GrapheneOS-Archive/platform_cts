@@ -124,3 +124,15 @@ test_module_config {
         "android.view.surfacecontrol.cts.SurfaceControlViewHostTests",
     ],
 }
+
+test_ownership {
+    name: "CtsSurfaceControlTestsOwnership",
+    test_module: "CtsSurfaceControlTests",
+    component_id: 316245,
+    class_owners: [
+        {
+            class_pattern: "*Choreographer*",
+            component_id: 1075130,
+        },
+    ],
+}
