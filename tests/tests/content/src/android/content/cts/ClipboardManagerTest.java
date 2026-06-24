@@ -165,7 +165,6 @@ public class ClipboardManagerTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = ContentResolver.class)
     public void testSetPrimaryClip_contentUri() {
         Uri contentUri = Uri.parse("content://cts/test/for/clipboardmanager");
         ClipData contentUriData = ClipData.newUri(mContext.getContentResolver(),

@@ -71,7 +71,6 @@ public class ComponentInfoTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = PackageManager.class)
     public void testConstructor() {
         Parcel p = Parcel.obtain();
         ComponentInfo componentInfo = new ComponentInfo();
@@ -285,7 +284,6 @@ public class ComponentInfoTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = PackageManager.class)
     public void testLoadDescription_overSafeLength_getsTrimmed() {
         mComponentInfo = new ComponentInfo();
         mComponentInfo.applicationInfo = new ApplicationInfo();
@@ -305,7 +303,6 @@ public class ComponentInfoTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = PackageManager.class)
     public void testWriteToParcel() {
         Parcel p = Parcel.obtain();
         mComponentInfo = new ComponentInfo();

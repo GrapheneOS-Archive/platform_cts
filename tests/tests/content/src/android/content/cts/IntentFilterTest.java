@@ -820,7 +820,6 @@ public class IntentFilterTest {
     }
 
     @Test
-    @DisabledOnRavenwood
     @RequiresFlagsEnabled(Flags.FLAG_RELATIVE_REFERENCE_INTENT_FILTERS)
     public void testMatchDataWithRelRefGroups() {
         Uri uri = Uri.parse("https://" + HOST + "/path?query=string&cat=gizmo#fragment");
@@ -1230,7 +1229,6 @@ public class IntentFilterTest {
     }
 
     @Test
-    @DisabledOnRavenwood
     @RequiresFlagsEnabled(Flags.FLAG_RELATIVE_REFERENCE_INTENT_FILTERS)
     public void testWriteToXmlWithRelRefGroup() throws IllegalArgumentException,
             IllegalStateException, IOException, MalformedMimeTypeException, XmlPullParserException {
@@ -1612,7 +1610,6 @@ public class IntentFilterTest {
     }
 
     @Test
-    @DisabledOnRavenwood
     @RequiresFlagsEnabled(Flags.FLAG_RELATIVE_REFERENCE_INTENT_FILTERS)
     public void testWriteToParcelWithRelRefGroup() throws MalformedMimeTypeException {
         UriRelativeFilterGroup relRefGroup = new UriRelativeFilterGroup(ACTION_ALLOW);

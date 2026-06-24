@@ -108,7 +108,6 @@ public class EnvironmentTest {
      * churn.
      */
     @Test
-    @DisabledOnRavenwood(reason = "irrelevant on Ravenwood")
     public void testNoAtime() throws Exception {
         try (BufferedReader br = new BufferedReader(new FileReader("/proc/mounts"))) {
             String line;
@@ -156,7 +155,6 @@ public class EnvironmentTest {
      * trouble.
      */
     @Test
-    @DisabledOnRavenwood(reason = "irrelevant on Ravenwood")
     public void testSaneInodes() throws Exception {
         final File file = Environment.getDataDirectory();
         final StructStatVfs stat = Os.statvfs(file.getAbsolutePath());

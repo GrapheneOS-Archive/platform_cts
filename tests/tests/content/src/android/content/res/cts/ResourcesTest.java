@@ -493,7 +493,6 @@ public class ResourcesTest {
     }
 
     @Test
-    @DisabledOnRavenwood(reason = "Context.createConfigurationContext() not supported")
     public void testGetDrawable_ColorStateListConfigurations() {
         final Configuration dayConfiguration = new Configuration(mResources.getConfiguration());
         final Configuration nightConfiguration = new Configuration(mResources.getConfiguration());
