@@ -194,18 +194,21 @@ public class LocaleManagerTests extends ActivityManagerTestBase {
 
     @After
     public void tearDown() throws Exception {
-        unRegisterReceiver(mCallingAppBroadcastReceiver);
-        unRegisterReceiver(mTestAppBroadcastInfoProvider);
-        unRegisterReceiver(mInstallerBroadcastInfoProvider);
-        unRegisterReceiver(mTestAppCreationInfoProvider);
-        unRegisterReceiver(mInstallerAppCreationInfoProvider);
-        unRegisterReceiver(mImeAppCreationInfoProvider);
-        unRegisterReceiver(mImeChangedBroadcastReceiver);
-        resetImes();
+        try {
+            resetImes();
+        } finally {
+            unRegisterReceiver(mCallingAppBroadcastReceiver);
+            unRegisterReceiver(mTestAppBroadcastInfoProvider);
+            unRegisterReceiver(mInstallerBroadcastInfoProvider);
+            unRegisterReceiver(mTestAppCreationInfoProvider);
+            unRegisterReceiver(mInstallerAppCreationInfoProvider);
+            unRegisterReceiver(mImeAppCreationInfoProvider);
+            unRegisterReceiver(mImeChangedBroadcastReceiver);
 
-        stopTestPackage(IME_APP_PACKAGE);
-        stopTestPackage(INSTALLER_PACKAGE);
-        stopTestPackage(TEST_APP_PACKAGE);
+            stopTestPackage(IME_APP_PACKAGE);
+            stopTestPackage(INSTALLER_PACKAGE);
+            stopTestPackage(TEST_APP_PACKAGE);
+        }
     }
 
     private void unRegisterReceiver(BlockingBroadcastReceiver receiver) {
@@ -681,12 +684,12 @@ public class LocaleManagerTests extends ActivityManagerTestBase {
         if (mNeedsImeReset) {
             ShellUtils.runShellCommand("ime reset");
             mNeedsImeReset = false;
-        }
 
-        mImeChangedBroadcastReceiver.await();
-        assertNotEquals("Should be reset to the default IME", mTestIme,
-                mImeChangedBroadcastReceiver.getInputMethodId());
-        mImeChangedBroadcastReceiver.reset();
+            mImeChangedBroadcastReceiver.await();
+            assertNotEquals("Should be reset to the default IME", mTestIme,
+                    mImeChangedBroadcastReceiver.getInputMethodId());
+            mImeChangedBroadcastReceiver.reset();
+        }
     }
 
     private void setTestImeAsActive() throws Exception {
