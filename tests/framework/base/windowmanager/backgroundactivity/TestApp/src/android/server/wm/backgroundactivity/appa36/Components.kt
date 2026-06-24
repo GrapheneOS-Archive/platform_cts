@@ -5,7 +5,7 @@
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ *      http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -16,16 +16,14 @@
 
 package android.server.wm.backgroundactivity.appa36
 
-import android.server.wm.backgroundactivity.appa.Components.APP_A_FOREGROUND_ACTIVITY
-import android.server.wm.backgroundactivity.appa.Components.APP_A_TEST_SERVICE
-import android.server.wm.component.ComponentsProvider
+import android.server.wm.backgroundactivity.appa.BackgroundActivityComponentsProvider
 
 /** Constants for background activity test components in appa36. */
-object Components : ComponentsProvider() {
+object Components : BackgroundActivityComponentsProvider() {
 
     @JvmField val APP_A_36_PACKAGE_NAME = packageName
 
-    @JvmField val APP_A_36_TEST_SERVICE = component(APP_A_TEST_SERVICE.className)
+    @JvmField val APP_A_36_TEST_SERVICE = TEST_SERVICE
 
-    @JvmField val APP_A_36_FOREGROUND_ACTIVITY = component(APP_A_FOREGROUND_ACTIVITY.className)
+    @JvmField val APP_A_36_FOREGROUND_ACTIVITY = FOREGROUND_ACTIVITY
 }
