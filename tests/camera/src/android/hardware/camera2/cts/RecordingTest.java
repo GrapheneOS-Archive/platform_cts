@@ -2972,6 +2972,10 @@ public class RecordingTest extends Camera2SurfaceViewTestCase {
                 getValueFromKeyNonNull(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
 
         long minDuration = config.getOutputMinFrameDuration(MediaRecorder.class, sz);
+        if (minDuration == 0) {
+            return false;
+        }
+
         int maxFrameRate = (int) (1e9f / minDuration);
         return maxFrameRate >= frameRate;
     }
