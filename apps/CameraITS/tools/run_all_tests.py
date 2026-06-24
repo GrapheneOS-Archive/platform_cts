@@ -154,7 +154,7 @@ _SCENE_REQ = types.MappingProxyType({
     'scene2_f': 'The picture with 3 faces in tests/scene2_f/scene2_f.png',
     'scene2_g': 'The picture with 3 profile faces in '
                 'tests/scene2_g/scene2_g.png',
-    'scene3': 'The ISO12233 chart',
+    'scene3': 'The 4 ArUcos with squares chart',
     'scene4': 'A test chart of a circle covering at least the middle 50% of '
               'the scene. See tests/scene4/scene4.png',
     'scene5': 'Capture images with a diffuser attached to the camera. See '

@@ -40,7 +40,7 @@ ARUCO_RELAXED_THRESH_WIN_STEP = 5
 
 TEST_IMG_DIR = os.path.join(os.environ['CAMERA_ITS_TOP'], 'test_images')
 CH_FULL_SCALE = 255
-CHART_FILE = os.path.join(TEST_IMG_DIR, 'ISO12233.png')
+CHART_FILE = os.path.join(TEST_IMG_DIR, '4_arucos_with_squares.png')
 CHART_HEIGHT_31CM = 13.5  # cm height of chart for 31cm distance chart
 CHART_HEIGHT_22CM = 9.5  # cm height of chart for 22cm distance chart
 CHART_DISTANCE_115CM = 115.0  # cm
