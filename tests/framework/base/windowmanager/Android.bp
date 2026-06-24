@@ -19,7 +19,10 @@ package {
 
 filegroup {
     name: "cts-wm-components",
-    srcs: ["**/Components.kt"],
+    srcs: [
+        "**/BackgroundActivityComponentsProvider.kt",
+        "**/Components.kt",
+    ],
     visibility: ["//cts/tests/framework/base/windowmanager/test-apps/app_base"],
 }
 

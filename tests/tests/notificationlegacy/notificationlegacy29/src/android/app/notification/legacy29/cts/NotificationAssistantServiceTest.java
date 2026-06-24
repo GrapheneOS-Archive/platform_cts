@@ -1055,8 +1055,6 @@ public class NotificationAssistantServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            Flags.FLAG_NOTIFICATION_CONVERSATION_CHANNEL_DELETION)
     public void testDeleteConversationNotificationChannel() throws Exception {
         setUpListeners(); // also enables assistant
 

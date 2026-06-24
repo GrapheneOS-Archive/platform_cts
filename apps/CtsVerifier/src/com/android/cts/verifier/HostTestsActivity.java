@@ -68,8 +68,7 @@ public class HostTestsActivity extends PassFailButtons.TestListActivity {
                         "CtsCompanionDeviceManagerMultiDeviceTestCases"),
         new HostTestCategory("NFC Tests")
                 .addTest("CtsNfcHceMultiDeviceTestCases", "CtsNfcHceMultiDeviceTestCases"),
-        new HostTestCategory("Telecom Tests")
-                .addTest("CtsTelecomTest", "CtsTelecomTest"),
+        new HostTestCategory("Telecom Tests").addTest("CtsTelecomTest", "CtsTelecomTest"),
         new HostTestCategory("UWB Tests")
                 .addTest("CtsUwbMultiDeviceFiraRangingTests", "CtsUwbMultiDeviceFiraRangingTests")
                 .addTest("CtsMultiDeviceGenericRangingTests", "CtsMultiDeviceGenericRangingTests")
@@ -91,7 +90,8 @@ public class HostTestsActivity extends PassFailButtons.TestListActivity {
                         "CtsNotificationSizeVerifierHostTest",
                         "CtsNotificationSizeVerifierHostTest"),
         new HostTestCategory("SystemUI Tests")
-                .addTest("CtsSysuiInteractiveTestCases", "CtsSysuiInteractiveTestCases"),
+                .addTest("CtsSysuiInteractiveTestCases", "CtsSysuiInteractiveTestCases")
+                .addTest("CtsAgentTaskInteractiveTestCases", "CtsAgentTaskInteractiveTestCases"),
         new HostTestCategory("USB Tests").addTest("CtsUsbTypecTestCases", "CtsUsbTypecTestCases"),
         new HostTestCategory("Automotive Interactive Tests")
                 .addTest("CtsCarInteractiveTestCases", "CtsCarInteractiveTestCases"),

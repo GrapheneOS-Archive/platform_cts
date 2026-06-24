@@ -498,7 +498,6 @@ public class BlockedNumberContractTest extends TestCaseThatRunsIfTelephonyIsEnab
     public void testBlockSuppression() throws Exception {
         if (!isVersionSupportedFor(Build.VERSION_CODES.BAKLAVA)
                 || !mIsSystemUser
-                || !com.android.server.telecom.flags.Flags.telecomMainlineBlockedNumbersManager()
                 || !isEnhancedBlockingSupported()) {
             Log.i(TAG, "skipping BlockedNumberContractTest");
             return;
@@ -576,9 +575,7 @@ public class BlockedNumberContractTest extends TestCaseThatRunsIfTelephonyIsEnab
     }
 
     public void testEnhancedBlocking() throws Exception {
-        if (!isVersionSupportedFor(Build.VERSION_CODES.BAKLAVA)
-                || !mIsSystemUser
-                || !com.android.server.telecom.flags.Flags.telecomMainlineBlockedNumbersManager()) {
+        if (!isVersionSupportedFor(Build.VERSION_CODES.BAKLAVA) || !mIsSystemUser) {
             Log.i(TAG, "skipping BlockedNumberContractTest");
             return;
         }

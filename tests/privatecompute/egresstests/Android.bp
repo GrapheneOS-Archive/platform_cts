@@ -32,7 +32,13 @@ android_test {
         "src/**/*.java",
         "src/**/*.aidl",
         ":cts-pcc-egress-trigger-aidl",
+        ":cts-pcc-egress-shared-constants",
     ],
+    aidl: {
+        local_include_dirs: [
+            "app/src",
+        ],
+    },
     test_suites: [
         "cts",
         "general-tests",
@@ -42,4 +48,9 @@ android_test {
         ":CtsPccSandboxEgressTestHelperApp",
     ],
     per_testcase_directory: true,
+}
+
+filegroup {
+    name: "cts-pcc-egress-shared-constants",
+    srcs: ["shared/EgressTestConstants.java"],
 }

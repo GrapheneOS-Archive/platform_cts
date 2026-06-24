@@ -101,8 +101,7 @@ def start_its_test_activity_with_name(device_id, activity_name):
     activity_name: str; name of the activity
   """
   run(f'adb -s {device_id} shell input keyevent KEYCODE_WAKEUP')
-  run(f'adb -s {device_id} shell input keyevent KEYCODE_MENU')
-  run(f'adb -s {device_id} shell input keyevent KEYCODE_ESCAPE')
+  run(f'adb -s {device_id} shell wm dismiss-keyguard')
   run(f'adb -s {device_id} shell am start -n '
       f'{activity_name} --activity-brought-to-front '
       '--activity-reorder-to-front')
@@ -143,7 +142,6 @@ def click_on_app_icon(dut, log_path, scene_name):
   dut.ui._ui._conn.settimeout(RPC_TIMEOUT_SEC)
   try:
     dut.adb.shell(['input', 'keyevent', 'KEYCODE_WAKEUP'])
-    dut.adb.shell(['input', 'keyevent', 'KEYCODE_MENU'])
     # Dismiss keyguard and wait a moment for the system to settle
     dut.adb.shell(['wm', 'dismiss-keyguard'])
     time.sleep(WAIT_TIME_SEC)

@@ -54,6 +54,7 @@ public final class TvWatchdogServicePermissionTest {
                                 .getMethod("getService", String.class)
                                 .invoke(null, "tv_watchdog");
         mTvWatchdogService = ITvWatchdogService.Stub.asInterface(binder);
+        org.junit.Assume.assumeNotNull(mTvWatchdogService);
     }
 
     @Test

@@ -97,12 +97,12 @@ public class EncodeVirtualDisplayWithCompositionTestImpl {
 
     private static Handler sHandlerForRunOnMain = new Handler(Looper.getMainLooper());
 
-    private Surface mEncodingSurface;
-    private OutputSurface mDecodingSurface;
+    private volatile Surface mEncodingSurface;
+    private volatile OutputSurface mDecodingSurface;
     private volatile boolean mCodecConfigReceived = false;
     private volatile boolean mCodecBufferReceived = false;
-    private EncodingHelper mEncodingHelper;
-    private MediaCodec mDecoder;
+    private volatile EncodingHelper mEncodingHelper;
+    private volatile MediaCodec mDecoder;
     private final ByteBuffer mPixelBuf = ByteBuffer.allocateDirect(4);
     private volatile boolean mIsQuitting = false;
     private Throwable mTestException;
@@ -158,8 +158,29 @@ public class EncodeVirtualDisplayWithCompositionTestImpl {
             }
         });
         renderingThread.start();
-        renderingThread.join(60000);
-        assertTrue(!renderingThread.isAlive());
+        try {
+            renderingThread.join(60000);
+            assertTrue(!renderingThread.isAlive());
+        } finally {
+            if (renderingThread.isAlive()) {
+                Log.w(TAG, "renderingThread stuck, requesting quit");
+                mIsQuitting = true;
+                try {
+                    renderingThread.join(5000); // wait 5 more seconds for cooperative quit
+                } catch (InterruptedException e) {
+                    // ignore
+                }
+                if (renderingThread.isAlive()) {
+                    Log.e(TAG, "renderingThread still alive, forcing cleanup");
+                    forceCleanup();
+                    try {
+                        renderingThread.join(1000); // wait a bit more
+                    } catch (InterruptedException e) {
+                        // ignore
+                    }
+                }
+            }
+        }
         if (mTestException != null) {
             throw mTestException;
         }
@@ -285,20 +306,49 @@ public class EncodeVirtualDisplayWithCompositionTestImpl {
 
             compositor.stopComposition();
         } finally {
+            cleanupResources();
+        }
+    }
+
+    private final Object mCleanupLock = new Object();
+
+    private void cleanupResources() {
+        synchronized (mCleanupLock) {
             if (mEncodingHelper != null) {
-                mEncodingHelper.stopEncoding();
+                try {
+                    mEncodingHelper.stopEncoding();
+                } catch (Exception e) {
+                    Log.e(TAG, "error stopping encoder", e);
+                }
                 mEncodingHelper = null;
             }
             if (mDecoder != null) {
-                mDecoder.stop();
-                mDecoder.release();
+                try {
+                    mDecoder.stop();
+                } catch (Exception e) {
+                    // ignore
+                }
+                try {
+                    mDecoder.release();
+                } catch (Exception e) {
+                    Log.e(TAG, "error releasing decoder", e);
+                }
                 mDecoder = null;
             }
             if (mDecodingSurface != null) {
-                mDecodingSurface.release();
+                try {
+                    mDecodingSurface.release();
+                } catch (Exception e) {
+                    Log.e(TAG, "error releasing decoding surface", e);
+                }
                 mDecodingSurface = null;
             }
         }
+    }
+
+    private void forceCleanup() {
+        Log.w(TAG, "forceCleanup");
+        cleanupResources();
     }
 
     private static final int NUM_MAX_RETRY = 120;
@@ -308,6 +358,9 @@ public class EncodeVirtualDisplayWithCompositionTestImpl {
             int color) throws Exception {
         BufferInfo info = new BufferInfo();
         for (int i = 0; i < NUM_MAX_RETRY; i++) {
+            if (mIsQuitting) {
+                break;
+            }
             renderer.doRendering(color);
             int bufferIndex = mDecoder.dequeueOutputBuffer(info,  DEQUEUE_TIMEOUT_US);
             if (DBG) {
@@ -334,6 +387,9 @@ public class EncodeVirtualDisplayWithCompositionTestImpl {
             int degrees) throws Exception {
         BufferInfo info = new BufferInfo();
         for (int i = 0; i < NUM_MAX_RETRY; i++) {
+            if (mIsQuitting) {
+                break;
+            }
             renderer.doRendering(-1);
             int bufferIndex = mDecoder.dequeueOutputBuffer(info,  DEQUEUE_TIMEOUT_US);
             if (DBG) {

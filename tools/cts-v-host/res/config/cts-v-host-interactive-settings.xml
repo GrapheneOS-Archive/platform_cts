@@ -25,4 +25,5 @@
     <option name="compatibility:module-arg" value="CtsSysuiInteractiveTestCases:instrumentation-arg:ENABLE_MANUAL:=true" />
     <option name="compatibility:module-arg" value="CtsCarInteractiveTestCases:instrumentation-arg:ENABLE_MANUAL:=true" />
     <option name="compatibility:module-arg" value="CtsPermissionInteractiveTestCases:instrumentation-arg:ENABLE_MANUAL:=true" />
+    <option name="compatibility:module-arg" value="CtsAgentTaskInteractiveTestCases:instrumentation-arg:ENABLE_MANUAL:=true" />
 </configuration>

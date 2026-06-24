@@ -166,7 +166,20 @@ public interface AudioTestInfoReporter {
     default void markAsFailedButNotMandated(String detail) {
         AudioTestInfo.Builder builder =
                 getTestInfo().toBuilder()
-                        .setTestStatus(TestStatus.TEST_STATUS_PASSED_ON_COMPLETION)
+                        .setTestStatus(TestStatus.TEST_STATUS_FAILED_NOT_YET_MANDATED)
+                        .clearSkipReason();
+        if (detail != null) {
+            builder.setTestDetail(detail);
+        } else {
+            builder.clearTestDetail();
+        }
+        setTestInfo(builder.build());
+    }
+
+    default void markAsMarginalPassed(String detail) {
+        AudioTestInfo.Builder builder =
+                getTestInfo().toBuilder()
+                        .setTestStatus(TestStatus.TEST_STATUS_MARGINAL_PASSED)
                         .clearSkipReason();
         if (detail != null) {
             builder.setTestDetail(detail);

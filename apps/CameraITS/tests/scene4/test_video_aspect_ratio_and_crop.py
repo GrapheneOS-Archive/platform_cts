@@ -36,7 +36,7 @@ _HGL10_TESTED_QUALITIES = ('HIGH', '480P', '720P', '1080P', '2160P')
 _MAX_8BIT_IMGS = 255
 _MAX_10BIT_IMGS = 1023
 _NAME = os.path.splitext(os.path.basename(__file__))[0]
-_VIDEO_RECORDING_DURATION_SECONDS = 1
+_VIDEO_RECORDING_DURATION_SECONDS = 3
 
 
 def _print_failed_test_results(failed_ar, failed_fov, failed_crop, quality):

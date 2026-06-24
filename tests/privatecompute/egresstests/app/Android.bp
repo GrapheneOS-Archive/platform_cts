@@ -23,7 +23,13 @@ android_test_helper_app {
     srcs: [
         "src/**/*.java",
         "src/**/*.aidl",
+        ":cts-pcc-egress-shared-constants",
     ],
+    aidl: {
+        local_include_dirs: [
+            "src",
+        ],
+    },
     test_suites: [
         "cts",
         "general-tests",
@@ -37,6 +43,6 @@ android_test_helper_app {
 filegroup {
     name: "cts-pcc-egress-trigger-aidl",
     srcs: [
-        "src/**/IEgressTriggerService.aidl",
+        "src/**/*.aidl",
     ],
 }

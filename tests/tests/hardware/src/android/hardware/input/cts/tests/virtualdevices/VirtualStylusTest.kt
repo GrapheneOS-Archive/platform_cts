@@ -36,7 +36,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-@SuppressLint("MissingCheckFlagsRule") // TODO: b/463342925 - remove once fixed
 @SmallTest
 @RunWith(JUnitParamsRunner::class)
 class VirtualStylusTest : VirtualDeviceTestCase() {

@@ -22,29 +22,32 @@ import androidx.annotation.VisibleForTesting;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.runner.Description;
+import org.junit.runner.notification.Failure;
 import org.junit.runner.notification.RunListener;
 
 /**
- * A device-side listener that collects the WarningForApproval annotation from tests and reports it
- * as an instrumentation status, so that it can be collected by InstrumentationResultParser as a
- * metric `WarningForApproval: category`.
+ * A device-side listener that collects the WarningForApproval annotation from failed tests and
+ * reports it as an instrumentation status, so that it can be collected by
+ * InstrumentationResultParser as a metric `WarningForApproval: category`.
  */
 public class WarningAnnotationDeviceListener extends RunListener {
 
+    @VisibleForTesting static final String WARNING_METRIC_KEY = "WarningForApproval";
+
     @Override
-    public void testFinished(Description description) throws Exception {
+    public void testFailure(Failure failure) throws Exception {
+        Description description = failure.getDescription();
         WarningForApproval warningAnnotation = description.getAnnotation(WarningForApproval.class);
         if (warningAnnotation == null && description.getTestClass() != null) {
             warningAnnotation = description.getTestClass().getAnnotation(WarningForApproval.class);
         }
         if (warningAnnotation != null) {
             Bundle bundle = new Bundle();
-            bundle.putString(
-                    WarningForApproval.class.getSimpleName(), warningAnnotation.category());
+            bundle.putString(WARNING_METRIC_KEY, warningAnnotation.category());
             // Send the annotation as a progress status update (code 2 = INST_STATUS_IN_PROGRESS)
             sendStatus(2, bundle);
         }
-        super.testFinished(description);
+        super.testFailure(failure);
     }
 
     @VisibleForTesting

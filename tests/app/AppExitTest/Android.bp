@@ -36,9 +36,6 @@ android_test {
         "cts-wm-util",
         "libprotobuf-java-lite",
     ],
-    jni_libs: [
-        "libcts_jni",
-    ],
     compile_multilib: "both",
     srcs: [
         ":libtombstone_proto-src",

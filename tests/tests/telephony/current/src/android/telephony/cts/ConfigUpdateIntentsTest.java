@@ -32,18 +32,19 @@ import org.junit.Test;
 public class ConfigUpdateIntentsTest {
 
     public static final String[] CONFIG_UPDATE_INTENT = {
-            "android.intent.action.UPDATE_PINS",
-            "android.intent.action.UPDATE_INTENT_FIREWALL",
-            "android.intent.action.UPDATE_SMS_SHORT_CODES",
-            "android.intent.action.UPDATE_CARRIER_PROVISIONING_URLS",
-            "android.intent.action.UPDATE_CT_LOGS",
-            "android.intent.action.UPDATE_LANG_ID",
-            "android.intent.action.UPDATE_SMART_SELECTION",
-            "android.intent.action.UPDATE_CONVERSATION_ACTIONS",
-            "android.intent.action.UPDATE_NETWORK_WATCHLIST",
-            "android.os.action.UPDATE_CARRIER_ID_DB",
-            "android.os.action.UPDATE_EMERGENCY_NUMBER_DB",
-            "android.os.action.UPDATE_CONFIG"
+        "android.intent.action.UPDATE_PINS",
+        "android.intent.action.UPDATE_INTENT_FIREWALL",
+        "android.intent.action.UPDATE_SMS_SHORT_CODES",
+        "android.intent.action.UPDATE_CARRIER_PROVISIONING_URLS",
+        "android.intent.action.UPDATE_CT_LOGS",
+        "android.intent.action.UPDATE_LANG_ID",
+        "android.intent.action.UPDATE_SMART_SELECTION",
+        "android.intent.action.UPDATE_CONVERSATION_ACTIONS",
+        "android.intent.action.UPDATE_NETWORK_WATCHLIST",
+        "android.os.action.UPDATE_CARRIER_ID_DB",
+        "android.os.action.UPDATE_EMERGENCY_NUMBER_DB",
+        "android.os.action.UPDATE_CONFIG",
+        "android.os.action.UPDATE_CARRIER_PRESET_SIM_PIN_DB"
     };
 
     public static final String[] CONFIG_UPDATE_EXTRA = {
@@ -63,6 +64,7 @@ public class ConfigUpdateIntentsTest {
     private static final int INDEX_INTENT_CARRIER_ID_DB = 9;
     private static final int INDEX_INTENT_EMERGENCY_NUMBER_DB = 10;
     private static final int INDEX_INTENT_CONFIG = 11;
+    private static final int INDEX_INTENT_CARRIER_PRESET_SIM_PIN = 12;
 
     private static final int INDEX_EXTRA_VERSION = 0;
     private static final int INDEX_EXTRA_REQUIRED_HASH = 1;
@@ -149,5 +151,10 @@ public class ConfigUpdateIntentsTest {
                 configUpdateIntent
                         .getExtras()
                         .containsKey(CONFIG_UPDATE_EXTRA[INDEX_EXTRA_DOMAIN]));
+
+        configUpdateIntent.setAction(ConfigUpdate.ACTION_UPDATE_CARRIER_PRESET_SIM_PIN_DB);
+        assertEquals(
+                configUpdateIntent.getAction(),
+                CONFIG_UPDATE_INTENT[INDEX_INTENT_CARRIER_PRESET_SIM_PIN]);
     }
 }

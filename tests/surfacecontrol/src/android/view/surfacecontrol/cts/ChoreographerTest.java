@@ -137,6 +137,7 @@ public class ChoreographerTest {
         }
     }
 
+    @DisabledOnRavenwood(reason = "Flaky on Ravenwood due to lack of VSYNC")
     @Test
     public void testPostCallbackWithDelay() {
         final Runnable addedCallback = mock(Runnable.class);

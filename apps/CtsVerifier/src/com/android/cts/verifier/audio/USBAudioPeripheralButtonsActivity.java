@@ -21,6 +21,7 @@ import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.content.res.Resources;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.util.Log;
@@ -120,7 +121,19 @@ public class USBAudioPeripheralButtonsActivity extends USBAudioPeripheralActivit
 
     private void calculateMatch() {
         if (mIsPeripheralAttached) {
-            mHasPassedTest = mHasBtnA && mHasBtnB && mHasBtnC;
+            boolean interceptedVolume =
+                    getResources()
+                            .getBoolean(
+                                    Resources.getSystem()
+                                            .getIdentifier(
+                                                    "config_handleVolumeKeysInWindowManager",
+                                                    "bool",
+                                                    "android"));
+            if (interceptedVolume) {
+                mHasPassedTest = mHasBtnA;
+            } else {
+                mHasPassedTest = mHasBtnA && mHasBtnB && mHasBtnC;
+            }
             Log.i(TAG, "match:" + mHasPassedTest);
             getPassButton().setEnabled(mHasPassedTest);
         } else {

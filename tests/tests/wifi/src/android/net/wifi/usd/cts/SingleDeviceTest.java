@@ -903,7 +903,6 @@ public class SingleDeviceTest {
 
     /** Test USD characteristics for Proximity Detection support */
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(com.android.wifi.flags.Flags.FLAG_PROXIMITY_RANGING)
     @ApiTest(
             apis = {
                 "android.net.wifi.usd"
@@ -928,7 +927,6 @@ public class SingleDeviceTest {
 
     /** Test set and get for Subscribe config with proximity ranging enabled */
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(com.android.wifi.flags.Flags.FLAG_PROXIMITY_RANGING)
     @ApiTest(
             apis = {
                 "android.net.wifi.usd.SubscribeConfig.Builder#setProximityRangingEnabled",
@@ -964,7 +962,6 @@ public class SingleDeviceTest {
 
     /** Test set and get for Publish config with proximity ranging enabled */
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(com.android.wifi.flags.Flags.FLAG_PROXIMITY_RANGING)
     @ApiTest(
             apis = {
                 "android.net.wifi.usd.PublishConfig.Builder#setProximityRangingEnabled",
@@ -1001,7 +998,6 @@ public class SingleDeviceTest {
 
     /** Test discovery result with proximity ranging information */
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(com.android.wifi.flags.Flags.FLAG_PROXIMITY_RANGING)
     @ApiTest(
             apis = {
                 "android.net.wifi.usd.DiscoveryResult.Builder#setProximityRangingInfo",

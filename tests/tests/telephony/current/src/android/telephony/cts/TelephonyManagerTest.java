@@ -4504,6 +4504,83 @@ public class TelephonyManagerTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(
+            android.app.admin.flags.Flags.FLAG_POLICY_STREAMLINING_CELLULAR_DATA_USAGE)
+    public void testDevicePolicyDataEnable() {
+        assumeTrue(
+                "Device does not have FEATURE_TELEPHONY_DATA",
+                hasFeature(PackageManager.FEATURE_TELEPHONY_DATA));
+
+        // Perform this test on default data subscription.
+        mTelephonyManager =
+                getContext()
+                        .getSystemService(TelephonyManager.class)
+                        .createForSubscriptionId(
+                                SubscriptionManager.getDefaultDataSubscriptionId());
+
+        boolean isUserDataEnabled =
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        mTelephonyManager,
+                        (tm) ->
+                                tm.isDataEnabledForReason(
+                                        TelephonyManager.DATA_ENABLED_REASON_USER));
+        try {
+            // Ensure User Data is enabled so that disabling device policy data will actually turn
+            // off connections
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mTelephonyManager,
+                    (tm) ->
+                            tm.setDataEnabledForReason(
+                                    TelephonyManager.DATA_ENABLED_REASON_USER, true));
+
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mTelephonyManager,
+                    (tm) ->
+                            tm.setDataEnabledForReason(
+                                    TelephonyManager.DATA_ENABLED_REASON_DEVICE_POLICY, false));
+
+            waitForMs(1000);
+            boolean isDataEnabledForReason =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            mTelephonyManager,
+                            (tm) ->
+                                    tm.isDataEnabledForReason(
+                                            TelephonyManager.DATA_ENABLED_REASON_DEVICE_POLICY));
+            assertFalse("isDataEnabledForReason", isDataEnabledForReason);
+
+            boolean isDataConnectionAvailable =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            mTelephonyManager, TelephonyManager::isDataConnectionAllowed);
+            assertFalse("isDataConnectionAvailable", isDataConnectionAvailable);
+
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mTelephonyManager,
+                    (tm) ->
+                            tm.setDataEnabledForReason(
+                                    TelephonyManager.DATA_ENABLED_REASON_DEVICE_POLICY, true));
+
+            waitForMs(1000);
+            isDataEnabledForReason =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            mTelephonyManager,
+                            (tm) ->
+                                    tm.isDataEnabledForReason(
+                                            TelephonyManager.DATA_ENABLED_REASON_DEVICE_POLICY));
+            assertTrue("isDataEnabledForReason", isDataEnabledForReason);
+            isDataConnectionAvailable =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            mTelephonyManager, TelephonyManager::isDataConnectionAllowed);
+            assertTrue("isDataConnectionAvailable", isDataConnectionAvailable);
+        } finally {
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mTelephonyManager,
+                    (tm) ->
+                            tm.setDataEnabledForReason(
+                                    TelephonyManager.DATA_ENABLED_REASON_USER, isUserDataEnabled));
+        }
+    }
+
+    @Test
     public void testDataDuringVoiceCallPolicy() {
         assumeTrue(
                 "Device does not have FEATURE_TELEPHONY_DATA",

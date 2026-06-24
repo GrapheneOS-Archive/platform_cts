@@ -42,6 +42,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -2350,21 +2351,27 @@ public class ViewTest {
     }
 
     @Test
-    public void testRemoveCallbacks() throws InterruptedException {
-        final long delay = 500L;
+    public void testRemoveCallbacks() {
+        final long delay = 50L;
         View view = mActivity.findViewById(R.id.mock_view);
-        Runnable runner = mock(Runnable.class);
-        assertTrue(view.postDelayed(runner, delay));
-        assertTrue(view.removeCallbacks(runner));
-        assertTrue(view.removeCallbacks(null));
-        assertTrue(view.removeCallbacks(mock(Runnable.class)));
-        Thread.sleep(delay * 2);
+
+        final Runnable runner = mock(Runnable.class);
+        mInstrumentation.runOnMainSync(() -> {
+            assertTrue(view.postDelayed(runner, delay));
+            assertTrue(view.removeCallbacks(runner));
+            assertTrue(view.removeCallbacks(null));
+            assertTrue(view.removeCallbacks(mock(Runnable.class)));
+        });
+
+        Runnable sentinel = mock(Runnable.class);
+        assertTrue(view.postDelayed(sentinel, delay));
+
+        verify(sentinel, timeout(5000)).run();
         verifyNoMoreInteractions(runner);
-        // check that the runner actually works
-        runner = mock(Runnable.class);
-        assertTrue(view.postDelayed(runner, delay));
-        Thread.sleep(delay * 2);
-        verify(runner, times(1)).run();
+
+        final Runnable runner2 = mock(Runnable.class);
+        assertTrue(view.postDelayed(runner2, delay));
+        verify(runner2, timeout(5000)).run();
     }
 
     @Test

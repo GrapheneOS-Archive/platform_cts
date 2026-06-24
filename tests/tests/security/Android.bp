@@ -51,11 +51,13 @@ android_test {
         "CameraPermissionTestLib",
         "bedstead-enterprise",
         "TestParameterInjector",
+        "libprotobuf-java-lite",
     ],
     libs: [
         "android.test.runner.stubs.system",
         "org.apache.http.legacy.stubs.system",
         "android.test.base.stubs.system",
+        "android.car-test-stubs",
     ],
     java_resources: [
         ":CameraProxyApp",
@@ -88,6 +90,7 @@ android_test {
         "aidl/android/security/cts/CVE_2021_0327/IBadProvider.aidl",
         "testdata/dynamicpermissiontestattackerapp/src/**/*.aidl",
         ":advanced-protection-config",
+        ":cartelemetryservice-proto-srcs",
     ],
     exclude_srcs: [
         "src/android/security/cts/pcc/PccProcessSecurityTest.java",

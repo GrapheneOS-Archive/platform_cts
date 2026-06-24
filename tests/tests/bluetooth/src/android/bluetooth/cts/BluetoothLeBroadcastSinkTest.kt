@@ -16,7 +16,6 @@
 
 package android.bluetooth.cts
 
-import android.bluetooth.le.ScanSettings
 import android.Manifest.permission.BLUETOOTH_CONNECT
 import android.Manifest.permission.BLUETOOTH_PRIVILEGED
 import android.Manifest.permission.BLUETOOTH_SCAN
@@ -24,6 +23,7 @@ import android.bluetooth.BluetoothLeBroadcastSink
 import android.bluetooth.BluetoothLeBroadcastSinkSettings
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
+import android.bluetooth.le.ScanSettings
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.TestUtil
 import android.bluetooth.test_utils.TestUtil.isBleSupported
@@ -228,14 +228,13 @@ class BluetoothLeBroadcastSinkTest {
     @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
     fun startSearchingForSources_noPermissions_throwsSecurityException() {
+        service.registerCallback(executor, callback)
         // Drop shell permissions Adopted in setUp()
         TestUtil.dropPermissionAsShellUid()
 
         try {
             // Calling without BLUETOOTH_SCAN must fail
-            assertFailsWith<SecurityException> {
-                service.startSearchingForSources(emptyList())
-            }
+            assertFailsWith<SecurityException> { service.startSearchingForSources(emptyList()) }
         } finally {
             // Re-adopt permissions so teardown executes successfully
             TestUtil.adoptPermissionAsShellUid(
@@ -243,6 +242,7 @@ class BluetoothLeBroadcastSinkTest {
                 BLUETOOTH_PRIVILEGED,
                 BLUETOOTH_SCAN,
             )
+            service.unregisterCallback(callback)
         }
     }
 
@@ -255,6 +255,7 @@ class BluetoothLeBroadcastSinkTest {
                 .setSelectedChannels(1L)
                 .build()
 
+        service.registerCallback(executor, callback)
         TestUtil.dropPermissionAsShellUid()
         try {
             assertFailsWith<SecurityException> { service.syncSourceStream(settings) }
@@ -264,19 +265,26 @@ class BluetoothLeBroadcastSinkTest {
                 BLUETOOTH_PRIVILEGED,
                 BLUETOOTH_SCAN,
             )
+            service.unregisterCallback(callback)
         }
     }
 
     @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
     fun unsyncSourceStream_invalidBroadcastId_throwsIllegalArgumentException() {
-        assertFailsWith<IllegalArgumentException> { service.unsyncSourceStream(-1) }
-        assertFailsWith<IllegalArgumentException> { service.unsyncSourceStream(0x1000000) }
+        service.registerCallback(executor, callback)
+        try {
+            assertFailsWith<IllegalArgumentException> { service.unsyncSourceStream(-1) }
+            assertFailsWith<IllegalArgumentException> { service.unsyncSourceStream(0x1000000) }
+        } finally {
+            service.unregisterCallback(callback)
+        }
     }
 
     @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
     fun unsyncSourceStream_noPermissions_throwsSecurityException() {
+        service.registerCallback(executor, callback)
         TestUtil.dropPermissionAsShellUid()
         try {
             assertFailsWith<SecurityException> { service.unsyncSourceStream(1) }
@@ -286,6 +294,7 @@ class BluetoothLeBroadcastSinkTest {
                 BLUETOOTH_PRIVILEGED,
                 BLUETOOTH_SCAN,
             )
+            service.unregisterCallback(callback)
         }
     }
 

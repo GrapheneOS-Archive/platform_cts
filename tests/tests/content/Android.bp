@@ -274,6 +274,7 @@ android_test {
         ":CtsTargetSdk24TestApp",
         ":CtsQueryPackagesTestApp",
         ":CtsOnlyForLocationButtonApp",
+        ":CtsAppThatRequestsPermissionsWithPccFlag",
         // v1/v2/v3/v4 signed version of android.appsecurity.cts.tinyapp to keep checksums stable
         "data/CtsPkgInstallTinyAppV1.apk",
         "data/CtsPkgInstallTinyAppV2V3V4.apk",

@@ -19,8 +19,6 @@ package android.hardware.input.cts.tests;
 import static org.junit.Assume.assumeFalse;
 
 import android.hardware.cts.R;
-import android.platform.test.annotations.RequiresFlagsDisabled;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.view.View;
@@ -71,24 +69,7 @@ public class SonyDualshock4BluetoothTest extends InputHidTestCase {
         testInputBatteryEvents(R.raw.sony_dualshock4_bluetooth_batteryeventtests);
     }
 
-    /**
-     * The same as {@link #testAllTouch()}, but doesn't specify a pointer capture mode. It will be
-     * broken by the change to make {@link View#POINTER_CAPTURE_MODE_RELATIVE} the default, hence
-     * requiring the pointer capture modes flag to be disabled. When that flag launches, this test
-     * case should be removed.
-     */
     @Test
-    @RequiresFlagsDisabled(com.android.hardware.input.Flags.FLAG_POINTER_CAPTURE_MODES)
-    public void testAllTouch_legacy() {
-        assumeFalse("b/337286136 - Broken since kernel 6.2 from driver changes",
-                KernelInfo.isKernelVersionGreaterThan("6.2"));
-        try (PointerCaptureSession session = new PointerCaptureSession()) {
-            testInputEvents(R.raw.sony_dualshock4_toucheventtests);
-        }
-    }
-
-    @Test
-    @RequiresFlagsEnabled(com.android.hardware.input.Flags.FLAG_POINTER_CAPTURE_MODES)
     public void testAllTouch() {
         assumeFalse(
                 "b/337286136 - Broken since kernel 6.2 from driver changes",

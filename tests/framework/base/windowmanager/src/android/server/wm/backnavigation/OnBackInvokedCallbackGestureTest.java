@@ -27,6 +27,7 @@ import static junit.framework.Assert.fail;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Instrumentation;
+import android.app.WindowConfiguration;
 import android.content.ComponentName;
 import android.server.wm.ActivityManagerTestBase;
 import android.server.wm.TouchHelper;
@@ -95,7 +96,9 @@ public class OnBackInvokedCallbackGestureTest extends ActivityManagerTestBase {
         final TestActivitySession<BackNavigationActivity> activitySession =
                 createManagedTestActivitySession();
         activitySession.launchTestActivityOnDisplaySync(
-                BackNavigationActivity.class, DEFAULT_DISPLAY);
+                BackNavigationActivity.class,
+                DEFAULT_DISPLAY,
+                WindowConfiguration.WINDOWING_MODE_FULLSCREEN);
         mWmState.waitForAppTransitionIdleOnDisplay(DEFAULT_DISPLAY);
         mInstrumentation.getUiAutomation().syncInputTransactions();
 
@@ -157,6 +160,23 @@ public class OnBackInvokedCallbackGestureTest extends ActivityManagerTestBase {
             assertEquals(midHeight, midHeight, event.getTouchY());
             assertEquals(BackEvent.EDGE_LEFT, event.getSwipeEdge());
         }
+    }
+
+    @Test
+    public void touchInBackZoneReachesApp_noBackInvoke() throws InterruptedException {
+        registerBackCallback(mActivity, mAnimationCallback, PRIORITY_DEFAULT);
+        int midHeight = mUiDevice.getDisplayHeight() / 2;
+
+        final TouchHelper touchHelper = new TouchHelper(mInstrumentation, mWmState);
+        touchHelper.tapOnDisplaySync(10, midHeight, DEFAULT_DISPLAY);
+
+        assertTrue(mActivity.mOnUserInteractionCalled);
+        assertInvoked(mActivity.mGestureStarted);
+        assertInvoked(mActivity.mMotionUpReceived);
+
+        assertNotInvoked(mTracker.mStartLatch);
+        assertNotInvoked(mTracker.mInvokeLatch);
+        assertNotInvoked(mTracker.mCancelLatch);
     }
 
     @Test

@@ -27,7 +27,7 @@ import its_session_utils
 import opencv_processing_utils
 import video_processing_utils
 
-_VIDEO_DURATION = 1  # seconds
+_VIDEO_DURATION = 3  # seconds
 
 _MAX_STABILIZED_RADIUS_RATIO = 1.25  # An FOV reduction of 20% corresponds to an
                                      # increase in lengths of 25%. So the

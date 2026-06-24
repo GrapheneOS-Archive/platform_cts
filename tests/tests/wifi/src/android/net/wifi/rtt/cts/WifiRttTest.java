@@ -63,7 +63,6 @@ import android.net.wifi.usd.ProximityRangingInfo;
 import android.os.Build;
 import android.os.PersistableBundle;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
@@ -77,7 +76,6 @@ import com.android.compatibility.common.util.DeviceReportLog;
 import com.android.compatibility.common.util.ResultType;
 import com.android.compatibility.common.util.ResultUnit;
 import com.android.compatibility.common.util.ShellIdentityUtils;
-import com.android.wifi.flags.Flags;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -887,7 +885,6 @@ public class WifiRttTest extends TestBase {
 
     /** Verify ranging request with aware peer handle set by setPeerHandle(). */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_IMPROVE_RANGING_API)
     @ApiTest(apis = {"android.net.wifi.rtt.ResponderConfig.Builder#setPeerHandle"})
     public void testAwareRttWithSetPeerHandle() throws InterruptedException {
         if (!WifiFeature.isAwareSupported(getContext())) {
@@ -1244,7 +1241,6 @@ public class WifiRttTest extends TestBase {
     }
 
     /** Test Secure RangingResult.Builder */
-    @RequiresFlagsEnabled(Flags.FLAG_SECURE_RANGING)
     @Test
     @ApiTest(
             apis = {
@@ -1404,7 +1400,6 @@ public class WifiRttTest extends TestBase {
      *   - Result margin < threshold (constant)
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SECURE_RANGING)
     @ApiTest(
             apis = {
                 "android.net.wifi.rtt.RangingRequest#getSecurityMode",
@@ -1469,7 +1464,6 @@ public class WifiRttTest extends TestBase {
      * a required configuration for secure ranging config.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SECURE_RANGING)
     @ApiTest(
             apis = {
                 "android.net.wifi.rtt.PasnConfig#Builder",
@@ -1519,7 +1513,6 @@ public class WifiRttTest extends TestBase {
      * new builder do not affect the original configuration.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_IMPROVE_RANGING_API)
     @ApiTest(
             apis = {
                 "android.net.wifi.rtt.ResponderConfig#Builder",
@@ -1620,7 +1613,6 @@ public class WifiRttTest extends TestBase {
 
     /** Test ResponderConfig.Builder for PeerHandle. */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_IMPROVE_RANGING_API)
     @ApiTest(
             apis = {
                 "android.net.wifi.rtt.ResponderConfig.Builder#setPeerHandle",
@@ -1687,7 +1679,6 @@ public class WifiRttTest extends TestBase {
 
     /** Test RangingResult with STATUS_BUSY_TRY_LATER. */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_RTT_BUSY_TRY_LATER_API)
     public void testRangingResultBusyTryLaterStatus() {
         final int retryAfterDurationMillis = 1000;
         RangingResult rangingResult =
@@ -1840,7 +1831,6 @@ public class WifiRttTest extends TestBase {
 
     /** Test setProximityDetectionDeviceName API */
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(Flags.FLAG_PROXIMITY_RANGING)
     @Test
     @ApiTest(
             apis = {
@@ -1877,7 +1867,6 @@ public class WifiRttTest extends TestBase {
 
     /** Test ProximityDetectionCharacteristics APIs */
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(Flags.FLAG_PROXIMITY_RANGING)
     @Test
     @ApiTest(
             apis = {
@@ -1955,7 +1944,6 @@ public class WifiRttTest extends TestBase {
      * Proximity Detection is supported.
      */
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(Flags.FLAG_PROXIMITY_RANGING)
     @Test
     @ApiTest(
             apis = {
@@ -1986,7 +1974,6 @@ public class WifiRttTest extends TestBase {
 
     /** Test that ProximityDetectionMacAddressCallback receives MacAddress changed callback. */
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(Flags.FLAG_PROXIMITY_RANGING)
     @Test
     @ApiTest(
             apis = {
@@ -2027,7 +2014,6 @@ public class WifiRttTest extends TestBase {
      * continuous RTT operations - Stop continuous RTT
      */
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(Flags.FLAG_PROXIMITY_RANGING)
     @Test
     @ApiTest(
             apis = {
@@ -2116,7 +2102,6 @@ public class WifiRttTest extends TestBase {
 
     /** Test RangingResult for proximity Ranging */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_PROXIMITY_RANGING)
     @ApiTest(
             apis = {
                 "android.net.wifi.rtt.RangingResult.Builder#setUsdPeerId",
@@ -2152,7 +2137,6 @@ public class WifiRttTest extends TestBase {
 
     /** Test creating ResponderConfig from Proximity Detection peer info. */
     @SdkSuppress(minSdkVersion = 37)
-    @RequiresFlagsEnabled(Flags.FLAG_PROXIMITY_RANGING)
     @Test
     @ApiTest(
             apis = {

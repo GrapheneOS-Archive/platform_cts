@@ -64,14 +64,8 @@ public class PiaStagesLatencyTrackerStatsTest extends BaseHostJUnit4Test {
     public void testPiaInstall_uriBasedInstall_StagesReported() throws Exception {
         // 1. Find the correct Package Installer package name for the current device
         // (AOSP uses com.android..., while Pixel devices use com.google.android...)
-        String piPackageName = "com.android.packageinstaller";
-        String pmList =
-                getDevice()
-                        .executeShellCommand(
-                                "pm list packages com.google.android.packageinstaller");
-        if (pmList != null && pmList.contains("com.google.android.packageinstaller")) {
-            piPackageName = "com.google.android.packageinstaller";
-        }
+        String piPackageName = getPackageInstallerPackageName();
+        Truth.assertThat(piPackageName).isNotNull();
 
         // 2. Upload config whitelisting the Package Installer so StatsD accepts its logs
         ConfigUtils.uploadConfigForPushedAtom(
@@ -132,14 +126,8 @@ public class PiaStagesLatencyTrackerStatsTest extends BaseHostJUnit4Test {
     @Test
     public void testPiaInstall_installFailed_StagesReported() throws Exception {
         // 1. Find the correct Package Installer package name for the current device
-        String piPackageName = "com.android.packageinstaller";
-        String pmList =
-                getDevice()
-                        .executeShellCommand(
-                                "pm list packages com.google.android.packageinstaller");
-        if (pmList != null && pmList.contains("com.google.android.packageinstaller")) {
-            piPackageName = "com.google.android.packageinstaller";
-        }
+        String piPackageName = getPackageInstallerPackageName();
+        Truth.assertThat(piPackageName).isNotNull();
 
         // 2. Upload config whitelisting the Package Installer so StatsD accepts its logs
         ConfigUtils.uploadConfigForPushedAtom(
@@ -190,5 +178,27 @@ public class PiaStagesLatencyTrackerStatsTest extends BaseHostJUnit4Test {
         }
 
         Truth.assertThat(foundTargetAtom).isTrue();
+    }
+
+    private String getPackageInstallerPackageName() throws Exception {
+        String command =
+                "cmd package resolve-activity --brief"
+                        + " -a android.intent.action.INSTALL_PACKAGE"
+                        + " -d content://com.example/"
+                        + " -t application/vnd.android.package-archive";
+        String output = getDevice().executeShellCommand(command);
+        if (output == null) {
+            return null;
+        }
+        for (String line : output.split("\\r?\\n")) {
+            line = line.trim();
+            if (line.contains("/")) {
+                String[] parts = line.split("/");
+                if (parts.length > 0) {
+                    return parts[0].trim();
+                }
+            }
+        }
+        return null;
     }
 }

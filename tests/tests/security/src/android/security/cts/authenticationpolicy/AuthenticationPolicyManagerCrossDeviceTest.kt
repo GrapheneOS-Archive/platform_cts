@@ -184,6 +184,7 @@ public class AuthenticationPolicyManagerCrossDeviceTest {
 
             val message = parseOutcomeReceiver.awaitOutcome()
             assertThat(message).isNotNull()
+            assertThat(message.deviceId).isEqualTo(deviceId)
             assertThat(message.callingPackage.packageName).isEqualTo(requestingPackageName)
             assertThat(message.callingPackage.signatures)
                 .containsExactlyElementsIn(getTestPackageSignatures())
@@ -460,6 +461,7 @@ public class AuthenticationPolicyManagerCrossDeviceTest {
 
             val parsedMessage = parseOutcomeReceiver.awaitOutcome()
             assertThat(parsedMessage).isNotNull()
+            assertThat(parsedMessage.deviceId).isEqualTo(deviceId)
             assertThat(parsedMessage.timestamp.toEpochMilli())
                 .isEqualTo(now.toEpochMilli())
             assertThat(parsedMessage.callingPackage.packageName)
@@ -720,6 +722,7 @@ public class AuthenticationPolicyManagerCrossDeviceTest {
 
             val parsedMessage = parseOutcomeReceiver.awaitOutcome()
             assertThat(parsedMessage).isNotNull()
+            assertThat(parsedMessage.deviceId).isEqualTo(deviceId)
             assertThat(parsedMessage.timestamp.toEpochMilli())
                 .isEqualTo(now.toEpochMilli())
             assertThat(parsedMessage.callingPackage.packageName)
@@ -854,6 +857,7 @@ public class AuthenticationPolicyManagerCrossDeviceTest {
 
                 val parsedMessage = parseOutcomeReceiver.awaitOutcome()
                 assertThat(parsedMessage).isNotNull()
+                assertThat(parsedMessage.deviceId).isEqualTo(deviceId)
                 assertThat(parsedMessage.timestamp.toEpochMilli())
                     .isEqualTo(now.toEpochMilli())
                 assertThat(parsedMessage.callingPackage.packageName)

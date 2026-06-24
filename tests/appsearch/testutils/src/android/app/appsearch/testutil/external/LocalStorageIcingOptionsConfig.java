@@ -16,8 +16,6 @@
 
 package com.android.server.appsearch.external.localstorage;
 
-import com.android.appsearch.flags.Flags;
-
 import org.jspecify.annotations.NonNull;
 
 /**
@@ -122,7 +120,7 @@ public class LocalStorageIcingOptionsConfig implements IcingOptionsConfig {
 
     @Override
     public boolean enableRepeatedFieldJoins() {
-        return Flags.enableRepeatedFieldJoins();
+        return true;
     }
 
     @Override

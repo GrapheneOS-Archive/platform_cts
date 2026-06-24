@@ -671,23 +671,6 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     }
 
     @Test
-    @RequiresFlagsDisabled(Flags.FLAG_BAL_COVER_INTENT_SENDER)
-    public void testPI_onlySenderAllowsBALwithoutOptInIntentSender_isNotBlocked() throws Exception {
-        startActivity(APP_A_FOREGROUND_ACTIVITY);
-
-        TestServiceClient serviceB = getTestService(APP_B_TEST_SERVICE);
-        PendingIntent pi = serviceB.generatePendingIntent(APP_B_BACKGROUND_ACTIVITY);
-        TestServiceClient serviceA = getTestService(APP_A_TEST_SERVICE);
-        // there is no explicit opt-in, but using IntentSender.sendIntent implicitly grants
-        serviceA.sendIntentSender(pi.getIntentSender(), null);
-
-        assertActivityFocused(APP_B_BACKGROUND_ACTIVITY);
-        assertTaskStackHasComponents(APP_A_FOREGROUND_ACTIVITY, APP_A_FOREGROUND_ACTIVITY);
-        assertTaskStackHasComponents(APP_B_BACKGROUND_ACTIVITY, APP_B_BACKGROUND_ACTIVITY);
-    }
-
-    @Test
-    @RequiresFlagsEnabled(Flags.FLAG_BAL_COVER_INTENT_SENDER)
     public void testPI_onlySenderAllowsBALwithoutOptInIntentSender36_isNotBlocked()
             throws Exception {
         startActivity(APP_A_36_FOREGROUND_ACTIVITY);
@@ -704,7 +687,6 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_BAL_COVER_INTENT_SENDER)
     public void testPI_onlySenderAllowsBALwithoutOptInIntentSender_isBlocked() throws Exception {
         startActivity(APP_A_FOREGROUND_ACTIVITY);
 
@@ -718,7 +700,6 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_BAL_COVER_INTENT_SENDER)
     public void testPI_onlySenderAllowsBALwithOptInIntentSender_isNotBlocked() throws Exception {
         startActivity(APP_A_FOREGROUND_ACTIVITY);
 

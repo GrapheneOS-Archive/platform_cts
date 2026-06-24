@@ -187,7 +187,12 @@ class TouchModeTest {
 
         instrumentation.setInTouchMode(true)
 
-        SystemClock.sleep(TOUCH_MODE_PROPAGATION_TIMEOUT_MILLIS)
+        // Wait for WindowManagerService to process the touch mode change request
+        // and sync input transactions. Since this is a negative assertion,
+        // we must ensure all asynchronous processing is complete before asserting.
+        instrumentation.waitForIdleSync()
+        instrumentation.uiAutomation.syncInputTransactions()
+
         assertThat(isInTouchMode()).isFalse()
     }
 
@@ -323,7 +328,11 @@ class TouchModeTest {
             delayBeforeChecking: Boolean = false
     ) {
         if (delayBeforeChecking) {
-            SystemClock.sleep(TOUCH_MODE_PROPAGATION_TIMEOUT_MILLIS)
+            // Wait for WindowManagerService to process the touch mode change request
+            // and sync input transactions. Since this is a negative assertion,
+            // we must ensure all asynchronous processing is complete before asserting.
+            instrumentation.waitForIdleSync()
+            instrumentation.uiAutomation.syncInputTransactions()
         }
         PollingCheck.waitFor(TOUCH_MODE_PROPAGATION_TIMEOUT_MILLIS) {
             isSecondaryDisplayInTouchMode(displayId) == isInTouch

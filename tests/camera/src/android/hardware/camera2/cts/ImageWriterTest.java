@@ -48,6 +48,7 @@ import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
 
 import java.nio.ByteBuffer;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -402,6 +403,7 @@ public class ImageWriterTest extends Camera2AndroidTestCase {
             Image outputImage = writer.dequeueInputImage()
         ) {
             outputImage.setFence(fence);
+            assertTrue(fence.await(Duration.ofSeconds(5)));
             assertEquals(fence.getSignalTime(), outputImage.getFence().getSignalTime());
         }
     }

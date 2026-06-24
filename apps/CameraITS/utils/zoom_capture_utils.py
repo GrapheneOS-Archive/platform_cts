@@ -28,7 +28,6 @@ from PIL import Image
 
 import camera_properties_utils
 import capture_request_utils
-import its_session_utils
 import image_processing_utils
 import opencv_processing_utils
 
@@ -512,7 +511,6 @@ def verify_zoom_data(test_data, size, plot_name_stem=None,
   used_smooth_offset = False
   check_final_monotonicity = False
   e_msg = ''
-  marginal_pass_msgs = []
 
   # initialize relative size w/ zoom[0] for diff zoom ratio checks
   side_0 = opencv_processing_utils.get_aruco_marker_side_length(
@@ -599,14 +597,6 @@ def verify_zoom_data(test_data, size, plot_name_stem=None,
       logging.error(msg)
     else:
       logging.debug(msg)
-      marginal_radius_tol = (
-          data.radius_tol * its_session_utils.MARGINAL_PASS_FACTOR
-      )
-      if not math.isclose(z_ratio, side_ratio, rel_tol=marginal_radius_tol):
-        marginal_pass_msgs.append(
-            f'Frame {i} marker side ratio: result {z_ratio:.3f}, '
-            f'measured {side_ratio:.3f}, RTOL: {marginal_radius_tol:.3f}'
-        )
 
     # check relative offset against init vals w/ no focal length change
     # set init values for first capture or change in physical cam focal length
@@ -643,25 +633,6 @@ def verify_zoom_data(test_data, size, plot_name_stem=None,
                           rel_tol=rel_tol, abs_tol=_OFFSET_ATOL):
         offset_success = False
         e_msg += f'Offset check failed. {msg}'
-      else:
-        marginal_offset_tol = (
-            rel_tol * its_session_utils.MARGINAL_PASS_FACTOR
-        )
-        marginal_offset_atol = (
-            _OFFSET_ATOL * its_session_utils.MARGINAL_PASS_FACTOR
-        )
-        if not math.isclose(
-            initial_offset,
-            offset_hypot_rel,
-            rel_tol=marginal_offset_tol,
-            abs_tol=marginal_offset_atol,
-        ):
-          marginal_pass_msgs.append(
-              f'Frame {i} offset: expected {offset_hypot_rel:.4f}, '
-              f'baseline {initial_offset:.4f}, '
-              f'RTOL: {marginal_offset_tol:.4f}, '
-              f'ATOL: {marginal_offset_atol:.4f}'
-          )
         used_smooth_offset = True
         offsets_while_transitioning.append(data.aruco_offset)
         if data.physical_id not in id_to_next_offset_and_zoom:
@@ -741,10 +712,6 @@ def verify_zoom_data(test_data, size, plot_name_stem=None,
         f'{offset_plot_name_stem}_offset_trajectory.gif'  # GIF animation
     )
 
-  if marginal_pass_msgs:
-    logging.warning('%s\n%s', its_session_utils.MARGINAL_PASSING_MESSAGE,
-                    '\n'.join(marginal_pass_msgs))
-
   return range_success and side_success and offset_success, e_msg
 
 
@@ -774,7 +741,6 @@ def verify_preview_zoom_results(test_data, size, z_max, z_min, z_step_size,
   zoom_ratio_check_success = True
   zoom_data_check_success = True
   e_msg = ''
-  marginal_pass_msgs = []
   test_data_zoom_values = [v.result_zoom for v in test_data]
   results_z_max = max(test_data_zoom_values)
   results_z_min = min(test_data_zoom_values)
@@ -782,11 +748,8 @@ def verify_preview_zoom_results(test_data, size, z_max, z_min, z_step_size,
                 results_z_min, results_z_max)
 
   # check if max zoom in capture result close to requested zoom range
-  max_zoom_close = (
-      math.isclose(results_z_max, z_max, rel_tol=PRV_Z_RTOL) or
-      math.isclose(results_z_max, z_max - z_step_size, rel_tol=PRV_Z_RTOL)
-  )
-  if not max_zoom_close:
+  if not (math.isclose(results_z_max, z_max, rel_tol=PRV_Z_RTOL) or
+          math.isclose(results_z_max, z_max - z_step_size, rel_tol=PRV_Z_RTOL)):
     zoom_ratio_check_success = False
     e_msg += (f'Max zoom ratio {results_z_max:.4f} in capture results '
               f'is not close to requested zoom ratio {z_max:.2f} or '
@@ -796,24 +759,6 @@ def verify_preview_zoom_results(test_data, size, z_max, z_min, z_step_size,
     d_msg = (f'Max zoom ratio in capture results {results_z_max:.2f} is within'
              f' tolerance of requested max zoom ratio {z_max:.2f}.')
     logging.debug(d_msg)
-    marginal_prv_z_rtol = (
-        PRV_Z_RTOL * its_session_utils.MARGINAL_PASS_FACTOR
-    )
-    max_zoom_marginally_close = (
-        math.isclose(results_z_max, z_max, rel_tol=marginal_prv_z_rtol) or
-        math.isclose(
-            results_z_max,
-            z_max - z_step_size,
-            rel_tol=marginal_prv_z_rtol,
-        )
-    )
-    if not max_zoom_marginally_close:
-      marginal_pass_msgs.append(
-          f'Max zoom ratio result {results_z_max:.4f} marginally close to '
-          f'requested {z_max:.2f} (or {z_max - z_step_size:.2f}), '
-          f'RTOL: {marginal_prv_z_rtol:.4f}'
-      )
-
   if not math.isclose(results_z_min, z_min, rel_tol=PRV_Z_RTOL):
     zoom_ratio_check_success = False
     e_msg += (f'Min zoom ratio {results_z_min:.4f} in capture results is not '
@@ -823,25 +768,12 @@ def verify_preview_zoom_results(test_data, size, z_max, z_min, z_step_size,
     d_msg = (f'Min zoom ratio in capture results {results_z_min:.2f} is within'
              f' tolerance of requested min zoom ratio {z_min:.2f}.')
     logging.debug(d_msg)
-    marginal_prv_z_rtol = (
-        PRV_Z_RTOL * its_session_utils.MARGINAL_PASS_FACTOR
-    )
-    if not math.isclose(results_z_min, z_min, rel_tol=marginal_prv_z_rtol):
-      marginal_pass_msgs.append(
-          f'Min zoom ratio result {results_z_min:.4f} marginally close to '
-          f'requested {z_min:.2f}, RTOL: {marginal_prv_z_rtol:.4f}'
-      )
-
   logging.debug('Zoom ratio check success: %s', zoom_ratio_check_success)
   zoom_data_check_success, e_msg = verify_zoom_data(
       test_data, size, plot_name_stem=plot_name_stem,
       monotonicity_atol=_PREVIEW_SMOOTH_ZOOM_OFFSET_MONOTONICITY_ATOL,
       is_tele=is_tele)
   logging.debug('Zoom data success: %s', zoom_data_check_success)
-
-  if marginal_pass_msgs:
-    logging.warning('%s\n%s', its_session_utils.MARGINAL_PASSING_MESSAGE,
-                    '\n'.join(marginal_pass_msgs))
 
   return zoom_ratio_check_success and zoom_data_check_success, e_msg
 

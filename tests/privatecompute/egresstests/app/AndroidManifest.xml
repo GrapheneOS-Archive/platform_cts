@@ -22,7 +22,7 @@
         <activity android:name=".MockAssistantActivity"
                   android:exported="true">
             <intent-filter>
-                <action android:name="android.intent.action.ASSISTANT" />
+                <action android:name="android.intent.action.ASSIST" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>

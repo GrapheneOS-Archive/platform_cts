@@ -22,7 +22,6 @@ import android.hardware.serial.SerialPortListener
 import android.hardware.serial.SerialPortResponse
 import android.os.OutcomeReceiver
 import android.os.Process
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -86,7 +85,6 @@ class SerialApiTest {
 
     @ApiTest(apis = ["android.hardware.serial.SerialManager#getPorts"])
     @Test
-    @RequiresFlagsEnabled(android.hardware.serial.flags.Flags.FLAG_ENABLE_WIRED_SERIAL_API)
     fun test_getPorts_isEmpty() {
         val ports = mSerialManager!!.getPorts()
 
@@ -96,7 +94,6 @@ class SerialApiTest {
 
     @ApiTest(apis = ["android.hardware.serial.SerialManager#getPorts"])
     @Test
-    @RequiresFlagsEnabled(android.hardware.serial.flags.Flags.FLAG_ENABLE_WIRED_SERIAL_API)
     fun test_getPorts_hasPtyPorts() {
         setExposePty(true)
         val ports = mSerialManager!!.getPorts()
@@ -114,7 +111,6 @@ class SerialApiTest {
         ]
     )
     @Test
-    @RequiresFlagsEnabled(android.hardware.serial.flags.Flags.FLAG_ENABLE_WIRED_SERIAL_API)
     fun test_registerSerialPortListener() {
         setExposePty(true)
         val ports = mSerialManager!!.getPorts()
@@ -163,7 +159,6 @@ class SerialApiTest {
         ]
     )
     @Test
-    @RequiresFlagsEnabled(android.hardware.serial.flags.Flags.FLAG_ENABLE_WIRED_SERIAL_API)
     fun test_unregisterSerialPortListener() {
         setExposePty(true)
         val ports = mSerialManager!!.getPorts()
@@ -203,7 +198,6 @@ class SerialApiTest {
         ]
     )
     @Test
-    @RequiresFlagsEnabled(android.hardware.serial.flags.Flags.FLAG_ENABLE_WIRED_SERIAL_API)
     fun test_requestOpen_accessGranted() {
         setExposePty(true)
         val ports = mSerialManager!!.getPorts()
@@ -243,7 +237,6 @@ class SerialApiTest {
         ]
     )
     @Test
-    @RequiresFlagsEnabled(android.hardware.serial.flags.Flags.FLAG_ENABLE_WIRED_SERIAL_API)
     fun test_requestOpen_accessDenied() {
         setExposePty(true)
         val ports = mSerialManager!!.getPorts()
