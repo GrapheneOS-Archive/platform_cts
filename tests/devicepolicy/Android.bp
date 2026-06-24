@@ -43,6 +43,7 @@ android_test {
         "bedstead-flags",
         "bedstead-root",
         "device_policy_aconfig_flags_lib",
+        "wifi_aconfig_flags_lib",
         "TestApisReflection",
         "bedstead-enterprise",
         "bedstead-contentsuggestions",
