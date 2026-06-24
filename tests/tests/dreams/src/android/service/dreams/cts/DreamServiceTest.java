@@ -21,9 +21,7 @@ import static android.app.WindowConfiguration.WINDOWING_MODE_PINNED;
 import static android.server.wm.CliIntentExtra.extraString;
 import static android.server.wm.app.Components.PIP_ACTIVITY;
 import static android.server.wm.app.Components.PipActivity.EXTRA_ENTER_PIP_ON_PAUSE;
-
 import static com.google.common.truth.Truth.assertThat;
-
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assume.assumeFalse;
@@ -52,18 +50,15 @@ import android.service.dreams.Flags;
 import android.view.ActionMode;
 import android.view.Display;
 import android.view.KeyEvent;
-
 import androidx.test.InstrumentationRegistry;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
-
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Build/Install/Run:
@@ -410,10 +405,7 @@ public class DreamServiceTest extends ActivityManagerTestBase {
     }
 
     private LockScreenSession setupInsecureKeyguard() {
-        assumeFalse(mContext.getPackageManager().hasSystemFeature(
-                PackageManager.FEATURE_AUTOMOTIVE));
-        assumeFalse(mContext.getPackageManager().hasSystemFeature(
-                PackageManager.FEATURE_LEANBACK));
+        assumeTrue(supportsInsecureLock());
         final LockScreenSession lockScreenSession = createManagedLockScreenSession();
 
         lockScreenSession.gotoKeyguard();
