@@ -18,9 +18,6 @@ package com.android.cts.verifier.audio;
 
 import static android.content.Context.RECEIVER_EXPORTED;
 
-import static com.android.cts.verifier.TestListActivity.getDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -33,15 +30,15 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.android.compatibility.common.util.ResultType;
-import com.android.compatibility.common.util.ResultUnit;
-import com.android.cts.verifier.CtsVerifierReportLog;
-import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.audiolib.AudioSystemFlags;
+import com.android.cts.verifier.audio.base.AudioTestBaseActivity;
 import com.android.cts.verifier.libs.ui.HtmlFormatter;
 import com.android.cts.verifier.libs.ui.PlainTextFormatter;
 import com.android.cts.verifier.libs.ui.TextFormatter;
+
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
 
 // Here is the current specification for the Intent from the Immersive Audio test harness
 /*
@@ -56,8 +53,7 @@ adb shell am start -n com.android.cts.verifier/.audio.ImmersiveAudioActivity \
     --ei passing_range 40 \
     --es version_code "0.0.1"
  */
-
-public class ImmersiveAudioActivity extends PassFailButtons.Activity {
+public class ImmersiveAudioActivity extends AudioTestBaseActivity {
     private static final String TAG = ImmersiveAudioActivity.class.getSimpleName();
 
     ImmersiveAudioActivity mTheIAActivity;
@@ -101,15 +97,17 @@ public class ImmersiveAudioActivity extends PassFailButtons.Activity {
 
         setPassFailButtonClickListeners();
 
-        mRequireReportLogToPass = true;
-
         mBroadcastReceiver = new IABroadcastReceiver();
         mIntentFilter = new IntentFilter();
         mIntentFilter.addAction(IMMERSIVE_AUDIO_RESULTS);
 
         displayIntent(mIntent);
 
-        getPassButton().setEnabled(calculatePass());
+        if (!mSupportsHeadTracking) {
+            showSkipDialog(
+                    R.string.skip_reason_lacks_support_template, "Head Tracking Low Latency");
+        }
+        updateTestState();
     }
 
     @Override
@@ -129,7 +127,7 @@ public class ImmersiveAudioActivity extends PassFailButtons.Activity {
         super.onNewIntent(intent);
         mIntent = intent;
         displayIntent(mIntent);
-        getPassButton().setEnabled(calculatePass());
+        updateTestState();
     }
 
     private boolean calculatePass() {
@@ -206,13 +204,6 @@ public class ImmersiveAudioActivity extends PassFailButtons.Activity {
     private static final String INTENT_EXTRA_PASSRANGE = "passing_range";
     private static final String INTENT_EXTRA_VERSIONCODE = "version_code";
 
-    // (different) JSON Keys
-    // Corresponds to INTENT_EXTRA_PASSTHRESHOLD
-    private static final String KEY_PASSINGLATENCY = "passing_latency";
-    // Corresponds to INTENT_EXTRA_ERRORCODE
-    private static final String KEY_ERRORCODE = "error_code";
-    private static final String KEY_LOWLATENCY = "feature_low_latency";
-
     private void displayIntent(Intent intent) {
         LinearLayout resultsLayout = findViewById(R.id.immersive_test_result);
         resultsLayout.removeViews(0, resultsLayout.getChildCount());
@@ -283,65 +274,46 @@ public class ImmersiveAudioActivity extends PassFailButtons.Activity {
     // CtsVerifierReportLog handling
     //
     @Override
-    public boolean requiresReportLog() {
-        return true;
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.IMMERSIVE_AUDIO_LATENCY;
     }
 
     @Override
-    public String getReportFileName() {
-        return PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME;
+    public boolean hasRun() {
+        return mResultString != null;
     }
 
     @Override
-    public final String getReportSectionName() {
-        return setTestNameSuffix(getDisplayMode(), "immersive_audio_latency");
+    public void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder) {
+        var builder = CtsVerifierAudioTestCases.ImmersiveAudioLatency.newBuilder()
+                .setVersionCode(convertVersion(mVersionCode))
+                .setFeatureLowLatency(mSupportsHeadTracking)
+                .setResult(convertResult(mResultString))
+                .setLatency(mLatency)
+                .setReliability(mReliability)
+                .setPassingLatency(mPassThreshold)
+                .setPassingReliability(mPassReliability)
+                .setPassingRange(mPassRange);
+
+        recordBuilder.setImmersiveAudioLatency(builder.build());
     }
 
-    @Override
-    public void recordTestResults() {
-        CtsVerifierReportLog reportLog = getReportLog();
+    private void updateTestState() {
+        if (!mSupportsHeadTracking) {
+            markAsSkipped(
+                    CtsVerifierAudioTestCases.AudioTestInfo.SkipReason.HEAD_TRACKING_UNSUPPORTED);
+            return;
+        }
 
-        reportLog.addValue(
-                INTENT_EXTRA_RESULT,
-                convertResult(mResultString),
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-        reportLog.addValue(
-                INTENT_EXTRA_LATENCY,
-                mLatency,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-        reportLog.addValue(
-                INTENT_EXTRA_RELIABILITY,
-                mReliability,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-        reportLog.addValue(
-                KEY_PASSINGLATENCY,
-                mPassThreshold,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-        reportLog.addValue(
-                INTENT_EXTRA_PASSRELIABILITY,
-                mPassReliability,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-        reportLog.addValue(
-                INTENT_EXTRA_PASSRANGE,
-                mPassRange,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-        reportLog.addValue(
-                INTENT_EXTRA_VERSIONCODE,
-                convertVersion(mVersionCode),
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-        reportLog.addValue(
-                KEY_LOWLATENCY,
-                mSupportsHeadTracking,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-        reportLog.submit();
+        if (hasRun()) {
+            if (calculatePass()) {
+                markAsPassed(null);
+            } else {
+                markAsFailed(null);
+            }
+        } else {
+            resetTestStatus();
+        }
     }
 
     private class IABroadcastReceiver extends BroadcastReceiver {
@@ -349,6 +321,7 @@ public class ImmersiveAudioActivity extends PassFailButtons.Activity {
         public void onReceive(Context context, Intent intent) {
             mIntent = intent;
             displayIntent(mIntent);
+            updateTestState();
 
             Toast.makeText(mTheIAActivity, "onReceive()", Toast.LENGTH_LONG).show();
         }
