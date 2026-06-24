@@ -20,14 +20,4 @@ import com.android.eventlib.premade.EventLibContentRestrictionAppService;
 
 /* This class emulates a non-PCC service in a content safety app that implements the ContentSafetyAppService */
 public class BaseTestNonPccContentRestrictionAppService extends EventLibContentRestrictionAppService {
-
-    @Override
-    public void onContentSafetyEnabled() {
-        super.onContentSafetyEnabled();
-    }
-
-    @Override
-    public void onContentSafetyDisabled() {
-        super.onContentSafetyDisabled();
-    }
 }

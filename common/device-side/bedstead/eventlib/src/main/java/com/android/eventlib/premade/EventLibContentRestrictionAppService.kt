@@ -20,8 +20,6 @@ import android.app.contentsafety.ContentClassificationResult
 import android.content.Intent
 import android.service.contentsafety.ContentSafetyAppService
 import com.android.eventlib.events.contentrestrictionappservice.ContentRestrictionAppServiceOnClassifyContentEvent
-import com.android.eventlib.events.contentrestrictionappservice.ContentRestrictionAppServiceOnContentRestrictionDisabledEvent
-import com.android.eventlib.events.contentrestrictionappservice.ContentRestrictionAppServiceOnContentRestrictionEnabledEvent
 import com.android.eventlib.events.services.ServiceBoundEvent
 import com.android.eventlib.events.services.ServiceCreatedEvent
 import com.android.eventlib.events.services.ServiceDestroyedEvent
@@ -52,18 +50,6 @@ open class EventLibContentRestrictionAppService : ContentSafetyAppService() {
 
     override fun onServiceBound(intent: Intent?) {
         ServiceBoundEvent.logger(this, getClassName(), intent).log()
-    }
-
-    override fun onContentSafetyEnabled() {
-        ContentRestrictionAppServiceOnContentRestrictionEnabledEvent.logger(this, getClassName())
-            .log()
-        super.onContentSafetyEnabled()
-    }
-
-    override fun onContentSafetyDisabled() {
-        ContentRestrictionAppServiceOnContentRestrictionDisabledEvent.logger(this, getClassName())
-            .log()
-        super.onContentSafetyDisabled()
     }
 
     override fun onClassifyContent(content: ClassifiableContent): ContentClassificationResult {
