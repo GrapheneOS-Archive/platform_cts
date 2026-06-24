@@ -28,7 +28,6 @@ import android.content.Context;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiManager;
 import android.net.wifi.cts.WifiFeature;
-import android.net.wifi.flags.Flags;
 import android.net.wifi.usd.Characteristics;
 import android.net.wifi.usd.DiscoveryResult;
 import android.net.wifi.usd.ProximityRangingInfo;
@@ -41,7 +40,6 @@ import android.net.wifi.usd.SubscribeSessionCallback;
 import android.net.wifi.usd.UsdManager;
 import android.os.Build;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
@@ -77,7 +75,6 @@ import java.util.function.Consumer;
  */
 @AppModeFull(reason = "Cannot get WifiManager in instant app mode")
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
-@RequiresFlagsEnabled(Flags.FLAG_USD)
 @RunWith(AndroidJUnit4.class)
 public class SingleDeviceTest {
     @Rule
