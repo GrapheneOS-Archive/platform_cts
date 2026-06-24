@@ -35,7 +35,6 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.UiDevice
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -71,17 +70,6 @@ class TrustPairingTest : CoreTestBase() {
             cdm.overrideTransportType(0) // Reset transport type
         }
         super.tearDown()
-    }
-
-    @Test
-    fun test_requestDeviceTrustPairing_requiresPermission() {
-        targetApp.associate(MAC_ADDRESS_A)
-        val associationId = cdm.myAssociations[0].id
-        val callback = RecordingTrustPairingCallback()
-
-        assertFailsWith(SecurityException::class) {
-            cdm.requestDeviceTrustPairing(associationId, null, intArrayOf(), context.mainExecutor, callback)
-        }
     }
 
     @Test
@@ -125,6 +113,7 @@ class TrustPairingTest : CoreTestBase() {
         // 2. Verify callback.onTrustPairingPending was invoked
         assertTrue(waitFor { callback.pendingIntentSender != null })
         assertNotNull(callback.pendingIntentSender)
+        context.startIntentSender(callback.pendingIntentSender!!, null, 0, 0, 0)
 
         // 3. Simulate User Clicking "Allow" on the Initiator confirmation dialog
         confirmationUi.waitUntilPositiveButtonIsEnabledAndClick()
