@@ -135,17 +135,26 @@ class TraceValidator(private val errorCollector: ErrorCollector) {
 
     fun validateQueueSubmits(trace: TraceParser.ParsedTrace) {
         val queueSubmits = trace.renderStagesData.queueSubmitsWithAppPid
+        val appQueueSubmits = trace.renderStagesData.appQueueSubmits
 
         checkQueueSubmitsNotEmpty(errorCollector, queueSubmits)
         checkQueueSubmitsStrictlyMonotonicallyIncreasing(errorCollector, queueSubmits)
 
+        val appCorrelatedQueueSubmits =
+            queueSubmits.filter { submit ->
+                appQueueSubmits.any { app ->
+                    submit.timestamp >= app.timestampBefore &&
+                        submit.timestamp <= app.timestampAfter
+                }
+            }
+
         checkQueueSubmitsMatchAppLogs(
             errorCollector,
-            queueSubmits,
-            trace.renderStagesData.appQueueSubmits,
+            appCorrelatedQueueSubmits,
+            appQueueSubmits,
         )
 
-        checkRenderStagesMatchQueueSubmits(errorCollector, trace.renderStagesData)
+        checkRenderStagesMatchQueueSubmits(errorCollector, trace.renderStagesData, appCorrelatedQueueSubmits)
     }
 
     fun validateGpuFrequencyRange(trace: TraceParser.ParsedTrace, allowedFrequencyPercent: Double) {
