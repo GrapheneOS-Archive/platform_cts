@@ -48,9 +48,10 @@ import com.android.bedstead.enterprise.annotations.EnsureHasProfileOwner;
 import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnBackgroundDeviceOwnerUser;
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnDevicePolicyManagementRoleHolderUser;
 import com.android.bedstead.enterprise.policies.ApplicationRestrictions;
 import com.android.bedstead.enterprise.policies.ApplicationRestrictionsManagingPackage;
-import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnDevicePolicyManagementRoleHolderUser;
 import com.android.bedstead.enterprise.policies.DpcOnlyApplicationRestrictions;
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled;
 import com.android.bedstead.harrier.BedsteadJUnit4;
@@ -85,6 +86,7 @@ public final class ApplicationRestrictionsTest {
 
     @Postsubmit(reason = "New test")
     @PolicyAppliesTest(policy = DpcOnlyApplicationRestrictions.class)
+    @IncludeRunOnBackgroundDeviceOwnerUser
     public void setApplicationRestrictions_applicationRestrictionsAreSet() {
         // TODO(b/371032678): Remove assumption after flag rollout.
         assumeTrue(dpc(sDeviceState).componentName() != null ||
@@ -115,6 +117,7 @@ public final class ApplicationRestrictionsTest {
 
     @Postsubmit(reason = "New test")
     @PolicyAppliesTest(policy = DpcOnlyApplicationRestrictions.class)
+    @IncludeRunOnBackgroundDeviceOwnerUser
     @Ignore("b/290932414")
     public void setApplicationRestrictions_applicationRestrictionsAlreadySet_setsNewRestrictions() {
         // TODO(b/371032678): Remove assumption after flag rollout.
@@ -150,9 +153,11 @@ public final class ApplicationRestrictionsTest {
     @Postsubmit(reason = "New test")
     @CanSetPolicyTest(policy = ApplicationRestrictions.class)
     @IncludeRunOnDevicePolicyManagementRoleHolderUser
-    //TODO: wait for b/332662548 so we can test DMRH calling
+    @IncludeRunOnBackgroundDeviceOwnerUser
+    // TODO: wait for b/332662548 so we can test DMRH calling
     // dpm.getParentInstance().getApplicationRestrictions()
-    public void getApplicationRestrictions_applicationRestrictionsAreSet_returnsApplicationRestrictions() {
+    public void
+            getApplicationRestrictions_applicationRestrictionsAreSet_returnsApplicationRestrictions() {
         // TODO(b/371032678): Remove assumption after flag rollout.
         assumeTrue(dpc(sDeviceState).componentName() != null ||
                 Flags.appRestrictionsCoexistence());
@@ -161,8 +166,9 @@ public final class ApplicationRestrictionsTest {
                 dpc(sDeviceState).devicePolicyManager()
                         .getApplicationRestrictions(
                                 dpc(sDeviceState).componentName(), sTestApp.packageName());
-        Bundle bundle = BundleUtils.createBundle(
-                "getApplicationRestrictions_applicationRestrictionsAreSet_returnsApplicationRestrictions");
+        Bundle bundle =
+                BundleUtils.createBundle(
+                        "getApplicationRestrictions_applicationRestrictionsAreSet_returnsApplicationRestrictions");
 
         try {
             dpc(sDeviceState).devicePolicyManager()
@@ -185,6 +191,7 @@ public final class ApplicationRestrictionsTest {
 
     @Postsubmit(reason = "New test")
     @CanSetPolicyTest(policy = ApplicationRestrictions.class)
+    @IncludeRunOnBackgroundDeviceOwnerUser
     public void getApplicationRestrictions_differentPackage_throwsException() {
         // TODO(b/371032678): Remove assumption after flag rollout.
         assumeTrue(dpc(sDeviceState).componentName() != null ||
@@ -215,6 +222,7 @@ public final class ApplicationRestrictionsTest {
 
     @Postsubmit(reason = "New test")
     @CanSetPolicyTest(policy = ApplicationRestrictions.class)
+    @IncludeRunOnBackgroundDeviceOwnerUser
     public void getApplicationRestrictions_setForOtherPackage_returnsNull() {
         // TODO(b/371032678): Remove assumption after flag rollout.
         assumeTrue(dpc(sDeviceState).componentName() != null ||
@@ -320,6 +328,7 @@ public final class ApplicationRestrictionsTest {
     @Postsubmit(reason = "New test")
     @PolicyAppliesTest(policy = ApplicationRestrictions.class)
     @IncludeRunOnDevicePolicyManagementRoleHolderUser
+    @IncludeRunOnBackgroundDeviceOwnerUser
     public void setApplicationRestrictions_restrictionsChangedBroadcastIsReceived() {
         // TODO(b/371032678): Remove assumption after flag rollout.
         assumeTrue(dpc(sDeviceState).componentName() != null ||
@@ -352,8 +361,10 @@ public final class ApplicationRestrictionsTest {
 
     @Postsubmit(reason = "New test")
     @CanSetPolicyTest(policy = ApplicationRestrictionsManagingPackage.class)
-    public void setApplicationRestrictionsManagingPackage_applicationRestrictionsManagingPackageIsSet()
-            throws Exception {
+    @IncludeRunOnBackgroundDeviceOwnerUser
+    public void
+            setApplicationRestrictionsManagingPackage_applicationRestrictionsManagingPackageIsSet()
+                    throws Exception {
         // TODO(b/371032678): Remove assumption after flag rollout.
         assumeTrue(dpc(sDeviceState).componentName() != null ||
                 Flags.appRestrictionsCoexistence());
@@ -381,6 +392,7 @@ public final class ApplicationRestrictionsTest {
 
     @Postsubmit(reason = "New test")
     @CanSetPolicyTest(policy = ApplicationRestrictionsManagingPackage.class)
+    @IncludeRunOnBackgroundDeviceOwnerUser
     public void setApplicationRestrictionsManagingPackage_appNotInstalled_throwsException() {
         // TODO(b/371032678): Remove assumption after flag rollout.
         assumeTrue(dpc(sDeviceState).componentName() != null ||
@@ -398,6 +410,7 @@ public final class ApplicationRestrictionsTest {
     @Postsubmit(reason = "New test")
     @PolicyAppliesTest(policy = ApplicationRestrictions.class)
     @IncludeRunOnDevicePolicyManagementRoleHolderUser
+    @IncludeRunOnBackgroundDeviceOwnerUser
     public void setApplicationRestrictions_logged() {
         // TODO(b/371032678): Remove assumption after flag rollout.
         assumeTrue(dpc(sDeviceState).componentName() != null ||
@@ -433,6 +446,7 @@ public final class ApplicationRestrictionsTest {
     @Postsubmit(reason = "New test")
     @CanSetPolicyTest(policy = ApplicationRestrictions.class)
     @IncludeRunOnDevicePolicyManagementRoleHolderUser
+    @IncludeRunOnBackgroundDeviceOwnerUser
     public void setApplicationRestrictions_invalidPackageName_throwsException() {
         // TODO(b/371032678): Remove assumption after flag rollout.
         assumeTrue(dpc(sDeviceState).componentName() != null ||
@@ -448,7 +462,9 @@ public final class ApplicationRestrictionsTest {
     @Postsubmit(reason = "New test")
     @CanSetPolicyTest(policy = ApplicationRestrictions.class)
     @IncludeRunOnDevicePolicyManagementRoleHolderUser
-    public void getApplicationRestrictionsPerAdmin_restrictionsSetForOneAdmin_returnsApplicationRestrictions() {
+    @IncludeRunOnBackgroundDeviceOwnerUser
+    public void
+            getApplicationRestrictionsPerAdmin_restrictionsSetForOneAdmin_returnsApplicationRestrictions() {
         // TODO(b/371032678): Remove assumption after flag rollout.
         assumeTrue(dpc(sDeviceState).componentName() != null ||
                 Flags.appRestrictionsCoexistence());
