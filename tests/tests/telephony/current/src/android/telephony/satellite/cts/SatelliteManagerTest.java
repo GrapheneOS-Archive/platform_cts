@@ -1137,6 +1137,16 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
     }
 
     @Test
+    public void testGetAllSatellitePlmns() {
+        if (!shouldTestSatellite()) return;
+
+        // Throws SecurityException as we do not have SATELLITE_COMMUNICATION permission.
+        assertThrows(
+                SecurityException.class,
+                () -> sSatelliteManager.getAllSatellitePlmns());
+    }
+
+    @Test
     public void testRegisterForSatelliteSupportedStateChanged() {
         if (!shouldTestSatellite()) return;
 
