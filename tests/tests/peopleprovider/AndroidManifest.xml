@@ -30,8 +30,8 @@
         <provider android:name=".CtsFakePeopleDirectoryProvider"
                   android:authorities="android.provider.cts.people.peopledirectory"
                   android:exported="true">
-            <meta-data android:name="android.content.PeopleDirectory"
-                       android:value="true" />
+            <property android:name="android.content.PeopleDirectory"
+                      android:value="true" />
         </provider>
 
         <activity android:name=".CtsFakePeopleInteractionActivity"
