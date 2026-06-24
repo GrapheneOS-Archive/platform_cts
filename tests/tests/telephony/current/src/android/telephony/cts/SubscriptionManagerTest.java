@@ -79,6 +79,7 @@ import androidx.test.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CarrierPrivilegeUtils;
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.PropertyUtil;
 import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.compatibility.common.util.SystemUtil;
@@ -490,11 +491,20 @@ public class SubscriptionManagerTest {
 
         // Push plan with expiration time and verify that it expired
         mSm.setSubscriptionPlans(mSubId, Arrays.asList(plan), SUBSCRIPTION_PLAN_EXPIRY_MS);
-        Thread.sleep(SUBSCRIPTION_PLAN_EXPIRY_MS);
-        Thread.sleep(SUBSCRIPTION_PLAN_CLEAR_WAIT_MS);
-        assertTrue(
-                "Subscription plans should be empty after expiry",
-                mSm.getSubscriptionPlans(mSubId).isEmpty());
+
+        // Wait for the plans to be cleared after expiry
+        long totalWaitTime = SUBSCRIPTION_PLAN_EXPIRY_MS + SUBSCRIPTION_PLAN_CLEAR_WAIT_MS;
+        PollingCheck.check(
+                "Subscription plans should become empty after expiry",
+                totalWaitTime,
+                () -> {
+                    try {
+                        return mSm.getSubscriptionPlans(mSubId).isEmpty();
+                    } catch (SecurityException e) {
+                        // Should not happen given the test setup, but handle defensively
+                        return false;
+                    }
+                });
 
         // Push simple non-recurring plan and get it back
         ZonedDateTime start = ZonedDateTime.parse("2007-03-14T00:00:00.000Z");
@@ -2092,6 +2102,8 @@ public class SubscriptionManagerTest {
         CompletableFuture<Throwable> futureResult = new CompletableFuture<>();
 
         Thread t = new Thread(() -> {
+            Looper.prepare();
+
             SubscriptionManager.OnSubscriptionsChangedListener oscl =
                     new SubscriptionManager.OnSubscriptionsChangedListener();
             try {
@@ -2609,14 +2621,10 @@ public class SubscriptionManagerTest {
                 ctx,
                 mSubId,
                 () -> {
-                    CountDownLatch expireLatch = new CountDownLatch(1);
-                    expireLatch.await(expirationDuration + 100, TimeUnit.MILLISECONDS);
-                    if (mSm.getEnrollableSubscriptionPlans(mSubId).isEmpty()) {
-                        expireLatch.countDown();
-                    }
-                    assertTrue(
+                    PollingCheck.check(
                             "Plans should have expired",
-                            mSm.getEnrollableSubscriptionPlans(mSubId).isEmpty());
+                            expirationDuration + 100,
+                            () -> mSm.getEnrollableSubscriptionPlans(mSubId).isEmpty());
                 });
     }
 
