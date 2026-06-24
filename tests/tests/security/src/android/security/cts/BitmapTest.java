@@ -214,4 +214,24 @@ public class BitmapTest extends StsExtraBusinessLogicTestCase {
         Assert.assertEquals(expectedAllocationSize, allocationSize);
         Assert.assertTrue("Binder should be alive", remote.ping());
     }
+
+    @Test
+    @AsbSecurityTest(cveBugId = 513648011)
+    public void test_513648011() throws Exception {
+        IBitmapService remote = getRemoteService();
+        Assert.assertTrue("Binder should be alive", remote.ping());
+
+        Bitmap bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888);
+        BitmapWrapper wrapper = new BitmapWrapper(bitmap);
+
+        wrapper.replace(BitmapWrapper.Field.RowBytes, 0);
+
+        try {
+            Assert.assertFalse("Should have failed to unparcel", remote.didReceiveBitmap(wrapper));
+        } catch (BadParcelableException ex) {
+            // We'll also accept a BadParcelableException
+        }
+        Assert.assertTrue("Binder should be alive", remote.ping());
+        bitmap.recycle();
+    }
 }
