@@ -1144,4 +1144,29 @@ class BluetoothDeviceTest {
 
         assertThat(gatt).isNotNull()
     }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ADD_CARKIT_RDI_METADATA_API)
+    fun rdiMetadataSetters() {
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
+
+        uiAutomation.dropShellPermissionIdentity()
+        assertFailsWith<SecurityException> { fakeDevice.setCarManufacturerName("Test") }
+        assertFailsWith<SecurityException> { fakeDevice.setCarModelName("Test") }
+        assertFailsWith<SecurityException> { fakeDevice.setCarModelYear("Test") }
+        assertFailsWith<SecurityException> { fakeDevice.setHeadUnitManufacturerName("Test") }
+        assertFailsWith<SecurityException> { fakeDevice.setHeadUnitModelName("Test") }
+        assertFailsWith<SecurityException> { fakeDevice.setHeadUnitBuild("Test") }
+        assertFailsWith<SecurityException> { fakeDevice.setHeadUnitSoftwareVersion("Test") }
+
+        Permissions.withPermissions(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED).use {
+            assertThat(fakeDevice.setCarManufacturerName("Make")).isTrue()
+            assertThat(fakeDevice.setCarModelName("Model")).isTrue()
+            assertThat(fakeDevice.setCarModelYear("2026")).isTrue()
+            assertThat(fakeDevice.setHeadUnitManufacturerName("HU_Make")).isTrue()
+            assertThat(fakeDevice.setHeadUnitModelName("HU_Model")).isTrue()
+            assertThat(fakeDevice.setHeadUnitBuild("HU_Build")).isTrue()
+            assertThat(fakeDevice.setHeadUnitSoftwareVersion("HU_SW")).isTrue()
+        }
+    }
 }
