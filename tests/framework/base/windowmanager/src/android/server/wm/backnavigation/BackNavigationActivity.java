@@ -30,12 +30,14 @@ public class BackNavigationActivity extends Activity {
     boolean mOnUserInteractionCalled;
     CountDownLatch mReceiveMotionCancel;
     CountDownLatch mGestureStarted;
+    CountDownLatch mMotionUpReceived;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         mReceiveMotionCancel = new CountDownLatch(1);
         mGestureStarted = new CountDownLatch(1);
+        mMotionUpReceived = new CountDownLatch(1);
     }
 
     @Override
@@ -57,6 +59,8 @@ public class BackNavigationActivity extends Activity {
         } else if (event.getAction() == MotionEvent.ACTION_DOWN
                 || event.getAction() == MotionEvent.ACTION_MOVE) {
             mGestureStarted.countDown();
+        } else if (event.getAction() == MotionEvent.ACTION_UP) {
+            mMotionUpReceived.countDown();
         }
         return super.onTouchEvent(event);
     }
