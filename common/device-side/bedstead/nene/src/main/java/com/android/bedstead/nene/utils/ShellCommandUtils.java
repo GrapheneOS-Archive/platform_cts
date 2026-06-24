@@ -17,6 +17,7 @@
 package com.android.bedstead.nene.utils;
 
 import static android.os.Build.VERSION_CODES.S;
+
 import static java.time.temporal.ChronoUnit.SECONDS;
 
 import android.app.Instrumentation;
@@ -62,6 +63,10 @@ public final class ShellCommandUtils {
         } catch (Settings.SettingNotFoundException e) {
             return false;
         }
+    }
+
+    static {
+        Log.i(LOG_TAG, "logging is " + (shouldLog() ? "enabled" : "disabled"));
     }
 
     private ShellCommandUtils() { }
@@ -208,7 +213,9 @@ public final class ShellCommandUtils {
         if (stdInBytes != null) {
             logBuilder.append(" (writing to stdIn)");
         }
-        Log.d(LOG_TAG, logBuilder.toString());
+        // Log.d is quite verbose, so logging as I makes it easier for people to only check the
+        // commands
+        Log.i(LOG_TAG, logBuilder.toString());
     }
 
     /**
@@ -388,7 +395,10 @@ public final class ShellCommandUtils {
                 sIsRunningAsRoot = true;
             }
         } catch (AdbException e) {
-            Log.i(LOG_TAG, "Exception when checking if test instrumentation is running as root.", e);
+            Log.i(
+                    LOG_TAG,
+                    "Exception when checking if test instrumentation is running as root.",
+                    e);
         }
 
         if (sIsRunningAsRoot == null) {
