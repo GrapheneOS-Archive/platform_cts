@@ -26,8 +26,6 @@ import com.android.bedstead.enterprise.annotations.PolicyAppliesTest
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest
 import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
 import com.android.bedstead.harrier.ParameterizedTestGenerator
-import com.google.common.collect.ImmutableSet
-import kotlin.reflect.KClass
 
 /** [ParameterizedTestGenerator] for Enterprise */
 @Suppress("unused")
@@ -38,9 +36,12 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
         classAnnotations: List<Annotation>,
     ): List<Annotation> =
         when (annotation) {
-            is PolicyAppliesTest -> Policy.policyAppliesStates(unionPolicies(annotation.policy))
+            is PolicyAppliesTest ->
+                Policy.policyAppliesStates(EnterprisePolicyWrapper.unionPolicies(annotation.policy))
             is PolicyDoesNotApplyTest ->
-                Policy.policyDoesNotApplyStates(unionPolicies(annotation.policy))
+                Policy.policyDoesNotApplyStates(
+                    EnterprisePolicyWrapper.unionPolicies(annotation.policy)
+                )
 
             is CannotSetPolicyTest -> annotation.logic(classAnnotations)
             is CanSetPolicyTest -> annotation.logic(classAnnotations)
@@ -52,7 +53,7 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
 
         val enterprisePolicy =
             if (policy.isNotEmpty()) {
-                unionPolicies(policy)
+                EnterprisePolicyWrapper.unionPolicies(policy)
             } else {
                 check(scope != 0) { "validate() should have rejected this annotation" }
                 getPolicyWithScope(classAnnotations, scope)
@@ -77,7 +78,7 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
 
         val enterprisePolicy =
             if (policy.isNotEmpty()) {
-                unionPolicies(policy)
+                EnterprisePolicyWrapper.unionPolicies(policy)
             } else {
                 check(scope != 0) { "validate() should have rejected this annotation" }
                 getPolicyWithScope(classAnnotations, scope)
@@ -100,7 +101,7 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
                 singleTestOnly
             }
 
-        return Policy.canSetPolicyStates(enterprisePolicy, effectiveSingleTestOnly);
+        return Policy.canSetPolicyStates(enterprisePolicy, effectiveSingleTestOnly)
     }
 
     private fun CanSetPolicyTest.validate() {
@@ -110,69 +111,6 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
         check(numberOfUniquePolicySet == 1) {
             "Exactly 1 of policy/scope must be set"
         }
-    }
-
-    private fun unionPolicies(policies: Array<KClass<*>>): EnterprisePolicyWrapper {
-        return unionPolicies(policies.map { it.java }.toTypedArray())
-    }
-
-    /**
-     * Create a new [EnterprisePolicy] by merging a group of policies.
-     *
-     * Example usage:
-     *
-     * Policy 1: APPLIED_BY_DEVICE_OWNER | APPLIES_GLOBALLY, APPLIED_BY_PROFILE_OWNER |
-     * APPLIES_TO_OWN_USER
-     *
-     * Policy 2: APPLIED_BY_DEVICE_OWNER | APPLIES_TO_OWN_USER
-     *
-     * EnterprisePolicy.dpc(): APPLIED_BY_DEVICE_OWNER | APPLIES_GLOBALLY, APPLIED_BY_PROFILE_OWNER
-     * | APPLIES_TO_OWN_USER
-     *
-     * Each policy will have flags validated.
-     *
-     * If policies support different delegation scopes, then they cannot be merged and an exception
-     * will be thrown. These policies require separate tests.
-     */
-    private fun unionPolicies(policies: Array<Class<*>>): EnterprisePolicyWrapper {
-        check(policies.isNotEmpty()) { "Cannot union 0 policies" }
-        if (policies.size == 1) {
-            // Nothing to merge, just return the only one
-            return EnterprisePolicyWrapper.fromPolicyClass(policies[0])
-        }
-
-        val dpc: MutableSet<Int> = mutableSetOf()
-        val permissions: MutableSet<EnterprisePolicy.Permission> = mutableSetOf()
-        val appOps: MutableSet<EnterprisePolicy.AppOp> = mutableSetOf()
-        var delegatedScopes: Set<String?> = mutableSetOf()
-
-        for (policy in policies) {
-            val wrapper = EnterprisePolicyWrapper.fromPolicyClass(policy)
-
-            dpc.addAll(wrapper.dpc.toTypedArray())
-            permissions.addAll(wrapper.permissions)
-            appOps.addAll(wrapper.appOps)
-
-            if (wrapper.delegatedScopes.isNotEmpty()) {
-                val newDelegatedScopes = ImmutableSet.copyOf(wrapper.delegatedScopes)
-                check(
-                    delegatedScopes.isEmpty() || delegatedScopes.containsAll(newDelegatedScopes)
-                ) {
-                    "Cannot merge multiple policies which define different delegated scopes. " +
-                        "You should separate this into multiple tests."
-                }
-
-                delegatedScopes = newDelegatedScopes
-            }
-        }
-
-        return EnterprisePolicyWrapper(
-            "MergedPolicy",
-            dpc.toIntArray(),
-            permissions.toTypedArray(),
-            appOps.toTypedArray(),
-            delegatedScopes.filterNotNull().toTypedArray(),
-        )
     }
 
     /**

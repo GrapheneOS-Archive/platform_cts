@@ -26,8 +26,10 @@ import com.android.bedstead.enterprise.Policy.includeRunOnParentOfOrganizationOw
 import com.android.bedstead.enterprise.Policy.includeRunOnProfileOwnerPrimaryUser
 import com.android.bedstead.enterprise.Policy.includeRunOnProfileOwnerProfileWithNoDeviceOwner
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy
+import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_FINANCED_DEVICE_OWNER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
+import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_SYSTEM_DEVICE_OWNER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER
@@ -68,6 +70,24 @@ class AppliedByOrganizationOwnedProfileOwnerProfile
 
 @EnterprisePolicy(dpc = [APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE or APPLIES_TO_OWN_USER])
 class AppliedByUnaffiliatedProfileOwnerProfile
+
+@EnterprisePolicy(
+    dpc = [APPLIED_BY_DEVICE_OWNER or APPLIES_TO_OWN_USER],
+    delegatedScopes = ["Scope 1"],
+)
+class DeviceOwnerWithDelegatedScope1
+
+@EnterprisePolicy(
+    dpc = [APPLIED_BY_PROFILE_OWNER or APPLIES_TO_OWN_USER],
+    delegatedScopes = ["Scope 1"],
+)
+class ProfileOwnerWithDelegatedScope1
+
+@EnterprisePolicy(
+    dpc = [APPLIED_BY_DEVICE_OWNER or APPLIES_TO_OWN_USER],
+    delegatedScopes = ["Scope 2"],
+)
+class DeviceOwnerWithDelegatedScope2
 
 @RunWith(JUnit4::class)
 class BedsteadJUnit4AnnotationTest {
@@ -263,9 +283,57 @@ class BedsteadJUnit4AnnotationTest {
                 )
             }
 
+        assertThat(exception).hasMessageThat().contains("Exactly 1 of policy/scope must be set")
+    }
+
+    @Test
+    fun canSetPolicyTest_unionWorksWithMatchingDelegationScopes() {
+        val parameterizedAnnotations =
+            annotationGenerator.getParameterizedAnnotations(
+                arrayOf(
+                    canSetPolicyTest(
+                        policy =
+                            arrayOf(
+                                DeviceOwnerWithDelegatedScope1::class.java,
+                                ProfileOwnerWithDelegatedScope1::class.java,
+                            )
+                    )
+                ),
+                classAnnotations = listOf(),
+            )
+
+        assertThat(parameterizedAnnotations)
+            .containsExactly(
+                includeRunOnSystemDeviceOwnerUser(),
+                includeRunOnSingleDeviceOwnerUser(),
+                includeRunOnAffiliatedProfileOwnerAdditionalUser(),
+                includeRunOnProfileOwnerPrimaryUser(),
+                includeRunOnProfileOwnerProfileWithNoDeviceOwner(),
+                includeRunOnProfileOwnerAdditionalUser(),
+            )
+    }
+
+    @Test
+    fun canSetPolicyTest_unionThrowsIfDelegationScopesDoNotMatch() {
+        val exception =
+            assertThrows(IllegalStateException::class.java) {
+                annotationGenerator.getParameterizedAnnotations(
+                    arrayOf(
+                        canSetPolicyTest(
+                            policy =
+                                arrayOf(
+                                    DeviceOwnerWithDelegatedScope1::class.java,
+                                    DeviceOwnerWithDelegatedScope2::class.java,
+                                )
+                        )
+                    ),
+                    classAnnotations = listOf(),
+                )
+            }
+
         assertThat(exception)
             .hasMessageThat()
-            .contains("Exactly 1 of policy/scope must be set")
+            .contains("Cannot merge multiple policies which define different delegated scopes")
     }
 
     @Test
