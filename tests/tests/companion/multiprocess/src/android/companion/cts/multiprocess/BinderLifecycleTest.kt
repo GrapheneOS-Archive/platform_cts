@@ -29,6 +29,8 @@ import android.companion.cts.common.assertApplicationBinds
 import android.companion.cts.common.assertApplicationRemainsBound
 import android.companion.cts.common.assertApplicationUnbinds
 import android.companion.cts.common.killProcess
+import android.companion.cts.common.PrimaryCompanionService
+import android.companion.cts.common.SecondaryCompanionService
 import android.os.SystemClock
 import android.platform.test.annotations.AppModeFull
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -67,8 +69,7 @@ class BinderLifecycleTest : TestBase() {
             )
         }
         assertApplicationBinds(cdm)
-        // Give 2 seconds to start the process
-        SystemClock.sleep(2000)
+        PrimaryCompanionService.waitForBind()
 
         // Kill primary process
         killProcess(PRIMARY_PROCESS_NAME)
@@ -91,8 +92,7 @@ class BinderLifecycleTest : TestBase() {
             )
         }
         assertApplicationBinds(cdm)
-
-        SystemClock.sleep(2000)
+        PrimaryCompanionService.waitForBind()
 
         var receivedResult: ActionResult? = null
         val latch = CountDownLatch(1)
@@ -119,7 +119,10 @@ class BinderLifecycleTest : TestBase() {
             cdm.requestAction(request, "TestService", associationIdArray)
         }
 
-        SystemClock.sleep(1000)
+        PrimaryCompanionService.waitToActionRequest(
+            expectedAssociationId = associationId,
+            expectedAction = ActionRequest.REQUEST_TRANSPORT
+        )
 
         killProcess(PRIMARY_PROCESS_NAME)
 
@@ -148,11 +151,11 @@ class BinderLifecycleTest : TestBase() {
             )
         }
         assertApplicationBinds(cdm)
-
-        SystemClock.sleep(2000)
+        PrimaryCompanionService.waitForBind()
 
         var receivedResult: ActionResult? = null
-        val latch = CountDownLatch(1)
+        val activatedLatch = CountDownLatch(1)
+        val deactivatedLatch = CountDownLatch(1)
 
         withShellPermissionIdentity(USE_COMPANION_TRANSPORTS) {
             cdm.setRequestActionAllowList(listOf("TestService"))
@@ -164,8 +167,10 @@ class BinderLifecycleTest : TestBase() {
                 BiConsumer { id: Int, result: ActionResult ->
                     if (id == associationId) {
                         receivedResult = result
-                        if (result.resultCode == ActionResult.RESULT_DEACTIVATED) {
-                            latch.countDown()
+                        if (result.resultCode == ActionResult.RESULT_ACTIVATED) {
+                            activatedLatch.countDown()
+                        } else if (result.resultCode == ActionResult.RESULT_DEACTIVATED) {
+                            deactivatedLatch.countDown()
                         }
                     }
                 }
@@ -178,8 +183,11 @@ class BinderLifecycleTest : TestBase() {
             cdm.requestAction(request, "TestService", associationIdArray)
         }
 
-        // Wait a short time to ensure the request is dispatched by the system
-        SystemClock.sleep(1000)
+        PrimaryCompanionService.waitToActionRequest(
+            expectedAssociationId = associationId,
+            expectedAction = ActionRequest.REQUEST_TRANSPORT
+        )
+
         val resultFromApp = ActionResult.Builder(
             ActionRequest.REQUEST_TRANSPORT,
             ActionResult.RESULT_ACTIVATED
@@ -187,14 +195,17 @@ class BinderLifecycleTest : TestBase() {
         withShellPermissionIdentity(REQUEST_COMPANION_SELF_MANAGED) {
             cdm.notifyActionResult(associationId, resultFromApp)
         }
-        // Wait for the system to process the activation result
-        SystemClock.sleep(1000)
+
+        assertTrue(
+            activatedLatch.await(5, TimeUnit.SECONDS),
+            "Did not receive RESULT_ACTIVATED from CDM"
+        )
 
         killProcess(PRIMARY_PROCESS_NAME)
 
         assertTrue(
-            latch.await(5, TimeUnit.SECONDS),
-            "Did not receive ActionResult from CDM"
+            deactivatedLatch.await(5, TimeUnit.SECONDS),
+            "Did not receive RESULT_DEACTIVATED from CDM"
         )
         assertEquals(ActionResult.RESULT_DEACTIVATED, receivedResult?.resultCode)
 
@@ -221,9 +232,7 @@ class BinderLifecycleTest : TestBase() {
             )
         }
         assertApplicationBinds(cdm)
-
-        // Wait for secondary service to start
-        SystemClock.sleep(2000)
+        SecondaryCompanionService.waitForBind()
 
         // Kill secondary process
         killProcess(SECONDARY_PROCESS_NAME)
