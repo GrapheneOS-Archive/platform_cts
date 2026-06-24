@@ -16,9 +16,6 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.getDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -31,14 +28,13 @@ import android.util.Log;
 import android.widget.TextView;
 
 import com.android.compatibility.common.util.CddTest;
-import com.android.compatibility.common.util.ResultType;
-import com.android.compatibility.common.util.ResultUnit;
-import com.android.cts.verifier.CtsVerifierReportLog;
-import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;  // needed to access resource in CTSVerifier project namespace.
+import com.android.cts.verifier.audio.base.AudioTestBaseActivity;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
 
 @CddTest(requirement = "7.8.2.2/H-2-1,H-3-1,H-4-2,H-4-3,H-4-4,H-4-5")
-public class USBAudioPeripheralNotificationsTest extends PassFailButtons.Activity {
+public class USBAudioPeripheralNotificationsTest extends AudioTestBaseActivity {
     private static final String
             TAG = USBAudioPeripheralNotificationsTest.class.getSimpleName();
 
@@ -93,7 +89,7 @@ public class USBAudioPeripheralNotificationsTest extends PassFailButtons.Activit
                 -1);
 
         setPassFailButtonClickListeners();
-        getPassButton().setEnabled(false);
+        updateTestState();
     }
 
     @Override
@@ -142,58 +138,40 @@ public class USBAudioPeripheralNotificationsTest extends PassFailButtons.Activit
     }
 
     @Override
-    public boolean requiresReportLog() {
-        return true;
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.USB_AUDIO_PERIPHERAL_NOTIFICATIONS_ACTIVITY;
     }
 
     @Override
-    public String getReportFileName() {
-        return PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME;
+    public boolean hasRun() {
+        return mUsbHeadsetInReceived
+                || mUsbHeadsetOutReceived
+                || mUsbDeviceInReceived
+                || mUsbDeviceOutReceived
+                || mPlugIntentReceived;
     }
 
     @Override
-    public final String getReportSectionName() {
-        return setTestNameSuffix(getDisplayMode(), SECTION_USBDEVICENOTIFICATIONS);
+    public void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder) {
+        var builder = CtsVerifierAudioTestCases.UsbAudioPeripheralNotificationsActivity.newBuilder()
+                .setHeadsetInReceived(mUsbHeadsetInReceived)
+                .setHeadsetOutReceived(mUsbHeadsetOutReceived)
+                .setDeviceInReceived(mUsbDeviceInReceived)
+                .setDeviceOutReceived(mUsbDeviceOutReceived);
+
+        recordBuilder.setUsbAudioPeripheralNotificationsActivity(builder.build());
     }
 
-    // ReportLog Schema
-    private static final String SECTION_USBDEVICENOTIFICATIONS =
-            "usb_audio_peripheral_notifications_activity";
-
-    private static final String KEY_HEADSET_IN = "headset_in_received";
-    private static final String KEY_HEADSET_OUT = "headset_out_received";
-    private static final String KEY_DEVICE_IN = "device_in_received";
-    private static final String KEY_DEVICE_OUT = "device_out_received";
-
-    @Override
-    public void recordTestResults() {
-        CtsVerifierReportLog reportLog = getReportLog();
-
-        reportLog.addValue(
-                KEY_HEADSET_IN,
-                mUsbHeadsetInReceived,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-
-        reportLog.addValue(
-                KEY_HEADSET_OUT,
-                mUsbHeadsetOutReceived,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-
-        reportLog.addValue(
-                KEY_DEVICE_IN,
-                mUsbDeviceInReceived,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-
-        reportLog.addValue(
-                KEY_DEVICE_OUT,
-                mUsbDeviceOutReceived,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-
-        reportLog.submit();
+    private void updateTestState() {
+        if (hasRun()) {
+            if (calculatePass()) {
+                markAsPassed(null);
+            } else {
+                markAsFailed(null);
+            }
+        } else {
+            resetTestStatus();
+        }
     }
 
     private void reportPlugIntent(Intent intent) {
@@ -225,15 +203,14 @@ public class USBAudioPeripheralNotificationsTest extends PassFailButtons.Activit
             mHeadsetPlugMessage.setText(sb.toString());
         }
 
-        getPassButton().setEnabled(calculatePass());
+        updateTestState();
     }
 
     //
     // Test Status
     //
     private boolean calculatePass() {
-        return isReportLogOkToPass()
-                && mUsbHeadsetInReceived && mUsbHeadsetOutReceived
+        return mUsbHeadsetInReceived && mUsbHeadsetOutReceived
                 && mUsbDeviceInReceived && mUsbDeviceOutReceived
                 && mPlugIntentReceived;
     }
@@ -282,7 +259,7 @@ public class USBAudioPeripheralNotificationsTest extends PassFailButtons.Activit
 
 
         showConnectedDevices();
-        getPassButton().setEnabled(calculatePass());
+        updateTestState();
     }
 
     private class ConnectListener extends AudioDeviceCallback {
