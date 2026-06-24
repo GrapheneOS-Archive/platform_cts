@@ -56,17 +56,20 @@ import android.util.ArraySet;
 import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.internal.telephony.flags.Flags;
 
+import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 
 public class CellularSecurityCallbackTest {
+
     @Rule
     public final CheckFlagsRule mCheckFlagsRule =
             DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -117,18 +120,40 @@ public class CellularSecurityCallbackTest {
                 sMockModemManager.connectMockModemService());
     }
 
+    /** Cleanup resources after every test. */
+    @After
+    public void afterTest() throws Throwable {
+        logd(TAG, "afterTest");
+        if (sMockModemManager != null) {
+            if (Flags.networkSecurityEventIndications()) {
+                // Clear the network security events to avoid leaking state to other tests.
+                sMockModemManager.unsolOnNetworkSecurityEvents(SLOT_ID_0, new ArraySet<>());
+                if (mNetworkSecurityEventsCallback != null) {
+                    unRegisterTelephonyCallback(
+                            mOnNetworkSecurityEventsCalled, mNetworkSecurityEventsCallback);
+                }
+            }
+        }
+        if (mCellularIdentifierDisclosedListener != null) {
+            unRegisterTelephonyCallback(
+                    mOnCellularIdentifierDisclosedChangedCalled,
+                    mCellularIdentifierDisclosedListener);
+        }
+        if (mSecurityAlgorithmsListener != null) {
+            unRegisterTelephonyCallback(
+                    mOnSecurityAlgorithmsChangedCalled, mSecurityAlgorithmsListener);
+        }
+    }
+
     /**
      * Cleanup resources after all tests.
+     *
      * @throws Exception exception
      */
     @AfterClass
     public static void afterAllTests() throws Exception {
         logd(TAG, "afterAllTests");
         if (sMockModemManager != null) {
-            if (Flags.networkSecurityEventIndications()) {
-                // Clear the network security events to avoid leaking state to other tests.
-                sMockModemManager.unsolOnNetworkSecurityEvents(SLOT_ID_0, new ArraySet<>());
-            }
             sMockModemManager.changeNetworkService(SLOT_ID_0, MOCK_SIM_PROFILE_ID_US_FI, false);
             assertTrue(
                     "Failed to disconnect MockModemService",
@@ -162,6 +187,7 @@ public class CellularSecurityCallbackTest {
 
     private class SecurityAlgorithmsListener extends TelephonyCallback
             implements TelephonyCallback.SecurityAlgorithmsListener {
+
         @Override
         public void onSecurityAlgorithmsChanged(SecurityAlgorithmUpdate update) {
             synchronized (mLock) {
@@ -214,6 +240,7 @@ public class CellularSecurityCallbackTest {
         // Unregister callback
         unRegisterTelephonyCallback(mOnSecurityAlgorithmsChangedCalled,
                 mSecurityAlgorithmsListener);
+        mSecurityAlgorithmsListener = null;
     }
 
     @Test
@@ -310,12 +337,14 @@ public class CellularSecurityCallbackTest {
         // Unregister callback
         unRegisterTelephonyCallback(
                 mOnSecurityAlgorithmsChangedCalled, mSecurityAlgorithmsListener);
+        mSecurityAlgorithmsListener = null;
     }
 
     private CellularIdentifierDisclosedListener mCellularIdentifierDisclosedListener;
 
     private class CellularIdentifierDisclosedListener extends TelephonyCallback
             implements TelephonyCallback.CellularIdentifierDisclosedListener {
+
         @Override
         public void onCellularIdentifierDisclosedChanged(CellularIdentifierDisclosure disclosure) {
             synchronized (mLock) {
@@ -369,12 +398,14 @@ public class CellularSecurityCallbackTest {
         // Unregister callback
         unRegisterTelephonyCallback(mOnCellularIdentifierDisclosedChangedCalled,
                 mCellularIdentifierDisclosedListener);
+        mCellularIdentifierDisclosedListener = null;
     }
 
     private NetworkSecurityEventsListener mNetworkSecurityEventsCallback;
 
     private class NetworkSecurityEventsListener extends TelephonyCallback
             implements TelephonyCallback.NetworkSecurityEventsListener {
+
         @Override
         public void onNetworkSecurityEvents(
                 @NonNull Set<NetworkSecurityEvent> events) {
@@ -401,23 +432,6 @@ public class CellularSecurityCallbackTest {
         // Enter service ...
         sMockModemManager.changeNetworkService(SLOT_ID_0, MOCK_SIM_PROFILE_ID_US_FI, true);
         assertFalse(mOnNetworkSecurityEventsCalled);
-
-        mNetworkSecurityEventsCallback = new NetworkSecurityEventsListener();
-        registerTelephonyCallbackWithPermission(mNetworkSecurityEventsCallback);
-        // After registration, a callback with the cached value should be triggered.
-        // It should be an empty list initially.
-        synchronized (mLock) {
-            while (!mOnNetworkSecurityEventsCalled) {
-                mLock.wait(WAIT_TIME);
-            }
-        }
-        assertTrue("onNetworkSecurityEvents should be called", mOnNetworkSecurityEventsCalled);
-        assertNotNull("NetworkSecurityEvents should not be null", mNetworkSecurityEvents);
-        assertTrue("NetworkSecurityEvents should be empty", mNetworkSecurityEvents.isEmpty());
-
-        // Reset for the next event.
-        mOnNetworkSecurityEventsCalled = false;
-
         NetworkSecurityEvent event =
                 new NetworkSecurityEvent(
                         NetworkSecurityEvent.ALERT_CATEGORY_DOWNGRADE,
@@ -430,6 +444,27 @@ public class CellularSecurityCallbackTest {
                         android.telephony.ServiceState.RIL_RADIO_TECHNOLOGY_LTE,
                         false,
                         System.currentTimeMillis());
+        mNetworkSecurityEvents = new HashSet<>();
+        mNetworkSecurityEvents.add(event);
+
+        // After registration, a callback with the cached value should be triggered.
+        // It should be an empty list initially.
+        mNetworkSecurityEventsCallback = new NetworkSecurityEventsListener();
+        registerTelephonyCallbackWithPermission(mNetworkSecurityEventsCallback);
+
+        synchronized (mLock) {
+            while (!mOnNetworkSecurityEventsCalled) {
+                mLock.wait(WAIT_TIME);
+            }
+        }
+
+        assertTrue("onNetworkSecurityEvents should be called", mOnNetworkSecurityEventsCalled);
+        assertNotNull("NetworkSecurityEvents should not be null", mNetworkSecurityEvents);
+        assertTrue("NetworkSecurityEvents should be empty", mNetworkSecurityEvents.isEmpty());
+
+        // Reset for the next event.
+        // Dispatching a list with NetworkSecurityEvent object via OnNetworkSecurityEvents event.
+        mOnNetworkSecurityEventsCalled = false;
         Set<NetworkSecurityEvent> events = new ArraySet<>();
         events.add(event);
         sMockModemManager.unsolOnNetworkSecurityEvents(SLOT_ID_0, events);
@@ -438,10 +473,27 @@ public class CellularSecurityCallbackTest {
                 mLock.wait(WAIT_TIME);
             }
         }
+
         assertTrue("onNetworkSecurityEvents should be called", mOnNetworkSecurityEventsCalled);
         assertNotNull("NetworkSecurityEvents should not be null", mNetworkSecurityEvents);
         assertEquals(1, mNetworkSecurityEvents.size());
         validateNetworkSecurityEvent(event, mNetworkSecurityEvents.iterator().next());
+
+        // Reset for the next event.
+        // Dispatching a empty list via the OnNetworkSecurityEvents event.
+        mOnNetworkSecurityEventsCalled = false;
+        sMockModemManager.unsolOnNetworkSecurityEvents(
+                SLOT_ID_0, new ArraySet<NetworkSecurityEvent>());
+        synchronized (mLock) {
+            while (!mOnNetworkSecurityEventsCalled) {
+                mLock.wait(WAIT_TIME);
+            }
+        }
+
+        assertTrue("onNetworkSecurityEvents should be called", mOnNetworkSecurityEventsCalled);
+        assertNotNull("NetworkSecurityEvents should not be null", mNetworkSecurityEvents);
+        assertTrue("NetworkSecurityEvents should be empty", mNetworkSecurityEvents.isEmpty());
+
         // Leave service
         sMockModemManager.changeNetworkService(SLOT_ID_0, MOCK_SIM_PROFILE_ID_US_FI, false);
         // Remove the SIM
@@ -449,6 +501,7 @@ public class CellularSecurityCallbackTest {
         // Test unregister
         unRegisterTelephonyCallback(
                 mOnNetworkSecurityEventsCalled, mNetworkSecurityEventsCallback);
+        mNetworkSecurityEventsCallback = null;
     }
 
     private void validateNetworkSecurityEvent(
