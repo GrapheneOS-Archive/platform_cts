@@ -192,6 +192,10 @@ public final class UserReference implements AutoCloseable {
                 throw new NeneException("Cannot remove instrumented user");
             }
 
+            if (TestApis.users().initial().equals(this)) {
+                throw new NeneException("Cannot remove initial user");
+            }
+
             try {
                 // Expected success string is "Success: removed user"
                 ShellCommand.builder("pm remove-user")
@@ -237,6 +241,9 @@ public final class UserReference implements AutoCloseable {
      */
     @Experimental
     public void removeWhenPossible() {
+        if (TestApis.users().initial().equals(this)) {
+            throw new NeneException("Cannot remove initial user");
+        }
         try {
             // Expected success strings are:
             // ("Success: user %d removed\n", userId)
