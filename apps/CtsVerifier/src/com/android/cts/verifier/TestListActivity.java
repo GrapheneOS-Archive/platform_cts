@@ -21,6 +21,7 @@ import static android.content.pm.PermissionInfo.PROTECTION_DANGEROUS;
 import android.Manifest;
 import android.app.AlertDialog;
 import android.app.ListActivity;
+import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -51,16 +52,32 @@ public class TestListActivity extends AbstractTestListActivity implements View.O
     private static final int CTS_VERIFIER_BACKGROUND_LOCATION_PERMISSION_REQUEST = 2;
 
     private static final String TAG = TestListActivity.class.getSimpleName();
-    private static volatile String sCurrentDisplayMode = DisplayMode.UNFOLDED.toString();
-
     /** Gets the current display mode. */
     public static String getDisplayMode() {
-        return sCurrentDisplayMode;
+        return getDisplayMode(CtsVerifierApplication.getAppContext());
+    }
+
+    /** Gets the current display mode. */
+    public static String getDisplayMode(Context context) {
+        if (context == null) {
+            return DisplayMode.UNFOLDED.toString();
+        }
+        return context.getSharedPreferences(DisplayMode.class.getName(), MODE_PRIVATE)
+                .getString(DisplayMode.class.getName(), DisplayMode.UNFOLDED.toString());
     }
 
     /** Sets the current display mode. */
     public static void setDisplayMode(String mode) {
-        sCurrentDisplayMode = mode;
+        setDisplayMode(CtsVerifierApplication.getAppContext(), mode);
+    }
+
+    /** Sets the current display mode. */
+    public static void setDisplayMode(Context context, String mode) {
+        if (context != null) {
+            SharedPreferences pref =
+                    context.getSharedPreferences(DisplayMode.class.getName(), MODE_PRIVATE);
+            pref.edit().putString(DisplayMode.class.getName(), mode).commit();
+        }
     }
 
     // Whether the verifier-system plan is enabled.
@@ -177,18 +194,18 @@ public class TestListActivity extends AbstractTestListActivity implements View.O
         Switch displayModeSwitch = item.getActionView().findViewById(R.id.switch_button);
 
         // Get the current display mode to show switch status.
-        boolean isFoldedMode = sCurrentDisplayMode.equals(DisplayMode.FOLDED.toString());
+        boolean isFoldedMode = getDisplayMode(this).equals(DisplayMode.FOLDED.toString());
         displayModeSwitch.setChecked(isFoldedMode);
 
         displayModeSwitch.setOnCheckedChangeListener(
                 new CompoundButton.OnCheckedChangeListener() {
                     @Override
                     public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                        if (isChecked) {
-                            sCurrentDisplayMode = DisplayMode.FOLDED.toString();
-                        } else {
-                            sCurrentDisplayMode = DisplayMode.UNFOLDED.toString();
-                        }
+                        String mode =
+                                isChecked
+                                        ? DisplayMode.FOLDED.toString()
+                                        : DisplayMode.UNFOLDED.toString();
+                        setDisplayMode(TestListActivity.this, mode);
                         handleSwitchItemSelected();
                     }
                 });
@@ -289,10 +306,7 @@ public class TestListActivity extends AbstractTestListActivity implements View.O
             finish();
         }
 
-        // Restores the last display mode when launching the app after killing the process.
-        if (getCurrentDisplayMode().equals(DisplayMode.FOLDED.toString())) {
-            sCurrentDisplayMode = DisplayMode.FOLDED.toString();
-        }
+
 
         setTitle(getString(R.string.title_version, Version.getVersionName(this)));
 
@@ -364,7 +378,6 @@ public class TestListActivity extends AbstractTestListActivity implements View.O
 
     /** Sets up the flags after switching display mode and reloads tests on UI. */
     private void handleSwitchItemSelected() {
-        setCurrentDisplayMode(sCurrentDisplayMode);
         mAdapter.loadTestResults();
     }
 
@@ -414,25 +427,5 @@ public class TestListActivity extends AbstractTestListActivity implements View.O
         mAdapter.loadTestResults();
     }
 
-    /**
-     * Sets current display mode to sharedpreferences.
-     *
-     * @param mode a string of current display mode
-     */
-    private void setCurrentDisplayMode(String mode) {
-        SharedPreferences pref = getSharedPreferences(DisplayMode.class.getName(), MODE_PRIVATE);
-        pref.edit().putString(DisplayMode.class.getName(), mode).commit();
-    }
 
-    /**
-     * Gets current display mode from sharedpreferences.
-     *
-     * @return a string of current display mode
-     */
-    private String getCurrentDisplayMode() {
-        String mode =
-                getSharedPreferences(DisplayMode.class.getName(), MODE_PRIVATE)
-                        .getString(DisplayMode.class.getName(), "");
-        return mode;
-    }
 }
