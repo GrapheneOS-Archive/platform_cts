@@ -51,8 +51,8 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 
-import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.SmallTest;
+import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 
 import org.junit.After;
@@ -85,7 +85,7 @@ public class MediaQualityTest {
 
     @Before
     public void setUp() throws Exception {
-        Context context = InstrumentationRegistry.getTargetContext();
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         InstrumentationRegistry.getInstrumentation()
                 .getUiAutomation()
                 .adoptShellPermissionIdentity();
@@ -1699,6 +1699,62 @@ public class MediaQualityTest {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
+        }
+    }
+
+    @Test
+    public void testGetPictureProfileHandles_withoutPermission_returnsEmpty() {
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .dropShellPermissionIdentity();
+        try {
+            List<PictureProfileHandle> handles =
+                    mManager.getPictureProfileHandles(new String[] {"test_id"});
+            Assert.assertTrue(
+                    "Expected empty list without MANAGE_GLOBAL_PICTURE_QUALITY_SERVICE permission",
+                    handles.isEmpty());
+        } finally {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity();
+        }
+    }
+
+    @Test
+    public void testGetSoundProfileHandles_withoutPermission_returnsEmpty() {
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .dropShellPermissionIdentity();
+        try {
+            List<SoundProfileHandle> handles =
+                    mManager.getSoundProfileHandles(new String[] {"test_id"});
+            Assert.assertTrue(
+                    "Expected empty list without MANAGE_GLOBAL_SOUND_QUALITY_SERVICE permission",
+                    handles.isEmpty());
+        } finally {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity();
+        }
+    }
+
+    @Test
+    public void testGetCurrentPictureProfileHandleForTvInput_withoutPermission_returnsNone() {
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .dropShellPermissionIdentity();
+        try {
+            PictureProfileHandle handle =
+                    mManager.getCurrentPictureProfileHandleForTvInput("test_input");
+            Assert.assertNotNull("Handle should not be null", handle);
+            Assert.assertEquals(
+                    "Expected NONE handle ID without permission",
+                    PictureProfileHandle.NONE.getId(),
+                    handle.getId());
+        } finally {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity();
         }
     }
 
