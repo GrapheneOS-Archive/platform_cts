@@ -16,30 +16,43 @@
 
 package com.android.cts.verifier.audio;
 
-import android.widget.Button;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.widget.TextView;
 
-import com.android.compatibility.common.util.ResultType;
-import com.android.compatibility.common.util.ResultUnit;
-import com.android.cts.verifier.CtsVerifierReportLog;
-import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
+import com.android.cts.verifier.audio.base.AudioTestBaseActivity;
 
-abstract class AudioWiredDeviceBaseActivity extends PassFailButtons.Activity {
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
+
+abstract class AudioWiredDeviceBaseActivity extends AudioTestBaseActivity {
     private static final String TAG = AudioWiredDeviceBaseActivity.class.getSimpleName();
 
     protected boolean mSupportsWiredPeripheral = false;
     protected String mConnectedPeripheralName;
+    protected boolean mPlugIntentReceived = false;
 
     protected void enableTestButtons(boolean enabled) {}
 
-    protected abstract void calculatePass();
+    protected abstract boolean calculatePass();
 
-    // ReportLog schema
-    private static final String KEY_WIRED_PORT_SUPPORTED = "wired_port_supported";
-    protected static final String KEY_SUPPORTS_PERIPHERALS = "supports_wired_peripherals";
-    protected static final String KEY_CONNECTED_PERIPHERAL = "connected_peripheral";
+    private BroadcastReceiver mPluginReceiver = new PluginBroadcastReceiver();
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        IntentFilter filter = new IntentFilter(Intent.ACTION_HEADSET_PLUG);
+        registerReceiver(mPluginReceiver, filter);
+    }
+
+    @Override
+    public void onPause() {
+        unregisterReceiver(mPluginReceiver);
+        super.onPause();
+    }
 
     //
     // UI Helpers
@@ -64,35 +77,28 @@ abstract class AudioWiredDeviceBaseActivity extends PassFailButtons.Activity {
         enableTestButtons(mSupportsWiredPeripheral);
     }
 
-    //
-    // PassFailButtons Overrides
-    //
-    @Override
-    public boolean requiresReportLog() {
-        return true;
+    public class PluginBroadcastReceiver extends BroadcastReceiver {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            mPlugIntentReceived = true;
+            updateTestState();
+        }
     }
 
-    @Override
-    public String getReportFileName() {
-        return PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME;
-    }
+    protected void updateTestState() {
+        if (!mSupportsWiredPeripheral) {
+            markAsSkipped(SkipReason.WIRED_PERIPHERAL_UNSUPPORTED);
+            return;
+        }
 
-    @Override
-    public void recordTestResults() {
-        super.recordTestResults();
-
-        // Subclasses should submit after adding their data
-        CtsVerifierReportLog reportLog = getReportLog();
-        reportLog.addValue(
-                KEY_WIRED_PORT_SUPPORTED,
-                mSupportsWiredPeripheral,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-
-        reportLog.addValue(
-                KEY_CONNECTED_PERIPHERAL,
-                mConnectedPeripheralName,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
+        if (hasRun()) {
+            if (calculatePass()) {
+                markAsPassed(null);
+            } else {
+                markAsFailed(null);
+            }
+        } else {
+            resetTestStatus();
+        }
     }
 }

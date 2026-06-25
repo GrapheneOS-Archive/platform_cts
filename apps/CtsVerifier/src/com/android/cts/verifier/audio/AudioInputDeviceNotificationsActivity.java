@@ -16,9 +16,6 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.getDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.content.Context;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
@@ -27,21 +24,19 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.TextView;
 
-import com.android.compatibility.common.util.ResultType;
-import com.android.compatibility.common.util.ResultUnit;
-import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
 
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
+
 /**
- * Tests Audio Device Connection events for output by prompting the user to insert/remove a
+ * Tests Audio Device Connection events for input by prompting the user to insert/remove a
  * wired headset (or microphone) and noting the presence (or absence) of notifications.
  */
 public class AudioInputDeviceNotificationsActivity extends AudioWiredDeviceBaseActivity {
 
     private static final String TAG = AudioInputDeviceNotificationsActivity.class.getSimpleName();
-    private static final String SECTION_AUDIO_INPUT_DEVICE_NOTIFICATIONS =
-            "audio_input_device_notifications_test";
 
     private Context mContext;
 
@@ -55,11 +50,6 @@ public class AudioInputDeviceNotificationsActivity extends AudioWiredDeviceBaseA
     private boolean mHandledInitialAddedMessage = false;
     private boolean mConnectReceived = false;
     private boolean mDisconnectReceived = false;
-
-    private static final String KEY_NOTIFICATION_RECEIVED_FOR_CONNECT =
-            "notification_received_for_connect";
-    private static final String KEY_NOTIFICATION_RECEIVED_FOR_DISCONNECT =
-            "notification_received_for_disconnect";
 
     private class TestAudioDeviceCallback extends AudioDeviceCallback {
         public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
@@ -76,7 +66,7 @@ public class AudioInputDeviceNotificationsActivity extends AudioWiredDeviceBaseA
                                 R.string.audio_dev_notification_connectMsg,
                                 AudioDeviceUtils.formatDeviceName(devInfo)));
                 mConnectReceived = true;
-                getPassButton().setEnabled(mConnectReceived && mDisconnectReceived);
+                updateTestState();
             }
         }
 
@@ -88,7 +78,7 @@ public class AudioInputDeviceNotificationsActivity extends AudioWiredDeviceBaseA
                                 R.string.audio_dev_notification_disconnectMsg,
                                 AudioDeviceUtils.formatDeviceName(devInfo)));
                 mDisconnectReceived = true;
-                getPassButton().setEnabled(mConnectReceived && mDisconnectReceived);
+                updateTestState();
             }
         }
     }
@@ -114,7 +104,8 @@ public class AudioInputDeviceNotificationsActivity extends AudioWiredDeviceBaseA
                         mConnectReceived = false;
                         mDisconnectView.setText("");
                         mDisconnectReceived = false;
-                        calculatePass();
+                        mPlugIntentReceived = false;
+                        updateTestState();
                     }
                 });
 
@@ -127,7 +118,7 @@ public class AudioInputDeviceNotificationsActivity extends AudioWiredDeviceBaseA
                 R.string.audio_in_devices_infotext, -1);
         setPassFailButtonClickListeners();
 
-        calculatePass();
+        updateTestState();
     }
 
     @Override
@@ -148,35 +139,30 @@ public class AudioInputDeviceNotificationsActivity extends AudioWiredDeviceBaseA
     }
 
     @Override
-    protected void calculatePass() {
-        getPassButton().setEnabled(!mSupportsWiredPeripheral
-                || (mConnectReceived && mDisconnectReceived));
+    protected boolean calculatePass() {
+        return mConnectReceived && mDisconnectReceived;
     }
 
     @Override
-    public final String getReportSectionName() {
-        return setTestNameSuffix(getDisplayMode(), SECTION_AUDIO_INPUT_DEVICE_NOTIFICATIONS);
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.AUDIO_INPUT_DEVICE_NOTIFICATIONS_TEST;
     }
 
     @Override
-    public void recordTestResults(){
-        super.recordTestResults();
-        CtsVerifierReportLog reportLog = getReportLog();
-        reportLog.addValue(
-                KEY_NOTIFICATION_RECEIVED_FOR_CONNECT,
-                mConnectReceived,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-        reportLog.addValue(
-                KEY_NOTIFICATION_RECEIVED_FOR_DISCONNECT,
-                mDisconnectReceived,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-        reportLog.addValue(
-                KEY_CONNECTED_PERIPHERAL,
-                mConnectedPeripheralName,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-        reportLog.submit();
+    public boolean hasRun() {
+        return mConnectReceived || mDisconnectReceived || mPlugIntentReceived;
+    }
+
+    @Override
+    public void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder) {
+        var builder =
+                CtsVerifierAudioTestCases.AudioInputDeviceNotificationsTest.newBuilder()
+                        .setWiredPortSupported(mSupportsWiredPeripheral)
+                        .setConnectedPeripheral(
+                                mConnectedPeripheralName != null ? mConnectedPeripheralName : "")
+                        .setNotificationReceivedForConnect(mConnectReceived)
+                        .setNotificationReceivedForDisconnect(mDisconnectReceived);
+
+        recordBuilder.setAudioInputDeviceNotificationsTest(builder.build());
     }
 }
