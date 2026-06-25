@@ -18,7 +18,7 @@ package android.devicepolicy.cts
 
 import android.app.admin.DevicePolicyManager.POLICY_SCOPE_DEVICE
 import android.app.admin.flags.Flags
-import android.app.admin.policy.DeviceConnectivityManagement.MobileNetworks
+import android.app.admin.policy.DeviceConnectivityManagement
 import android.telephony.TelephonyManager
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest
@@ -43,7 +43,7 @@ import org.junit.runner.RunWith
 )
 class CellularDataUsageTest {
 
-    private val policyIdentifier = MobileNetworks.CELLULAR_DATA_USAGE
+    private val policyIdentifier = DeviceConnectivityManagement.CELLULAR_DATA_USAGE
     private val telephonyManager =
         TestApis.context().instrumentedContext().getSystemService(TelephonyManager::class.java)
 
@@ -62,7 +62,7 @@ class CellularDataUsageTest {
             .setPolicy_integer(
                 policyIdentifier,
                 POLICY_SCOPE_DEVICE,
-                MobileNetworks.CELLULAR_DATA_USAGE_DISABLED,
+                DeviceConnectivityManagement.CELLULAR_DATA_USAGE_DISABLED,
             )
 
         TestApis.permissions().withPermission(android.Manifest.permission.READ_PHONE_STATE).use {
@@ -91,7 +91,7 @@ class CellularDataUsageTest {
             .setPolicy_integer(
                 policyIdentifier,
                 POLICY_SCOPE_DEVICE,
-                MobileNetworks.CELLULAR_DATA_USAGE_USER_CHOICE,
+                DeviceConnectivityManagement.CELLULAR_DATA_USAGE_USER_CHOICE,
             )
 
         TestApis.permissions().withPermission(android.Manifest.permission.READ_PHONE_STATE).use {
@@ -118,7 +118,7 @@ class CellularDataUsageTest {
                 .setPolicy_integer(
                     policyIdentifier,
                     POLICY_SCOPE_DEVICE,
-                    MobileNetworks.CELLULAR_DATA_USAGE_DISABLED,
+                    DeviceConnectivityManagement.CELLULAR_DATA_USAGE_DISABLED,
                 )
         }
     }
