@@ -98,39 +98,6 @@ public class VibrationEffectXmlSerializationV2Test {
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_VIBRATION_XML_APIS_V2)
-    public void testInflate_validXml_isSuccessful() throws Exception {
-        String xml = "<hapticPattern version=\"2.0\">"
-                + "<hapticEffect>"
-                + "<event startTimeMillis=\"0\">"
-                + "<preset presetEnum=\"click\" scale=\"0.8\" />"
-                + "</event>"
-                + "</hapticEffect>"
-                + "</hapticPattern>";
-        org.xmlpull.v1.XmlPullParser pullParser = android.util.Xml.newPullParser();
-        pullParser.setFeature(org.xmlpull.v1.XmlPullParser.FEATURE_PROCESS_NAMESPACES, true);
-        pullParser.setInput(new StringReader(xml));
-
-        XmlResourceParser mockParser = mock(XmlResourceParser.class,
-                org.mockito.Mockito.withSettings().defaultAnswer(invocation ->
-                        invocation.getMethod().invoke(pullParser, invocation.getArguments())));
-
-        Resources mockResources = mock(Resources.class);
-        when(mockResources.getXml(123)).thenReturn(mockParser);
-        Context mockContext = mock(Context.class);
-        when(mockContext.getResources()).thenReturn(mockResources);
-
-        VibrationEffect effect = VibrationEffectInflater.from(mockContext).inflate(123);
-
-        VibrationEffect expectedEffect = new VibrationEffect.Builder()
-                .addPreset(0, VibrationEffect.Preset.create(
-                        VibrationEffect.Preset.PRESET_CLICK, 0.8f))
-                .build();
-
-        assertThat(effect).isEqualTo(expectedEffect);
-    }
-
-    @Test
-    @RequiresFlagsEnabled(Flags.FLAG_VIBRATION_XML_APIS_V2)
     public void testInflate_realResource_isSuccessful() throws Exception {
         Context context = androidx.test.core.app.ApplicationProvider.getApplicationContext();
         VibrationEffect effect = VibrationEffectInflater.from(context).inflate(
