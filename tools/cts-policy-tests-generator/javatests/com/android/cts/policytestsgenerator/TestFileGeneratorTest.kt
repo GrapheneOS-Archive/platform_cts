@@ -310,6 +310,7 @@ class TestFileGeneratorTest : TestFileGeneratorTestBase() {
                             InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase("value \n value", expectedError="Unprintable characters are not allowed"),
                             InvalidValueTestCase("\r\n\t", expectedError="Unprintable characters are not allowed"),
+                            InvalidValueTestCase(" an unstripped string ", expectedError="Unstripped string is not allowed"),
                         ) }
 
                     override fun getDeviceState() = deviceState
