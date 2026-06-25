@@ -18,7 +18,7 @@
 package android.devicepolicy.cts
 
 import android.app.admin.flags.Flags
-import android.app.admin.policy.DeviceConnectivityManagement.Usb
+import android.app.admin.policy.DeviceConnectivityManagement
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER
@@ -90,17 +90,20 @@ public final class UsbDataSignalingPolicyScopeDevice
 @ApiTest(
     apis =
         [
-            "android.app.admin.policy.DeviceConnectivityManagement.Usb#USB_DATA_SIGNALING",
-            "android.app.admin.policy.DeviceConnectivityManagement.Usb#USB_DATA_SIGNALING_ALLOWED",
-            "android.app.admin.policy.DeviceConnectivityManagement.Usb#USB_DATA_SIGNALING_DISALLOWED",
+            "android.app.admin.policy.DeviceConnectivityManagement#USB_DATA_SIGNALING",
+            "android.app.admin.policy.DeviceConnectivityManagement#USB_DATA_SIGNALING_ALLOWED",
+            "android.app.admin.policy.DeviceConnectivityManagement#USB_DATA_SIGNALING_DISALLOWED",
         ]
 )
 class UsbDataSignalingGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier by lazy { Usb.USB_DATA_SIGNALING }
+    override val policyIdentifier by lazy { DeviceConnectivityManagement.USB_DATA_SIGNALING }
 
     override val validValues by lazy {
-        listOf(Usb.USB_DATA_SIGNALING_ALLOWED, Usb.USB_DATA_SIGNALING_DISALLOWED)
+        listOf(
+            DeviceConnectivityManagement.USB_DATA_SIGNALING_ALLOWED,
+            DeviceConnectivityManagement.USB_DATA_SIGNALING_DISALLOWED,
+        )
     }
 
     override val invalidValueTestCases by lazy {
