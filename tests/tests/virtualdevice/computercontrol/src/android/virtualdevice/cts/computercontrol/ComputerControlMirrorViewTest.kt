@@ -30,6 +30,7 @@ import android.os.SystemProperties
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.util.Log
 import android.view.Display
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -46,6 +47,7 @@ import com.android.cts.mockime.MockImeSession
 import com.android.extensions.computercontrol.ComputerControlSession
 import com.android.extensions.computercontrol.view.MirrorView
 import com.google.common.truth.Truth.assertThat
+import kotlin.math.abs
 import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -261,6 +263,60 @@ class ComputerControlMirrorViewTest {
             injectTouchToMirrorView(mirrorView, width / 2f, height / 2f)
 
             testAppInteractions.nextAction<Action.Tap>()
+        }
+    }
+
+    @Test
+    fun interactiveMirrorView_forwardsInput_withFitScaleType() {
+        launchSuspendedSession().use { agent ->
+            // Specify MirrorView layout size on first layout to 1/4 of session display size to
+            // test tap scaling.
+            val displaySize = agent.getDisplaySize()
+            val scale = 4
+            val mirrorWidth = displaySize.width / scale
+            val mirrorHeight = displaySize.height / scale
+            val mirrorView = addMirrorViewToHost(
+                agent,
+                interactive = true,
+                scaleType = MirrorView.SCALE_TYPE_FIT_CENTER,
+                layoutParamsModifier = {
+                    width = mirrorWidth
+                    height = mirrorHeight
+                    gravity = Gravity.CENTER
+                },
+            )
+            injectTouchToMirrorView(mirrorView, 10f, 20f)
+
+            val tap = testAppInteractions.nextAction<Action.Tap>()
+            assertThat(tap.x).isWithin(scale).of(40)
+            assertThat(tap.y).isWithin(scale).of(80)
+        }
+    }
+
+    @Test
+    fun interactiveMirrorView_forwardsInput_withFillScaleType() {
+        launchSuspendedSession().use { agent ->
+            // Specify MirrorView layout size on first layout to width / 2 and height / 4
+            // with FILL scale type to test tap scaling and crop offset.
+            val displaySize = agent.getDisplaySize()
+            val mirrorWidth = displaySize.width / 2
+            val mirrorHeight = displaySize.height / 4
+            val scale = 2
+            val mirrorView = addMirrorViewToHost(
+                agent,
+                interactive = true,
+                scaleType = MirrorView.SCALE_TYPE_FILL_CENTER,
+                layoutParamsModifier = {
+                    width = mirrorWidth
+                    height = mirrorHeight
+                    gravity = Gravity.CENTER
+                },
+            )
+            injectTouchToMirrorView(mirrorView, 10f, 20f)
+
+            val tap = testAppInteractions.nextAction<Action.Tap>()
+            assertThat(tap.x).isWithin(scale).of(20)
+            assertThat(tap.y).isWithin(scale).of(displaySize.height / 4 + 40)
         }
     }
 
@@ -527,7 +583,7 @@ class ComputerControlMirrorViewTest {
     }
 
     private fun isValClose(actual: Int, expected: Int, tolerance: Int): Boolean {
-        return Math.abs(actual - expected) <= tolerance
+        return abs(actual - expected) <= tolerance
     }
 
     companion object {
