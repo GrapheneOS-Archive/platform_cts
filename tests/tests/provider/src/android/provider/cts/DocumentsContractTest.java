@@ -44,6 +44,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
@@ -848,5 +849,102 @@ public class DocumentsContractTest {
                                         "android.provider.cts.ApprovedDocumentHandlerActivity"
                                                 .equals(info.activityInfo.name));
         assertTrue("Could not find activity handling APPROVED_DOCUMENT_HANDLER category", found);
+    }
+
+    @Test
+    public void testCreateDocument_throwsOnAuthorityMismatch() throws Exception {
+        final Uri parentUri = buildDocumentUri(AUTHORITY, DOC_RED);
+        final Uri maliciousUri = buildDocumentUri("com.other.authority", DOC_RESULT);
+
+        Bundle out = new Bundle();
+        out.putParcelable(DocumentsContract.EXTRA_URI, maliciousUri);
+        doReturn(out)
+                .when(mProvider)
+                .call(eq(DocumentsContract.METHOD_CREATE_DOCUMENT), any(), any());
+
+        assertThrows(
+                SecurityException.class,
+                () -> createDocument(mResolver, parentUri, MIME_TYPE, DISPLAY_NAME));
+    }
+
+    @Test
+    public void testRenameDocument_throwsOnAuthorityMismatch() throws Exception {
+        final Uri documentUri = buildDocumentUri(AUTHORITY, DOC_RED);
+        final Uri maliciousUri = buildDocumentUri("com.other.authority", DOC_RESULT);
+
+        Bundle out = new Bundle();
+        out.putParcelable(DocumentsContract.EXTRA_URI, maliciousUri);
+        doReturn(out)
+                .when(mProvider)
+                .call(eq(DocumentsContract.METHOD_RENAME_DOCUMENT), any(), any());
+
+        assertThrows(
+                SecurityException.class,
+                () -> renameDocument(mResolver, documentUri, DISPLAY_NAME));
+    }
+
+    @Test
+    public void testCopyDocument_throwsOnAuthorityMismatch() throws Exception {
+        final Uri documentUri = buildDocumentUri(AUTHORITY, DOC_RED);
+        final Uri targetUri = buildDocumentUri(AUTHORITY, DOC_GREEN);
+        final Uri maliciousUri = buildDocumentUri("com.other.authority", DOC_RESULT);
+
+        Bundle out = new Bundle();
+        out.putParcelable(DocumentsContract.EXTRA_URI, maliciousUri);
+        doReturn(out)
+                .when(mProvider)
+                .call(eq(DocumentsContract.METHOD_COPY_DOCUMENT), any(), any());
+
+        assertThrows(
+                SecurityException.class, () -> copyDocument(mResolver, documentUri, targetUri));
+    }
+
+    @Test
+    public void testMoveDocument_throwsOnAuthorityMismatch() throws Exception {
+        final Uri documentUri = buildDocumentUri(AUTHORITY, DOC_RED);
+        final Uri sourceParentUri = buildDocumentUri(AUTHORITY, DOC_GREEN);
+        final Uri targetParentUri = buildDocumentUri(AUTHORITY, DOC_BLUE);
+        final Uri maliciousUri = buildDocumentUri("com.other.authority", DOC_RESULT);
+
+        Bundle out = new Bundle();
+        out.putParcelable(DocumentsContract.EXTRA_URI, maliciousUri);
+        doReturn(out)
+                .when(mProvider)
+                .call(eq(DocumentsContract.METHOD_MOVE_DOCUMENT), any(), any());
+
+        assertThrows(
+                SecurityException.class,
+                () -> moveDocument(mResolver, documentUri, sourceParentUri, targetParentUri));
+    }
+
+    @Test
+    public void testTrashDocument_throwsOnAuthorityMismatch() throws Exception {
+        final Uri documentUri = buildDocumentUri(AUTHORITY, DOC_RED);
+        final Uri maliciousUri = buildDocumentUri("com.other.authority", DOC_RESULT);
+
+        Bundle out = new Bundle();
+        out.putParcelable(DocumentsContract.EXTRA_URI, maliciousUri);
+        doReturn(out)
+                .when(mProvider)
+                .call(eq(DocumentsContract.METHOD_TRASH_DOCUMENT), any(), any());
+
+        assertThrows(SecurityException.class, () -> trashDocument(mResolver, documentUri));
+    }
+
+    @Test
+    public void testRestoreDocumentFromTrash_throwsOnAuthorityMismatch() throws Exception {
+        final Uri documentUri = buildDocumentUri(AUTHORITY, DOC_RED);
+        final Uri targetParentUri = buildDocumentUri(AUTHORITY, DOC_GREEN);
+        final Uri maliciousUri = buildDocumentUri("com.other.authority", DOC_RESULT);
+
+        Bundle out = new Bundle();
+        out.putParcelable(DocumentsContract.EXTRA_URI, maliciousUri);
+        doReturn(out)
+                .when(mProvider)
+                .call(eq(DocumentsContract.METHOD_RESTORE_DOCUMENT_FROM_TRASH), any(), any());
+
+        assertThrows(
+                SecurityException.class,
+                () -> restoreDocumentFromTrash(mResolver, documentUri, targetParentUri));
     }
 }
