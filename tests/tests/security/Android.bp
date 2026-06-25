@@ -176,6 +176,8 @@ android_test_helper_app {
         "aidl/android/security/cts/ICertCheckService.aidl",
         "testdata/certblocklisttestapp/src/**/*.java",
     ],
+    resource_dirs: [],
+    asset_dirs: [],
     manifest: "testdata/certblocklisttestapp/AndroidManifest.xml",
 }
 
