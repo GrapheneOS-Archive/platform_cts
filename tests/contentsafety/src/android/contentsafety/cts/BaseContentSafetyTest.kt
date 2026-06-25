@@ -49,6 +49,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeFalse
 import org.junit.ClassRule
 import org.junit.Rule
 
@@ -190,6 +191,11 @@ open class BaseContentSafetyTest {
      * @param action The block of code to execute, receiving the list of [TestAppInstance]s.
      */
     fun withContentRestrictionApps(count: Int = 1, action: (List<TestAppInstance>) -> Unit) {
+        // TODO(b/521944292): Enable sandbox testing once sandboxed test apps are supported.
+        assumeFalse(
+            "Bypassing content safety sandboxing is not allowed on this device configuration",
+            isSandboxed(),
+        )
         val testAppProvider = TestAppProvider()
         val apps = installContentRestrictionApps(testAppProvider, count)
         val packageNames = apps.map { it.packageName() }
@@ -248,6 +254,14 @@ open class BaseContentSafetyTest {
         }
 
         return testApps.map { it.instance(deviceState.dpc().user()) }
+    }
+
+    fun isSandboxed(): Boolean {
+        return callWithShellPermissionIdentity {
+            !contentSafetyManager.shouldAllowBypassingContentSafetySandboxingForUser(
+                deviceState.dpc().user().id()
+            )
+        }
     }
 
     companion object {

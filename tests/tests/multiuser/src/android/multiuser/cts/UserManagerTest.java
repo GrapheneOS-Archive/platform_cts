@@ -169,7 +169,6 @@ public final class UserManagerTest {
     @Test
     @ApiTest(apis = {"android.os.UserManager#isAdminUser"})
     @EnsureHasPermission({QUERY_USERS})
-    @RequiresFlagsEnabled(android.multiuser.Flags.FLAG_HSU_NOT_ADMIN)
     public void testSystemUserAdminStatus() throws Exception {
         final UserManager sysUm = sContext
                 .createPackageContextAsUser("android", 0, UserHandle.SYSTEM)

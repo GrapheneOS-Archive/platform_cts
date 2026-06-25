@@ -3573,7 +3573,6 @@ public class AudioManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_TELECOM_MAINLINE_API)
     public void testSetRttEnabled_noCrash() throws Exception {
 
         if (!mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
@@ -3593,7 +3592,6 @@ public class AudioManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_TELECOM_MAINLINE_API)
     public void testSetRttEnabled_noPermission_throwsException() {
 
         if (!mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {

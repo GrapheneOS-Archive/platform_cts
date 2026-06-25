@@ -80,7 +80,7 @@ public class FrozenObjectExceptionTest {
                 };
 
         Intent intent = new Intent(IEmptyService.class.getName());
-        intent.setPackage(mContext.getPackageName());
+        intent.setComponent(new ComponentName(mContext, FrozenExceptionService.class));
         // Use BIND_ALLOW_FREEZE to allow the remote process to be frozen
         mContext.bindService(
                 intent,
@@ -110,16 +110,16 @@ public class FrozenObjectExceptionTest {
     }
 
     private void freezeProcess() throws Exception {
-        executeShellCommand("am freeze android.os.cts:remote");
+        executeShellCommand("am freeze android.os.cts:frozen_exception");
     }
 
     private void unfreezeProcess() throws Exception {
-        executeShellCommand("am unfreeze android.os.cts:remote");
+        executeShellCommand("am unfreeze android.os.cts:frozen_exception");
     }
 
     private boolean isProcessFrozen() {
         try {
-            final String rsp = executeShellCommand("am isfrozen android.os.cts:remote");
+            final String rsp = executeShellCommand("am isfrozen android.os.cts:frozen_exception");
             return rsp.contains("true");
         } catch (Exception e) {
             Log.e(TAG, "isFrozen check failed: " + e);

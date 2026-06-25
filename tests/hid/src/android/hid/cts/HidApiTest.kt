@@ -578,9 +578,9 @@ class HidApiTest {
     private fun acceptPermissionDialog() {
         val uiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         val allowButton = uiDevice.findObject(
-            UiSelector()
-                .packageName("com.android.systemui")
-                .resourceId("com.android.systemui:id/hid_device_dialog_allow_only_this_time_button")
+            UiSelector().resourceIdMatches(
+                ".*:id/hid_device_dialog_allow_only_this_time_button"
+            )
         )
         assertTrue(
             "Permission dialog allow button not found in time",

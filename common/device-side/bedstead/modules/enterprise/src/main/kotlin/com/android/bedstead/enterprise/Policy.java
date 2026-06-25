@@ -33,7 +33,6 @@ import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLI
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_PARENT;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_UNAFFILIATED_OTHER_USERS;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.CAN_BE_DELEGATED;
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.DO_NOT_APPLY_TO_CANNOT_SET_POLICY_TESTS;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.INHERITABLE;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnAffiliatedDeviceOwnerSecondaryUserKt.includeRunOnAffiliatedDeviceOwnerSecondaryUser;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnCloneProfileAlongsideManagedProfileKt.includeRunOnCloneProfileAlongsideManagedProfile;
@@ -85,7 +84,6 @@ import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnPro
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSecondaryUserInDifferentProfileGroupToOrganizationOwnedProfileOwnerProfileUsingParentInstance;
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSecondaryUserInDifferentProfileGroupToProfileOwnerProfile;
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSystemDeviceOwnerUser;
-import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnUnaffiliatedProfileOwnerAdditionalUser;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DynamicParameterizedAnnotation;
 import com.android.bedstead.harrier.UserType;
@@ -114,7 +112,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -337,72 +334,33 @@ public final class Policy {
     // The key is the APPLIED_BY annotation and the value is a function which takes the policy and
     // a boolean indicating if this is the "can set" state (if it is false - it must be the
     // "cannot set" state). It should return a set of annotations to use.
-    private static final ImmutableMap<
-                    Integer, BiFunction<EnterprisePolicyWrapper, Boolean, Set<Annotation>>>
-            DPC_STATE_ANNOTATIONS_BASE =
-                    ImmutableMap
-                            .<Integer,
-                                    BiFunction<EnterprisePolicyWrapper, Boolean, Set<Annotation>>>
-                                    builder()
-                            .put(
-                                    APPLIED_BY_SYSTEM_DEVICE_OWNER,
-                                    (policy, canSet) ->
-                                            singleAnnotation(includeRunOnSystemDeviceOwnerUser())
-                                                    .apply(policy))
-                            .put(
-                                    APPLIED_BY_SINGLE_DEVICE_OWNER,
-                                    (policy, canSet) ->
-                                            singleAnnotation(includeRunOnSingleDeviceOwnerUser())
-                                                    .apply(policy))
-                            .put(
-                                    APPLIED_BY_AFFILIATED_PROFILE_OWNER,
-                                    (flags, canSet) ->
-                                            singleAnnotation(
-                                                            includeRunOnAffiliatedProfileOwnerAdditionalUser())
-                                                    .apply(flags))
-                            .put(
-                                    APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER,
-                                    (flags, canSet) ->
-                                            singleAnnotation(
-                                                            includeRunOnProfileOwnerAdditionalUser())
-                                                    .apply(flags))
-                            .put(
-                                    APPLIED_BY_PROFILE_OWNER_ON_USER0,
-                                    (flags, canSet) ->
-                                            singleAnnotation(includeRunOnProfileOwnerPrimaryUser())
-                                                    .apply(flags))
-                            .put(
-                                    APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE,
-                                    (flags, canSet) ->
-                                            singleAnnotation(
-                                                            includeRunOnOrganizationOwnedProfileOwner())
-                                                    .apply(flags))
-                            .put(
-                                    APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE,
-                                    (flags, canSet) ->
-                                            singleAnnotation(
-                                                            includeRunOnProfileOwnerProfileWithNoDeviceOwner())
-                                                    .apply(flags))
-                            .put(
-                                    APPLIED_BY_FINANCED_DEVICE_OWNER,
-                                    (flags, canSet) ->
-                                            singleAnnotation(includeRunOnFinancedDeviceOwnerUser())
-                                                    .apply(flags))
-                            .put(
-                                    APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE,
-                                    (flags, canSet) ->
-                                            singleAnnotation(
-                                                            includeRunOnParentOfOrganizationOwnedProfileOwnerUsingParentInstance())
-                                                    .apply(flags))
-                            .put(
-                                    APPLIED_BY_PARENT_INSTANCE_OF_NON_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE,
-                                    (flags, canSet) ->
-                                            singleAnnotation(
-                                                            includeRunOnParentOfProfileOwnerUsingParentInstance())
-                                                    .apply(flags))
-                            .build();
+    private static final ImmutableMap<Integer, Annotation> DPC_STATE_ANNOTATIONS_BASE =
+            ImmutableMap.<Integer, Annotation>builder()
+                    .put(APPLIED_BY_SYSTEM_DEVICE_OWNER, includeRunOnSystemDeviceOwnerUser())
+                    .put(APPLIED_BY_SINGLE_DEVICE_OWNER, includeRunOnSingleDeviceOwnerUser())
+                    .put(
+                            APPLIED_BY_AFFILIATED_PROFILE_OWNER,
+                            includeRunOnAffiliatedProfileOwnerAdditionalUser())
+                    .put(
+                            APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER,
+                            includeRunOnProfileOwnerAdditionalUser())
+                    .put(APPLIED_BY_PROFILE_OWNER_ON_USER0, includeRunOnProfileOwnerPrimaryUser())
+                    .put(
+                            APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE,
+                            includeRunOnOrganizationOwnedProfileOwner())
+                    .put(
+                            APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE,
+                            includeRunOnProfileOwnerProfileWithNoDeviceOwner())
+                    .put(APPLIED_BY_FINANCED_DEVICE_OWNER, includeRunOnFinancedDeviceOwnerUser())
+                    .put(
+                            APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE,
+                            includeRunOnParentOfOrganizationOwnedProfileOwnerUsingParentInstance())
+                    .put(
+                            APPLIED_BY_PARENT_INSTANCE_OF_NON_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE,
+                            includeRunOnParentOfProfileOwnerUsingParentInstance())
+                    .build();
 
-    private static final Map<Integer, BiFunction<EnterprisePolicyWrapper, Boolean, Set<Annotation>>>
+    private static final Map<Integer, Function<EnterprisePolicyWrapper, Set<Annotation>>>
             DPC_STATE_ANNOTATIONS =
                     DPC_STATE_ANNOTATIONS_BASE.entrySet().stream()
                             .collect(
@@ -476,12 +434,6 @@ public final class Policy {
     public static IncludeRunOnAffiliatedProfileOwnerAdditionalUser
             includeRunOnAffiliatedProfileOwnerAdditionalUser() {
         return new AutoAnnotation_Policy_includeRunOnAffiliatedProfileOwnerAdditionalUser();
-    }
-
-    @AutoAnnotation
-    public static IncludeRunOnUnaffiliatedProfileOwnerAdditionalUser
-            includeRunOnUnaffiliatedProfileOwnerAdditionalUser() {
-        return new AutoAnnotation_Policy_includeRunOnUnaffiliatedProfileOwnerAdditionalUser();
     }
 
     @AutoAnnotation
@@ -584,14 +536,13 @@ public final class Policy {
         };
     }
 
-    private static BiFunction<EnterprisePolicyWrapper, Boolean, Set<Annotation>> addGeneratedStates(
-            ImmutableMap.Entry<
-                            Integer, BiFunction<EnterprisePolicyWrapper, Boolean, Set<Annotation>>>
-                    entry) {
+    private static Function<EnterprisePolicyWrapper, Set<Annotation>> addGeneratedStates(
+            ImmutableMap.Entry<Integer, Annotation> entry) {
 
-        return (policy, canSet) -> {
+        return policy -> {
             if (policy.hasDpcWithFlag(entry.getKey() | CAN_BE_DELEGATED)) {
-                Set<Annotation> results = new HashSet<>(entry.getValue().apply(policy, canSet));
+                Set<Annotation> results = new HashSet<>();
+                results.add(entry.getValue());
                 results.addAll(
                         results.stream()
                                 .flatMap(
@@ -603,11 +554,11 @@ public final class Policy {
                 return results;
             }
 
-            return entry.getValue().apply(policy, canSet);
+            return ImmutableSet.of(entry.getValue());
         };
     }
 
-    /** Get annotations that were derived against each passed in {@link EnterprisePolicy} */
+    /** Get annotations that were derived against each passed in {@link EnterprisePolicyWrapper} */
     public static Map<String, Set<Annotation>> getAnnotationsForPolicies(
             List<EnterprisePolicyWrapper> enterprisePolicies) {
         Map<String, Set<Annotation>> policyClassToAnnotationsMap = new HashMap<>();
@@ -721,19 +672,11 @@ public final class Policy {
         if (includeDeviceAdminStates) {
             int allFlags = enterprisePolicy.appliedByFlags();
 
-            for (Map.Entry<Integer, BiFunction<EnterprisePolicyWrapper, Boolean, Set<Annotation>>>
+            for (Map.Entry<Integer, Function<EnterprisePolicyWrapper, Set<Annotation>>>
                     appliedByFlag : DPC_STATE_ANNOTATIONS.entrySet()) {
 
-
-
-                if (EnterprisePolicyWrapper.isFlagSet(
-                        appliedByFlag.getKey(), DO_NOT_APPLY_TO_CANNOT_SET_POLICY_TESTS)) {
-                    continue;
-                }
-
                 if ((appliedByFlag.getKey() & allFlags) == 0) {
-                    annotations.addAll(
-                            appliedByFlag.getValue().apply(enterprisePolicy, /* canSet= */ false));
+                    annotations.addAll(appliedByFlag.getValue().apply(enterprisePolicy));
                 }
             }
         }
@@ -822,12 +765,10 @@ public final class Policy {
 
         int allFlags = enterprisePolicy.appliedByFlags();
 
-        for (Map.Entry<Integer, BiFunction<EnterprisePolicyWrapper, Boolean, Set<Annotation>>>
-                appliedByFlag : DPC_STATE_ANNOTATIONS.entrySet()) {
-
+        for (Map.Entry<Integer, Function<EnterprisePolicyWrapper, Set<Annotation>>> appliedByFlag :
+                DPC_STATE_ANNOTATIONS.entrySet()) {
             if ((appliedByFlag.getKey() & allFlags) == appliedByFlag.getKey()) {
-                annotations.addAll(
-                        appliedByFlag.getValue().apply(enterprisePolicy, /* canSet= */ true));
+                annotations.addAll(appliedByFlag.getValue().apply(enterprisePolicy));
             }
         }
 

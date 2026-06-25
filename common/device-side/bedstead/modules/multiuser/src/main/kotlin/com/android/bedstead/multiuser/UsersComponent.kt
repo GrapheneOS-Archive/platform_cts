@@ -230,14 +230,15 @@ class UsersComponent(locator: BedsteadServiceLocator) : DeviceStateComponent {
     }
 
     private fun additionalUserOrNull(): UserReference? {
+        val initialUser = users().initial()
+        // Explicitly exclude the initial user in HSUM.
+        // This ensures the initial user (typically User 10) is never targeted for
+        // cleanup, regardless of any leftover "zombie" secondary users on the device.
         val users = users()
             .findUsersOfType(users().supportedType(UserType.SECONDARY_USER_TYPE_NAME))
+            .filter { it != initialUser }
             .sortedBy { it.id() }
-        return if (users().isHeadlessSystemUserMode) {
-            users.drop(1).firstOrNull()
-        } else {
-            users.firstOrNull()
-        }
+        return users.firstOrNull()
     }
 
     /**

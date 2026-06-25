@@ -31,14 +31,10 @@ import android.media.AudioManager;
 import android.media.AudioRecord;
 import android.media.AudioTrack;
 import android.media.MediaRecorder;
-import android.media.audio.Flags;
 import android.media.audiopolicy.AudioMix;
 import android.media.audiopolicy.AudioMixingRule;
 import android.media.audiopolicy.AudioPolicy;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -57,20 +53,16 @@ import org.junit.runner.RunWith;
  */
 @RunWith(AndroidJUnit4.class)
 @AppModeFull(reason = "Requires system access/permissions for AudioPolicy management")
-@RequiresFlagsEnabled(Flags.FLAG_AUDIO_POLICY_BUILDERS_API)
 public class AudioPolicyBuilderTest {
 
     @Rule(order = 1)
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
-    @Rule(order = 2)
     public final AdoptShellPermissionsRule mPermissionRule =
             new AdoptShellPermissionsRule(
                     InstrumentationRegistry.getInstrumentation().getUiAutomation(),
                     MODIFY_AUDIO_ROUTING,
                     RECORD_AUDIO);
 
-    @Rule(order = 3)
+    @Rule(order = 2)
     public final PermissionUpdateBarrierRule mBarrierRule =
             new PermissionUpdateBarrierRule(
                     InstrumentationRegistry.getInstrumentation().getContext());

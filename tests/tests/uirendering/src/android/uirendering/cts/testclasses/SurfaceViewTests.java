@@ -15,7 +15,6 @@
  */
 package android.uirendering.cts.testclasses;
 
-import static android.view.flags.Flags.FLAG_SURFACE_VIEW_SET_BLUR_REGIONS;
 import static android.view.flags.Flags.FLAG_SURFACE_VIEW_SET_COMPOSITION_ORDER;
 
 import static org.junit.Assert.assertFalse;
@@ -640,7 +639,6 @@ public class SurfaceViewTests extends ActivityTestBase {
                 "android.view.BlurRegion#setAlpha",
                 "android.view.BlurRegion#setBlurRadius",
             })
-    @RequiresFlagsEnabled(FLAG_SURFACE_VIEW_SET_BLUR_REGIONS)
     public void testBlurRegionAttributes() {
         RectF rect = new RectF(0.0f, 0.0f, TEST_WIDTH, TEST_HEIGHT);
         float[] cornerRadius = new float[8];
@@ -666,7 +664,6 @@ public class SurfaceViewTests extends ActivityTestBase {
                 "android.view.RoundedRectBlurRegion#setBounds",
                 "android.view.RoundedRectBlurRegion#setCornerRadii"
             })
-    @RequiresFlagsEnabled(FLAG_SURFACE_VIEW_SET_BLUR_REGIONS)
     public void testRoundedRectBlurRegionAttributes() {
         RectF rect = new RectF(0.0f, 0.0f, TEST_WIDTH, TEST_HEIGHT);
         float[] cornerRadius = new float[8];
@@ -693,7 +690,6 @@ public class SurfaceViewTests extends ActivityTestBase {
                 "android.view.SurfaceView#setBlurRegions",
                 "android.view.SurfaceView#getBlurRegions"
             })
-    @RequiresFlagsEnabled(FLAG_SURFACE_VIEW_SET_BLUR_REGIONS)
     public void surfaceViewSetBlurRegions() throws InterruptedException {
         SurfaceViewHelper helper =
                 new SurfaceViewHelper(
@@ -763,7 +759,6 @@ public class SurfaceViewTests extends ActivityTestBase {
                 "android.view.SurfaceView#setBlurRegions",
                 "android.view.SurfaceView#getBlurRegions"
             })
-    @RequiresFlagsEnabled(FLAG_SURFACE_VIEW_SET_BLUR_REGIONS)
     public void surfaceViewSetBlurRegionsWithTranslation() throws InterruptedException {
         SurfaceViewHelper helper =
                 new SurfaceViewHelper(
@@ -838,10 +833,7 @@ public class SurfaceViewTests extends ActivityTestBase {
                 "android.view.SurfaceView#setBlurRegions",
                 "android.view.SurfaceView#getBlurRegions"
             })
-    @RequiresFlagsEnabled({
-        FLAG_SURFACE_VIEW_SET_BLUR_REGIONS,
-        FLAG_SURFACE_VIEW_SET_COMPOSITION_ORDER
-    })
+    @RequiresFlagsEnabled(FLAG_SURFACE_VIEW_SET_COMPOSITION_ORDER)
     public void surfaceViewSetBlurRegionsZOrderOnTop() throws InterruptedException {
         SurfaceViewHelper helper =
                 new SurfaceViewHelper(
@@ -912,7 +904,6 @@ public class SurfaceViewTests extends ActivityTestBase {
                 "android.view.SurfaceView#setBlurRegions",
                 "android.view.SurfaceView#getBlurRegions"
             })
-    @RequiresFlagsEnabled(FLAG_SURFACE_VIEW_SET_BLUR_REGIONS)
     public void surfaceViewSetBlurRegionsOnFixedSize() throws InterruptedException {
         SurfaceViewHelper helper =
                 new SurfaceViewHelper(

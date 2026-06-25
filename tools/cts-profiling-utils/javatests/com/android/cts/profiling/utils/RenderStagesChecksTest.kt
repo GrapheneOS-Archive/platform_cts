@@ -264,7 +264,7 @@ class RenderStagesChecksTest {
 
         val data = RenderStagesData(trace)
 
-        checkRenderStagesMatchQueueSubmits(fakeCollector, data)
+        checkRenderStagesMatchQueueSubmits(fakeCollector, data, data.queueSubmitsWithAppPid)
 
         fakeCollector.assertSuccess()
     }
@@ -363,7 +363,7 @@ class RenderStagesChecksTest {
 
         val data = RenderStagesData(trace)
 
-        checkRenderStagesMatchQueueSubmits(fakeCollector, data)
+        checkRenderStagesMatchQueueSubmits(fakeCollector, data, data.queueSubmitsWithAppPid)
 
         fakeCollector.assertFailure()
         val fullErrorMessage = fakeCollector.getErrors().first().message
@@ -498,7 +498,7 @@ class RenderStagesChecksTest {
 
         val data = RenderStagesData(trace)
 
-        checkRenderStagesMatchQueueSubmits(fakeCollector, data)
+        checkRenderStagesMatchQueueSubmits(fakeCollector, data, data.queueSubmitsWithAppPid)
 
         fakeCollector.assertFailure()
         assertThat(fakeCollector.getErrorMessages())

@@ -26,7 +26,7 @@ android_library {
         "compatibility-device-util-axt",
         "ctstestrunner-axt",
         "mockito-target-minus-junit4",
-        "CtsCameraUtils",
+        "CtsCameraUtilsDev",
         "truth",
         "androidx.test.rules",
     ],

@@ -86,6 +86,7 @@ import org.junit.runners.Parameterized;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -1251,9 +1252,11 @@ public final class LogicalCameraDeviceTest extends Camera2SurfaceViewTestCase {
                 CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
         final long minFrameDuration = config.getOutputMinFrameDuration(
                 ImageFormat.YUV_420_888, previewSize);
-        Range<Integer> targetRange =
-                getSuitableFpsRangeForDuration(logicalCameraId, minFrameDuration);
-        requestBuilder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, targetRange);
+        if (minFrameDuration > 0) {
+            Range<Integer> targetRange = getSuitableFpsRangeForDuration(logicalCameraId,
+                    minFrameDuration);
+            requestBuilder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, targetRange);
+        }
         mSession.setRepeatingRequest(requestBuilder.build(),
                 simpleResultListener, mHandler);
 

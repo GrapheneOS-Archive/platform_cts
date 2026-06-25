@@ -44,7 +44,7 @@ public final class CarRemoteComposeApplierTest {
     public void testApplyCarRemoteComposePlayer_withNullRemoteViews_throwsNpe() {
         assertThrows(
                 NullPointerException.class,
-                () -> CarRemoteComposeApplier.applyCarRemoteComposePlayer(null));
+                () -> CarRemoteComposeApplier.applyCarRemoteComposePlayer(null, "android.car.cts"));
     }
 
     @Test
@@ -56,6 +56,6 @@ public final class CarRemoteComposeApplierTest {
     @RequiresFlagsEnabled("android.appwidget.flags.replaceable_remote_compose_player")
     public void testApplyCarRemoteComposePlayer_withValidRemoteViews_success() {
         RemoteViews remoteViews = new RemoteViews("android.car.cts", 0);
-        CarRemoteComposeApplier.applyCarRemoteComposePlayer(remoteViews);
+        CarRemoteComposeApplier.applyCarRemoteComposePlayer(remoteViews, "android.car.cts");
     }
 }

@@ -294,7 +294,7 @@ public class TelecomManagerTest extends BaseTelecomTestWithMockServices {
     }
 
     public void testHandleCallIntentPermission() {
-        if (!mShouldTestTelecom || !android.telecom.flags.Flags.telecomMainlineApi()) {
+        if (!mShouldTestTelecom) {
             return;
         }
 

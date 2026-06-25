@@ -157,12 +157,13 @@ fun checkQueueSubmitsMatchAppLogs(
 fun checkRenderStagesMatchQueueSubmits(
     errorCollector: ErrorCollector,
     renderStagesData: RenderStagesData,
+    appCorrelatedQueueSubmits: List<QueueSubmitEvent>,
 ) {
     data class SubmissionData(val queueSubmitTimestamp: Long?, val firstRenderStageTimestamp: Long?)
 
     val submissionIdToData = mutableMapOf<Int, SubmissionData>()
 
-    for (queueSubmit in renderStagesData.queueSubmitsWithAppPid) {
+    for (queueSubmit in appCorrelatedQueueSubmits) {
         submissionIdToData[queueSubmit.submissionId] =
             SubmissionData(
                 queueSubmitTimestamp = queueSubmit.timestamp,

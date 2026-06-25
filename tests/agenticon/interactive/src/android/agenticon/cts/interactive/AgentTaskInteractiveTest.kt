@@ -22,8 +22,10 @@ import android.agenticon.AgentTaskState
 import android.agenticon.AgentTaskUpdate
 import android.app.PendingIntent
 import android.app.StatusBarManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.os.OutcomeReceiver
 import android.platform.test.annotations.RequiresFlagsEnabled
@@ -99,6 +101,31 @@ class AgentTaskInteractiveTest {
         Step.execute(GoToSettingsAndToggleOnStep::class.java)
 
         assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
+        assertThat(Step.execute(GetCanSetTaskAgentStep::class.java)).isTrue()
+    }
+
+    @Test
+    @Interactive
+    @ApiTest(apis = ["android.app.StatusBarManager#canSetTaskAgent"])
+    fun testComponentDisabled_cannotSetAgentTask() {
+        val component = ComponentName(
+            "android.agenticon.cts.interactive",
+            "android.agenticon.cts.interactive.AgentTaskAlias"
+        )
+        val packageManager = context.packageManager
+
+        packageManager.setComponentEnabledSetting(
+            component,
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            PackageManager.DONT_KILL_APP or PackageManager.SYNCHRONOUS
+        )
+        assertThat(Step.execute(GetCanSetTaskAgentStep::class.java)).isFalse()
+
+        packageManager.setComponentEnabledSetting(
+            component,
+            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, // enabled by default
+            PackageManager.DONT_KILL_APP or PackageManager.SYNCHRONOUS
+        )
         assertThat(Step.execute(GetCanSetTaskAgentStep::class.java)).isTrue()
     }
 

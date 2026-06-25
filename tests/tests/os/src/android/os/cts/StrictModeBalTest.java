@@ -32,8 +32,6 @@ import android.platform.test.annotations.AppModeSdkSandbox;
 
 import androidx.test.runner.AndroidJUnit4;
 
-import com.android.window.flags.Flags;
-
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
