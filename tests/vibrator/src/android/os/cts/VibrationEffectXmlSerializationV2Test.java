@@ -142,7 +142,8 @@ public class VibrationEffectXmlSerializationV2Test {
                 .addEnvelope(50, VibrationEffect.Envelope.create(
                         new VibrationEffect.BasicEnvelopeBuilder()
                                 .setInitialSharpness(0.5f)
-                                .addControlPoint(0.8f, 0.6f, 120)))
+                                .addControlPoint(0.8f, 0.6f, 120)
+                                .addControlPoint(0.0f, 0.6f, 30)))
                 .addEnvelope(200, VibrationEffect.Envelope.create(
                         new VibrationEffect.WaveformEnvelopeBuilder()
                                 .setInitialFrequencyHz(150.0f)
