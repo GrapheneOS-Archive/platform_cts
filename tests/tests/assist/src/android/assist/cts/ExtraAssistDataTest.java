@@ -24,7 +24,6 @@ import static com.google.common.truth.Truth.assertWithMessage;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeNotNull;
 
-import android.Manifest;
 import android.app.appfunctions.AppFunctionActivityId;
 import android.app.appfunctions.AppFunctionActivityState;
 import android.app.appfunctions.AppFunctionManager;
@@ -36,7 +35,6 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.OutcomeReceiver;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.ArraySet;
@@ -137,7 +135,6 @@ public class ExtraAssistDataTest extends AssistTestBase {
 
     @Test
     @ApiTest(apis = {"android.service.voice.VoiceInteractionSession#getAppFunctionActivityId"})
-    @RequiresFlagsEnabled(android.app.appfunctions.flags.Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
     public void testAppFunctionActivityIdSameForSameActivity() throws Exception {
         assumeIsNotLowRamDevice();
         startTest(TEST_CASE_TYPE);
@@ -158,7 +155,6 @@ public class ExtraAssistDataTest extends AssistTestBase {
 
     @Test
     @ApiTest(apis = {"android.service.voice.VoiceInteractionSession#getAppFunctionActivityId"})
-    @RequiresFlagsEnabled(android.app.appfunctions.flags.Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
     public void testAppFunctionActivityIdDifferentForDifferentActivities() throws Exception {
         assumeIsNotLowRamDevice();
         startTest(TEST_CASE_TYPE);
@@ -180,7 +176,6 @@ public class ExtraAssistDataTest extends AssistTestBase {
 
     @Test
     @ApiTest(apis = {"android.service.voice.VoiceInteractionSession#getAppFunctionActivityId"})
-    @RequiresFlagsEnabled(android.app.appfunctions.flags.Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
     public void testAppFunctionActivityIdMatchesRegisteredFunction() throws Exception {
         assumeIsNotLowRamDevice();
         startTest(TEST_CASE_TYPE);

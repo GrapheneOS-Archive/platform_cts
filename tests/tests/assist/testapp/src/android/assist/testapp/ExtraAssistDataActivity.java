@@ -17,17 +17,11 @@ package android.assist.testapp;
 
 import android.app.appfunctions.AppFunctionException;
 import android.app.appfunctions.AppFunctionManager;
-import android.app.appfunctions.AppFunctionName;
 import android.app.appfunctions.AppFunctionRegistration;
-import android.app.appfunctions.AppFunctionState;
-import android.app.appfunctions.ExecuteAppFunctionResponse;
 import android.app.assist.AssistContent;
 import android.assist.common.Utils;
 import android.os.Bundle;
-import android.os.OutcomeReceiver;
 import android.util.Log;
-
-import java.util.List;
 
 /**
  * Test the onProvideAssistData and onProvideAssistContent methods activities may override to
@@ -72,9 +66,7 @@ public class ExtraAssistDataActivity extends BaseThirdPartyActivity {
     }
 
     private void registerDummyAppFunction() {
-        if (!android.app.appfunctions.flags.Flags.enableDynamicAppFunctions()) {
-            return;
-        }
+
         AppFunctionManager appFunctionManager = getSystemService(AppFunctionManager.class);
         if (appFunctionManager == null) {
             Log.i(TAG, "AppFunctionManager is null, not registering dummy app function.");
