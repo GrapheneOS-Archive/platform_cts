@@ -24,7 +24,7 @@ import static com.android.compatibility.common.util.SystemUtil.runWithShellPermi
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeTrue;
 
 import android.content.Context;
 import android.content.pm.PackageManager;
@@ -33,6 +33,7 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.wifi.WifiManager;
 import android.os.SystemClock;
+import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.telephony.AccessNetworkConstants;
@@ -54,10 +55,12 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 
-import java.util.concurrent.TimeUnit;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Test SignalStrength to ensure that valid data is being reported and that invalid data is
@@ -97,16 +100,39 @@ public class SignalStrengthTest {
     }
 
     @Test
-    public void testSignalStrength() {
-        if (!mPm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS)) {
-            Log.d(
-                    TAG,
-                    "Skipping test that requires"
-                            + "FEATURE_TELEPHONY and FEATURE_TELEPHONY_RADIO_ACCESS");
-            return;
-        }
+    @RequiresFlagsEnabled(com.android.internal.telephony.flags.Flags.FLAG_REQUEST_SIGNAL_STRENGTH)
+    public void testRequestSignalStrengthUpdate() throws Exception {
+        assumeTrue(mPm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assertTrue("Device is not camped on cellular", isCamped());
 
-        if (!isCamped()) fail("Device is not camped on cellular");
+        final int iterations = 3;
+
+        final CountDownLatch latch = new CountDownLatch(iterations);
+        List<SignalStrength> results = new ArrayList<>(iterations);
+
+        runWithShellPermissionIdentity(
+                () -> {
+                    for (int i = 0; i < iterations; i++) {
+                        mTm.requestSignalStrengthUpdate(
+                                Runnable::run,
+                                (r) -> {
+                                    results.add(r);
+                                    latch.countDown();
+                                });
+                    }
+                },
+                android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE);
+
+        assertTrue("SignalStrength Request Timed Out", latch.await(5, TimeUnit.SECONDS));
+        for (SignalStrength ss : results) {
+            assertEquals(mTm.getSignalStrength(), ss);
+        }
+    }
+
+    @Test
+    public void testSignalStrength() {
+        assumeTrue(mPm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assertTrue("Device is not camped on cellular", isCamped());
 
         //Disable Wifi if it is on
         disableWifi();

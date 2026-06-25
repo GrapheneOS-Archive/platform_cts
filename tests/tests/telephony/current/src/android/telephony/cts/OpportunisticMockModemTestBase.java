@@ -242,7 +242,7 @@ public class OpportunisticMockModemTestBase extends MockModemTestBase {
                 });
     }
 
-    private static boolean shouldTestOpportunisticSubscription() {
+    protected static boolean shouldTestOpportunisticSubscription() {
         return (sIsMultiSimDevice && isSimHotSwapCapable());
     }
 }
