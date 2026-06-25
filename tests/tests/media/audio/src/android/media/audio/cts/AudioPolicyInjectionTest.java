@@ -19,10 +19,11 @@ package android.media.audio.cts;
 import static android.Manifest.permission.MODIFY_AUDIO_ROUTING;
 import static android.Manifest.permission.RECORD_AUDIO;
 import static android.media.AudioManager.AUDIO_SESSION_ID_GENERATE;
-import static android.media.audio.Flags.FLAG_DAP_INJECTION_STARVE_MANAGEMENT;
 import static android.media.audiopolicy.AudioMixingRule.MIX_ROLE_INJECTOR;
 import static android.media.audiopolicy.AudioMixingRule.MIX_ROLE_PLAYERS;
 import static android.media.audiopolicy.AudioMixingRule.RULE_MATCH_AUDIO_SESSION_ID;
+
+import static com.android.compatibility.common.util.FeatureUtil.isAutomotive;
 
 import static com.google.common.util.concurrent.Uninterruptibles.joinUninterruptibly;
 
@@ -30,8 +31,6 @@ import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.lessThan;
 import static org.junit.Assert.*;
 import static org.junit.Assume.assumeFalse;
-
-import static com.android.compatibility.common.util.FeatureUtil.isAutomotive;
 
 import android.media.AudioAttributes;
 import android.media.AudioDeviceCallback;
@@ -48,9 +47,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 
 import androidx.test.core.app.ApplicationProvider;
@@ -148,9 +144,6 @@ public class AudioPolicyInjectionTest {
     public final PermissionUpdateBarrierRule mBarrierRule =
             new PermissionUpdateBarrierRule(
                     InstrumentationRegistry.getInstrumentation().getContext());
-
-    @Rule(order = 3)
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private AudioManager mAudioManager;
     private AudioPolicy mAudioPolicy;
@@ -331,7 +324,6 @@ public class AudioPolicyInjectionTest {
      * without a source AudioTrack.
      */
     @Test
-    @RequiresFlagsEnabled(FLAG_DAP_INJECTION_STARVE_MANAGEMENT)
     public void testPersistentMixNoSourceAudioTrack() {
         int sessionId = mAudioManager.generateAudioSessionId();
         setupInjectionWithMixRules(
@@ -348,7 +340,6 @@ public class AudioPolicyInjectionTest {
      * with a source AudioTrack that underruns.
      */
     @Test
-    @RequiresFlagsEnabled(FLAG_DAP_INJECTION_STARVE_MANAGEMENT)
     public void testPersistentMixUnderrunSourceAudioTrack() {
         int sessionId = mAudioManager.generateAudioSessionId();
         setupInjectionWithMixRules(
@@ -367,7 +358,6 @@ public class AudioPolicyInjectionTest {
      * a source AudioTrack that starts while the recording is in progress.
      */
     @Test
-    @RequiresFlagsEnabled(FLAG_DAP_INJECTION_STARVE_MANAGEMENT)
     public void testPersistentMixInProgressSourceAudioTrack() {
         int sessionId = mAudioManager.generateAudioSessionId();
         setupInjectionWithMixRules(
@@ -393,7 +383,6 @@ public class AudioPolicyInjectionTest {
      * AudioTrack that stops while the recording is in progress.
      */
     @Test
-    @RequiresFlagsEnabled(FLAG_DAP_INJECTION_STARVE_MANAGEMENT)
     public void testPersistentInjectionMixStopSourceAudioTrack() {
         int sessionId = mAudioManager.generateAudioSessionId();
         setupInjectionWithMixRules(
@@ -426,7 +415,6 @@ public class AudioPolicyInjectionTest {
      * silence from a source AudioTrack that underruns.
      */
     @Test
-    @RequiresFlagsEnabled(FLAG_DAP_INJECTION_STARVE_MANAGEMENT)
     public void testPersistentMixMultipleRecordings() {
         int sessionId = mAudioManager.generateAudioSessionId();
         setupInjectionWithMixRules(
@@ -453,7 +441,6 @@ public class AudioPolicyInjectionTest {
 
     /** Tests regular capture from a mix that is persistent. */
     @Test
-    @RequiresFlagsEnabled(FLAG_DAP_INJECTION_STARVE_MANAGEMENT)
     public void testPersistentMixRegularCapture() {
         int sessionId = mAudioManager.generateAudioSessionId();
         setupInjectionWithMixRules(
@@ -470,7 +457,6 @@ public class AudioPolicyInjectionTest {
      * without a source AudioTrack.
      */
     @Test
-    @RequiresFlagsEnabled(FLAG_DAP_INJECTION_STARVE_MANAGEMENT)
     public void testPersistentLoopbackInjectorMix() {
         AudioMix audioMix = setupPersistentLoopbackPolicy(mAudioManager.generateAudioSessionId());
         AudioRecord record = mAudioPolicy.createAudioRecordSink(audioMix);
@@ -488,7 +474,6 @@ public class AudioPolicyInjectionTest {
      * maintains routing even when a recording client attaches and disconnects.
      */
     @Test
-    @RequiresFlagsEnabled(FLAG_DAP_INJECTION_STARVE_MANAGEMENT)
     public void testPersistentLoopbackMixPlaybackWithRecord() {
         assumeFalse("Auto has its own interfering routing policies.", isAutomotive());
 
@@ -532,7 +517,6 @@ public class AudioPolicyInjectionTest {
      * audio mix is registered and removed when the policy mix is unregistered.
      */
     @Test
-    @RequiresFlagsEnabled(FLAG_DAP_INJECTION_STARVE_MANAGEMENT)
     public void testPersistentPlayerMixDeviceRegistration() throws Exception {
         verifyPersistentMixDeviceRegistration(MIX_ROLE_PLAYERS, FORMAT_PLAYBACK);
     }
@@ -542,7 +526,6 @@ public class AudioPolicyInjectionTest {
      * audio mix is registered and removed when the policy mix is unregistered.
      */
     @Test
-    @RequiresFlagsEnabled(FLAG_DAP_INJECTION_STARVE_MANAGEMENT)
     public void testPersistentInjectorMixDeviceRegistration() throws Exception {
         verifyPersistentMixDeviceRegistration(MIX_ROLE_INJECTOR, FORMAT_VOICE_INJECTION);
     }
