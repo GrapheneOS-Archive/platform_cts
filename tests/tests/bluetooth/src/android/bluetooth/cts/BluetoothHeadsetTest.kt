@@ -171,6 +171,14 @@ class BluetoothHeadsetTest {
 
         // Verify it returns false for a device that has CONNECTION_POLICY_FORBIDDEN
         uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, MODIFY_PHONE_STATE)
+        if (Flags.enforceBluetoothPrivilegedForHeadset()) {
+            assertFailsWith<SecurityException> { service.connect(device) }
+            uiAutomation.adoptShellPermissionIdentity(
+                BLUETOOTH_CONNECT,
+                MODIFY_PHONE_STATE,
+                BLUETOOTH_PRIVILEGED,
+            )
+        }
         assertThat(service.connect(device)).isFalse()
 
         // Verify returns false if bluetooth is not enabled
@@ -184,6 +192,10 @@ class BluetoothHeadsetTest {
         assertThat(service.disconnect(null)).isFalse()
 
         // Verify it returns false for a device that has CONNECTION_POLICY_FORBIDDEN
+        if (Flags.enforceBluetoothPrivilegedForHeadset()) {
+            assertFailsWith<SecurityException> { service.disconnect(device) }
+            uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
+        }
         assertThat(service.disconnect(device)).isFalse()
 
         // Verify returns false if bluetooth is not enabled
