@@ -25,6 +25,7 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.view.Gravity;
 import android.view.Window;
+import android.view.WindowInsets;
 import android.view.WindowManager.LayoutParams;
 
 import java.util.function.Consumer;
@@ -113,6 +114,7 @@ public class DialogFrameTestActivity extends Activity {
 
         Window w = mDialog.getWindow();
         final LayoutParams params = w.getAttributes();
+        params.setFitInsetsTypes(params.getFitInsetsTypes() & ~WindowInsets.Type.captionBar());
         setUp.accept(params);
         w.setAttributes(params);
 
