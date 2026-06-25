@@ -35,7 +35,6 @@ import com.android.systemui.motioncues.nano.MotionCueState;
 import com.android.systemui.motioncues.nano.MotionBubble;
 
 import android.Manifest;
-import android.app.Flags;
 import android.app.StatusBarManager;
 import android.app.UiAutomation;
 import android.app.motioncues.MotionCuesVisualStyle;
@@ -46,9 +45,6 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.ParcelFileDescriptor;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 
 import androidx.annotation.RequiresPermission;
@@ -83,9 +79,6 @@ public class MotionCuesTest {
     private StatusBarManager mStatusBarManager;
     private UiAutomation mUiAutomation;
     private ComponentName mClientServiceComponent;
-
-    @Rule
-    public final CheckFlagsRule mFlags = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @ClassRule @Rule
     public static final DeviceState sDeviceState = new DeviceState();
@@ -130,7 +123,6 @@ public class MotionCuesTest {
 
    @Test
    @ApiTest(apis = {"android.app.StatusBarManager#startMotionCuesSession", "android.app.StatusBarManager#endMotionCuesSession"})
-   @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MOTION_CUES)
    @EnsureHasPermission(Manifest.permission.DRAW_MOTION_CUES)
    public void testStartAndEndMotionCuesSession() throws Exception {
        startSessionAndAwait();
@@ -142,7 +134,6 @@ public class MotionCuesTest {
 
    @Test
    @ApiTest(apis = {"android.app.StatusBarManager#endMotionCuesSession"})
-   @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MOTION_CUES)
    @EnsureHasPermission(Manifest.permission.DRAW_MOTION_CUES)
     public void testEndSessionWithoutStart() throws Exception {
         endSessionAndAwait();
@@ -152,7 +143,6 @@ public class MotionCuesTest {
 
     @Test
     @ApiTest(apis = {"android.app.StatusBarManager#startMotionCuesSession"})
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MOTION_CUES)
     @EnsureHasPermission(Manifest.permission.DRAW_MOTION_CUES)
     public void testSessionStart_initialStateIsCorrect() throws Exception {
         startSessionAndAwait();
@@ -171,7 +161,6 @@ public class MotionCuesTest {
 
     @Test(expected = SecurityException.class)
     @ApiTest(apis = {"android.app.StatusBarManager#startMotionCuesSession"})
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MOTION_CUES)
     @EnsureDoesNotHavePermission(Manifest.permission.DRAW_MOTION_CUES)
     public void testStartSession_withoutPermission_throwsSecurityException() {
         mStatusBarManager.startMotionCuesSession(mClientServiceComponent,
@@ -180,7 +169,6 @@ public class MotionCuesTest {
 
     @Test(expected = SecurityException.class)
     @ApiTest(apis = {"android.app.StatusBarManager#startMotionCuesSession"})
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MOTION_CUES)
     @EnsureHasPermission(Manifest.permission.DRAW_MOTION_CUES)
     public void testStartSession_withNonExistentService_cleansUpState() {
         ComponentName nonExistentComponent = new ComponentName(
@@ -194,7 +182,6 @@ public class MotionCuesTest {
 
     @Test
     @ApiTest(apis = {"android.app.motioncues.MotionCuesClient#updateMotionCuesVisualStyle"})
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MOTION_CUES)
     @EnsureHasPermission(Manifest.permission.DRAW_MOTION_CUES)
     public void testDataUpdate_updatesColorAndShape() throws Exception {
         TestMotionCuesService service = startSessionAndAwait();
@@ -209,7 +196,6 @@ public class MotionCuesTest {
 
     @Test
     @ApiTest(apis = {"android.app.motioncues.MotionCuesClient#updateMotionCuesVisualStyle"})
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MOTION_CUES)
     @EnsureHasPermission(Manifest.permission.DRAW_MOTION_CUES)
     public void testDataUpdate_withInvalidShape_fallsBackToDefault() throws Exception {
         TestMotionCuesService service = startSessionAndAwait();
@@ -223,7 +209,6 @@ public class MotionCuesTest {
 
     @Test
     @ApiTest(apis = {"android.app.motioncues.MotionCuesClient#updateBubblePixelPos"})
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MOTION_CUES)
     @EnsureHasPermission(Manifest.permission.DRAW_MOTION_CUES)
     public void testPositionUpdate_movesBubblesCorrectly() throws Exception {
         TestMotionCuesService service = startSessionAndAwait();
@@ -244,7 +229,6 @@ public class MotionCuesTest {
 
     @Test
     @ApiTest(apis = {"android.app.StatusBarManager#endMotionCuesSession"})
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MOTION_CUES)
     @EnsureHasPermission(Manifest.permission.DRAW_MOTION_CUES)
     public void testSessionEnd_clearsState() throws Exception {
         startSessionAndAwait();
@@ -257,7 +241,6 @@ public class MotionCuesTest {
 
     @Test
     @ApiTest(apis = {"android.app.StatusBarManager#startMotionCuesSession"})
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MOTION_CUES)
     @EnsureHasPermission(Manifest.permission.DRAW_MOTION_CUES)
     public void testStartSession_whenAlreadyActive_isIgnored() throws Exception {
         // Start a session and confirm it's active with the default settings.
@@ -282,7 +265,6 @@ public class MotionCuesTest {
 
     @Test
     @ApiTest(apis = {"android.app.motioncues.MotionCuesClient#updateBubblePixelPos"})
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MOTION_CUES)
     @EnsureHasPermission(Manifest.permission.DRAW_MOTION_CUES)
     public void testSession_withContinuousPositionUpdates() throws Exception {
         TestMotionCuesService service = startSessionAndAwait();
@@ -323,7 +305,6 @@ public class MotionCuesTest {
 
     @Test
     @ApiTest(apis = {"android.app.StatusBarManager#startMotionCuesSession"})
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MOTION_CUES)
     @EnsureHasPermission(Manifest.permission.DRAW_MOTION_CUES)
     public void testServiceDisabled_cleansUpState() throws Exception {
         startSessionAndAwait();
@@ -345,7 +326,6 @@ public class MotionCuesTest {
 
     @Test
     @ApiTest(apis = {"android.app.StatusBarManager#startMotionCuesSession"})
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MOTION_CUES)
     @EnsureHasPermission(Manifest.permission.DRAW_MOTION_CUES)
     @EnsureCanAddSecondaryUser
     public void testSessionEnds_onUserSwitchFromPrimary() throws Exception {
@@ -373,7 +353,6 @@ public class MotionCuesTest {
 
     @Test
     @ApiTest(apis = {"android.app.StatusBarManager#startMotionCuesSession"})
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MOTION_CUES)
     @EnsureHasPermission(Manifest.permission.DRAW_MOTION_CUES)
     @EnsureCanAddSecondaryUser
     public void testSessionEnds_onUserSwitchToPrimary() throws Exception {
