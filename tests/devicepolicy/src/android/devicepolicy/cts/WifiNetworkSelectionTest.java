@@ -16,10 +16,10 @@
 
 package android.devicepolicy.cts;
 
-import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION;
-import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY;
-import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE;
-import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
+import static android.app.admin.policy.DeviceConnectivityManagement.Wifi.WIFI_NETWORK_SELECTION;
+import static android.app.admin.policy.DeviceConnectivityManagement.Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY;
+import static android.app.admin.policy.DeviceConnectivityManagement.Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE;
+import static android.app.admin.policy.DeviceConnectivityManagement.Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
 

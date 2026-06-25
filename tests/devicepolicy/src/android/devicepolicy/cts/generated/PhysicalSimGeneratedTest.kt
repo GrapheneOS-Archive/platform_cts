@@ -18,7 +18,7 @@
 package android.devicepolicy.cts
 
 import android.app.admin.flags.Flags
-import android.app.admin.policy.DeviceConnectivityManagement
+import android.app.admin.policy.DeviceConnectivityManagement.MobileNetworks
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
@@ -60,20 +60,17 @@ public final class PhysicalSimPolicyScopeDevice
 @ApiTest(
     apis =
         [
-            "android.app.admin.policy.DeviceConnectivityManagement#PHYSICAL_SIM",
-            "android.app.admin.policy.DeviceConnectivityManagement#PHYSICAL_SIM_ALLOWED",
-            "android.app.admin.policy.DeviceConnectivityManagement#PHYSICAL_SIM_DISALLOWED",
+            "android.app.admin.policy.DeviceConnectivityManagement.MobileNetworks#PHYSICAL_SIM",
+            "android.app.admin.policy.DeviceConnectivityManagement.MobileNetworks#PHYSICAL_SIM_ALLOWED",
+            "android.app.admin.policy.DeviceConnectivityManagement.MobileNetworks#PHYSICAL_SIM_DISALLOWED",
         ]
 )
 class PhysicalSimGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier by lazy { DeviceConnectivityManagement.PHYSICAL_SIM }
+    override val policyIdentifier by lazy { MobileNetworks.PHYSICAL_SIM }
 
     override val validValues by lazy {
-        listOf(
-            DeviceConnectivityManagement.PHYSICAL_SIM_ALLOWED,
-            DeviceConnectivityManagement.PHYSICAL_SIM_DISALLOWED,
-        )
+        listOf(MobileNetworks.PHYSICAL_SIM_ALLOWED, MobileNetworks.PHYSICAL_SIM_DISALLOWED)
     }
 
     override val invalidValueTestCases by lazy {
