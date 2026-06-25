@@ -120,7 +120,6 @@ public class AudioOutputDeviceNotificationsActivity extends AudioWiredDeviceBase
         mAudioManager = mContext.getSystemService(AudioManager.class);
         mConnectCallback = new TestAudioDeviceCallback();
 
-        // "Honor System" buttons
         super.setup();
 
         setInfoResources(R.string.audio_out_devices_notifications_test,
