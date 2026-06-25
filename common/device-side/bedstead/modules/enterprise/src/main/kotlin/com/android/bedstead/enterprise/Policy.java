@@ -17,8 +17,7 @@
 package com.android.bedstead.enterprise;
 
 import static com.android.bedstead.enterprise.annotations.EnsureHasSystemSupervisionRoleHolderKt.ensureHasSystemSupervisionRoleHolder;
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_PROFILE_OWNER;
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER;
+import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_FINANCED_DEVICE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PARENT_INSTANCE_OF_NON_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE;
@@ -70,7 +69,6 @@ import android.cts.testapisreflection.TestApisReflectionKt;
 import com.android.bedstead.enterprise.annotations.EnsureHasDelegate;
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDelegate;
 import com.android.bedstead.enterprise.annotations.EnsureTestAppInstalledAsPrimaryDPC;
-import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.AppOp;
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.Permission;
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnAffiliatedProfileOwnerAdditionalUser;
@@ -188,18 +186,20 @@ public final class Policy {
                                             includeRunOnSingleDeviceOwnerUser(),
                                             /* isPrimary= */ true))
                             .put(
-                                    APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER | APPLIES_TO_OWN_USER,
+                                    APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER
+                                            | APPLIES_TO_OWN_USER,
                                     singleAnnotation(
                                             includeRunOnAffiliatedProfileOwnerAdditionalUser()))
                             .put(
-                                    APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER
+                                    APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER
                                             | APPLIES_TO_OWN_USER
                                             | CAN_BE_DELEGATED,
                                     generateDelegateAnnotation(
                                             includeRunOnAffiliatedProfileOwnerAdditionalUser(),
                                             /* isPrimary= */ true))
                             .put(
-                                    APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER | APPLIES_TO_OWN_USER,
+                                    APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER
+                                            | APPLIES_TO_OWN_USER,
                                     singleAnnotation(includeRunOnProfileOwnerAdditionalUser()))
                             .put(
                                     APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER
@@ -339,7 +339,7 @@ public final class Policy {
                     .put(APPLIED_BY_SYSTEM_DEVICE_OWNER, includeRunOnSystemDeviceOwnerUser())
                     .put(APPLIED_BY_SINGLE_DEVICE_OWNER, includeRunOnSingleDeviceOwnerUser())
                     .put(
-                            APPLIED_BY_AFFILIATED_PROFILE_OWNER,
+                            APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER,
                             includeRunOnAffiliatedProfileOwnerAdditionalUser())
                     .put(
                             APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER,

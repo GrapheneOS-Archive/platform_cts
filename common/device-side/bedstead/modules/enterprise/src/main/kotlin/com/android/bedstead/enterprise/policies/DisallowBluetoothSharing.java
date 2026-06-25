@@ -16,7 +16,7 @@
 
 package com.android.bedstead.enterprise.policies;
 
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_PROFILE_OWNER;
+import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER;
@@ -27,16 +27,18 @@ import static com.android.bedstead.permissions.CommonPermissions.MANAGE_DEVICE_P
 
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
 
-/**
- * Policy related to setting {@code DISALLOW_BLUETOOTH_SHARING}
- */
+/** Policy related to setting {@code DISALLOW_BLUETOOTH_SHARING} */
 @EnterprisePolicy(
-        dpc = {APPLIED_BY_PROFILE_OWNER
-                | APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
-                | APPLIED_BY_AFFILIATED_PROFILE_OWNER
-                | APPLIES_TO_OWN_USER | INHERITABLE,
-        APPLIED_BY_DEVICE_OWNER | APPLIES_GLOBALLY},
-        permissions = @EnterprisePolicy.Permission(
-                appliedWith = MANAGE_DEVICE_POLICY_BLUETOOTH, appliesTo = APPLIES_TO_OWN_USER))
-public final class DisallowBluetoothSharing {
-}
+        dpc = {
+            APPLIED_BY_PROFILE_OWNER
+                    | APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
+                    | APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER
+                    | APPLIES_TO_OWN_USER
+                    | INHERITABLE,
+            APPLIED_BY_DEVICE_OWNER | APPLIES_GLOBALLY
+        },
+        permissions =
+                @EnterprisePolicy.Permission(
+                        appliedWith = MANAGE_DEVICE_POLICY_BLUETOOTH,
+                        appliesTo = APPLIES_TO_OWN_USER))
+public final class DisallowBluetoothSharing {}
