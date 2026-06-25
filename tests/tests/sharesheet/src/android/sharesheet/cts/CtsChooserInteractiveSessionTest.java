@@ -46,6 +46,7 @@ import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.service.chooser.ChooserSession;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.View;
@@ -63,6 +64,8 @@ import com.android.compatibility.common.util.AdoptShellPermissionsRule;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.UserHelper;
 
+import java.util.List;
+import java.util.function.Predicate;
 import org.hamcrest.BaseMatcher;
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
@@ -174,8 +177,10 @@ public class CtsChooserInteractiveSessionTest {
         clickCloseChooser(controller);
         waitForChooserToBeGone();
 
-        // check that the launch button is visible again
-        onView(withId(R.id.launch_chooser)).check(matches(isDisplayed()));
+        assertThat(
+                waitForChooserReport(
+                        controller, report -> report.getChooserSessionState() == -1))
+                .isTrue();
     }
 
     /** Test that Chooser closes the session after a target is selected. */
@@ -194,8 +199,7 @@ public class CtsChooserInteractiveSessionTest {
         clickChooserTarget("App One");
         waitForChooserToBeGone();
 
-        // check that the launch button is visible again
-        onView(withId(R.id.launch_chooser)).check(matches(isDisplayed()));
+        assertThat(waitForSessionEndReport(controller)).isTrue();
     }
 
     /** Test that the session is closed when the Chooser is dismissed. */
@@ -215,8 +219,7 @@ public class CtsChooserInteractiveSessionTest {
         mDevice.pressBack();
         waitForChooserToBeGone();
 
-        // check that the launch button is visible again
-        onView(withId(R.id.launch_chooser)).check(matches(isDisplayed()));
+        assertThat(waitForSessionEndReport(controller)).isTrue();
     }
 
     /** Test Chooser bounds reporting. */
@@ -293,8 +296,7 @@ public class CtsChooserInteractiveSessionTest {
         mDevice.pressBack();
         waitForChooserToBeGone();
 
-        // check that the close button is still visible
-        onView(withId(R.id.close_chooser)).check(matches(isDisplayed()));
+        assertThat(waitForSessionEndReport(controller)).isFalse();
     }
 
     @ApiTest(
@@ -316,8 +318,7 @@ public class CtsChooserInteractiveSessionTest {
         clickChooserTarget("App Two");
         waitForChooserToBeGone();
 
-        // check that the launch button is visible again
-        onView(withId(R.id.launch_chooser)).check(matches(isDisplayed()));
+        assertThat(waitForSessionEndReport(controller)).isTrue();
     }
 
     @ApiTest(apis = {"android.service.chooser.ChooserSession#setTargetsEnabled"})
@@ -545,6 +546,31 @@ public class CtsChooserInteractiveSessionTest {
         // TODO: find a better way to wait for the window transition to be over
         SystemClock.sleep(1_000);
         mDevice.waitForIdle();
+    }
+
+    private boolean waitForSessionEndReport(InteractiveTestActivityController controller) {
+        return waitForChooserReport(
+                controller,
+                report -> {
+                    List<Integer> stateHistory = report.getStateUpdateHistory();
+                    int lastState =
+                            stateHistory.isEmpty() ? -1 : stateHistory.get(stateHistory.size() - 1);
+                    Log.d(TAG, "Checking last reported session state: " + lastState);
+                    return lastState == ChooserSession.STATE_CLOSED;
+                });
+    }
+
+    private boolean waitForChooserReport(
+            InteractiveTestActivityController controller,
+            Predicate<InteractiveTestActivityReport> predicate) {
+        long timeout = SystemClock.elapsedRealtime() + WAIT_AND_ASSERT_FOUND_TIMEOUT_MS;
+        while (SystemClock.elapsedRealtime() < timeout) {
+            if (predicate.test(controller.getReport())) {
+                return true;
+            }
+            SystemClock.sleep(200);
+        }
+        return false;
     }
 
     private void waitAndAssertPkgVisible(String pkg, String failureMessage) {
