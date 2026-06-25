@@ -26,6 +26,7 @@ import android.car.Car;
 import android.car.hardware.power.CarPowerManager;
 import android.car.test.mocks.JavaMockitoHelper;
 import android.content.Intent;
+import android.content.pm.ServiceInfo;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.text.TextUtils;
@@ -60,6 +61,7 @@ public final class CarPowerTestService extends Service {
     private static final int RESULT_LOG_SIZE = 4096;
     private static final String TAG = CarPowerTestService.class.getSimpleName();
     private static final String CMD_IDENTIFIER = "power";
+    private static final String TOKEN_KEEP_ALIVE = "keep_alive";
     private static final String CMD_SET_LISTENER = "set-listener";
     private static final String CMD_GET_LISTENER_STATES_RESULTS = "get-listener-states-results";
     private static final String CMD_CLEAR_LISTENER = "clear-listener";
@@ -155,7 +157,10 @@ public final class CarPowerTestService extends Service {
                         .setContentText(TAG)
                         .setOngoing(true)
                         .build();
-        startForeground(mCarPowerTestServiceNotificationId, notification);
+        startForeground(
+                mCarPowerTestServiceNotificationId,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
     }
 
     @Override
@@ -349,6 +354,10 @@ public final class CarPowerTestService extends Service {
                     mListener = null;
                 }
                 Log.i(TAG, "Listener cleared");
+                break;
+            case TOKEN_KEEP_ALIVE:
+                // This token is used during the foreground service startup to keep it alive
+                // It doesn't perform any specific power-related action.
                 break;
             default:
                 throw new IllegalArgumentException("invalid power test command: " + commandString);

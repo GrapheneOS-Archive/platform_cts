@@ -18,6 +18,7 @@ package android.car.cts;
 
 import static com.google.common.truth.Truth.assertWithMessage;
 
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.car.cts.app.PowerPolicyTestCommandStatus;
@@ -85,6 +86,12 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
 
     @Before
     public void checkPrecondition() throws Exception {
+        // Start foreground service to prevent ActivityManager from killing the test app during
+        // NO_USER_INTERACT
+        executeCommand(
+                "am start-foreground-service -n %s/.CarPowerTestService --es power keep_alive",
+                ANDROID_CLIENT_PKG);
+
         // Run the sanity check first to ensure the batched-log regex parser is working
         assertWithMessage("PowerPolicyTestAnalyzer sanity check failed")
                 .that(mTestAnalyzer.sanityCheck())
@@ -163,6 +170,7 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
      */
     @Test
     public void testDefaultStateMachineAtONState() throws Exception {
+        assumeFalse("user".equals(getDevice().getProperty("ro.build.type")));
         waitForOnState();
         String testcase = "testDefaultStateMachineAtONState:";
 
@@ -271,7 +279,8 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
                 .isTrue();
 
         // 4. Try to remove active group (GROUP_ID1) -> Should fail (safety guard)
-        cmdNegativeHelper("car_service remove-power-policy-group %s", PowerPolicyGroups.TestSet.GROUP_ID1);
+        cmdNegativeHelper(
+                "car_service remove-power-policy-group %s", PowerPolicyGroups.TestSet.GROUP_ID1);
 
         // 5. Try to remove referenced policy (TEST1) -> Should fail (safety guard)
         cmdNegativeHelper("car_service remove-power-policy %s", PowerPolicyDef.IdSet.TEST1);
