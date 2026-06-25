@@ -32,9 +32,11 @@ import android.view.View;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.TestListActivity;
+import com.android.cts.verifier.audio.base.AudioTestBaseActivity;
+
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
 
 import java.util.Collection;
 import java.util.HashMap;
@@ -44,13 +46,16 @@ import java.util.HashMap;
  *   (case "A").
  * The other 2 cases are:
  *   A SINGLE activity is invoked when a USB device is plugged in. (Case B)
- *   ONE OF A MULTIPLE activities is iUSBRestrictedRecordAActivity. (Case C)
+ *   ONE OF A MULTIPLE activities is USBRestrictedRecordCActivity. (Case C)
  *
- * We are using simple single-character distiguishes to avoid really long class names.
+ * We are using simple single-character distinguishes to avoid really long class names.
  */
-public class USBRestrictRecordAActivity extends PassFailButtons.Activity {
+public class USBRestrictRecordAActivity extends AudioTestBaseActivity {
     private static final String TAG = "USBRestrictRecordAActivity";
     private static final boolean DEBUG = false;
+
+    private boolean mHasTestRun = false;
+    private boolean mHasReceivedPermissionIntent = false;
 
     private LocalClickListener mButtonClickListener = new LocalClickListener();
 
@@ -82,11 +87,11 @@ public class USBRestrictRecordAActivity extends PassFailButtons.Activity {
         mUsbManager = (UsbManager) getSystemService(Context.USB_SERVICE);
 
         setPassFailButtonClickListeners();
-        getPassButton().setEnabled(false);
         setInfoResources(
                 R.string.audio_usb_restrict_record_test,
                 R.string.audio_usb_restrict_record_entry,
                 -1);
+        updateTestState();
     }
 
     @Override
@@ -127,7 +132,9 @@ public class USBRestrictRecordAActivity extends PassFailButtons.Activity {
         public void onClick(View view) {
             int id = view.getId();
             if (id == R.id.test_button) {
+                mHasTestRun = true;
                 connectUSB(mContext);
+                updateTestState();
             }
         }
     }
@@ -140,7 +147,8 @@ public class USBRestrictRecordAActivity extends PassFailButtons.Activity {
             String action = intent.getAction();
             if (ACTION_USB_PERMISSION.equals(action)) {
                 synchronized (this) {
-                    getPassButton().setEnabled(true);
+                    mHasReceivedPermissionIntent = true;
+                    updateTestState();
 
                     // These messages don't really matter
                     if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) {
@@ -175,6 +183,39 @@ public class USBRestrictRecordAActivity extends PassFailButtons.Activity {
                 mUsbManager.requestPermission(usbDevice, permissionIntent);
                 break;
             }
+        }
+    }
+
+    @Override
+    public String getTestName() {
+        return "usb_audio_restrict_record_access_test";
+    }
+
+    @Override
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.METRICSRECORD_NOT_SET;
+    }
+
+    @Override
+    public boolean hasRun() {
+        return mHasTestRun;
+    }
+
+    @Override
+    public void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder) {
+        // No metrics to report
+    }
+
+    private void updateTestState() {
+        if (hasRun()) {
+            boolean pass = mHasReceivedPermissionIntent;
+            if (pass) {
+                markAsPassed(null);
+            } else {
+                markAsFailed(null);
+            }
+        } else {
+            resetTestStatus();
         }
     }
 }
