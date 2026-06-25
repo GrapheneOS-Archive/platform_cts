@@ -890,4 +890,14 @@ public class UserReferenceTest {
     public void remove_instrumentedUser_throwsException() {
         assertThrows(NeneException.class, ()->TestApis.users().instrumented().remove());
     }
+
+    @Test
+    public void remove_initialUser_throwsException() {
+        assertThrows(NeneException.class, () -> TestApis.users().initial().remove());
+    }
+
+    @Test
+    public void removeWhenPossible_initialUser_throwsException() {
+        assertThrows(NeneException.class, () -> TestApis.users().initial().removeWhenPossible());
+    }
 }
