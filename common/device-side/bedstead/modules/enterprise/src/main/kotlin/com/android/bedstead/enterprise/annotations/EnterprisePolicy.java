@@ -169,9 +169,6 @@ public @interface EnterprisePolicy {
     // This is to be used to mark specific annotations as not generating PolicyDoesNotApply tests
     int DO_NOT_APPLY_TO_POLICY_DOES_NOT_APPLY_TESTS = 1 << 18;
 
-    /** Internal use only. Do not use */
-    // This is to be used to mark specific annotations as not generating PolicyDoesNotApply tests
-    int DO_NOT_APPLY_TO_CANNOT_SET_POLICY_TESTS = 1 << 19;
     /**
      * A policy which can be applied by a delegate.
      *
