@@ -16,6 +16,7 @@
 
 package android.os.cts;
 
+import static android.os.vibrator.Flags.FLAG_COMPOSITION_API;
 import static android.os.vibrator.Flags.FLAG_NORMALIZED_PWLE_EFFECTS;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -150,6 +151,11 @@ public class VibratorTest {
             VibrationEffect.EFFECT_POP,
             VibrationEffect.EFFECT_HEAVY_CLICK,
             VibrationEffect.EFFECT_TEXTURE_TICK,
+    };
+    private static final int[] PRESET_EFFECTS = new int[]{
+            VibrationEffect.Preset.PRESET_CLICK,
+            VibrationEffect.Preset.PRESET_TICK,
+            VibrationEffect.Preset.PRESET_LOW_TICK,
     };
     private static final int[] PRIMITIVE_EFFECTS = new int[]{
             VibrationEffect.Composition.PRIMITIVE_CLICK,
@@ -485,6 +491,16 @@ public class VibratorTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(FLAG_COMPOSITION_API)
+    public void testVibratorPresetSupported() {
+        // Just make sure it doesn't crash when this is called;
+        // We don't really have a way to test if the device supports each preset or not.
+        for (int preset : PRESET_EFFECTS) {
+            mVibrator.isPresetSupported(preset);
+        }
+    }
+
+    @Test
     public void testVibratorPrimitivesDurations() {
         int[] durations = mVibrator.getPrimitiveDurations(PRIMITIVE_EFFECTS);
         boolean[] supported = mVibrator.arePrimitivesSupported(PRIMITIVE_EFFECTS);
@@ -502,6 +518,26 @@ public class VibratorTest {
             }
         }
         assertThat(mVibrator.getPrimitiveDurations()).isEmpty();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_COMPOSITION_API)
+    public void testVibratorPresetDuration() {
+        int[] primitiveDurations = mVibrator.getPrimitiveDurations(PRESET_EFFECTS);
+        for (int i = 0; i < PRESET_EFFECTS.length; i++) {
+            int duration = mVibrator.getPresetDuration(PRESET_EFFECTS[i]);
+            assertThat(duration).isEqualTo(primitiveDurations[i]);
+
+            if (mVibrator.isPresetSupported(PRESET_EFFECTS[i])) {
+                assertWithMessage(
+                        "Expected duration > 0 for supported preset %s", PRESET_EFFECTS[i])
+                        .that(duration).isGreaterThan(0);
+            } else {
+                assertWithMessage(
+                        "Expected duration == 0 for unsupported preset %s", PRESET_EFFECTS[i])
+                        .that(duration).isEqualTo(0);
+            }
+        }
     }
 
     @Test
@@ -728,6 +764,16 @@ public class VibratorTest {
         for (int i = 0; i < PREDEFINED_EFFECTS.length; i++) {
             assertThat(supportedPredefinedEffects[i]).isNotEqualTo(
                     Vibrator.VIBRATION_EFFECT_SUPPORT_YES);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_COMPOSITION_API)
+    public void testHasNoVibrator_presetsUnsupported() {
+        assumeFalse(mVibrator.hasVibrator());
+
+        for (int preset : PRESET_EFFECTS) {
+            assertThat(mVibrator.isPresetSupported(preset)).isFalse();
         }
     }
 
