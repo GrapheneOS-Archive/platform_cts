@@ -25,7 +25,6 @@ import static android.mediav2.cts.DolbyVisionDecoderParamPreparer.getDvTestParam
 
 import static com.android.media.extractor.flags.Flags.extractorMp4EnableApv;
 import static com.android.media.extractor.flags.Flags.extractorMp4EnableIamf;
-import static com.android.media.extractor.flags.Flags.extractorMp4EnableVvc;
 
 import static org.junit.Assert.fail;
 
@@ -235,7 +234,7 @@ public class CodecDecoderReconfigureTest extends CodecDecoderTestBase {
         }
 
         if (IS_AFTER_B) {
-            if (vvcSupport() && extractorMp4EnableVvc()) {
+            if (vvcSupport()) {
                 exhaustiveArgsList.addAll(Arrays.asList(new Object[][] {
                     {MediaFormat.MIMETYPE_VIDEO_VVC, "bbb_640x360_600kbps_24fps_vvc.mp4",
                             "bbb_1280x720_1mbps_24fps_vvc_10bit.mp4", CODEC_OPTIONAL},
