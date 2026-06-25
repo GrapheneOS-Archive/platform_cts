@@ -346,14 +346,12 @@ public class CameraDeviceTest extends Camera2AndroidTestCase {
                                 mStaticInfo.areKeysAvailable(
                                         CaptureResult.LOGICAL_MULTI_CAMERA_ADDITIONAL_RESULTS));
                     }
-                    if (Flags.zoomMethod()) {
-                        if (mStaticInfo.areKeysAvailable(CaptureRequest.CONTROL_ZOOM_METHOD)) {
-                            assertNotNull("CONTROL_ZOOM_METHOD key is not set in capture template",
-                                    capReq.get(CaptureRequest.CONTROL_ZOOM_METHOD));
-                            assertTrue("CONTROL_ZOOM_METHOD isn't AUTO in capture templates",
-                                    capReq.get(CaptureRequest.CONTROL_ZOOM_METHOD)
-                                    == CameraMetadata.CONTROL_ZOOM_METHOD_AUTO);
-                        }
+                    if (mStaticInfo.areKeysAvailable(CaptureRequest.CONTROL_ZOOM_METHOD)) {
+                        assertNotNull("CONTROL_ZOOM_METHOD key is not set in capture template",
+                                capReq.get(CaptureRequest.CONTROL_ZOOM_METHOD));
+                        assertTrue("CONTROL_ZOOM_METHOD isn't AUTO in capture templates",
+                                capReq.get(CaptureRequest.CONTROL_ZOOM_METHOD)
+                                == CameraMetadata.CONTROL_ZOOM_METHOD_AUTO);
                     }
                 }
 
