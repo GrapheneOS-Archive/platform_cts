@@ -33,8 +33,6 @@ import android.media.MediaRoute2Info;
 import android.media.RoutingSessionInfo;
 import android.os.Bundle;
 
-import com.android.media.flags.Flags;
-
 import java.util.List;
 import java.util.Set;
 
@@ -46,32 +44,28 @@ public class PermissionsRequiredRouteProvider extends BaseFakeRouteProviderServi
     }
 
     static List<MediaRoute2Info> createRoutes() {
-        if (Flags.enableRouteVisibilityControlApi()) {
-            return List.of(
-                    createPermissionsRequiredRoute(
-                            ROUTE_ID_REQUIRES_ONE_PERMISSION,
-                            ROUTE_NAME_REQUIRES_ONE_PERMISSION,
-                            List.of(Set.of("android.permission.NEARBY_WIFI_DEVICES"))),
-                    createPermissionsRequiredRoute(
-                            ROUTE_ID_REQUIRES_ANY_PERMISSION_SET,
-                            ROUTE_NAME_REQUIRES_ANY_PERMISSION_SET,
-                            List.of(
-                                    Set.of(REQUIRED_PERMISSIONS_SET_1_1),
-                                    Set.of(
-                                            REQUIRED_PERMISSIONS_SET_2_1,
-                                            REQUIRED_PERMISSIONS_SET_2_2),
-                                    Set.of(
-                                            REQUIRED_PERMISSIONS_SET_3_1,
-                                            REQUIRED_PERMISSIONS_SET_3_2,
-                                            REQUIRED_PERMISSIONS_SET_3_3))),
-                    createRestrictedRouteAllowPrivileged(
-                            ROUTE_ID_RESTRICTED_OTHER_PACKAGE,
-                            ROUTE_NAME_RESTRICTED_OTHER_PACKAGE,
-                            Set.of("some.allowed.package"),
-                            /* allowPrivileged= */ true));
-        } else {
-            return List.of();
-        }
+        return List.of(
+                createPermissionsRequiredRoute(
+                        ROUTE_ID_REQUIRES_ONE_PERMISSION,
+                        ROUTE_NAME_REQUIRES_ONE_PERMISSION,
+                        List.of(Set.of("android.permission.NEARBY_WIFI_DEVICES"))),
+                createPermissionsRequiredRoute(
+                        ROUTE_ID_REQUIRES_ANY_PERMISSION_SET,
+                        ROUTE_NAME_REQUIRES_ANY_PERMISSION_SET,
+                        List.of(
+                                Set.of(REQUIRED_PERMISSIONS_SET_1_1),
+                                Set.of(
+                                        REQUIRED_PERMISSIONS_SET_2_1,
+                                        REQUIRED_PERMISSIONS_SET_2_2),
+                                Set.of(
+                                        REQUIRED_PERMISSIONS_SET_3_1,
+                                        REQUIRED_PERMISSIONS_SET_3_2,
+                                        REQUIRED_PERMISSIONS_SET_3_3))),
+                createRestrictedRouteAllowPrivileged(
+                        ROUTE_ID_RESTRICTED_OTHER_PACKAGE,
+                        ROUTE_NAME_RESTRICTED_OTHER_PACKAGE,
+                        Set.of("some.allowed.package"),
+                        /* allowPrivileged= */ true));
     }
 
     @Override

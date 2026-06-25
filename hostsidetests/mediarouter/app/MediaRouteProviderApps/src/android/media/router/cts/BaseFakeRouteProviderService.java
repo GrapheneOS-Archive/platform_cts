@@ -23,9 +23,6 @@ import android.media.MediaRoute2Info;
 import android.media.MediaRoute2ProviderService;
 import android.media.RouteDiscoveryPreference;
 import android.os.Bundle;
-
-import com.android.media.flags.Flags;
-
 import java.util.List;
 import java.util.Set;
 
@@ -84,28 +81,20 @@ public abstract class BaseFakeRouteProviderService extends MediaRoute2ProviderSe
             Set<String> allowedPackages,
             boolean allowPrivileged,
             String... deduplicationIds) {
-        if (Flags.enableRouteVisibilityControlApi()) {
-            return new MediaRoute2Info.Builder(id, name)
-                    .addFeature(FEATURE_SAMPLE)
-                    .setDeduplicationIds(Set.of(deduplicationIds))
-                    .setVisibilityRestricted(allowedPackages, true)
-                    .build();
-        } else {
-            throw new IllegalStateException("Required flag not set");
-        }
+        return new MediaRoute2Info.Builder(id, name)
+                .addFeature(FEATURE_SAMPLE)
+                .setDeduplicationIds(Set.of(deduplicationIds))
+                .setVisibilityRestricted(allowedPackages, true)
+                .build();
     }
 
     protected static MediaRoute2Info createPermissionsRequiredRoute(
             String id, String name, List<Set<String>> permissionSets, String... deduplicationIds) {
-        if (Flags.enableRouteVisibilityControlApi()) {
-            return new MediaRoute2Info.Builder(id, name)
-                    .addFeature(FEATURE_SAMPLE)
-                    .setDeduplicationIds(Set.of(deduplicationIds))
-                    .setRequiredPermissions(permissionSets)
-                    .build();
-        } else {
-            throw new IllegalStateException("Required flag not set");
-        }
+        return new MediaRoute2Info.Builder(id, name)
+                .addFeature(FEATURE_SAMPLE)
+                .setDeduplicationIds(Set.of(deduplicationIds))
+                .setRequiredPermissions(permissionSets)
+                .build();
     }
 
     protected static MediaRoute2Info createPrivateRoute(
