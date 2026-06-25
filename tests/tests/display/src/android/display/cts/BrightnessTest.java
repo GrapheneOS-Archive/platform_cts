@@ -42,6 +42,7 @@ import android.hardware.display.BrightnessConfiguration;
 import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.os.SystemProperties;
+import android.os.SystemClock;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -592,10 +593,10 @@ public class BrightnessTest extends TestBase {
         return packages.size();
     }
 
-    private List<BrightnessChangeEvent> getNewEvents(int expected,
+    private List<BrightnessChangeEvent> getNewEvents(int expectedEventsCount,
             Predicate<BrightnessChangeEvent> pred) throws InterruptedException {
         List<BrightnessChangeEvent> newEvents = new ArrayList<>();
-        for (int i = 0; newEvents.size() < expected && i < 20; ++i) {
+        for (int i = 0; newEvents.size() < expectedEventsCount && i < 20; ++i) {
             if (i != 0) {
                 Thread.sleep(100);
             }
@@ -655,11 +656,20 @@ public class BrightnessTest extends TestBase {
         }
     }
 
-    private List<BrightnessChangeEvent> setDisplayBrightness(float value,
+    private boolean shouldExpectSliderEvents(int autoBrightnessMode) {
+        return autoBrightnessMode == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+                && mPackageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_LIGHT);
+    }
+
+    private List<BrightnessChangeEvent> setDisplayBrightness(float value, int expectedEventsCount,
             Predicate<BrightnessChangeEvent> pred) {
         runShellCommand("cmd display set-brightness " + value);
+        if (expectedEventsCount == 0) {
+            // Wait for the asynchronous SettingsObserver to prevent stale reads.
+            SystemClock.sleep(250);
+        }
         try {
-            return getNewEvents(1, pred);
+            return getNewEvents(expectedEventsCount, pred);
         } catch (InterruptedException e) {
             // If Thread.sleep gets interrupted rethrow as runtime exception to avoid annotation.
             throw new RuntimeException(e);
@@ -809,7 +819,8 @@ public class BrightnessTest extends TestBase {
 
             List<BrightnessChangeEvent> res = List.of();
             if (mCurrBrightness != newBrightness) {
-                res = setDisplayBrightness(newBrightness, pred != null ? pred : (e) -> true);
+                int expectedEventsCount = shouldExpectSliderEvents(newBrightnessMode) ? 1 : 0;
+                res = setDisplayBrightness(newBrightness, expectedEventsCount, pred != null ? pred : (e) -> true);
                 mCurrBrightness = newBrightness;
             } else {
                 Log.d(
