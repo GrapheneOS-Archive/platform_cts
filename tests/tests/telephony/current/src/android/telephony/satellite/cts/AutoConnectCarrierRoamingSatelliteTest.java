@@ -187,6 +187,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
         if (!shouldTestSatelliteWithMockService()) return;
         setUpAutoConnectTestEnvironment(
                 SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_CHT, PHONE_NUMBER_0, true);
+        setUpSatelliteAccessAllowedAtDefaultTestLocation();
         clearAllEventsInMockServiceManagers();
     }
 
@@ -194,6 +195,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     public void tearDown() throws Exception {
         logd(TAG, "tearDown()");
         if (!shouldTestSatelliteWithMockService()) return;
+        resetSatelliteAccessControlOverlayConfigs();
         resetSatelliteTechnology();
         cleanUpMockSim(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_CHT, true);
     }
@@ -246,50 +248,57 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
         verifySatelliteEnabledStatus(subId, false);
     }
 
-    private void requestSatelliteEnabled(int subId, boolean enable) throws Exception {
-        EnableRequestAttributes attributes = new EnableRequestAttributes.Builder(enable)
-                .setConnectType(CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_AUTOMATIC)
-                .setSatelliteEnablementRequestReason(SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_USER)
-                .build();
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
+    public void testAutoUserRestrictionFlow() throws Exception {
+        logd(TAG, "testAutoUserRestrictionFlow");
+        if (!shouldTestSatelliteWithMockService()) return;
 
-        LinkedBlockingQueue<Integer> resultQueue = new LinkedBlockingQueue<>(1);
-        sSatelliteManager.requestEnabled(subId, attributes, getContext().getMainExecutor(),
-                resultQueue::offer);
-        Integer errorCode = resultQueue.poll(TIMEOUT, TimeUnit.MILLISECONDS);
-        assertNotNull("Timeout waiting for requestEnabled result", errorCode);
-        assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, (long) errorCode);
+        int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
+
+        adoptShellIdentity();
+        try {
+            // 1. Check for no restrictions initially (should be enabled)
+            verifySatelliteEnabledStatus(subId, true);
+
+            Set<Integer> restrictionReasons = sSatelliteManager
+                    .getAttachRestrictionReasonsForCarrier(subId);
+            assertFalse(restrictionReasons.contains(
+                    SatelliteManager.SATELLITE_COMMUNICATION_RESTRICTION_REASON_USER));
+
+            // 2. Request disabled by USER -> should add restriction
+            requestSatelliteEnabled(subId, false);
+            verifySatelliteEnabledStatus(subId, false);
+
+            // 3. Check for USER restrictions
+            restrictionReasons = sSatelliteManager.getAttachRestrictionReasonsForCarrier(subId);
+            assertTrue(restrictionReasons.contains(
+                    SatelliteManager.SATELLITE_COMMUNICATION_RESTRICTION_REASON_USER));
+
+            // 4. Request enabled by USER -> should remove restriction
+            requestSatelliteEnabled(subId, true);
+            verifySatelliteEnabledStatus(subId, true);
+
+            // 5. Check for no restrictions
+            restrictionReasons = sSatelliteManager.getAttachRestrictionReasonsForCarrier(subId);
+            assertFalse(restrictionReasons.contains(
+                    SatelliteManager.SATELLITE_COMMUNICATION_RESTRICTION_REASON_USER));
+
+        } finally {
+            // Restore to enabled state
+            requestSatelliteEnabled(subId, true);
+            // deprovisionSatelliteForSubId(subId);
+            // sMockSatelliteServiceManager.setSatelliteAccessAllowedForSubscriptions(true, null);
+            dropShellIdentity();
+        }
+    }
+
+    private void requestSatelliteEnabled(int subId, boolean enable) throws Exception {
+        requestSatelliteEnabled(subId, enable, CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_AUTOMATIC);
     }
 
     private void verifySatelliteEnabledStatus(int subId, boolean expectedEnabled) throws Exception {
-        final AtomicReference<EnableResponse> enableResponse = new AtomicReference<>();
-        final AtomicReference<SatelliteManager.SatelliteException> exception = new AtomicReference<>();
-        CountDownLatch latch = new CountDownLatch(1);
-        OutcomeReceiver<EnableResponse, SatelliteManager.SatelliteException> receiver =
-                new OutcomeReceiver<>() {
-                    @Override
-                    public void onResult(EnableResponse result) {
-                        enableResponse.set(result);
-                        latch.countDown();
-                    }
-
-                    @Override
-                    public void onError(SatelliteManager.SatelliteException ex) {
-                        exception.set(ex);
-                        latch.countDown();
-                    }
-                };
-
-        sSatelliteManager.requestIsEnabled(subId, CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_AUTOMATIC,
-                getContext().getMainExecutor(), receiver);
-        assertTrue(
-                "Timeout waiting for requestIsEnabled result",
-                latch.await(TIMEOUT, TimeUnit.MILLISECONDS));
-        assertNull(
-                "requestIsEnabled failed with error: "
-                        + (exception.get() == null ? "" : exception.get().getErrorCode()),
-                exception.get());
-        assertNotNull(enableResponse.get());
-        assertEquals(expectedEnabled, enableResponse.get().isEnabled());
+        verifySatelliteEnabledStatus(subId, CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_AUTOMATIC, expectedEnabled);
     }
 
     @Test

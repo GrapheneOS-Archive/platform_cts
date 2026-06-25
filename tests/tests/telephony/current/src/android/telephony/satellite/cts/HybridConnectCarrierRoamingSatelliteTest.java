@@ -26,10 +26,14 @@ import static org.junit.Assume.assumeTrue;
 
 import android.app.Notification;
 import android.content.Context;
+import android.net.wifi.WifiManager;
 import android.os.Bundle;
+import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.service.notification.StatusBarNotification;
+import android.telephony.CarrierConfigManager;
+import android.telephony.TelephonyManager;
 import android.telephony.satellite.SatelliteManager;
 import android.telephony.satellite.cts.SatelliteManagerTestBase.SatelliteModemStateCallbackTest;
 import android.telephony.satellite.stub.SatelliteModemState;
@@ -52,6 +56,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 @RunWith(BedsteadJUnit4.class)
@@ -465,6 +470,153 @@ public class HybridConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
             sTelephonyManager.unregisterTelephonyCallback(ntnStateListener);
             dropShellIdentity();
             tearDown_AutoConnect();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
+    public void testHybridUserRestrictionFlow() throws Exception {
+        logd(TAG, "testHybridUserRestrictionFlow");
+        if (!shouldTestHybridConnectCarrierRoamingSatellite()) return;
+        setUp_ManualConnect(true);
+
+        int subId = sEsosSubId;
+
+        adoptShellIdentity();
+        try {
+            // 1. Check for no restrictions initially (should be enabled)
+            verifySatelliteEnabledStatus(subId, CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_HYBRID, true);
+
+            Set<Integer> restrictionReasons = sSatelliteManager
+                    .getAttachRestrictionReasonsForCarrier(subId);
+            assertFalse(restrictionReasons.contains(
+                    SatelliteManager.SATELLITE_COMMUNICATION_RESTRICTION_REASON_USER));
+
+            // 2. Request disabled by USER -> should add restriction
+            requestSatelliteEnabled(subId, false, CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_HYBRID);
+            verifySatelliteEnabledStatus(subId, CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_HYBRID, false);
+
+            // 3. Check for USER restrictions
+            restrictionReasons = sSatelliteManager.getAttachRestrictionReasonsForCarrier(subId);
+            assertTrue(restrictionReasons.contains(
+                    SatelliteManager.SATELLITE_COMMUNICATION_RESTRICTION_REASON_USER));
+
+            // 4. Request enabled by USER -> should remove restriction
+            requestSatelliteEnabled(subId, true, CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_HYBRID);
+            verifySatelliteEnabledStatus(subId, CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_HYBRID, true);
+
+            // 5. Check for no restrictions
+            restrictionReasons = sSatelliteManager.getAttachRestrictionReasonsForCarrier(subId);
+            assertFalse(restrictionReasons.contains(
+                    SatelliteManager.SATELLITE_COMMUNICATION_RESTRICTION_REASON_USER));
+
+        } finally {
+            // Restore to enabled state
+            requestSatelliteEnabled(subId, true, CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_HYBRID);
+            dropShellIdentity();
+            tearDown_ManualConnect();
+            cleanUpMockSim(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, true);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
+    public void testHybridUserRestrictionFlowWithOos() throws Exception {
+        logd(TAG, "testHybridUserRestrictionFlowWithOos");
+        if (!shouldTestHybridConnectCarrierRoamingSatellite()) return;
+        setUp_ManualConnect(true);
+
+        int subId = sEsosSubId;
+
+        CarrierRoamingNtnListenerTest ntnListener = new CarrierRoamingNtnListenerTest();
+        TelephonyManager subscriptionTelephonyManager =
+                sTelephonyManager.createForSubscriptionId(subId);
+        ServiceStateListenerTest serviceStateListener = registerServiceStateListener(subId);
+        adoptShellIdentity();
+        boolean originalWifiState = sWifiManager.isWifiEnabled();
+        logd(TAG, "originalWifiState: " + originalWifiState);
+
+        try {
+            subscriptionTelephonyManager.registerTelephonyCallback(
+                    getContext().getMainExecutor(), ntnListener);
+            
+            // Initially, device is in service (TN) -> should not be eligible
+            assertTrue("Timeout waiting for NTN eligible callback",
+                    ntnListener.waitForNtnEligible(1));
+            assertFalse("Device should not be eligible initially (in service TN)", 
+                    ntnListener.getNtnEligible());
+            verifySatelliteEnabledStatus(subId, CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_HYBRID, true);
+            ntnListener.clearModeChanges();
+
+            if (originalWifiState) {
+                logd(TAG, "Disabling wifi");
+                sWifiManager.setWifiEnabled(false);
+                sWifiStateReceiver.setWifiExpectedState(false);
+                assertTrue("Timed out waiting for wifi state change",
+                        sWifiStateReceiver.waitUntilWifiStateChanged());
+                ntnListener.clearModeChanges();
+            }
+
+            // 1. Move device to out of service state to trigger eligibility
+            logd(TAG, "Move device to out of service state");
+            sMockModemManager.changeNetworkService(ESOS_SLOT_ID, MOCK_SIM_PROFILE_ID_TWN_FET, false);
+            assertTrue("Timeout waiting for device to go out of service",
+                    serviceStateListener.waitUntilOutOfService());
+
+            // Wait for hysteresis timeout to become eligible
+            assertTrue("Timed out waiting for NTN eligible callback after OOS",
+                    ntnListener.waitForNtnEligible(1, 10000));
+            assertTrue("Device should be eligible after OOS and hysteresis",
+                    ntnListener.getNtnEligible());
+            ntnListener.clearModeChanges();
+
+            // 2. Request disabled by USER -> should become ineligible (restricted)
+            logd(TAG, "Request disabled by USER");
+            requestSatelliteEnabled(subId, false, CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_HYBRID);
+            verifySatelliteEnabledStatus(subId, CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_HYBRID, false);
+
+            // Should get callback immediately (or quickly) reporting NOT eligible
+            assertTrue("Timeout waiting for NTN eligible callback after user disable",
+                    ntnListener.waitForNtnEligible(1));
+            assertFalse("Device should not be eligible after user disabled",
+                    ntnListener.getNtnEligible());
+            ntnListener.clearModeChanges();
+
+            Set<Integer> restrictionReasons = sSatelliteManager.getAttachRestrictionReasonsForCarrier(subId);
+            assertTrue(restrictionReasons.contains(
+                    SatelliteManager.SATELLITE_COMMUNICATION_RESTRICTION_REASON_USER));
+
+            // 3. Request enabled by USER -> should become eligible again
+            logd(TAG, "Request enabled by USER");
+            requestSatelliteEnabled(subId, true, CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_HYBRID);
+            verifySatelliteEnabledStatus(subId, CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_HYBRID, true);
+
+            // Should get callback reporting eligible
+            assertTrue("Timeout waiting for NTN eligible callback after user enable",
+                    ntnListener.waitForNtnEligible(1, 10000));
+            assertTrue("Device should be eligible again after user enabled",
+                    ntnListener.getNtnEligible());
+            ntnListener.clearModeChanges();
+
+            restrictionReasons = sSatelliteManager.getAttachRestrictionReasonsForCarrier(subId);
+            assertFalse(restrictionReasons.contains(
+                    SatelliteManager.SATELLITE_COMMUNICATION_RESTRICTION_REASON_USER));
+
+        } finally {
+            if (originalWifiState) {
+                logd(TAG, "Restoring wifi enabled state");
+                sWifiManager.setWifiEnabled(true);
+                sWifiStateReceiver.setWifiExpectedState(true);
+                assertTrue("Timed out waiting for wifi state change",
+                        sWifiStateReceiver.waitUntilWifiStateChanged());
+            }
+            subscriptionTelephonyManager.unregisterTelephonyCallback(ntnListener);
+            sTelephonyManager.unregisterTelephonyCallback(serviceStateListener);
+            // Restore to enabled state
+            requestSatelliteEnabled(subId, true, CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_HYBRID);
+            dropShellIdentity();
+            tearDown_ManualConnect();
+            cleanUpMockSim(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, true);
         }
     }
 }

@@ -45,6 +45,7 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.net.wifi.WifiManager;
+import android.os.OutcomeReceiver;
 import android.os.PersistableBundle;
 import android.telephony.CarrierConfigManager;
 import android.telephony.NetworkRegistrationInfo;
@@ -55,6 +56,8 @@ import android.telephony.TelephonyCallback;
 import android.telephony.TelephonyManager;
 import android.telephony.mockmodem.MockModemConfigBase;
 import android.telephony.mockmodem.MockModemManager;
+import android.telephony.satellite.EnableRequestAttributes;
+import android.telephony.satellite.EnableResponse;
 import android.telephony.satellite.SatelliteManager;
 import android.telephony.satellite.stub.NTRadioTechnology;
 import android.text.TextUtils;
@@ -597,9 +600,13 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
         }
 
         public boolean waitForNtnEligible(int expectedNumOfEvents) {
+            return waitForNtnEligible(expectedNumOfEvents, TIMEOUT);
+        }
+
+        public boolean waitForNtnEligible(int expectedNumOfEvents, long timeoutMillis) {
             for (int i = 0; i < expectedNumOfEvents; i++) {
                 try {
-                    if (!mEligibleSemaphore.tryAcquire(TIMEOUT, TimeUnit.MILLISECONDS)) {
+                    if (!mEligibleSemaphore.tryAcquire(timeoutMillis, TimeUnit.MILLISECONDS)) {
                         loge(TAG, "Timeout to receive onCarrierRoamingNtnEligible");
                         return false;
                     }
@@ -2510,5 +2517,39 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
                     .getUiAutomation()
                     .dropShellPermissionIdentity();
         }
+    }
+
+    protected void requestSatelliteEnabled(int subId, boolean enable, int connectType) throws Exception {
+        EnableRequestAttributes attributes = new EnableRequestAttributes.Builder(enable)
+                .setConnectType(connectType)
+                .setSatelliteEnablementRequestReason(SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_USER)
+                .build();
+
+        LinkedBlockingQueue<Integer> resultQueue = new LinkedBlockingQueue<>(1);
+        sSatelliteManager.requestEnabled(subId, attributes, getContext().getMainExecutor(),
+                resultQueue::offer);
+        Integer errorCode = resultQueue.poll(TIMEOUT, TimeUnit.MILLISECONDS);
+        assertNotNull("Timeout waiting for requestEnabled result", errorCode);
+        assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, (long) errorCode);
+    }
+
+    protected void verifySatelliteEnabledStatus(int subId, int connectType, boolean expectedEnabled) throws Exception {
+        LinkedBlockingQueue<EnableResponse> resultQueue = new LinkedBlockingQueue<>(1);
+        LinkedBlockingQueue<Integer> errorQueue = new LinkedBlockingQueue<>(1);
+        sSatelliteManager.requestIsEnabled(subId, connectType,
+                getContext().getMainExecutor(), new OutcomeReceiver<EnableResponse, SatelliteManager.SatelliteException>() {
+                    @Override
+                    public void onResult(EnableResponse result) {
+                        resultQueue.offer(result);
+                    }
+
+                    @Override
+                    public void onError(SatelliteManager.SatelliteException exception) {
+                        errorQueue.offer(exception.getErrorCode());
+                    }
+                });
+        EnableResponse result = resultQueue.poll(TIMEOUT, TimeUnit.MILLISECONDS);
+        assertNotNull("Timeout waiting for requestIsEnabled result", result);
+        assertEquals(expectedEnabled, result.isEnabled());
     }
 }
