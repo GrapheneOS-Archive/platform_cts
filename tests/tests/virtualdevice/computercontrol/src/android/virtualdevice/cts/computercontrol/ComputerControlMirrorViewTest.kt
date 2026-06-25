@@ -25,11 +25,15 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Insets
-import android.platform.test.annotations.RequiresFlagsEnabled
+import android.os.SystemClock
 import android.os.SystemProperties
+import android.platform.test.annotations.RequiresFlagsEnabled
 import android.view.Display
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.view.WindowManager
+import android.widget.FrameLayout
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.cts.input.UinputTouchScreen
@@ -150,19 +154,23 @@ class ComputerControlMirrorViewTest {
             agent.startActivity(intent)
         }
 
-    private fun addMirrorViewToHost(agent: TestAppAgent, interactive: Boolean): MirrorView {
+    private fun addMirrorViewToHost(
+        agent: TestAppAgent,
+        interactive: Boolean,
+        width: Int = ViewGroup.LayoutParams.MATCH_PARENT,
+        height: Int = ViewGroup.LayoutParams.MATCH_PARENT,
+    ): MirrorView {
         var mirrorView: MirrorView? = null
         computerControlRule.scenario.onActivity { activity ->
             mirrorView = MirrorView(activity).apply {
                 agent.setSessionOn(this)
                 setInteractive(interactive)
             }
-            activity.setContentView(mirrorView, ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            ))
+            activity.setContentView(mirrorView, FrameLayout.LayoutParams(width, height))
         }
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        // Mirror view initialization is asynchronous.
+        SystemClock.sleep(MIRROR_VIEW_INITIALIZATION_TIMEOUT_MS)
         return mirrorView!!
     }
 
@@ -369,7 +377,11 @@ class ComputerControlMirrorViewTest {
                 )
 
                 // Verify MockIme is shown on the host display
-                val imeDisplayId = expectCommand(stream, imeSession.callGetDisplayId(), MOCK_IME_TIMEOUT_MS)
+                val imeDisplayId = expectCommand(
+                    stream,
+                    imeSession.callGetDisplayId(),
+                    MOCK_IME_TIMEOUT_MS
+                )
                     .returnIntegerValue
                 var hostDisplayId = Display.INVALID_DISPLAY
                 computerControlRule.scenario.onActivity { activity ->
@@ -391,26 +403,52 @@ class ComputerControlMirrorViewTest {
     @Test
     fun interactiveMirrorView_propagatesInsets() {
         launchSuspendedSession(TEST_APP_APP_ACTIVITY_COMPONENT_NAME).use { agent ->
-            val mirrorView = addMirrorViewToHost(agent, interactive = true)
-
-            // Simulate inset change on MirrorView by dispatching insets
+            // Specify MirrorView layout size on first layout to 1/4 of session display size to
+            // test scaling propagation.
+            val displaySize = agent.getDisplaySize()
+            val mirrorView = addMirrorViewToHost(
+                agent,
+                interactive = true,
+                width = displaySize.width / 4,
+                height = displaySize.height / 4,
+            )
             val targetInsets = Insets.of(10, 20, 30, 40)
-            val windowInsets = WindowInsets.Builder()
-                .setInsets(WindowInsets.Type.systemBars(), targetInsets)
-                .build()
 
             computerControlRule.scenario.onActivity { activity ->
+                // Calculate base insets using the helper function.
+                val baseInsets = mirrorView.getViewBoundsAsWindowInsets()
+
+                // Dispatch window insets combined with base insets.
+                val totalInsets = Insets.add(targetInsets, Insets.max(Insets.NONE, baseInsets))
+                val windowInsets = WindowInsets.Builder()
+                    .setInsets(WindowInsets.Type.systemBars(), totalInsets)
+                    .build()
                 mirrorView.dispatchApplyWindowInsets(windowInsets)
             }
 
-            // Verify testAppInteractions receives Action.WindowInsetsChanged with matching insets
+            // Verify testAppInteractions receives Action.WindowInsetsChanged with insets
+            // scaled up by 4x.
+            val expectedInsets = Insets.of(40, 80, 120, 160)
             testAppInteractions.nextAction<Action.WindowInsetsChanged> {
-                it.insets == targetInsets
+                it.insets == expectedInsets
             }
         }
     }
 
     companion object {
+        private fun View.getViewBoundsAsWindowInsets(): Insets {
+            val windowBounds = context.getSystemService(WindowManager::class.java)
+                .currentWindowMetrics.bounds
+            val location = IntArray(2)
+            getLocationInWindow(location)
+            return Insets.of(
+                location[0] - windowBounds.left,
+                location[1] - windowBounds.top,
+                windowBounds.right - (location[0] + width),
+                windowBounds.bottom - (location[1] + height)
+            )
+        }
+
         private const val TEST_APP_PACKAGE_NAME = "android.computercontrol.testapp"
         private val TEST_APP_COMPONENT_NAME =
             ComponentName(TEST_APP_PACKAGE_NAME, "android.computercontrol.testapp.app.MainActivity")
@@ -430,5 +468,6 @@ class ComputerControlMirrorViewTest {
         private val HW_TIMEOUT_MULTIPLIER =
             SystemProperties.getInt("ro.hw_timeout_multiplier", 1)
         private val MOCK_IME_TIMEOUT_MS = 5000L * HW_TIMEOUT_MULTIPLIER
+        private val MIRROR_VIEW_INITIALIZATION_TIMEOUT_MS = 1000L * HW_TIMEOUT_MULTIPLIER
     }
 }
