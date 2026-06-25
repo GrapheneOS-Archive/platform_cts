@@ -939,8 +939,7 @@ public class OutputSwitcherTest {
                         initialVolume);
         waitForStreamMusicVolume(expectedVolume);
 
-        int currentVolume = getStreamMusicVolume();
-        assertThat(Math.abs(currentVolume - expectedVolume)).isAtMost(1);
+        assertThat(getStreamMusicVolume()).isEqualTo(expectedVolume);
         mAudioManager.setStreamVolume(STREAM_MUSIC, initialVolume, /* flags= */ 0);
         waitForStreamMusicVolume(initialVolume);
     }
@@ -1168,20 +1167,18 @@ public class OutputSwitcherTest {
                 waitForVolumeSliderNode(routeNode.getAccessibilityNodeInfo());
         AccessibilityNodeInfo.RangeInfo range = volumeSlider.getRangeInfo();
         float targetValue = range.getMin() + (range.getMax() - range.getMin()) * 0.60f;
-        int targetVolume = (int) targetValue;
-        if (targetVolume == initialVolume) {
+        if (Math.round(targetValue) == initialVolume) {
             targetValue = range.getMin() + (range.getMax() - range.getMin()) * 0.40f;
-            targetVolume = (int) targetValue;
         }
         Bundle arguments = new Bundle();
-        arguments.putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, targetVolume);
+        arguments.putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, targetValue);
         assertThat(
                         volumeSlider.performAction(
                                 AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS
                                         .getId(),
                                 arguments))
                 .isTrue();
-        return targetVolume;
+        return Math.round(targetValue);
     }
 
     private int getStreamMusicVolume() {
@@ -1193,7 +1190,7 @@ public class OutputSwitcherTest {
                 TIMEOUT_MS,
                 () -> {
                     int currentVolume = getStreamMusicVolume();
-                    return Math.abs(currentVolume - expectedVolume) <= 1;
+                    return currentVolume == expectedVolume;
                 },
                 "Timed out waiting for STREAM_MUSIC volume to reach " + expectedVolume);
     }
