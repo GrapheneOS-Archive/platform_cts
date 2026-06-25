@@ -27,7 +27,6 @@ import static android.accessibilityservice.cts.utils.DisplayUtils.VirtualDisplay
 import static android.accessibilityservice.cts.utils.DisplayUtils.getNavBarHeight;
 import static android.accessibilityservice.cts.utils.DisplayUtils.getStatusBarHeight;
 import static android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM;
-import static android.content.pm.PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT;
 import static android.content.pm.PackageManager.FEATURE_LEANBACK;
 import static android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE;
 import static android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED;
@@ -62,6 +61,7 @@ import android.accessibility.cts.common.AccessibilityDumpOnFailureRule;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.accessibilityservice.cts.activities.AccessibilityWindowQueryActivity;
 import android.accessibilityservice.cts.activities.NonDefaultDisplayActivity;
+import android.accessibilityservice.cts.utils.CtsTestUtils;
 import android.accessibilityservice.cts.utils.DisplayUtils;
 import android.app.Activity;
 import android.app.ActivityOptions;
@@ -765,11 +765,7 @@ public class AccessibilityWindowQueryTest {
     @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_WINDOW_INFO_ASSOCIATION)
     public void testAccessibilityWindowAssociation_windowControlAttachedToWindow()
             throws Exception {
-        assumeTrue(
-                sInstrumentation
-                        .getContext()
-                        .getPackageManager()
-                        .hasSystemFeature(FEATURE_FREEFORM_WINDOW_MANAGEMENT));
+        assumeTrue(CtsTestUtils.supportsFreeformOnDefaultDisplay(sInstrumentation.getContext()));
 
         final ActivityOptions options = ActivityOptions.makeBasic();
         options.setLaunchWindowingMode(WINDOWING_MODE_FREEFORM);
@@ -819,11 +815,7 @@ public class AccessibilityWindowQueryTest {
     @Test
     @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_WINDOW_INFO_ASSOCIATION)
     public void testAccessibilityWindowAssociation_multipleControlledWindows() throws Exception {
-        assumeTrue(
-                sInstrumentation
-                        .getContext()
-                        .getPackageManager()
-                        .hasSystemFeature(FEATURE_FREEFORM_WINDOW_MANAGEMENT));
+        assumeTrue(CtsTestUtils.supportsFreeformOnDefaultDisplay(sInstrumentation.getContext()));
 
         final ActivityOptions options = ActivityOptions.makeBasic();
         options.setLaunchWindowingMode(WINDOWING_MODE_FREEFORM);
