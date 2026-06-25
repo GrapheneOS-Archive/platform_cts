@@ -32,6 +32,7 @@ import android.platform.test.annotations.Presubmit;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.server.wm.BarTestUtils;
 import android.server.wm.WindowInsetsAnimationTestBase;
 import android.view.ViewTreeObserver;
 import android.view.WindowInsetsAnimation;
@@ -130,7 +131,7 @@ public class WindowInsetsAnimationListenerTests extends WindowInsetsAnimationTes
         // RemoteInsetsControlTarget.
         assumeFalse("Listener won't be invoked, as a the animation is not controlled by the app's "
                 + "InsetsController", isCar());
-        assumeFalse("System bars are not available", isWatch() || isLeanBack());
+        BarTestUtils.assumeHasBars();
         // Start standard TestActivity (which runs synced insets animation on the main thread)
         final TestActivity activity =
                 startActivity(
@@ -160,7 +161,7 @@ public class WindowInsetsAnimationListenerTests extends WindowInsetsAnimationTes
         // RemoteInsetsControlTarget.
         assumeFalse("Listener won't be invoked, as a the animation is not controlled by the app's "
                 + "InsetsController", isCar());
-        assumeFalse("System bars are not available", isWatch() || isLeanBack());
+        BarTestUtils.assumeHasBars();
         final TestActivity activity =
                 startActivity(
                         TestActivity.class,
