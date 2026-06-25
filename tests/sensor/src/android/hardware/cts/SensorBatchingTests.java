@@ -439,7 +439,11 @@ public class SensorBatchingTests extends SensorTestCase {
             TestSensorEnvironment environment,
             TestSensorOperation operation,
             boolean flushExpected) throws Throwable {
-        SensorCtsHelper.sleep(3, TimeUnit.SECONDS);
+        // Removed the initial sleep. The TestSensorOperation execution duration
+        // should be sufficient for sensor stabilization and event collection.
+        // The original 3-second sleep was added without clear justification in 2014.
+        // SensorCtsHelper.sleep(3, TimeUnit.SECONDS); - Original line
+        // SensorCtsHelper.sleep(500, TimeUnit.MILLISECONDS); - Previous attempt to reduce
         operation.addDefaultVerifications();
 
         try {
