@@ -17,7 +17,6 @@
 package android.os.lib.consumer1;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -29,6 +28,7 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.SharedLibraryInfo;
 import android.content.pm.VersionedPackage;
+import android.os.lib.provider.R;
 import android.os.lib.provider.StaticSharedLib;
 
 import androidx.test.InstrumentationRegistry;
@@ -138,18 +138,30 @@ public class UseSharedLibraryTest {
                     assertSame(1L, dependentPackage.getLongVersionCode());
                 } else if (versionCode == 2) {
                     secondLibFound = true;
+                    assertSame(4L, declaringPackage.getLongVersionCode());
+                    assertTrue(dependentPackages.isEmpty());
                 } else if (versionCode == 5) {
                     thirdLibFound = true;
+                    assertSame(5L, declaringPackage.getLongVersionCode());
+                    assertSame(1, dependentPackages.size());
+                    VersionedPackage dependentPackage = dependentPackages.get(0);
+                    assertEquals(STATIC_LIB_CONSUMER2_PKG, dependentPackage.getPackageName());
+                    assertSame(2L, dependentPackage.getLongVersionCode());
                 } else if (versionCode == 6) {
                     fourthLibFound = true;
+                    assertSame(1L, declaringPackage.getLongVersionCode());
+                    assertSame(1, dependentPackages.size());
+                    VersionedPackage dependentPackage = dependentPackages.get(0);
+                    assertEquals(STATIC_LIB_PROVIDER_PKG, dependentPackage.getPackageName());
+                    assertSame(1L, dependentPackage.getLongVersionCode());
                 }
             }
         }
 
         assertTrue("Did not find lib " + LIB_NAME + " version 1", firstLibFound);
-        assertFalse("Found lib " + LIB_NAME + " version 4", secondLibFound);
-        assertFalse("Found lib " + LIB_NAME + " version 5", thirdLibFound);
-        assertFalse("Found lib " + RECURSIVE_LIB_NAME + " version 6", fourthLibFound);
+        assertTrue("Did not find lib " + LIB_NAME + " version 4", secondLibFound);
+        assertTrue("Did not find lib " + LIB_NAME + " version 5", thirdLibFound);
+        assertTrue("Did not find lib " + RECURSIVE_LIB_NAME + " version 6", fourthLibFound);
     }
 
     @Test
