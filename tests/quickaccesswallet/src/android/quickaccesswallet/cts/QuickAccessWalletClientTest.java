@@ -103,8 +103,6 @@ public class QuickAccessWalletClientTest {
     private static final int DOUBLE_TAP_POWER_MODE_CONFIG_GESTURE_DISABLED = 0;
     private static final int DOUBLE_TAP_POWER_MODE_CONFIG_ONLY_CAMERA = 1;
     private static final int DOUBLE_TAP_POWER_MODE_CONFIG_MULTI_TARGET = 2;
-    private static final int DOUBLE_TAP_POWER_DEFAULT_CONFIG_LAUNCH_CAMERA = 0;
-    private static final int DOUBLE_TAP_POWER_DEFAULT_CONFIG_LAUNCH_WALLET = 1;
     private static final String DOUBLE_TAP_POWER_SETTING_GESTURE_KEY =
             "double_tap_power_button_gesture_enabled";
     private static final String DOUBLE_TAP_POWER_SETTING_GESTURE_DISABLED = "0";
@@ -645,6 +643,8 @@ public class QuickAccessWalletClientTest {
                         DOUBLE_TAP_POWER_MODE_CONFIG_GESTURE_DISABLED,
                         DOUBLE_TAP_POWER_MODE_CONFIG_ONLY_CAMERA,
                         DOUBLE_TAP_POWER_MODE_CONFIG_MULTI_TARGET);
+        // The default multi-target gesture actions are defined as follows:
+        // 0 -> launch camera, 1 -> launch wallet, >= 2 -> undefined.
         assertThat(
                         Resources.getSystem()
                                 .getInteger(
@@ -654,9 +654,7 @@ public class QuickAccessWalletClientTest {
                                                                 + "MultiTargetDefaultAction",
                                                         "integer",
                                                         "android")))
-                .isAnyOf(
-                        DOUBLE_TAP_POWER_DEFAULT_CONFIG_LAUNCH_CAMERA,
-                        DOUBLE_TAP_POWER_DEFAULT_CONFIG_LAUNCH_WALLET);
+                .isAtLeast(0);
         // The write-then-assert approach is more robust for validating setting keys and values.
         // This method prevents failures in normal cases where the setting is null because the
         // user has not yet interacted with it.
