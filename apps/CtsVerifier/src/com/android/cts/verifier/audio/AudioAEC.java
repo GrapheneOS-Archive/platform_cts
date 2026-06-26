@@ -16,9 +16,6 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.getDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
@@ -38,14 +35,15 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
-import com.android.compatibility.common.util.ResultType;
-import com.android.compatibility.common.util.ResultUnit;
-import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.audiolib.DisplayUtils;
 import com.android.cts.verifier.audio.wavelib.DspBufferDouble;
 import com.android.cts.verifier.audio.wavelib.DspBufferMath;
 import com.android.cts.verifier.audio.wavelib.PipeShort;
+
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
 
 /**
  * AcousticEchoCanceler (AEC) is an audio effect that removes the audio output signal from the
@@ -98,7 +96,7 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
 
     private boolean mIsWatch;
     private boolean mDeviceHasAEC;
-    private int mResultCode = RESULT_CODE_OK;
+    private int mResultCode = RESULT_CODE_NOT_RUN;
     private double mMaxAec;
     private double mMaxNoAec;
 
@@ -328,7 +326,6 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
         };
 
         setPassFailButtonClickListeners();
-        getPassButton().setEnabled(false);
 
         // Instructions
         TextView instructionTx = (TextView) findViewById(R.id.audio_aec_instructions);
@@ -351,7 +348,7 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
 
         if (mIsWatch) {
             msg += "\nThis test is optional for watches as watches are tuned for VOICE_CALL.";
-            getPassButton().setEnabled(true);
+            showSkipDialog(R.string.skip_reason_device_is_specific_type_template, "Watch");
         }
 
         mResultText.setText(msg);
@@ -367,6 +364,7 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
         }
 
         DisplayUtils.setKeepScreenOn(this, true);
+        updateTestState();
     }
 
     private void showView(View v, boolean show) {
@@ -736,77 +734,49 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
         mTestThread.start();
     }
 
-    // These must match the definitions in the AECActivity protobuffer at:
-    // google3/wireless/android/partner/adl/proto/testmetrics/ctsv_audio_metrics.proto
-    private static final String SECTION_AEC = "aec_activity";
-    private static final String KEY_AEC_MANDATORY = "aec_mandatory"; // bool, 1
-    private static final String KEY_AEC_MAX_WITH = "max_with_aec"; // float, 2
-    private static final String KEY_AEC_MAX_WITHOUT = "max_without_aec"; // float, 3
-    private static final String KEY_AEC_RESULT = "result"; // bool, 4
-    private static final String KEY_AEC_SUPPORTED = "aec_supported"; // bool 5
-    private static final String KEY_AEC_RESULT_CODE = "result_code"; // int, 6
-    private static final String KEY_NS_SUPPORTED = "ns_supported";
-    private static final String KEY_NS_ENABLED_DEFAULT = "ns_enabled_default";
-    private static final String KEY_NS_ENABLED_AFTER = "ns_enabled_after";
-
     //
     // PassFailButtons
     //
-    @Override
-    public final String getReportSectionName() {
-        return setTestNameSuffix(getDisplayMode(), SECTION_AEC);
+    private void updateTestState() {
+        if (mResultCode == RESULT_CODE_OK) {
+            markAsPassed(null);
+        } else if (mIsWatch) {
+            if (mResultCode == RESULT_CODE_NOT_RUN) {
+                markAsSkipped(SkipReason.DEVICE_IS_WATCH);
+            } else {
+                markAsFailedButNotMandated("Test failed but is optional for watches.");
+            }
+        } else if (mResultCode == RESULT_CODE_NOT_RUN) {
+            resetTestStatus();
+        } else {
+            markAsFailed(null);
+        }
     }
 
     @Override
-    public void recordTestResults() {
-        CtsVerifierReportLog reportLog = getReportLog();
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.AEC_ACTIVITY;
+    }
 
-        reportLog.addValue(KEY_AEC_MANDATORY,
-                mDeviceHasAEC, // AEC was never mandatory. But this can simplify our queries.
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
+    @Override
+    public boolean hasRun() {
+        return mResultCode != RESULT_CODE_NOT_RUN;
+    }
 
-        reportLog.addValue(KEY_AEC_MAX_WITH,
-                mMaxAec,
-                ResultType.LOWER_BETTER,
-                ResultUnit.SCORE);
+    @Override
+    public void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder) {
+        var builder = CtsVerifierAudioTestCases.AECActivity.newBuilder()
+                .setAecMandatory(mDeviceHasAEC)
+                .setMaxWithAec((float) mMaxAec)
+                .setMaxWithoutAec((float) mMaxNoAec)
+                .setResult(mResultCode == RESULT_CODE_OK)
+                .setAecSupported(mDeviceHasAEC)
+                .setResultCode(mResultCode)
+                .setNsSupported(mNSIsSupported)
+                .setNsEnabledDefault(mNSEnabledDefault)
+                .setNsEnabledAfter(mNSEnabledAfter);
 
-        reportLog.addValue(KEY_AEC_MAX_WITHOUT,
-                mMaxNoAec,
-                ResultType.HIGHER_BETTER,
-                ResultUnit.SCORE);
-
-        reportLog.addValue(KEY_AEC_RESULT,
-                (mResultCode == RESULT_CODE_OK), // true if passed
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-
-        reportLog.addValue(KEY_AEC_SUPPORTED,
-                mDeviceHasAEC,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-
-        reportLog.addValue(KEY_AEC_RESULT_CODE,
-                mResultCode,
-                ResultType.LOWER_BETTER,
-                ResultUnit.NONE);
-
-        reportLog.addValue(KEY_NS_SUPPORTED,
-                mNSIsSupported,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-
-        reportLog.addValue(KEY_NS_ENABLED_DEFAULT,
-                mNSEnabledDefault,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-
-        reportLog.addValue(KEY_NS_ENABLED_AFTER,
-                mNSEnabledAfter,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-
-        getReportLog().submit();
+        recordBuilder.setAecActivity(builder.build());
     }
 
     // TestMessageHandler
@@ -818,7 +788,7 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
             super.testStarted(testId, str);
             Log.v(TAG, "Test Started! " + testId + " str:"+str);
             showView(mProgress, true);
-            getPassButton().setEnabled(false);
+            resetTestStatus();
             mResultText.setText("test in progress..");
         }
 
@@ -838,12 +808,7 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
             if (mIsWatch) {
                 mResultText.append("\nThis test is optional for watches.");
             }
-            if (!isReportLogOkToPass()) {
-                mResultText.setText(getResources().getString(
-                        R.string.audio_general_reportlogtest));
-            } else if (mResultCode == RESULT_CODE_OK || mIsWatch) {
-                getPassButton().setEnabled(true);
-            }
+            updateTestState();
         }
 
         @Override
@@ -854,8 +819,8 @@ public class AudioAEC extends AudioFrequencyActivity implements View.OnClickList
             mResultText.setText("test failed. " + str);
             if (mIsWatch) {
                 mResultText.append("\nThis test is optional for watches.");
-                getPassButton().setEnabled(true);
             }
+            updateTestState();
         }
     };
 }

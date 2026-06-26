@@ -16,9 +16,6 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.getDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
@@ -33,7 +30,6 @@ import android.widget.Button;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
-import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.wavelib.DspBufferComplex;
 import com.android.cts.verifier.audio.wavelib.DspBufferDouble;
@@ -43,8 +39,11 @@ import com.android.cts.verifier.audio.wavelib.DspWindow;
 import com.android.cts.verifier.audio.wavelib.PipeShort;
 import com.android.cts.verifier.audio.wavelib.VectorAverage;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.FrequencyBand;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.FrequencyPath;
 
 /**
  * Tests Audio Device roundtrip latency by using a loopback plug.
@@ -98,6 +97,9 @@ public class AudioFrequencySpeakerActivity extends AudioFrequencyActivity implem
 
     private int mCurrentTest = -1;
     int mBands = 4;
+    private Results mResultsBase;
+    private Results mResultsLeft;
+    private Results mResultsRight;
     AudioBandSpecs[] bandSpecsArray = new AudioBandSpecs[mBands];
     AudioBandSpecs[] baseBandSpecsArray = new AudioBandSpecs[mBands];
 
@@ -141,7 +143,6 @@ public class AudioFrequencySpeakerActivity extends AudioFrequencyActivity implem
         mWindow = new DspWindow(DspWindow.WINDOW_HANNING, mBlockSizeSamples, overlap);
 
         setPassFailButtonClickListeners();
-        getPassButton().setEnabled(false);
         setInfoResources(R.string.audio_frequency_speaker_test,
                 R.string.audio_frequency_speaker_info, -1);
 
@@ -187,12 +188,12 @@ public class AudioFrequencySpeakerActivity extends AudioFrequencyActivity implem
                 5.0, -50.0,      /* start top,bottom value */
                 5.0, -50.0      /* stop top,bottom value */);
 
+        updateTestState();
         if (mSupportsUsbMic) {
             Log.i(TAG, "Device supports USB reference microphone.");
             showSkipDialog(R.string.skip_reason_non_mandatory_test);
         } else {
             Log.i(TAG, "Device lacks support for USB reference microphone.");
-            getPassButton().setEnabled(true);
             showSkipDialog(R.string.skip_reason_lacks_support_template, "USB Microphone");
         }
     }
@@ -245,7 +246,7 @@ public class AudioFrequencySpeakerActivity extends AudioFrequencyActivity implem
         if (mTestThread == null) {
             Log.v(TAG,"Executing test Thread");
             mTestThread = new Thread(mPlayRunnable);
-            getPassButton().setEnabled(false);
+            resetTestStatus();
             if (!mSPlayer.isAlive())
                 mSPlayer.start();
             mTestThread.start();
@@ -317,7 +318,7 @@ public class AudioFrequencySpeakerActivity extends AudioFrequencyActivity implem
             switch (msg.what) {
             case TEST_STARTED:
                 showWait(true);
-                getPassButton().setEnabled(false);
+                resetTestStatus();
                 break;
             case TEST_ENDED:
                 showWait(false);
@@ -397,20 +398,54 @@ public class AudioFrequencySpeakerActivity extends AudioFrequencyActivity implem
             }
             return true;
         }
+
+        public FrequencyPath toProto() {
+            var pathBuilder = FrequencyPath.newBuilder();
+            for (int b = 0; b < mBands; b++) {
+                pathBuilder.addBands(FrequencyBand.newBuilder()
+                        .setLevel((float) mAverageEnergyPerBand[b])
+                        .setPointsInBound(mInBoundPointsPerBand[b])
+                        .setPointsTotal(mPointsPerBand[b])
+                        .build());
+            }
+            if (mValuesLog != null) {
+                for (double val : mValuesLog) {
+                    pathBuilder.addMagnitudeSpectrumLog((float) val);
+                }
+            }
+            return pathBuilder.build();
+        }
+    }
+
+    private void updateTestState() {
+        if (!mSupportsUsbMic) {
+            markAsSkipped(SkipReason.USB_MIC_UNSUPPORTED);
+            return;
+        }
+
+        if (hasRun()) {
+            boolean pass = mResultsLeft.testAll() && mResultsRight.testAll() && mResultsBase.testAll();
+            if (pass) {
+                markAsPassed(null);
+            } else {
+                markAsFailedButNotMandated("The test is non-mandatory (for now)");
+            }
+        } else {
+            resetTestStatus();
+        }
     }
 
     /**
      * compute test results
      */
     private void computeResults() {
-
-        Results resultsBase = new Results("base");
-        computeResultsForVector(mFreqAverageBase, resultsBase, true, baseBandSpecsArray);
-        Results resultsLeft = new Results("left");
-        computeResultsForVector(mFreqAverageLeft, resultsLeft, false, bandSpecsArray);
-        Results resultsRight = new Results("right");
-        computeResultsForVector(mFreqAverageRight, resultsRight, false, bandSpecsArray);
-        if (resultsLeft.testAll() && resultsRight.testAll() && resultsBase.testAll()) {
+        mResultsBase = new Results("base");
+        computeResultsForVector(mFreqAverageBase, mResultsBase, true, baseBandSpecsArray);
+        mResultsLeft = new Results("left");
+        computeResultsForVector(mFreqAverageLeft, mResultsLeft, false, bandSpecsArray);
+        mResultsRight = new Results("right");
+        computeResultsForVector(mFreqAverageRight, mResultsRight, false, bandSpecsArray);
+        if (mResultsLeft.testAll() && mResultsRight.testAll() && mResultsBase.testAll()) {
             //enable button
             String strSuccess = getResources().getString(R.string.audio_general_test_passed);
             appendResultsToScreen(strSuccess);
@@ -420,7 +455,7 @@ public class AudioFrequencySpeakerActivity extends AudioFrequencyActivity implem
             String strWarning = getResources().getString(R.string.audio_general_deficiency_found);
             appendResultsToScreen(strWarning);
         }
-        getPassButton().setEnabled(true); //Everybody passes! (for now...)
+        updateTestState();
     }
 
     private void computeResultsForVector(VectorAverage freqAverage,Results results, boolean isBase,
@@ -483,8 +518,6 @@ public class AudioFrequencySpeakerActivity extends AudioFrequencyActivity implem
             }
 
             appendResultsToScreen(results.toString());
-            //store results
-            storeTestResults(results);
         } else {
             appendResultsToScreen("Failed testing channel " + results.mLabel);
         }
@@ -496,50 +529,36 @@ public class AudioFrequencySpeakerActivity extends AudioFrequencyActivity implem
         mResultText.setText(currentText + "\n" + str);
     }
 
-    /**
-     * Store test results in log
-     */
-    private static final String SECTION_AUDIOFREQUENCYSPEAKER =
-            "audio_frequency_speaker";
-
-    private static final String KEY_BAND_SPECS = "band_specs";
-    private static final String KEY_BASE_BAND_SPECS = "base_band_specs";
+    @Override
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.AUDIO_FREQUENCY_SPEAKER;
+    }
 
     @Override
-    public final String getReportSectionName() {
-        return setTestNameSuffix(getDisplayMode(), SECTION_AUDIOFREQUENCYSPEAKER);
+    public boolean hasRun() {
+        return mResultsLeft != null && mResultsRight != null && mResultsBase != null;
     }
 
-    private void storeTestResults(Results results) {
-        try {
-            CtsVerifierReportLog reportLog = getReportLog();
-            JSONArray bandsArray = new JSONArray();
-            JSONObject resultsObject = new JSONObject();
-            for (int b = 0; b < mBands; b++) {
-                JSONObject bandObject = new JSONObject();
-                bandObject.put(KEY_LEVEL, results.mAverageEnergyPerBand[b]);
-                bandObject.put(KEY_POINTS_IN_BOUND, results.mInBoundPointsPerBand[b]);
-                bandObject.put(KEY_POINTS_TOTAL, results.mPointsPerBand[b]);
-                bandsArray.put(bandObject);
-            }
-            resultsObject.put(KEY_BANDS, bandsArray);
-            resultsObject.put(KEY_MAGNITUDE_SPECTRUM_LOG, new JSONArray(results.mValuesLog));
-            reportLog.addValue(results.mLabel, resultsObject);
-        } catch (Exception e) {
-            Log.e(TAG, LOG_ERROR_STR, e);
-            appendResultsToScreen(LOG_ERROR_STR);
+    @Override
+    public void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder) {
+        var builder = CtsVerifierAudioTestCases.AudioFrequencySpeaker.newBuilder()
+                .setUserReportedRefMic(mSupportsUsbMic);
+
+        if (mResultsBase != null) {
+            builder.setBase(mResultsBase.toProto());
         }
+        if (mResultsLeft != null) {
+            builder.setLeft(mResultsLeft.toProto());
+        }
+        if (mResultsRight != null) {
+            builder.setRight(mResultsRight.toProto());
+        }
+        builder.addAllBandSpecs(bandSpecsToProto(bandSpecsArray));
+        builder.addAllBaseBandSpecs(bandSpecsToProto(baseBandSpecsArray));
 
-        Log.v(TAG, "Results Recorded");
+        recordBuilder.setAudioFrequencySpeaker(builder.build());
     }
 
-    @Override // PassFailButtons
-    public void recordTestResults() {
-        recordRefMicStatus(mSupportsUsbMic);
-        recordBandSpecs(KEY_BAND_SPECS, bandSpecsArray);
-        recordBandSpecs(KEY_BASE_BAND_SPECS, baseBandSpecsArray);
-        getReportLog().submit();
-    }
 
     private void startRecording() {
         synchronized (mRecordingLock) {
