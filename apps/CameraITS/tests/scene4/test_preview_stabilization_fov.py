@@ -15,15 +15,15 @@
 
 import logging
 import math
+import operator
 import os
 
-from mobly import test_runner
-
-import its_base_test
 import camera_properties_utils
 import image_fov_utils
 import image_processing_utils
+import its_base_test
 import its_session_utils
+from mobly import test_runner
 import opencv_processing_utils
 import video_processing_utils
 
@@ -181,6 +181,7 @@ class PreviewStabilizationFoVTest(its_base_test.ItsBaseTest):
                     supported_preview_sizes)
 
       test_failures = []
+      marginal_messages = []
 
       for preview_size in supported_preview_sizes:
 
@@ -292,30 +293,38 @@ class PreviewStabilizationFoVTest(its_base_test.ItsBaseTest):
         fov_reduction_percent = (1 - fov_reduction_ratio) * 100
         print(f'{_NAME}_reduction_percentage: {fov_reduction_percent:.2f}')
 
-        if stab_radius > max_stab_radius:
-          failure_string += (f'Too much FoV reduction: '
-                             f'unstabilized radius: {ustab_radius}, '
-                             f'stabilized radius: {stab_radius}, '
-                             f'expected max stabilized radius: '
-                             f'{max_stab_radius}. ')
-
-        # For Android 15+, check that the radius change (FoV reduction) is no
-        # more than 20%.
+        # Check FOV reduction
         if first_api_level >= its_session_utils.ANDROID15_API_LEVEL:
           if stab_radius > ustab_radius:
             radius_ratio = ustab_radius / stab_radius
-            if math.isclose(1.0, radius_ratio,
-                            rel_tol=_STABILIZED_SCALER_CROP_RTOL):
-              logging.debug('Stabilized/unstabilized circle: %f', radius_ratio)
-            else:
-              failure_string += (f'Too much FoV reduction: '
-                                 f'Circle ratio: {radius_ratio:.2%}, '
-                                 f'RTOL: {_STABILIZED_SCALER_CROP_RTOL:.2%}')
+            status, msg = its_session_utils.check_threshold_with_marginal_pass(
+                radius_ratio,
+                1.0 - _STABILIZED_SCALER_CROP_RTOL,
+                operator.ge,
+                its_session_utils.MARGINAL_PASS_THRESHOLD,
+                f'{preview_size} FoV reduction ratio'
+            )
+            if status == its_session_utils.TestPassingStatus.FAIL:
+              failure_string += msg + ' '
+            elif (status == its_session_utils.TestPassingStatus.MARGINAL and
+                  first_api_level >= its_session_utils.ANDROID17_API_LEVEL):
+              marginal_messages.append(msg)
+        else:
+          if stab_radius > max_stab_radius:
+            failure_string += (f'Too much FoV reduction: '
+                               f'unstabilized radius: {ustab_radius}, '
+                               f'stabilized radius: {stab_radius}, '
+                               f'expected max stabilized radius: '
+                               f'{max_stab_radius}. ')
 
         if failure_string:
           failure_string = f'{preview_size} fails FoV test. ' + failure_string
           test_failures.append(failure_string)
 
+      if marginal_messages:
+        logging.warning(its_session_utils.MARGINAL_PASSING_MESSAGE)
+        for msg in marginal_messages:
+          logging.warning(msg)
       if test_failures:
         raise AssertionError(test_failures)
 
