@@ -113,6 +113,7 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
     Button mButtonPlayUsbNoise;
 
     TextView mGlobalResultText;
+    TextView mUsbStatusText;
     TextView mTextViewUnprocessedStatus;
 
     private boolean mIsRecording = false;
@@ -218,6 +219,7 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
 
         setButtonPlayStatus(-1);
         mGlobalResultText = (TextView) findViewById(R.id.unprocessed_test_global_result);
+        mUsbStatusText = (TextView) findViewById(R.id.audio_frequency_unprocessed_usb_status);
 
         //Init FFT stuff
         mAudioShortArray2 = new short[mBlockSizeSamples*2];
@@ -289,7 +291,33 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
         mResultsTone = new Results("tone_response", TEST_TONE, mBandsTone);
         mResultsBack = new Results("background_response", TEST_USB_BACKGROUND, mBandsBack);
 
-        connectRefMicUI();
+        if (!mSupportsUsbMic) {
+            Log.i(TAG, "Device lacks support for USB reference microphone.");
+            getPassButton().setEnabled(true);
+            showSkipDialog(R.string.skip_reason_lacks_support_template, "USB Microphone");
+        } else if (!mSupportsUnprocessed) {
+            Log.i(TAG, "Device lacks support for unprocessed audio.");
+            showSkipDialog(R.string.skip_reason_non_mandatory_test);
+        }
+    }
+
+    @Override
+    protected void updateConnectStatus() {
+        if (!mSupportsUsbMic) {
+            enableTestUI(false);
+            mUsbStatusText.setText("");
+            return;
+        }
+
+        boolean hasUsbMic = getUsbMic() != null;
+
+        enableTestUI(hasUsbMic);
+
+        if (hasUsbMic) {
+            mUsbStatusText.setText(getString(R.string.audio_frequency_ref_mic_detected));
+        } else {
+            mUsbStatusText.setText(getString(R.string.audio_frequency_ref_mic_connect));
+        }
     }
 
     //
@@ -959,6 +987,7 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
 
     @Override // PassFailButtons
     public void recordTestResults() {
+        recordRefMicStatus(mSupportsUsbMic);
         recordBandSpecs(KEY_MIC_RESPONSE_BAND_SPECS, mBandSpecsMic);
         recordBandSpecs(KEY_TONE_RESPONSE_BAND_SPECS, mBandSpecsTone);
         recordBandSpecs(KEY_BACKGROUND_RESPONSE_BAND_SPECS, mBandSpecsBack);

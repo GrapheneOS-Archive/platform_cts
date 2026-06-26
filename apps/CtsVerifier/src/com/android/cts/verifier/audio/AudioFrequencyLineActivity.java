@@ -19,6 +19,7 @@ package com.android.cts.verifier.audio;
 import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
+import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
@@ -35,6 +36,7 @@ import android.widget.TextView;
 
 import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.R;
+import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
 import com.android.cts.verifier.audio.wavelib.DspBufferComplex;
 import com.android.cts.verifier.audio.wavelib.DspBufferDouble;
 import com.android.cts.verifier.audio.wavelib.DspBufferMath;
@@ -61,13 +63,12 @@ public class AudioFrequencyLineActivity extends AudioFrequencyActivity implement
 
     OnBtnClickListener mBtnClickListener = new OnBtnClickListener();
 
-    Button mWiredPortYes;
-    Button mWiredPortNo;
-
     Button mLoopbackPlugReady;
     Button mTestButton;
     TextView mResultText;
+    TextView mLoopbackStatusText;
     ProgressBar mProgressBar;
+    private boolean mSupportsWired = false;
     //recording
     private boolean mIsRecording = false;
     private final Object mRecordingLock = new Object();
@@ -107,25 +108,16 @@ public class AudioFrequencyLineActivity extends AudioFrequencyActivity implement
             int id = v.getId();
             if (id == R.id.audio_frequency_line_plug_ready_btn) {
                 Log.i(TAG, "audio loopback plug ready");
-                //enable all the other views.
+                // enable all the other views.
                 enableLayout(R.id.audio_frequency_line_layout, true);
+                mTestButton.setEnabled(true);
+                mLoopbackStatusText.setText(
+                        getString(R.string.audio_frequency_loopback_plug_confirmed));
                 setMaxLevel();
                 testMaxLevel();
             } else if (id == R.id.audio_frequency_line_test_btn) {
                 Log.i(TAG, "audio loopback test");
                 startAudioTest();
-            } else if (id == R.id.audio_wired_yes) {
-                Log.i(TAG, "User confirms wired Port existence");
-                mLoopbackPlugReady.setEnabled(true);
-                recordHeadsetPortFound(true);
-                mWiredPortYes.setEnabled(false);
-                mWiredPortNo.setEnabled(false);
-            } else if (id == R.id.audio_wired_no) {
-                Log.i(TAG, "User denies wired Port existence");
-                recordHeadsetPortFound(false);
-                getPassButton().setEnabled(true);
-                mWiredPortYes.setEnabled(false);
-                mWiredPortNo.setEnabled(false);
             }
         }
     }
@@ -135,17 +127,13 @@ public class AudioFrequencyLineActivity extends AudioFrequencyActivity implement
         super.onCreate(savedInstanceState);
         setContentView(R.layout.audio_frequency_line_activity);
 
-        mWiredPortYes = (Button)findViewById(R.id.audio_wired_yes);
-        mWiredPortYes.setOnClickListener(mBtnClickListener);
-        mWiredPortNo = (Button)findViewById(R.id.audio_wired_no);
-        mWiredPortNo.setOnClickListener(mBtnClickListener);
-
         mLoopbackPlugReady = (Button)findViewById(R.id.audio_frequency_line_plug_ready_btn);
         mLoopbackPlugReady.setOnClickListener(mBtnClickListener);
         mLoopbackPlugReady.setEnabled(false);
         mTestButton = (Button)findViewById(R.id.audio_frequency_line_test_btn);
         mTestButton.setOnClickListener(mBtnClickListener);
         mResultText = (TextView)findViewById(R.id.audio_frequency_line_results_text);
+        mLoopbackStatusText = (TextView)findViewById(R.id.audio_frequency_line_loopback_status);
         mProgressBar = (ProgressBar)findViewById(R.id.audio_frequency_line_progress_bar);
         showWait(false);
         enableLayout(R.id.audio_frequency_line_layout, false);         //disabled all content
@@ -189,6 +177,74 @@ public class AudioFrequencyLineActivity extends AudioFrequencyActivity implement
                 12000, 20000,   /* frequency start,stop */
                 5.0, -5.0,      /* start top,bottom value */
                 5.0, -30.0      /* stop top,bottom value */);
+
+        boolean supportAnalogHeadset =
+                AudioDeviceUtils.supportsAnalogHeadset(this) == AudioDeviceUtils.SUPPORTSDEVICE_YES;
+        boolean supportsUsbAudio =
+                AudioDeviceUtils.supportsUsbAudio(this) == AudioDeviceUtils.SUPPORTSDEVICE_YES;
+
+        mSupportsWired = supportAnalogHeadset || supportsUsbAudio;
+
+        if (mSupportsWired) {
+            Log.i(TAG, "Device supports wired USB or Analog peripheral.");
+            enableLayout(R.id.audio_frequency_line_layout, true);
+            showSkipDialog(R.string.skip_reason_non_mandatory_test);
+        } else {
+            Log.i(TAG, "Device lacks support for wired USB or Analog peripheral.");
+            getPassButton().setEnabled(true);
+            TextView infoText = (TextView) findViewById(R.id.info_text);
+            if (infoText != null) {
+                infoText.setVisibility(View.GONE);
+            }
+            showSkipDialog(
+                    R.string.skip_reason_lacks_support_template,
+                    "wired USB or Analog peripheral");
+        }
+    }
+
+    @Override
+    protected void updateConnectStatus() {
+        if (!mSupportsWired) {
+            getPassButton().setEnabled(true);
+            mLoopbackPlugReady.setEnabled(false);
+            mTestButton.setEnabled(false);
+            mLoopbackStatusText.setText("");
+            return;
+        }
+
+        mTestButton.setEnabled(false);
+        if (hasAnalogHeadsetConnected()) {
+            mLoopbackPlugReady.setEnabled(true);
+            mLoopbackStatusText.setText(
+                    getString(R.string.audio_frequency_loopback_analog_headset_detected));
+        } else if (hasUsbHeadsetConnected()) {
+            mLoopbackPlugReady.setEnabled(true);
+            mLoopbackStatusText.setText(
+                    getString(R.string.audio_frequency_loopback_usb_headset_detected));
+        } else if (hasInputAndOutputUsbDeviceConnected()) {
+            mLoopbackPlugReady.setEnabled(true);
+            mLoopbackStatusText.setText(
+                    getString(R.string.audio_frequency_loopback_usb_device_detected));
+        } else {
+            mLoopbackPlugReady.setEnabled(false);
+            enableLayout(R.id.audio_frequency_line_layout, false);
+            mLoopbackStatusText.setText("");
+        }
+    }
+
+    private boolean hasAnalogHeadsetConnected() {
+        return mSourceDeviceInfos.containsKey(AudioDeviceInfo.TYPE_WIRED_HEADSET)
+                && mSinkDeviceInfos.containsKey(AudioDeviceInfo.TYPE_WIRED_HEADSET);
+    }
+
+    private boolean hasUsbHeadsetConnected() {
+        return (mSourceDeviceInfos.containsKey(AudioDeviceInfo.TYPE_USB_HEADSET)
+                && mSinkDeviceInfos.containsKey(AudioDeviceInfo.TYPE_USB_HEADSET));
+    }
+
+    private boolean hasInputAndOutputUsbDeviceConnected() {
+        return mSourceDeviceInfos.containsKey(AudioDeviceInfo.TYPE_USB_DEVICE)
+                && mSinkDeviceInfos.containsKey(AudioDeviceInfo.TYPE_USB_DEVICE);
     }
 
     /**
@@ -485,6 +541,7 @@ public class AudioFrequencyLineActivity extends AudioFrequencyActivity implement
 
     @Override // PassFailButtons
     public void recordTestResults() {
+        recordHeadsetPortFound(mSupportsWired);
         recordBandSpecs(KEY_BAND_SPECS, bandSpecsArray);
         getReportLog().submit();
     }

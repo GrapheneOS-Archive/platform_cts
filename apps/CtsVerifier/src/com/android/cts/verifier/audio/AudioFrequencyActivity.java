@@ -24,25 +24,25 @@ import android.media.AudioManager;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
-import android.view.View.OnClickListener;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 
 import com.android.compatibility.common.util.ResultType;
 import com.android.compatibility.common.util.ResultUnit;
-import com.android.cts.verifier.audio.wavelib.DspBufferComplex;
-import com.android.cts.verifier.audio.wavelib.DspWindow;
 import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;
+import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
+import com.android.cts.verifier.audio.wavelib.DspBufferComplex;
+import com.android.cts.verifier.audio.wavelib.DspWindow;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
-import org.json.JSONArray;
-import org.json.JSONObject;
 
 /**
  * Audio Frequency Test base activity
@@ -61,11 +61,8 @@ public class AudioFrequencyActivity extends PassFailButtons.Activity {
     protected Map<Integer, List<AudioDeviceInfo>> mSinkDeviceInfos = new HashMap<>();
 
     public int mMaxLevel = 0;
+    protected boolean mSupportsUsbMic = false;
 
-    //
-    // TODO - These should be refactored into a RefMicActivity class
-    // i.e. AudioFrequencyActivity <- RefMicActivity
-    private OnBtnClickListener mBtnClickListener = new OnBtnClickListener();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -76,6 +73,9 @@ public class AudioFrequencyActivity extends PassFailButtons.Activity {
         mAudioManager = (AudioManager)getSystemService(AUDIO_SERVICE);
         mConnectListener = new ConnectListener();
         scanPeripheralList(mAudioManager.getDevices(AudioManager.GET_DEVICES_ALL));
+
+        mSupportsUsbMic =
+                AudioDeviceUtils.supportsUsbMic(this) == AudioDeviceUtils.SUPPORTSDEVICE_YES;
     }
 
     @Override
@@ -85,47 +85,15 @@ public class AudioFrequencyActivity extends PassFailButtons.Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        updateConnectStatus();
+    }
+
+    @Override
     public void onStop() {
         mAudioManager.unregisterAudioDeviceCallback(mConnectListener);
         super.onStop();
-    }
-
-    //
-    // Common UI Handling
-    protected void connectRefMicUI() {
-        findViewById(R.id.refmic_tests_yes_btn).setOnClickListener(mBtnClickListener);
-        findViewById(R.id.refmic_tests_no_btn).setOnClickListener(mBtnClickListener);
-        findViewById(R.id.refmic_test_info_btn).setOnClickListener(mBtnClickListener);
-
-        enableTestUI(false);
-    }
-
-    private void showRefMicInfoDialog() {
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.ref_mic_dlg_caption)
-                .setMessage(R.string.ref_mic_dlg_text)
-                .setPositiveButton(R.string.audio_general_ok, null)
-                .show();
-    }
-
-    private class OnBtnClickListener implements OnClickListener {
-        @Override
-        public void onClick(View v) {
-            int id = v.getId();
-            if (id == R.id.refmic_tests_yes_btn) {
-                recordRefMicStatus(true);
-                enableTestUI(true);
-                // disable test button so that they will now run the test(s)
-                getPassButton().setEnabled(false);
-            } else if (id == R.id.refmic_tests_no_btn) {
-                recordRefMicStatus(false);
-                enableTestUI(false);
-                // Allow the user to "pass" the test.
-                getPassButton().setEnabled(true);
-            } else if (id == R.id.refmic_test_info_btn) {
-                showRefMicInfoDialog();
-            }
-        }
     }
 
     private static final String KEY_USER_REPORTED_REF_MIC = "user_reported_ref_mic";
@@ -147,7 +115,7 @@ public class AudioFrequencyActivity extends PassFailButtons.Activity {
     private static final double SINE_CREST_FACTOR = Math.sqrt(2.0);
     private static final double WHITE_NOISE_CREST_FACTOR = 4.0;
 
-    private void recordRefMicStatus(boolean has) {
+    protected void recordRefMicStatus(boolean has) {
         getReportLog().addValue(
                 KEY_USER_REPORTED_REF_MIC,
                 has,
@@ -380,6 +348,7 @@ public class AudioFrequencyActivity extends PassFailButtons.Activity {
             // Log.i(TAG, "onAudioDevicesAdded() num:" + addedDevices.length);
 
             scanPeripheralList(mAudioManager.getDevices(AudioManager.GET_DEVICES_ALL));
+            updateConnectStatus();
         }
 
         @Override
@@ -387,8 +356,9 @@ public class AudioFrequencyActivity extends PassFailButtons.Activity {
             // Log.i(TAG, "onAudioDevicesRemoved() num:" + removedDevices.length);
 
             scanPeripheralList(mAudioManager.getDevices(AudioManager.GET_DEVICES_ALL));
+            updateConnectStatus();
         }
     }
 
-//    abstract public void updateConnectStatus();
+    protected void updateConnectStatus() {}
 }

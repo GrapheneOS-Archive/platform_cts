@@ -62,9 +62,7 @@ public class AudioFrequencySpeakerActivity extends AudioFrequencyActivity implem
 
     final OnBtnClickListener mBtnClickListener = new OnBtnClickListener();
 
-    Button mLoopbackPlugReady;          //user signal to have connected USB Microphone
     Button mTestButton;                 //user to start test
-    String mUsbDevicesInfo;             //usb device info for report
     TextView mResultText;
     TextView mUsbStatusText;
     ProgressBar mProgressBar;
@@ -107,11 +105,9 @@ public class AudioFrequencySpeakerActivity extends AudioFrequencyActivity implem
         @Override
         public void onClick(View v) {
             int id = v.getId();
-            if (id == R.id.audio_frequency_speaker_mic_ready_btn) {
-                testUSB();
+            if (id == R.id.audio_frequency_speaker_test_btn) {
                 setMaxLevel();
                 testMaxLevel();
-            } else if (id == R.id.audio_frequency_speaker_test_btn) {
                 startAudioTest();
             }
         }
@@ -122,12 +118,10 @@ public class AudioFrequencySpeakerActivity extends AudioFrequencyActivity implem
         super.onCreate(savedInstanceState);
         setContentView(R.layout.audio_frequency_speaker_activity);
 
-        mLoopbackPlugReady = (Button)findViewById(R.id.audio_frequency_speaker_mic_ready_btn);
-        mLoopbackPlugReady.setOnClickListener(mBtnClickListener);
-        mUsbStatusText = (TextView)findViewById(R.id.audio_frequency_speaker_usb_status);
         mTestButton = (Button)findViewById(R.id.audio_frequency_speaker_test_btn);
         mTestButton.setOnClickListener(mBtnClickListener);
         mResultText = (TextView)findViewById(R.id.audio_frequency_speaker_results_text);
+        mUsbStatusText = (TextView)findViewById(R.id.audio_frequency_speaker_usb_status);
         mProgressBar = (ProgressBar)findViewById(R.id.audio_frequency_speaker_progress_bar);
         showWait(false);
         enableLayout(R.id.audio_frequency_speaker_layout,false);         //disabled all content
@@ -193,15 +187,40 @@ public class AudioFrequencySpeakerActivity extends AudioFrequencyActivity implem
                 5.0, -50.0,      /* start top,bottom value */
                 5.0, -50.0      /* stop top,bottom value */);
 
-        connectRefMicUI();
+        if (mSupportsUsbMic) {
+            Log.i(TAG, "Device supports USB reference microphone.");
+            showSkipDialog(R.string.skip_reason_non_mandatory_test);
+        } else {
+            Log.i(TAG, "Device lacks support for USB reference microphone.");
+            getPassButton().setEnabled(true);
+            showSkipDialog(R.string.skip_reason_lacks_support_template, "USB Microphone");
+        }
+    }
+
+    @Override
+    protected void updateConnectStatus() {
+        if (!mSupportsUsbMic) {
+            enableTestUI(false);
+            mUsbStatusText.setText("");
+            return;
+        }
+
+        boolean hasUsbMic = getUsbMic() != null;
+
+        enableTestUI(hasUsbMic);
+
+        if (hasUsbMic) {
+            mUsbStatusText.setText(getString(R.string.audio_frequency_speaker_mic_ready_text));
+        } else {
+            mUsbStatusText.setText(getString(R.string.audio_frequency_ref_mic_connect));
+        }
     }
 
     //
     // Overrides
     //
     void enableTestUI(boolean enable) {
-        mLoopbackPlugReady.setEnabled(enable);
-        mTestButton.setEnabled(enable);
+        enableLayout(R.id.audio_frequency_speaker_layout, enable);
     }
 
     /**
@@ -516,6 +535,7 @@ public class AudioFrequencySpeakerActivity extends AudioFrequencyActivity implem
 
     @Override // PassFailButtons
     public void recordTestResults() {
+        recordRefMicStatus(mSupportsUsbMic);
         recordBandSpecs(KEY_BAND_SPECS, bandSpecsArray);
         recordBandSpecs(KEY_BASE_BAND_SPECS, baseBandSpecsArray);
         getReportLog().submit();
@@ -704,19 +724,6 @@ public class AudioFrequencySpeakerActivity extends AudioFrequencyActivity implem
         }
     }
 
-    private void testUSB() {
-        boolean isConnected = UsbMicrophoneTester.getIsMicrophoneConnected(mContext);
-        mUsbDevicesInfo = UsbMicrophoneTester.getUSBDeviceListString(mContext);
 
-        if (isConnected) {
-            mUsbStatusText.setText(
-                    getResources().getText(R.string.audio_frequency_speaker_mic_ready_text));
-            enableLayout(R.id.audio_frequency_speaker_layout, true);
-        } else {
-            mUsbStatusText.setText(
-                    getResources().getText(R.string.audio_frequency_speaker_mic_not_ready_text));
-            enableLayout(R.id.audio_frequency_speaker_layout, false);
-        }
-    }
 
 }

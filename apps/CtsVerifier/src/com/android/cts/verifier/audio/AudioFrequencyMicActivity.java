@@ -92,6 +92,7 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
     Button mButtonPlayUsbNoise;
 
     TextView mGlobalResultText;
+    TextView mUsbStatusText;
 
     private boolean mIsRecording = false;
     private final Object mRecordingLock = new Object();
@@ -155,6 +156,7 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
         showWait(mProgressUsbNoise, false);
 
         mGlobalResultText = (TextView) findViewById(R.id.frequency_mic_test_global_result);
+        mUsbStatusText = (TextView) findViewById(R.id.audio_frequency_mic_usb_status);
 
         mSPlayer = new SoundPlayerObject();
         mSPlayer.setSoundWithResId(mContext, R.raw.stereo_mono_white_noise_48);
@@ -217,7 +219,33 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
                 30.0, -50.0,      /* start top,bottom value */
                 30.0, -50.0      /* stop top,bottom value */);
 
-        connectRefMicUI();
+        if (mSupportsUsbMic) {
+            Log.i(TAG, "Device supports USB reference microphone.");
+            showSkipDialog(R.string.skip_reason_non_mandatory_test);
+        } else {
+            Log.i(TAG, "Device lacks support for USB reference microphone.");
+            getPassButton().setEnabled(true);
+            showSkipDialog(R.string.skip_reason_lacks_support_template, "USB Microphone");
+        }
+    }
+
+    @Override
+    protected void updateConnectStatus() {
+        if (!mSupportsUsbMic) {
+            enableTestUI(false);
+            mUsbStatusText.setText("");
+            return;
+        }
+
+        boolean hasUsbMic = getUsbMic() != null;
+
+        enableTestUI(hasUsbMic);
+
+        if (hasUsbMic) {
+            mUsbStatusText.setText(getString(R.string.audio_frequency_ref_mic_detected));
+        } else {
+            mUsbStatusText.setText(getString(R.string.audio_frequency_ref_mic_connect));
+        }
     }
 
     //
@@ -731,6 +759,7 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
 
     @Override // PassFailButtons
     public void recordTestResults() {
+        recordRefMicStatus(mSupportsUsbMic);
         recordBandSpecs(KEY_BAND_SPECS, bandSpecsArray);
         recordBandSpecs(KEY_BASE_BAND_SPECS, baseBandSpecsArray);
         getReportLog().submit();

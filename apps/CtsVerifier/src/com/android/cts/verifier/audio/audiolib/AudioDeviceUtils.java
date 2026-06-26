@@ -266,6 +266,28 @@ public class AudioDeviceUtils {
     }
 
     /**
+     * Determine device support for a USB audio input device (USB Microphone).
+     *
+     * @param context The application context.
+     * @return the SUPPORTSDEVICE_ constant indicating support.
+     */
+    public static int supportsUsbMic(Context context) {
+        if (LOG) {
+            Log.d(TAG, "supportsUsbMic()");
+        }
+        AudioManager audioManager = context.getSystemService(AudioManager.class);
+        java.util.Set<Integer> deviceTypeIds =
+                audioManager.getSupportedDeviceTypes(AudioManager.GET_DEVICES_INPUTS);
+        if (LOG) {
+            for (Integer type : deviceTypeIds) {
+                Log.d(TAG, "  " + getDeviceTypeName(type));
+            }
+        }
+        return deviceTypeIds.contains(AudioDeviceInfo.TYPE_USB_DEVICE)
+                ? SUPPORTSDEVICE_YES : SUPPORTSDEVICE_NO;
+    }
+
+    /**
      * Supported USB Device information
      * A USB device that is known to work with the test suite, and any latency offset.
      */
