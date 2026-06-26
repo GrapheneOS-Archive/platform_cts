@@ -34,6 +34,7 @@ import static org.junit.Assume.assumeFalse;
 
 import android.app.contentsafety.CheckContentCallback;
 import android.app.contentsafety.ClassifiableContent;
+import android.app.contentsafety.ContentClassificationCallback;
 import android.app.contentsafety.ContentClassificationResult;
 import android.app.contentsafety.ContentSafetyManager;
 import android.app.contentsafety.FeatureException;
@@ -678,6 +679,31 @@ public class ContentSafetyManagerTest {
                         latch.countDown();
                     }
                 });
+
+        latch.await(1, TimeUnit.SECONDS);
+
+        assertThat(classificationResult.get()).isNotNull();
+        assertThat(classificationResult.get().getType())
+                .isEqualTo(ContentClassificationResult.TYPE_UNCLASSIFIED);
+    }
+
+    @Test
+    @RequireFlagsEnabled(FLAG_CONTENT_RESTRICTION_API)
+    public void testRequestContentClassification_withCallback() throws InterruptedException {
+        LocusId locusId = new LocusId("test_locus_cb");
+        ClassifiableContent content =
+                new ClassifiableContent.Builder(locusId, "text/plain").build();
+
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<ContentClassificationResult> classificationResult = new AtomicReference<>();
+
+        ContentClassificationCallback callback =
+                result -> {
+                    classificationResult.set(result);
+                    latch.countDown();
+                };
+
+        mContentSafetyManager.requestContentClassification(content, EXECUTOR, callback);
 
         latch.await(1, TimeUnit.SECONDS);
 
