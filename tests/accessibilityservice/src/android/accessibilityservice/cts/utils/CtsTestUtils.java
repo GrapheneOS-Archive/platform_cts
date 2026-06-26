@@ -18,6 +18,8 @@ package android.accessibilityservice.cts.utils;
 
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.content.res.Resources;
+import android.provider.Settings;
 
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -69,5 +71,31 @@ public class CtsTestUtils {
         return pm != null
                 && (pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
                         || pm.hasSystemFeature(PackageManager.FEATURE_FAKETOUCH));
+    }
+
+    /** Returns {@code true} if the default display supports freeform windowing. */
+    public static boolean supportsFreeformOnDefaultDisplay(Context context) {
+        if (!context.getPackageManager()
+                .hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)) {
+            return false;
+        }
+
+        // Check if the developer option "Enable freeform windows" is turned on.
+        boolean devOptionEnabled =
+                Settings.Global.getInt(context.getContentResolver(), "enable_freeform_support", 0)
+                        != 0;
+        if (devOptionEnabled) {
+            return true;
+        }
+
+        // Check if the device configuration allows freeform on the internal display.
+        Resources res = context.getResources();
+        int resId = res.getIdentifier("config_canInternalDisplayHostDesktops", "bool", "android");
+        boolean canInternalDisplayHostDesktops = resId != 0 && res.getBoolean(resId);
+
+        int resIdSupport = res.getIdentifier("config_isDesktopModeSupported", "bool", "android");
+        boolean isDesktopModeSupported = resIdSupport != 0 && res.getBoolean(resIdSupport);
+
+        return canInternalDisplayHostDesktops && isDesktopModeSupported;
     }
 }
