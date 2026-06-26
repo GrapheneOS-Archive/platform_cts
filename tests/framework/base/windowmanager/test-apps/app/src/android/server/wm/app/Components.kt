@@ -69,8 +69,10 @@ object Components : ComponentsProvider() {
     @JvmField val LAUNCH_INTO_PIP_HOST_ACTIVITY = component("LaunchIntoPipHostActivity")
     @JvmField val LAUNCH_INTO_PIP_CONTAINER_ACTIVITY = component("LaunchIntoPipContainerActivity")
     @JvmField val PORTRAIT_ORIENTATION_ACTIVITY = component("PortraitOrientationActivity")
-    @JvmField val RECREATE_ON_KEYBOARD_CHANGE_ACTIVITY = component("RecreateOnKeyboardChangeActivity")
-    @JvmField val RECREATE_ON_NAVIGATION_CHANGE_ACTIVITY = component("RecreateOnNavigationChangeActivity")
+    @JvmField val RECREATE_ON_KEYBOARD_CHANGE_ACTIVITY =
+        component("RecreateOnKeyboardChangeActivity")
+    @JvmField val RECREATE_ON_NAVIGATION_CHANGE_ACTIVITY =
+        component("RecreateOnNavigationChangeActivity")
     @JvmField val RECURSIVE_ACTIVITY = component("RecursiveActivity")
     @JvmField val REPORT_FULLY_DRAWN_ACTIVITY = component("ReportFullyDrawnActivity")
     @JvmField val RESIZEABLE_ACTIVITY = component("ResizeableActivity")
@@ -525,6 +527,9 @@ object Components : ComponentsProvider() {
 
         // Number of custom actions should be set onto PictureInPictureParams
         const val EXTRA_NUMBER_OF_CUSTOM_ACTIONS = "number_of_custom_actions"
+
+        // Number of overlay actions should be set onto PictureInPictureParams
+        const val EXTRA_NUMBER_OF_OVERLAY_ACTIONS = "number_of_overlay_actions"
 
         // Whether a custom close action should be set in the PictureInPictureParams.
         const val EXTRA_CLOSE_ACTION = "set_pip_close_action"

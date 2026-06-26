@@ -16,6 +16,7 @@
 
 package android.server.wm.pip;
 
+import static android.app.Flags.FLAG_ENABLE_PIP_OVERLAY_ACTIONS;
 import static android.app.Flags.FLAG_ENABLE_PIP_UI_STATE_CALLBACK_ON_ENTERING;
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_HOME;
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_STANDARD;
@@ -73,6 +74,7 @@ import static android.server.wm.app.Components.PipActivity.EXTRA_FINISH_SELF_ON_
 import static android.server.wm.app.Components.PipActivity.EXTRA_FINISH_TRAMPOLINE_ON_RESUME;
 import static android.server.wm.app.Components.PipActivity.EXTRA_IS_SEAMLESS_RESIZE_ENABLED;
 import static android.server.wm.app.Components.PipActivity.EXTRA_NUMBER_OF_CUSTOM_ACTIONS;
+import static android.server.wm.app.Components.PipActivity.EXTRA_NUMBER_OF_OVERLAY_ACTIONS;
 import static android.server.wm.app.Components.PipActivity.EXTRA_ON_PAUSE_DELAY;
 import static android.server.wm.app.Components.PipActivity.EXTRA_PIP_ON_PAUSE_CALLBACK;
 import static android.server.wm.app.Components.PipActivity.EXTRA_PIP_ORIENTATION;
@@ -1822,6 +1824,32 @@ public class PinnedStackTests extends ActivityManagerTestBase {
     }
 
     @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_PIP_OVERLAY_ACTIONS)
+    public void testOverlayActions() {
+        // Launch the PIP activity with 2 overlay actions
+        launchActivity(PIP_ACTIVITY, extraString(EXTRA_NUMBER_OF_OVERLAY_ACTIONS, "2"));
+        enterPipAndAssertPinnedTaskExists(PIP_ACTIVITY);
+
+        assertNumberOfOverlayActions(PIP_ACTIVITY, 2);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_PIP_OVERLAY_ACTIONS)
+    public void testMaxNumberOfOverlayActions() {
+        final int maxNumberOverlayActions =
+                ActivityTaskManager.getMaxNumPictureInPictureOverlayActions(mContext);
+        // Launch the PIP activity with maxNumberOverlayActions + 1 overlay actions
+        launchActivity(
+                PIP_ACTIVITY,
+                extraString(
+                        EXTRA_NUMBER_OF_OVERLAY_ACTIONS,
+                        String.valueOf(maxNumberOverlayActions + 1)));
+        enterPipAndAssertPinnedTaskExists(PIP_ACTIVITY);
+
+        assertNumberOfOverlayActions(PIP_ACTIVITY, maxNumberOverlayActions);
+    }
+
+    @Test
     public void testCloseActionIsSet() {
         launchActivity(PIP_ACTIVITY, extraBool(EXTRA_CLOSE_ACTION, true));
         enterPipAndAssertPinnedTaskExists(PIP_ACTIVITY);
@@ -1973,6 +2001,22 @@ public class PinnedStackTests extends ActivityManagerTestBase {
                     assertNotNull(params);
                     assertNotNull(params.getActions());
                     assertEquals(params.getActions().size(), numberOfActions);
+                });
+    }
+
+    private void assertNumberOfOverlayActions(ComponentName componentName, int numberOfActions) {
+        runWithShellPermission(
+                () -> {
+                    final Task task = mWmState.getTaskByActivity(componentName);
+                    final TaskInfo info = mTaskOrganizer.getTaskInfo(task.getTaskId());
+                    final PictureInPictureParams params = info.getPictureInPictureParams();
+
+                    assertNotNull(params);
+                    assertNotNull(params.getOverlayActions());
+                    assertEquals(numberOfActions, params.getOverlayActions().size());
+                    if (numberOfActions > 0) {
+                        assertNotNull(params.getPrimaryOverlayAction());
+                    }
                 });
     }
 

@@ -20,154 +20,85 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.view.View;
-import android.view.View.OnClickListener;
-import android.widget.Button;
 import android.widget.TextView;
 
-import com.android.compatibility.common.util.ResultType;
-import com.android.compatibility.common.util.ResultUnit;
-import com.android.cts.verifier.CtsVerifierReportLog;
-import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;
+import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
+import com.android.cts.verifier.audio.base.AudioTestBaseActivity;
 
-abstract class AudioWiredDeviceBaseActivity extends PassFailButtons.Activity {
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
+
+abstract class AudioWiredDeviceBaseActivity extends AudioTestBaseActivity {
     private static final String TAG = AudioWiredDeviceBaseActivity.class.getSimpleName();
 
-    private OnBtnClickListener mBtnClickListener = new OnBtnClickListener();
-
-    private Button mSupportsBtn;
-    private Button mDoesntSupportBtn;
-
-    Button mStartBtn;
-    Button mStopBtn;
-
-    protected boolean mSupportsWiredPeripheral = true;
+    protected boolean mSupportsWiredPeripheral = false;
     protected String mConnectedPeripheralName;
+    protected boolean mPlugIntentReceived = false;
 
-    protected void enableTestButtons(boolean enabled) {
-        mStartBtn.setEnabled(enabled);
-        mStopBtn.setEnabled(!enabled);
-    }
+    protected void enableTestButtons(boolean enabled) {}
 
-    protected abstract void calculatePass();
+    protected abstract boolean calculatePass();
 
     private BroadcastReceiver mPluginReceiver = new PluginBroadcastReceiver();
-
-    // ReportLog schema
-    private static final String KEY_WIRED_PORT_SUPPORTED = "wired_port_supported";
-    protected static final String KEY_SUPPORTS_PERIPHERALS = "supports_wired_peripherals";
-    protected static final String KEY_CONNECTED_PERIPHERAL = "connected_peripheral";
-
-    AudioWiredDeviceBaseActivity() {
-    }
 
     @Override
     public void onResume() {
         super.onResume();
         IntentFilter filter = new IntentFilter(Intent.ACTION_HEADSET_PLUG);
-        this.registerReceiver(mPluginReceiver, filter);
+        registerReceiver(mPluginReceiver, filter);
     }
 
     @Override
     public void onPause() {
-        // maybe this stuff in onStop()?
-        this.unregisterReceiver(mPluginReceiver);
+        unregisterReceiver(mPluginReceiver);
         super.onPause();
-    }
-
-    @Override
-    public void onStop() {
-        stopAudio();
-        super.onStop();
     }
 
     //
     // UI Helpers
     //
-    void hideHasWiredUI() {
-        TextView tv = (TextView) findViewById(R.id.audio_wired_port_exists);
-        tv.setText(getResources().getString(
-                R.string.audio_disconnect_port_detected));
-        mSupportsBtn.setVisibility(View.GONE);
-        mDoesntSupportBtn.setVisibility(View.GONE);
-    }
-
     protected void setup() {
-        // The "Honor" system buttons
-        (mSupportsBtn =
-                (Button) findViewById(R.id.audio_wired_yes)).setOnClickListener(mBtnClickListener);
-        (mDoesntSupportBtn =
-                (Button) findViewById(R.id.audio_wired_no)).setOnClickListener(mBtnClickListener);
-    }
+        mSupportsWiredPeripheral =
+                AudioDeviceUtils.supportsAnalogHeadset(this) == AudioDeviceUtils.SUPPORTSDEVICE_YES
+                        || AudioDeviceUtils.supportsUsbAudio(this)
+                                == AudioDeviceUtils.SUPPORTSDEVICE_YES;
 
-    void startAudio() {
-        // NOP by default
-    }
-
-    void stopAudio() {
-        // NOP by default
-    }
-
-    private class OnBtnClickListener implements OnClickListener {
-        @Override
-        public void onClick(View v) {
-            int id = v.getId();
-            if (id == R.id.audio_wired_no) {
-                mSupportsWiredPeripheral = false;
-                mSupportsBtn.setEnabled(false);
-                enableTestButtons(mSupportsWiredPeripheral);
-                calculatePass();
-            } else if (id == R.id.audio_wired_yes) {
-                mSupportsWiredPeripheral = true;
-                mDoesntSupportBtn.setEnabled(false);
-                enableTestButtons(mSupportsWiredPeripheral);
-                calculatePass();
+        TextView tv = (TextView) findViewById(R.id.audio_wired_port_support_status);
+        if (!mSupportsWiredPeripheral) {
+            showSkipDialog(R.string.skip_reason_lacks_support_template, "Wired Peripheral");
+            if (tv != null) {
+                tv.setText(getResources().getString(R.string.audio_wired_support_not_detected));
+            }
+        } else {
+            if (tv != null) {
+                tv.setText(getResources().getString(R.string.audio_wired_support_detected));
             }
         }
+        enableTestButtons(mSupportsWiredPeripheral);
     }
 
-    /**
-     * Receive a broadcast Intent when a headset is plugged in or unplugged.
-     */
     public class PluginBroadcastReceiver extends BroadcastReceiver {
         @Override
         public void onReceive(Context context, Intent intent) {
-            mSupportsWiredPeripheral = true;
-            hideHasWiredUI();
-            enableTestButtons(mSupportsWiredPeripheral);
+            mPlugIntentReceived = true;
+            updateTestState();
         }
     }
 
-    //
-    // PassFailButtons Overrides
-    //
-    @Override
-    public boolean requiresReportLog() {
-        return true;
-    }
+    protected void updateTestState() {
+        if (!mSupportsWiredPeripheral) {
+            markAsSkipped(SkipReason.WIRED_PERIPHERAL_UNSUPPORTED);
+            return;
+        }
 
-    @Override
-    public String getReportFileName() {
-        return PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME;
-    }
-
-    @Override
-    public void recordTestResults() {
-        super.recordTestResults();
-
-        // Subclasses should submit after adding their data
-        CtsVerifierReportLog reportLog = getReportLog();
-        reportLog.addValue(
-                KEY_WIRED_PORT_SUPPORTED,
-                mSupportsWiredPeripheral,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-
-        reportLog.addValue(
-                KEY_CONNECTED_PERIPHERAL,
-                mConnectedPeripheralName,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
+        if (hasRun()) {
+            if (calculatePass()) {
+                markAsPassed(null);
+            } else {
+                markAsFailed(null);
+            }
+        } else {
+            resetTestStatus();
+        }
     }
 }

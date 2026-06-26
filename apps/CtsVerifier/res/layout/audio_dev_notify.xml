@@ -25,7 +25,14 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <include layout="@layout/audio_wired_query_layout" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scrollbars="vertical"
+            android:gravity="bottom"
+            android:id="@+id/audio_wired_port_support_status"
+            android:textSize="20sp"
+            android:text="" />
 
         <TextView
             android:id="@+id/info_text"

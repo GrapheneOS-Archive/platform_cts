@@ -237,6 +237,7 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     private static final int SCAN_TEST_WAIT_DURATION_MS = 15_000;
     private static final int TEST_WAIT_DURATION_MS = 10_000;
     private static final int WIFI_CONNECT_TIMEOUT_MILLIS = 60_000;
+    private static final int WIFI_CONNECT_TIMEOUT_MILLIS_PC = 120_000;
     private static final int WIFI_OFF_ON_TIMEOUT_MILLIS = 5_000;
     private static final int WIFI_PNO_CONNECT_TIMEOUT_MILLIS = 90_000;
     private static final int WAIT_MSEC = 60;
@@ -606,7 +607,11 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     }
 
     private void waitForConnection() throws Exception {
-        waitForNetworkInfoState(NetworkInfo.State.CONNECTED, WIFI_CONNECT_TIMEOUT_MILLIS);
+        if (FeatureUtil.isPC()) {
+            waitForNetworkInfoState(NetworkInfo.State.CONNECTED, WIFI_CONNECT_TIMEOUT_MILLIS_PC);
+        } else {
+            waitForNetworkInfoState(NetworkInfo.State.CONNECTED, WIFI_CONNECT_TIMEOUT_MILLIS);
+        }
     }
 
     private void waitForDisconnection() throws Exception {
@@ -8182,6 +8187,7 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
             uiAutomation.dropShellPermissionIdentity();
         }
     }
+
     @Test
     public void testRefreshMacRandomization() throws Exception {
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();

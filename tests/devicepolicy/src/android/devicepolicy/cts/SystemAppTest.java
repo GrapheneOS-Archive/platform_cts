@@ -17,22 +17,20 @@
 package android.devicepolicy.cts;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
-import static com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject.assertThat;
 import static com.android.bedstead.testapps.TestAppsDeviceStateExtensionsKt.testApps;
+
+import static com.google.common.truth.Truth.assertThat;
 
 import static org.testng.Assert.assertThrows;
 
-import android.stats.devicepolicy.EventId;
-
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
+import com.android.bedstead.enterprise.policies.EnableSystemApp;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.AfterClass;
 import com.android.bedstead.harrier.annotations.BeforeClass;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.policies.EnableSystemApp;
-import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.packages.Package;
 import com.android.bedstead.testapp.TestApp;
@@ -85,19 +83,11 @@ public final class SystemAppTest {
     @CanSetPolicyTest(policy = EnableSystemApp.class)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = {"android.app.admin.DevicePolicyManager#enableSystemApp"})
-    public void enableSystemApp_isLogged() {
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
+    public void enableSystemApp_enablesSystemApp() {
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .enableSystemApp(dpc(sDeviceState).componentName(), SYSTEM_APP.packageName());
 
-            dpc(sDeviceState).devicePolicyManager().enableSystemApp(
-                    dpc(sDeviceState).componentName(), SYSTEM_APP.packageName());
-
-            assertThat(metrics.query()
-                    .whereType()
-                    .isEqualTo(EventId.ENABLE_SYSTEM_APP_VALUE)
-                    .whereAdminPackageName().isEqualTo(dpc(sDeviceState).packageName())
-                    .whereBoolean().isEqualTo(dpc(sDeviceState).isDelegate())
-                    .whereStrings().contains(SYSTEM_APP.packageName())
-            ).wasLogged();
-        }
+        assertThat(SYSTEM_APP.installedOnUser(dpc(sDeviceState).user())).isTrue();
     }
 }

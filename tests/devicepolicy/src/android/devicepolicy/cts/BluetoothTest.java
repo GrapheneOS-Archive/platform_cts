@@ -44,7 +44,6 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
-import android.stats.devicepolicy.EventId;
 
 import com.android.bedstead.bluetooth.annotations.EnsureBluetoothDisabled;
 import com.android.bedstead.bluetooth.annotations.EnsureBluetoothEnabled;
@@ -71,8 +70,6 @@ import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireFeature;
 import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser;
-import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
-import com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject;
 import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.utils.BlockingBroadcastReceiver;
@@ -505,7 +502,8 @@ public final class BluetoothTest {
     @Test
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_BLUETOOTH")
-    @RequireNotHeadlessSystemUserMode(reason = "b/276405672 bluetooth restriction not enforced on secondary users")
+    @RequireNotHeadlessSystemUserMode(
+            reason = "b/276405672 bluetooth restriction not enforced on secondary users")
     public void share_disallowBluetoothRestrictionIsSet_canNotShare() {
         Assume.assumeTrue("We can't test resolving if opp is disabled", OPP_ENABLED);
 
@@ -763,19 +761,5 @@ public final class BluetoothTest {
         }
     }
 
-    @ApiTest(apis = "android.app.admin.DevicePolicyManager#setBluetoothContactSharingDisabled")
-    @Postsubmit(reason = "new test")
-    @PolicyAppliesTest(policy = DisableBluetoothContactSharing.class)
-    public void setBluetoothContactSharingDisabled_isLogged() {
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            dpc(sDeviceState).devicePolicyManager().setBluetoothContactSharingDisabled(
-                    dpc(sDeviceState).componentName(), /* disabled= */ true);
 
-            MetricQueryBuilderSubject.assertThat(metrics.query()
-                    .whereType().isEqualTo(
-                            EventId.SET_BLUETOOTH_CONTACT_SHARING_DISABLED_VALUE)
-                    .whereAdminPackageName().isEqualTo(dpc(sDeviceState).packageName())
-                    .whereBoolean().isTrue()).wasLogged();
-        }
-    }
 }

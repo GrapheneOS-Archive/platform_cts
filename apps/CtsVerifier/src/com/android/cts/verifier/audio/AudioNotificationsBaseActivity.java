@@ -25,17 +25,16 @@ import android.media.AudioManager;
 import android.os.Bundle;
 import android.widget.TextView;
 
-import com.android.compatibility.common.util.ResultType;
-import com.android.compatibility.common.util.ResultUnit;
-import com.android.cts.verifier.CtsVerifierReportLog;
-import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
 import com.android.cts.verifier.audio.audiolib.DisplayUtils;
+import com.android.cts.verifier.audio.base.AudioTestBaseActivity;
+
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
 
 import org.hyphonate.megaaudio.common.StreamBase;
 
-public abstract class AudioNotificationsBaseActivity extends PassFailButtons.Activity {
+public abstract class AudioNotificationsBaseActivity extends AudioTestBaseActivity {
     Context mContext;
 
     AudioManager mAudioManager;
@@ -58,16 +57,12 @@ public abstract class AudioNotificationsBaseActivity extends PassFailButtons.Act
 
     private BroadcastReceiver mPluginReceiver = new PluginBroadcastReceiver();
 
+    protected boolean mPlugEventReceived = false;
     boolean mRoutingNotificationReceived;
 
     // Widgets
     TextView mDevSupportStateText;
     TextView mResultsText;
-
-    // ReportLog schema
-    private static final String KEY_WIRED_PORT_SUPPORTED = "wired_port_supported";
-    protected static final String KEY_ROUTING_RECEIVED = "routing_notification_received";
-    protected static final String KEY_CONNECTED_PERIPHERAL = "routing_connected_peripheral";
 
     protected AudioNotificationsBaseActivity(int role) {
         mRole = role;
@@ -100,19 +95,10 @@ public abstract class AudioNotificationsBaseActivity extends PassFailButtons.Act
 
         mResultsText = ((TextView) findViewById(R.id.audio_routingnotification_testresult));
 
-        // "Honor System" buttons
         setPassFailButtonClickListeners();
-        getPassButton().setEnabled(false);
-
-        // handle the (weird) case of a device with NO wired peripheral support
-        if (mAnalogHeadsetSupport != AudioDeviceUtils.SUPPORTSDEVICE_YES
-                && mUsbHeadsetSupport != AudioDeviceUtils.SUPPORTSDEVICE_YES
-                && mUsbInterfaceSupport != AudioDeviceUtils.SUPPORTSDEVICE_YES) {
-            mRoutingNotificationReceived = true;
-            calculatePass();
-        }
 
         DisplayUtils.setKeepScreenOn(this, true);
+        updateTestState();
     }
 
     @Override
@@ -206,14 +192,8 @@ public abstract class AudioNotificationsBaseActivity extends PassFailButtons.Act
         }
     }
 
-    void calculatePass() {
-        getPassButton().setEnabled(isReportLogOkToPass() && mRoutingNotificationReceived);
-
-        if (!isReportLogOkToPass()) {
-            mResultsText.setText(getResources().getString(R.string.audio_general_reportlogtest));
-        } else if (mRoutingNotificationReceived) {
-            mResultsText.setText(getString(R.string.audio_routingnotification_passmessage));
-        }
+    boolean calculatePass() {
+        return mRoutingNotificationReceived;
     }
 
     protected void showStartupError(String deviceName,
@@ -230,42 +210,27 @@ public abstract class AudioNotificationsBaseActivity extends PassFailButtons.Act
         }
     }
 
-    //
-    // PassFailButtons Overrides
-    //
     @Override
-    public boolean requiresReportLog() {
-        return true;
+    public boolean hasRun() {
+        return mRoutingNotificationReceived || mPlugEventReceived;
     }
 
-    @Override
-    public String getReportFileName() {
-        return PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME;
-    }
+    protected void updateTestState() {
+        if (!mSupportsWiredPeripheral) {
+            markAsSkipped(SkipReason.WIRED_PERIPHERAL_UNSUPPORTED);
+            return;
+        }
 
-    @Override
-    public void recordTestResults() {
-        super.recordTestResults();
-
-        // Subclasses should submit after adding their data
-        CtsVerifierReportLog reportLog = getReportLog();
-        reportLog.addValue(
-                KEY_WIRED_PORT_SUPPORTED,
-                mSupportsWiredPeripheral,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-
-        reportLog.addValue(
-                KEY_CONNECTED_PERIPHERAL,
-                mConnectedPeripheralName,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-
-        reportLog.addValue(
-                KEY_ROUTING_RECEIVED,
-                mRoutingNotificationReceived,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
+        if (hasRun()) {
+            if (calculatePass()) {
+                markAsPassed(null);
+                mResultsText.setText(getString(R.string.audio_routingnotification_passmessage));
+            } else {
+                markAsFailed(null);
+            }
+        } else {
+            resetTestStatus();
+        }
     }
 
     /**
@@ -274,8 +239,10 @@ public abstract class AudioNotificationsBaseActivity extends PassFailButtons.Act
     public class PluginBroadcastReceiver extends BroadcastReceiver {
         @Override
         public void onReceive(Context context, Intent intent) {
+            mPlugEventReceived = true;
             scanConnectedDevices();
             mDevSupportStateText.setText(buildDeviceSupportString());
+            updateTestState();
         }
     }
 

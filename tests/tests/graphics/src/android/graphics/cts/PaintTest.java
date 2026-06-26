@@ -2417,7 +2417,6 @@ public class PaintTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_FIX_PAINT_RESET_INCONSISTENCY)
     public void testPaintReset_Typeface() {
         Context context = InstrumentationRegistry.getTargetContext();
         final Paint p = new Paint();
@@ -2434,7 +2433,6 @@ public class PaintTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_FIX_PAINT_RESET_INCONSISTENCY)
     public void testPaintReset_setFontVariationSettings() {
         Context context = InstrumentationRegistry.getTargetContext();
         final Paint p = new Paint();
@@ -2452,7 +2450,6 @@ public class PaintTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_FIX_PAINT_RESET_INCONSISTENCY)
     public void testPaintReset_setFontVariationOverride() {
         Context context = InstrumentationRegistry.getTargetContext();
         final Paint p = new Paint();

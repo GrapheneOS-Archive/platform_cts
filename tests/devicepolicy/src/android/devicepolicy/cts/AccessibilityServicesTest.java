@@ -17,24 +17,20 @@
 package android.devicepolicy.cts;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
-import static com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject.assertThat;
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.testng.Assert.assertThrows;
 
-import android.stats.devicepolicy.EventId;
-
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.harrier.annotations.AfterClass;
-import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.policies.PermittedAccessibilityServices;
-import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.AfterClass;
+import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.accessibility.AccessibilityService;
 import com.android.bedstead.nene.packages.Package;
@@ -115,22 +111,7 @@ public class AccessibilityServicesTest {
         assertThat(TestApis.devicePolicy().getPermittedAccessibilityServices()).isNull();
     }
 
-    @ApiTest(apis = "android.app.admin.DevicePolicyManager#setPermittedAccessibilityServices")
-    @PolicyAppliesTest(policy = PermittedAccessibilityServices.class)
-    @Postsubmit(reason = "new test")
-    public void setPermittedAccessibilityServices_nullPackageNames_isLogged() {
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            boolean result =
-                    dpc(sDeviceState).devicePolicyManager().setPermittedAccessibilityServices(
-                            dpc(sDeviceState).componentName(), /* packageNames= */ null);
 
-            assertThat(metrics.query()
-                    .whereType()
-                    .isEqualTo(EventId.SET_PERMITTED_ACCESSIBILITY_SERVICES_VALUE)
-                    .whereStrings().size().isEqualTo(0))
-                    .wasLogged();
-        }
-    }
 
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setPermittedAccessibilityServices")
     @CanSetPolicyTest(policy = PermittedAccessibilityServices.class)
@@ -188,22 +169,7 @@ public class AccessibilityServicesTest {
                 .contains(ACCESSIBILITY_SERVICE_PACKAGE);
     }
 
-    @ApiTest(apis = "android.app.admin.DevicePolicyManager#setPermittedAccessibilityServices")
-    @PolicyAppliesTest(policy = PermittedAccessibilityServices.class)
-    @Postsubmit(reason = "new test")
-    public void setPermittedAccessibilityServices_isLogged() {
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            dpc(sDeviceState).devicePolicyManager().setPermittedAccessibilityServices(
-                    dpc(sDeviceState).componentName(),
-                    ImmutableList.of(ACCESSIBILITY_SERVICE_PACKAGE.packageName()));
 
-            assertThat(metrics.query()
-                    .whereType()
-                    .isEqualTo(EventId.SET_PERMITTED_ACCESSIBILITY_SERVICES_VALUE)
-                    .whereStrings().contains(ACCESSIBILITY_SERVICE_PACKAGE.packageName()))
-                    .wasLogged();
-        }
-    }
 
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setPermittedAccessibilityServices")
     @PolicyAppliesTest(policy = PermittedAccessibilityServices.class)

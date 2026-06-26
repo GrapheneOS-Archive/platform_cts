@@ -20,10 +20,10 @@ import com.android.compatibility.common.tradefed.build.CompatibilityBuildHelper;
 
 import java.io.BufferedReader;
 import java.io.StringReader;
+import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.text.SimpleDateFormat;
 
 /**
  * Test to check the format of the dumps of the processstats test.
@@ -83,7 +83,9 @@ public class StoragedDumpsysTest extends BaseDumpsysTest {
                 "SimpleIOService:I", "*:S");
         String serviceCgroup = getCgroupFromLog(log);
         if (serviceCgroup != null && serviceCgroup.equals("/top")) {
-            System.out.println("WARNING: Service was not in the correct cgroup; ActivityManager may be unresponsive.");
+            System.out.println(
+                    "WARNING: Service was not in the correct cgroup; ActivityManager may be"
+                            + " unresponsive.");
         }
 
         runDeviceTests(DEVICE_SIDE_TEST_PACKAGE,
@@ -134,20 +136,28 @@ public class StoragedDumpsysTest extends BaseDumpsysTest {
                      *  [7] read background charger_on
                      *  [8] write background charger_on
                      */
-                    if ((Integer.parseInt(parts[6]) >= 8192 && Integer.parseInt(parts[8]) == 0) ||
-                        (Integer.parseInt(parts[2]) >= 8192 && Integer.parseInt(parts[4]) == 0)) {
+                    int fgWriteOff = Integer.parseInt(parts[2]);
+                    int bgWriteOff = Integer.parseInt(parts[4]);
+                    int fgWriteOn = Integer.parseInt(parts[6]);
+                    int bgWriteOn = Integer.parseInt(parts[8]);
+
+                    int totalFgWrite = fgWriteOff + fgWriteOn;
+                    int totalBgWrite = bgWriteOff + bgWriteOn;
+
+                    if ((fgWriteOn >= 8192 && bgWriteOn == 0)
+                            || (fgWriteOff >= 8192 && bgWriteOff == 0)) {
                         System.out.print("WARNING: Background I/O was attributed to the "
                                 + "foreground. This could indicate a broken or malfunctioning "
                                 + "ActivityManager or UsageStatsService.\n");
-                    } else if ((Integer.parseInt(parts[2]) >= 4096 && Integer.parseInt(parts[4]) >= 4096) ||
-                                    Integer.parseInt(parts[4]) >= 8192) {
+                    } else if ((fgWriteOff >= 4096 && bgWriteOff >= 4096) || bgWriteOff >= 8192) {
                         System.out.print("WARNING: charger on I/O was attributed to "
                                 + "charger off. This could indicate a broken or malfunctioning "
                                 + "ADB USB connection, or device that refuses to charge at the "
                                 + "typical 500mA because it is less than 0.05C.\n");
                     } else {
-                        assertTrue((Integer.parseInt(parts[6]) >= 4096 && Integer.parseInt(parts[8]) >= 4096) ||
-                                    Integer.parseInt(parts[8]) >= 8192);
+                        assertTrue(
+                                (totalFgWrite >= 4096 && totalBgWrite >= 4096)
+                                        || totalBgWrite >= 8192);
                     }
                     hasTestIO = true;
                 }

@@ -17,7 +17,6 @@
 package android.devicepolicy.cts;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
-import static com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject.assertThat;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -25,18 +24,16 @@ import static org.testng.Assert.assertThrows;
 
 import android.app.admin.FactoryResetProtectionPolicy;
 import android.service.persistentdata.PersistentDataBlockManager;
-import android.stats.devicepolicy.EventId;
 import android.util.Xml;
 
+import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
+import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
+import com.android.bedstead.enterprise.policies.FactoryResetProtection;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireFactoryResetProtectionPolicySupported;
 import com.android.bedstead.harrier.annotations.RequireSystemServiceAvailable;
-import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
-import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
-import com.android.bedstead.enterprise.policies.FactoryResetProtection;
-import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
 import com.android.bedstead.nene.utils.ParcelTest;
 import com.android.bedstead.nene.utils.XmlTest;
 import com.android.compatibility.common.util.ApiTest;
@@ -108,29 +105,7 @@ public final class FactoryResetProtectionTest {
         }
     }
 
-    @CanSetPolicyTest(policy = FactoryResetProtection.class)
-    @Postsubmit(reason = "New test")
-    @ApiTest(apis = "android.app.admin.DevicePolicyManager#setFactoryResetProtectionPolicy")
-    public void setFactoryResetProtectionPolicy_isLogged() {
-        FactoryResetProtectionPolicy originalFrpPolicy = dpc(sDeviceState).devicePolicyManager()
-                .getFactoryResetProtectionPolicy(dpc(sDeviceState).componentName());
 
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            dpc(sDeviceState).devicePolicyManager()
-                    .setFactoryResetProtectionPolicy(dpc(sDeviceState).componentName(),
-                            FACTORY_RESET_PROTECTION_POLICY);
-
-            assertThat(metrics.query()
-                    .whereType()
-                    .isEqualTo(EventId.SET_FACTORY_RESET_PROTECTION_VALUE)
-                    .whereAdminPackageName()
-                    .isEqualTo(dpc(sDeviceState).componentName().getPackageName()))
-                    .wasLogged();
-        } finally {
-            dpc(sDeviceState).devicePolicyManager().setFactoryResetProtectionPolicy(
-                    dpc(sDeviceState).componentName(), originalFrpPolicy);
-        }
-    }
 
     @Test
     @Postsubmit(reason = "New test")

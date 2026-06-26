@@ -20,7 +20,6 @@ import static android.media.codec.Flags.apvSupport;
 import static android.media.codec.Flags.vvcSupport;
 
 import static com.android.media.extractor.flags.Flags.extractorMp4EnableApv;
-import static com.android.media.extractor.flags.Flags.extractorMp4EnableVvc;
 
 import android.media.MediaFormat;
 import android.mediav2.common.cts.HDRDecoderTestBase;
@@ -163,7 +162,7 @@ public class DecoderHDRInfoTest extends HDRDecoderTestBase {
         }
 
         if (IS_AFTER_B) {
-            if (vvcSupport() && extractorMp4EnableVvc()) {
+            if (vvcSupport()) {
                 exhaustiveArgsList.addAll(Arrays.asList(new Object[][]{
                     {MediaFormat.MIMETYPE_VIDEO_VVC, "bbb_320x180_hdr10_only_stream_vvc.mp4",
                         HDR_STATIC_INFO, null, null, null}

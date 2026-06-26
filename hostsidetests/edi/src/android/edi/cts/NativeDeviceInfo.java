@@ -38,14 +38,39 @@ public class NativeDeviceInfo extends DeviceInfo {
             boolean memcg_enabled = tokens[3].equals("1");
             store.addResult("enabled", memcg_enabled);
             if (memcg_enabled) store.addResult("version", tokens[1].equals("0") ? "2" : "1");
-        } else if (commandResult.getExitCode() == 1) { // "memory" not found by grep
-            store.addResult("version", -3);
+        } else if (commandResult.getExitCode() == 1) { // "memory" not found by grep in /proc/cgroups
+            // Check cgroupfs
+            // See: https://lore.kernel.org/all/20240909163223.3693529-5-mkoutny@suse.com/
+            collectMemCGV2(device, store);
         } else if (commandResult.getStderr().contains("No such file")) {
             store.addResult("version", -1);
         } else if (commandResult.getStderr().contains("Permission denied")) {
             store.addResult("version", -2);
         }
         store.endGroup();
+    }
+
+    private void collectMemCGV2(ITestDevice device, HostInfoStore store) throws Exception {
+        CommandResult v2CommandResult = device.executeShellV2Command(
+                "cat /sys/fs/cgroup/cgroup.controllers");
+        if (v2CommandResult.getExitCode() == 0) {
+            String controllers = v2CommandResult.getStdout().trim();
+            boolean memcg_v2_enabled = false;
+            for (String controller : controllers.split("\\s+")) {
+                if (controller.equals("memory")) {
+                    memcg_v2_enabled = true;
+                    break;
+                }
+            }
+            store.addResult("enabled", memcg_v2_enabled);
+            if (memcg_v2_enabled) {
+                store.addResult("version", "2");
+            }
+        } else if (v2CommandResult.getStderr().contains("No such file")) {
+            store.addResult("version", -1);
+        } else if (v2CommandResult.getStderr().contains("Permission denied")) {
+            store.addResult("version", -2);
+        }
     }
 
     private void collectMGLRU(ITestDevice device, HostInfoStore store) throws Exception {

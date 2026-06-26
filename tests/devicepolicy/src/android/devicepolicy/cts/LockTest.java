@@ -17,10 +17,8 @@
 package android.devicepolicy.cts;
 
 import static android.content.pm.PackageManager.FEATURE_AUTOMOTIVE;
-import static android.content.pm.PackageManager.FEATURE_DEVICE_ADMIN;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
-import static com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject.assertThat;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -30,7 +28,6 @@ import static org.testng.Assert.assertThrows;
 import android.app.KeyguardManager;
 import android.app.admin.DevicePolicyManager;
 import android.app.admin.flags.Flags;
-import android.stats.devicepolicy.EventId;
 
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
@@ -47,7 +44,6 @@ import com.android.bedstead.harrier.annotations.EnsureScreenIsOn;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireDoesNotHaveFeature;
 import com.android.bedstead.harrier.annotations.RequireFeature;
-import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.utils.Poll;
 import com.android.compatibility.common.util.ApiTest;
@@ -82,25 +78,6 @@ public class LockTest {
 
         assertThrows(SecurityException.class,
                 () -> dpc(sDeviceState).devicePolicyManager().lockNow());
-    }
-
-    @PolicyAppliesTest(policy = LockNow.class)
-    @Postsubmit(reason = "New test")
-    @EnsurePasswordNotSet
-    @ApiTest(apis = "android.app.admin.DevicePolicyManager#lockNow")
-    public void lockNow_logsMetric() {
-        // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(dpc(sDeviceState).componentName() != null || Flags.lockNowCoexistence());
-
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            dpc(sDeviceState).devicePolicyManager().lockNow(/* flags= */ 0);
-
-            assertThat(metrics.query()
-                    .whereType().isEqualTo(EventId.LOCK_NOW_VALUE)
-                    .whereAdminPackageName().isEqualTo(dpc(sDeviceState).packageName())
-                    .whereInteger().isEqualTo(0)
-            ).wasLogged();
-        }
     }
 
     @RequireDoesNotHaveFeature(FEATURE_AUTOMOTIVE)

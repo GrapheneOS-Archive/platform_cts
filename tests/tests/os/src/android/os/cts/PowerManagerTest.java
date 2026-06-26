@@ -33,6 +33,7 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.hardware.display.DisplayManager;
 import android.os.PowerManager;
 import android.os.PowerManager.WakeLock;
 import android.os.RemoteException;
@@ -252,10 +253,10 @@ public class PowerManagerTest {
                                                 "android")));
         final PowerManager pm = getContext().getSystemService(PowerManager.class);
         Assert.assertNotNull(pm);
-        UiDevice uiDevice;
-        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
-        uiDevice = UiDevice.getInstance(instrumentation);
-        final PowerManager.SleepLock sleeplock = pm.newSleepLock(Display.DEFAULT_DISPLAY, TAG);
+        final int displayId = getContext().getDisplayId();
+        final DisplayManager dm = getContext().getSystemService(DisplayManager.class);
+        final Display display = dm.getDisplay(displayId);
+        final PowerManager.SleepLock sleeplock = pm.newSleepLock(Display.INVALID_DISPLAY, TAG);
         try {
             SystemUtil.runWithShellPermissionIdentity(
                     () -> {
@@ -263,33 +264,27 @@ public class PowerManagerTest {
                         sleeplock.acquire(THREE_SECONDS * 10);
 
                         // put device to sleep
-                        pm.goToSleep(SystemClock.uptimeMillis(), 0, GO_TO_SLEEP_FLAG_NO_DOZE);
+                        executeShellCommand("cmd power sleep --display-id " + displayId);
 
                         // wait for device to sleep
                         PollingCheck.check(
                                 "Device is still interactive",
                                 ONE_SECOND,
-                                () -> !pm.isInteractive(Display.DEFAULT_DISPLAY));
+                                () -> !pm.isInteractive(displayId));
                         PollingCheck.check(
                                 "Sleeplock is not yet held", ONE_SECOND, sleeplock::isHeld);
                         PollingCheck.check(
                                 "Device screen did not go off.",
                                 ONE_SECOND,
-                                () -> {
-                                    try {
-                                        return !uiDevice.isScreenOn();
-                                    } catch (RemoteException e) {
-                                        throw new RuntimeException(e);
-                                    }
-                                });
+                                () -> display.getState() == Display.STATE_OFF);
 
                         // try to wake device - should stay asleep
-                        executeShellCommand("input keyevent KEYCODE_WAKEUP");
+                        executeShellCommand("input -d " + displayId + " keyevent KEYCODE_WAKEUP");
                         // required sleep time to allow for device to turn on (if it would)
                         Thread.sleep(ONE_SECOND);
                         assertFalse(
                                 "Device didn't stay asleep",
-                                pm.isInteractive(Display.DEFAULT_DISPLAY));
+                                pm.isInteractive(displayId));
 
                         // release sleeplock
                         sleeplock.release();
@@ -298,11 +293,11 @@ public class PowerManagerTest {
                                 "SleepLock is still held.", ONE_SECOND, () -> !sleeplock.isHeld());
 
                         // try to wake device - should wake
-                        executeShellCommand("input keyevent KEYCODE_WAKEUP");
+                        executeShellCommand("input -d " + displayId + " keyevent KEYCODE_WAKEUP");
                         PollingCheck.check(
                                 "Device didn't wake up",
                                 ONE_SECOND,
-                                () -> pm.isInteractive(Display.DEFAULT_DISPLAY));
+                                () -> pm.isInteractive(displayId));
                     },
                     Manifest.permission.ACQUIRE_SLEEP_LOCK,
                     Manifest.permission.DEVICE_POWER);
@@ -311,7 +306,6 @@ public class PowerManagerTest {
             sleeplock.release();
         }
     }
-
     @RequiresFlagsEnabled(com.android.server.power.feature.flags.Flags.FLAG_PARTIAL_SLEEP_WAKELOCKS)
     @Test
     public void testSleepLock_timeoutWorks() {

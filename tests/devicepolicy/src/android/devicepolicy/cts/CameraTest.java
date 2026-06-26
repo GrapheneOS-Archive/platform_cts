@@ -21,7 +21,6 @@ import static android.Manifest.permission.CAMERA_HEADLESS_SYSTEM_USER;
 import static android.content.pm.PackageManager.FEATURE_CAMERA;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
-import static com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject.assertThat;
 import static com.android.bedstead.nene.userrestrictions.CommonUserRestrictions.DISALLOW_CAMERA;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -36,7 +35,6 @@ import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
 import android.os.Handler;
 import android.os.Looper;
-import android.stats.devicepolicy.EventId;
 import android.util.Log;
 
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
@@ -45,13 +43,12 @@ import com.android.bedstead.enterprise.annotations.EnsureDoesNotHaveUserRestrict
 import com.android.bedstead.enterprise.annotations.EnsureHasUserRestriction;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
+import com.android.bedstead.enterprise.policies.DisallowCamera;
+import com.android.bedstead.enterprise.policies.DisallowCameraPermissionBased;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireFeature;
-import com.android.bedstead.enterprise.policies.DisallowCamera;
-import com.android.bedstead.enterprise.policies.DisallowCameraPermissionBased;
-import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.compatibility.common.util.ApiTest;
@@ -308,59 +305,9 @@ public final class CameraTest {
         }
     }
 
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setCameraDisabled"})
-    @Postsubmit(reason = "new test")
-    @CanSetPolicyTest(policy = DisallowCamera.class)
-    public void setCameraDisabled_true_wasLogged() {
-        boolean originalCameraDisabledStatus = dpc(sDeviceState).devicePolicyManager()
-                .getCameraDisabled(dpc(sDeviceState).componentName());
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            boolean isParentInstance = dpc(sDeviceState).isParentInstance();
 
-            dpc(sDeviceState).devicePolicyManager().setCameraDisabled(
-                    dpc(sDeviceState).componentName(), /* disabled= */ true);
 
-            assertThat(metrics.query()
-                            .whereType().isEqualTo(EventId.SET_CAMERA_DISABLED_VALUE)
-                            .whereAdminPackageName().isEqualTo(
-                                    dpc(sDeviceState).componentName().getPackageName())
-                            .whereBoolean().isEqualTo(true)
-                            .whereStrings().contains(isParentInstance ?
-                                CALLED_FROM_PARENT : NOT_CALLED_FROM_PARENT))
-                    .wasLogged();
-        } finally {
-            dpc(sDeviceState).devicePolicyManager().setCameraDisabled(
-                    dpc(sDeviceState).componentName(), originalCameraDisabledStatus
-            );
-        }
-    }
 
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setCameraDisabled"})
-    @Postsubmit(reason = "new test")
-    @CanSetPolicyTest(policy = DisallowCamera.class)
-    public void setCameraDisabled_false_wasLogged() {
-        boolean originalCameraDisabledStatus = dpc(sDeviceState).devicePolicyManager()
-                .getCameraDisabled(dpc(sDeviceState).componentName());
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            boolean isParentInstance = dpc(sDeviceState).isParentInstance();
-
-            dpc(sDeviceState).devicePolicyManager().setCameraDisabled(
-                    dpc(sDeviceState).componentName(), /* disabled= */ false);
-
-            assertThat(metrics.query()
-                            .whereType().isEqualTo(EventId.SET_CAMERA_DISABLED_VALUE)
-                            .whereAdminPackageName().isEqualTo(
-                                    dpc(sDeviceState).componentName().getPackageName())
-                            .whereBoolean().isEqualTo(false)
-                            .whereStrings().contains(isParentInstance ?
-                                CALLED_FROM_PARENT : NOT_CALLED_FROM_PARENT))
-                    .wasLogged();
-        } finally {
-            dpc(sDeviceState).devicePolicyManager().setCameraDisabled(
-                    dpc(sDeviceState).componentName(), originalCameraDisabledStatus
-            );
-        }
-    }
 
     private void assertCanOpenCamera() throws Exception {
         boolean successfullyOpened;

@@ -43,6 +43,7 @@ public class FeatureUtil {
     public static final String TV_FEATURE = "android.hardware.type.television";
     public static final String WATCH_FEATURE = "android.hardware.type.watch";
     public static final String XR_PERIPHERAL_FEATURE = "android.hardware.type.xr_peripheral";
+    public static final String PC_FEATURE = "android.hardware.type.pc";
 
     /** The minimum screen width for a 7-inch tablet. */
     private static final int SEVEN_INCH_TABLET_MINIMUM_SCREEN_WIDTH_DP = 600;
@@ -101,6 +102,11 @@ public class FeatureUtil {
     /** Returns true if the device has feature AUTOMOTIVE_FEATURE */
     public static boolean isAutomotive() {
         return hasSystemFeature(AUTOMOTIVE_FEATURE);
+    }
+
+    /** Returns true if the device has feature PC_FEATURE */
+    public static boolean isPC() {
+        return hasSystemFeature(PC_FEATURE);
     }
 
     public static boolean isVrHeadset() {

@@ -3711,9 +3711,9 @@ public class ScopedStorageDeviceTest extends ScopedStorageBaseDeviceTest {
             // skip if environment doesn't support secondary user
             assumeTrue("Failed to create user: " + userOutput, secondaryUserId != -1);
 
-            executeShellCommand("am start-user " + secondaryUserId);
-            // Wait 10 seconds for the user to be fully started and unlocked
-            SystemClock.sleep(5000);
+            executeShellCommand("am start-user -w " + secondaryUserId);
+            // Wait 20 seconds for the user to be fully started and unlocked
+            SystemClock.sleep(20000);
 
             // Stage three different files in the Primary User's Download directory
             stageFileForUser(primaryUserId, "primary_img.jpg");

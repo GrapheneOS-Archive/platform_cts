@@ -45,10 +45,12 @@ import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import android.app.appfunctions.testutils.SetTemporaryCallerRule
 
 @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
 @RunWith(BedsteadJUnit4::class)
 class SearchAppFunctionsNoQueryAllPackagesTest {
+    @get:Rule val setTemporaryCallerRule = SetTemporaryCallerRule()
     @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     private val context: Context

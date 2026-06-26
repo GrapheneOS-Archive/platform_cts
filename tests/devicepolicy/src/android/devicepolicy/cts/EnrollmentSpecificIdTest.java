@@ -27,6 +27,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.testng.Assert.assertThrows;
 
 import android.annotation.NonNull;
+import android.app.admin.flags.Flags;
 import android.content.Context;
 import android.net.wifi.WifiManager;
 import android.os.Build;
@@ -35,10 +36,10 @@ import android.telephony.TelephonyManager;
 
 import com.android.bedstead.enterprise.annotations.EnsureHasDevicePolicyManagerRoleHolder;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
+import com.android.bedstead.enterprise.policies.EnrollmentSpecificId;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.policies.EnrollmentSpecificId;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 
@@ -141,7 +142,7 @@ public final class EnrollmentSpecificIdTest {
         WifiManager wifiManager = sContext.getSystemService(WifiManager.class);
         assertThat(wifiManager).isNotNull();
 
-        final byte[] serialNumber = getPaddedHardwareIdentifier(Build.getSerial()).getBytes();
+        final byte[] serialNumber = getPaddedSerialNumber(Build.getSerial()).getBytes();
         final byte[] imei = getPaddedHardwareIdentifier(telephonyService.getImei(0)).getBytes();
         final byte[] meid = getPaddedHardwareIdentifier(telephonyService.getMeid(0)).getBytes();
 
@@ -171,6 +172,16 @@ public final class EnrollmentSpecificIdTest {
         ByteBuffer esidByteBuffer = ByteBuffer.wrap(esidBytes);
 
         return encodeBase32(esidByteBuffer.getLong()) + encodeBase32(esidByteBuffer.getLong());
+    }
+
+    private static String getPaddedSerialNumber(String serialNumber) {
+        boolean useExtendedSn =
+                Flags.extendEsidSnLength()
+                        && Build.VERSION.DEVICE_INITIAL_SDK_INT > Build.VERSION_CODES.CINNAMON_BUN;
+        if (useExtendedSn && serialNumber != null && serialNumber.length() > 16) {
+            return serialNumber;
+        }
+        return getPaddedHardwareIdentifier(serialNumber);
     }
 
     private static String getPaddedHardwareIdentifier(String hardwareIdentifier) {

@@ -25,6 +25,7 @@ import android.view.KeyEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.cts.input.CaptureEventActivity
+import com.android.cts.input.DisableKeyRepeatRule
 import com.android.cts.input.EvdevInputEventCodes.Companion.KEY_Q
 import com.android.cts.input.InputDeviceAssociationByDescriptor
 import com.android.cts.input.UinputKeyboard
@@ -59,6 +60,12 @@ class InputDeviceDisplayAssociationTest {
     val activityScenarioA = VirtualDisplayActivityScenario.Rule<CaptureEventActivity>(testName)
     @get:Rule
     val activityScenarioB = VirtualDisplayActivityScenario.Rule<CaptureEventActivity>(testName)
+
+    // In some cases, system slowness can make the system think that a key on the uinput
+    // keyboard is held for long enough to trigger a key repeat, breaking the assertions and
+    // making the test flaky. Avoid this by disabling key repeat during the test.
+    @get:Rule
+    val disableKeyRepeatRule = DisableKeyRepeatRule()
 
     @Test
     fun testDisplayAssociation_noDisplayToDefaultDisplayAndBack() {

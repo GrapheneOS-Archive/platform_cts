@@ -20,7 +20,6 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:targetSandboxVersion="2">
 
-    <uses-permission android:name="android.permission.EXECUTE_APP_FUNCTIONS" />
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:node="remove" />

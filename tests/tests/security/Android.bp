@@ -134,6 +134,8 @@ android_test {
         ":ManifestMetadataOverLimitTestApp",
         ":ManifestProcessTagWithinLimitTestApp",
         ":ManifestProcessTagOverLimitTestApp",
+        ":ManifestActivityEmbeddingCertsWithinLimitTestApp",
+        ":ManifestActivityEmbeddingCertsOverLimitTestApp",
         ":CreateUserForwarderApp",
         ":Bug_459460815_Helper",
     ],
@@ -338,6 +340,20 @@ genrule {
 android_test_helper_app {
     name: "ManifestMetadataOverLimitTestApp",
     manifest: ":manifestmetadata-over-limit",
+}
+
+android_test_helper_app {
+    name: "ManifestActivityEmbeddingCertsWithinLimitTestApp",
+    manifest: "testdata/manifestactivityembeddingcertslimittestapp/AndroidManifest.xml",
+    resource_dirs: ["testdata/manifestactivityembeddingcertslimittestapp/res_within_limit"],
+    min_sdk_version: "30",
+}
+
+android_test_helper_app {
+    name: "ManifestActivityEmbeddingCertsOverLimitTestApp",
+    manifest: "testdata/manifestactivityembeddingcertslimittestapp/AndroidManifest.xml",
+    resource_dirs: ["testdata/manifestactivityembeddingcertslimittestapp/res_over_limit"],
+    min_sdk_version: "30",
 }
 
 android_app_certificate {

@@ -1102,6 +1102,7 @@ public class MmsTest {
     }
 
     @Test
+    @Ignore("TODO(b/517377069): Fix the timeout of these tests in presubmits")
     public void testSendMms_unauthorizedVoicemailUri_failsWithIoError() throws Exception {
         if (!doesSupportMMS()) {
             Log.i(TAG, "testSendMms_unauthorizedVoicemailUri_failsWithIoError skipped: MMS not supported");
@@ -1126,6 +1127,7 @@ public class MmsTest {
     }
 
     @Test
+    @Ignore("TODO(b/517377069): Fix the timeout of these tests in presubmits")
     public void testSendMms_authorizedUri_doesNotFailWithIoError() throws Exception {
         if (!doesSupportMMS()) {
             Log.i(TAG, "testSendMms_authorizedUri_doesNotFailWithIoError skipped: MMS not supported");

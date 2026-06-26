@@ -144,6 +144,11 @@ sealed class CompanionService<T : CompanionService<T>>(
         super.onTrustPairingResponsePending(associationInfo, intentSender)
         Log.i(TAG, "$this.onTrustPairingResponsePending() associationId=${associationInfo.id}")
         receivedTrustPairingPending.offer(associationInfo.id)
+        try {
+            startIntentSender(intentSender, null, 0, 0, 0)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to launch trust pairing response: ${e.message}")
+        }
     }
 
     override fun onDeviceTrusted(associationInfo: AssociationInfo) {

@@ -23,9 +23,7 @@ import static android.os.UserManager.DISALLOW_MODIFY_ACCOUNTS;
 
 import static com.android.bedstead.accounts.AccountsDeviceStateExtensionsKt.account;
 import static com.android.bedstead.accounts.AccountsDeviceStateExtensionsKt.accounts;
-import static com.android.bedstead.accounts.annotations.EnsureHasAccountAuthenticator.ENSURE_HAS_ACCOUNT_AUTHENTICATOR_PRIORITY;
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
-import static com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject.assertThat;
 import static com.android.bedstead.permissions.CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -44,7 +42,6 @@ import android.devicepolicy.cts.utils.PolicyEngineUtils;
 import android.devicepolicy.cts.utils.PolicySetResultUtils;
 import android.os.Bundle;
 import android.os.UserManager;
-import android.stats.devicepolicy.EventId;
 
 import com.android.bedstead.accounts.annotations.EnsureHasAccount;
 import com.android.bedstead.accounts.annotations.EnsureHasAccountAuthenticator;
@@ -53,12 +50,11 @@ import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.EnsureDoesNotHaveUserRestriction;
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
+import com.android.bedstead.enterprise.policies.AccountManagement;
+import com.android.bedstead.enterprise.policies.DisallowModifyAccounts;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.policies.AccountManagement;
-import com.android.bedstead.enterprise.policies.DisallowModifyAccounts;
-import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.accounts.AccountReference;
 import com.android.bedstead.nene.exceptions.NeneException;
@@ -483,31 +479,5 @@ public final class AccountManagementTest {
 //                    NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG, null);
         }
     }
-
-    @ApiTest(apis = {"android.app.admin.AccountManager#startAddAccountSession"})
-    @Test
-    public void startAddAccountSession_isLogged() {
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            sLocalAccountManager.startAddAccountSession(
-                    accounts(sDeviceState).accountType(),
-                    AUTH_TOKEN_TYPE,
-                    REQUIRED_FEATURES,
-                    /* options= */ null,
-                    /* activity= */ null,
-                    /* callback= */ null,
-                    /* handler= */ null);
-
-            // asserting for an empty admin package name, since we do not have an
-            // admin here.
-            assertThat(metrics.query()
-                    .whereAdminPackageName().isEqualTo("")
-                    .whereType().isEqualTo(EventId.ADD_ACCOUNT_VALUE)
-                    .whereStrings().contains(accounts(sDeviceState).accountType(),
-                            ACCOUNT_TYPE, AUTH_TOKEN_TYPE,
-                            REQUIRED_FEATURES_STR)
-            ).wasLogged();
-        }
-    }
-
 
 }

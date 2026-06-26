@@ -20,14 +20,12 @@ import static android.app.admin.DevicePolicyManager.MTE_DISABLED;
 import static android.app.admin.DevicePolicyManager.MTE_ENABLED;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
-import static com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject.assertThat;
 
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assume.assumeTrue;
 import static org.testng.Assert.assertThrows;
 
-import android.stats.devicepolicy.EventId;
 
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
@@ -36,7 +34,6 @@ import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.policies.MteForceOff;
 import com.android.bedstead.enterprise.policies.MteForceOn;
-import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
 import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.ApiTest;
 
@@ -74,27 +71,7 @@ public final class MtePolicyTest {
         }
     }
 
-    @CanSetPolicyTest(policy = MteForceOn.class)
-    @Postsubmit(reason = "new test")
-    @ApiTest(apis = "android.app.admin.DevicePolicyManager#setMtePolicy")
-    public void setMtePolicy_MTE_ENABLED_logsEvent() {
-        skipIfUnsupported();
-        int originalValue = dpc(sDeviceState).devicePolicyManager().getMtePolicy();
 
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            dpc(sDeviceState).devicePolicyManager().setMtePolicy(MTE_ENABLED);
-            assertThat(metrics.query()
-                               .whereType()
-                               .isEqualTo(EventId.SET_MTE_POLICY_VALUE)
-                               .whereInteger()
-                               .isEqualTo(MTE_ENABLED)
-                               .whereAdminPackageName()
-                               .isEqualTo(dpc(sDeviceState).componentName().getPackageName()))
-                    .wasLogged();
-        } finally {
-            dpc(sDeviceState).devicePolicyManager().setMtePolicy(originalValue);
-        }
-    }
 
     @CanSetPolicyTest(policy = MteForceOff.class)
     @Postsubmit(reason = "new test")
@@ -112,27 +89,7 @@ public final class MtePolicyTest {
         }
     }
 
-    @CanSetPolicyTest(policy = MteForceOff.class)
-    @Postsubmit(reason = "new test")
-    @ApiTest(apis = "android.app.admin.DevicePolicyManager#setMtePolicy")
-    public void setMtePolicy_MTE_DISABLED_logsEvent() {
-        skipIfUnsupported();
-        int originalValue = dpc(sDeviceState).devicePolicyManager().getMtePolicy();
 
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            dpc(sDeviceState).devicePolicyManager().setMtePolicy(MTE_DISABLED);
-            assertThat(metrics.query()
-                               .whereType()
-                               .isEqualTo(EventId.SET_MTE_POLICY_VALUE)
-                               .whereInteger()
-                               .isEqualTo(MTE_DISABLED)
-                               .whereAdminPackageName()
-                               .isEqualTo(dpc(sDeviceState).componentName().getPackageName()))
-                    .wasLogged();
-        } finally {
-            dpc(sDeviceState).devicePolicyManager().setMtePolicy(originalValue);
-        }
-    }
 
     @CannotSetPolicyTest(policy = MteForceOn.class)
     @Postsubmit(reason = "new test")

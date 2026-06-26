@@ -14,10 +14,8 @@
 
 package android.accessibilityservice.cts;
 
-import static android.accessibilityservice.cts.utils.ActivityLaunchUtils.homeScreenOrBust;
 import static android.accessibilityservice.cts.utils.AsyncUtils.DEFAULT_TIMEOUT_MS;
 import static android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM;
-import static android.content.pm.PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT;
 import static android.view.accessibility.AccessibilityNodeInfo.EXTRA_DATA_RENDERING_INFO_KEY;
 import static android.view.accessibility.AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_LENGTH;
 import static android.view.accessibility.AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_START_INDEX;
@@ -44,6 +42,7 @@ import android.accessibility.cts.common.AccessibilityDumpOnFailureRule;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.accessibilityservice.cts.activities.AccessibilityTextTraversalActivity;
 import android.accessibilityservice.cts.activities.AccessibilityTextViewActivity;
+import android.accessibilityservice.cts.utils.CtsTestUtils;
 import android.app.ActivityOptions;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
@@ -55,7 +54,6 @@ import android.os.Message;
 import android.os.Parcelable;
 import android.os.SystemClock;
 import android.platform.test.annotations.Presubmit;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.text.SpannableString;
@@ -300,7 +298,6 @@ public class AccessibilityTextActionTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_CHARACTER_IN_WINDOW_API)
     public void testTextLocations_textViewShouldProvideWhenRequestedInWindow() {
         testTextViewProvidesLocationsWhenRequested(
                 EXTRA_DATA_TEXT_CHARACTER_LOCATION_IN_WINDOW_KEY);
@@ -334,7 +331,6 @@ public class AccessibilityTextActionTest {
 
     @Test
     @FlakyTest
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_CHARACTER_IN_WINDOW_API)
     public void testTextLocations_textOutsideOfViewBounds_locationsInWindowShouldBeNull() {
         testTextOutsideOfViewBounds_locationsInWindowsNull(
                 EXTRA_DATA_TEXT_CHARACTER_LOCATION_IN_WINDOW_KEY);
@@ -405,7 +401,6 @@ public class AccessibilityTextActionTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_CHARACTER_IN_WINDOW_API)
     public void testTextLocationsInWindow_withRequestPreparer_shouldHoldOffUntilReady() {
         testTextLocations_withRequestPreparer_shouldHoldOffUntilReady(
                 EXTRA_DATA_TEXT_CHARACTER_LOCATION_IN_WINDOW_KEY);
@@ -522,7 +517,6 @@ public class AccessibilityTextActionTest {
 
     @Test
     @FlakyTest
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_CHARACTER_IN_WINDOW_API)
     public void testTextLocation_testLocationBoundary_locationInWindowShouldBeLimitationLength() {
         textTextLocationBoundaryShouldBeLimitedLength(
                 EXTRA_DATA_TEXT_CHARACTER_LOCATION_IN_WINDOW_KEY);
@@ -599,7 +593,6 @@ public class AccessibilityTextActionTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_CHARACTER_IN_WINDOW_API)
     public void testTextLocations_inFreeform_windowCoordinates() throws Exception {
         final int top = 100;
         final int left = 200;
@@ -652,11 +645,7 @@ public class AccessibilityTextActionTest {
 
     private ActivityScenario<AccessibilityTextViewActivity> launchTextViewActivityInFreeform(
             int left, int top) {
-        assumeTrue(
-                sInstrumentation
-                        .getContext()
-                        .getPackageManager()
-                        .hasSystemFeature(FEATURE_FREEFORM_WINDOW_MANAGEMENT));
+        assumeTrue(CtsTestUtils.supportsFreeformOnDefaultDisplay(sInstrumentation.getContext()));
         mActivityRule.getScenario().close();
 
         final ActivityOptions options = ActivityOptions.makeBasic();

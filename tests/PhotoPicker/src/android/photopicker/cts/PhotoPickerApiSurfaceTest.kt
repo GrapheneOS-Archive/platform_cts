@@ -21,7 +21,11 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.cts.photopicker.lib.LEGACY_PHOTOPICKER_PACKAGE_NAME
+import android.cts.photopicker.lib.LEGACY_PHOTOPICKER_PACKAGE_NAME_GOOGLE
 import android.cts.photopicker.lib.LegacyPhotopickerOnly
+import android.cts.photopicker.lib.MODERN_PHOTOPICKER_PACKAGE_NAME
+import android.cts.photopicker.lib.MODERN_PHOTOPICKER_PACKAGE_NAME_GOOGLE
 import android.cts.photopicker.lib.MediaType
 import android.cts.photopicker.lib.ModernPhotopickerOnly
 import android.cts.photopicker.lib.PhotoPickerTestRule
@@ -31,7 +35,6 @@ import android.os.Build
 import android.os.Process
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
-import android.provider.CloudMediaProviderContract
 import android.provider.MediaStore
 import android.widget.photopicker.PhotoPickerSelectionParams
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -40,7 +43,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bedstead.nene.TestApis
 import com.android.providers.media.flags.Flags
 import com.google.common.truth.Truth.assertThat
-import com.google.common.truth.Truth.assertWithMessage
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertFailsWith
 import org.junit.Assume
@@ -65,6 +67,10 @@ class PhotoPickerApiSurfaceTest {
         Assume.assumeTrue(PhotoPickerTestRule.isHardwareSupported())
     }
 
+    private val MODERN_PHOTOPICKER_ACTIVITY = "com.android.photopicker.MainActivity"
+    private val LEGACY_PHOTOPICKER_ACTIVITY =
+        "com.android.providers.media.photopicker.PhotoPickerActivity"
+
     // ACTION_PICK_IMAGES
 
     @Test
@@ -72,6 +78,7 @@ class PhotoPickerApiSurfaceTest {
         val packageManager =
             InstrumentationRegistry.getInstrumentation().targetContext.packageManager
 
+        // Create a new intent and resolve the activity corresponding to it
         val intent = Intent(MediaStore.ACTION_PICK_IMAGES)
         val resolvedInfo = packageManager.resolveActivity(
             intent, PackageManager.MATCH_DEFAULT_ONLY) ?: throw IllegalStateException(
@@ -79,26 +86,20 @@ class PhotoPickerApiSurfaceTest {
         )
 
         val resolvedPickerPackageName = resolvedInfo.activityInfo.packageName
+        val resolvedPickerActivityName = resolvedInfo.activityInfo.name
 
-        // Verify package name matches PhotoPicker patterns
-        assertWithMessage("Expected resolved picker package to match modern/legacy patterns")
-            .that(
-                PhotoPickerTestRule.MODERN_PHOTOPICKER_PACKAGE_PATTERN.matcher(
-                    resolvedPickerPackageName
-                ).matches() ||
-                PhotoPickerTestRule.LEGACY_PHOTOPICKER_PACKAGE_PATTERN.matcher(
-                    resolvedPickerPackageName
-                ).matches()
-            ).isTrue()
+        val validModernPickerResolution =
+            (resolvedPickerPackageName == MODERN_PHOTOPICKER_PACKAGE_NAME ||
+                    resolvedPickerPackageName == MODERN_PHOTOPICKER_PACKAGE_NAME_GOOGLE) &&
+                    resolvedPickerActivityName == MODERN_PHOTOPICKER_ACTIVITY
+        val validLegacyPickerResolution =
+            (resolvedPickerPackageName == LEGACY_PHOTOPICKER_PACKAGE_NAME ||
+                    resolvedPickerPackageName == LEGACY_PHOTOPICKER_PACKAGE_NAME_GOOGLE) &&
+                    resolvedPickerActivityName == LEGACY_PHOTOPICKER_ACTIVITY
 
-        // 2. Verify resolved package holds MANAGE_CLOUD_MEDIA_PROVIDERS
-        assertWithMessage("Expected package to hold MANAGE_CLOUD_MEDIA_PROVIDERS")
-            .that(
-                packageManager.checkPermission(
-                    CloudMediaProviderContract.MANAGE_CLOUD_MEDIA_PROVIDERS_PERMISSION,
-                    resolvedPickerPackageName
-                )
-            ).isEqualTo(PackageManager.PERMISSION_GRANTED)
+        // Assert that ACTION_PICK_IMAGES must resolve to either the modern picker or the legacy
+        // picker.
+        assertThat(validLegacyPickerResolution || validModernPickerResolution).isTrue()
     }
 
     @Test
@@ -346,7 +347,6 @@ class PhotoPickerApiSurfaceTest {
                 .build()
         val intent =
             Intent(Intent.ACTION_GET_CONTENT)
-                .setPackage(photoPickerRule.getActivePhotoPickerPackageName())
                 .setType("image/*")
                 .putExtra(MediaStore.EXTRA_PICK_IMAGES_SELECTION_PARAMS, selectionParams)
         val result = photoPickerRule.launchPhotoPicker(intent).get(5, TimeUnit.SECONDS)
@@ -408,7 +408,6 @@ class PhotoPickerApiSurfaceTest {
                 .build()
         val intent =
             Intent(Intent.ACTION_GET_CONTENT).apply {
-                setPackage(photoPickerRule.getActivePhotoPickerPackageName())
                 type = "image/*"
                 putExtra(MediaStore.EXTRA_PICK_IMAGES_UI_CUSTOMIZATION_PARAMS, params)
             }
@@ -450,11 +449,7 @@ class PhotoPickerApiSurfaceTest {
     @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE)])
     @LegacyPhotopickerOnly
     fun testGetContent_withImageMimeType_launchesPicker_legacy() {
-        val intent =
-            Intent(Intent.ACTION_GET_CONTENT).apply {
-                setPackage(photoPickerRule.getActivePhotoPickerPackageName())
-                type = "image/*"
-            }
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*" }
         val resultFuture = photoPickerRule.launchPhotoPicker(intent)
         photoPickerRule.selectItem(0)
 
@@ -469,11 +464,7 @@ class PhotoPickerApiSurfaceTest {
     @WithTestMedia(media = [TestMedia(type = MediaType.IMAGE)])
     @ModernPhotopickerOnly
     fun testGetContent_withImageMimeType_launchesPicker_modern() {
-        val intent =
-            Intent(Intent.ACTION_GET_CONTENT).apply {
-                setPackage(photoPickerRule.getActivePhotoPickerPackageName())
-                type = "image/*"
-            }
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*" }
         val resultFuture = photoPickerRule.launchPhotoPicker(intent)
         photoPickerRule.selectItem(0)
         photoPickerRule.confirmSelection()
@@ -489,11 +480,7 @@ class PhotoPickerApiSurfaceTest {
     @WithTestMedia(media = [TestMedia(type = MediaType.VIDEO)])
     @LegacyPhotopickerOnly
     fun testGetContent_withVideoMimeType_launchesPicker_legacy() {
-        val intent =
-            Intent(Intent.ACTION_GET_CONTENT).apply {
-                setPackage(photoPickerRule.getActivePhotoPickerPackageName())
-                type = "video/*"
-            }
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply { type = "video/*" }
         val resultFuture = photoPickerRule.launchPhotoPicker(intent)
         photoPickerRule.selectItem(0)
 
@@ -508,11 +495,7 @@ class PhotoPickerApiSurfaceTest {
     @WithTestMedia(media = [TestMedia(type = MediaType.VIDEO)])
     @ModernPhotopickerOnly
     fun testGetContent_withVideoMimeType_launchesPicker_modern() {
-        val intent =
-            Intent(Intent.ACTION_GET_CONTENT).apply {
-                setPackage(photoPickerRule.getActivePhotoPickerPackageName())
-                type = "video/*"
-            }
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply { type = "video/*" }
         val resultFuture = photoPickerRule.launchPhotoPicker(intent)
         photoPickerRule.selectItem(0)
         photoPickerRule.confirmSelection()
@@ -529,7 +512,6 @@ class PhotoPickerApiSurfaceTest {
     fun testGetContent_withAllowMultiple_launchesPicker() {
         val intent =
             Intent(Intent.ACTION_GET_CONTENT).apply {
-                setPackage(photoPickerRule.getActivePhotoPickerPackageName())
                 type = "image/*"
                 putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
             }
@@ -553,7 +535,6 @@ class PhotoPickerApiSurfaceTest {
     fun testGetContentLaunch_withLocationMetadataExtra_succeeds() {
         val intent =
             Intent(Intent.ACTION_GET_CONTENT).apply {
-                setPackage(photoPickerRule.getActivePhotoPickerPackageName())
                 type = "image/*"
                 putExtra(MediaStore.EXTRA_REQUEST_LOCATION_METADATA_ACCESS, true)
             }

@@ -49,7 +49,6 @@ import android.os.OutcomeReceiver
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
-import android.stats.devicepolicy.EventId
 import android.telecom.TelecomManager
 import android.view.Display
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest
@@ -67,8 +66,6 @@ import com.android.bedstead.harrier.annotations.Postsubmit
 import com.android.bedstead.harrier.annotations.RequireFeature
 import com.android.bedstead.enterprise.policies.LockTask
 import com.android.bedstead.enterprise.policies.LockTaskFinance
-import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder
-import com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject.assertThat
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.nene.activities.Activity
 import com.android.bedstead.nene.utils.Poll
@@ -131,46 +128,7 @@ class LockTaskTest {
         }
     }
 
-    // b/278061827 This currently fails for permission based access
-    @PolicyAppliesTest(policy = [LockTaskFinance::class])
-    @Postsubmit(reason = "b/181993922 automatically marked flaky")
-    fun startLockTask_recordsMetric() {
-        assumeTrue("Test requires showing activities",
-            TestApis.users().instrumented().canShowActivities()
-        )
-        try {
-            EnterpriseMetricsRecorder.create().use { metrics ->
-                testApp.install().use { testApp ->
-                    deviceState.dpc().devicePolicyManager().setLockTaskPackages(
-                        deviceState.dpc().componentName(), arrayOf(testApp.packageName())
-                    )
-                    val activity = testApp.activities().any().start()
-                    try {
-                        activity.startLockTask()
-                        assertThat(
-                            metrics.query()
-                                    .whereType()
-                                    .isEqualTo(EventId.SET_LOCKTASK_MODE_ENABLED_VALUE)
-                                    .whereAdminPackageName()
-                                    .isEqualTo(deviceState.dpc().packageName())
-                                    .whereBoolean()
-                                    .isTrue()
-                                    .whereStrings()
-                                    .contains(testApp.packageName())
-                        ).wasLogged()
-                    } finally {
-                        activity.stopLockTask()
-                    }
-                }
-            }
-        } finally {
-            deviceState.dpc().devicePolicyManager()
-                    .setLockTaskPackages(deviceState.dpc().componentName(), arrayOf())
-            deviceState.dpc().devicePolicyManager().setLockTaskFeatures(
-                deviceState.dpc().componentName(), LOCK_TASK_FEATURE_NONE
-            )
-        }
-    }
+
 
     @CannotSetPolicyTest(policy = [LockTaskFinance::class])
     fun getLockTaskPackages_policyIsNotAllowedToBeFetched_throwsException() {

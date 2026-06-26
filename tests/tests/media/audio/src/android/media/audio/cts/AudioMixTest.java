@@ -20,7 +20,6 @@ import static android.media.AudioFormat.CHANNEL_OUT_MONO;
 import static android.media.AudioFormat.CHANNEL_OUT_STEREO;
 import static android.media.AudioFormat.ENCODING_DEFAULT;
 import static android.media.AudioFormat.ENCODING_PCM_16BIT;
-import static android.media.audio.Flags.FLAG_DAP_INJECTION_STARVE_MANAGEMENT;
 import static android.media.audiopolicy.AudioMixingRule.MIX_ROLE_INJECTOR;
 import static android.media.audiopolicy.AudioMixingRule.MIX_ROLE_PLAYERS;
 import static android.media.audiopolicy.AudioMixingRule.RULE_MATCH_ATTRIBUTE_CAPTURE_PRESET;
@@ -39,9 +38,6 @@ import android.media.audiopolicy.AudioMix;
 import android.media.audiopolicy.AudioMixingRule;
 import android.media.audiopolicy.AudioPolicyConfig;
 import android.os.Parcel;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
@@ -49,7 +45,6 @@ import com.android.compatibility.common.util.FrameworkSpecificTest;
 
 import com.google.common.testing.EqualsTester;
 
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -60,8 +55,6 @@ import java.util.List;
 @RunWith(AndroidJUnit4.class)
 public class AudioMixTest {
 
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static final AudioFormat OUTPUT_FORMAT_STEREO_44KHZ_PCM =
             new AudioFormat.Builder()
@@ -163,15 +156,7 @@ public class AudioMixTest {
         equalsTester.addEqualityGroup(playbackAudioMixWithMediaUsage,
                 writeToAndFromParcel(playbackAudioMixWithMediaUsage));
 
-        equalsTester.testEquals();
-    }
-
-    @RequiresFlagsEnabled(FLAG_DAP_INJECTION_STARVE_MANAGEMENT)
-    @Test
-    public void testEqualsPersistentInjector() {
-        // TODO move this test to testEquals() test once flag is removed
-        final EqualsTester equalsTester = new EqualsTester();
-
+        // -- Equality group 7
         final AudioAttributes camcorderAttr = new AudioAttributes.Builder()
                 .setCapturePreset(MediaRecorder.AudioSource.CAMCORDER)
                 .build();
@@ -190,15 +175,7 @@ public class AudioMixTest {
         equalsTester.addEqualityGroup(recordAudioMixWithCamcorderPreset,
                 writeToAndFromParcel(recordAudioMixWithCamcorderPreset));
 
-        equalsTester.testEquals();
-    }
-
-    @RequiresFlagsEnabled(FLAG_DAP_INJECTION_STARVE_MANAGEMENT)
-    @Test
-    public void testEqualsPersistentPlayers() {
-        final EqualsTester equalsTester = new EqualsTester();
-
-        final boolean isPersistent = true;
+        // -- Equality group 8
         final AudioMix playbackAudioMixPersistent =
                 new AudioMix.Builder(
                                 new AudioMixingRule.Builder()
@@ -276,7 +253,6 @@ public class AudioMixTest {
         assertEquals(AudioMix.ROUTE_FLAG_LOOP_BACK, audioMix.getRouteFlags());
     }
 
-    @RequiresFlagsEnabled(FLAG_DAP_INJECTION_STARVE_MANAGEMENT)
     @Test
     public void buildPersistentLoopbackForPlayerMix_success() {
         final AudioMix audioMix =
@@ -295,7 +271,6 @@ public class AudioMixTest {
         assertTrue(audioMix.isPersistent());
     }
 
-    @RequiresFlagsEnabled(FLAG_DAP_INJECTION_STARVE_MANAGEMENT)
     @Test
     public void buildPersistentRenderOnly_throws() {
         assertThrows(
