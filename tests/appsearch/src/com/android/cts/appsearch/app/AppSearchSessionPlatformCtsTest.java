@@ -33,6 +33,8 @@ import android.os.UserHandle;
 
 import androidx.test.core.app.ApplicationProvider;
 
+import com.google.common.collect.Range;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -125,8 +127,14 @@ public class AppSearchSessionPlatformCtsTest {
                 storageStatsManager.queryStatsForPackage(UUID_DEFAULT, packageName, user);
         StorageStats afterStatsForUid = storageStatsManager.queryStatsForUid(UUID_DEFAULT, uid);
 
-        // Verify that storage size doesn't change.
-        assertThat(afterStatsForPkg.getDataBytes()).isEqualTo(beforeStatsForPkg.getDataBytes());
-        assertThat(afterStatsForUid.getDataBytes()).isEqualTo(beforeStatsForUid.getDataBytes());
+        // Verify that storage size doesn't change or increase with at most a 512 KB tolerance to
+        // account for asynchronous Icing database compactions and filesystem dynamics.
+        long tolerance = 512 * 1024L;
+        assertThat(afterStatsForPkg.getDataBytes()).isIn(
+                Range.closed(beforeStatsForPkg.getDataBytes() - tolerance,
+                        beforeStatsForPkg.getDataBytes()));
+        assertThat(afterStatsForUid.getDataBytes()).isIn(
+                Range.closed(beforeStatsForUid.getDataBytes() - tolerance,
+                        beforeStatsForUid.getDataBytes()));
     }
 }
