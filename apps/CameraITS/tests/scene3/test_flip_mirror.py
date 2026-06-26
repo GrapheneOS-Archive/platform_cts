@@ -73,11 +73,10 @@ def _do_capture_and_convert_to_uint8(cam, props, name_with_log_path):
   req = capture_request_utils.auto_capture_request()
   fmt = {'format': 'yuv', 'width': _VGA_W, 'height': _VGA_H}
   cap = cam.do_capture(req, fmt)
-  img = image_processing_utils.convert_capture_to_rgb_image(cap, props=props)
-  image_processing_utils.write_image(
+  img = image_processing_utils.convert_capture_to_rgb_uint8_image(cap, props=props)
+  image_processing_utils.write_uint8_image(
       img, f'{name_with_log_path}_capture_for_aruco_detection.jpg')
-  img_bgr = cv2.cvtColor(image_processing_utils.convert_image_to_uint8(img),
-                         cv2.COLOR_RGB2BGR)
+  img_bgr = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
   return img_bgr
 
 
