@@ -19,7 +19,6 @@ package android.security.net.config.cts;
 import static android.security.Flags.FLAG_ENCRYPTED_CLIENT_HELLO_CONFIGURATION;
 import static android.security.NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_DISABLED;
 import static android.security.NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_ENABLED;
-import static android.security.NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_OPPORTUNISTIC;
 import static android.security.NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_REQUIRED;
 import static com.android.org.conscrypt.net.flags.Flags.FLAG_ENCRYPTED_CLIENT_HELLO_MODES;
 
@@ -46,9 +45,9 @@ public class ECHNetworkSecurityConfigTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_ENCRYPTED_CLIENT_HELLO_CONFIGURATION)
-    public void testDomainEncryptionMode_opportunisticDefault() throws Exception {
+    public void testDomainEncryptionMode_enabledDefault() throws Exception {
         assertEquals(
-                DOMAIN_ENCRYPTION_MODE_OPPORTUNISTIC,
+                DOMAIN_ENCRYPTION_MODE_ENABLED,
                 mInstance.getDomainEncryptionMode("example.com"));
     }
 
