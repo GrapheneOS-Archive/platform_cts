@@ -122,6 +122,20 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
     }
 
     @Test
+    @ApiTest(
+        apis =
+            [
+                "android.app.supervision.PackageUsagePolicy.Builder#setPackageName",
+                "android.app.supervision.PackageUsagePolicy.Builder#setType",
+                "android.app.supervision.PackageUsagePolicy#getPackageName",
+                "android.app.supervision.PackageUsagePolicy#getType",
+                "android.app.supervision.Policy.Builder#build",
+                "android.app.supervision.Policy.Builder#setVersion",
+                "android.app.supervision.SupervisionAppService#onPolicyChanged",
+                "android.app.supervision.SupervisionManager#getPolicies",
+                "android.app.supervision.SupervisionManager#setPolicy",
+            ]
+    )
     fun setPolicy_multipleSupervisionApps_mostRecentPolicyApplied() {
         withTestApp(NOT_EMPTY_TEST_APP_PACKAGE_NAME) { testApp ->
             withSupervisionApps(count = 2) { apps ->
@@ -147,6 +161,16 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
     }
 
     @Test
+    @ApiTest(
+        apis =
+            [
+                "android.app.supervision.PackageUsagePolicy.Builder#setPackageName",
+                "android.app.supervision.PackageUsagePolicy.Builder#setType",
+                "android.app.supervision.Policy.Builder#build",
+                "android.app.supervision.SupervisionAppService#onPolicyChanged",
+                "android.app.supervision.SupervisionManager#setPolicy",
+            ]
+    )
     fun setPolicy_multipleSupervisionApps_oneSetsAllNotified() {
         withTestApp(NOT_EMPTY_TEST_APP_PACKAGE_NAME) { testApp ->
             withSupervisionApps(count = 3) { apps ->
@@ -168,6 +192,20 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
     }
 
     @Test
+    @ApiTest(
+        apis =
+            [
+                "android.app.supervision.PackageUsagePolicy.Builder#setPackageName",
+                "android.app.supervision.PackageUsagePolicy.Builder#setType",
+                "android.app.supervision.PackageUsagePolicy#getPackageName",
+                "android.app.supervision.PackageUsagePolicy#getType",
+                "android.app.supervision.Policy.Builder#build",
+                "android.app.supervision.Policy.Builder#setVersion",
+                "android.app.supervision.SupervisionAppService#onPolicyChanged",
+                "android.app.supervision.SupervisionManager#getPolicies",
+                "android.app.supervision.SupervisionManager#setPolicy",
+            ]
+    )
     fun disableSupervision_clearsPoliciesAndUnblocksApps() {
         withTestApp(NOT_EMPTY_TEST_APP_PACKAGE_NAME) { testApp ->
             withSupervisionApps(count = 1) { (supervisionApp) ->
@@ -197,7 +235,15 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
     }
 
     @Test
-    @ApiTest(apis = ["android.app.supervision.SupervisionManager#setPolicy"])
+    @ApiTest(
+        apis =
+            [
+                "android.app.supervision.PackageUsagePolicy.Builder#setPackageName",
+                "android.app.supervision.PackageUsagePolicy.Builder#setType",
+                "android.app.supervision.Policy.Builder#build",
+                "android.app.supervision.SupervisionManager#setPolicy",
+            ]
+    )
     fun setPolicy_supervisionDisabled_throwsIllegalStateException() {
         withTestApp(NOT_EMPTY_TEST_APP_PACKAGE_NAME) { testApp ->
             withSupervisionApps(count = 1, supervisionEnabled = false) { (supervisionApp) ->
