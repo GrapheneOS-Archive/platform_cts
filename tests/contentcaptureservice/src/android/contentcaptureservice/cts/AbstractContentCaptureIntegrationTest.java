@@ -207,6 +207,11 @@ public abstract class AbstractContentCaptureIntegrationTest {
     @Before
     public void clearState() {
         Log.v(mTag, "@Before: clearState()");
+        if (mServiceWatcher != null) {
+            safelyDisableService();
+            disableServiceWatcher();
+            mServiceWatcher = null;
+        }
         CtsContentCaptureService.resetStaticState();
     }
 
