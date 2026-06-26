@@ -49,9 +49,11 @@ import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import android.app.appfunctions.testutils.SetTemporaryCallerRule
 
 @RunWith(BedsteadJUnit4::class)
 class ObserveAppFunctionsNoQueryAllPackagesTest {
+    @get:Rule val setTemporaryCallerRule = SetTemporaryCallerRule()
 
     private val context: Context
         get() = InstrumentationRegistry.getInstrumentation().targetContext
