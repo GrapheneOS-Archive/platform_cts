@@ -21,7 +21,10 @@ import static android.view.flags.Flags.FLAG_ENABLE_DISPATCH_ON_SCROLL_CHANGED;
 import static com.android.compatibility.common.util.CtsMockitoUtils.within;
 
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.Mockito.after;
+import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
@@ -36,11 +39,10 @@ import android.platform.test.annotations.AppModeSdkSandbox;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.server.wm.BarTestUtils;
 import android.view.View;
 import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
-import android.view.WindowInsetsAnimation;
-import android.view.animation.LinearInterpolator;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -393,50 +395,77 @@ public class ViewTreeObserverTest {
     }
 
     @Test
-    @UiThreadTest
     @RequiresFlagsEnabled(com.android.window.flags.Flags.FLAG_INSETS_ANIMATION_LIFECYCLE_LISTENER)
     public void testAddWindowInsetsAnimationListener() throws Throwable {
+        BarTestUtils.assumeHasBars();
+
+        assumeFalse(mInstrumentation.getTargetContext().getResources().getBoolean(
+                android.R.bool.config_remoteInsetsControllerControlsSystemBars));
+
         mViewTreeObserver = mLinearLayout.getViewTreeObserver();
 
-        final ViewTreeObserver.WindowInsetsAnimationListener listener =
-                mock(ViewTreeObserver.WindowInsetsAnimationListener.class);
-        mActivityRule.runOnUiThread(() -> {
-            mViewTreeObserver.addWindowInsetsAnimationListener(listener);
-            try {
-                final WindowInsetsAnimation animation = new WindowInsetsAnimation(
-                        WindowInsets.Type.ime(), new LinearInterpolator(),
-                        1000 /* durationMillis */);
-                mViewTreeObserver.dispatchOnWindowInsetsAnimationPrepare(animation);
-                verify(listener, times(1)).onPrepare(animation);
+        final ViewTreeObserver.WindowInsetsAnimationListener listener = mock(
+                ViewTreeObserver.WindowInsetsAnimationListener.class);
 
-                mViewTreeObserver.dispatchOnWindowInsetsAnimationEnd(animation);
-                verify(listener, times(1)).onEnd(animation);
-            } finally {
-                mViewTreeObserver.removeWindowInsetsAnimationListener(listener);
-            }
+        mInstrumentation.runOnMainSync(() -> {
+            mViewTreeObserver.addWindowInsetsAnimationListener(listener);
         });
+
+        try {
+            mInstrumentation.runOnMainSync(() -> {
+                mLinearLayout.getWindowInsetsController().hide(WindowInsets.Type.systemBars());
+            });
+            verify(listener, within(TIMEOUT_MS)).onPrepare(any());
+            verify(listener, within(TIMEOUT_MS)).onEnd(any());
+        } finally {
+            mInstrumentation.runOnMainSync(() -> {
+                mViewTreeObserver.removeWindowInsetsAnimationListener(listener);
+                mLinearLayout.getWindowInsetsController().show(WindowInsets.Type.systemBars());
+            });
+        }
     }
 
     @LargeTest
     @Test
     @RequiresFlagsEnabled(com.android.window.flags.Flags.FLAG_INSETS_ANIMATION_LIFECYCLE_LISTENER)
     public void testRemoveWindowInsetsAnimationListener() throws Throwable {
+        BarTestUtils.assumeHasBars();
+
+        assumeFalse(mInstrumentation.getTargetContext().getResources().getBoolean(
+                android.R.bool.config_remoteInsetsControllerControlsSystemBars));
+
         mViewTreeObserver = mLinearLayout.getViewTreeObserver();
 
-        final ViewTreeObserver.WindowInsetsAnimationListener listener =
-                mock(ViewTreeObserver.WindowInsetsAnimationListener.class);
-        mActivityRule.runOnUiThread(() -> {
+        final ViewTreeObserver.WindowInsetsAnimationListener listener = mock(
+                ViewTreeObserver.WindowInsetsAnimationListener.class);
+        mInstrumentation.runOnMainSync(() -> {
             mViewTreeObserver.addWindowInsetsAnimationListener(listener);
-            final WindowInsetsAnimation animation = new WindowInsetsAnimation(
-                    WindowInsets.Type.ime(), new LinearInterpolator(), 1000 /* durationMillis */);
-            mViewTreeObserver.dispatchOnWindowInsetsAnimationPrepare(animation);
-            verify(listener, times(1)).onPrepare(animation);
-
-            reset(listener);
-            mViewTreeObserver.removeWindowInsetsAnimationListener(listener);
-            mViewTreeObserver.dispatchOnWindowInsetsAnimationPrepare(animation);
         });
-        SystemClock.sleep(TIMEOUT_MS);
-        verifyNoMoreInteractions(listener);
+
+        try {
+            mInstrumentation.runOnMainSync(() -> {
+                mLinearLayout.getWindowInsetsController().hide(WindowInsets.Type.systemBars());
+            });
+            verify(listener, within(TIMEOUT_MS)).onPrepare(any());
+
+            mInstrumentation.runOnMainSync(() -> {
+                mViewTreeObserver.removeWindowInsetsAnimationListener(listener);
+                mLinearLayout.getWindowInsetsController().show(WindowInsets.Type.systemBars());
+            });
+            mInstrumentation.waitForIdleSync();
+            reset(listener);
+
+            mInstrumentation.runOnMainSync(() -> {
+                mLinearLayout.getWindowInsetsController().hide(WindowInsets.Type.systemBars());
+            });
+
+            // Verify that onPrepare is not called again after removing the listener.
+            verify(listener, after(TIMEOUT_MS).never()).onPrepare(any());
+        } finally {
+            mInstrumentation.runOnMainSync(() -> {
+                mViewTreeObserver.removeWindowInsetsAnimationListener(listener);
+                mLinearLayout.getWindowInsetsController().show(WindowInsets.Type.systemBars());
+            });
+        }
     }
 }
