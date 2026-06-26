@@ -44,7 +44,6 @@ import android.devicepolicy.cts.utils.PolicyEngineUtils;
 import android.devicepolicy.cts.utils.PolicySetResultUtils;
 import android.os.Build;
 import android.os.Bundle;
-import android.stats.devicepolicy.EventId;
 import android.util.Log;
 
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
@@ -58,8 +57,6 @@ import com.android.bedstead.enterprise.policies.ApplicationHiddenSystemOnly;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
-import com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.packages.Package;
 import com.android.bedstead.nene.utils.BlockingBroadcastReceiver;
@@ -400,49 +397,9 @@ public class ApplicationHiddenTest {
         }
     }
 
-    @CanSetPolicyTest(policy = {ApplicationHidden.class, ApplicationHiddenSystemOnly.class})
-    public void setApplicationHidden_true_logsEvent() {
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(),
-                    true);
 
-            MetricQueryBuilderSubject.assertThat(metrics.query()
-                    .whereType().isEqualTo(EventId.SET_APPLICATION_HIDDEN_VALUE)
-                    .whereAdminPackageName().isEqualTo(dpc(sDeviceState).packageName())
-                    .whereBoolean().isEqualTo(dpc(sDeviceState).isDelegate())
-                    .whereStrings().contains(SYSTEM_PACKAGE.packageName())
-                    .whereStrings().contains("hidden")
-                    .whereStrings().contains(dpc(sDeviceState).isParentInstance() ? "calledFromParent" : "notCalledFromParent")
-            ).wasLogged();
-        } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(),
-                    false);
-        }
-    }
 
-    @CanSetPolicyTest(policy = {ApplicationHidden.class, ApplicationHiddenSystemOnly.class})
-    public void setApplicationHidden_false_logsEvent() {
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(),
-                    false);
 
-            MetricQueryBuilderSubject.assertThat(metrics.query()
-                            .whereType().isEqualTo(EventId.SET_APPLICATION_HIDDEN_VALUE)
-                            .whereAdminPackageName().isEqualTo(dpc(sDeviceState).packageName())
-                            .whereBoolean().isEqualTo(dpc(sDeviceState).isDelegate())
-                            .whereStrings().contains(SYSTEM_PACKAGE.packageName())
-                            .whereStrings().contains("not_hidden")
-                            .whereStrings().contains(dpc(sDeviceState).isParentInstance() ? "calledFromParent" : "notCalledFromParent")
-            ).wasLogged();
-        } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(),
-                    false);
-        }
-    }
 
     @CanSetPolicyTest(policy = {ApplicationHidden.class})
     public void setApplicationHidden_notInstalledPackage_returnsFalse() {

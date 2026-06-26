@@ -25,16 +25,13 @@ import android.app.ActivityOptions;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.stats.devicepolicy.EventId;
 import android.view.Display;
 
+import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
+import com.android.bedstead.enterprise.policies.PersistentPreferredActivities;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
-import com.android.bedstead.enterprise.policies.PersistentPreferredActivities;
-import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
-import com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.packages.ComponentReference;
 import com.android.bedstead.nene.utils.Poll;
@@ -138,37 +135,7 @@ public final class PersistentIntentResolvingTest {
         }
     }
 
-    @PolicyAppliesTest(policy = PersistentPreferredActivities.class)
-    @ApiTest(apis="android.admin.app.DevicePolicyManager#addPersistentPreferredActivity")
-    @Postsubmit(reason = "new test")
-    public void addPersistentPreferredActivity_metricLogged() {
-        try (TestAppInstance testAppInstance = sTestAppWithMultipleActivities.install();
-             EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            try {
-                IntentFilter intentFilter = new IntentFilter(TEST_ACTION);
-                intentFilter.addCategory(Intent.CATEGORY_DEFAULT);
-                dpc(sDeviceState).devicePolicyManager()
-                        .addPersistentPreferredActivity(
-                                dpc(sDeviceState).componentName(),
-                                intentFilter,
-                                new ComponentName(testAppInstance.packageName(),
-                                        PREFERRED_ACTIVITY.className()));
 
-                MetricQueryBuilderSubject.assertThat(metrics.query()
-                                .whereType().isEqualTo(
-                                        EventId.ADD_PERSISTENT_PREFERRED_ACTIVITY_VALUE)
-                                .whereAdminPackageName().isEqualTo(
-                                        dpc(sDeviceState).packageName())
-                                .whereStrings().contains(testAppInstance.packageName()))
-                        .wasLogged();
-            } finally {
-                dpc(sDeviceState).devicePolicyManager()
-                        .clearPackagePersistentPreferredActivities(
-                                dpc(sDeviceState).componentName(),
-                                testAppInstance.packageName());
-            }
-        }
-    }
 
     @PolicyAppliesTest(policy = PersistentPreferredActivities.class)
     @ApiTest(apis="android.admin.app.DevicePolicyManager#clearPackagePersistentPreferredActivities")

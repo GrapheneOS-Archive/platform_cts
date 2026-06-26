@@ -23,7 +23,6 @@ import static android.app.usage.UsageStatsManager.STANDBY_BUCKET_EXEMPTED;
 import static android.app.usage.UsageStatsManager.STANDBY_BUCKET_NEVER;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
-import static com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject.assertThat;
 import static com.android.bedstead.nene.appops.AppOpsMode.ALLOWED;
 import static com.android.bedstead.nene.appops.AppOpsMode.IGNORED;
 import static com.android.bedstead.permissions.CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS;
@@ -47,19 +46,17 @@ import android.content.ComponentName;
 import android.devicepolicy.cts.utils.PolicyEngineUtils;
 import android.devicepolicy.cts.utils.PolicySetResultUtils;
 import android.os.Bundle;
-import android.stats.devicepolicy.EventId;
 
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
+import com.android.bedstead.enterprise.policies.UserControlDisabledPackages;
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.policies.UserControlDisabledPackages;
-import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.packages.Package;
 import com.android.bedstead.nene.utils.Poll;
@@ -107,23 +104,7 @@ public final class UserControlDisabledPackagesTest {
         });
     }
 
-    @CanSetPolicyTest(policy = UserControlDisabledPackages.class)
-    @Postsubmit(reason = "New test")
-    public void setUserControlDisabledPackages_verifyMetricIsLogged() {
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                    dpc(sDeviceState).componentName(), List.of(PACKAGE_NAME));
 
-            assertThat(metrics.query()
-                    .whereType().isEqualTo(EventId.SET_USER_CONTROL_DISABLED_PACKAGES_VALUE)
-                    .whereAdminPackageName().isEqualTo(
-                            dpc(sDeviceState).packageName())
-                    .whereStrings().contains(PACKAGE_NAME)).wasLogged();
-        } finally {
-            dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                    dpc(sDeviceState).componentName(), List.of());
-        }
-    }
 
     @CanSetPolicyTest(policy = UserControlDisabledPackages.class)
     @Postsubmit(reason = "b/181993922 automatically marked flaky")

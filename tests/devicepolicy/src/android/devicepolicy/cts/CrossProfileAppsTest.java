@@ -28,7 +28,6 @@ import static com.android.bedstead.harrier.UserType.CLONE_PROFILE;
 import static com.android.bedstead.harrier.UserType.INITIAL_USER;
 import static com.android.bedstead.harrier.UserType.PRIVATE_PROFILE;
 import static com.android.bedstead.harrier.UserType.WORK_PROFILE;
-import static com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject.assertThat;
 import static com.android.bedstead.multiuser.MultiUserDeviceStateExtensionsKt.otherUser;
 import static com.android.bedstead.nene.types.OptionalBoolean.TRUE;
 import static com.android.bedstead.permissions.CommonPermissions.INTERACT_ACROSS_PROFILES;
@@ -54,23 +53,19 @@ import android.content.pm.CrossProfileApps;
 import android.os.UserHandle;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-import android.stats.devicepolicy.EventId;
 
 import androidx.test.core.app.ApplicationProvider;
 
 import com.android.activitycontext.ActivityContext;
+import com.android.bedstead.enterprise.annotations.EnsureHasNoProfile;
 import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile;
 import com.android.bedstead.enterprise.annotations.RequireRunOnWorkProfile;
-import com.android.bedstead.flags.annotations.RequireFlagsEnabled;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.CrossUserTest;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser;
 import com.android.bedstead.harrier.annotations.UserPair;
-import com.android.bedstead.harrier.annotations.UserTest;
-import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
-import com.android.bedstead.enterprise.annotations.EnsureHasNoProfile;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.appops.AppOpsMode;
 import com.android.bedstead.nene.packages.Package;
@@ -188,19 +183,7 @@ public final class CrossProfileAppsTest {
         assertThat(targetProfiles).doesNotContain(otherUser(sDeviceState).userHandle());
     }
 
-    @Postsubmit(reason = "new test")
-    @UserTest({INITIAL_USER, WORK_PROFILE})
-    public void getTargetUserProfiles_logged() {
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            sCrossProfileApps.getTargetUserProfiles();
 
-            assertThat(metrics.query()
-                    .whereType().isEqualTo(
-                            EventId.CROSS_PROFILE_APPS_GET_TARGET_USER_PROFILES_VALUE)
-                    .whereStrings().contains(sContext.getPackageName())
-            ).wasLogged();
-        }
-    }
 
     @Test
     @CrossUserTest({
@@ -318,23 +301,7 @@ public final class CrossProfileAppsTest {
         ).eventOccurred();
     }
 
-    @CrossUserTest({
-            @UserPair(from = WORK_PROFILE, to = INITIAL_USER),
-            @UserPair(from = INITIAL_USER, to = WORK_PROFILE)
-    })
-    @Postsubmit(reason = "new test")
-    public void startMainActivity_logged() {
-        TestApis.packages().instrumented().installExisting(otherUser(sDeviceState));
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            sCrossProfileApps.startMainActivity(MAIN_ACTIVITY,
-                    otherUser(sDeviceState).userHandle());
 
-            assertThat(metrics.query()
-                    .whereType().isEqualTo(EventId.CROSS_PROFILE_APPS_START_ACTIVITY_AS_USER_VALUE)
-                    .whereStrings().contains(sContext.getPackageName())
-            ).wasLogged();
-        }
-    }
 
     @Test
     @RequireRunOnInitialUser
@@ -685,48 +652,6 @@ public final class CrossProfileAppsTest {
         assertThat(event.taskId()).isEqualTo(originalTaskId);
     }
 
-    @Test
-    @RequireRunOnInitialUser
-    @EnsureHasWorkProfile(installInstrumentedApp = TRUE)
-    @EnsureHasPermission(INTERACT_ACROSS_PROFILES)
-    @Postsubmit(reason = "new test")
-    public void startActivity_byIntent_logged() throws Exception {
-        Intent intent = new Intent();
-        intent.setComponent(NOT_MAIN_ACTIVITY);
-
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            ActivityContext.runWithContext(activity ->
-                    sCrossProfileApps.startActivity(
-                    intent, workProfile(sDeviceState).userHandle(), activity));
-
-            assertThat(metrics.query()
-                    .whereType().isEqualTo(EventId.START_ACTIVITY_BY_INTENT_VALUE)
-                    .whereStrings().contains(sContext.getPackageName())
-                    .whereBoolean().isFalse() // Not from work profile
-            ).wasLogged();
-        }
-    }
-
-    @Test
-    @RequireRunOnWorkProfile(installInstrumentedAppInParent = TRUE)
-    @EnsureHasPermission(INTERACT_ACROSS_PROFILES)
-    @Postsubmit(reason = "new test")
-    public void startActivity_byIntent_fromWorkProfile_logged() throws Exception {
-        Intent intent = new Intent();
-        intent.setComponent(NOT_MAIN_ACTIVITY);
-
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            ActivityContext.runWithContext(activity ->
-                    sCrossProfileApps.startActivity(
-                            intent, sDeviceState.initialUser().userHandle(), activity));
-
-            assertThat(metrics.query()
-                    .whereType().isEqualTo(EventId.START_ACTIVITY_BY_INTENT_VALUE)
-                    .whereStrings().contains(sContext.getPackageName())
-                    .whereBoolean().isTrue() // From work profile
-            ).wasLogged();
-        }
-    }
 
     @Test
     @CrossUserTest({

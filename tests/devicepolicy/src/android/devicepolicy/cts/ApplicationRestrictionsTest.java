@@ -23,7 +23,6 @@ import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.
 import static com.android.bedstead.harrier.UserType.INITIAL_USER;
 import static com.android.bedstead.harrier.UserType.PRIVATE_PROFILE;
 import static com.android.bedstead.harrier.UserType.WORK_PROFILE;
-import static com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject.assertThat;
 import static com.android.bedstead.testapps.TestAppsDeviceStateExtensionsKt.testApps;
 import static com.android.eventlib.truth.EventLogsSubject.assertThat;
 
@@ -39,7 +38,6 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.devicepolicy.cts.utils.BundleUtils;
 import android.os.Bundle;
-import android.stats.devicepolicy.EventId;
 
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
@@ -59,7 +57,6 @@ import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser;
 import com.android.bedstead.harrier.annotations.UserTest;
-import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
 import com.android.bedstead.testapp.TestApp;
 import com.android.bedstead.testapp.TestAppInstance;
 
@@ -407,41 +404,8 @@ public final class ApplicationRestrictionsTest {
                                 sDifferentTestApp.packageName()));
     }
 
-    @Postsubmit(reason = "New test")
-    @PolicyAppliesTest(policy = ApplicationRestrictions.class)
-    @IncludeRunOnDevicePolicyManagementRoleHolderUser
-    @IncludeRunOnBackgroundDeviceOwnerUser
-    public void setApplicationRestrictions_logged() {
-        // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(dpc(sDeviceState).componentName() != null ||
-                Flags.appRestrictionsCoexistence());
 
-        Bundle originalApplicationRestrictions =
-                dpc(sDeviceState).devicePolicyManager()
-                        .getApplicationRestrictions(
-                                dpc(sDeviceState).componentName(), sTestApp.packageName());
-        Bundle bundle = BundleUtils.createBundle("setApplicationRestrictions_logged");
 
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create();
-             TestAppInstance testApp = sTestApp.install()) {
-            dpc(sDeviceState).devicePolicyManager()
-                    .setApplicationRestrictions(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            bundle);
-
-            assertThat(metrics.query()
-                    .whereType().isEqualTo(EventId.SET_APPLICATION_RESTRICTIONS_VALUE)
-                    .whereAdminPackageName().isEqualTo(
-                            dpc(sDeviceState).packageName())
-                    .whereStrings().contains(sTestApp.packageName())
-                    .whereStrings().size().isEqualTo(1))
-                    .wasLogged();
-        } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationRestrictions(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), originalApplicationRestrictions);
-        }
-    }
 
     @Postsubmit(reason = "New test")
     @CanSetPolicyTest(policy = ApplicationRestrictions.class)

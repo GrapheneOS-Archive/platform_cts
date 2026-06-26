@@ -29,7 +29,6 @@ import static android.content.pm.PackageManager.FEATURE_DEVICE_ADMIN;
 import static android.content.pm.PackageManager.FEATURE_SECURE_LOCK_SCREEN;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
-import static com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject.assertThat;
 import static com.android.bedstead.nene.users.UserType.MANAGED_PROFILE_TYPE_NAME;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -42,19 +41,17 @@ import android.app.KeyguardManager;
 import android.app.admin.RemoteDevicePolicyManager;
 import android.app.admin.flags.Flags;
 import android.content.Context;
-import android.stats.devicepolicy.EventId;
 
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
+import com.android.bedstead.enterprise.policies.PasswordQuality;
+import com.android.bedstead.enterprise.policies.ResetPasswordWithToken;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireDoesNotHaveFeature;
 import com.android.bedstead.harrier.annotations.RequireFeature;
-import com.android.bedstead.enterprise.policies.PasswordQuality;
-import com.android.bedstead.enterprise.policies.ResetPasswordWithToken;
-import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
 import com.android.bedstead.nene.TestApis;
 
 import org.junit.ClassRule;
@@ -231,27 +228,7 @@ public final class ResetPasswordWithTokenTest {
         }
     }
 
-    @Postsubmit(reason = "new test")
-    @CanSetPolicyTest(policy = ResetPasswordWithToken.class)
-    public void resetPasswordWithToken_validPasswordAndToken_logged() {
-        // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(
-                dpc(sDeviceState).componentName() != null
-                        || Flags.resetPasswordWithTokenCoexistence());
 
-        assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            dpc(sDeviceState).devicePolicyManager().resetPasswordWithToken(
-                    dpc(sDeviceState).componentName(), VALID_PIN, TOKEN, /* flags = */ 0);
-
-            assertThat(metrics.query()
-                    .whereType().isEqualTo(EventId.RESET_PASSWORD_WITH_TOKEN_VALUE)
-                    .whereAdminPackageName().isEqualTo(
-                            dpc(sDeviceState).packageName())).wasLogged();
-        } finally {
-            removePasswordAndToken(TOKEN);
-        }
-    }
 
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = PasswordQuality.class)

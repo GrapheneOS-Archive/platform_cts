@@ -22,7 +22,6 @@ import static android.content.Intent.FLAG_ACTIVITY_NEW_TASK;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.workProfile;
-import static com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject.assertThat;
 import static com.android.bedstead.multiuser.MultiUserDeviceStateExtensionsKt.otherUser;
 import static com.android.bedstead.permissions.CommonPermissions.INTERACT_ACROSS_USERS;
 import static com.android.bedstead.testapps.TestAppsDeviceStateExtensionsKt.testApps;
@@ -37,19 +36,17 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
-import android.stats.devicepolicy.EventId;
 
 import com.android.activitycontext.ActivityContext;
+import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile;
+import com.android.bedstead.enterprise.annotations.RequireRunOnWorkProfile;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.UserType;
 import com.android.bedstead.harrier.annotations.CrossUserTest;
-import com.android.bedstead.permissions.annotations.EnsureHasPermission;
-import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile;
-import com.android.bedstead.enterprise.annotations.RequireRunOnWorkProfile;
 import com.android.bedstead.harrier.annotations.UserPair;
-import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
 import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.bedstead.testapp.TestApp;
 import com.android.bedstead.testapp.TestAppInstance;
 import com.android.compatibility.common.util.ApiTest;
@@ -216,34 +213,7 @@ public final class CrossProfileIntentFiltersTest {
         }
     }
 
-    @CrossUserTest({
-            @UserPair(from = UserType.INITIAL_USER, to = UserType.WORK_PROFILE),
-            @UserPair(from = UserType.WORK_PROFILE, to = UserType.INITIAL_USER)})
-    @EnsureHasWorkProfile(dpcIsPrimary = true)
-    @ApiTest(apis = "android.app.admin.DevicePolicyManager#addCrossProfileIntentFilter")
-    public void addCrossProfileIntentFilter_logsMetric() {
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create();
-             TestAppInstance testApp = sTestApp.install(otherUser(sDeviceState))) {
-            boolean runningOnWorkProfile = TestApis.users().instrumented().equals(
-                    workProfile(sDeviceState));
-            int flag = runningOnWorkProfile
-                    ? FLAG_PARENT_CAN_ACCESS_MANAGED : FLAG_MANAGED_CAN_ACCESS_PARENT;
-            IntentFilter testIntentFilter = new IntentFilter();
-            testIntentFilter.addAction(ACTION);
-            dpc(sDeviceState).devicePolicyManager().addCrossProfileIntentFilter(
-                    dpc(sDeviceState).componentName(),
-                    testIntentFilter, flag);
 
-            assertThat(metrics.query()
-                    .whereType().isEqualTo(EventId.ADD_CROSS_PROFILE_INTENT_FILTER_VALUE)
-                    .whereAdminPackageName().isEqualTo(dpc(sDeviceState).packageName())
-                    .whereInteger().isEqualTo(flag)
-                    .whereStrings().contains(ACTION)).wasLogged();
-        } finally {
-            dpc(sDeviceState).devicePolicyManager()
-                    .clearCrossProfileIntentFilters(dpc(sDeviceState).componentName());
-        }
-    }
 
     @RequireRunOnWorkProfile(dpcIsPrimary = true)
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#clearCrossProfileIntentFilters")

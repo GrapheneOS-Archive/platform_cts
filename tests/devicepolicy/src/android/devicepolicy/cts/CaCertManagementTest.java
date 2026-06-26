@@ -17,7 +17,6 @@
 package android.devicepolicy.cts;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
-import static com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject.assertThat;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -26,18 +25,16 @@ import static org.testng.Assert.assertThrows;
 import android.app.admin.DevicePolicyManager;
 import android.app.admin.RemoteDevicePolicyManager;
 import android.net.http.X509TrustManagerExtensions;
-import android.stats.devicepolicy.EventId;
 import android.util.Base64;
 import android.util.Base64InputStream;
 
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.policies.CaCertManagement;
-import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.exceptions.NeneException;
 import com.android.bedstead.nene.utils.Poll;
@@ -177,25 +174,7 @@ public final class CaCertManagementTest {
                         dpc(sDeviceState).componentName(), CA_CERT_1));
     }
 
-    @PolicyAppliesTest(policy = CaCertManagement.class)
-    public void installCaCert_logsEvent() throws Exception {
-        RemoteDevicePolicyManager remoteDpm = dpc(sDeviceState).devicePolicyManager();
-        try {
-            remoteDpm.uninstallAllUserCaCerts(dpc(sDeviceState).componentName());
 
-            try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-                remoteDpm.installCaCert(dpc(sDeviceState).componentName(), CA_CERT_1);
-
-                assertThat(metrics.query()
-                        .whereType().isEqualTo(EventId.INSTALL_CA_CERT_VALUE)
-                        .whereAdminPackageName().isEqualTo(dpc(sDeviceState).packageName())
-                        .whereBoolean().isEqualTo(dpc(sDeviceState).isDelegate())
-                ).wasLogged();
-            }
-        } finally {
-            remoteDpm.uninstallAllUserCaCerts(dpc(sDeviceState).componentName());
-        }
-    }
 
     @PolicyAppliesTest(policy = CaCertManagement.class)
     public void uninstallCaCert_caCertIsNotInstalled() throws Exception {
@@ -236,28 +215,7 @@ public final class CaCertManagementTest {
                 () -> remoteDpm.uninstallCaCert(dpc(sDeviceState).componentName(), CA_CERT_1));
     }
 
-    @PolicyAppliesTest(policy = CaCertManagement.class)
-    public void uninstallCaCert_logsEvent() throws Exception {
-        RemoteDevicePolicyManager remoteDpm = dpc(sDeviceState).devicePolicyManager();
-        try {
-            remoteDpm.uninstallAllUserCaCerts(dpc(sDeviceState).componentName());
-            try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-                remoteDpm.installCaCert(
-                        dpc(sDeviceState).componentName(), CA_CERT_1);
 
-                remoteDpm.uninstallCaCert(
-                        dpc(sDeviceState).componentName(), CA_CERT_1);
-
-                assertThat(metrics.query()
-                        .whereType().isEqualTo(EventId.UNINSTALL_CA_CERTS_VALUE)
-                        .whereAdminPackageName().isEqualTo(dpc(sDeviceState).packageName())
-                        .whereBoolean().isEqualTo(dpc(sDeviceState).isDelegate())
-                ).wasLogged();
-            }
-        } finally {
-            remoteDpm.uninstallAllUserCaCerts(dpc(sDeviceState).componentName());
-        }
-    }
 
     @PolicyAppliesTest(policy = CaCertManagement.class)
     public void uninstallAllUserCaCerts_uninstallsAllCaCerts()

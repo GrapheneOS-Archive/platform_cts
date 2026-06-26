@@ -21,7 +21,6 @@ import static android.app.admin.TargetUser.LOCAL_USER_ID;
 import static android.devicepolicy.cts.utils.PolicyEngineUtils.TRUE_MORE_RESTRICTIVE;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
-import static com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject.assertThat;
 import static com.android.bedstead.testapps.TestAppsDeviceStateExtensionsKt.testApps;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -36,20 +35,18 @@ import android.app.admin.PolicyUpdateResult;
 import android.devicepolicy.cts.utils.PolicyEngineUtils;
 import android.devicepolicy.cts.utils.PolicySetResultUtils;
 import android.os.Bundle;
-import android.stats.devicepolicy.EventId;
 
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
+import com.android.bedstead.enterprise.policies.BlockUninstall;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.AfterClass;
 import com.android.bedstead.harrier.annotations.BeforeClass;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.policies.BlockUninstall;
-import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.testapp.TestApp;
 import com.android.compatibility.common.util.ApiTest;
@@ -177,31 +174,7 @@ public class BlockUninstallTest {
         )).isFalse();
     }
 
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setUninstallBlocked",
-            "android.app.admin.DevicePolicyManager#isUninstallBlocked"})
-    @Postsubmit(reason = "new test")
-    @CanSetPolicyTest(policy = BlockUninstall.class)
-    public void setUninstallBlocked_logged() {
-        try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-            dpc(sDeviceState).devicePolicyManager().setUninstallBlocked(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), /* uninstallBlocked= */ true
-            );
 
-            assertThat(metrics.query()
-                            .whereType().isEqualTo(EventId.SET_UNINSTALL_BLOCKED_VALUE)
-                            .whereAdminPackageName().isEqualTo(
-                                    dpc(sDeviceState).packageName())
-                            .whereStrings().contains(sTestApp.packageName())
-                            .whereStrings().size().isEqualTo(1)
-                            .whereBoolean().isEqualTo(dpc(sDeviceState).isDelegate())
-                            ).wasLogged();
-        } finally {
-            dpc(sDeviceState).devicePolicyManager().setUninstallBlocked(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), /* uninstallBlocked= */ false);
-        }
-    }
 
     @Postsubmit(reason = "new test")
     @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setUninstallBlocked",

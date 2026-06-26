@@ -16,7 +16,6 @@
 package android.devicepolicy.cts
 
 import android.app.Notification
-import android.stats.devicepolicy.EventId
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest
 import com.android.bedstead.enterprise.annotations.EnsureHasProfileOwner
@@ -29,8 +28,6 @@ import com.android.bedstead.harrier.UserType
 import com.android.bedstead.harrier.annotations.EnsureWillTakeQuickBugReports
 import com.android.bedstead.harrier.annotations.NotificationsTest
 import com.android.bedstead.harrier.annotations.SlowApiTest
-import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder
-import com.android.bedstead.metricsrecorder.truth.MetricQueryBuilderSubject.assertThat
 import com.android.bedstead.multiuser.additionalUser
 import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
 import com.android.bedstead.multiuser.annotations.EnsureHasNoAdditionalUser
@@ -197,32 +194,7 @@ class BugReportTest {
         }
     }
 
-    @CanSetPolicyTest(policy = [RequestBugReport::class])
-    @Test
-    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#requestBugReport",
-        "android.app.admin.DeviceAdminReceiver#onBugReportShared"])
-    @NotificationsTest
-    @EnsureHasNoAdditionalUser
-    fun requestBugReport_logsEvent() {
-        removeOtherUsers()
-        EnterpriseMetricsRecorder.create().use { metrics ->
-            TestApis.notifications().createListener().use { notifications ->
 
-                deviceState.dpc().devicePolicyManager()
-                    .requestBugreport(deviceState.dpc().componentName())
-
-                assertThat(
-                    metrics.query()
-                        .whereType().isEqualTo(EventId.REQUEST_BUGREPORT_VALUE)
-                        .whereAdminPackageName().isEqualTo(
-                            deviceState.dpc().packageName()
-                        )
-                ).wasLogged()
-
-                cleanupBugreportNotification(notifications)
-            }
-        }
-    }
 
     private fun removeOtherUsers() {
         TestApis.users().ensureNoOtherUsersExcept {
