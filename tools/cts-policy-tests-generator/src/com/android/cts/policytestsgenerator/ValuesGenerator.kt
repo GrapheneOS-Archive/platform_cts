@@ -96,6 +96,10 @@ object ValuesGenerator {
                 if (metadata.unprintableCharactersAllowed) {
                     add("value \\n value".quote())
                 }
+                // unstrippedStringAllowed: A string with leading/trailing whitespace.
+                if (metadata.unstrippedStringAllowed) {
+                    add(" an unstripped string ".quote())
+                }
                 // pureWhitespaceAllowed and unprintableCharactersAllowed
                 if (metadata.pureWhitespaceAllowed && metadata.unprintableCharactersAllowed) {
                     add("\\r\\n\\t".quote())
@@ -138,6 +142,15 @@ object ValuesGenerator {
                 )
             } else if (!metadata.pureWhitespaceAllowed) {
                 add(InvalidValueTestCase("\\r\\n\\t".quote(), "Pure whitespace is not allowed"))
+            }
+            // unstrippedStringAllowed
+            if (!metadata.unstrippedStringAllowed) {
+                add(
+                    InvalidValueTestCase(
+                        " an unstripped string ".quote(),
+                        "Unstripped string is not allowed",
+                    )
+                )
             }
         }
 

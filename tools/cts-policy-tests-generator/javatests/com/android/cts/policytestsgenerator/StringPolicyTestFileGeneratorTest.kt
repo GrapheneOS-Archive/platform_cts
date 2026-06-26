@@ -52,6 +52,7 @@ class StringPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                         listOf(
                             InvalidValueTestCase("value \n value", expectedError="Unprintable characters are not allowed"),
                             InvalidValueTestCase("\r\n\t", expectedError="Unprintable characters are not allowed"),
+                            InvalidValueTestCase(" an unstripped string ", expectedError="Unstripped string is not allowed"),
                         ) }
 
                     override fun getDeviceState() = deviceState
@@ -95,6 +96,7 @@ class StringPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                             InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase("value \n value", expectedError="Unprintable characters are not allowed"),
                             InvalidValueTestCase("\r\n\t", expectedError="Unprintable characters are not allowed"),
+                            InvalidValueTestCase(" an unstripped string ", expectedError="Unstripped string is not allowed"),
                         ) }
 
                     override fun getDeviceState() = deviceState
@@ -138,6 +140,7 @@ class StringPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                         listOf(
                             InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase("\r\n\t", expectedError="Pure whitespace is not allowed"),
+                            InvalidValueTestCase(" an unstripped string ", expectedError="Unstripped string is not allowed"),
                         ) }
 
                     override fun getDeviceState() = deviceState
@@ -181,6 +184,7 @@ class StringPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                             InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase("value \n value", expectedError="Unprintable characters are not allowed"),
                             InvalidValueTestCase("\r\n\t", expectedError="Unprintable characters are not allowed"),
+                            InvalidValueTestCase(" an unstripped string ", expectedError="Unstripped string is not allowed"),
                         ) }
 
                     override fun getDeviceState() = deviceState
@@ -222,6 +226,7 @@ class StringPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                             InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase("value \n value", expectedError="Unprintable characters are not allowed"),
                             InvalidValueTestCase("\r\n\t", expectedError="Unprintable characters are not allowed"),
+                            InvalidValueTestCase(" an unstripped string ", expectedError="Unstripped string is not allowed"),
                         ) }
 
                     override fun getDeviceState() = deviceState
@@ -263,6 +268,7 @@ class StringPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                             InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase("value \n value", expectedError="Unprintable characters are not allowed"),
                             InvalidValueTestCase("\r\n\t", expectedError="Unprintable characters are not allowed"),
+                            InvalidValueTestCase(" an unstripped string ", expectedError="Unstripped string is not allowed"),
                         ) }
 
                     override fun getDeviceState() = deviceState
@@ -305,6 +311,95 @@ class StringPolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                             InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
                             InvalidValueTestCase("value \n value", expectedError="Unprintable characters are not allowed"),
                             InvalidValueTestCase("\r\n\t", expectedError="Unprintable characters are not allowed"),
+                            InvalidValueTestCase(" an unstripped string ", expectedError="Unstripped string is not allowed"),
+                        ) }
+
+                    override fun getDeviceState() = deviceState
+
+                    companion object {
+                        @Rule @ClassRule @JvmField val deviceState = DeviceState()
+                    }
+                }
+                """
+                    .trimIndent()
+            )
+    }
+
+    @Test
+    fun stringPolicy_unstrippedStringAllowed_addsUnstrippedStringsToValidValues() {
+        val metadata =
+            stringPolicyMetadata(
+                "MY_STRING_POLICY_NAME",
+                StringPolicyMetadata.newBuilder()
+                    .setEmptyStringAllowed(true)
+                    .setUnstrippedStringAllowed(true),
+            )
+
+        val output_file = TestFileGenerator(metadata).generate()
+
+        assertThat(output_file.getTestClass())
+            .isEqualTo(
+                """
+                class MyStringPolicyNameGeneratedTest : CommonPolicyTests<String>() {
+
+                    override val policyIdentifier by lazy { PolicyIdentifier.MY_STRING_POLICY_NAME }
+
+                    override val validValues by lazy {
+                        listOf(
+                            "",
+                            "a-value",
+                            " an unstripped string ",
+                        ) }
+
+                    override val invalidValueTestCases by lazy {
+                        listOf(
+                            InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
+                            InvalidValueTestCase("value \n value", expectedError="Unprintable characters are not allowed"),
+                            InvalidValueTestCase("\r\n\t", expectedError="Unprintable characters are not allowed"),
+                        ) }
+
+                    override fun getDeviceState() = deviceState
+
+                    companion object {
+                        @Rule @ClassRule @JvmField val deviceState = DeviceState()
+                    }
+                }
+                """
+                    .trimIndent()
+            )
+    }
+
+    @Test
+    fun stringPolicy_unstrippedStringNotAllowed_addsUnstrippedStringsToInvalidValues() {
+        val metadata =
+            stringPolicyMetadata(
+                "MY_STRING_POLICY_NAME",
+                StringPolicyMetadata.newBuilder()
+                    .setEmptyStringAllowed(true)
+                    .setUnstrippedStringAllowed(false),
+            )
+
+        val output_file = TestFileGenerator(metadata).generate()
+
+        assertThat(output_file.getTestClass())
+            .isEqualTo(
+                """
+                class MyStringPolicyNameGeneratedTest : CommonPolicyTests<String>() {
+
+                    override val policyIdentifier by lazy { PolicyIdentifier.MY_STRING_POLICY_NAME }
+
+                    override val validValues by lazy {
+                        listOf(
+                            "",
+                            "a-value",
+                        ) }
+
+                    override val invalidValueTestCases by lazy {
+                        listOf(
+                            InvalidValueTestCase("   ", expectedError="Pure whitespace is not allowed"),
+                            InvalidValueTestCase("value \n value", expectedError="Unprintable characters are not allowed"),
+                            InvalidValueTestCase("\r\n\t", expectedError="Unprintable characters are not allowed"),
+                            InvalidValueTestCase(" an unstripped string ", expectedError="Unstripped string is not allowed"),
                         ) }
 
                     override fun getDeviceState() = deviceState
