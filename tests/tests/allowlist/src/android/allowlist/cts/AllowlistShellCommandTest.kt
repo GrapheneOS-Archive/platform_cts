@@ -112,7 +112,7 @@ class AllowlistShellCommandTest {
         )
         runShellCommand(
             "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_TEST} " +
-                    testPackageCertHistory.toShellString()
+                    testPackageCertHistory.toShellStringWithCertHistory()
         )
 
         val request = createRequest(arrayListOf())
@@ -129,7 +129,7 @@ class AllowlistShellCommandTest {
         )
         runShellCommand(
             "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_TEST} " +
-                    "${testPackage1.toShellString()},${testPackageCertHistory.toShellString()}"
+                    "${testPackage1.toShellString()},${testPackageCertHistory.toShellStringWithCertHistory()}"
         )
 
         val request = createRequest(arrayListOf(testPackageCertHistory))
@@ -267,7 +267,7 @@ class AllowlistShellCommandTest {
         runShellCommand(
             "cmd allowlist add-package-multimap " +
                     "${AllowlistManager.ALLOWLIST_ID_TEST} " +
-                    "${testPackageCertHistory.toShellString()} " +
+                    "${testPackageCertHistory.toShellStringWithCertHistory()} " +
                     testTarget1
         )
 
@@ -331,7 +331,7 @@ class AllowlistShellCommandTest {
         )
         runShellCommand(
             "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_TEST} " +
-                    "${testPackage1.toShellString()},${testPackageCertHistory.toShellString()}"
+                    "${testPackage1.toShellString()},${testPackageCertHistory.toShellStringWithCertHistory()}"
         )
 
         val request = createRequest(arrayListOf())
@@ -340,12 +340,48 @@ class AllowlistShellCommandTest {
 
         runShellCommand(
             "cmd allowlist remove-package ${AllowlistManager.ALLOWLIST_ID_TEST} " +
-                    testPackageCertHistory.toShellString()
+                    testPackageCertHistory.toShellStringWithCertHistory()
         )
 
         allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
         assertThat(allowedPackages).containsExactly(testPackage1)
     }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testClearShellAllowlist_withCertHistory_allowlistCleared() {
+        runShellCommand(
+            "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    testPackage1.toShellStringWithCertHistory()
+        )
+        runShellCommand(
+            "cmd allowlist add-package-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage2.toShellStringWithCertHistory()} $testTarget1"
+        )
+
+        var output =
+            runShellCommand(
+                "cmd allowlist list-shell-allowlist " +
+                        AllowlistManager.ALLOWLIST_ID_TEST
+            )
+        assertThat(output)
+            .contains("SignedPackage{packageName=test.package1, certificateDigestHistory=[01]}")
+
+        runShellCommand(
+            "cmd allowlist clear-shell-allowlist " +
+                    AllowlistManager.ALLOWLIST_ID_TEST
+        )
+        output =
+            runShellCommand(
+                "cmd allowlist list-shell-allowlist " +
+                        AllowlistManager.ALLOWLIST_ID_TEST
+            )
+        assertThat(output).contains(
+            "No Shell allowlist for ID " +
+                    AllowlistManager.ALLOWLIST_ID_TEST
+        )
+    }
+
 
     @Test
     fun testClearShellAllowlist_allowlistCleared() {
@@ -428,7 +464,7 @@ class AllowlistShellCommandTest {
         )
         runShellCommand(
             "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_TEST} " +
-                    testPackageCertHistory.toShellString()
+                    testPackageCertHistory.toShellStringWithCertHistory()
         )
 
         val output =
@@ -623,6 +659,14 @@ class AllowlistShellCommandTest {
     }
 
     private fun SignedPackage.toShellString(): String =
+        if (hasCertificateDigest()) {
+            val digests = certificateDigest.let { hexFormat.formatHex(it) }
+            "$packageName:$digests"
+        } else {
+            packageName
+        }
+
+    private fun SignedPackage.toShellStringWithCertHistory(): String =
         if (hasCertificateDigest()) {
             val digests = certificateDigestHistory!!.joinToString(":") { hexFormat.formatHex(it) }
             "$packageName:$digests"
