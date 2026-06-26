@@ -543,22 +543,39 @@ class AllowlistShellCommandTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
     fun testAddPackages_rootEnabledAllowlist_throwsSecurityException() {
-        val output = runShellCommand(
+        val output = runShellCommandWithStderr(
             "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_COMPUTER_CONTROL} " +
                     testPackage1.toShellString()
         )
         assertThat(output).contains("SecurityException")
-        assertThat(output).contains("Root privileges are required")
+        assertThat(output).contains(
+            "Root privileges are required to use this command for allowlist")
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
     fun testAddPackages_defaultDenyAllowlist_throwsSecurityException() {
-        val output = runShellCommand(
+        val output = runShellCommandWithStderr(
             "cmd allowlist add-packages ${Integer.MAX_VALUE} ${testPackage1.toShellString()}"
         )
         assertThat(output).contains("SecurityException")
-        assertThat(output).contains("Root privileges are required")
+        assertThat(output).contains("Shell access is not allowed for allowlist")
+    }
+
+    private fun runShellCommandWithStderr(cmd: String): String {
+        val uiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val fds = uiAutomation.executeShellCommandRwe(cmd)
+        fds[1]?.close()
+
+        val stdout = android.os.ParcelFileDescriptor.AutoCloseInputStream(fds[0]).use {
+            String(it.readBytes())
+        }
+        val stderr = android.os.ParcelFileDescriptor.AutoCloseInputStream(fds[2]).use {
+            String(it.readBytes())
+        }
+        return stdout + stderr
     }
 
     private fun queryAllowlistPackages(
