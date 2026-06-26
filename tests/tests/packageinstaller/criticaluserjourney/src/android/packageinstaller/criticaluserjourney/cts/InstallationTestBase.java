@@ -18,6 +18,7 @@ package android.packageinstaller.criticaluserjourney.cts;
 
 import static android.Manifest.permission.INSTALL_PACKAGES;
 import static android.app.AppOpsManager.MODE_ALLOWED;
+import static android.app.AppOpsManager.MODE_DEFAULT;
 import static android.app.AppOpsManager.OPSTR_REQUEST_INSTALL_PACKAGES;
 import static android.app.PendingIntent.FLAG_MUTABLE;
 import static android.app.PendingIntent.FLAG_UPDATE_CURRENT;
@@ -138,15 +139,16 @@ public class InstallationTestBase extends PackageInstallerCujTestBase {
     public void setup() throws Exception {
         super.setup();
 
-        uninstallInstallerPackage();
-        assertInstallerNotInstalled();
-
         sInstallerResponseReceiver.resetResult();
 
-        // install the test installer before the test case is running everytime to make sure the
-        // AppOps permission mode is the default mode.
-        installPackage(INSTALLER_APK_NAME);
-        assertThat(isInstalled(INSTALLER_PACKAGE_NAME)).isTrue();
+        if (!isInstalledAndVerifyVersionCode(INSTALLER_PACKAGE_NAME, 1)) {
+            uninstallInstallerPackage();
+            installPackage(INSTALLER_APK_NAME);
+            assertThat(isInstalled(INSTALLER_PACKAGE_NAME)).isTrue();
+        } else {
+            AppOpsUtils.setOpMode(INSTALLER_PACKAGE_NAME, OPSTR_REQUEST_INSTALL_PACKAGES,
+                    MODE_DEFAULT);
+        }
         startInstallerActivity();
 
         waitForUiIdle();
@@ -157,12 +159,12 @@ public class InstallationTestBase extends PackageInstallerCujTestBase {
     @Override
     public void tearDown() throws Exception {
         requestInstallerCleanUp();
-        uninstallInstallerPackage();
         super.tearDown();
     }
 
     @AfterClass
     public static void tearDownInstallationClass() throws Exception {
+        uninstallInstallerPackage();
         sInstallerResponseReceiver.unregisterReceiver(getContext());
         sInstallerResponseReceiver = null;
     }
