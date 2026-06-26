@@ -211,11 +211,10 @@ class AeAwbRegions(its_base_test.ItsBaseTest):
       cap = cam.do_capture(req, fmt)
 
       # Save image and convert to numpy array
-      img = image_processing_utils.convert_capture_to_rgb_image(
+      img = image_processing_utils.convert_capture_to_rgb_uint8_image(
           cap, props=props)
       img_path = f'{test_name_with_log_path}_aruco_markers.jpg'
-      image_processing_utils.write_image(img, img_path)
-      img = image_processing_utils.convert_image_to_uint8(img)
+      image_processing_utils.write_uint8_image(img, img_path)
 
       # Define AE/AWB metering regions
       chart_path = f'{test_name_with_log_path}_chart_boundary.jpg'
