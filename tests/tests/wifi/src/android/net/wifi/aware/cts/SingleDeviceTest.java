@@ -2121,8 +2121,9 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
         final String serviceName = "SubscribeName";
         WifiAwareSession session = attachAndGetSession();
         // Get the first supported periodic ranging interval
-        int periodicRangingInterval =
-                Integer.lowestOneBit(characteristics.getSupportedPeriodicRangingIntervals());
+        int supportedMask = characteristics.getSupportedPeriodicRangingIntervals();
+        int lowestBit = Integer.lowestOneBit(supportedMask);
+        int periodicRangingInterval = 128 << Integer.numberOfTrailingZeros(lowestBit);
 
         SubscribeConfig subscribeConfig =
                 new SubscribeConfig.Builder()
