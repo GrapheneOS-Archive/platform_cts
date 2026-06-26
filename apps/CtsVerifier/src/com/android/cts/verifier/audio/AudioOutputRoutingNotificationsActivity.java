@@ -16,9 +16,6 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.getDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.media.AudioTrack;
@@ -27,9 +24,11 @@ import android.os.Handler;
 import android.util.Log;
 import android.widget.TextView;
 
-import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
+
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
 
 import org.hyphonate.megaaudio.common.BuilderBase;
 import org.hyphonate.megaaudio.common.StreamBase;
@@ -57,10 +56,6 @@ public class AudioOutputRoutingNotificationsActivity extends AudioNotificationsB
     private boolean mIsPlaying;
 
     private boolean mInitialRoutingMessageHandled;
-
-    // ReportLog schema
-    private static final String SECTION_OUTPUT_ROUTING =
-            "audio_output_device_routing_notifications_test";
 
     public AudioOutputRoutingNotificationsActivity() {
         super(AudioManager.GET_DEVICES_OUTPUTS);
@@ -160,18 +155,24 @@ public class AudioOutputRoutingNotificationsActivity extends AudioNotificationsB
             textView.setText(msg + ": " + mConnectedPeripheralName);
             mRoutingNotificationReceived = true;
             stopAudio();
-            calculatePass();
+            updateTestState();
         }
     }
 
     @Override
-    public final String getReportSectionName() {
-        return setTestNameSuffix(getDisplayMode(), SECTION_OUTPUT_ROUTING);
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.AUDIO_OUTPUT_DEVICE_ROUTING_NOTIFICATIONS_TEST;
     }
+
     @Override
-    public void recordTestResults(){
-        super.recordTestResults();
-        CtsVerifierReportLog reportLog = getReportLog();
-        reportLog.submit();
+    public void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder) {
+        var builder =
+                CtsVerifierAudioTestCases.AudioOutputDeviceRoutingNotificationsTest.newBuilder()
+                        .setWiredPortSupported(mSupportsWiredPeripheral)
+                        .setRoutingConnectedPeripheral(
+                                mConnectedPeripheralName != null ? mConnectedPeripheralName : "")
+                        .setRoutingNotificationReceived(mRoutingNotificationReceived);
+
+        recordBuilder.setAudioOutputDeviceRoutingNotificationsTest(builder.build());
     }
 }
