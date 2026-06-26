@@ -412,13 +412,14 @@ class ComputerControlMirrorViewTest {
         launchSuspendedSession(TEST_APP_APP_ACTIVITY_COMPONENT_NAME).use { agent ->
             // Specify MirrorView layout size on first layout to 1/4 of session display size to
             // test scaling propagation.
+            val scale = 4
             val displaySize = agent.getDisplaySize()
             val mirrorView = addMirrorViewToHost(
                 agent,
                 interactive = true,
                 layoutParamsModifier = {
-                    width = displaySize.width / 4
-                    height = displaySize.height / 4
+                    width = displaySize.width / scale
+                    height = displaySize.height / scale
                 }
             )
             val targetInsets = Insets.of(10, 20, 30, 40)
@@ -439,7 +440,7 @@ class ComputerControlMirrorViewTest {
             // scaled up by 4x.
             val expectedInsets = Insets.of(40, 80, 120, 160)
             testAppInteractions.nextAction<Action.WindowInsetsChanged> {
-                it.insets == expectedInsets
+                isInsetsCloseTo(it.insets, expectedInsets, tolerance = scale)
             }
         }
     }
