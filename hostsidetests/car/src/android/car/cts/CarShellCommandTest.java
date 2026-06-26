@@ -58,7 +58,6 @@ public final class CarShellCommandTest extends CarHostJUnit4TestCase {
             "set-drivingsafety-region",
             "telemetry",
             "list-vhal-props",
-            "get-vhal-backend",
             "set-process-group",
             "get-process-group",
             "set-process-profile",
@@ -127,7 +126,8 @@ public final class CarShellCommandTest extends CarHostJUnit4TestCase {
             "control-component-enabled-state",
             "check-lock-is-secure",
             "test-echo-reverse-bytes",
-            "get-target-car-version"
+            "get-target-car-version",
+            "get-vhal-backend"
     };
 
     @Test
