@@ -100,6 +100,12 @@ import org.junit.runners.model.Statement
  * ```
  */
 
+const val MODERN_PHOTOPICKER_PACKAGE_NAME_GOOGLE = "com.google.android.photopicker"
+const val MODERN_PHOTOPICKER_PACKAGE_NAME = "com.android.photopicker"
+const val LEGACY_PHOTOPICKER_PACKAGE_NAME_GOOGLE =
+    "com.google.android.providers.media.module"
+const val LEGACY_PHOTOPICKER_PACKAGE_NAME = "com.android.providers.media.module"
+
 @Retention(AnnotationRetention.RUNTIME)
 @Target(AnnotationTarget.FUNCTION)
 annotation class WithTestMedia(vararg val media: TestMedia)
@@ -181,9 +187,6 @@ annotation class ModernPhotopickerOnly
 class PhotoPickerTestRule(private val context: Context) : TestRule {
 
     companion object {
-        val MODERN_PHOTOPICKER_PACKAGE_PATTERN = Pattern.compile(".*\\.photopicker")
-        val LEGACY_PHOTOPICKER_PACKAGE_PATTERN = Pattern.compile(".*\\.providers\\.media\\.module")
-
         private const val REQUEST_CODE = 42
         private const val UI_TIMEOUT = 5000L
         private const val TAG = "PhotoPickerTestRule"
@@ -326,20 +329,6 @@ class PhotoPickerTestRule(private val context: Context) : TestRule {
     }
 
     /**
-     * Resolves and returns the package name of the active PhotoPicker implementation.
-     */
-    fun getActivePhotoPickerPackageName(): String {
-        val intent = Intent(MediaStore.ACTION_PICK_IMAGES)
-        val resolveInfo =
-            context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
-                ?: throw IllegalStateException(
-                    "Could not resolve a default activity for ACTION_PICK_IMAGES."
-                )
-        return resolveInfo.activityInfo.packageName
-            ?: throw IllegalStateException("Resolved activity has no package name.")
-    }
-
-    /**
      * Detects which version of the PhotoPicker is currently active by inspecting the default
      * handler for [MediaStore.ACTION_PICK_IMAGES].
      *
@@ -348,13 +337,30 @@ class PhotoPickerTestRule(private val context: Context) : TestRule {
      *   does not match a known PhotoPicker implementation.
      */
     fun getActivePhotoPickerVersion(): PhotoPickerVersion {
-        return getActivePhotoPickerVersion(getActivePhotoPickerPackageName())
+        val intent = Intent(MediaStore.ACTION_PICK_IMAGES)
+        val packageManager = context.packageManager
+
+        val resolveInfo =
+            packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+                ?: throw IllegalStateException(
+                    "Could not resolve a default activity for ACTION_PICK_IMAGES."
+                )
+
+        val packageName =
+            resolveInfo.activityInfo.packageName
+                ?: throw IllegalStateException("Resolved activity has no package name.")
+
+        return getActivePhotoPickerVersion(packageName)
     }
 
     private fun getActivePhotoPickerVersion(packageName: String): PhotoPickerVersion {
-        return if (MODERN_PHOTOPICKER_PACKAGE_PATTERN.matcher(packageName).matches()) {
+        return if (packageName == MODERN_PHOTOPICKER_PACKAGE_NAME ||
+            packageName == MODERN_PHOTOPICKER_PACKAGE_NAME_GOOGLE
+        ) {
             PhotoPickerVersion.MODERN
-        } else if (LEGACY_PHOTOPICKER_PACKAGE_PATTERN.matcher(packageName).matches()) {
+        } else if (packageName == LEGACY_PHOTOPICKER_PACKAGE_NAME ||
+            packageName == LEGACY_PHOTOPICKER_PACKAGE_NAME_GOOGLE
+        ) {
             PhotoPickerVersion.LEGACY
         } else {
             throw IllegalStateException(
