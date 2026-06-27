@@ -18,6 +18,8 @@ package com.android.eventlib.events.contentrestrictionappservice
 
 import android.app.Service
 import android.app.contentsafety.ClassifiableContent
+import android.content.LocusId
+import android.net.Uri
 import androidx.annotation.CheckResult
 import com.android.eventlib.Event
 import com.android.eventlib.EventLogger
@@ -26,6 +28,7 @@ import com.android.queryable.info.ServiceInfo
 import com.android.queryable.queries.ServiceQuery
 import com.android.queryable.queries.ServiceQueryHelper
 import com.google.errorprone.annotations.CanIgnoreReturnValue
+import java.security.MessageDigest
 
 /** Event logged when [ContentRestrictionAppService.onClassifyContent]. */
 class ContentRestrictionAppServiceOnClassifyContentEvent : Event() {
@@ -34,25 +37,38 @@ class ContentRestrictionAppServiceOnClassifyContentEvent : Event() {
     protected lateinit var mService: ServiceInfo
     var locusId: String? = null
         protected set
+
     var mimeType: String? = null
         protected set
+
     var uri: String? = null
         protected set
+
     var originatingPackageName: String? = null
+        protected set
+
+    var rawBytes: ByteArray? = null
         protected set
 
     val classifiableContent: ClassifiableContent?
         get() {
             val locus = locusId ?: return null
             val mime = mimeType ?: return null
-            val builder = ClassifiableContent.Builder(android.content.LocusId(locus), mime)
-            uri?.let { builder.setUri(android.net.Uri.parse(it)) }
+            val builder = ClassifiableContent.Builder(LocusId(locus), mime)
+            uri?.let { builder.setUri(Uri.parse(it)) }
             return builder.build()
         }
 
     /** Information about the [Service] which received the intent. */
     fun service(): ServiceInfo {
         return mService
+    }
+
+    private fun hashBytes(bytes: ByteArray?): String {
+        if (bytes == null) return "null"
+        val md = MessageDigest.getInstance("SHA-1")
+        val hash = md.digest(bytes).joinToString("") { "%02x".format(it) }
+        return "size=${bytes.size}, sha1=$hash"
     }
 
     override fun toString(): String {
@@ -62,12 +78,15 @@ class ContentRestrictionAppServiceOnClassifyContentEvent : Event() {
             ", mimeType=$mimeType" +
             ", uri=$uri" +
             ", originatingPackageName=$originatingPackageName" +
+            ", rawBytes=${hashBytes(rawBytes)}" +
             ", packageName='$mPackageName'" +
             ", timestamp=$mTimestamp" +
             "}"
     }
 
     companion object {
+        private const val serialVersionUID = 1L
+
         /** Begins a query for [ContentRestrictionAppServiceOnClassifyContentEvent] events. */
         @JvmStatic
         fun queryPackage(
@@ -97,6 +116,10 @@ class ContentRestrictionAppServiceOnClassifyContentEvent : Event() {
             ContentRestrictionAppServiceOnClassifyContentEvent,
             ContentRestrictionAppServiceOnClassifyContentEventQuery,
         >(ContentRestrictionAppServiceOnClassifyContentEvent::class.java, packageName) {
+
+        companion object {
+            private const val serialVersionUID = 1L
+        }
 
         private val mService:
             ServiceQueryHelper<ContentRestrictionAppServiceOnClassifyContentEventQuery> =
@@ -158,6 +181,14 @@ class ContentRestrictionAppServiceOnClassifyContentEvent : Event() {
             mEvent.mimeType = classifiableContent.mimeType
             mEvent.uri = classifiableContent.uri?.toString()
             mEvent.originatingPackageName = classifiableContent.originatingPackageName
+            return this
+        }
+
+        @CanIgnoreReturnValue
+        fun setRawBytes(
+            rawBytes: ByteArray?
+        ): ContentRestrictionAppServiceOnClassifyContentEventLogger {
+            mEvent.rawBytes = rawBytes
             return this
         }
     }
