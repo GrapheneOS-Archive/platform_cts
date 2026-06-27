@@ -23,6 +23,7 @@ import numpy as np
 import camera_properties_utils
 import capture_request_utils
 import image_processing_utils
+import its_session_utils
 import opencv_processing_utils
 
 CIRCLE_COLOR = 0  # [0: black, 255: white]
@@ -73,15 +74,81 @@ def calc_scaler_crop_region_ratio(scaler_crop_region, props):
   return crop_region_active_array_ratio
 
 
-def check_fov(circle, ref_fov, w, h):
-  """Check the FoV for correct size."""
+def check_fov_with_marginal_pass(
+    circle, ref_fov, w, h,
+    marginal_factor=its_session_utils.MARGINAL_PASS_THRESHOLD):
+  """Check the FoV for correct size with a marginal pass logic.
+
+  Args:
+    circle: dict with circle parameters
+    ref_fov: dict with reference FoV parameters
+    w: width of image
+    h: height of image
+    marginal_factor: float; marginal factor for threshold
+
+  Returns:
+    A tuple of (TestPassingStatus, message)
+  """
   fov_percent = calc_circle_image_ratio(circle['r'], w, h)
   chk_percent = calc_expected_circle_image_ratio(ref_fov, w, h)
   if not math.isclose(fov_percent, chk_percent, rel_tol=FOV_PERCENT_RTOL):
     e_msg = (f'FoV %: {fov_percent:.2f}, Ref FoV %: {chk_percent:.2f}, '
              f'TOL={FOV_PERCENT_RTOL*100}%, img: {w}x{h}, ref: '
              f"{ref_fov['w']}x{ref_fov['h']}")
-    return e_msg
+    return its_session_utils.TestPassingStatus.FAIL, e_msg
+
+  tol = FOV_PERCENT_RTOL * max(fov_percent, chk_percent)
+  diff = abs(fov_percent - chk_percent)
+  marginal_threshold = tol * (1 - marginal_factor)
+  if diff >= marginal_threshold:
+    e_msg = (f'FoV % is marginal: {fov_percent:.2f}, Ref FoV %: {chk_percent:.2f}, '
+             f'TOL={FOV_PERCENT_RTOL*100}%, img: {w}x{h}, ref: '
+             f"{ref_fov['w']}x{ref_fov['h']} (Diff: {diff:.4f}, Limit: {tol:.4f})")
+    return its_session_utils.TestPassingStatus.MARGINAL, e_msg
+
+  return its_session_utils.TestPassingStatus.PASS, None
+
+
+def check_fov(circle, ref_fov, w, h):
+  """Check the FoV for correct size."""
+  status, msg = check_fov_with_marginal_pass(circle, ref_fov, w, h)
+  if status == its_session_utils.TestPassingStatus.FAIL:
+    return msg
+  return None
+
+
+def check_ar_with_marginal_pass(
+    circle, ar_gt, w, h, e_msg_stem,
+    marginal_factor=its_session_utils.MARGINAL_PASS_THRESHOLD):
+  """Check the aspect ratio of the circle with a marginal pass logic.
+
+  Args:
+    circle: dict with circle parameters
+    ar_gt: aspect ratio ground truth to compare against
+    w: width of image
+    h: height of image
+    e_msg_stem: customized string for error message
+    marginal_factor: float; marginal factor for threshold
+
+  Returns:
+    A tuple of (TestPassingStatus, message)
+  """
+  thresh_ar = max(THRESH_AR_L, THRESH_AR_S +
+                  max(w, h) * (THRESH_AR_L-THRESH_AR_S) / LARGE_SIZE_IMAGE)
+  ar = circle['w'] / circle['h']
+  if not math.isclose(ar, ar_gt, abs_tol=thresh_ar):
+    e_msg = (f'{e_msg_stem} {w}x{h}: aspect_ratio {ar:.3f}, '
+             f'thresh {thresh_ar:.3f}')
+    return its_session_utils.TestPassingStatus.FAIL, e_msg
+
+  diff = abs(ar - ar_gt)
+  marginal_threshold = thresh_ar * (1 - marginal_factor)
+  if diff >= marginal_threshold:
+    e_msg = (f'{e_msg_stem} {w}x{h}: aspect_ratio is marginal {ar:.3f}, '
+             f'thresh {thresh_ar:.3f} (Diff: {diff:.4f})')
+    return its_session_utils.TestPassingStatus.MARGINAL, e_msg
+
+  return its_session_utils.TestPassingStatus.PASS, None
 
 
 def check_ar(circle, ar_gt, w, h, e_msg_stem):
@@ -102,34 +169,28 @@ def check_ar(circle, ar_gt, w, h, e_msg_stem):
   Returns:
     error string if check fails
   """
-  thresh_ar = max(THRESH_AR_L, THRESH_AR_S +
-                  max(w, h) * (THRESH_AR_L-THRESH_AR_S) / LARGE_SIZE_IMAGE)
-  ar = circle['w'] / circle['h']
-  if not math.isclose(ar, ar_gt, abs_tol=thresh_ar):
-    e_msg = (f'{e_msg_stem} {w}x{h}: aspect_ratio {ar:.3f}, '
-             f'thresh {thresh_ar:.3f}')
-    return e_msg
+  status, msg = check_ar_with_marginal_pass(circle, ar_gt, w, h, e_msg_stem)
+  if status == its_session_utils.TestPassingStatus.FAIL:
+    return msg
+  return None
 
 
-def check_crop(circle, cc_gt, w, h, e_msg_stem, crop_thresh_factor):
-  """Check cropping.
-
-  if size >= LARGE_SIZE_IMAGE: use thresh_crop_l
-  elif size == 0 (extreme case): thresh_crop_s
-  elif 0 < size < LARGE_SIZE_IMAGE: scale between thresh_crop_s & thresh_crop_l
-  Also allow at least THRESH_MIN_PIXEL to prevent threshold being too tight
-  for very small circle.
+def check_crop_with_marginal_pass(
+    circle, cc_gt, w, h, e_msg_stem, crop_thresh_factor,
+    marginal_factor=its_session_utils.MARGINAL_PASS_THRESHOLD):
+  """Check cropping with a marginal pass logic.
 
   Args:
     circle: dict of circle values
-    cc_gt: circle center {'hori', 'vert'}  ground truth (ref'd to img center)
+    cc_gt: circle center {'hori', 'vert'} ground truth (ref'd to img center)
     w: width of image
     h: height of image
     e_msg_stem: text to customize error message
     crop_thresh_factor: scaling factor for crop thresholds
+    marginal_factor: float; marginal factor for threshold
 
   Returns:
-    error string if check fails
+    A tuple of (TestPassingStatus, message)
   """
   thresh_crop_l = THRESH_CROP_L * crop_thresh_factor
   thresh_crop_s = THRESH_CROP_S * crop_thresh_factor
@@ -154,7 +215,52 @@ def check_crop(circle, cc_gt, w, h, e_msg_stem, crop_thresh_factor):
              f"offset X {circle['x_offset']:.3f}, Y {circle['y_offset']:.3f}, "
              f'valid X range: {valid_x_range[0]:.3f} ~ {valid_x_range[1]:.3f}, '
              f'valid Y range: {valid_y_range[0]:.3f} ~ {valid_y_range[1]:.3f}')
-    return e_msg
+    return its_session_utils.TestPassingStatus.FAIL, e_msg
+
+  diff_x = abs(circle['x_offset'] - cc_gt['hori'])
+  diff_y = abs(circle['y_offset'] - cc_gt['vert'])
+  marginal_thresh_hori = thresh_crop_hori * (1 - marginal_factor)
+  marginal_thresh_vert = thresh_crop_vert * (1 - marginal_factor)
+
+  if diff_x >= marginal_thresh_hori or diff_y >= marginal_thresh_vert:
+    valid_x_range = (cc_gt['hori'] - thresh_crop_hori,
+                     cc_gt['hori'] + thresh_crop_hori)
+    valid_y_range = (cc_gt['vert'] - thresh_crop_vert,
+                     cc_gt['vert'] + thresh_crop_vert)
+    e_msg = (f'{e_msg_stem} {w}x{h} crop is marginal: '
+             f"offset X {circle['x_offset']:.3f}, Y {circle['y_offset']:.3f}, "
+             f'valid X range: {valid_x_range[0]:.3f} ~ {valid_x_range[1]:.3f}, '
+             f'valid Y range: {valid_y_range[0]:.3f} ~ {valid_y_range[1]:.3f}')
+    return its_session_utils.TestPassingStatus.MARGINAL, e_msg
+
+  return its_session_utils.TestPassingStatus.PASS, None
+
+
+def check_crop(circle, cc_gt, w, h, e_msg_stem, crop_thresh_factor):
+  """Check cropping.
+
+  if size >= LARGE_SIZE_IMAGE: use thresh_crop_l
+  elif size == 0 (extreme case): thresh_crop_s
+  elif 0 < size < LARGE_SIZE_IMAGE: scale between thresh_crop_s & thresh_crop_l
+  Also allow at least THRESH_MIN_PIXEL to prevent threshold being too tight
+  for very small circle.
+
+  Args:
+    circle: dict of circle values
+    cc_gt: circle center {'hori', 'vert'}  ground truth (ref'd to img center)
+    w: width of image
+    h: height of image
+    e_msg_stem: text to customize error message
+    crop_thresh_factor: scaling factor for crop thresholds
+
+  Returns:
+    error string if check fails
+  """
+  status, msg = check_crop_with_marginal_pass(
+      circle, cc_gt, w, h, e_msg_stem, crop_thresh_factor)
+  if status == its_session_utils.TestPassingStatus.FAIL:
+    return msg
+  return None
 
 
 def calc_expected_circle_image_ratio(ref_fov, img_w, img_h):
