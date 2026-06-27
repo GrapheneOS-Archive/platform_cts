@@ -122,6 +122,7 @@ class TrustPairingTest : CoreTestBase() {
         val ackMessage = output.getNextMessage(MESSAGE_REQUEST_TRUST_PAIRING)
         assertNotNull(ackMessage)
         assertEquals(0x02.toByte(), ackMessage!!.payload[0])
+        input.feedMessage(ackMessage!!.success())
 
         // 5. Simulate remote device sending its own ACK (0x02) back to initiator
         val remoteAck = CdmMessage(MESSAGE_REQUEST_TRUST_PAIRING, 1, byteArrayOf(0x02))
@@ -157,6 +158,7 @@ class TrustPairingTest : CoreTestBase() {
         val ackMessage = output.getNextMessage(MESSAGE_REQUEST_TRUST_PAIRING)
         assertNotNull(ackMessage)
         assertEquals(0x02.toByte(), ackMessage!!.payload[0])
+        input.feedMessage(ackMessage!!.success())
 
         // 5. Simulate remote initiator sending its ACK (0x02) back to responder
         val remoteAck = CdmMessage(MESSAGE_REQUEST_TRUST_PAIRING, 2, byteArrayOf(0x02))

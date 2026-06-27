@@ -111,6 +111,7 @@ class TrustResumptionTest : CoreTestBase() {
 
         val ackMessage = output.getNextMessage(MESSAGE_REQUEST_TRUST_PAIRING)
         assertNotNull(ackMessage)
+        input.feedMessage(ackMessage!!.success())
 
         val remoteAck = CdmMessage(MESSAGE_REQUEST_TRUST_PAIRING, 1, byteArrayOf(0x02))
         input.feedMessage(remoteAck)
