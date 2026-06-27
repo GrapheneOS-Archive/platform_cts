@@ -21,6 +21,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.fail;
 
+import android.content.Context;
 import android.hardware.biometrics.BiometricPrompt;
 import android.keystore.cts.util.ImportedKey;
 import android.keystore.cts.util.TestUtils;
@@ -46,6 +47,8 @@ import java.security.KeyPairGenerator;
 import java.security.KeyStore;
 import java.security.NoSuchAlgorithmException;
 import java.security.NoSuchProviderException;
+import java.security.PrivateKey;
+import java.security.cert.Certificate;
 import java.security.spec.ECGenParameterSpec;
 import java.security.spec.InvalidKeySpecException;
 
@@ -123,6 +126,27 @@ public class KeyAgreementTest {
 
         KeyAgreement ka = getKeyStoreKeyAgreement();
         ka.init(keyPair.getPrivate());
+        ka.doPhase(generateEphemeralServerKeyPair().getPublic(), true);
+        byte[] sharedSecret = ka.generateSecret();
+        assertNotNull(sharedSecret);
+    }
+
+    @Test
+    public void testGenerateSecret_withLegacyImportedKey_succeeds() throws Exception {
+        KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
+        keyStore.load(null);
+        Context context = InstrumentationRegistry.getTargetContext();
+        Certificate cert =
+                TestUtils.getRawResX509Certificate(context, R.raw.ec_key4_secp256r1_cert);
+        PrivateKey privateKey =
+                TestUtils.getRawResPrivateKey(context, R.raw.ec_key4_secp256r1_pkcs8);
+        keyStore.setKeyEntry(
+                PRIVATE_KEY_ALIAS, privateKey, /* password= */ null, new Certificate[] {cert});
+        PrivateKey keystoreKey = (PrivateKey) keyStore.getKey(PRIVATE_KEY_ALIAS, null);
+        assertNotNull(keystoreKey);
+
+        KeyAgreement ka = getKeyStoreKeyAgreement();
+        ka.init(keystoreKey);
         ka.doPhase(generateEphemeralServerKeyPair().getPublic(), true);
         byte[] sharedSecret = ka.generateSecret();
         assertNotNull(sharedSecret);
