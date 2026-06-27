@@ -17,7 +17,6 @@
 package android.media.audio.cts;
 
 import static android.Manifest.permission.MODIFY_DEFAULT_AUDIO_EFFECTS;
-import static android.media.audio.Flags.FLAG_FEATURE_SPATIAL_AUDIO_HEADTRACKING_LOW_LATENCY;
 
 import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
 
@@ -38,7 +37,6 @@ import android.media.AudioManager;
 import android.media.Spatializer;
 import android.media.audiofx.AudioEffect;
 import android.os.SystemProperties;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
@@ -224,7 +222,6 @@ public class SpatializerTest {
                 .dropShellPermissionIdentity();
     }
 
-    @RequiresFlagsEnabled(FLAG_FEATURE_SPATIAL_AUDIO_HEADTRACKING_LOW_LATENCY)
     @Test
     public void testLowLatencyHeadtrackingFeature() throws Exception {
         Spatializer spat = mAudioManager.getSpatializer();

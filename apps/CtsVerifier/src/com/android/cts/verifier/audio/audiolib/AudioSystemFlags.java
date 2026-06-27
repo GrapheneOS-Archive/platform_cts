@@ -65,11 +65,6 @@ public class AudioSystemFlags {
      *   FEATURE_AUDIO_SPATIAL_HEADTRACKING_LOW_LATENCY
      */
     public static boolean claimsHeadTrackingLowLatency(Context context) {
-        // Do we need to test FLAG_FEATURE_SPATIAL_AUDIO_HEADTRACKING_LOW_LATENCY?
-        // what namespace is this flag defined in?
-//        if (!Flags.featureSpatialAudioHeadtrackingLowLatency()) {
-//            return false;
-//        }
         return context.getPackageManager().hasSystemFeature(
                 PackageManager.FEATURE_AUDIO_SPATIAL_HEADTRACKING_LOW_LATENCY);
     }
